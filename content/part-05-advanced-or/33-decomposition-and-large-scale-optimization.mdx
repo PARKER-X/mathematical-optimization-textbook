@@ -1,0 +1,34 @@
+---
+title: "Decomposition and Large-Scale Optimization"
+slug: "decomposition-and-large-scale-optimization"
+part: "part-05-advanced-or"
+partTitle: "Part V: Advanced Operations Research"
+partNumber: 5
+chapterNumber: 33
+description: "Scaling to millions of variables: Dantzig-Wolfe decomposition, Column Generation, Benders decomposition, and Lagrangian relaxation."
+learningObjectives:
+  - "Explain why block-angular models decompose into Master and Subproblems."
+  - "Contrast Column Generation (Dantzig-Wolfe) with Row Generation (Benders)."
+prerequisites:
+  - "Chapter 12: Duality Theory"
+readingTime: "24 min"
+---
+
+## 1. Divide and Conquer for Giant Models
+
+- **Column Generation (Dantzig-Wolfe):** Starts with a small subset of variables (columns) in a **Restricted Master Problem**; uses dual prices $\pi$ to solve a **Pricing Subproblem** that generates only profitable new columns ($\bar{c}_j < 0$). Powers airline crew scheduling and cutting stock!
+- **Benders Decomposition:** Fixes complicating integer/first-stage variables $x$ in the Master; solves continuous subproblems $y$ to generate **feasibility and optimality cuts** back to the Master.
+
+<ChapterSummary>
+- **Column Generation** adds variables lazily; **Benders** adds constraints (cuts) lazily.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="33.1" level="Beginner" title="Pricing Subproblem">
+In Column Generation for a minimization Master Problem, when can we stop generating new columns?
+<ExpandableSolution>
+When the Pricing Subproblem proves that **no column has negative reduced cost** ($\min \bar{c}_j \ge 0$).
+</ExpandableSolution>
+</Exercise>
+

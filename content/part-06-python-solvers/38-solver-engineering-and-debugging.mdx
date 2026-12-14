@@ -1,0 +1,37 @@
+---
+title: "Solver Engineering and Debugging"
+slug: "solver-engineering-and-debugging"
+part: "part-06-python-solvers"
+partTitle: "Part VI: Python and Optimization Solvers"
+partNumber: 6
+chapterNumber: 38
+description: "Reading solver logs, diagnosing infeasibility with IIS, fixing numerical ill-conditioning, scaling matrices, and validating solutions independently."
+learningObjectives:
+  - "Read presolve, root LP, cutting plane, and node gap columns in MILP logs."
+  - "Diagnose infeasibility using IIS and elastic slack variables."
+  - "Fix numerical scaling issues before blaming the solver."
+prerequisites:
+  - "Chapters 35–37"
+readingTime: "24 min"
+---
+
+## 1. Debugging Infeasibility & Ill-Conditioning
+
+When a model returns `Infeasible`:
+1. **Compute an IIS (Irreducible Infeasible Subsystem):** A minimal subset of constraints that cannot all hold simultaneously.
+2. **Elastic Slack Relaxation:** Add non-negative slack $s_i$ to suspicious constraints and minimize $\sum s_i$—every $s_i > 0$ pinpoints the exact conflicting business rules!
+3. **Matrix Scaling:** Keep coefficients roughly inside $[10^{-3}, 10^{6}]$ so LU factorizations stay numerically accurate.
+
+<ChapterSummary>
+- Never trust a solution without checking `status`, `mipGap`, and independently validating every constraint in Python.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="38.1" level="Intermediate" title="Scaling Hazard">
+A model mixes facility costs in dollars ($10^7$) with chemical concentrations in parts-per-million ($10^{-6}$). What happens?
+<ExpandableSolution>
+The matrix condition number explodes ($\sim 10^{13}$), causing false infeasibility or numerical drift. Rescale dollars to millions ($10$) and concentrations to percent ($10^{-4}$).
+</ExpandableSolution>
+</Exercise>
+

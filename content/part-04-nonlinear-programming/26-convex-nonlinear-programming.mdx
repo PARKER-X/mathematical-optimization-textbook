@@ -1,0 +1,37 @@
+---
+title: "Convex Nonlinear Programming"
+slug: "convex-nonlinear-programming"
+part: "part-04-nonlinear-programming"
+partTitle: "Part IV: Nonlinear Programming"
+partNumber: 4
+chapterNumber: 26
+description: "Quadratic Programming (QP), Second-Order Cone Programming (SOCP), Geometric Programming, and Semidefinite Programming (SDP) in industry."
+learningObjectives:
+  - "Recognize QP, QCQP, SOCP, GP, and SDP formulations."
+  - "Explain why KKT conditions are both necessary and sufficient under convexity."
+prerequisites:
+  - "Chapter 25: Constrained Nonlinear Optimization"
+readingTime: "24 min"
+---
+
+## 1. The Hierarchy of Convex Optimization
+
+In convex NLP ($f, g_i$ convex, $h_j$ affine), **any KKT point is globally optimal**:
+- **LP $\subset$ QP $\subset$ QCQP $\subset$ SOCP $\subset$ SDP**.
+- **QP** powers Markowitz portfolio variance minimization and Model Predictive Control (MPC).
+- **SOCP** handles robust linear constraints with ellipsoidal uncertainty ($\|A_i x\|_2 \le b_i$).
+
+<ChapterSummary>
+- Convex NLP solves reliably to **certified global optimality** in polynomial time.
+- **CVXPY** automates Disciplined Convex Programming (DCP) verification and conic reformulation.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="26.1" level="Beginner" title="Convexity of QP">
+When is $\min \frac{1}{2} x^T Q x + c^T x$ s.t. $Ax \le b$ a convex QP?
+<ExpandableSolution>
+Whenever $Q$ is **positive semidefinite** ($Q \succeq 0$).
+</ExpandableSolution>
+</Exercise>
+

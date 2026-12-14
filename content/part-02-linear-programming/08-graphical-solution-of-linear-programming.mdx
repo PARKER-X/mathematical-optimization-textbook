@@ -1,0 +1,45 @@
+---
+title: "Graphical Solution of Linear Programming"
+slug: "graphical-solution-of-linear-programming"
+part: "part-02-linear-programming"
+partTitle: "Part II: Linear Programming"
+partNumber: 2
+chapterNumber: 8
+description: "Constructing 2D feasible regions, sliding iso-profit lines, evaluating vertices, and exploring graphical sensitivity to objective and RHS changes."
+learningObjectives:
+  - "Plot constraints and identify the feasible polygon."
+  - "Use iso-profit lines to locate the optimal vertex."
+  - "Observe how changing RHS bounds or profit weights shifts the optimum."
+prerequisites:
+  - "Chapter 7: Introduction to Linear Programming"
+readingTime: "20 min"
+---
+
+## 1. Sliding the Iso-Profit Line
+
+For any target profit $Z_0$, $c_1 x_1 + c_2 x_2 = Z_0$ is a straight **iso-profit line**. Increasing $Z_0$ slides the line parallel to itself in direction $(c_1, c_2)$. The **last point** of the feasible polygon it touches is the optimal solution!
+
+<LPFeasibleRegionViz />
+
+## 2. Exceptional Graphical Cases
+
+1. **Multiple Optima:** The iso-profit line is parallel to a binding edge—every point on that edge segment achieves the same optimal profit.
+2. **Vertex Degeneracy:** Three or more constraint lines intersect at the exact same vertex.
+
+<WorkedExample number="8.1" title="Corner Enumeration">
+For $\max \; 40x_1 + 30x_2$ s.t. $2x_1 + x_2 \le 10$, $x_1 + 2x_2 \le 11$, $x \ge 0$, the vertices are $(0,0) \to 0$, $(5,0) \to 200$, $(3,4) \to 240$, $(0,5.5) \to 165$. The unique optimum is $(3, 4)$ with $Z^* = 240$.
+</WorkedExample>
+
+<ChapterSummary>
+- Graphical LP makes the Fundamental Theorem of LP visible: optimal points always touch a vertex (or edge) of the feasible polytope.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="8.1" level="Intermediate" title="Slope Sensitivity">
+In Worked Example 8.1, if profit on $x_1$ drops from $40$ to $10$ while $x_2$ stays at $30$, which vertex becomes optimal?
+<ExpandableSolution>
+Now $Z = 10x_1 + 30x_2$: $(3,4) \to 150$, while $(0, 5.5) \to 165$. The optimum shifts to $(0, 5.5)$.
+</ExpandableSolution>
+</Exercise>
+

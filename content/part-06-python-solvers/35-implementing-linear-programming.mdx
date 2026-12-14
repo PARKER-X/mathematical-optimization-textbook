@@ -1,0 +1,50 @@
+---
+title: "Implementing Linear Programming"
+slug: "implementing-linear-programming"
+part: "part-06-python-solvers"
+partTitle: "Part VI: Python and Optimization Solvers"
+partNumber: 6
+chapterNumber: 35
+description: "Implementing the same production LP in SciPy, PuLP, and Pyomo, reading primal solutions, and extracting dual shadow prices."
+learningObjectives:
+  - "Implement LPs cleanly in SciPy, PuLP, and Pyomo."
+  - "Extract dual variables (shadow prices) and check solver termination status."
+prerequisites:
+  - "Chapter 34: The Python Optimization Ecosystem"
+readingTime: "22 min"
+---
+
+## 1. Implementing LP in PuLP & HiGHS
+
+<PythonCode
+  filename="ch35_lp_pulp.py"
+  code={`import pulp
+
+m = pulp.LpProblem("Workshop_LP", pulp.LpMaximize)
+x1 = pulp.LpVariable("Valves", lowBound=0)
+x2 = pulp.LpVariable("Pumps", lowBound=0)
+
+m += 40 * x1 + 50 * x2, "Total_Profit"
+m += 2 * x1 + x2 <= 100, "Machining"
+m += x1 + 2 * x2 <= 80, "Assembly"
+
+m.solve(pulp.PULP_CBC_CMD(msg=False))
+print("Status:", pulp.LpStatus[m.status])
+print("Valves:", x1.varValue, "Pumps:", x2.varValue)
+for name, c in m.constraints.items():
+    print(f"{name}: shadow_price={c.pi}, slack={c.slack}")`}
+/>
+
+<ChapterSummary>
+- Always assert `status == Optimal` before reading variable values or shadow prices (`c.pi`).
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="35.1" level="Beginner" title="Shadow Price Check">
+In the script above, what will `Machining.pi` and `Assembly.pi` print?
+<ExpandableSolution>
+`Machining: shadow_price=10.0, slack=0.0` and `Assembly: shadow_price=20.0, slack=0.0`.
+</ExpandableSolution>
+</Exercise>
+

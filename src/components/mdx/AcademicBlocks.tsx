@@ -21,9 +21,9 @@ interface BlockProps {
 
 export function Definition({ title, number, children }: BlockProps) {
   return (
-    <div className="academic-callout my-6 rounded-r-lg border-l-4 border-accent bg-surface px-5 py-4 shadow-sm">
-      <div className="mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent">
-        <BookMarked className="h-4 w-4" />
+    <div className="academic-callout brutal-card my-6 px-5 py-4 border-l-[5px] !border-l-[#5eead4]">
+      <div className="mb-1.5 flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+        <BookMarked className="h-3.5 w-3.5" />
         <span>
           Definition{number ? ` ${number}` : ""}
           {title ? ` — ${title}` : ""}
@@ -36,9 +36,9 @@ export function Definition({ title, number, children }: BlockProps) {
 
 export function Theorem({ title, number, children }: BlockProps) {
   return (
-    <div className="academic-callout my-6 rounded-lg border border-accent/30 bg-surface px-5 py-4 shadow-sm">
-      <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent">
-        <Compass className="h-4 w-4" />
+    <div className="academic-callout brutal-card my-6 px-5 py-4 !bg-[#ede8da]/50 dark:!bg-[#1f222a]">
+      <div className="mb-2 flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+        <Compass className="h-3.5 w-3.5" />
         <span>
           Theorem{number ? ` ${number}` : ""}
           {title ? ` (${title})` : ""}
@@ -53,14 +53,14 @@ export function Theorem({ title, number, children }: BlockProps) {
 
 export function Proof({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <div className="academic-callout my-5 rounded-r-lg border-l-2 border-muted/40 bg-[var(--bg-subtle)]/50 px-5 py-3.5">
-      <div className="mb-1 text-xs font-semibold italic text-muted">
+    <div className="academic-callout my-5 rounded-r-lg border-l-2 border-[var(--border-color)] bg-surface/60 px-5 py-3.5">
+      <div className="mb-1 font-mono text-xs font-semibold italic text-muted">
         Proof{title ? ` (${title})` : ""}.
       </div>
       <div className="text-sm leading-relaxed text-ink/90 [&>p:last-child]:mb-0">
         {children}
       </div>
-      <div className="mt-2 text-right font-serif text-sm text-muted select-none">
+      <div className="mt-2 text-right font-serif text-sm text-ink select-none">
         &#9632;
       </div>
     </div>
@@ -69,9 +69,9 @@ export function Proof({ title, children }: { title?: string; children: React.Rea
 
 export function WorkedExample({ title, number, children }: BlockProps) {
   return (
-    <div className="academic-callout my-7 rounded-lg border border-hairline bg-surface p-5">
-      <div className="mb-2.5 flex items-center gap-2 border-b border-hairline pb-2 text-xs font-semibold uppercase tracking-wider text-accent">
-        <Lightbulb className="h-4 w-4" />
+    <div className="academic-callout brutal-card my-7 p-5">
+      <div className="mb-2.5 flex items-center gap-2 border-b border-[var(--border-color)] pb-2 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+        <Lightbulb className="h-3.5 w-3.5" />
         <span>
           Worked Example{number ? ` ${number}` : ""}
           {title ? `: ${title}` : ""}
@@ -84,8 +84,8 @@ export function WorkedExample({ title, number, children }: BlockProps) {
 
 export function NumericalSolution({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <div className="academic-callout my-4 rounded-md border border-hairline bg-[var(--bg-subtle)]/60 px-4 py-3">
-      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+    <div className="academic-callout my-4 rounded-md border-[1.5px] border-[var(--border-color)] bg-[var(--bg-subtle)]/70 px-4 py-3">
+      <div className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-ink">
         <FileCheck2 className="h-3.5 w-3.5" />
         <span>{title || "Step-by-Step Numerical Solution"}</span>
       </div>
@@ -96,9 +96,9 @@ export function NumericalSolution({ title, children }: { title?: string; childre
 
 export function ImportantNote({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <div className="academic-callout my-6 rounded-r-lg border-l-4 border-sky-600 dark:border-sky-400 bg-sky-50/70 dark:bg-sky-950/25 px-4 py-3.5">
-      <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-sky-800 dark:text-sky-300">
-        <Info className="h-4 w-4" />
+    <div className="academic-callout brutal-card my-6 px-4 py-3.5 !bg-[#93c5fd]/20">
+      <div className="mb-1 flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+        <Info className="h-3.5 w-3.5" />
         <span>{title || "Important Note"}</span>
       </div>
       <div className="text-sm text-ink/90 [&>p:last-child]:mb-0">{children}</div>
@@ -108,9 +108,9 @@ export function ImportantNote({ title, children }: { title?: string; children: R
 
 export function CommonMistake({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <div className="academic-callout my-6 rounded-r-lg border-l-4 border-amber-600 dark:border-amber-400 bg-amber-50/70 dark:bg-amber-950/25 px-4 py-3.5">
-      <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300">
-        <AlertTriangle className="h-4 w-4" />
+    <div className="academic-callout brutal-card my-6 px-4 py-3.5 !bg-[#fcd34d]/25">
+      <div className="mb-1 flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+        <AlertTriangle className="h-3.5 w-3.5" />
         <span>{title || "Common Pitfall"}</span>
       </div>
       <div className="text-sm text-ink/90 [&>p:last-child]:mb-0">{children}</div>
@@ -120,9 +120,9 @@ export function CommonMistake({ title, children }: { title?: string; children: R
 
 export function ChapterSummary({ children }: { children: React.ReactNode }) {
   return (
-    <div className="academic-callout my-8 rounded-lg border border-emerald-600/30 bg-emerald-50/40 dark:bg-emerald-950/20 p-5">
-      <div className="mb-2.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-        <CheckCircle2 className="h-4 w-4" />
+    <div className="academic-callout brutal-card my-8 p-5 !bg-[#86efac]/20">
+      <div className="mb-2.5 flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+        <CheckCircle2 className="h-3.5 w-3.5" />
         <span>Key Takeaways</span>
       </div>
       <div className="text-sm leading-relaxed [&>ul]:my-1 [&>p:last-child]:mb-0">
@@ -147,19 +147,19 @@ export function Exercise({
 }: ExerciseProps) {
   const badgeColor =
     level === "Beginner"
-      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+      ? "bg-[#86efac] text-slate-950"
       : level === "Advanced"
-        ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
-        : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300";
+        ? "bg-[#f9a8d4] text-slate-950"
+        : "bg-[#fcd34d] text-slate-950";
 
   return (
-    <div className="academic-callout my-5 rounded-lg border border-hairline bg-surface p-4 sm:p-5">
+    <div className="academic-callout brutal-card my-5 p-4 sm:p-5">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-ink">
+        <span className="font-serif text-base font-bold text-ink">
           Exercise{number ? ` ${number}` : ""}
           {title ? ` — ${title}` : ""}
         </span>
-        <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${badgeColor}`}>
+        <span className={`rounded border border-[var(--border-color)] px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${badgeColor}`}>
           {level}
         </span>
       </div>
@@ -178,7 +178,7 @@ export function ExpandableSolution({ children }: { children: React.ReactNode }) 
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="no-print inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline"
+        className="no-print inline-flex items-center gap-1.5 font-mono text-xs font-bold text-ink hover:underline"
       >
         {open ? (
           <ChevronDown className="h-3.5 w-3.5" />
@@ -190,11 +190,10 @@ export function ExpandableSolution({ children }: { children: React.ReactNode }) 
       <div
         className={`${
           open ? "block" : "hidden"
-        } print-expand mt-2.5 rounded-md bg-[var(--bg-subtle)]/70 px-4 py-3 text-sm leading-relaxed [&>p:last-child]:mb-0`}
+        } print-expand mt-2.5 rounded-md border border-hairline bg-[var(--bg-subtle)]/70 px-4 py-3 text-sm leading-relaxed [&>p:last-child]:mb-0`}
       >
         {children}
       </div>
     </div>
   );
 }
-

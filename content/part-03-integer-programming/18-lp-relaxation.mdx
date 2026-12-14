@@ -1,0 +1,41 @@
+---
+title: "LP Relaxation"
+slug: "lp-relaxation"
+part: "part-03-integer-programming"
+partTitle: "Part III: Integer and Mixed-Integer Programming"
+partNumber: 3
+chapterNumber: 18
+description: "Why dropping integrality gives provable bounds, the integrality gap, tight vs. weak formulations, and valid inequalities."
+learningObjectives:
+  - "Construct the LP relaxation of any ILP/MILP."
+  - "Compute the integrality gap and explain why tighter formulations solve exponentially faster."
+  - "Explore LP relaxation vs. integer lattice points interactively."
+prerequisites:
+  - "Chapter 17: Integer Programming Formulations"
+readingTime: "22 min"
+---
+
+## 1. Dropping Integrality to Get a Bound
+
+Replacing $z_i \in \{0, 1\}$ with $0 \le z_i \le 1$ yields the **LP Relaxation**. Because the feasible set expands, for maximization $Z_{\text{LP}}^* \ge Z_{\text{MILP}}^*$. The difference $Z_{\text{LP}}^* - Z_{\text{MILP}}^*$ is the **integrality gap**.
+
+<LPRelaxationBranchBoundViz />
+
+## 2. Tight Formulations Win
+
+Two MILP formulations can have the **exact same integer solutions** yet wildly different LP relaxations! Adding disaggregate constraints ($x_{ij} \le d_j y_i$ alongside $\sum_j x_{ij} \le K_i y_i$) shrinks the LP feasible region toward the **integer convex hull**, slashing Branch-and-Bound nodes by orders of magnitude.
+
+<ChapterSummary>
+- **LP Relaxation** provides fast, provable optimality bounds.
+- **Tight formulations** minimize the integrality gap before branching even begins.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="18.1" level="Intermediate" title="Integrality Gap">
+If an MILP minimization problem has $Z_{\text{LP}}^* = 80$ and $Z_{\text{MILP}}^* = 100$, what is the relative integrality gap?
+<ExpandableSolution>
+$(100 - 80) / 100 = 20\%$.
+</ExpandableSolution>
+</Exercise>
+

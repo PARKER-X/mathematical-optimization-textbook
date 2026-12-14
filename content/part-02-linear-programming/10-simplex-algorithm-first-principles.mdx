@@ -1,0 +1,56 @@
+---
+title: "Simplex Algorithm — First Principles"
+slug: "simplex-algorithm-first-principles"
+part: "part-02-linear-programming"
+partTitle: "Part II: Linear Programming"
+partNumber: 2
+chapterNumber: 10
+description: "Deriving the Simplex algorithm from Basic Feasible Solutions, reduced costs, minimum ratio tests, pivot operations, degeneracy, and Bland's rule."
+learningObjectives:
+  - "Identify Basic Feasible Solutions (BFS) and basis matrices B."
+  - "Compute reduced costs and perform Simplex pivots by hand."
+  - "Explain degeneracy, cycling, and Bland's anti-cycling rule."
+prerequisites:
+  - "Chapter 9: Standard Form and Canonical Form"
+readingTime: "30 min"
+---
+
+## 1. Geometry to Algebra: Walking Between Vertices
+
+In $n=1000$ dimensions, we cannot list all vertices. **Simplex** starts at one vertex (BFS) and walks along improving edges until no improving edge exists.
+
+<SimplexVertexViz />
+
+## 2. Deriving Reduced Costs and the Ratio Test
+
+Partition $A = [B \mid N]$ where $B \in \mathbb{R}^{m \times m}$ is invertible, and $x = (x_B, x_N)$. From $Bx_B + Nx_N = b$:
+$$x_B = B^{-1}b - B^{-1}N x_N.$$
+Substituting into $Z = c_B^T x_B + c_N^T x_N$ gives:
+
+<EquationBlock
+  tex="Z = c_B^T B^{-1}b + \left(c_N^T - c_B^T B^{-1} N\right) x_N"
+  number="10.1"
+  caption="Simplex objective in terms of non-basic variables; the coefficient vector is the reduced cost."
+/>
+
+- **Entering variable:** Pick non-basic $x_j$ with $\bar{c}_j = c_j - c_B^T B^{-1} a_j > 0$ (for max).
+- **Leaving variable (Ratio Test):** $\theta^* = \min_{i : d_i > 0} \frac{(x_B)_i}{d_i}$ where $d = B^{-1} a_j$.
+
+## 3. Degeneracy and Bland's Rule
+
+When a basic variable equals $0$, $\theta^* = 0$ and a pivot changes the basis without moving geometrically. **Bland's Rule** (choose the lowest-index entering and leaving variable) prevents infinite cycling.
+
+<ChapterSummary>
+- **BFS = Vertex**; **Pivot = Walk along an edge**.
+- All reduced costs $\le 0$ (max) or $\ge 0$ (min) certifies global LP optimality.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="10.1" level="Intermediate" title="Unboundedness in Simplex">
+During a Simplex pivot for maximization, $\bar{c}_j > 0$, but every entry of $d = B^{-1}a_j$ is $\le 0$. What does this mean?
+<ExpandableSolution>
+As $x_j \to \infty$, $x_B = B^{-1}b - d x_j$ *increases* or stays constant, so no basic variable ever hits $0$. The LP is **unbounded**.
+</ExpandableSolution>
+</Exercise>
+

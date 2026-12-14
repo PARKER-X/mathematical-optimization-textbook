@@ -1,0 +1,40 @@
+---
+title: "Why Integer Variables?"
+slug: "why-integer-variables"
+part: "part-03-integer-programming"
+partTitle: "Part III: Integer and Mixed-Integer Programming"
+partNumber: 3
+chapterNumber: 15
+description: "Why continuous LP fails on indivisible decisions, the failure of naive rounding, and the formal distinction between Pure ILP and Mixed-Integer Linear Programming (MILP)."
+learningObjectives:
+  - "Explain why rounding fractional LP optima can be infeasible or suboptimal."
+  - "Distinguish Pure ILP, Binary IP, and Mixed-Integer Linear Programming (MILP)."
+  - "Recognize when integrality constraints are essential."
+prerequisites:
+  - "Part II: Linear Programming"
+readingTime: "18 min"
+---
+
+## 1. Opening Problem: 2.7 Factories and 1.6 Workers
+
+An LP tells a logistics planner to build $2.7$ warehouses and hire $1.6$ cranes. Rounding $2.7 \to 3$ violates the capital budget; rounding $2.7 \to 2$ leaves customer demand unserved!
+
+<Definition number="15.1" title="ILP vs. MILP">
+- **Pure ILP:** All decision variables must be integers ($x \in \mathbb{Z}^n$) with linear objective and linear constraints.
+- **MILP:** Some variables are integer/binary ($y \in \mathbb{Z}^p$) while others remain continuous ($x \in \mathbb{R}^n$).
+</Definition>
+
+<ChapterSummary>
+- Naive rounding of LP solutions frequently breaks constraints or misses the true integer optimum.
+- **MILP** combines discrete structural decisions with continuous operational flows.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="15.1" level="Beginner" title="ILP vs MILP">
+In a warehouse model where $y_i \in \{0, 1\}$ opens warehouse $i$ and $x_{ij} \ge 0$ is tons shipped, is this an ILP or MILP?
+<ExpandableSolution>
+It is an **MILP**, because $y_i$ are discrete (binary) while $x_{ij}$ are continuous.
+</ExpandableSolution>
+</Exercise>
+

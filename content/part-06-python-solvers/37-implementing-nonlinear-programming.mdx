@@ -1,0 +1,48 @@
+---
+title: "Implementing Nonlinear Programming"
+slug: "implementing-nonlinear-programming"
+part: "part-06-python-solvers"
+partTitle: "Part VI: Python and Optimization Solvers"
+partNumber: 6
+chapterNumber: 37
+description: "Implementing unconstrained, constrained, convex (CVXPY), and nonconvex (SciPy / Pyomo + IPOPT) nonlinear models in Python."
+learningObjectives:
+  - "Solve convex QPs and SOCPs in CVXPY with Disciplined Convex Programming."
+  - "Provide analytical gradients/Jacobians and multi-start initializations in SciPy."
+prerequisites:
+  - "Chapter 26: Convex Nonlinear Programming"
+readingTime: "24 min"
+---
+
+## 1. Convex Portfolio QP in CVXPY
+
+<PythonCode
+  filename="ch37_cvxpy_portfolio.py"
+  code={`import cvxpy as cp
+import numpy as np
+
+mu = np.array([0.08, 0.12, 0.15])
+Sigma = np.array([[0.02, 0.005, 0.002], [0.005, 0.04, 0.01], [0.002, 0.01, 0.07]])
+w = cp.Variable(3)
+
+prob = cp.Problem(
+    cp.Minimize(cp.quad_form(w, Sigma)),
+    [mu @ w >= 0.11, cp.sum(w) == 1, w >= 0],
+)
+prob.solve()
+print("Weights:", np.round(w.value, 4), "Min Std:", np.sqrt(prob.value).round(4))`}
+/>
+
+<ChapterSummary>
+- Use **CVXPY** whenever a problem is convex; use **IPOPT / SciPy SLSQP** with multi-start for smooth nonconvex NLPs.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="37.1" level="Beginner" title="Initial Guess Sensitivity">
+Why does `scipy.optimize.minimize` require `x0` while `CVXPY` does not?
+<ExpandableSolution>
+`scipy.optimize.minimize` supports general nonconvex NLPs via local search from `x0`; `CVXPY` solves convex conic problems where any starting point reaches the global optimum.
+</ExpandableSolution>
+</Exercise>
+

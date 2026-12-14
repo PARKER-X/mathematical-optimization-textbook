@@ -1,0 +1,37 @@
+---
+title: "Case Studies: Energy, Finance, Telecom and Pricing"
+slug: "case-studies-finance-energy-and-pricing"
+part: "part-07-case-studies"
+partTitle: "Part VII: Real-World Case Studies"
+partNumber: 7
+chapterNumber: 47
+description: "End-to-end case studies in Energy Dispatch, Markowitz Portfolio Optimization (QP), Telecom Routing, Diminishing-Returns Ad Pricing (NLP), and Capital Budgeting."
+learningObjectives:
+  - "Formulate Energy Dispatch, Portfolio QP, Telecom Flow, Ad-Spend NLP, and Capital Budgeting."
+  - "Select the right solver (HiGHS vs. CVXPY vs. IPOPT) for each domain."
+prerequisites:
+  - "Chapter 46: Case Studies: Supply Chain, Routing and Workforce"
+readingTime: "26 min"
+---
+
+## 1. Five High-Value Industrial & Financial Case Studies
+
+1. **Energy Dispatch (LP/NLP):** Minimize generation and peak-demand charges subject to ramp limits and power balance.
+2. **Portfolio Optimization (Convex QP):** Minimize variance $w^T \Sigma w$ subject to target return $\mu^T w \ge R_{\min}$ and $\sum w_i = 1$.
+3. **Telecommunications Routing (LP/MILP):** Route multi-commodity traffic flows under link bandwidth and congestion limits.
+4. **Advertising & Pricing (Convex NLP):** Maximize $\sum_k \alpha_k \ln(1 + \beta_k x_k)$ subject to total marketing budget $\sum_k x_k \le B$.
+5. **Capital Budgeting (Binary ILP):** Select project portfolio $z_k \in \{0,1\}$ maximizing NPV under capex limits and mutual exclusivity.
+
+<ChapterSummary>
+- Energy, finance, and pricing models frequently require **convex QP/NLP** rather than pure linear programming.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="47.1" level="Beginner" title="Portfolio Efficient Frontier">
+How do you trace the Markowitz efficient frontier using a QP solver?
+<ExpandableSolution>
+Solve the minimum-variance QP repeatedly across a grid of target return values $R_{\min}$, plotting $(\sigma(w^*), \mu^T w^*)$ at each point.
+</ExpandableSolution>
+</Exercise>
+

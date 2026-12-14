@@ -1,0 +1,44 @@
+---
+title: "Binary Decision Variables"
+slug: "binary-decision-variables"
+part: "part-03-integer-programming"
+partTitle: "Part III: Integer and Mixed-Integer Programming"
+partNumber: 3
+chapterNumber: 16
+description: "Encoding yes/no business rules, AND/OR logic, implications, mutual exclusivity, conditional constraints, indicator constraints, and Big-M pitfalls."
+learningObjectives:
+  - "Translate logical rules (AND, OR, IF-THEN, XOR) into linear inequalities over {0, 1}."
+  - "Formulate fixed-charge activation constraints using tight Big-M bounds."
+  - "Explain why oversized Big-M values cripple Branch-and-Bound solvers."
+prerequisites:
+  - "Chapter 15: Why Integer Variables?"
+readingTime: "24 min"
+---
+
+## 1. Binary Switches as Linear Algebra
+
+Let $z_A, z_B \in \{0, 1\}$ represent yes/no decisions:
+- **Mutual exclusivity (at most one):** $z_A + z_B \le 1$
+- **Implication ($B \implies A$):** $z_B \le z_A$
+- **At least one ($A \lor B$):** $z_A + z_B \ge 1$
+- **Fixed-charge activation ($x > 0 \implies z = 1$):** $0 \le x \le M z$
+
+<CommonMistake title="The Big-M Trap">
+Setting $M = 10^9$ in $x \le M z$ creates a loose LP relaxation where $z = 10^{-7}$ permits $x = 100$ without paying the fixed cost! Always derive the **tightest valid upper bound $M$** from machine capacity or demand.
+</CommonMistake>
+
+<ChapterSummary>
+- Binary variables convert discrete business logic into linear inequalities.
+- Tight **Big-$M$** constants are the single highest-leverage modeling habit in MILP.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="16.1" level="Intermediate" title="Either-Or Constraint">
+Model the rule: either $x \le 10$ OR $x \ge 25$ (with $0 \le x \le 50$).
+<ExpandableSolution>
+Introduce $z \in \{0, 1\}$: $x \le 10 + 40z$ and $x \ge 25(1 - z)$. When $z=0$, $x \le 10$ and $x \ge 25$? Wait: swap $z$: $x \le 10 + 40(1-z)$ and $x \ge 25(1-z)$? Let's check carefully:
+- $x \le 10 + 40z$ and $x \ge 25z$: if $z=0 \implies 0 \le x \le 10$; if $z=1 \implies 25 \le x \le 50$. Clean and exact!
+</ExpandableSolution>
+</Exercise>
+

@@ -1,0 +1,47 @@
+---
+title: "Constrained Nonlinear Optimization"
+slug: "constrained-nonlinear-optimization"
+part: "part-04-nonlinear-programming"
+partTitle: "Part IV: Nonlinear Programming"
+partNumber: 4
+chapterNumber: 25
+description: "Equality and inequality constraints in NLP: Lagrange multipliers, the Lagrangian, constraint qualifications, and the Karush-Kuhn-Tucker (KKT) conditions."
+learningObjectives:
+  - "Formulate the Lagrangian for equality and inequality constraints."
+  - "State and apply all four KKT conditions."
+  - "Interpret Lagrange multipliers as nonlinear shadow prices."
+prerequisites:
+  - "Chapter 24: Gradient-Based Optimization"
+readingTime: "28 min"
+---
+
+## 1. The Lagrangian and KKT Conditions
+
+For $\min f(x)$ s.t. $g_i(x) \le 0, \; h_j(x) = 0$, define $\mathcal{L}(x, \mu, \lambda) = f(x) + \sum_i \mu_i g_i(x) + \sum_j \lambda_j h_j(x)$.
+
+<Theorem number="25.1" title="KKT Necessary Conditions">
+Under a constraint qualification (such as LICQ or Slater's condition), any local minimum $x^*$ satisfies:
+1. **Stationarity:** $\nabla f(x^*) + \sum_i \mu_i^* \nabla g_i(x^*) + \sum_j \lambda_j^* \nabla h_j(x^*) = 0$
+2. **Primal Feasibility:** $g_i(x^*) \le 0, \quad h_j(x^*) = 0$
+3. **Dual Feasibility:** $\mu_i^* \ge 0 \quad \forall i$
+4. **Complementary Slackness:** $\mu_i^* g_i(x^*) = 0 \quad \forall i$
+</Theorem>
+
+Explore KKT complementary slackness interactively:
+
+<KKTViz />
+
+<ChapterSummary>
+- **KKT conditions** balance the objective gradient against active constraint normals.
+- Multipliers $\mu_i^*$ measure marginal objective sensitivity, just like LP shadow prices.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="25.1" level="Intermediate" title="KKT Inequality">
+Minimize $(x - 4)^2$ subject to $x \le 2$. Find $x^*$ and $\mu^*$.
+<ExpandableSolution>
+Stationarity: $2(x - 4) + \mu = 0$. Since $x = 4$ is infeasible, $x^* = 2$ (active), giving $2(2 - 4) + \mu^* = 0 \implies \mu^* = 4 \ge 0$.
+</ExpandableSolution>
+</Exercise>
+

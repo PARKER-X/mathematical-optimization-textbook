@@ -1,0 +1,46 @@
+---
+title: "Two-Phase Simplex and Big-M Method"
+slug: "two-phase-simplex-and-big-m"
+part: "part-02-linear-programming"
+partTitle: "Part II: Linear Programming"
+partNumber: 2
+chapterNumber: 11
+description: "Starting Simplex when the origin is infeasible: artificial variables, Phase I feasibility detection, Big-M numerical hazards, and infeasibility certificates."
+learningObjectives:
+  - "Construct Phase I auxiliary problems with artificial variables."
+  - "Detect infeasibility rigorously when Phase I optimum > 0."
+  - "Compare Two-Phase Simplex against the Big-M method."
+prerequisites:
+  - "Chapter 10: Simplex Algorithm — First Principles"
+readingTime: "22 min"
+---
+
+## 1. Opening Problem: When $(0, 0)$ Is Infeasible
+
+If a constraint is $x_1 + x_2 \ge 6$, setting $x_1 = x_2 = 0$ violates it! Simplex needs a starting BFS.
+
+## 2. Two-Phase Simplex
+
+Add **artificial variables** $a_i \ge 0$ to equations lacking an obvious identity column:
+- **Phase I:** Solve $\min \; W = \sum a_i$.
+  - If $W^* > 0$: no feasible solution exists (**certified infeasible**).
+  - If $W^* = 0$: drop artificial variables and enter **Phase II** with the original objective $c^T x$ from the valid BFS just discovered.
+
+## 3. Big-M vs. Two-Phase
+
+The **Big-M method** penalizes artificial variables in a single objective ($\min c^T x + M \sum a_i$), but choosing $M$ too large causes severe floating-point ill-conditioning. Modern solvers use **Two-Phase Simplex**.
+
+<ChapterSummary>
+- **Phase I** finds a feasible starting vertex or proves infeasibility.
+- **Two-Phase** avoids the numerical instability of arbitrary Big-$M$ penalties.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="11.1" level="Beginner" title="Phase I Interpretation">
+Suppose Phase I terminates with $W^* = 2.5$ and $a_1 = 2.5$. What do you conclude about the original LP?
+<ExpandableSolution>
+The original LP is **infeasible**; no $x \ge 0$ satisfies all constraints simultaneously.
+</ExpandableSolution>
+</Exercise>
+

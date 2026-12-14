@@ -1,0 +1,42 @@
+---
+title: "Network Optimization"
+slug: "network-optimization"
+part: "part-05-advanced-or"
+partTitle: "Part V: Advanced Operations Research"
+partNumber: 5
+chapterNumber: 30
+description: "Graph theory, Shortest Path, Max-Flow, Min-Cost Flow, Transportation, Assignment, Minimum Spanning Trees, and Total Unimodularity."
+learningObjectives:
+  - "Formulate Minimum-Cost Network Flow, Shortest Path, and Max-Flow."
+  - "Explain Total Unimodularity and why network LPs yield integer flows automatically."
+prerequisites:
+  - "Part III: Integer and Mixed-Integer Programming"
+readingTime: "24 min"
+---
+
+## 1. Minimum-Cost Network Flow
+
+Given a directed graph $G = (V, E)$ with node net-supplies $b_i$ ($\sum_i b_i = 0$) and arc capacities $u_{ij}$:
+
+<EquationBlock
+  tex="\min \sum_{(i,j)\in E} c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_{j} x_{ij} - \sum_{k} x_{ki} = b_i \;\forall i, \quad 0 \le x_{ij} \le u_{ij}"
+  number="30.1"
+  caption="Minimum-Cost Network Flow LP."
+/>
+
+Because the node-arc incidence matrix is **Totally Unimodular (TUM)**, every vertex of this LP with integer $b, u$ is **automatically integer**—no Branch and Bound required!
+
+<ChapterSummary>
+- Shortest Path, Max-Flow, Transportation, and Assignment are all special cases of **Min-Cost Flow**.
+- **TUM** gives integer solutions at LP speed.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="30.1" level="Beginner" title="Flow Conservation">
+If hub $H$ has $b_H = 0$ and incoming flow is $45$, what must outgoing flow equal?
+<ExpandableSolution>
+$45$ (outflow minus inflow $= 0$).
+</ExpandableSolution>
+</Exercise>
+

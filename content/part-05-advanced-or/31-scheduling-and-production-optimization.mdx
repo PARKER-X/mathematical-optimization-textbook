@@ -1,0 +1,36 @@
+---
+title: "Scheduling and Production Optimization"
+slug: "scheduling-and-production-optimization"
+part: "part-05-advanced-or"
+partTitle: "Part V: Advanced Operations Research"
+partNumber: 5
+chapterNumber: 31
+description: "Single-machine, parallel-machine, flow-shop, and job-shop MILP formulations with precedence, setup times, makespan minimization, and workforce shifts."
+learningObjectives:
+  - "Formulate precedence and disjunctive non-overlap constraints."
+  - "Minimize makespan C_max in job-shop scheduling."
+prerequisites:
+  - "Chapter 16: Binary Decision Variables"
+readingTime: "24 min"
+---
+
+## 1. Disjunctive Scheduling & Makespan
+
+Let $s_j \ge 0$ be the start time and $p_j$ the duration of job $j$. To minimize **makespan** $C_{\max} \ge s_j + p_j$:
+- **Precedence ($j \prec k$):** $s_k \ge s_j + p_j$.
+- **Disjunctive non-overlap on one machine:** Introduce $z_{jk} \in \{0, 1\}$ ($1$ if $j$ precedes $k$):
+  $$s_k \ge s_j + p_j - M(1 - z_{jk}), \qquad s_j \ge s_k + p_k - M z_{jk}.$$
+
+<ChapterSummary>
+- Binary ordering variables $z_{jk}$ resolve machine conflicts in job-shop MILPs.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="31.1" level="Intermediate" title="Tight Big-M for Scheduling">
+If all jobs finish by horizon $H = 100$, what is a tight Big-$M$ for $s_k \ge s_j + p_j - M(1 - z_{jk})$?
+<ExpandableSolution>
+$M = H = 100$ (or specifically $s_j^{\max} + p_j - s_k^{\min}$).
+</ExpandableSolution>
+</Exercise>
+

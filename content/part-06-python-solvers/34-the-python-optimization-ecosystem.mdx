@@ -1,0 +1,36 @@
+---
+title: "The Python Optimization Ecosystem"
+slug: "the-python-optimization-ecosystem"
+part: "part-06-python-solvers"
+partTitle: "Part VI: Python and Optimization Solvers"
+partNumber: 6
+chapterNumber: 34
+description: "Separating modeling languages (PuLP, Pyomo, CVXPY, OR-Tools) from solver kernels (HiGHS, CBC, SCIP, IPOPT, Gurobi, CPLEX) and licensing trade-offs."
+learningObjectives:
+  - "Distinguish algebraic modeling libraries from mathematical solver engines."
+  - "Select the right Python library and solver for LP, MILP, Routing, and Convex NLP."
+prerequisites:
+  - "Parts II–IV"
+readingTime: "20 min"
+---
+
+## 1. Modeling Languages vs. Solvers
+
+Never confuse the **modeling API** (which builds matrices) with the **solver engine** (which runs Simplex, Branch-and-Cut, or Interior-Point):
+- **Modeling APIs:** `SciPy`, `PuLP`, `Pyomo`, `CVXPY`, `Google OR-Tools`.
+- **Open-Source Solvers:** `HiGHS` (MIT, fast LP/MILP), `CBC`, `SCIP` (MILP/MINLP), `IPOPT` (large-scale NLP), `CLARABEL` (conic).
+- **Commercial Solvers:** `Gurobi`, `IBM CPLEX` (fastest industrial MILP/MIQP).
+
+<ChapterSummary>
+- **PuLP / Pyomo** target LP & MILP; **CVXPY** targets Convex NLP; **OR-Tools** excels at Vehicle Routing & CP-SAT.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="34.1" level="Beginner" title="API vs Solver">
+Is `Pyomo` a solver or an Algebraic Modeling Language (AML)?
+<ExpandableSolution>
+**Pyomo** is an Algebraic Modeling Language; it translates Python models into formats consumed by solvers like HiGHS, CBC, IPOPT, or Gurobi.
+</ExpandableSolution>
+</Exercise>
+

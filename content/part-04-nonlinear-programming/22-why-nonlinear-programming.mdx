@@ -1,0 +1,40 @@
+---
+title: "Why Nonlinear Programming?"
+slug: "why-nonlinear-programming"
+part: "part-04-nonlinear-programming"
+partTitle: "Part IV: Nonlinear Programming"
+partNumber: 4
+chapterNumber: 22
+description: "Recognizing nonlinear objectives and curved feasible regions: diminishing advertising returns, quadratic portfolio risk, and energy efficiency."
+learningObjectives:
+  - "Distinguish nonlinear objectives and nonlinear constraints from linear ones."
+  - "Recognize convex vs. nonconvex NLP landscapes."
+  - "Understand why NLP optima can lie strictly in the interior—not just at corners."
+prerequisites:
+  - "Chapter 6: Convexity — The Most Important Bridge"
+readingTime: "18 min"
+---
+
+## 1. Beyond Straight Lines
+
+Throughout this textbook, **NLP means Nonlinear Programming**. Real systems bend:
+- **Advertising:** Doubling spend yields diminishing marginal conversions ($\alpha \ln(1 + \beta s)$).
+- **Finance:** Portfolio variance $w^T \Sigma w$ is quadratic.
+- **Energy:** Power loss in transmission lines scales quadratically with current ($I^2 R$).
+
+Unlike LP, an NLP optimum can sit in the **smooth interior** of the feasible region, not at a vertex!
+
+<ChapterSummary>
+- NLP handles curved objectives and curved feasible boundaries.
+- Unlike LP, optimal NLP solutions need not lie at extreme points.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="22.1" level="Beginner" title="Recognizing NLP">
+Classify: $\min \; x_1^2 + 3x_2$ subject to $x_1 + x_2 \ge 4$.
+<ExpandableSolution>
+**Nonlinear Program (specifically, a convex Quadratic Program)** because the objective contains $x_1^2$ while the constraint is linear.
+</ExpandableSolution>
+</Exercise>
+

@@ -12,7 +12,7 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: ["var(--font-inter)", "system-ui", "sans-serif"],
-        serif: ["var(--font-serif)", "Georgia", "serif"],
+        serif: ["var(--font-fraunces)", "Georgia", "serif"],
         mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },
       colors: {
@@ -20,7 +20,7 @@ const config: Config = {
         surface: "var(--bg-surface)",
         ink: "var(--text-primary)",
         muted: "var(--text-muted)",
-        hairline: "var(--border-color)",
+        hairline: "var(--border-soft)",
         accent: "var(--accent-primary)",
         amberaccent: "var(--accent-secondary)",
       },
@@ -30,4 +30,3 @@ const config: Config = {
 };
 
 export default config;
-

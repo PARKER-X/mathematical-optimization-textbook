@@ -1,0 +1,61 @@
+---
+title: "Functions, Equations and Inequalities"
+slug: "functions-equations-and-inequalities"
+part: "part-01-foundations"
+partTitle: "Part I: Mathematical Foundations"
+partNumber: 1
+chapterNumber: 2
+description: "Why the mathematical shape of your objective and constraints—linear, quadratic, exponential, or logarithmic—determines which optimization solver can solve your problem."
+learningObjectives:
+  - "Distinguish linear, quadratic, polynomial, exponential, and logarithmic functions."
+  - "Interpret equations as boundaries and inequalities as feasible regions."
+  - "Identify why different function classes lead to LP, QP, or general NLP."
+prerequisites:
+  - "Chapter 1: The Mathematics of Decision Making"
+readingTime: "18 min"
+---
+
+## 1. Opening Problem: Pricing vs. Production
+
+A factory's **cost** for producing $x$ units at constant unit cost $c$ is linear: $C(x) = cx$. But when the marketing team models **advertising conversions** as a function of spend $s$, doubling the ad budget does *not* double sales—it follows a diminishing-returns curve such as $R(s) = \alpha \ln(1 + \beta s)$.
+
+Why does this distinction matter? Because the **shape** of the functions in your model dictates whether your problem takes milliseconds (LP) or requires iterative calculus (NLP).
+
+## 2. Taxonomy of Functions in Optimization
+
+<Definition number="2.1" title="Linear vs. Nonlinear Functions">
+- **Linear (Affine):** $f(x) = a_1 x_1 + \dots + a_n x_n + b$. Constant slope everywhere; no products $x_1 x_2$, powers $x^2$, or logs.
+- **Quadratic:** $f(x) = \frac{1}{2} x^T Q x + c^T x$ (e.g., portfolio variance).
+- **Exponential & Logarithmic:** $e^{ax}$, $\ln(1 + bx)$ (diminishing returns, entropy, geometric programming).
+</Definition>
+
+## 3. Equations, Inequalities, and Feasible Regions
+
+An **equality** $g(x) = b$ restricts decisions to a thin surface (e.g., flow conservation: inflow = outflow). An **inequality** $g(x) \le b$ carves out a solid region (e.g., capacity limits). The intersection of all constraints is the **feasible region** $\mathcal{F}$:
+
+<EquationBlock
+  tex="\mathcal{F} = \{ x \in \mathbb{R}^n : g_i(x) \le b_i \;\forall i, \quad h_j(x) = d_j \;\forall j \}"
+  number="2.1"
+  caption="General feasible region defined by inequalities and equalities."
+/>
+
+<WorkedExample number="2.1" title="Classifying Optimization Models by Function Shape">
+1. $\min \; 3x_1 + 5x_2$ s.t. $x_1 + 2x_2 \ge 10$ → **Linear Program (LP)**.
+2. $\min \; x_1^2 + 4x_2^2$ s.t. $x_1 + x_2 = 1$ → **Quadratic Program (QP)** (convex NLP).
+3. $\min \; \sin(x_1) + x_2^2$ s.t. $x_1^2 + x_2^2 \le 4$ → **Nonconvex NLP**.
+</WorkedExample>
+
+<ChapterSummary>
+- Function structure determines solver choice: linear functions yield **LP**, quadratic yield **QP**, smooth curves yield **NLP**.
+- Inequalities define **volumes**; equalities define **surfaces**.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="2.1" level="Beginner" title="Linearity Check">
+Is $f(x_1, x_2) = 3x_1 - 2x_1 x_2 + 5$ a linear function? Why or why not?
+<ExpandableSolution>
+**No.** The cross-product term $-2x_1 x_2$ multiplies two decision variables together, making $f$ **bilinear (nonlinear)**.
+</ExpandableSolution>
+</Exercise>
+

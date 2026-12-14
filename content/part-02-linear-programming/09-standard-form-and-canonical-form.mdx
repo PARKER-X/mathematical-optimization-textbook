@@ -1,0 +1,52 @@
+---
+title: "Standard Form and Canonical Form"
+slug: "standard-form-and-canonical-form"
+part: "part-02-linear-programming"
+partTitle: "Part II: Linear Programming"
+partNumber: 2
+chapterNumber: 9
+description: "Converting any mix of <=, >=, =, maximization, and unrestricted variables into clean matrix standard form for algebraic solvers."
+learningObjectives:
+  - "Convert inequalities to equalities using slack and surplus variables."
+  - "Handle unrestricted (free) variables and non-positive variables."
+  - "Write any LP in standard matrix form min c^T x s.t. Ax = b, x >= 0."
+prerequisites:
+  - "Chapter 8: Graphical Solution of Linear Programming"
+readingTime: "18 min"
+---
+
+## 1. Why Standardize?
+
+Real models have $\le$, $\ge$, $=$, $\max$, $\min$, and variables that can be negative. Solvers only want **one** universal algebraic format:
+
+<EquationBlock
+  tex="\min \; c^T x \quad \text{subject to} \quad Ax = b, \quad x \ge 0, \quad b \ge 0"
+  number="9.1"
+  caption="Standard equality form of a Linear Program."
+/>
+
+## 2. The Four Transformation Rules
+
+1. **Maximization to Minimization:** $\max \; c^T x \iff -\min \; (-c^T x)$.
+2. **$\le$ to $=$:** Add non-negative **slack** $s_i \ge 0$: $a_i^T x + s_i = b_i$.
+3. **$\ge$ to $=$:** Subtract non-negative **surplus** $e_i \ge 0$: $a_i^T x - e_i = b_i$.
+4. **Free (unrestricted) variable $x_j \in \mathbb{R}$:** Split into $x_j = x_j^+ - x_j^-$ with $x_j^+, x_j^- \ge 0$.
+
+<WorkedExample number="9.1" title="Full Standardization">
+Convert $\max \; 2x_1 - x_2$ s.t. $x_1 + x_2 \ge 3$, $x_1 \ge 0$, $x_2 \in \mathbb{R}$:
+$$\min \; -2x_1 + x_2^+ - x_2^- \quad \text{s.t.} \quad x_1 + x_2^+ - x_2^- - e_1 = 3, \quad x_1, x_2^+, x_2^-, e_1 \ge 0.$$
+</WorkedExample>
+
+<ChapterSummary>
+- Every LP, no matter how messy, reduces algebraically to $\min c^T x$ s.t. $Ax = b, x \ge 0$.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="9.1" level="Beginner" title="Negative RHS">
+If a constraint is $2x_1 - x_2 = -5$, how do you make $b \ge 0$?
+<ExpandableSolution>
+Multiply the entire equation by $-1$: $-2x_1 + x_2 = 5$.
+</ExpandableSolution>
+</Exercise>
+

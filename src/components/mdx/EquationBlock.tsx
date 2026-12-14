@@ -36,14 +36,14 @@ export function EquationBlock({ tex, number, caption }: EquationBlockProps) {
   };
 
   return (
-    <div className="math-block group relative my-6 rounded-lg border border-hairline bg-surface/60 px-4 py-3">
+    <div className="math-block brutal-card group relative my-6 px-4 py-3.5">
       <div className="flex items-center justify-between gap-3">
         <div
           className="flex-1 overflow-x-auto py-1 text-center"
           dangerouslySetInnerHTML={{ __html: html }}
         />
         {number && (
-          <span className="shrink-0 font-mono text-xs text-muted select-none">
+          <span className="shrink-0 font-mono text-xs font-semibold text-muted select-none">
             ({number})
           </span>
         )}
@@ -53,7 +53,7 @@ export function EquationBlock({ tex, number, caption }: EquationBlockProps) {
         type="button"
         onClick={handleCopy}
         title="Copy LaTeX"
-        className="no-print absolute right-2 top-2 inline-flex items-center gap-1 rounded border border-hairline bg-paper px-2 py-0.5 text-[11px] text-muted opacity-0 transition-opacity group-hover:opacity-100 hover:text-ink"
+        className="no-print absolute right-2 top-2 inline-flex items-center gap-1 rounded border border-[var(--border-color)] bg-paper px-2 py-0.5 font-mono text-[10px] font-semibold text-ink opacity-0 transition-opacity group-hover:opacity-100"
       >
         {copied ? (
           <>
@@ -69,9 +69,10 @@ export function EquationBlock({ tex, number, caption }: EquationBlockProps) {
       </button>
 
       {caption && (
-        <p className="mt-1.5 text-center text-xs text-muted">{caption}</p>
+        <p className="mt-1.5 text-center font-mono text-[11px] text-muted">
+          {caption}
+        </p>
       )}
     </div>
   );
 }
-

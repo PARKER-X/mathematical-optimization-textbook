@@ -1,0 +1,52 @@
+---
+title: "Introduction to Linear Programming"
+slug: "introduction-to-linear-programming"
+part: "part-02-linear-programming"
+partTitle: "Part II: Linear Programming"
+partNumber: 2
+chapterNumber: 7
+description: "Deriving the classical production planning LP from scratch: decision variables, resource limits, binding constraints, slack, surplus, and pathological cases."
+learningObjectives:
+  - "Formulate multi-product resource allocation LPs from scratch."
+  - "Compute slack and surplus to classify binding vs. non-binding constraints."
+  - "Recognize redundant constraints, infeasibility, and unboundedness."
+prerequisites:
+  - "Part I: Mathematical Foundations"
+readingTime: "20 min"
+---
+
+## 1. Opening Problem: Production Planning
+
+A furniture maker produces **Desks ($x_1$)** and **Tables ($x_2$)** using Carpentry ($2x_1 + x_2 \le 10$) and Finishing ($x_1 + 2x_2 \le 11$) hours, earning $40$ USD per desk and $30$ USD per table.
+
+<EquationBlock
+  tex="\max_{x_1, x_2 \ge 0} \; 40x_1 + 30x_2 \quad \text{s.t.} \quad 2x_1 + x_2 \le 10, \quad x_1 + 2x_2 \le 11"
+  number="7.1"
+  caption="Classical two-product LP."
+/>
+
+## 2. Slack, Surplus, and Binding Constraints
+
+For any $\le$ constraint $a_i^T x \le b_i$, **slack** is $s_i = b_i - a_i^T x \ge 0$. For a $\ge$ constraint $a_i^T x \ge b_i$, **surplus** is $e_i = a_i^T x - b_i \ge 0$. When $s_i = 0$ (or $e_i = 0$), the constraint is **binding**—it actively restricts the solution.
+
+## 3. Redundancy, Infeasibility, and Unboundedness
+
+- **Redundant constraint:** Removing it does not change the feasible region (e.g., $x_1 \le 100$ when $2x_1 \le 10$).
+- **Infeasible LP:** No point satisfies all constraints simultaneously.
+- **Unbounded LP:** Objective improves forever—almost always indicates a missing constraint in the model.
+
+<ChapterSummary>
+- LP assumes proportionality, additivity, divisibility (continuous variables), and certainty.
+- Slack ($s_i$) measures unused capacity; binding constraints ($s_i = 0$) govern the optimum.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="7.1" level="Beginner" title="Slack Calculation">
+At $(x_1, x_2) = (3, 4)$ in Eq. (7.1), compute the slack on both constraints.
+<ExpandableSolution>
+Carpentry: $10 - (2(3) + 4) = 0$ (binding).
+Finishing: $11 - (3 + 2(4)) = 0$ (binding).
+</ExpandableSolution>
+</Exercise>
+

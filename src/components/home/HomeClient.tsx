@@ -10,8 +10,7 @@ import {
   ChevronRight,
   Clock,
   Download,
-  GraduationCap,
-  Layers,
+  Play,
 } from "lucide-react";
 import type { PartGroup } from "@/types/book";
 import { SiteHeader } from "@/components/layout/SiteHeader";
@@ -24,48 +23,163 @@ interface HomeClientProps {
   firstSlug: string;
 }
 
-const TOPICS = [
-  "Mathematical Foundations",
-  "Linear Programming (LP)",
-  "Integer Linear Programming (ILP)",
-  "Mixed Integer Linear Programming (MILP)",
-  "Nonlinear Programming (NLP)",
-  "Convex Optimization",
-  "Operations Research",
-  "Real-World Optimization Applications",
-  "Building Optimization SaaS",
+const PILLARS = [
+  { id: "01", name: "Foundations", color: "#5eead4", slug: "mathematics-of-decision-making", x: 64, y: 80 },
+  { id: "02", name: "Linear (LP)", color: "#c4b5fd", slug: "introduction-to-linear-programming", x: 78, y: 30 },
+  { id: "03", name: "Integer (ILP)", color: "#fcd34d", slug: "why-integer-variables", x: 82, y: 58 },
+  { id: "04", name: "MILP", color: "#86efac", slug: "binary-decision-variables", x: 22, y: 58 },
+  { id: "05", name: "Convex NLP", color: "#93c5fd", slug: "convex-nonlinear-programming", x: 50, y: 18 },
+  { id: "06", name: "Nonconvex", color: "#f9a8d4", slug: "nonconvex-optimization", x: 36, y: 80 },
+  { id: "07", name: "Opt SaaS", color: "#fdba74", slug: "what-is-optimization-saas", x: 20, y: 28 },
 ];
 
-const ROADMAP = [
+const TAXONOMY_ROWS = [
   {
-    step: "01",
-    title: "Mathematical Foundations",
-    path: "Linear Algebra → Calculus → Geometry → Convexity",
+    num: "01",
+    name: "Linear (LP)",
+    bg: "#5eead4",
+    summary: "Continuous decisions, linear objectives, and polytope geometry. Solved to global optimality via Simplex or Interior-Point.",
+    meta: "Form: min cᵀx s.t. Ax ≤ b, x ≥ 0",
+    links: [
+      { label: "ch07-intro-lp", slug: "introduction-to-linear-programming" },
+      { label: "ch10-simplex", slug: "simplex-algorithm-first-principles" },
+    ],
   },
   {
-    step: "02",
-    title: "Linear Programming",
-    path: "Formulation → Polytopes → Simplex → Duality → Sensitivity",
+    num: "02",
+    name: "Integer (ILP)",
+    bg: "#fcd34d",
+    summary: "Pure discrete choices—yes/no selections, routing, and scheduling—where rounding an LP solution breaks feasibility.",
+    meta: "Domain: x ∈ ℤⁿ (or {0, 1}ⁿ)",
+    links: [
+      { label: "ch15-why-integers", slug: "why-integer-variables" },
+      { label: "ch19-branch-bound", slug: "branch-and-bound" },
+    ],
   },
   {
-    step: "03",
-    title: "Integer & Mixed-Integer",
-    path: "Binary Logic → LP Relaxation → Branch & Bound → Cutting Planes",
+    num: "03",
+    name: "Mixed-Integer",
+    bg: "#86efac",
+    summary: "Combines binary switches (open a warehouse) with continuous flows (ship units). The workhorse of industrial Operations Research.",
+    meta: "Engine: LP Relaxation + Branch & Cut",
+    links: [
+      { label: "ch16-binary-logic", slug: "binary-decision-variables" },
+      { label: "ch21-advanced-milp", slug: "advanced-milp-modeling" },
+    ],
   },
   {
-    step: "04",
-    title: "Nonlinear Programming",
-    path: "Gradients → Hessians → Lagrange Multipliers → KKT → Convex vs Nonconvex",
+    num: "04",
+    name: "Convex NLP",
+    bg: "#93c5fd",
+    summary: "Curved objectives and constraints (portfolio variance, diminishing returns) where every local optimum is a certified global optimum.",
+    meta: "Condition: ∇²f(x) ⪰ 0 · KKT sufficient",
+    links: [
+      { label: "ch06-convexity", slug: "convexity-the-most-important-bridge" },
+      { label: "ch26-convex-nlp", slug: "convex-nonlinear-programming" },
+    ],
   },
   {
-    step: "05",
-    title: "Advanced OR & Solvers",
-    path: "Networks → Scheduling → Stochastic/Robust → Python (PuLP, Pyomo, HiGHS, CVXPY)",
+    num: "05",
+    name: "Nonconvex NLP",
+    bg: "#f9a8d4",
+    summary: "Multiple local valleys and saddle points. Gradient methods find local KKT points; spatial Branch & Bound seeks global certificates.",
+    meta: "Solvers: IPOPT, SQP, Spatial B&B",
+    links: [
+      { label: "ch25-kkt", slug: "constrained-nonlinear-optimization" },
+      { label: "ch27-nonconvex", slug: "nonconvex-optimization" },
+    ],
   },
   {
-    step: "06",
-    title: "Case Studies & SaaS",
-    path: "10 Industry Models → Optimization Engine → FastAPI → Commercial SaaS",
+    num: "06",
+    name: "Stochastic",
+    bg: "#c4b5fd",
+    summary: "Decisions made before uncertain demand or prices are realized, hedged with two-stage recourse or robust uncertainty sets.",
+    meta: "Form: min cᵀx + E[Q(x, ω)]",
+    links: [
+      { label: "ch32-stochastic", slug: "stochastic-and-robust-optimization" },
+      { label: "ch33-decomposition", slug: "decomposition-and-large-scale-optimization" },
+    ],
+  },
+  {
+    num: "07",
+    name: "Opt SaaS",
+    bg: "#fdba74",
+    summary: "Turning mathematical models into multi-tenant commercial software with FastAPI, Redis worker queues, and scenario dashboards.",
+    meta: "Stack: FastAPI + HiGHS/Pyomo + Postgres",
+    links: [
+      { label: "ch40-architecture", slug: "designing-an-optimization-saas-architecture" },
+      { label: "ch41-engine", slug: "building-a-reusable-optimization-engine" },
+    ],
+  },
+];
+
+const PIPELINE_STAGES = [
+  {
+    stage: "STAGE 01",
+    title: "Real Problem",
+    desc: "Identify decisions, trade-offs & bottlenecks",
+    pills: [
+      { label: "01 Foundations", color: "#5eead4" },
+      { label: "07 Case Studies", color: "#fdba74" },
+    ],
+    detail: "Start with an operational bottleneck—never a bare formula. Separate controllable decisions from fixed parameters.",
+    chapters: ["ch01-decisions", "ch39-saas-value"],
+  },
+  {
+    stage: "STAGE 02",
+    title: "Math Model",
+    desc: "Variables, objective & linear/nonlinear constraints",
+    pills: [
+      { label: "02 LP", color: "#c4b5fd" },
+      { label: "03 MILP", color: "#86efac" },
+      { label: "04 NLP", color: "#93c5fd" },
+    ],
+    detail: "Translate business rules into tight equations. Check units, convexity, and Big-M bounds before touching code.",
+    chapters: ["ch07-lp", "ch16-binary", "ch29-choosing-model"],
+  },
+  {
+    stage: "STAGE 03",
+    title: "Relaxation",
+    desc: "Drop integrality or linearize to bound optimum",
+    pills: [
+      { label: "03 LP Relax", color: "#fcd34d" },
+      { label: "05 Cuts", color: "#f9a8d4" },
+    ],
+    detail: "LP relaxations and valid inequalities (cutting planes) compute provable dual bounds without enumerating combinations.",
+    chapters: ["ch18-relaxation", "ch20-cutting-planes"],
+  },
+  {
+    stage: "STAGE 04",
+    title: "Solver Engine",
+    desc: "Simplex, Branch & Cut, Interior-Point, SQP",
+    pills: [
+      { label: "06 HiGHS / SCIP", color: "#5eead4" },
+      { label: "06 IPOPT / CVXPY", color: "#93c5fd" },
+    ],
+    detail: "Presolve, basis pivots, tree search, or Newton-KKT steps execute inside isolated Python/C++ solver kernels.",
+    chapters: ["ch10-simplex", "ch19-branch-bound", "ch34-ecosystem"],
+  },
+  {
+    stage: "STAGE 05",
+    title: "Duals & Debug",
+    desc: "Shadow prices, sensitivity & IIS diagnosis",
+    pills: [
+      { label: "02 Duality", color: "#c4b5fd" },
+      { label: "06 Debugging", color: "#fdba74" },
+    ],
+    detail: "Extract shadow prices to value scarce resources, or compute an Irreducible Infeasible Subsystem (IIS) when rules clash.",
+    chapters: ["ch12-duality", "ch13-sensitivity", "ch38-debugging"],
+  },
+  {
+    stage: "STAGE 06",
+    title: "Opt SaaS",
+    desc: "Async queues, APIs & scenario comparison UI",
+    pills: [
+      { label: "08 FastAPI", color: "#86efac" },
+      { label: "08 Workers", color: "#fcd34d" },
+    ],
+    detail: "Wrap the reusable optimization engine in FastAPI, Redis queues, versioned Postgres datasets, and executive what-if dashboards.",
+    chapters: ["ch40-architecture", "ch42-apis", "ch45-commercial"],
   },
 ];
 
@@ -73,10 +187,13 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [completedSlugs, setCompletedSlugs] = useState<string[]>([]);
   const [lastReadSlug, setLastReadSlug] = useState<string | null>(null);
+  const [activePillar, setActivePillar] = useState("01");
+  const [activeTaxRow, setActiveTaxRow] = useState(0);
+  const [activeStage, setActiveStage] = useState(2);
   const [openParts, setOpenParts] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {};
     parts.forEach((p, idx) => {
-      init[p.part] = idx < 3;
+      init[p.part] = idx < 2;
     });
     return init;
   });
@@ -108,182 +225,341 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
     totalChapters > 0
       ? Math.round((completedSlugs.length / totalChapters) * 100)
       : 0;
-
   const continueSlug = lastReadSlug || firstSlug;
+  const selectedPillar =
+    PILLARS.find((p) => p.id === activePillar) || PILLARS[0];
+  const selectedStageObj = PIPELINE_STAGES[activeStage];
 
   return (
-    <div className="min-h-screen bg-paper text-ink">
+    <div className="min-h-screen text-ink">
       <SiteHeader onOpenSearch={() => setSearchOpen(true)} />
 
-      <main className="mx-auto max-w-5xl px-4 sm:px-6 py-12 sm:py-16 space-y-16">
-        {/* Hero Section */}
-        <section className="space-y-6 border-b border-hairline pb-12">
-          <div className="inline-flex items-center gap-2 rounded-full border border-hairline bg-surface px-3 py-1 text-xs font-medium text-muted">
-            <GraduationCap className="h-3.5 w-3.5 text-accent" />
-            <span>Open-Access Interactive University Textbook</span>
-          </div>
-
-          <div className="space-y-3">
-            <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-ink">
-              Mathematical Optimization
-            </h1>
-            <p className="font-serif text-xl sm:text-2xl text-muted leading-snug max-w-3xl">
-              First Principles of Linear, Integer, Mixed-Integer and Nonlinear
-              Programming — From Mathematical Foundations to Real-World
-              Optimization SaaS.
-            </p>
-          </div>
-
-          <p className="max-w-3xl text-base leading-relaxed text-ink/85">
-            A rigorous, intuition-first course in mathematical decision-making.
-            Rather than treating solvers as black boxes, every chapter starts
-            with a concrete operational problem, derives the mathematical
-            structure by hand, visualizes the geometry, implements the model in
-            Python, and shows how to engineer commercial optimization software.
-          </p>
-
-          <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
-            <span>
-              <strong className="text-ink">Editorial Team:</strong>{" "}
-              Mathematical Optimization &amp; Operations Research Collective
-            </span>
-            <span>·</span>
-            <span>{parts.length} Parts</span>
-            <span>·</span>
-            <span>{totalChapters} Chapters</span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <Link
-              href={`/chapters/${continueSlug}`}
-              className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-white dark:text-slate-950 hover:opacity-90 transition-opacity"
-            >
-              <BookOpen className="h-4 w-4" />
-              <span>
-                {lastReadSlug ? "Continue Reading" : "Start Reading"}
-              </span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-
-            <a
-              href="/mathematical-optimization-textbook.pdf"
-              download="Mathematical-Optimization-Textbook.pdf"
-              className="inline-flex items-center gap-2 rounded-lg border border-hairline bg-surface px-5 py-2.5 text-sm font-semibold text-ink hover:bg-[var(--bg-subtle)] transition-colors"
-            >
-              <Download className="h-4 w-4 text-accent" />
-              <span>Download Complete Book PDF</span>
-            </a>
-          </div>
-
-          {/* Reading Progress Summary */}
-          <div className="max-w-md rounded-lg border border-hairline bg-surface p-3.5">
-            <div className="flex items-center justify-between text-xs mb-1.5">
-              <span className="font-medium text-muted">
-                Your Study Progress
-              </span>
-              <span className="font-mono font-semibold text-ink">
-                {completedSlugs.length} / {totalChapters} chapters ({pct}%)
-              </span>
+      <main className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16 space-y-20">
+        {/* HERO SECTION (Field Guide Style) */}
+        <section className="grid gap-10 lg:grid-cols-[1.05fr_1fr] items-center">
+          <div className="space-y-6">
+            <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-widest text-muted">
+              <span className="inline-block h-2 w-2 bg-ink" />
+              <span>A First-Principles Course · {totalChapters} Chapters</span>
             </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+
+            <h1 className="font-serif text-4xl sm:text-5xl lg:text-[3.4rem] font-extrabold tracking-tight leading-[1.08] text-ink">
+              Mathematical{" "}
+              <span className="italic wavy-underline">Optimization</span>
+            </h1>
+
+            <p className="text-base sm:text-lg leading-relaxed text-muted max-w-xl">
+              First Principles of Linear, Integer, Mixed-Integer and Nonlinear
+              Programming—from real-world operational trade-offs and Gilbert
+              Strang–style derivations to Python solvers and commercial{" "}
+              <strong className="text-ink font-semibold">
+                Optimization SaaS
+              </strong>
+              .
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link
+                href={`/chapters/${continueSlug}`}
+                className="brutal-btn inline-flex items-center gap-2 rounded-lg bg-[#5eead4] px-5 py-2.5 text-sm font-bold text-slate-950"
+              >
+                <BookOpen className="h-4 w-4" />
+                <span>
+                  {lastReadSlug ? "Continue reading" : "Start reading Ch. 1"}
+                </span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+
+              <a
+                href="/mathematical-optimization-textbook.pdf"
+                download="Mathematical-Optimization-Textbook.pdf"
+                className="brutal-btn inline-flex items-center gap-2 rounded-lg bg-surface px-5 py-2.5 text-sm font-bold text-ink"
+              >
+                <Download className="h-4 w-4" />
+                <span>Download Book PDF</span>
+              </a>
+            </div>
+
+            <div className="max-w-sm pt-1">
+              <div className="flex items-center justify-between font-mono text-[11px] text-muted mb-1">
+                <span>STUDY PROGRESS</span>
+                <span className="text-ink font-semibold">
+                  {completedSlugs.length}/{totalChapters} ({pct}%)
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full border border-[var(--border-color)] bg-surface">
+                <div
+                  className="h-full bg-[#5eead4] transition-all duration-300"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* FIG. 1 Interactive Hub-and-Spoke Diagram */}
+          <div className="brutal-card p-5">
+            <div className="relative h-[290px] w-full select-none">
+              <svg
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+                className="absolute inset-0 h-full w-full"
+              >
+                {PILLARS.map((p) => (
+                  <line
+                    key={p.id}
+                    x1={50}
+                    y1={48}
+                    x2={p.x}
+                    y2={p.y}
+                    stroke={p.id === activePillar ? p.color : "currentColor"}
+                    strokeOpacity={p.id === activePillar ? 0.95 : 0.22}
+                    strokeWidth={p.id === activePillar ? 0.9 : 0.45}
+                    strokeDasharray="1.8 1.5"
+                  />
+                ))}
+              </svg>
+
+              {/* Center Hub */}
               <div
-                className="h-full bg-accent transition-all duration-300"
-                style={{ width: `${pct}%` }}
-              />
+                style={{ left: "50%", top: "48%" }}
+                className="absolute -translate-x-1/2 -translate-y-1/2 rounded-lg border-[1.5px] border-[var(--border-color)] bg-[#141413] px-4 py-2.5 text-center font-mono text-xs font-bold tracking-wider text-white shadow-sm"
+              >
+                OPTIMIZE
+              </div>
+
+              {/* Surrounding Nodes */}
+              {PILLARS.map((p) => {
+                const isActive = p.id === activePillar;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setActivePillar(p.id)}
+                    style={{
+                      left: `${p.x}%`,
+                      top: `${p.y}%`,
+                      backgroundColor: isActive ? p.color : "var(--bg-surface)",
+                    }}
+                    className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-lg border-[1.5px] border-[var(--border-color)] px-2.5 py-1.5 text-center transition-transform ${
+                      isActive
+                        ? "scale-105 text-slate-950 shadow-[2px_2px_0px_#141413]"
+                        : "text-ink hover:scale-105"
+                    }`}
+                  >
+                    <div className="font-serif text-sm font-bold leading-none">
+                      {p.id}
+                    </div>
+                    <div className="mt-0.5 text-[10px] font-medium whitespace-nowrap">
+                      {p.name}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-2 flex items-center justify-between border-t border-hairline pt-3 font-mono text-[11px] text-muted">
+              <span>FIG. 1 — Seven pillars of modern optimization</span>
+              <Link
+                href={`/chapters/${selectedPillar.slug}`}
+                style={{ backgroundColor: selectedPillar.color }}
+                className="rounded border border-[var(--border-color)] px-2 py-0.5 font-semibold text-slate-950 hover:opacity-90"
+              >
+                {selectedPillar.id} {selectedPillar.name} →
+              </Link>
             </div>
           </div>
         </section>
 
-        {/* Topics & Prerequisites */}
-        <section className="grid gap-8 md:grid-cols-2">
-          <div className="space-y-3">
-            <h2 className="text-lg font-bold tracking-tight text-ink">
-              Topics Covered
+        {/* SECTION 01 / TAXONOMY */}
+        <section id="taxonomy" className="space-y-5 scroll-mt-20">
+          <div>
+            <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
+              01 / TAXONOMY
+            </div>
+            <h2 className="mt-1 font-serif text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
+              Not one algorithm. Seven families.
             </h2>
-            <div className="flex flex-wrap gap-2">
-              {TOPICS.map((topic) => (
-                <span
-                  key={topic}
-                  className="rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink"
+            <p className="mt-2 max-w-2xl text-sm sm:text-base text-muted">
+              Choosing the right mathematical formulation matters more than
+              tuning solver flags. Hover or click any row to inspect its
+              structure and jump straight to the chapters.
+            </p>
+          </div>
+
+          <div className="border-t-[1.5px] border-[var(--border-color)] divide-y divide-[var(--border-color)]">
+            {TAXONOMY_ROWS.map((row, idx) => {
+              const active = idx === activeTaxRow;
+              return (
+                <div
+                  key={row.num}
+                  onMouseEnter={() => setActiveTaxRow(idx)}
+                  onClick={() => setActiveTaxRow(idx)}
+                  style={{
+                    backgroundColor: active ? row.bg : "transparent",
+                  }}
+                  className={`grid gap-4 px-4 py-4 transition-colors cursor-pointer md:grid-cols-[80px_190px_1fr] items-center ${
+                    active ? "text-slate-950" : "text-ink"
+                  }`}
                 >
-                  {topic}
+                  <div className="font-serif text-2xl sm:text-3xl font-extrabold">
+                    {row.num}
+                  </div>
+                  <div className="font-serif text-xl font-bold">{row.name}</div>
+                  <div className="space-y-2">
+                    <p className="text-sm leading-snug">{row.summary}</p>
+                    {active && (
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5 font-mono text-[11px]">
+                        <span className="rounded border border-slate-950/30 bg-white/60 px-2 py-0.5">
+                          {row.meta}
+                        </span>
+                        {row.links.map((l) => (
+                          <Link
+                            key={l.slug}
+                            href={`/chapters/${l.slug}`}
+                            className="rounded border border-slate-950 bg-white/90 px-2 py-0.5 font-semibold hover:bg-white"
+                          >
+                            {l.label} →
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* SECTION 02 / THE BIG PICTURE (6-Stage Spine) */}
+        <section id="pipeline" className="space-y-5 scroll-mt-20">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
+                02 / THE BIG PICTURE
+              </div>
+              <h2 className="mt-1 font-serif text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
+                The 6-stage optimization pipeline
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm text-muted">
+                Every chapter and SaaS project follows this six-stage spine.
+                Click any stage to see how theory connects to production solvers.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setActiveStage((s) => (s + 1) % PIPELINE_STAGES.length)
+              }
+              className="brutal-btn inline-flex items-center gap-1.5 rounded-lg bg-surface px-3.5 py-2 font-mono text-xs font-semibold text-ink"
+            >
+              <Play className="h-3.5 w-3.5" />
+              <span>Step stage</span>
+            </button>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+            {PIPELINE_STAGES.map((st, idx) => {
+              const isSelected = idx === activeStage;
+              return (
+                <button
+                  key={st.stage}
+                  type="button"
+                  onClick={() => setActiveStage(idx)}
+                  className={`brutal-card p-3.5 text-left transition-all flex flex-col justify-between min-h-[175px] ${
+                    isSelected
+                      ? "!bg-[#141413] !text-white ring-2 ring-[#fcd34d]"
+                      : "hover:-translate-y-0.5"
+                  }`}
+                >
+                  <div>
+                    <div
+                      className={`font-mono text-[10px] uppercase tracking-wider ${
+                        isSelected ? "text-zinc-400" : "text-muted"
+                      }`}
+                    >
+                      {st.stage}
+                    </div>
+                    <div className="mt-1 font-serif text-base font-bold leading-tight">
+                      {st.title}
+                    </div>
+                    <p
+                      className={`mt-1.5 text-xs leading-snug ${
+                        isSelected ? "text-zinc-300" : "text-muted"
+                      }`}
+                    >
+                      {st.desc}
+                    </p>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {st.pills.map((pill) => (
+                      <span
+                        key={pill.label}
+                        style={{ backgroundColor: pill.color }}
+                        className="rounded border border-slate-950 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-950"
+                      >
+                        {pill.label}
+                      </span>
+                    ))}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="brutal-card flex flex-wrap items-center justify-between gap-4 px-5 py-3.5">
+            <div>
+              <div className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                {selectedStageObj.stage} — {selectedStageObj.title}
+              </div>
+              <div className="mt-0.5 text-sm font-medium text-ink">
+                {selectedStageObj.detail}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+              <span className="text-muted mr-1">Covered in:</span>
+              {selectedStageObj.chapters.map((c) => (
+                <span
+                  key={c}
+                  className="rounded border border-[var(--border-color)] bg-[#5eead4] px-2 py-0.5 font-semibold text-slate-950"
+                >
+                  {c}
                 </span>
               ))}
             </div>
           </div>
-
-          <div className="space-y-3">
-            <h2 className="text-lg font-bold tracking-tight text-ink">
-              Course Prerequisites
-            </h2>
-            <ul className="space-y-2 text-sm text-muted">
-              <li>
-                <strong className="text-ink">Algebra &amp; Functions:</strong>{" "}
-                Comfort with systems of equations, inequalities, and logarithms
-                (reviewed from scratch in Part I).
-              </li>
-              <li>
-                <strong className="text-ink">Calculus &amp; Vectors:</strong>{" "}
-                Basic derivatives and dot products; gradients, Hessians, and
-                convexity are derived step by step.
-              </li>
-              <li>
-                <strong className="text-ink">Python Basics:</strong> Ability to
-                read functions, loops, and dictionaries for Part VI–VIII solver
-                implementations.
-              </li>
-            </ul>
-          </div>
         </section>
 
-        {/* Learning Roadmap */}
-        <section className="space-y-4">
-          <div className="flex items-center gap-2">
-            <Layers className="h-5 w-5 text-accent" />
-            <h2 className="text-xl font-bold tracking-tight text-ink">
-              Learning Roadmap
+        {/* SECTION 03 / INTERACTIVE EXPLORER */}
+        <section id="explorer" className="space-y-4 scroll-mt-20">
+          <div>
+            <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
+              03 / INTERACTIVE GEOMETRY
+            </div>
+            <h2 className="mt-1 font-serif text-3xl font-extrabold tracking-tight text-ink">
+              See the polytope move in real time
             </h2>
+            <p className="mt-1 text-sm text-muted max-w-2xl">
+              Drag resource bounds and profit weights below to watch the
+              feasible region, binding constraints, and optimal extreme point
+              update live.
+            </p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {ROADMAP.map((item) => (
-              <div
-                key={item.step}
-                className="rounded-lg border border-hairline bg-surface p-4"
-              >
-                <div className="font-mono text-xs font-semibold text-accent">
-                  STAGE {item.step}
-                </div>
-                <div className="mt-1 font-semibold text-sm text-ink">
-                  {item.title}
-                </div>
-                <div className="mt-1.5 text-xs text-muted leading-relaxed">
-                  {item.path}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Featured Mathematical Illustration */}
-        <section className="space-y-3">
-          <h2 className="text-xl font-bold tracking-tight text-ink">
-            Interactive Mathematical Preview
-          </h2>
-          <p className="text-sm text-muted max-w-2xl">
-            Every core concept is paired with interactive geometry. Below,
-            adjust resource capacities and profit weights to observe how optimal
-            solutions always live at extreme points (vertices) of the feasible
-            polytope.
-          </p>
           <LPFeasibleRegionViz />
         </section>
 
-        {/* Complete Table of Contents */}
-        <section className="space-y-4">
-          <h2 className="text-2xl font-bold tracking-tight text-ink">
-            Table of Contents
-          </h2>
-          <div className="divide-y divide-hairline rounded-xl border border-hairline bg-surface">
+        {/* SECTION 04 / COMPLETE CURRICULUM */}
+        <section id="curriculum" className="space-y-5 scroll-mt-20">
+          <div>
+            <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
+              04 / COMPLETE CURRICULUM
+            </div>
+            <h2 className="mt-1 font-serif text-3xl font-extrabold tracking-tight text-ink">
+              Table of Contents ({totalChapters} Chapters)
+            </h2>
+          </div>
+
+          <div className="brutal-card overflow-hidden divide-y divide-[var(--border-color)]">
             {parts.map((part) => {
               const isOpen = !!openParts[part.part];
               return (
@@ -299,29 +575,29 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                     className="flex w-full items-center justify-between px-5 py-4 text-left hover:bg-[var(--bg-subtle)]/50 transition-colors"
                   >
                     <div>
-                      <div className="text-sm font-bold text-ink">
+                      <div className="font-serif text-base font-bold text-ink">
                         {part.partTitle}
                       </div>
-                      <div className="text-xs text-muted mt-0.5">
+                      <div className="font-mono text-xs text-muted mt-0.5">
                         {part.chapters.length} chapters
                       </div>
                     </div>
                     {isOpen ? (
-                      <ChevronDown className="h-4 w-4 text-muted" />
+                      <ChevronDown className="h-4 w-4 text-ink" />
                     ) : (
-                      <ChevronRight className="h-4 w-4 text-muted" />
+                      <ChevronRight className="h-4 w-4 text-ink" />
                     )}
                   </button>
 
                   {isOpen && (
-                    <div className="divide-y divide-hairline border-t border-hairline bg-paper/40">
+                    <div className="divide-y divide-hairline border-t border-[var(--border-color)] bg-paper/50">
                       {part.chapters.map((ch) => {
                         const done = completedSlugs.includes(ch.slug);
                         return (
                           <Link
                             key={ch.slug}
                             href={`/chapters/${ch.slug}`}
-                            className="flex items-start justify-between gap-4 px-5 py-3.5 hover:bg-[var(--bg-subtle)]/60 transition-colors"
+                            className="flex items-start justify-between gap-4 px-5 py-3.5 hover:bg-[var(--bg-subtle)]/70 transition-colors"
                           >
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
@@ -352,9 +628,9 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
         </section>
       </main>
 
-      <footer className="border-t border-hairline py-8 text-center text-xs text-muted">
-        <div className="mx-auto max-w-5xl px-4">
-          Mathematical Optimization — Open Interactive Textbook Platform
+      <footer className="border-t-[1.5px] border-[var(--border-color)] py-8 text-center font-mono text-xs text-muted">
+        <div className="mx-auto max-w-6xl px-4">
+          Mathematical Optimization — First Principles Interactive Textbook
         </div>
       </footer>
 
@@ -362,4 +638,3 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
     </div>
   );
 }
-

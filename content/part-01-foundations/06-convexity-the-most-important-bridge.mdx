@@ -1,0 +1,54 @@
+---
+title: "Convexity — The Most Important Bridge"
+slug: "convexity-the-most-important-bridge"
+part: "part-01-foundations"
+partTitle: "Part I: Mathematical Foundations"
+partNumber: 1
+chapterNumber: 6
+description: "Convex sets, convex functions, epigraphs, positive semidefinite Hessians, Jensen's inequality, and why local optima equal global optima under convexity."
+learningObjectives:
+  - "Test whether a set or function is convex using definition, first-order, and Hessian conditions."
+  - "Apply Jensen's inequality and understand epigraphs and sublevel sets."
+  - "Prove that every local minimum of a convex optimization problem is globally optimal."
+prerequisites:
+  - "Chapter 4: Geometry of Optimization"
+  - "Chapter 5: Calculus for Optimization"
+readingTime: "24 min"
+---
+
+## 1. Why Convexity Divides All of Optimization
+
+In general nonlinear optimization, a solver can get trapped in a shallow local valley while a much deeper global valley sits across the landscape. **Convexity** eliminates that trap forever: every local minimum is guaranteed to be the **global minimum**.
+
+<Definition number="6.1" title="Convex Function and Jensen's Inequality">
+A function $f : C \to \mathbb{R}$ on a convex set $C$ is **convex** if for all $x, y \in C$ and $\lambda \in [0, 1]$:
+$$f(\lambda x + (1-\lambda)y) \le \lambda f(x) + (1-\lambda)f(y).$$
+Equivalently, its **epigraph** $\{(x, t) : f(x) \le t\}$ is a convex set, and its first-order tangent hyperplane always lies below the graph: $f(y) \ge f(x) + \nabla f(x)^T(y - x)$.
+</Definition>
+
+Test Jensen's inequality interactively below:
+
+<ConvexVsNonconvexViz />
+
+## 2. Second-Order Convexity & Positive Semidefinite Matrices
+
+A twice-differentiable function $f$ on $\mathbb{R}^n$ is convex if and only if $\nabla^2 f(x) \succeq 0$ (**positive semidefinite**, i.e., $d^T \nabla^2 f(x) d \ge 0$ for all $d$) everywhere.
+
+<Theorem number="6.1" title="Fundamental Theorem of Convex Optimization">
+If $f$ is convex on a convex set $C$, any **local minimum** $x^* \in C$ is a **global minimum** on $C$. If $f$ is **strictly convex**, the global minimum is **unique**.
+</Theorem>
+
+<ChapterSummary>
+- **Convexity** means no hidden local traps: **local = global**.
+- $\nabla^2 f(x) \succeq 0$ everywhere is the cleanest algebraic test for smooth convexity.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="6.1" level="Beginner" title="Preserving Convexity">
+If $f_1(x)$ and $f_2(x)$ are convex, is $f(x) = 3f_1(x) + 5f_2(x)$ convex? What about $\max(f_1(x), f_2(x))$?
+<ExpandableSolution>
+**Yes to both!** Non-negative weighted sums and pointwise maxima of convex functions are always convex.
+</ExpandableSolution>
+</Exercise>
+

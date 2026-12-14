@@ -1,0 +1,41 @@
+---
+title: "Sensitivity and Post-Optimality Analysis"
+slug: "sensitivity-and-post-optimality-analysis"
+part: "part-02-linear-programming"
+partTitle: "Part II: Linear Programming"
+partNumber: 2
+chapterNumber: 13
+description: "Interpreting shadow prices, allowable RHS and objective ranges, reduced costs, and parametric what-if analysis without re-solving from scratch."
+learningObjectives:
+  - "Interpret shadow prices and allowable increases/decreases."
+  - "Use reduced costs to evaluate unprofitable products."
+  - "Determine when the optimal basis remains unchanged under parameter perturbations."
+prerequisites:
+  - "Chapter 12: Duality Theory"
+readingTime: "22 min"
+---
+
+## 1. Opening Problem: Should We Buy 10 Extra Machine Hours?
+
+Suppose an overtime contractor offers $10$ extra assembly hours at $15$ USD/hr. Should management accept? Instead of re-running the model for every price, **sensitivity analysis** reads the answer directly from the optimal basis $B$:
+- Shadow price $y_2^* = 20$ USD/hr $> 15$ USD/hr $\implies$ **Yes!** Net gain is $5$ USD/hr, provided $+10$ stays inside the **allowable RHS range** where $B^{-1}(b + \Delta b) \ge 0$.
+
+## 2. Objective Coefficient & Reduced Cost Ranges
+
+- For a **non-basic** variable $x_j = 0$, its **reduced cost** $\bar{c}_j$ tells us how much its profit must improve before it becomes worth producing.
+- For a **basic** variable, its profit $c_j$ can vary within the **allowable range** (keeping all $\bar{c} \le 0$) without changing the optimal production plan $x^*$.
+
+<ChapterSummary>
+- **Shadow prices** hold only within the **allowable RHS range** where the optimal basis $B$ stays feasible.
+- **Reduced costs** quantify the penalty of forcing a non-optimal activity into production.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="13.1" level="Beginner" title="Evaluating a New Product">
+A product has profit $c_{\text{new}} = 25$ USD and uses $2$ machining hours ($y_1^* = 10$) and $1$ assembly hour ($y_2^* = 20$). Should we produce it?
+<ExpandableSolution>
+Imputed resource cost $= 2(10) + 1(20) = 40 > 25$. Reduced cost is $25 - 40 = -15 < 0$, so **do not produce it**—its profit would need to exceed $40$ USD.
+</ExpandableSolution>
+</Exercise>
+

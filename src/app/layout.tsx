@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Source_Serif_4, JetBrains_Mono } from "next/font/google";
+import { Inter, Fraunces, JetBrains_Mono } from "next/font/google";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
@@ -10,9 +10,9 @@ const inter = Inter({
   display: "swap",
 });
 
-const sourceSerif = Source_Serif_4({
+const fraunces = Fraunces({
   subsets: ["latin"],
-  variable: "--font-serif",
+  variable: "--font-fraunces",
   display: "swap",
 });
 
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
     template: "%s | Mathematical Optimization",
   },
   description:
-    "An interactive university-grade textbook teaching Linear, Integer, Mixed-Integer, and Nonlinear Programming from first principles to Python solvers and Optimization SaaS.",
+    "A first-principles interactive university textbook teaching Linear, Integer, Mixed-Integer, and Nonlinear Programming from mathematical foundations to Python solvers and Optimization SaaS.",
   openGraph: {
     title: "Mathematical Optimization",
     description:
@@ -47,7 +47,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${inter.variable} ${sourceSerif.variable} ${jetbrainsMono.variable}`}
+      className={`${inter.variable} ${fraunces.variable} ${jetbrainsMono.variable}`}
     >
       <body className="font-sans antialiased">
         <ThemeProvider>{children}</ThemeProvider>
@@ -55,4 +55,3 @@ export default function RootLayout({
     </html>
   );
 }
-

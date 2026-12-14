@@ -52,31 +52,32 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
       headings={chapter.headings}
     >
       {/* Chapter Header */}
-      <header className="mb-8 border-b border-hairline pb-6">
-        <div className="mb-2 flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent">
+      <header className="mb-8 border-b-[1.5px] border-[var(--border-color)] pb-6">
+        <div className="mb-2.5 flex flex-wrap items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-widest text-muted">
+          <span className="rounded border border-[var(--border-color)] bg-[#5eead4] px-2 py-0.5 text-slate-950">
+            CH. {String(chapter.chapterNumber).padStart(2, "0")}
+          </span>
           <span>{chapter.partTitle}</span>
           <span>·</span>
-          <span>Chapter {chapter.chapterNumber}</span>
-          <span>·</span>
-          <span className="inline-flex items-center gap-1 font-mono text-muted">
+          <span className="inline-flex items-center gap-1">
             <Clock className="h-3 w-3" />
             {chapter.readingTime}
           </span>
         </div>
 
-        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-ink">
+        <h1 className="font-serif text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
           {chapter.title}
         </h1>
 
         {chapter.description && (
-          <p className="mt-3 font-serif text-lg text-muted leading-relaxed">
+          <p className="mt-3 text-base sm:text-lg text-muted leading-relaxed">
             {chapter.description}
           </p>
         )}
 
         {chapter.learningObjectives.length > 0 && (
-          <div className="mt-5 rounded-lg border border-hairline bg-surface p-4">
-            <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-accent">
+          <div className="brutal-card mt-5 p-4">
+            <div className="mb-2 flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
               <Target className="h-3.5 w-3.5" />
               <span>Learning Objectives</span>
             </div>
@@ -86,8 +87,8 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
               ))}
             </ul>
             {chapter.prerequisites.length > 0 && (
-              <div className="mt-3 border-t border-hairline pt-2 text-xs text-muted">
-                <strong className="text-ink">Prerequisites:</strong>{" "}
+              <div className="mt-3 border-t border-hairline pt-2 font-mono text-[11px] text-muted">
+                <strong className="text-ink">PREREQUISITES:</strong>{" "}
                 {chapter.prerequisites.join(" · ")}
               </div>
             )}
@@ -96,7 +97,7 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
       </header>
 
       {/* Main MDX Body */}
-      <div className="prose prose-zinc dark:prose-invert max-w-none prose-headings:font-bold prose-p:leading-[1.75] prose-a:text-accent prose-a:no-underline hover:prose-a:underline prose-pre:bg-transparent prose-pre:p-0">
+      <div className="prose prose-zinc dark:prose-invert max-w-none prose-headings:font-serif prose-headings:font-bold prose-p:leading-[1.75] prose-a:text-ink prose-a:underline prose-pre:bg-transparent prose-pre:p-0">
         <MDXRemote
           source={chapter.content}
           components={mdxComponents}
@@ -112,18 +113,18 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
       {/* Previous / Next Navigation */}
       <nav
         aria-label="Chapter pagination"
-        className="no-print mt-14 grid gap-4 border-t border-hairline pt-8 sm:grid-cols-2"
+        className="no-print mt-14 grid gap-4 border-t-[1.5px] border-[var(--border-color)] pt-8 sm:grid-cols-2"
       >
         {prev ? (
           <Link
             href={`/chapters/${prev.slug}`}
-            className="group flex flex-col rounded-lg border border-hairline bg-surface p-4 hover:border-accent/60 transition-colors"
+            className="brutal-btn group flex flex-col rounded-lg bg-surface p-4"
           >
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-muted">
+            <span className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-muted">
               <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
               Previous Chapter
             </span>
-            <span className="mt-1 font-semibold text-sm text-ink">
+            <span className="mt-1 font-serif font-bold text-sm text-ink">
               {prev.chapterNumber}. {prev.title}
             </span>
           </Link>
@@ -134,13 +135,13 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
         {next && (
           <Link
             href={`/chapters/${next.slug}`}
-            className="group flex flex-col items-end text-right rounded-lg border border-hairline bg-surface p-4 hover:border-accent/60 transition-colors"
+            className="brutal-btn group flex flex-col items-end text-right rounded-lg bg-surface p-4"
           >
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-muted">
+            <span className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-muted">
               Next Chapter
               <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
             </span>
-            <span className="mt-1 font-semibold text-sm text-ink">
+            <span className="mt-1 font-serif font-bold text-sm text-ink">
               {next.chapterNumber}. {next.title}
             </span>
           </Link>
@@ -149,4 +150,3 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
     </ReadingShell>
   );
 }
-

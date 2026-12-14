@@ -7,34 +7,31 @@ partNumber: 1
 chapterNumber: 1
 description: "Why optimization exists, how real-world operational trade-offs become decision variables, objectives, and constraints, and how prescriptive optimization differs from prediction and simulation."
 learningObjectives:
-  - "Translate an ambiguous operational problem into decision variables, parameters, an objective function, and constraints."
+  - "Translate an operational problem into decision variables, parameters, an objective function, and constraints."
   - "Distinguish feasible, infeasible, unbounded, and optimal decisions."
   - "Explain the difference between prediction (ML), simulation, and prescriptive mathematical optimization."
 prerequisites:
   - "High school algebra and comfort with linear inequalities"
-readingTime: "18 min"
+readingTime: "20 min"
 ---
 
-## 1. An Opening Problem: The Workshop Dilemma
+## 1. Opening Problem: The Precision Workshop Dilemma
 
-Imagine you manage a small precision workshop that builds two products: **Industrial Valves ($V$)** and **Hydraulic Pumps ($P$)**. Every week, your shop has two hard physical limits:
+Imagine you run a precision manufacturing workshop producing **Industrial Valves ($V$)** and **Hydraulic Pumps ($P$)**. Every week you face two hard physical bottlenecks:
+- **Machining center:** at most $100$ machine-hours per week.
+- **Assembly floor:** at most $80$ labor-hours per week.
 
-- **Machining time:** at most $100$ hours per week.
-- **Assembly labor:** at most $80$ hours per week.
+Each Valve requires $2$ machine-hours and $1$ labor-hour, yielding $40$ USD profit. Each Pump requires $1$ machine-hour and $2$ labor-hours, yielding $50$ USD profit.
 
-Each Valve requires $2$ hours of machining and $1$ hour of assembly, and earns $\$40$ in profit. Each Pump requires $1$ hour of machining and $2$ hours of assembly, and earns $\$50$ in profit.
+**The core question:** *How many valves and pumps should we manufacture this week to maximize profit without violating our machine or labor limits?*
 
-You want to know: *How many valves and how many pumps should we build this week to maximize profit without exceeding our machine or labor hours?*
-
-Notice what makes this problem interesting. If you only had one product, you would simply build as many as possible until a resource ran out. With two products competing for the same scarce resources, every extra pump you build steals machining and assembly hours from valves. You are facing a **trade-off**.
+If you only sold one product, no mathematics would be needed—you would simply make as many as possible until a resource ran out. With two or more competing products, every pump steals machine and labor hours from valves. You are facing a **resource-allocation trade-off**.
 
 ## 2. Prediction vs. Simulation vs. Optimization
 
-Before writing a single equation, it is essential to separate three tools that are frequently confused in industry:
-
-1. **Prediction (Machine Learning):** Answers *"What is likely to happen?"* (e.g., forecasting next week's demand for pumps).
-2. **Simulation:** Answers *"What happens if we try this specific policy?"* (e.g., testing what happens if we build $20$ valves and $30$ pumps).
-3. **Mathematical Optimization:** Answers *"Out of all billions of valid plans, which exact plan is best?"*
+1. **Prediction (Machine Learning):** Answers *"What will happen?"* (e.g., forecasting next month's pump demand).
+2. **Simulation:** Answers *"What happens if we try this specific plan?"* (e.g., testing $20$ valves and $30$ pumps).
+3. **Mathematical Optimization:** Answers *"Out of infinitely many valid plans, which exact plan is best?"*
 
 <MermaidDiagram
   chart={`flowchart LR
@@ -47,103 +44,63 @@ Before writing a single equation, it is essential to separate three tools that a
     D --> F[Optimization Solver]
     E --> F
     F --> G[Optimal Decision x*]`}
-  caption="Figure 1.1: The anatomy of translating an operational problem into a mathematical optimization model."
+  caption="Figure 1.1: Translating an operational bottleneck into a mathematical optimization model."
 />
 
-## 3. Building the Model from First Principles
+## 3. First-Principles Formulation
 
-Every deterministic optimization model has three core ingredients:
-
-<Definition number="1.1" title="Core Components of an Optimization Model">
-1. **Decision Variables ($x$):** The quantities we control and choose. Here, let $x_1$ be the number of Valves produced per week (units) and $x_2$ be the number of Pumps produced per week (units).
-2. **Objective Function ($Z(x)$):** A scalar measure of performance we want to maximize or minimize. Here, total weekly profit in dollars is $Z(x_1, x_2) = 40x_1 + 50x_2$.
-3. **Constraints:** Mathematical inequalities or equalities expressing physical, financial, or logical limits on $x$.
+<Definition number="1.1" title="Core Anatomy of an Optimization Model">
+- **Decision Variables ($x$):** Quantities we control ($x_1$ = valves/week, $x_2$ = pumps/week).
+- **Parameters:** Fixed problem data ($40$, $50$, $100$, $80$).
+- **Objective Function ($Z$):** Scalar performance measure: $Z(x_1, x_2) = 40x_1 + 50x_2$.
+- **Constraints:** Hard physical or business limits on $x$.
 </Definition>
 
-Let us check the units of every term—a habit that prevents countless modeling bugs:
-
-- Machining constraint: $(2\text{ hr/valve})(x_1\text{ valves}) + (1\text{ hr/pump})(x_2\text{ pumps}) \le 100\text{ hr}$.
-- Assembly constraint: $(1\text{ hr/valve})(x_1\text{ valves}) + (2\text{ hr/pump})(x_2\text{ pumps}) \le 80\text{ hr}$.
-- Non-negativity: $x_1 \ge 0, \quad x_2 \ge 0$ (we cannot un-manufacture products).
-
-Putting it together gives our complete model:
+Checking units on both sides of every inequality prevents 90% of modeling errors:
 
 <EquationBlock
-  tex="\max_{x_1, x_2} \quad 40x_1 + 50x_2 \quad \text{subject to} \quad \begin{cases} 2x_1 + x_2 \le 100 \\ x_1 + 2x_2 \le 80 \\ x_1, x_2 \ge 0 \end{cases}"
+  tex="\max_{x_1, x_2} \; 40x_1 + 50x_2 \quad \text{s.t.} \quad 2x_1 + x_2 \le 100, \quad x_1 + 2x_2 \le 80, \quad x_1, x_2 \ge 0"
   number="1.1"
-  caption="Workshop profit maximization model."
+  caption="Complete workshop optimization model."
 />
 
-## 4. Feasible vs. Optimal Decisions
+## 4. Hand-Worked Feasibility & Optimality Check
 
-<WorkedExample number="1.1" title="Testing Candidate Plans">
-Suppose a manager proposes producing $(x_1, x_2) = (30, 30)$. Let us check feasibility:
-- Machining used: $2(30) + 30 = 90 \le 100$ hours (feasible).
-- Assembly used: $30 + 2(30) = 90 > 80$ hours (**infeasible!**).
-
-Now try $(x_1, x_2) = (40, 20)$:
-- Machining used: $2(40) + 20 = 100 \le 100$ hours (tight/binding).
-- Assembly used: $40 + 2(20) = 80 \le 80$ hours (tight/binding).
-- Profit: $40(40) + 50(20) = \$2,600$.
-
-Is $\$2,600$ the highest possible profit? In Chapter 4 we will prove geometrically and algebraically that $(40, 20)$ is indeed the unique global optimum!
+<WorkedExample number="1.1" title="Testing Candidate Production Plans">
+- **Plan A: $(30, 30)$** — Machining: $2(30) + 30 = 90 \le 100$ (OK). Assembly: $30 + 2(30) = 90 > 80$ (**Infeasible!**).
+- **Plan B: $(40, 20)$** — Machining: $2(40) + 20 = 100 \le 100$ (tight). Assembly: $40 + 2(20) = 80 \le 80$ (tight). Profit: $40(40) + 50(20) = 2600$ USD.
 </WorkedExample>
 
-<CommonMistake title="Confusing Parameters with Decision Variables">
-Beginners often treat fixed data (like the $\$40$ profit per valve or $100$ machine hours) as variables, or treat decisions (like production quantities) as fixed inputs. Always ask: *"Can the solver choose this number?"* If yes, it is a decision variable; if no, it is a parameter.
-</CommonMistake>
-
-## 5. Solving the Workshop Model in Python
-
-Even before we derive the Simplex algorithm, let us see how cleanly this model maps to Python using `scipy.optimize.linprog` (which minimizes by default, so we negate profit):
-
 <PythonCode
-  filename="workshop_intro.py"
+  filename="ch01_workshop.py"
   code={`from scipy.optimize import linprog
 
-# Objective: maximize 40*x1 + 50*x2  <=>  minimize -40*x1 - 50*x2
-c = [-40, -50]
-
-# Inequality constraints: A_ub @ x <= b_ub
-A_ub = [
-    [2, 1],  # Machining hours
-    [1, 2],  # Assembly hours
-]
-b_ub = [100, 80]
-
-res = linprog(c, A_ub=A_ub, b_ub=b_ub, bounds=[(0, None), (0, None)], method="highs")
-
-print("Optimal plan (Valves, Pumps):", res.x)
-print("Maximum weekly profit: $", -res.fun)`}
+res = linprog(
+    c=[-40, -50],
+    A_ub=[[2, 1], [1, 2]],
+    b_ub=[100, 80],
+    bounds=[(0, None), (0, None)],
+    method="highs",
+)
+print("Optimal (Valves, Pumps):", res.x, "Max Profit:", -res.fun)`}
 />
 
+<CommonMistake title="Confusing Parameters with Variables">
+Never put a fixed input (like unit profit) in the decision-variable vector, and never hardcode a decision (like production quantity) as a constant. Ask: *"Does the solver choose this number?"*
+</CommonMistake>
+
 <ChapterSummary>
-- Mathematical optimization selects the **best** decision from a set of **feasible** alternatives defined by constraints.
-- Every model separates **decision variables** (what we choose), **parameters** (given data), an **objective function** (what we optimize), and **constraints** (hard limits).
-- Always verify units on both sides of every constraint.
+- Optimization finds the **best** feasible decision among all alternatives satisfying constraints.
+- Always check **units** on every objective term and constraint.
+- Deterministic models assume known parameters; uncertainty is handled in Part VII.
 </ChapterSummary>
 
 ## Exercises
 
-<Exercise number="1.1" level="Beginner" title="Identify Variables and Constraints">
-A bakery makes sourdough loaves ($S$) and baguettes ($B$). Each sourdough loaf requires $0.5$ kg of flour and $20$ minutes of oven time, yielding $\$4$ profit. Each baguette requires $0.25$ kg of flour and $15$ minutes of oven time, yielding $\$2.50$ profit. Daily limits are $50$ kg of flour and $8$ hours ($480$ minutes) of oven time. Formulate the optimization model.
+<Exercise number="1.1" level="Beginner" title="Bakery Formulation">
+A bakery makes sourdough ($x_1$, $4$ USD profit, $0.5$ kg flour, $20$ min oven) and baguettes ($x_2$, $2.5$ USD profit, $0.25$ kg flour, $15$ min oven). Daily limits: $50$ kg flour, $480$ min oven. Write the model.
 <ExpandableSolution>
-Decision variables: $x_S \ge 0$ (sourdough loaves), $x_B \ge 0$ (baguettes).
-
-Objective: $\max \; 4x_S + 2.5x_B$.
-
-Constraints:
-- Flour: $0.5x_S + 0.25x_B \le 50$
-- Oven time: $20x_S + 15x_B \le 480$
-</ExpandableSolution>
-</Exercise>
-
-<Exercise number="1.2" level="Intermediate" title="Feasibility Check">
-In the bakery model above, is $(x_S, x_B) = (60, 40)$ feasible? What is its profit and slack on each resource?
-<ExpandableSolution>
-- Flour used: $0.5(60) + 0.25(40) = 30 + 10 = 40 \le 50$ kg (slack = $10$ kg).
-- Oven time used: $20(60) + 15(40) = 1200 + 600 = 1800 > 480$ min (infeasible by $1320$ minutes!).
-Because it violates the oven constraint, $(60, 40)$ is **infeasible**.
+$\max \; 4x_1 + 2.5x_2$ subject to $0.5x_1 + 0.25x_2 \le 50$, $20x_1 + 15x_2 \le 480$, $x_1, x_2 \ge 0$.
 </ExpandableSolution>
 </Exercise>
 

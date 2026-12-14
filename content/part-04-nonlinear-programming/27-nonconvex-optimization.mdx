@@ -1,0 +1,38 @@
+---
+title: "Nonconvex Optimization"
+slug: "nonconvex-optimization"
+part: "part-04-nonlinear-programming"
+partTitle: "Part IV: Nonlinear Programming"
+partNumber: 4
+chapterNumber: 27
+description: "Multiple local optima, saddle points, multi-start local search, spatial Branch and Bound, convex underestimators, and global optimality certificates."
+learningObjectives:
+  - "Clearly distinguish a local KKT solution from a certified global optimum."
+  - "Understand multi-start heuristics vs. deterministic spatial Branch and Bound."
+prerequisites:
+  - "Chapter 26: Convex Nonlinear Programming"
+readingTime: "22 min"
+---
+
+## 1. Local vs. Global Optima
+
+Nonconvex functions can have many valleys. A gradient solver (IPOPT, SQP) starting at $x_0$ descends to the **nearest local KKT point**—it has no way to know whether a deeper valley exists elsewhere!
+
+<ImportantNote title="Never Confuse Local with Global">
+Unless your problem is proven convex or solved by a **deterministic global solver** (such as spatial Branch and Bound with McCormick relaxations in SCIP/BARON), never claim global optimality!
+</ImportantNote>
+
+<ChapterSummary>
+- **Multi-start** improves local search empirically but gives no optimality proof.
+- **Spatial Branch and Bound** builds convex relaxations over partitioned boxes to certify global optimality.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="27.1" level="Beginner" title="Local Solver Behavior">
+If IPOPT returns `Optimal Solution Found` on a bilinear pooling problem ($x_1 x_2$), is it guaranteed to be the global optimum?
+<ExpandableSolution>
+**No.** Bilinear terms $x_1 x_2$ are nonconvex; IPOPT guarantees only a **local KKT point**.
+</ExpandableSolution>
+</Exercise>
+

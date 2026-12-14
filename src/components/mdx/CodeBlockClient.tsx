@@ -29,16 +29,16 @@ export function CodeBlockClient({
   };
 
   return (
-    <div className="my-6 overflow-hidden rounded-lg border border-hairline bg-[var(--code-bg)]">
-      <div className="flex items-center justify-between border-b border-hairline bg-surface/80 px-3.5 py-2 text-xs text-muted">
-        <div className="flex items-center gap-2 font-mono">
-          <Terminal className="h-3.5 w-3.5 text-accent" />
+    <div className="brutal-card my-6 overflow-hidden">
+      <div className="flex items-center justify-between border-b-[1.5px] border-[var(--border-color)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs text-ink">
+        <div className="flex items-center gap-2 font-mono font-semibold">
+          <Terminal className="h-3.5 w-3.5" />
           <span>{filename || language}</span>
         </div>
         <button
           type="button"
           onClick={handleCopy}
-          className="no-print inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] hover:bg-[var(--bg-subtle)] hover:text-ink transition-colors"
+          className="no-print inline-flex items-center gap-1 rounded border border-[var(--border-color)] bg-surface px-2 py-0.5 font-mono text-[11px] font-medium hover:bg-[#5eead4] hover:text-slate-950 transition-colors"
         >
           {copied ? (
             <>
@@ -60,4 +60,3 @@ export function CodeBlockClient({
     </div>
   );
 }
-

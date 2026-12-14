@@ -1,0 +1,58 @@
+---
+title: "Integer Programming Formulations"
+slug: "integer-programming-formulations"
+part: "part-03-integer-programming"
+partTitle: "Part III: Integer and Mixed-Integer Programming"
+partNumber: 3
+chapterNumber: 17
+description: "Canonical ILP/MILP templates: Knapsack, Set Covering, Set Packing, Set Partitioning, Assignment, Facility Location, Lot Sizing, and Capital Budgeting."
+learningObjectives:
+  - "Formulate Knapsack, Set Covering, Assignment, and Fixed-Charge Facility Location."
+  - "Distinguish Set Covering (>= 1), Set Packing (<= 1), and Set Partitioning (= 1)."
+  - "Implement a complete Facility Location MILP in Python."
+prerequisites:
+  - "Chapter 16: Binary Decision Variables"
+readingTime: "28 min"
+---
+
+## 1. The Core MILP Archetypes
+
+1. **0-1 Knapsack:** $\max \sum v_i z_i$ s.t. $\sum w_i z_i \le W, \; z_i \in \{0,1\}$.
+2. **Set Covering / Packing / Partitioning:** $\sum_{j : i \in S_j} z_j \ge 1$ (cover), $\le 1$ (pack), $= 1$ (partition).
+3. **Capacitated Facility Location:**
+
+<EquationBlock
+  tex="\min \sum_i f_i y_i + \sum_{i,j} c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_i x_{ij} = d_j, \quad \sum_j x_{ij} \le K_i y_i, \quad y_i \in \{0,1\}"
+  number="17.1"
+  caption="Capacitated Facility Location MILP."
+/>
+
+<PythonCode
+  filename="ch17_knapsack_pulp.py"
+  code={`import pulp
+
+values = [60, 100, 120]
+weights = [10, 20, 30]
+cap = 50
+
+m = pulp.LpProblem("Knapsack", pulp.LpMaximize)
+z = [pulp.LpVariable(f"z_{i}", cat="Binary") for i in range(3)]
+m += pulp.lpSum(values[i] * z[i] for i in range(3))
+m += pulp.lpSum(weights[i] * z[i] for i in range(3)) <= cap
+m.solve(pulp.PULP_CBC_CMD(msg=False))
+print("Selected:", [pulp.value(v) for v in z], "Value:", pulp.value(m.objective))`}
+/>
+
+<ChapterSummary>
+- Recognizing canonical templates (Knapsack, Set Cover, Facility Location) lets you model new business problems rapidly.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="17.1" level="Beginner" title="Set Partitioning vs Covering">
+In airline crew pairing, every flight leg must be flown by **exactly one** crew. Which template is this?
+<ExpandableSolution>
+**Set Partitioning** ($\sum_{j: i \in S_j} z_j = 1$).
+</ExpandableSolution>
+</Exercise>
+

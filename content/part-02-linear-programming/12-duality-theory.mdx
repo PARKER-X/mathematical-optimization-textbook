@@ -1,0 +1,51 @@
+---
+title: "Duality Theory"
+slug: "duality-theory"
+part: "part-02-linear-programming"
+partTitle: "Part II: Linear Programming"
+partNumber: 2
+chapterNumber: 12
+description: "Economic interpretation of the Dual LP, shadow prices, Weak Duality proof, Strong Duality, Complementary Slackness, and the dual of the dual."
+learningObjectives:
+  - "Construct the Dual LP from any Primal LP."
+  - "Prove Weak Duality and interpret Strong Duality."
+  - "Apply Complementary Slackness to recover dual optima from primal solutions."
+prerequisites:
+  - "Chapter 10: Simplex Algorithm — First Principles"
+readingTime: "28 min"
+---
+
+## 1. Economic Story: Renting the Workshop
+
+In our workshop ($\max \; 40x_1 + 50x_2$ s.t. $2x_1 + x_2 \le 100$, $x_1 + 2x_2 \le 80$), a competitor offers to rent your $100$ machine hours at price $y_1$ and $80$ labor hours at price $y_2$. To be acceptable, each product's resource rent must beat its profit: $2y_1 + y_2 \ge 40$ and $y_1 + 2y_2 \ge 50$. The competitor minimizes total rent $100y_1 + 80y_2$.
+
+<EquationBlock
+  tex="\min_{y \ge 0} \; b^T y \quad \text{subject to} \quad A^T y \ge c"
+  number="12.1"
+  caption="The Dual LP corresponding to Primal max c^T x s.t. Ax <= b, x >= 0."
+/>
+
+## 2. Weak Duality, Strong Duality & Complementary Slackness
+
+<Theorem number="12.1" title="Weak & Strong Duality">
+For any primal feasible $x$ and dual feasible $y$: $c^T x \le y^T A x \le b^T y$ (**Weak Duality**). At optimality, $c^T x^* = b^T y^*$ (**Strong Duality**), which implies **Complementary Slackness**:
+$$y_i^* (b_i - a_i^T x^*) = 0 \quad \forall i, \qquad x_j^* (a_{\cdot j}^T y^* - c_j) = 0 \quad \forall j.$$
+</Theorem>
+
+- Unused resource ($b_i - a_i^T x^* > 0$) $\implies$ shadow price $y_i^* = 0$.
+- Positive production ($x_j^* > 0$) $\implies$ zero reduced cost ($a_{\cdot j}^T y^* = c_j$).
+
+<ChapterSummary>
+- The **Dual** prices scarce resources; **Strong Duality** closes the primal-dual gap to zero.
+- **Complementary Slackness** links primal slack directly to dual zero-pricing.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="12.1" level="Intermediate" title="Dual of the Dual">
+Take the dual of $\min \; b^T y$ s.t. $A^T y \ge c, y \ge 0$. What do you get?
+<ExpandableSolution>
+Rewriting as $\max \; (-b)^T y$ s.t. $(-A^T) y \le -c, y \ge 0$ and dualizing gives $\min \; (-c)^T x$ s.t. $(-A)x \ge -b, x \ge 0$, which is $\max \; c^T x$ s.t. $Ax \le b, x \ge 0$—the **exact original Primal**!
+</ExpandableSolution>
+</Exercise>
+

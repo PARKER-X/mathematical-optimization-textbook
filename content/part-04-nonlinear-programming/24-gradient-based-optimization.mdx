@@ -1,0 +1,40 @@
+---
+title: "Gradient-Based Optimization"
+slug: "gradient-based-optimization"
+part: "part-04-nonlinear-programming"
+partTitle: "Part IV: Nonlinear Programming"
+partNumber: 4
+chapterNumber: 24
+description: "Gradient descent, backtracking line search, momentum intuition, Newton's method, BFGS / L-BFGS quasi-Newton methods, and trust-region algorithms."
+learningObjectives:
+  - "Derive Gradient Descent and Newton's step from Taylor approximations."
+  - "Diagnose step-size oscillation and divergence interactively."
+  - "Compare O(n) gradient descent vs. O(n^3) Newton vs. BFGS/L-BFGS."
+prerequisites:
+  - "Chapter 23: Unconstrained Nonlinear Optimization"
+readingTime: "26 min"
+---
+
+## 1. Steepest Descent & Step-Size Selection
+
+Gradient descent updates $x_{k+1} = x_k - \eta_k \nabla f(x_k)$. Choosing $\eta_k$ via **backtracking line search** (Armijo rule) guarantees sufficient decrease at every step. Explore $\eta$ below:
+
+<GradientDescentViz />
+
+## 2. Newton, BFGS, and Trust-Region Methods
+
+**Newton's method** uses curvature: $x_{k+1} = x_k - [\nabla^2 f(x_k)]^{-1} \nabla f(x_k)$, achieving quadratic convergence near $x^*$. When $n$ is large, **BFGS** and **L-BFGS** approximate the inverse Hessian using only gradient history.
+
+<ChapterSummary>
+- Gradient descent zig-zags in narrow valleys; **Newton / BFGS** rescales by curvature for rapid convergence.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="24.1" level="Beginner" title="Step-Size Limit">
+For $f(x) = \frac{1}{2} L x^2$, for what learning rates $\eta$ does $x_{k+1} = x_k - \eta L x_k = (1 - \eta L) x_k$ converge?
+<ExpandableSolution>
+We need $|1 - \eta L| < 1 \iff 0 < \eta < \frac{2}{L}$.
+</ExpandableSolution>
+</Exercise>
+

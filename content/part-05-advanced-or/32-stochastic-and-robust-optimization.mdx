@@ -1,0 +1,36 @@
+---
+title: "Stochastic and Robust Optimization"
+slug: "stochastic-and-robust-optimization"
+part: "part-05-advanced-or"
+partTitle: "Part V: Advanced Operations Research"
+partNumber: 5
+chapterNumber: 32
+description: "Making decisions under uncertainty: two-stage stochastic programming with recourse, chance constraints, CVaR risk measures, and robust uncertainty sets."
+learningObjectives:
+  - "Formulate a two-stage stochastic program with recourse."
+  - "Contrast expected-value stochastic optimization with worst-case robust optimization."
+prerequisites:
+  - "Part III: Integer and Mixed-Integer Programming"
+readingTime: "24 min"
+---
+
+## 1. Beyond Deterministic Averages
+
+Solving a supply chain using "average demand" fails catastrophically when demand spikes.
+- **Two-Stage Stochastic Programming:** Choose first-stage $x$ (capacity) before observing scenario $\omega \in \Omega$, then choose recourse $y_\omega$ (expedited shipping):
+  $$\min \; c^T x + \sum_{\omega \in \Omega} p_\omega q_\omega^T y_\omega.$$
+- **Robust Optimization:** Guarantee feasibility for **all** realizations inside an uncertainty set $\mathcal{U}$ (box or ellipsoid).
+
+<ChapterSummary>
+- **Stochastic programming** optimizes expected cost across scenarios; **Robust optimization** protects against worst-case sets.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="32.1" level="Beginner" title="Recourse Variables">
+In capacity planning under uncertain demand, which variable is first-stage and which is second-stage?
+<ExpandableSolution>
+Building factory capacity is **first-stage** (here-and-now); overtime production after demand arrives is **second-stage** (recourse).
+</ExpandableSolution>
+</Exercise>
+

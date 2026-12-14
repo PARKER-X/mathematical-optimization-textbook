@@ -1,0 +1,43 @@
+---
+title: "Cutting Plane Methods"
+slug: "cutting-plane-methods"
+part: "part-03-integer-programming"
+partTitle: "Part III: Integer and Mixed-Integer Programming"
+partNumber: 3
+chapterNumber: 20
+description: "Slicing off fractional LP vertices without removing integer solutions: valid inequalities, Gomory cuts, knapsack cover cuts, and Branch-and-Cut."
+learningObjectives:
+  - "Define valid inequalities and separation problems."
+  - "Derive a knapsack cover inequality and Gomory fractional cut."
+  - "Explain how Branch-and-Cut powers modern MILP engines."
+prerequisites:
+  - "Chapter 19: Branch and Bound"
+readingTime: "24 min"
+---
+
+## 1. Slicing Away Fractional Space
+
+Instead of branching immediately, a **cutting plane** is a linear inequality $a^T x \le b$ that:
+1. Is **satisfied by every feasible integer solution**, and
+2. **Violates** the current fractional LP optimum $x_{\text{LP}}^*$.
+
+<WorkedExample number="20.1" title="Knapsack Cover Inequality">
+Suppose $6z_1 + 6z_2 + 5z_3 \le 10$ with $z_i \in \{0, 1\}$. Notice $\{1, 2\}$ is a **minimal cover** ($6 + 6 = 12 > 10$), so we cannot pick both: $z_1 + z_2 \le 1$ is a valid cut that slices off fractional LP point $(1, 2/3, 0)$!
+</WorkedExample>
+
+Combining cut generation with Branch and Bound yields **Branch-and-Cut**, the universal architecture of HiGHS, Gurobi, CPLEX, and SCIP.
+
+<ChapterSummary>
+- **Cutting planes** tighten the LP relaxation toward the integer convex hull.
+- **Cover cuts** and **Gomory cuts** dramatically reduce tree size in Branch-and-Cut.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="20.1" level="Intermediate" title="Chvátal-Gomory Rounding">
+If $2x_1 + 2x_2 \le 5$ and $x_1, x_2 \in \mathbb{Z}$, what valid inequality follows by dividing by $2$ and rounding down the RHS?
+<ExpandableSolution>
+$x_1 + x_2 \le 2.5 \implies x_1 + x_2 \le 2$ (since $x_1 + x_2$ must be an integer!).
+</ExpandableSolution>
+</Exercise>
+

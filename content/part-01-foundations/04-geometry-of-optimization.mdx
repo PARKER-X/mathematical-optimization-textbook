@@ -1,0 +1,55 @@
+---
+title: "Geometry of Optimization"
+slug: "geometry-of-optimization"
+part: "part-01-foundations"
+partTitle: "Part I: Mathematical Foundations"
+partNumber: 1
+chapterNumber: 4
+description: "Hyperplanes, half-spaces, polytopes, convex hulls, and supporting hyperplanes—the geometric proof of why LP optima always live at vertices."
+learningObjectives:
+  - "Visualize linear constraints as half-spaces and feasible regions as polytopes."
+  - "Define extreme points, convex combinations, and convex hulls."
+  - "Explain geometrically why an LP optimum occurs at a vertex."
+prerequisites:
+  - "Chapter 3: Vectors, Matrices and Linear Algebra for Optimization"
+readingTime: "22 min"
+---
+
+## 1. Opening Problem: Why Corners Win
+
+When you draw two or three resource inequalities on paper, you get a flat-sided polygon. Why does the best profit always happen at one of the sharp corners, and never strictly in the middle of the interior?
+
+## 2. Hyperplanes, Half-Spaces, and Polytopes
+
+- A single linear equation $a^T x = b$ defines a **hyperplane** perpendicular to normal vector $a$.
+- An inequality $a^T x \le b$ defines a **closed half-space** (everything on one side of the hyperplane).
+- Intersecting finitely many half-spaces yields a **polyhedron** $P = \{x : Ax \le b\}$; if bounded, it is a **polytope**.
+
+<Definition number="4.1" title="Convex Combination and Convex Hull">
+A **convex combination** of points $x_1, \dots, x_k$ is $\sum_{i=1}^k \lambda_i x_i$ with $\lambda_i \ge 0$ and $\sum \lambda_i = 1$. The **convex hull** $\text{conv}(S)$ is the set of all convex combinations of points in $S$.
+</Definition>
+
+## 3. Extreme Points and the Fundamental Theorem of LP
+
+<Theorem number="4.1" title="Fundamental Theorem of Linear Programming">
+If a linear program $\min \{ c^T x : Ax \le b, x \ge 0 \}$ has a finite optimal value, then at least one **extreme point (vertex)** of the feasible polyhedron is optimal.
+</Theorem>
+
+<Proof title="Geometric Argument">
+Suppose an interior point $x$ were optimal. Because $x$ is not a vertex, it lies strictly inside a line segment $[y, z] \subset P$. Moving toward $y$ or $z$ changes the linear objective $c^T x$ monotonically until we hit a boundary face; repeating this reduces dimension until we land on a vertex with objective at least as good as $x$.
+</Proof>
+
+<ChapterSummary>
+- Half-spaces intersect to form **polyhedra** and **polytopes**.
+- **Supporting hyperplanes** (iso-profit lines) touch the feasible polytope at an optimal **extreme point**.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="4.1" level="Beginner" title="Hyperplane Normal">
+Find a unit normal vector to the hyperplane $3x_1 + 4x_2 = 10$.
+<ExpandableSolution>
+The normal vector is $a = [3, 4]^T$ with norm $\|a\|_2 = \sqrt{3^2 + 4^2} = 5$. The unit normal is $\hat{a} = [0.6, 0.8]^T$.
+</ExpandableSolution>
+</Exercise>
+

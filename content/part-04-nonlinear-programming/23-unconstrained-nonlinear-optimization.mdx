@@ -1,0 +1,41 @@
+---
+title: "Unconstrained Nonlinear Optimization"
+slug: "unconstrained-nonlinear-optimization"
+part: "part-04-nonlinear-programming"
+partTitle: "Part IV: Nonlinear Programming"
+partNumber: 4
+chapterNumber: 23
+description: "First- and second-order optimality conditions for unconstrained NLP: stationary points, local minima, maxima, and saddle points."
+learningObjectives:
+  - "Find stationary points by solving grad f(x) = 0."
+  - "Classify stationary points using Hessian eigenvalues (positive definite, negative definite, indefinite)."
+prerequisites:
+  - "Chapter 22: Why Nonlinear Programming?"
+readingTime: "20 min"
+---
+
+## 1. First- and Second-Order Optimality
+
+For smooth unconstrained $\min_{x \in \mathbb{R}^n} f(x)$:
+1. **First-Order Necessary Condition:** $\nabla f(x^*) = 0$ (stationary point).
+2. **Second-Order Sufficient Condition:** $\nabla f(x^*) = 0$ and $\nabla^2 f(x^*) \succ 0$ (strictly positive definite) guarantees $x^*$ is a **strict local minimum**. If $\nabla^2 f(x^*)$ has both positive and negative eigenvalues, $x^*$ is a **saddle point**.
+
+<WorkedExample number="23.1" title="Solving a Quadratic Bowl">
+Minimize $f(x_1, x_2) = x_1^2 + 2x_2^2 - 4x_1 - 8x_2 + 15$.
+Set $\nabla f = [2x_1 - 4,\; 4x_2 - 8]^T = 0 \implies x^* = (2, 2)$.
+Since $\nabla^2 f = \text{diag}(2, 4) \succ 0$, $(2, 2)$ is the unique global minimum with $f(2, 2) = 3$.
+</WorkedExample>
+
+<ChapterSummary>
+- $\nabla f(x^*) = 0$ finds candidate optima; $\nabla^2 f(x^*)$ confirms whether it is a minimum, maximum, or saddle.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="23.1" level="Intermediate" title="Stationary Point Test">
+Find and classify the stationary point of $f(x, y) = x^2 - 4x + y^2 + 6y$.
+<ExpandableSolution>
+$\nabla f = [2x - 4, 2y + 6]^T = 0 \implies (2, -3)$. $\nabla^2 f = \text{diag}(2, 2) \succ 0$, so $(2, -3)$ is a **strict global minimum**.
+</ExpandableSolution>
+</Exercise>
+

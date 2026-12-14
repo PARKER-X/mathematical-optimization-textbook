@@ -1,0 +1,39 @@
+---
+title: "Choosing the Right Optimization Model"
+slug: "choosing-the-right-optimization-model"
+part: "part-04-nonlinear-programming"
+partTitle: "Part IV: Nonlinear Programming"
+partNumber: 4
+chapterNumber: 29
+description: "Bridging LP, ILP, MILP, NLP, MIQP, and MINLP: how to select the simplest mathematical family that captures operational reality."
+learningObjectives:
+  - "Compare LP, ILP, MILP, QP, NLP, and MINLP across tractability and solver guarantees."
+  - "Avoid unnecessary nonlinearity or integrality when a simpler model suffices."
+prerequisites:
+  - "Parts II–IV"
+readingTime: "20 min"
+---
+
+## 1. The Model Selection Matrix
+
+| Family | Variables | Functions | Global Proof? | Typical Scale |
+| :--- | :--- | :--- | :--- | :--- |
+| **LP** | Continuous | Linear | Yes (polynomial/Simplex) | $10^6+$ vars |
+| **ILP / MILP** | Discrete + Cont. | Linear | Yes (Branch & Cut) | $10^3\text{--}10^5$ binaries |
+| **Convex QP/NLP** | Continuous | Convex | Yes (KKT / IPM) | $10^4\text{--}10^5$ vars |
+| **Nonconvex NLP** | Continuous | General Smooth | Local only (unless Spatial B&B) | $10^2\text{--}10^4$ vars |
+| **MINLP** | Discrete + Cont. | Nonlinear | Hardest class | $10^1\text{--}10^3$ vars |
+
+<ChapterSummary>
+- Always choose the **simplest** model class (LP before MILP, convex QP before general NLP) that faithfully represents the business decision.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="29.1" level="Beginner" title="Model Simplification">
+A shipping problem has integer truck counts and linear fuel costs. Should you model it as MINLP or MILP?
+<ExpandableSolution>
+**MILP**—the objective and constraints are linear, so no nonlinear solver is needed.
+</ExpandableSolution>
+</Exercise>
+

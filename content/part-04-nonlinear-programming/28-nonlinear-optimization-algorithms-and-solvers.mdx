@@ -1,0 +1,35 @@
+---
+title: "Nonlinear Optimization Algorithms and Solvers"
+slug: "nonlinear-optimization-algorithms-and-solvers"
+part: "part-04-nonlinear-programming"
+partTitle: "Part IV: Nonlinear Programming"
+partNumber: 4
+chapterNumber: 28
+description: "Inside industrial NLP engines: Sequential Quadratic Programming (SQP), Barrier / Interior-Point (IPOPT), Active-Set, Penalty, and Augmented Lagrangian methods."
+learningObjectives:
+  - "Compare SQP, Interior-Point (Barrier), Active-Set, and Augmented Lagrangian methods."
+  - "Select the right NLP algorithm for small dense vs. large sparse problems."
+prerequisites:
+  - "Chapter 25: Constrained Nonlinear Optimization"
+readingTime: "24 min"
+---
+
+## 1. How NLP Solvers Work Under the Hood
+
+1. **Sequential Quadratic Programming (SQP):** Approximates the NLP at each step by a **Quadratic Program** of the Lagrangian and linearizes constraints. Ideal for medium-sized, highly nonlinear problems.
+2. **Interior-Point / Barrier Methods (IPOPT):** Replaces $g_i(x) \le 0$ with $-\mu \sum \ln(-g_i(x))$ and solves perturbed KKT systems via Newton's method as $\mu \to 0$. Scales to **hundreds of thousands** of variables.
+3. **Augmented Lagrangian:** Combines quadratic penalties with Lagrange multiplier updates to avoid ill-conditioning.
+
+<ChapterSummary>
+- **SQP** excels at small/medium dense NLPs; **IPOPT (Interior-Point)** dominates large sparse NLPs.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="28.1" level="Beginner" title="Barrier Intuition">
+Why does $-\mu \ln(-g(x))$ keep iterates strictly inside $g(x) < 0$?
+<ExpandableSolution>
+As $g(x) \to 0^-$, $-\ln(-g(x)) \to +\infty$, creating an infinite energy wall at the boundary.
+</ExpandableSolution>
+</Exercise>
+

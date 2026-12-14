@@ -1,0 +1,40 @@
+---
+title: "Advanced Linear Programming"
+slug: "advanced-linear-programming"
+part: "part-02-linear-programming"
+partTitle: "Part II: Linear Programming"
+partNumber: 2
+chapterNumber: 14
+description: "Inside industrial LP solvers: Revised Simplex, Primal-Dual Interior-Point Methods, Karmarkar's breakthrough, sparse linear algebra, presolve, and scaling."
+learningObjectives:
+  - "Contrast Simplex (boundary vertex walk) with Interior-Point Methods (central path)."
+  - "Explain why presolve, scaling, and sparse LU factorizations make modern solvers 1000x faster."
+  - "Understand solver tolerances and polynomial vs. exponential complexity."
+prerequisites:
+  - "Chapter 12: Duality Theory"
+readingTime: "24 min"
+---
+
+## 1. Simplex vs. Interior-Point Methods
+
+- **Revised Simplex:** Updates only $B^{-1}$ using sparse LU factorization rather than dense full tableaus. Exponential worst-case (Klee-Minty cube), yet blazingly fast in practice and ideal for warm-starting MILP nodes.
+- **Primal-Dual Interior-Point Methods (IPM):** Inspired by Karmarkar (1984), IPMs cut straight through the **strict interior** of the polytope following the **central path** via Newton steps on perturbed KKT conditions ($x_i s_i = \mu \to 0$). Runs in **polynomial time** and dominates massive dense/sparse LPs with millions of variables!
+
+## 2. Presolve, Scaling, and Tolerances
+
+Before solving, engines like **HiGHS** and **Gurobi** run **Presolve** (eliminating fixed variables, redundant rows, and tightening bounds) and **Equilibration Scaling** (rescaling rows/columns so matrix entries lie near $1.0$).
+
+<ChapterSummary>
+- **Simplex** walks edges and excels at warm starts; **Interior-Point** cuts through the interior in polynomial time.
+- **Presolve & Scaling** often shrink model size by $50\text{--}90\%$ before a single iteration runs.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="14.1" level="Beginner" title="Why Simplex Still Dominates MILP">
+If Interior-Point runs in polynomial time, why do MILP Branch-and-Bound solvers use Dual Simplex at tree nodes?
+<ExpandableSolution>
+Adding one branching constraint ($x_k \le 2$) preserves dual feasibility, so **Dual Simplex** warm-starts from the parent node's basis in just a few pivots, whereas Interior-Point cannot easily warm-start.
+</ExpandableSolution>
+</Exercise>
+

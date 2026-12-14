@@ -1,0 +1,59 @@
+---
+title: "Implementing ILP and MILP"
+slug: "implementing-ilp-and-milp"
+part: "part-06-python-solvers"
+partTitle: "Part VI: Python and Optimization Solvers"
+partNumber: 6
+chapterNumber: 36
+description: "Production-ready Python implementations of Knapsack, Supplier Selection, Warehouse Location, Workforce Scheduling, and Transportation MILPs."
+learningObjectives:
+  - "Build indexed MILP models in PuLP/Pyomo using dictionaries and lpSum."
+  - "Configure MIP relative optimality gaps and time limits."
+prerequisites:
+  - "Chapter 35: Implementing Linear Programming"
+readingTime: "24 min"
+---
+
+## 1. Indexed MILP: Supplier Selection & Warehouse Location
+
+<PythonCode
+  filename="ch36_facility_milp.py"
+  code={`import pulp
+
+warehouses = ["North", "South"]
+customers = ["C1", "C2", "C3"]
+fixed = {"North": 500, "South": 400}
+cap = {"North": 100, "South": 80}
+demand = {"C1": 40, "C2": 50, "C3": 30}
+cost = {
+    ("North", "C1"): 4, ("North", "C2"): 6, ("North", "C3"): 9,
+    ("South", "C1"): 7, ("South", "C2"): 5, ("South", "C3"): 3,
+}
+
+m = pulp.LpProblem("Facility", pulp.LpMinimize)
+y = pulp.LpVariable.dicts("open", warehouses, cat="Binary")
+x = pulp.LpVariable.dicts("ship", [(i, j) for i in warehouses for j in customers], lowBound=0)
+
+m += pulp.lpSum(fixed[i] * y[i] for i in warehouses) + pulp.lpSum(cost[i, j] * x[i, j] for i in warehouses for j in customers)
+for j in customers:
+    m += pulp.lpSum(x[i, j] for i in warehouses) == demand[j]
+for i in warehouses:
+    m += pulp.lpSum(x[i, j] for j in customers) <= cap[i] * y[i]
+
+m.solve(pulp.PULP_CBC_CMD(msg=False, gapRel=0.01, timeLimit=30))
+print("Total Cost:", pulp.value(m.objective))`}
+/>
+
+<ChapterSummary>
+- Always pass `gapRel` and `timeLimit` when deploying MILP models in production.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="36.1" level="Intermediate" title="Adding Disaggregate Cuts">
+How can you tighten the Facility Location LP relaxation above?
+<ExpandableSolution>
+Add valid disaggregate inequalities $x_{ij} \le d_j y_i$ for every $(i, j)$ pair.
+</ExpandableSolution>
+</Exercise>
+
