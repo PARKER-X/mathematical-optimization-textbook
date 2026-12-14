@@ -1,0 +1,83 @@
+---
+title: "The Python Optimization Ecosystem and Solver Engineering"
+slug: "python-optimization-ecosystem"
+part: "part-06-python-solvers"
+partTitle: "Part VI: Python and Optimization Solvers"
+partNumber: 6
+chapterNumber: 12
+description: "Separating modeling languages from mathematical solvers: SciPy, PuLP, Pyomo, OR-Tools, HiGHS, CVXPY, IPOPT, Gurobi, CPLEX, SCIP, and practical debugging."
+learningObjectives:
+  - "Distinguish algebraic modeling languages (PuLP, Pyomo, CVXPY) from solvers (HiGHS, CBC, SCIP, IPOPT, Gurobi)."
+  - "Implement LP, MILP, and convex NLP models in Python."
+  - "Diagnose infeasibility (IIS), numerical scaling issues, and optimality tolerances in solver logs."
+prerequisites:
+  - "Parts II–IV"
+readingTime: "24 min"
+---
+
+## 1. Modeling Languages vs. Solvers
+
+A common mistake is confusing the **modeling API** with the **solver engine**:
+
+| Tool | Role | Best Use Case | License |
+| :--- | :--- | :--- | :--- |
+| **SciPy (`linprog`, `minimize`)** | Numerical library | Quick matrix-form LP & small NLP | BSD |
+| **PuLP** | Python LP/MILP modeler | Clean, lightweight LP/MILP scripts | MIT |
+| **Pyomo** | Full Algebraic Modeling Language | Large MILP, NLP, MINLP, stochastic | BSD |
+| **Google OR-Tools** | Routing, CP-SAT, LP/MILP wrapper | Vehicle routing & constraint programming | Apache 2.0 |
+| **CVXPY** | Disciplined Convex Programming | Convex QP, SOCP, SDP, portfolio opt | Apache 2.0 |
+| **HiGHS / CBC / SCIP** | Open-source LP/MILP solvers | Production LP/MILP without license fees | MIT / EPL / Apache |
+| **IPOPT** | Interior-Point NLP solver | Large-scale smooth nonlinear optimization | EPL |
+| **Gurobi / CPLEX** | Commercial MILP/MIQP solvers | Hardest industrial MILPs at max speed | Commercial |
+
+## 2. Convex Portfolio Optimization in CVXPY
+
+<PythonCode
+  filename="portfolio_cvxpy.py"
+  code={`import cvxpy as cp
+import numpy as np
+
+mu = np.array([0.08, 0.12, 0.15])
+Sigma = np.array([
+    [0.02, 0.005, 0.002],
+    [0.005, 0.04, 0.01],
+    [0.002, 0.01, 0.07],
+])
+
+w = cp.Variable(3)
+risk = cp.quad_form(w, Sigma)
+ret = mu @ w
+
+# Minimize variance subject to target return >= 11% and full investment
+prob = cp.Problem(
+    cp.Minimize(risk),
+    [ret >= 0.11, cp.sum(w) == 1, w >= 0],
+)
+prob.solve()
+print("Status:", prob.status)
+print("Optimal weights:", np.round(w.value, 4))
+print("Minimum portfolio std:", np.sqrt(prob.value).round(4))`}
+/>
+
+## 3. Solver Engineering & Debugging Checklist
+
+When a production model fails or stalls:
+1. **Infeasible Model:** Compute an **IIS (Irreducible Infeasible Subsystem)**—a minimal subset of constraints that cannot hold simultaneously—or add penalized slack variables to see which business rule broke.
+2. **Numerical Instability:** Keep matrix coefficients roughly within $[10^{-3}, 10^{6}]$. Mixing milliseconds with billions of dollars causes ill-conditioned basis inversions.
+3. **Optimality Gap (`mipGap`):** In large MILPs, a `1%` relative MIP gap often finds a near-optimal business solution in seconds instead of hours.
+
+<ChapterSummary>
+- **Modeling libraries** (PuLP, Pyomo, CVXPY) build the math; **solvers** (HiGHS, Gurobi, IPOPT) execute the algorithms.
+- Rescale units so matrix entries span a healthy numerical range.
+- Always check `status` and `termination_condition` before trusting solver output!
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="12.1" level="Beginner" title="Choosing the Right Stack">
+A logistics startup needs to solve a 5,000-variable MILP with zero commercial licensing fees in Python. Which modeling library + solver pair would you recommend?
+<ExpandableSolution>
+**PuLP** or **Pyomo** (or `highspy` directly) paired with **HiGHS** (`MIT` license, state-of-the-art open-source LP/MILP solver).
+</ExpandableSolution>
+</Exercise>
+

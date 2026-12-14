@@ -1,0 +1,152 @@
+import React from "react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { MDXRemote } from "next-mdx-remote/rsc";
+import remarkMath from "remark-math";
+import remarkGfm from "remark-gfm";
+import rehypeKatex from "rehype-katex";
+import { ArrowLeft, ArrowRight, Clock, Target } from "lucide-react";
+import {
+  getAdjacentChapters,
+  getAllChaptersMeta,
+  getChapterBySlug,
+  getPartsGrouped,
+} from "@/lib/content";
+import { ReadingShell } from "@/components/layout/ReadingShell";
+import { mdxComponents } from "@/components/mdx/MDXComponents";
+
+interface ChapterPageProps {
+  params: Promise<{ slug: string }>;
+}
+
+export async function generateStaticParams() {
+  const chapters = getAllChaptersMeta();
+  return chapters.map((ch) => ({ slug: ch.slug }));
+}
+
+export async function generateMetadata({
+  params,
+}: ChapterPageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const chapter = getChapterBySlug(slug);
+  if (!chapter) return { title: "Chapter Not Found" };
+  return {
+    title: `Ch. ${chapter.chapterNumber}: ${chapter.title}`,
+    description: chapter.description,
+  };
+}
+
+export default async function ChapterPage({ params }: ChapterPageProps) {
+  const { slug } = await params;
+  const chapter = getChapterBySlug(slug);
+  if (!chapter) notFound();
+
+  const parts = getPartsGrouped();
+  const { prev, next } = getAdjacentChapters(slug);
+
+  return (
+    <ReadingShell
+      parts={parts}
+      currentSlug={slug}
+      headings={chapter.headings}
+    >
+      {/* Chapter Header */}
+      <header className="mb-8 border-b border-hairline pb-6">
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent">
+          <span>{chapter.partTitle}</span>
+          <span>·</span>
+          <span>Chapter {chapter.chapterNumber}</span>
+          <span>·</span>
+          <span className="inline-flex items-center gap-1 font-mono text-muted">
+            <Clock className="h-3 w-3" />
+            {chapter.readingTime}
+          </span>
+        </div>
+
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-ink">
+          {chapter.title}
+        </h1>
+
+        {chapter.description && (
+          <p className="mt-3 font-serif text-lg text-muted leading-relaxed">
+            {chapter.description}
+          </p>
+        )}
+
+        {chapter.learningObjectives.length > 0 && (
+          <div className="mt-5 rounded-lg border border-hairline bg-surface p-4">
+            <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-accent">
+              <Target className="h-3.5 w-3.5" />
+              <span>Learning Objectives</span>
+            </div>
+            <ul className="space-y-1 text-sm text-ink/90 list-disc pl-5">
+              {chapter.learningObjectives.map((obj, i) => (
+                <li key={i}>{obj}</li>
+              ))}
+            </ul>
+            {chapter.prerequisites.length > 0 && (
+              <div className="mt-3 border-t border-hairline pt-2 text-xs text-muted">
+                <strong className="text-ink">Prerequisites:</strong>{" "}
+                {chapter.prerequisites.join(" · ")}
+              </div>
+            )}
+          </div>
+        )}
+      </header>
+
+      {/* Main MDX Body */}
+      <div className="prose prose-zinc dark:prose-invert max-w-none prose-headings:font-bold prose-p:leading-[1.75] prose-a:text-accent prose-a:no-underline hover:prose-a:underline prose-pre:bg-transparent prose-pre:p-0">
+        <MDXRemote
+          source={chapter.content}
+          components={mdxComponents}
+          options={{
+            mdxOptions: {
+              remarkPlugins: [remarkGfm, remarkMath],
+              rehypePlugins: [rehypeKatex],
+            },
+          }}
+        />
+      </div>
+
+      {/* Previous / Next Navigation */}
+      <nav
+        aria-label="Chapter pagination"
+        className="no-print mt-14 grid gap-4 border-t border-hairline pt-8 sm:grid-cols-2"
+      >
+        {prev ? (
+          <Link
+            href={`/chapters/${prev.slug}`}
+            className="group flex flex-col rounded-lg border border-hairline bg-surface p-4 hover:border-accent/60 transition-colors"
+          >
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-muted">
+              <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
+              Previous Chapter
+            </span>
+            <span className="mt-1 font-semibold text-sm text-ink">
+              {prev.chapterNumber}. {prev.title}
+            </span>
+          </Link>
+        ) : (
+          <div />
+        )}
+
+        {next && (
+          <Link
+            href={`/chapters/${next.slug}`}
+            className="group flex flex-col items-end text-right rounded-lg border border-hairline bg-surface p-4 hover:border-accent/60 transition-colors"
+          >
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-muted">
+              Next Chapter
+              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+            </span>
+            <span className="mt-1 font-semibold text-sm text-ink">
+              {next.chapterNumber}. {next.title}
+            </span>
+          </Link>
+        )}
+      </nav>
+    </ReadingShell>
+  );
+}
+

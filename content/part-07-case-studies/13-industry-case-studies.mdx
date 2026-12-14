@@ -1,0 +1,65 @@
+---
+title: "Real-World Optimization Case Studies"
+slug: "industry-case-studies"
+part: "part-07-case-studies"
+partTitle: "Part VII: Real-World Case Studies"
+partNumber: 7
+chapterNumber: 13
+description: "Ten operational domains translated from business pain points into rigorous LP, MILP, QP, and NLP models: production, facility location, inventory, VRP, workforce, energy, finance, telecom, pricing, and capital budgeting."
+learningObjectives:
+  - "Formulate multi-period production, inventory, and workforce scheduling MILPs."
+  - "Model Vehicle Routing with capacity and subtour-elimination constraints."
+  - "Recognize where QP/NLP (portfolio risk, diminishing-returns pricing) outperform linear models."
+prerequisites:
+  - "Part VI: Python and Optimization Solvers"
+readingTime: "30 min"
+---
+
+## 1. Overview of the Ten Industry Archetypes
+
+Every real-world optimization engagement follows the same discipline: clarify the operational decisions, identify data requirements, formulate the exact mathematical model, validate on a small synthetic dataset, and check computational scaling.
+
+| Domain | Model Class | Core Decisions | Key Constraints |
+| :--- | :--- | :--- | :--- |
+| **1. Production Mix** | LP / MILP | Batch quantities $x_p$, setup $y_p$ | Machine hours, labor, material |
+| **2. Warehouse Location** | MILP | Open depot $y_i \in \{0,1\}$, flow $x_{ij}$ | Demand satisfaction, capacity |
+| **3. Multi-Period Inventory** | MILP / Stochastic | Order $q_{it}$, inventory $I_{it}$ | Flow balance $I_t = I_{t-1} + q_t - d_t$ |
+| **4. Vehicle Routing (VRP)** | MILP / CP | Arc traversal $x_{ijk} \in \{0,1\}$ | Vehicle capacity, time windows |
+| **5. Workforce Scheduling** | MILP | Shift assignment $x_{e,s} \in \{0,1\}$ | Coverage, rest periods, fairness |
+| **6. Energy Dispatch** | LP / NLP | Generator output $p_{gt}$ | Ramp rates, peak demand charges |
+| **7. Portfolio Allocation** | QP (Convex NLP) | Asset weights $w_i$ | $\sum w_i = 1$, target return, risk |
+| **8. Telecom Routing** | LP / MILP | Traffic flow $f_{ek}$ | Link bandwidth, congestion |
+| **9. Pricing & Ad Spend** | NLP | Price $p_i$, budget $b_c$ | Diminishing-returns demand curves |
+| **10. Capital Budgeting** | Binary ILP | Project selection $z_k \in \{0,1\}$ | Capex budget, dependencies |
+
+## 2. Deep Dive: Workforce Shift Scheduling (MILP)
+
+A hospital or fulfillment center must cover hourly staffing requirements $r_t$ at minimum wage cost $c_s$ using shifts $s \in S$ (where $a_{ts} = 1$ if shift $s$ covers hour $t$). Let $x_s \in \mathbb{Z}_{\ge 0}$ be the number of workers assigned to shift $s$:
+
+<EquationBlock
+  tex="\min_{x \in \mathbb{Z}_{\ge 0}^{|S|}} \sum_{s \in S} c_s x_s \quad \text{subject to} \quad \sum_{s \in S} a_{ts} x_s \ge r_t \quad \forall t \in T"
+  number="13.1"
+  caption="Set-covering workforce scheduling ILP."
+/>
+
+## 3. Deep Dive: Diminishing-Returns Advertising (Convex NLP)
+
+When marketing channel $k$ receives spend $x_k$, conversions follow a concave diminishing-returns curve such as $R_k(x_k) = \alpha_k \ln(1 + \beta_k x_k)$. Maximizing $\sum_k R_k(x_k)$ subject to $\sum_k x_k \le B, x_k \ge 0$ is a **concave maximization (convex NLP)** problem whose KKT conditions equalize marginal return per dollar across all active channels!
+
+<ChapterSummary>
+- Most industrial operations reduce to combinations of **resource allocation**, **network flow**, **set covering**, and **convex risk/return**.
+- Always validate models on a small hand-checkable synthetic dataset before scaling to production data.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="13.1" level="Intermediate" title="Capital Budgeting with Mutual Exclusivity">
+You have a $100\text{k USD}$ budget and 3 projects: $P_1$ (cost $60\text{k USD}$, NPV $90\text{k USD}$), $P_2$ (cost $50\text{k USD}$, NPV $75\text{k USD}$), $P_3$ (cost $40\text{k USD}$, NPV $60\text{k USD}$). $P_1$ and $P_2$ are mutually exclusive. Formulate and solve.
+<ExpandableSolution>
+$\max \; 90z_1 + 75z_2 + 60z_3$ s.t. $60z_1 + 50z_2 + 40z_3 \le 100$, $z_1 + z_2 \le 1$, $z_i \in \{0, 1\}$.
+- Option $(1, 0, 1)$: cost $100 \le 100$, NPV $= 150$.
+- Option $(0, 1, 1)$: cost $90 \le 100$, NPV $= 135$.
+Optimal choice: select **$P_1$ and $P_3$** for $\text{NPV} = 150\text{k USD}$.
+</ExpandableSolution>
+</Exercise>
+

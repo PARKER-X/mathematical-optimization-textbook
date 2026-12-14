@@ -1,0 +1,67 @@
+---
+title: "LP Relaxation, Branch and Bound and Cutting Planes"
+slug: "lp-relaxation-branch-and-bound"
+part: "part-03-integer-programming"
+partTitle: "Part III: Integer and Mixed-Integer Programming"
+partNumber: 3
+chapterNumber: 8
+description: "How modern MILP solvers prove global optimality without enumerating trillions of combinations: LP relaxations, integrality gaps, Branch and Bound, and Gomory/cover cuts."
+learningObjectives:
+  - "Define LP relaxation and the integrality gap."
+  - "Trace Branch and Bound trees using incumbent bounds and pruning rules."
+  - "Explain geometrically how cutting planes tighten the LP relaxation."
+prerequisites:
+  - "Chapter 7: Integer Variables, Binary Logic and MILP Formulations"
+readingTime: "26 min"
+---
+
+## 1. LP Relaxation and the Integrality Gap
+
+Because we cannot run Simplex directly on discrete lattice points, we start by **dropping** the integrality requirement ($x_j \in \mathbb{Z} \to x_j \in \mathbb{R}$). This produces the **LP Relaxation**.
+
+Since the LP relaxation has a *larger* feasible set, for a maximization problem:
+$$Z_{\text{ILP}}^* \le Z_{\text{LP}}^*.$$
+The difference $Z_{\text{LP}}^* - Z_{\text{ILP}}^*$ is the **integrality gap**.
+
+<LPRelaxationBranchBoundViz />
+
+## 2. Branch and Bound: Divide, Bound, and Prune
+
+If the LP relaxation happens to return all-integer values, we are done! Otherwise, pick a fractional variable $x_k = v \notin \mathbb{Z}$ and **branch** into two subproblems:
+- Left child: add $x_k \le \lfloor v \rfloor$
+- Right child: add $x_k \ge \lceil v \rceil$
+
+Notice that these two branches exclude the fractional point $v$ while preserving **every** valid integer solution! We maintain the best integer solution found so far (**incumbent** $Z_{\text{best}}$) and **prune** (fathom) any node whose LP relaxation is:
+1. **Infeasible**, or
+2. **Worse than $Z_{\text{best}}$** (bounded), or
+3. **All-integer** (we update $Z_{\text{best}}$ if improved).
+
+<MermaidDiagram
+  chart={`flowchart TD
+    R["Root LP: Z = 16.50, x1 = 2.7"] --> L["Branch x1 <= 2: Z_LP = 16.0"]
+    R --> G["Branch x1 >= 3: Z_LP = 14.2"]
+    L --> L1["x2 <= 2: Integer (3,2)? Incumbent"]
+    L --> L2["x2 >= 3: Infeasible -> Pruned"]
+    G --> G1["Integer (3,1): Z = 13 -> Pruned by Bound"]`}
+  caption="Figure 8.1: Branch-and-Bound search tree illustrating bounding and pruning."
+/>
+
+## 3. Cutting Planes and Branch-and-Cut
+
+Instead of immediately branching, **cutting planes** add valid linear inequalities that slice off fractional LP vertices without removing any integer lattice point. Combining cutting planes at the root and tree nodes with Branch and Bound is called **Branch-and-Cut**, the core engine inside HiGHS, Gurobi, CPLEX, and SCIP.
+
+<ChapterSummary>
+- **LP Relaxation** provides a fast, provable bound on the integer optimum.
+- **Branch and Bound** avoids exhaustive search by pruning subtrees whose LP bound cannot beat the incumbent.
+- **Cutting planes** tighten the formulation toward the integer convex hull.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="8.1" level="Beginner" title="Pruning Rules">
+Suppose we are **minimizing** cost. Our best integer incumbent so far is $Z_{\text{best}} = 420$. A branch node's LP relaxation yields $Z_{\text{LP}} = 435$ with fractional variables. Should we branch further on this node?
+<ExpandableSolution>
+**No — prune by bound!** Since $Z_{\text{LP}} = 435$ is a *lower bound* on every integer solution inside that subtree, no integer solution in that subtree can ever beat our existing incumbent of $420$.
+</ExpandableSolution>
+</Exercise>
+

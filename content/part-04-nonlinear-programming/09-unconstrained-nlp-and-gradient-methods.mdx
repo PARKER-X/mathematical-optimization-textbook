@@ -1,0 +1,82 @@
+---
+title: "Unconstrained NLP, Gradient Descent and Newton's Method"
+slug: "unconstrained-nlp-and-gradient-methods"
+part: "part-04-nonlinear-programming"
+partTitle: "Part IV: Nonlinear Programming"
+partNumber: 4
+chapterNumber: 9
+description: "First- and second-order optimality conditions for unconstrained nonlinear optimization, steepest descent trajectories, step-size selection, and Newton's method."
+learningObjectives:
+  - "Identify stationary points, local minima, maxima, and saddle points using gradients and Hessians."
+  - "Derive Gradient Descent and Newton's method from Taylor approximations."
+  - "Diagnose step-size oscillation and convergence speed using the interactive visualizer."
+prerequisites:
+  - "Chapter 3: Multivariable Calculus and Convexity"
+readingTime: "24 min"
+---
+
+## 1. Why Nonlinear Programming (NLP)?
+
+In the real world, advertising exhibits **diminishing returns**, portfolio risk is **quadratic** ($x^T \Sigma x$), and chemical reactors obey **nonlinear** thermodynamics. Throughout this textbook, **NLP means Nonlinear Programming**.
+
+For unconstrained minimization $\min_{x \in \mathbb{R}^n} f(x)$ where $f$ is twice differentiable:
+1. **First-Order Necessary Condition:** At any local minimum $x^*$, $\nabla f(x^*) = 0$.
+2. **Second-Order Necessary Condition:** $\nabla^2 f(x^*)$ is positive semidefinite. (If $\nabla^2 f(x^*) \succ 0$ is positive definite at a stationary point, $x^*$ is a **strict local minimum**.)
+
+## 2. Gradient Descent and Step-Size Selection
+
+Because $-\nabla f(x_k)$ points in the direction of steepest descent, **Gradient Descent** iterates:
+
+<EquationBlock
+  tex="x_{k+1} = x_k - \eta_k \nabla f(x_k)"
+  number="9.1"
+  caption="Gradient descent update with step size (learning rate) η_k."
+/>
+
+Experiment with the learning rate $\eta$ and starting point $x_0$ below:
+
+<GradientDescentViz />
+
+## 3. Newton's Method and Quasi-Newton (BFGS / L-BFGS)
+
+Gradient descent only uses slope ($\nabla f$). **Newton's method** minimizes the full quadratic Taylor model at $x_k$:
+
+<EquationBlock
+  tex="x_{k+1} = x_k - \left[\nabla^2 f(x_k)\right]^{-1} \nabla f(x_k)"
+  number="9.2"
+  caption="Newton's step using inverse Hessian curvature."
+/>
+
+Newton's method achieves **quadratic convergence** near a minimum, but computing and inverting an $n \times n$ Hessian costs $O(n^3)$ per step. **Quasi-Newton** methods like **BFGS** and **L-BFGS** approximate the inverse Hessian from gradient differences in $O(n^2)$ or $O(n)$ memory.
+
+<PythonCode
+  filename="unconstrained_bfgs.py"
+  code={`import numpy as np
+from scipy.optimize import minimize
+
+# Rosenbrock banana function: f(x, y) = (1 - x)^2 + 100*(y - x^2)^2
+def rosenbrock(v):
+    x, y = v
+    return (1 - x) ** 2 + 100 * (y - x**2) ** 2
+
+res = minimize(rosenbrock, x0=[-1.2, 1.0], method="BFGS")
+print("Converged:", res.success, "x*:", res.x, "f(x*):", res.fun)`}
+/>
+
+<ChapterSummary>
+- $\nabla f(x^*) = 0$ identifies stationary points; $\nabla^2 f(x^*)$ distinguishes minima from saddle points.
+- Too large a step size $\eta$ causes divergence; too small causes slow convergence.
+- **Newton / BFGS** use curvature to converge dramatically faster than plain gradient descent.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="9.1" level="Intermediate" title="One Step of Newton's Method">
+For $f(x) = x^4 - 6x^2 + 4x$, starting at $x_0 = 2$, compute one step of Newton's method.
+<ExpandableSolution>
+$f'(x) = 4x^3 - 12x + 4 \implies f'(2) = 32 - 24 + 4 = 12$.
+$f''(x) = 12x^2 - 12 \implies f''(2) = 48 - 12 = 36$.
+$$x_1 = 2 - \frac{12}{36} = \frac{5}{3} \approx 1.667.$$
+</ExpandableSolution>
+</Exercise>
+

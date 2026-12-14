@@ -1,0 +1,101 @@
+---
+title: "Building Commercial Optimization SaaS Products"
+slug: "building-optimization-saas"
+part: "part-08-optimization-saas"
+partTitle: "Part VIII: Building Optimization SaaS"
+partNumber: 8
+chapterNumber: 14
+description: "Turning mathematical models into commercial software: FastAPI, asynchronous worker queues, reusable optimization engines, multi-tenant data modeling, scenario UX, and SaaS monetization."
+learningObjectives:
+  - "Design a production Optimization SaaS architecture separating web APIs from CPU-bound solver workers."
+  - "Structure a reusable Python optimization engine (ingest -> validate -> build -> solve -> interpret)."
+  - "Design database schemas for versioned datasets, jobs, solver logs, and scenario comparisons."
+prerequisites:
+  - "Part VII: Real-World Case Studies"
+readingTime: "26 min"
+---
+
+## 1. Why Optimization SaaS Is Different from Standard CRUD Apps
+
+In a typical web app, an API request queries PostgreSQL and returns JSON in $20\text{ ms}$. In an **Optimization SaaS**, a MILP solve might consume $4$ CPU cores and $8\text{ GB}$ of RAM for $90$ seconds. Running solvers inside an HTTP request handler will time out gateways and freeze your web server!
+
+Therefore, production Optimization SaaS uses an **asynchronous job-queue architecture**:
+
+<MermaidDiagram
+  chart={`flowchart LR
+    U[Next.js Frontend] -->|POST /jobs| API[FastAPI Backend]
+    API -->|Save Dataset & Job| DB[(PostgreSQL)]
+    API -->|Enqueue Job ID| Q[(Redis Queue)]
+    Q --> W[Isolated Solver Worker]
+    W -->|Build & Solve| S[HiGHS / Pyomo / OR-Tools]
+    W -->|Write Solution & Logs| DB
+    U -->|Poll / SSE Status| API`}
+  caption="Figure 14.1: Production Optimization SaaS architecture with isolated solver workers."
+/>
+
+## 2. The Reusable Optimization Engine Pipeline
+
+Never hardcode business data inside solver scripts. Separate your engine into five pure stages:
+1. **Ingest & Validate (`Pydantic`):** Catch negative demands, missing SKUs, or unit mismatches *before* invoking the solver.
+2. **Model Builder:** Pure function `build_model(validated_data, config) -> Model`.
+3. **Solver Runner:** Enforces `time_limit`, `mip_gap`, and memory caps; captures solver logs.
+4. **Solution Validator:** Independently verifies every constraint on the returned values.
+5. **Business Interpreter:** Translates raw $x^*, y^*$ into utilization %, binding bottlenecks, and dollar savings.
+
+## 3. FastAPI Job Submission & Status Example
+
+<PythonCode
+  filename="saas_api.py"
+  code={`from fastapi import FastAPI, BackgroundTasks, HTTPException
+from pydantic import BaseModel, Field
+import uuid
+
+app = FastAPI(title="Optimization SaaS API")
+JOBS: dict[str, dict] = {}
+
+class ProductionInput(BaseModel):
+    labor_hours: float = Field(gt=0)
+    machine_hours: float = Field(gt=0)
+    profit_a: float = Field(ge=0)
+    profit_b: float = Field(ge=0)
+
+def run_solver_task(job_id: str, data: ProductionInput):
+    # In production, dispatch to Celery/RQ worker container
+    JOBS[job_id]["status"] = "RUNNING"
+    # ... invoke HiGHS / PuLP ...
+    JOBS[job_id]["status"] = "COMPLETED"
+    JOBS[job_id]["result"] = {"objective": 2600.0, "plan": {"A": 40, "B": 20}}
+
+@app.post("/v1/jobs", status_code=202)
+def submit_job(payload: ProductionInput, bg: BackgroundTasks):
+    job_id = str(uuid.uuid4())
+    JOBS[job_id] = {"status": "QUEUED", "result": None}
+    bg.add_task(run_solver_task, job_id, payload)
+    return {"job_id": job_id, "status": "QUEUED"}
+
+@app.get("/v1/jobs/{job_id}")
+def get_job(job_id: str):
+    if job_id not in JOBS:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return JOBS[job_id]`}
+/>
+
+## 4. Commercialization: Why Businesses Pay
+
+Businesses rarely pay for "a MILP solver." They pay for **quantified outcomes**—$8\%$ lower freight spend, $15\%$ higher factory throughput, or $20$ hours saved per week over fragile Excel spreadsheets. Pair every solve with **Scenario Comparison** ("Current Plan vs. Optimized Plan") and **Sensitivity Insights** ("Adding 10 hours of Assembly yields +200 USD profit").
+
+<ChapterSummary>
+- Run solvers in **isolated background workers** with strict timeouts and quotas, never inside synchronous HTTP handlers.
+- Validate inputs with **Pydantic** before building models, and independently verify solutions afterward.
+- Sell **decision clarity, scenario comparison, and ROI**—not mathematical jargon.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="14.1" level="Advanced" title="Designing Multi-Tenant Solver Quotas">
+A SaaS platform offers Free (max 60s solve, 1 concurrent job) and Enterprise (max 900s solve, 10 concurrent jobs) tiers. How should the queue and worker layer enforce this safely?
+<ExpandableSolution>
+Store tenant tier quotas in PostgreSQL; check active `RUNNING` + `QUEUED` jobs per `org_id` at `POST /v1/jobs` before enqueuing; route Enterprise jobs to a dedicated high-priority Redis queue; pass the tier's `time_limit` directly to the solver and enforce a hard container/process timeout slightly above it.
+</ExpandableSolution>
+</Exercise>
+

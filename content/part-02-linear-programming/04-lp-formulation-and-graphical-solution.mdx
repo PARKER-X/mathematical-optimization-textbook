@@ -1,0 +1,56 @@
+---
+title: "LP Formulation and Graphical Solution"
+slug: "lp-formulation-and-graphical-solution"
+part: "part-02-linear-programming"
+partTitle: "Part II: Linear Programming"
+partNumber: 2
+chapterNumber: 4
+description: "Constructing feasible regions in 2D, plotting iso-profit lines, identifying binding constraints and slack, and exploring exceptional LP cases."
+learningObjectives:
+  - "Solve 2-variable Linear Programs graphically using feasible regions and iso-profit lines."
+  - "Identify binding vs. non-binding constraints and compute slack/surplus."
+  - "Recognize infeasibility, unboundedness, and multiple optimal solutions."
+prerequisites:
+  - "Part I: Mathematical Foundations"
+readingTime: "20 min"
+---
+
+## 1. Visual Intuition: Iso-Profit Lines
+
+Suppose we want to maximize $Z = c_1 x_1 + c_2 x_2$ over a 2D feasible polytope. For any fixed profit target $Z_0$, the equation $c_1 x_1 + c_2 x_2 = Z_0$ is a straight line called an **iso-profit line**. As we increase $Z_0$, this line slides parallel to itself in the direction of the gradient $c = (c_1, c_2)^T$.
+
+The **optimal solution** is the last point (or edge) of the feasible polygon that the iso-profit line touches before leaving the feasible region entirely!
+
+<LPFeasibleRegionViz />
+
+## 2. Binding Constraints and Slack
+
+<Definition number="4.1" title="Slack and Binding Constraints">
+For a less-than-or-equal constraint $a_i^T x \le b_i$, the **slack** at a feasible point $x$ is $s_i = b_i - a_i^T x \ge 0$.
+- If $s_i = 0$, the constraint is **binding** (active): the resource is 100% utilized.
+- If $s_i > 0$, the constraint is **non-binding**: unused capacity remains.
+</Definition>
+
+## 3. Exceptional Cases in Linear Programming
+
+Not every LP has a single unique optimal vertex. Three important edge cases arise in practice:
+
+1. **Multiple Optimal Solutions:** When the iso-profit line is parallel to a binding constraint edge, every point along that edge segment is optimal.
+2. **Infeasibility:** The constraints contradict each other (e.g., $x_1 \ge 10$ and $x_1 \le 5$), so the feasible region is empty.
+3. **Unboundedness:** The feasible region extends infinitely in a direction where the objective improves without limit (usually indicates a missing constraint in the business model!).
+
+<ChapterSummary>
+- Graphical LP slides the iso-profit line in the direction of $c$ until it hits the last feasible vertex.
+- **Binding constraints** ($s_i = 0$) limit the optimum; **non-binding constraints** ($s_i > 0$) have spare capacity.
+- Unbounded LPs in real business models almost always signal a missing resource or demand cap.
+</ChapterSummary>
+
+## Exercises
+
+<Exercise number="4.1" level="Beginner" title="Detecting Unboundedness">
+Consider $\max \; 3x_1 + 2x_2$ subject to $x_1 - x_2 \le 2$ and $x_1, x_2 \ge 0$. Is this LP bounded?
+<ExpandableSolution>
+No! Set $x_1 = x_2 = t$ for any $t \ge 0$. Then $x_1 - x_2 = 0 \le 2$ is always satisfied, while $Z = 5t \to \infty$ as $t \to \infty$. The LP is **unbounded**.
+</ExpandableSolution>
+</Exercise>
+

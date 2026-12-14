@@ -1,0 +1,41 @@
+{
+  "name": "mathematical-optimization-textbook",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mathematical Optimization: First Principles of Linear, Integer, Mixed-Integer and Nonlinear Programming — Interactive Textbook Platform",
+  "scripts": {
+    "dev": "next dev",
+    "build": "npm run generate-assets && next build",
+    "start": "next start",
+    "lint": "next lint",
+    "generate-assets": "node scripts/generate-assets.mjs"
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "gray-matter": "^4.0.3",
+    "katex": "^0.16.21",
+    "lucide-react": "^0.475.0",
+    "mermaid": "^11.4.1",
+    "next": "^15.2.4",
+    "next-mdx-remote": "^5.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "rehype-katex": "^7.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0",
+    "shiki": "^3.2.1",
+    "tailwind-merge": "^3.0.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/typography": "^0.5.16",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "autoprefixer": "^10.4.20",
+    "pdfkit": "^0.16.0",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.8.2"
+  }
+}
+
