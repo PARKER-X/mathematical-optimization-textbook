@@ -12,7 +12,7 @@ learningObjectives:
   - "Explain why oversized Big-M values cripple Branch-and-Bound solvers."
 prerequisites:
   - "Chapter 15: Why Integer Variables?"
-readingTime: "24 min"
+readingTime: "26 min"
 ---
 
 ## 1. Binary Switches as Linear Algebra
@@ -23,9 +23,34 @@ Let $z_A, z_B \in \{0, 1\}$ represent yes/no decisions:
 - **At least one ($A \lor B$):** $z_A + z_B \ge 1$
 - **Fixed-charge activation ($x > 0 \implies z = 1$):** $0 \le x \le M z$
 
+## 2. The Big-M Trap (Interactive Experiment)
+
 <CommonMistake title="The Big-M Trap">
 Setting $M = 10^9$ in $x \le M z$ creates a loose LP relaxation where $z = 10^{-7}$ permits $x = 100$ without paying the fixed cost! Always derive the **tightest valid upper bound $M$** from machine capacity or demand.
 </CommonMistake>
+
+Drag $M$ from $8$ (tightest valid bound) to $1000$ below and watch the LP relaxation collapse:
+
+<BigMRelaxationGapViz />
+
+## 3. Worked Examples
+
+<WorkedExample number="16.1" title="Conditional Minimum Batch Size">
+If factory line $A$ runs ($z_A = 1$), it must produce between $50$ and $200$ units; otherwise $x_A = 0$:
+$$50 z_A \le x_A \le 200 z_A, \qquad z_A \in \{0, 1\}.$$
+</WorkedExample>
+
+<WorkedExample number="16.2" title="k-out-of-n Activation (Either-Or Constraints)">
+Suppose a warehouse must satisfy **either** $2x_1 + x_2 \le 10$ **or** $x_1 + 3x_2 \le 12$ (with $M_1 = 20, M_2 = 25$). Introduce $z \in \{0, 1\}$:
+$$2x_1 + x_2 \le 10 + M_1 z, \qquad x_1 + 3x_2 \le 12 + M_2(1 - z).$$
+</WorkedExample>
+
+<NumericCheck
+  prompt="In min 50z + 2x s.t. x >= 8, x <= M*z (0 <= z <= 1), if someone lazily sets M = 200 instead of 8, what fractional value does z take in the LP relaxation?"
+  answer={0.04}
+  hint="z_LP = 8 / M."
+  explanation="z_LP = 8 / 200 = 0.04, paying only 2 USD of the 50 USD fixed cost in the LP relaxation!"
+/>
 
 <ChapterSummary>
 - Binary variables convert discrete business logic into linear inequalities.
@@ -45,11 +70,37 @@ Setting $M = 10^9$ in $x \le M z$ creates a loose LP relaxation where $z = 10^{-
 
 ## Exercises
 
-<Exercise number="16.1" level="Intermediate" title="Either-Or Constraint">
-Model the rule: either $x \le 10$ OR $x \ge 25$ (with $0 \le x \le 50$).
+<Exercise number="16.1" level="Beginner" title="Mutual Exclusivity">
+Model: "Choose at most $2$ out of $4$ candidate suppliers $S_1, S_2, S_3, S_4$."
 <ExpandableSolution>
-Introduce $z \in \{0, 1\}$: $x \le 10 + 40z$ and $x \ge 25(1 - z)$. When $z=0$, $x \le 10$ and $x \ge 25$? Wait: swap $z$: $x \le 10 + 40(1-z)$ and $x \ge 25(1-z)$? Let's check carefully:
-- $x \le 10 + 40z$ and $x \ge 25z$: if $z=0 \implies 0 \le x \le 10$; if $z=1 \implies 25 \le x \le 50$. Clean and exact!
+$z_1 + z_2 + z_3 + z_4 \le 2$ with $z_i \in \{0, 1\}$.
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="16.2" level="Intermediate" title="Conditional Minimum Batch Size">
+Suppose if a factory produces product $A$ ($z_A = 1$), it must produce at least $50$ units and at most $200$ units; if $z_A = 0$, $x_A = 0$. Write the constraints.
+<ExpandableSolution>
+$50 z_A \le x_A \le 200 z_A, \; z_A \in \{0, 1\}$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="16.3" level="Intermediate" title="Either-Or Constraint">
+Model the rule: either $x \le 10$ OR $x \ge 25$ (with $0 \le x \le 50$).
+<ExpandableSolution>
+Introduce $z \in \{0, 1\}$: $x \le 10 + 40z$ and $x \ge 25z$. If $z=0 \implies 0 \le x \le 10$; if $z=1 \implies 25 \le x \le 50$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="16.4" level="Intermediate" title="Linearizing Binary Product (AND Gate)">
+Given $z_1, z_2 \in \{0, 1\}$, introduce $w \in \{0, 1\}$ such that $w = 1 \iff z_1 = 1 \text{ AND } z_2 = 1$ using linear constraints.
+<ExpandableSolution>
+$w \le z_1$, $w \le z_2$, and $w \ge z_1 + z_2 - 1$ (with $0 \le w \le 1$; integrality of $z_1, z_2$ forces $w \in \{0,1\}$ automatically!).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="16.5" level="Advanced" title="Computing Tight Big-M">
+A factory has $120$ machine hours, and each unit of product $A$ uses $3$ hours ($x_A \ge 0$). If market demand is capped at $35$ units, what is the tightest valid Big-$M$ for $x_A \le M z_A$?
+<ExpandableSolution>
+Capacity allows $120/3 = 40$ units, while market cap allows $35$. The tightest valid upper bound is $\min(40, 35) = 35$.
+</ExpandableSolution>
+</Exercise>

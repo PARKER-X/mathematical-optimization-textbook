@@ -11,7 +11,7 @@ learningObjectives:
   - "Understand multi-start heuristics vs. deterministic spatial Branch and Bound."
 prerequisites:
   - "Chapter 26: Convex Nonlinear Programming"
-readingTime: "22 min"
+readingTime: "24 min"
 ---
 
 ## 1. Local vs. Global Optima
@@ -22,10 +22,42 @@ Nonconvex functions can have many valleys. A gradient solver (IPOPT, SQP) starti
 Unless your problem is proven convex or solved by a **deterministic global solver** (such as spatial Branch and Bound with McCormick relaxations in SCIP/BARON), never claim global optimality!
 </ImportantNote>
 
+<ConvexVsNonconvexViz />
+
+## 2. Worked Examples: Local Traps & McCormick Envelopes
+
+<WorkedExample number="27.1" title="Multi-Start Trap">
+Minimize $f(x) = 0.12x^2 + 1.1\cos(1.6x) + 1.5$ on $[-3.5, 3.5]$. Starting local gradient descent from $x_0 = 0.2$ climbs down to $x \approx 1.88$ ($f \approx 0.83$); starting from $x_0 = -0.2$ finds $x \approx -1.88$ ($f \approx 0.83$). On asymmetric functions, one starting point can get stuck at $f = 5.0$ while another finds $f = 0.2$!
+</WorkedExample>
+
+<WorkedExample number="27.2" title="McCormick Convex Relaxation of x*y">
+For bilinear $w = xy$ on box $[x^L, x^U] \times [y^L, y^U]$, **McCormick envelopes** construct tight linear under- and over-estimators:
+$$w \ge x^L y + x y^L - x^L y^L, \qquad w \ge x^U y + x y^U - x^U y^U.$$
+Spatial Branch and Bound splits the box $[x^L, x^U]$ until the relaxation gap shrinks below $\epsilon$!
+</WorkedExample>
+
+<NumericCheck
+  prompt="For w = x*y on [0, 4] x [0, 5], using McCormick underestimator w >= x^L*y + x*y^L - x^L*y^L and w >= x^U*y + x*y^U - x^U*y^U, evaluate the second bound at (x=2, y=3)."
+  answer={2}
+  hint="4*3 + 2*5 - 4*5 = 12 + 10 - 20."
+  explanation="12 + 10 - 20 = 2 <= 2*3 = 6 (valid lower bound!)."
+/>
+
 <ChapterSummary>
 - **Multi-start** improves local search empirically but gives no optimality proof.
-- **Spatial Branch and Bound** builds convex relaxations over partitioned boxes to certify global optimality.
+- **Spatial Branch and Bound** uses convex relaxations (like McCormick envelopes) over partitioned boxes to certify global optimality.
 </ChapterSummary>
+
+<QuickCheck
+  question="If IPOPT returns 'Optimal Solution Found' on a chemical blending problem with bilinear terms x_i * y_j, what did it prove?"
+  options={[
+    "Global optimality across the entire domain",
+    "Local KKT stationarity near the chosen initial point x0",
+    "Integer feasibility",
+  ]}
+  correctIndex={1}
+  explanation="Bilinear pooling terms make the problem nonconvex; interior-point solvers like IPOPT only guarantee local KKT optimality."
+/>
 
 ## Exercises
 
@@ -36,3 +68,30 @@ If IPOPT returns `Optimal Solution Found` on a bilinear pooling problem ($x_1 x_
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="27.2" level="Beginner" title="Multi-Start Heuristic">
+How does multi-start local optimization reduce the risk of a poor local minimum?
+<ExpandableSolution>
+It launches local NLP solves from $K$ diverse initial points (e.g., Latin Hypercube samples) and returns the best solution found.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="27.3" level="Intermediate" title="Exact McCormick Overestimators">
+Write the two linear **upper** bounding inequalities (overestimators) for $w = xy$ on $[x^L, x^U] \times [y^L, y^U]$.
+<ExpandableSolution>
+$w \le x^U y + x y^L - x^U y^L$ and $w \le x^L y + x y^U - x^L y^U$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="27.4" level="Intermediate" title="Spatial Branching Tightness">
+What happens to the McCormick envelope error for $w = xy$ as you bisect $[x^L, x^U]$ in half?
+<ExpandableSolution>
+The maximum relaxation gap $\frac{1}{4}(x^U - x^L)(y^U - y^L)$ cuts in half with every bisection, converging to $0$!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="27.5" level="Advanced" title="Heuristics vs. Exact Global Solvers">
+Compare Simulated Annealing / Genetic Algorithms against Spatial Branch and Bound (SCIP/BARON) for mission-critical engineering design.
+<ExpandableSolution>
+Metaheuristics scale easily to black-box simulations but offer **no lower bound or optimality gap proof**; Spatial B&B requires algebraic equations and is slower, yet delivers a certified $\epsilon$-global optimality guarantee.
+</ExpandableSolution>
+</Exercise>

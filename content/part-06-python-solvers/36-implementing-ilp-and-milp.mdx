@@ -7,14 +7,14 @@ partNumber: 6
 chapterNumber: 36
 description: "Production-ready Python implementations of Knapsack, Supplier Selection, Warehouse Location, Workforce Scheduling, and Transportation MILPs."
 learningObjectives:
-  - "Build indexed MILP models in PuLP/Pyomo using dictionaries and lpSum."
+  - "Build indexed MILP models in PuLP/SciPy using dictionaries and lpSum."
   - "Configure MIP relative optimality gaps and time limits."
 prerequisites:
   - "Chapter 35: Implementing Linear Programming"
-readingTime: "24 min"
+readingTime: "26 min"
 ---
 
-## 1. Indexed MILP: Supplier Selection & Warehouse Location
+## 1. Indexed MILP: Facility Location & SciPy `milp`
 
 <PythonCode
   filename="ch36_facility_milp.py"
@@ -39,21 +39,78 @@ for j in customers:
     m += pulp.lpSum(x[i, j] for i in warehouses) == demand[j]
 for i in warehouses:
     m += pulp.lpSum(x[i, j] for j in customers) <= cap[i] * y[i]
+    for j in customers:
+        m += x[i, j] <= demand[j] * y[i]  # Disaggregate tightening cut
 
 m.solve(pulp.PULP_CBC_CMD(msg=False, gapRel=0.01, timeLimit=30))
 print("Total Cost:", pulp.value(m.objective))`}
 />
 
+## 2. Supplier Selection & Transportation Example
+
+<WorkedExample number="36.1" title="Supplier Selection with Fixed Onboarding Fee">
+Each supplier $s \in S$ has fixed qualification cost $F_s$, unit price $p_s$, and max capacity $K_s$. Using $z_s \in \{0,1\}$ and order quantity $q_s \ge 0$, enforce $\sum q_s = D$ and $q_s \le K_s z_s$.
+</WorkedExample>
+
+<BigMRelaxationGapViz />
+
+<NumericCheck
+  prompt="In ch36_facility_milp.py above (demands 40, 50, 30; fixed North=500, South=400; caps 100, 80), both warehouses must open. What is the optimal total cost?"
+  answer={1400}
+  unit="USD"
+  hint="Fixed = 500 + 400 = 900. Ship C1 (40) from North (4*40=160), C2 (50) from South (5*50=250), C3 (30) from South (3*30=90)."
+  explanation="900 + 160 + 250 + 90 = 1400 USD."
+/>
+
 <ChapterSummary>
 - Always pass `gapRel` and `timeLimit` when deploying MILP models in production.
+- Add disaggregate cuts $x_{ij} \le d_j y_i$ whenever linking binary openings to continuous flows.
 </ChapterSummary>
+
+<QuickCheck
+  question="Why should you never deploy an MILP in production without setting a timeLimit and gapRel?"
+  options={[
+    "Because Branch-and-Bound has exponential worst-case runtime and could hang a worker indefinitely proving the last 0.1% gap",
+    "Because PuLP crashes without timeLimit",
+    "Because gapRel makes variables continuous",
+  ]}
+  correctIndex={0}
+  explanation="Large MILPs often find a 99.5%-optimal incumbent in seconds, then spend hours proving optimality—time limits and 0.5-1% MIP gaps keep production SLAs safe."
+/>
 
 ## Exercises
 
-<Exercise number="36.1" level="Intermediate" title="Adding Disaggregate Cuts">
-How can you tighten the Facility Location LP relaxation above?
+<Exercise number="36.1" level="Beginner" title="Binary vs Integer in PuLP">
+How do you declare an integer variable bounded between $0$ and $10$ vs. a binary variable in PuLP?
+<ExpandableSolution>
+Integer: `pulp.LpVariable("x", lowBound=0, upBound=10, cat="Integer")`. Binary: `cat="Binary"`.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="36.2" level="Intermediate" title="Adding Disaggregate Cuts">
+How can you tighten the Facility Location LP relaxation in `ch36_facility_milp.py`?
 <ExpandableSolution>
 Add valid disaggregate inequalities $x_{ij} \le d_j y_i$ for every $(i, j)$ pair.
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="36.3" level="Intermediate" title="Maximum Open Warehouses Cap">
+Suppose management limits total open warehouses to at most $2$ out of $5$. Add the PuLP line.
+<ExpandableSolution>
+`m += pulp.lpSum(y[i] for i in warehouses) <= 2`.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="36.4" level="Intermediate" title="SciPy milp Integrality Array">
+In `scipy.optimize.milp`, if variables `[x1, x2, y1]` have `x1, x2` continuous and `y1` integer, what should `integrality` be?
+<ExpandableSolution>
+`integrality=[0, 0, 1]` (`0` = continuous, `1` = integer).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="36.5" level="Advanced" title="Reading Best Bound on Timeout">
+If an MILP hits `timeLimit=30` before reaching `0%` gap, how do you know how good the returned incumbent is?
+<ExpandableSolution>
+Compare the incumbent objective against the solver's **Best Dual Bound** (`gap = |incumbent - best_bound| / |incumbent|`). Even if timed out, a `1.2%` gap proves the solution is within `1.2%` of global optimality!
+</ExpandableSolution>
+</Exercise>

@@ -5,16 +5,16 @@ part: "part-06-python-solvers"
 partTitle: "Part VI: Python and Optimization Solvers"
 partNumber: 6
 chapterNumber: 35
-description: "Implementing the same production LP in SciPy, PuLP, and Pyomo, reading primal solutions, and extracting dual shadow prices."
+description: "Implementing the same production LP in SciPy, PuLP, and Pyomo, reading primal solutions, checking feasibility, and extracting dual shadow prices."
 learningObjectives:
   - "Implement LPs cleanly in SciPy, PuLP, and Pyomo."
   - "Extract dual variables (shadow prices) and check solver termination status."
 prerequisites:
   - "Chapter 34: The Python Optimization Ecosystem"
-readingTime: "22 min"
+readingTime: "24 min"
 ---
 
-## 1. Implementing LP in PuLP & HiGHS
+## 1. Implementing LP in PuLP & SciPy HiGHS
 
 <PythonCode
   filename="ch35_lp_pulp.py"
@@ -35,16 +35,80 @@ for name, c in m.constraints.items():
     print(f"{name}: shadow_price={c.pi}, slack={c.slack}")`}
 />
 
+## 2. Same Model in Pyomo & SciPy (`res.ineqlin.marginals`)
+
+<PythonCode
+  filename="ch35_lp_scipy_duals.py"
+  code={`from scipy.optimize import linprog
+
+res = linprog([-40, -50], A_ub=[[2, 1], [1, 2]], b_ub=[100, 80], method="highs")
+print("Success:", res.success, "x*:", res.x)
+# Since SciPy minimizes -40x1 - 50x2, negate marginals to get max-profit shadow prices:
+print("Shadow prices (Machining, Assembly):", -res.ineqlin.marginals)
+print("Slacks:", res.slack)`}
+/>
+
+Test how resource shifts affect optimal profit and shadow prices interactively:
+
+<SensitivityRangeViz />
+
+<NumericCheck
+  prompt="In ch35_lp_pulp.py, what does Assembly.pi (the shadow price on Assembly hours) equal?"
+  answer={20}
+  unit="USD/hr"
+  hint="Solve 2*y1 + y2 = 40 and y1 + 2*y2 = 50."
+  explanation="y1 = 10, y2 = 20. Check: 100(10) + 80(20) = 2600."
+/>
+
 <ChapterSummary>
 - Always assert `status == Optimal` before reading variable values or shadow prices (`c.pi`).
+- Check sign conventions when extracting duals from minimization wrappers like `scipy.optimize.linprog`.
 </ChapterSummary>
+
+<QuickCheck
+  question="In scipy.optimize.linprog([-40, -50], ...), why do we negate res.ineqlin.marginals to read positive profit shadow prices?"
+  options={[
+    "Because linprog minimizes -c^T x, so its raw marginals measure change in -Z* rather than +Z*",
+    "Because shadow prices are always negative",
+    "Because HiGHS returns integers",
+  ]}
+  correctIndex={0}
+  explanation="Negating the objective flips the sign of dual marginals, so -res.ineqlin.marginals gives positive marginal profit per extra resource unit."
+/>
 
 ## Exercises
 
 <Exercise number="35.1" level="Beginner" title="Shadow Price Check">
-In the script above, what will `Machining.pi` and `Assembly.pi` print?
+In `ch35_lp_pulp.py`, what will `Machining.pi` and `Machining.slack` print?
 <ExpandableSolution>
-`Machining: shadow_price=10.0, slack=0.0` and `Assembly: shadow_price=20.0, slack=0.0`.
+`Machining: shadow_price=10.0, slack=0.0`.
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="35.2" level="Beginner" title="Adding Upper Bounds">
+In PuLP, how do you restrict `Valves` to at most $35$ units directly inside `LpVariable`?
+<ExpandableSolution>
+`x1 = pulp.LpVariable("Valves", lowBound=0, upBound=35)`.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="35.3" level="Intermediate" title="Handling Infeasible Status">
+What happens if your script ignores `pulp.LpStatus[m.status]` when a model is infeasible?
+<ExpandableSolution>
+`varValue` may return `None` or an invalid placeholder, crashing downstream reports or silently feeding bogus numbers into production!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="35.4" level="Intermediate" title="Equality Constraints in SciPy">
+How do you pass equality constraint $x_1 + x_2 = 100$ to `scipy.optimize.linprog`?
+<ExpandableSolution>
+Pass `A_eq=[[1, 1]]` and `b_eq=[100]`.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="35.5" level="Advanced" title="Extracting Reduced Costs in PuLP">
+In PuLP, if a variable `x3` is $0$ at optimality, what attribute stores its reduced cost?
+<ExpandableSolution>
+`x3.dj` (the dual reduced cost of variable `x3`).
+</ExpandableSolution>
+</Exercise>

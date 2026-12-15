@@ -12,26 +12,26 @@ learningObjectives:
   - "Identify why different function classes lead to LP, QP, or general NLP."
 prerequisites:
   - "Chapter 1: The Mathematics of Decision Making"
-readingTime: "18 min"
+readingTime: "22 min"
 ---
 
 ## 1. Opening Problem: Pricing vs. Production
 
-A factory's **cost** for producing $x$ units at constant unit cost $c$ is linear: $C(x) = cx$. But when the marketing team models **advertising conversions** as a function of spend $s$, doubling the ad budget does *not* double sales—it follows a diminishing-returns curve such as $R(s) = \alpha \ln(1 + \beta s)$.
+A factory's **cost** for producing $x$ units at constant unit cost $c$ is linear: $C(x) = cx$. But when the marketing team models **advertising conversions** as a function of spend $s$, doubling the ad budget does *not* double sales—it follows a diminishing-returns curve such as $R(s) = \alpha \ln(1 + \beta s)$. Meanwhile, holding risk across stocks scales quadratically as $w^T \Sigma w$.
 
-Why does this distinction matter? Because the **shape** of the functions in your model dictates whether your problem takes milliseconds (LP) or requires iterative calculus (NLP).
+Why does this distinction matter? Because the **shape** of the functions in your model dictates whether your problem solves in milliseconds (LP) or requires iterative calculus (NLP).
 
 ## 2. Taxonomy of Functions in Optimization
 
 <Definition number="2.1" title="Linear vs. Nonlinear Functions">
 - **Linear (Affine):** $f(x) = a_1 x_1 + \dots + a_n x_n + b$. Constant slope everywhere; no products $x_1 x_2$, powers $x^2$, or logs.
-- **Quadratic:** $f(x) = \frac{1}{2} x^T Q x + c^T x$ (e.g., portfolio variance).
-- **Exponential & Logarithmic:** $e^{ax}$, $\ln(1 + bx)$ (diminishing returns, entropy, geometric programming).
+- **Quadratic:** $f(x) = \frac{1}{2} x^T Q x + c^T x$ (e.g., portfolio variance or squared tracking error).
+- **Exponential & Logarithmic:** $e^{ax}$, $\ln(1 + bx)$ (diminishing returns, entropy, survival models).
 </Definition>
 
 ## 3. Equations, Inequalities, and Feasible Regions
 
-An **equality** $g(x) = b$ restricts decisions to a thin surface (e.g., flow conservation: inflow = outflow). An **inequality** $g(x) \le b$ carves out a solid region (e.g., capacity limits). The intersection of all constraints is the **feasible region** $\mathcal{F}$:
+An **equality** $g(x) = b$ restricts decisions to a thin surface (e.g., flow conservation: inflow = outflow). An **inequality** $g(x) \le b$ carves out a solid half-space or volume (e.g., capacity limits). The intersection of all constraints is the **feasible region** $\mathcal{F}$:
 
 <EquationBlock
   tex="\mathcal{F} = \{ x \in \mathbb{R}^n : g_i(x) \le b_i \;\forall i, \quad h_j(x) = d_j \;\forall j \}"
@@ -39,16 +39,49 @@ An **equality** $g(x) = b$ restricts decisions to a thin surface (e.g., flow con
   caption="General feasible region defined by inequalities and equalities."
 />
 
-<WorkedExample number="2.1" title="Classifying Optimization Models by Function Shape">
+## 4. Worked Examples & Interactive Activity
+
+<WorkedExample number="2.1" title="Classifying Optimization Models">
 1. $\min \; 3x_1 + 5x_2$ s.t. $x_1 + 2x_2 \ge 10$ → **Linear Program (LP)**.
-2. $\min \; x_1^2 + 4x_2^2$ s.t. $x_1 + x_2 = 1$ → **Quadratic Program (QP)** (convex NLP).
+2. $\min \; x_1^2 + 4x_2^2$ s.t. $x_1 + x_2 = 1$ → **Quadratic Program (QP)**.
 3. $\min \; \sin(x_1) + x_2^2$ s.t. $x_1^2 + x_2^2 \le 4$ → **Nonconvex NLP**.
 </WorkedExample>
+
+<WorkedExample number="2.2" title="Hidden Nonlinearity in Ratios">
+Suppose a planner wants to maximize profit per hour: $\max \; \frac{40x_1 + 50x_2}{2x_1 + x_2 + 1}$. As written, this ratio is **nonlinear**! Yet via Charnes-Cooper transformation ($t = \frac{1}{2x_1 + x_2 + 1}, \; z = t x$), linear fractional programs convert cleanly into an equivalent LP.
+</WorkedExample>
+
+<WorkedExample number="2.3" title="Domain Restrictions via Logarithms">
+In $f(x) = -\ln(x_1) - \ln(x_2)$, the domain is strictly $x_1 > 0, x_2 > 0$. Setting $x_1 = 0$ causes $-\ln(0) = +\infty$, which automatically acts as an interior barrier!
+</WorkedExample>
+
+Test how changing equality and inequality bounds alters feasibility interactively:
+
+<ConstraintBuilderLab />
+
+<NumericCheck
+  prompt="Evaluate the quadratic cost f(x1, x2) = 2*x1^2 + 3*x2^2 - 4*x1 at (x1, x2) = (3, 2)."
+  answer={18}
+  hint="2*(3^2) + 3*(2^2) - 4*(3) = 18 + 12 - 12."
+  explanation="2(9) + 3(4) - 12 = 18 + 12 - 12 = 18."
+/>
 
 <ChapterSummary>
 - Function structure determines solver choice: linear functions yield **LP**, quadratic yield **QP**, smooth curves yield **NLP**.
 - Inequalities define **volumes**; equalities define **surfaces**.
+- Watch out for cross-products ($x_1 x_2$) and ratios ($x_1 / x_2$): both make models nonlinear.
 </ChapterSummary>
+
+<QuickCheck
+  question="Which function is linear (affine) in decision variables (x1, x2)?"
+  options={[
+    "f(x1, x2) = 5*x1 - 3*x2 + 12",
+    "f(x1, x2) = 5*x1*x2 + 12",
+    "f(x1, x2) = 5*x1^2 - 3*x2",
+  ]}
+  correctIndex={0}
+  explanation="5*x1 - 3*x2 + 12 has only degree-1 terms plus a constant; x1*x2 and x1^2 are nonlinear."
+/>
 
 ## Exercises
 
@@ -59,3 +92,30 @@ Is $f(x_1, x_2) = 3x_1 - 2x_1 x_2 + 5$ a linear function? Why or why not?
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="2.2" level="Beginner" title="Domain of Logarithmic Utility">
+For $U(x_1, x_2) = \ln(x_1 - 2) + \ln(10 - x_2)$, what open interval must $(x_1, x_2)$ belong to?
+<ExpandableSolution>
+Arguments of $\ln(\cdot)$ must be strictly positive: $x_1 > 2$ and $x_2 < 10$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="2.3" level="Intermediate" title="Linearizing an Absolute Value Objective">
+Rewrite $\min \; |x - 5|$ (subject to $0 \le x \le 10$) as a purely linear program.
+<ExpandableSolution>
+Introduce auxiliary variable $t \ge 0$ with constraints $t \ge x - 5$ and $t \ge 5 - x$, and minimize $t$. At optimality, $t^* = |x^* - 5|$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="2.4" level="Intermediate" title="Equality vs. Inequality Degrees of Freedom">
+In $\mathbb{R}^3$, you have constraints $x_1 + x_2 + x_3 = 10$ and $x_1, x_2, x_3 \ge 0$. Geometrically, what shape is this feasible region?
+<ExpandableSolution>
+It is a **2-dimensional triangle** (the scaled 2-simplex) with vertices $(10,0,0)$, $(0,10,0)$, and $(0,0,10)$ embedded in $\mathbb{R}^3$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="2.5" level="Advanced" title="Proving Bilinear Nonconvexity">
+Show by evaluating $f(x_1, x_2) = x_1 x_2$ at $(1, 0)$ and $(0, 1)$ that $x_1 x_2$ is neither convex nor concave on $\mathbb{R}^2$.
+<ExpandableSolution>
+Wait: at $p_1 = (1, 1)$ ($f=1$) and $p_2 = (-1, -1)$ ($f=1$), midpoint $(0,0)$ has $f=0 < 1$ (violates concavity). At $q_1 = (1, -1)$ ($f=-1$) and $q_2 = (-1, 1)$ ($f=-1$), midpoint $(0,0)$ has $f=0 > -1$ (violates convexity). Thus $x_1 x_2$ is indefinite (saddle).
+</ExpandableSolution>
+</Exercise>

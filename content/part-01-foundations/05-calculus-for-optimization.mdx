@@ -12,7 +12,7 @@ learningObjectives:
   - "Distinguish local minima, local maxima, and saddle points using the Hessian."
 prerequisites:
   - "Chapter 3: Vectors, Matrices and Linear Algebra for Optimization"
-readingTime: "22 min"
+readingTime: "24 min"
 ---
 
 ## 1. Opening Problem: Finding the Bottom of a Valley
@@ -40,18 +40,47 @@ The symmetric **Hessian matrix** $H(x) = \nabla^2 f(x)$ has entries $H_{ij} = \f
 
 At an unconstrained local minimum $x^*$, $\nabla f(x^*) = 0$ (first-order necessary) and $\nabla^2 f(x^*)$ is positive semidefinite (second-order necessary).
 
-<WorkedExample number="5.1" title="Stationary Point Classification">
-For $f(x_1, x_2) = x_1^2 - x_2^2$, $\nabla f(0,0) = [0, 0]^T$, but $H = \text{diag}(2, -2)$ has one positive and one negative eigenvalue: $(0,0)$ is a **saddle point**, not a minimum!
+## 4. Worked Examples & Interactive Descent
+
+<WorkedExample number="5.1" title="Saddle Point Counterexample">
+For $f(x_1, x_2) = x_1^2 - x_2^2$, $\nabla f(0,0) = [0, 0]^T$, but $H = \text{diag}(2, -2)$ has eigenvalues $+2$ and $-2$: $(0,0)$ is a **saddle point**, not a minimum!
 </WorkedExample>
+
+<WorkedExample number="5.2" title="Finding a Unconstrained Minimum">
+Minimize $f(x_1, x_2) = x_1^2 + 3x_2^2 - 6x_1 + 12x_2 + 25$. Setting $\nabla f = [2x_1 - 6,\; 6x_2 + 12]^T = 0$ yields $x^* = (3, -2)$. Since $\nabla^2 f = \text{diag}(2, 6) \succ 0$, $(3, -2)$ is a strict minimum with $f(3, -2) = 9 + 12 - 18 - 24 + 25 = 4$.
+</WorkedExample>
+
+<GradientDescentViz />
+
+<NumericCheck
+  prompt="For f(x) = 3x^2 - 12x + 7, find the stationary point x* where f'(x*) = 0."
+  answer={2}
+  hint="Solve 6x - 12 = 0."
+  explanation="f'(x) = 6x - 12 = 0 gives x* = 2, and f''(2) = 6 > 0 confirms a strict minimum."
+/>
 
 <ChapterSummary>
 - $-\nabla f(x)$ points steepest downhill; $\nabla f(x^*) = 0$ is necessary at smooth unconstrained optima.
 - The **Hessian** $\nabla^2 f(x)$ reveals whether a stationary point is a valley, peak, or saddle.
 </ChapterSummary>
 
+<QuickCheck
+  question="At a stationary point x* where grad f(x*) = 0, if the Hessian has eigenvalues +4 and -1, what is x*?"
+  options={["A strict local minimum", "A strict local maximum", "A saddle point"]}
+  correctIndex={2}
+  explanation="Mixed signs (+ and -) in Hessian eigenvalues mean the surface curves upward in one direction and downward in another—a saddle point."
+/>
+
 ## Exercises
 
-<Exercise number="5.1" level="Intermediate" title="Gradient and Hessian">
+<Exercise number="5.1" level="Beginner" title="1D Second-Derivative Test">
+Find and classify the stationary points of $f(x) = x^3 - 3x$.
+<ExpandableSolution>
+$f'(x) = 3x^2 - 3 = 0 \implies x = \pm 1$. $f''(x) = 6x$: at $x = 1$, $f''(1) = 6 > 0$ (local minimum); at $x = -1$, $f''(-1) = -6 < 0$ (local maximum).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="5.2" level="Intermediate" title="Gradient and Hessian">
 Compute $\nabla f$ and $\nabla^2 f$ for $f(x_1, x_2) = 3x_1^2 + 2x_1 x_2 + x_2^2 - 6x_1$.
 <ExpandableSolution>
 $\nabla f(x) = [6x_1 + 2x_2 - 6,\; 2x_1 + 2x_2]^T$.
@@ -59,3 +88,23 @@ $\nabla^2 f(x) = \begin{bmatrix} 6 & 2 \\ 2 & 2 \end{bmatrix}$.
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="5.3" level="Intermediate" title="Directional Derivative">
+At $x = (1, 2)$, $\nabla f(1, 2) = [3, 4]^T$. Compute the directional derivative along $d = [0.6, 0.8]^T$.
+<ExpandableSolution>
+$D_d f = \nabla f^T d = 3(0.6) + 4(0.8) = 1.8 + 3.2 = 5.0$ (maximum possible rate since $d$ aligns with $\nabla f$).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="5.4" level="Intermediate" title="Quadratic Taylor Approximation">
+Write the second-order Taylor approximation of $f(x) = e^x$ around $x_0 = 0$.
+<ExpandableSolution>
+$f(0) = 1, f'(0) = 1, f''(0) = 1 \implies f(x) \approx 1 + x + \frac{1}{2} x^2$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="5.5" level="Advanced" title="Positive Definiteness of Hessian">
+Using Sylvester's criterion on Exercise 5.2's Hessian $\begin{bmatrix} 6 & 2 \\ 2 & 2 \end{bmatrix}$, prove $f$ has a unique global minimum and find it.
+<ExpandableSolution>
+Leading minors: $\Delta_1 = 6 > 0$, $\Delta_2 = 12 - 4 = 8 > 0 \implies H \succ 0$. Setting $\nabla f = 0$: $2x_1 + 2x_2 = 0 \implies x_2 = -x_1$, then $6x_1 - 2x_1 = 6 \implies x^* = (1.5, -1.5)$.
+</ExpandableSolution>
+</Exercise>

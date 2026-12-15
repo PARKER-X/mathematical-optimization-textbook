@@ -91,12 +91,41 @@ Rest-period labor laws (e.g., no morning shift right after a night shift) are en
   explanation="Arriving inventory in week t comes from q_{t - L}; for t - 2 = 1, t = 3 (Week 3)."
 />
 
+<NumericCheck
+  prompt="In Project C (starting inventory I0 = 140, Week 1 demand = 120, lead_time = 1 so no Week 1 arrivals), what is ending inventory I1 at the end of Week 1?"
+  answer={20}
+  unit="units"
+  hint="140 + 0 - 120 (which triggers infeasibility if safety_stock = 30!)"
+  explanation="140 - 120 = 20 units! Notice how testing this by hand reveals that safety_stock=30 makes Week 1 infeasible unless I0 >= 150 or an order was placed at t=0."
+/>
+
 ## Exercises
 
-<Exercise number="41.1" level="Intermediate" title="Adding Backorders">
+<Exercise number="41.1" level="Beginner" title="Initial Inventory Feasibility">
+In `project_c_inventory_milp.py`, if $I_0 = 140$, $d_1 = 120$, and `lead_time = 1`, why is `safety_stock = 30` infeasible? What is the max feasible `safety_stock`?
+<ExpandableSolution>
+Because no order can arrive in Week 1 (`arriving = 0`), $I_1 = 140 - 120 = 20 < 30$. Thus `safety_stock` can be at most $20$ (or an in-transit pipeline order $q_0 \ge 10$ must exist).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="41.2" level="Intermediate" title="Adding Backorders">
 How would you allow temporary stockouts (backorders $B_{st} \ge 0$) at penalty $p_{\text{bo}}$ instead of hard infeasibility?
 <ExpandableSolution>
 Replace $I_{st}$ with net inventory $I_{st}^+ - B_{st}$, where $I_{st}^+, B_{st} \ge 0$, and add $\sum_{s,t} p_{\text{bo}} B_{st}$ to the minimization objective.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="41.3" level="Intermediate" title="Purchasing Budget Limit">
+Add a weekly purchasing budget $B_t$ across all SKUs $s \in S$ in Project C.
+<ExpandableSolution>
+$\sum_{s \in S} (K_s z_{st} + p_s q_{st}) \le B_t \quad \forall t \in T$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="41.4" level="Advanced" title="Fairness in Workforce Scheduling">
+In Eq. (41.2), how do you balance overtime shifts fairly across employees so no single worker gets overloaded?
+<ExpandableSolution>
+Define $W_{\max}$ and $W_{\min}$ as maximum and minimum total hours worked across employees ($\sum_s h_s x_{es} \le W_{\max}$ and $\ge W_{\min}$) and add $\lambda (W_{\max} - W_{\min})$ to the minimization objective!
 </ExpandableSolution>
 </Exercise>
 

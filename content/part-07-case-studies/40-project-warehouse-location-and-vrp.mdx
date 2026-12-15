@@ -103,12 +103,41 @@ Once warehouses are open, trucks of capacity $Q$ must deliver orders to customer
   explanation="Without x_ij <= d_j y_i, a fractional y_i = d_j / K_i can serve all of customer j while paying only a tiny fraction of fixed cost f_i."
 />
 
+<NumericCheck
+  prompt="In the Section 2 hand-worked Facility Location example (W1 fixed=500, W2 fixed=400, optimal freight = 160 + 250 + 90 = 500), what is the total cost?"
+  answer={1400}
+  unit="USD"
+  hint="Fixed (500 + 400) + Freight (500)."
+  explanation="900 + 500 = 1400 USD."
+/>
+
 ## Exercises
 
-<Exercise number="40.1" level="Intermediate" title="Single-Sourcing Constraint">
+<Exercise number="40.1" level="Beginner" title="Capacity Linking Check">
+Why is $\sum_{j} x_{ij} \le K_i y_i$ invalid if $y_i$ is continuous instead of binary?
+<ExpandableSolution>
+A continuous $y_i = 0.2$ would let the warehouse open at $20\%$ fixed cost while still shipping $20\%$ of $K_i$—unrealistic for leasing a physical building!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="40.2" level="Intermediate" title="Single-Sourcing Constraint">
 Suppose business policy requires each customer $j$ to be served by **exactly one** warehouse (no split deliveries). How do you modify Eq. (40.1)?
 <ExpandableSolution>
 Replace continuous $x_{ij}$ with binary assignment $z_{ij} \in \{0, 1\}$ (meaning $100\%$ of $j$'s demand comes from $i$), set $\sum_i z_{ij} = 1$, and $\sum_j d_j z_{ij} \le K_i y_i$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="40.3" level="Intermediate" title="MTZ Subtour Elimination Check">
+In Eq. (40.2), verify why $u_{jk} \ge u_{ik} + q_j - Q(1 - x_{ijk})$ forbids a disconnected subtour $1 \to 2 \to 1$ ($q_1, q_2 > 0$).
+<ExpandableSolution>
+If $x_{12k} = x_{21k} = 1$, the inequalities force $u_{2k} \ge u_{1k} + q_2$ AND $u_{1k} \ge u_{2k} + q_1$. Adding them gives $0 \ge q_1 + q_2 > 0$, impossible!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="40.4" level="Advanced" title="Two-Echelon Network Design">
+How would you extend Eq. (40.1) if factories $p \in P$ must first ship products to warehouses $i \in I$ before warehouses ship to customers $j \in J$?
+<ExpandableSolution>
+Add continuous flow variables $w_{pi} \ge 0$ (factory $p \to$ warehouse $i$), warehouse flow conservation $\sum_p w_{pi} = \sum_j x_{ij}$, and factory capacity limits $\sum_i w_{pi} \le C_p$.
 </ExpandableSolution>
 </Exercise>
 

@@ -73,12 +73,42 @@ print("Optimal Ad Spend:", np.round(x.value, 2), "| Expected Conversions:", roun
   explanation="Channels whose maximum marginal return at x=0 cannot beat mu* are priced out and receive zero budget."
 />
 
+<NetworkMinCostFlowViz />
+
+<NumericCheck
+  prompt="In Case Study 9 water-filling (R_1(x1) = 120 ln(1 + 0.02 x1)), what is the marginal conversion rate R_1'(0) at x1 = 0?"
+  answer={2.4}
+  hint="R_1'(x) = alpha_1 * beta_1 / (1 + beta_1 * x). Evaluate at x = 0."
+  explanation="120 * 0.02 / 1 = 2.4 conversions per marginal dollar at x=0."
+/>
+
 ## Exercises
 
 <Exercise number="43.1" level="Beginner" title="Capital Budgeting Logic">
 Write the constraint: "If Project A is selected, at least one of Project B or C must be selected."
 <ExpandableSolution>
 $z_A \le z_B + z_C$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="43.2" level="Intermediate" title="Equalizing Marginal Ad Returns">
+Two channels have $R_1(x_1) = 100 \ln(1 + 0.04 x_1)$ and $R_2(x_2) = 100 \ln(1 + 0.01 x_2)$ with total budget $x_1 + x_2 = 150$. Find $x_1^*$ and $x_2^*$ via KKT!
+<ExpandableSolution>
+Equate derivatives: $\frac{4}{1 + 0.04x_1} = \frac{1}{1 + 0.01x_2} \implies 4 + 0.04x_2 = 1 + 0.04x_1 \implies x_1 - x_2 = 75$. With $x_1 + x_2 = 150$, we get **$x_1^* = 112.5, \; x_2^* = 37.5$**!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="43.3" level="Intermediate" title="Telecom Link Failure Resilience">
+In Eq. (43.1), how do you prevent a single fiber link $(u, v)$ from carrying more than $50\%$ of any commodity $k$'s traffic?
+<ExpandableSolution>
+Add upper bound $f_{uv}^k \le 0.5 \, d_k$ for all $(u, v) \in E$ and $k = 1, \dots, K$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="43.4" level="Advanced" title="Optimal Pricing under Linear Demand">
+Suppose demand is $D(p) = 1000 - 20p$ and unit cost is $10$ USD. Maximize profit $(p - 10)(1000 - 20p)$ over $p \ge 10$.
+<ExpandableSolution>
+Expand $\Pi(p) = -20p^2 + 1200p - 10000$. Set $\Pi'(p) = -40p + 1200 = 0 \implies p^* = 30$ USD, yielding demand $400$ and profit $8000$ USD.
 </ExpandableSolution>
 </Exercise>
 

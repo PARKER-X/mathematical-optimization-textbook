@@ -11,7 +11,7 @@ learningObjectives:
   - "Explain Total Unimodularity and why network LPs yield integer flows automatically."
 prerequisites:
   - "Part III: Integer and Mixed-Integer Programming"
-readingTime: "24 min"
+readingTime: "26 min"
 ---
 
 ## 1. Minimum-Cost Network Flow
@@ -24,19 +24,79 @@ Given a directed graph $G = (V, E)$ with node net-supplies $b_i$ ($\sum_i b_i = 
   caption="Minimum-Cost Network Flow LP."
 />
 
-Because the node-arc incidence matrix is **Totally Unimodular (TUM)**, every vertex of this LP with integer $b, u$ is **automatically integer**—no Branch and Bound required!
+Because the node-arc incidence matrix is **Totally Unimodular (TUM)** (every square submatrix has determinant $0, +1$, or $-1$), every vertex of this LP with integer $b, u$ is **automatically integer**—no Branch and Bound required!
+
+Experiment with integer flows and capacity spillover interactively below:
+
+<NetworkMinCostFlowViz />
+
+## 2. Worked Examples: Shortest Path & Max-Flow Min-Cut
+
+<WorkedExample number="30.1" title="Shortest Path as Min-Cost Flow">
+To find the shortest path from Source $S$ to Target $T$, simply set $b_S = +1$, $b_T = -1$, all intermediate $b_v = 0$, $u_{ij} = 1$, and $c_{ij} = \text{distance}_{ij}$. Solving the continuous LP sends $1$ unit of flow along the shortest path!
+</WorkedExample>
+
+<WorkedExample number="30.2" title="Max-Flow / Min-Cut Duality">
+Add an artificial return arc $T \to S$ with cost $c_{TS} = -1$ and infinite capacity $u_{TS} = \infty$, set all other arc costs $c_{ij} = 0$, and $b_i = 0$ everywhere. Minimizing $-x_{TS}$ finds the **maximum flow** from $S$ to $T$, and its dual prices identify the exact **minimum-capacity cut**!
+</WorkedExample>
+
+<NumericCheck
+  prompt="In the interactive network above (Path S->A->T costs $5/unit capped at u_SA = 5, Path S->B->T costs $7/unit), what is the minimum cost to ship D = 9 units?"
+  answer={53}
+  unit="USD"
+  hint="Send 5 units on S->A->T ($25) and remaining 4 units on S->B->T ($28)."
+  explanation="5*5 + 4*7 = 25 + 28 = 53 USD."
+/>
 
 <ChapterSummary>
 - Shortest Path, Max-Flow, Transportation, and Assignment are all special cases of **Min-Cost Flow**.
 - **TUM** gives integer solutions at LP speed.
 </ChapterSummary>
 
+<QuickCheck
+  question="Why does a pure Minimum-Cost Network Flow LP with integer supplies and capacities never need integer branching?"
+  options={[
+    "Because all arc costs are integers",
+    "Because the node-arc incidence matrix is Totally Unimodular (det in {-1, 0, +1}), forcing all LP vertices to be integer",
+    "Because graphs have no constraints",
+  ]}
+  correctIndex={1}
+  explanation="Every invertible basis B in a TUM matrix has det(B) = +/- 1, so B^(-1) b is purely integer whenever b is integer."
+/>
+
 ## Exercises
 
 <Exercise number="30.1" level="Beginner" title="Flow Conservation">
 If hub $H$ has $b_H = 0$ and incoming flow is $45$, what must outgoing flow equal?
 <ExpandableSolution>
-$45$ (outflow minus inflow $= 0$).
+$45$ ($\text{outflow} - \text{inflow} = 0$).
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="30.2" level="Beginner" title="Total Supply Balance">
+In an uncapacitated Min-Cost Flow problem, supplies are $b_1 = +20, b_2 = +15$, and demands are $b_3 = -12, b_4 = -23$. Does $\sum b_i = 0$ hold?
+<ExpandableSolution>
+$20 + 15 - 12 - 23 = 0$. Yes, the network is balanced!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="30.3" level="Intermediate" title="Max-Flow Bottleneck">
+In a pipeline $S \xrightarrow{10} A \xrightarrow{6} B \xrightarrow{12} T$, what is the maximum $S\to T$ flow and which edge forms the min-cut?
+<ExpandableSolution>
+Max flow is **$6$**, limited by the min-cut edge $(A \to B)$ with capacity $6$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="30.4" level="Intermediate" title="Assignment Problem Size">
+An assignment problem matches $5$ workers to $5$ machines. How many binary variables and equality constraints does it have?
+<ExpandableSolution>
+$5 \times 5 = 25$ variables $x_{ij}$ and $5 + 5 = 10$ equality constraints (solved cleanly as a continuous LP due to TUM!).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="30.5" level="Advanced" title="Breaking Total Unimodularity">
+If you add a single **side constraint** (e.g., total budget $10 x_{SA} + 25 x_{SB} \le 100$) to a Min-Cost Flow LP, are LP vertices still guaranteed to be integer?
+<ExpandableSolution>
+**No!** Side constraints generally destroy Total Unimodularity, requiring MILP Branch-and-Bound to enforce integrality.
+</ExpandableSolution>
+</Exercise>

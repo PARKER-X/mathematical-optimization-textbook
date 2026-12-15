@@ -17,17 +17,63 @@ readingTime: "24 min"
 
 ## 1. Simplex vs. Interior-Point Methods
 
-- **Revised Simplex:** Updates only $B^{-1}$ using sparse LU factorization rather than dense full tableaus. Exponential worst-case (Klee-Minty cube), yet blazingly fast in practice and ideal for warm-starting MILP nodes.
-- **Primal-Dual Interior-Point Methods (IPM):** Inspired by Karmarkar (1984), IPMs cut straight through the **strict interior** of the polytope following the **central path** via Newton steps on perturbed KKT conditions ($x_i s_i = \mu \to 0$). Runs in **polynomial time** and dominates massive dense/sparse LPs with millions of variables!
+- **Revised Simplex:** Stores and updates only $B^{-1}$ via sparse LU factorizations instead of dense full tableaus. Exponential worst-case (Klee-Minty cube), yet blazingly fast in practice and unbeatable for warm-starting MILP nodes.
+- **Primal-Dual Interior-Point Methods (IPM):** Inspired by Karmarkar (1984), IPMs cut straight through the **strict interior** of the polytope following the **central path** via Newton steps on perturbed KKT conditions ($x_i s_i = \mu \to 0$). Runs in **polynomial time** and dominates massive LPs with millions of variables!
 
-## 2. Presolve, Scaling, and Tolerances
+<StepDerivation
+  title="How Primal-Dual Interior-Point Solves an LP"
+  steps={[
+    {
+      title: "Write Primal-Dual Optimality Conditions",
+      body: "An LP solution is optimal iff Primal feasibility (Ax = b, x >= 0), Dual feasibility (A^T y + s = c, s >= 0), and Complementary Slackness (x_i s_i = 0) hold.",
+      formula: "Ax = b,   A^T y + s = c,   X S e = 0   (x, s >= 0)",
+    },
+    {
+      title: "Relax Complementary Slackness by Barrier mu > 0",
+      body: "Replace x_i s_i = 0 with x_i s_i = mu > 0 so iterates stay strictly inside the positive orthant (x > 0, s > 0).",
+      formula: "X S e = mu * e",
+    },
+    {
+      title: "Take Damped Newton Steps as mu -> 0",
+      body: "Solve one sparse linear KKT system per iteration, shrink mu toward 0, and finally run 'crossover' if a vertex basis is needed.",
+      formula: "mu_{k+1} = sigma * (x^T s) / n  -->  0",
+    },
+  ]}
+/>
 
-Before solving, engines like **HiGHS** and **Gurobi** run **Presolve** (eliminating fixed variables, redundant rows, and tightening bounds) and **Equilibration Scaling** (rescaling rows/columns so matrix entries lie near $1.0$).
+## 2. Presolve, Scaling, and Crossover
+
+<WorkedExample number="14.1" title="Presolve Shrinking a Model Before Solving">
+Suppose constraints include $x_1 + x_2 \le 10$, $x_1 \ge 4$, and $x_2 \ge 7$? Presolve immediately detects $x_1 + x_2 \ge 11 > 10$ (**infeasible in 0 pivots!**). Or if $x_3 = 5$ is fixed, presolve substitutes $5$ everywhere and deletes column $x_3$.
+</WorkedExample>
+
+<WorkedExample number="14.2" title="Choosing Simplex vs. Barrier in HiGHS / Gurobi">
+- **10,000-node MILP tree:** Dual Simplex wins because child nodes warm-start in $2\text{--}10$ pivots.
+- **Single 2-million-variable Energy Grid LP:** Interior-Point (Barrier) solves in ~30 Newton steps where Simplex could take millions of pivots!
+</WorkedExample>
+
+<NumericCheck
+  prompt="In a 5-variable LP, an Interior-Point iterate has x_i * s_i = 0.04 for all i = 1..5. What is the current duality gap x^T s?"
+  answer={0.2}
+  hint="Sum x_i * s_i over i = 1..5."
+  explanation="5 * 0.04 = 0.20."
+/>
 
 <ChapterSummary>
-- **Simplex** walks edges and excels at warm starts; **Interior-Point** cuts through the interior in polynomial time.
-- **Presolve & Scaling** often shrink model size by $50\text{--}90\%$ before a single iteration runs.
+- **Simplex** walks vertices and warm-starts MILP nodes; **Interior-Point** cuts through the interior in polynomial time.
+- **Presolve & Scaling** often shrink model dimensions by $50\text{--}90\%$ before a single iteration runs.
 </ChapterSummary>
+
+<QuickCheck
+  question="What is the purpose of 'crossover' at the end of a Barrier (Interior-Point) LP solve?"
+  options={[
+    "To convert an interior analytical-center optimum into an exact vertex Basic Feasible Solution",
+    "To randomize the initial point",
+    "To drop all constraints",
+  ]}
+  correctIndex={0}
+  explanation="When multiple optima exist on a face, Barrier stops at the midpoint of the optimal face; crossover pushes to an exact vertex basis for sensitivity analysis."
+/>
 
 ## Exercises
 
@@ -38,3 +84,30 @@ Adding one branching constraint ($x_k \le 2$) preserves dual feasibility, so **D
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="14.2" level="Beginner" title="Presolve Variable Fixing">
+If $2x_1 + 3x_2 \le 12$, $x_1 \ge 6$, $x_2 \ge 0$, what does presolve deduce immediately?
+<ExpandableSolution>
+Since $2x_1 \ge 12$ and $3x_2 \ge 0$, $x_1$ is forced to $6$ and $x_2$ is forced to $0$—both variables are eliminated before solving!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="14.3" level="Intermediate" title="Equilibration Scaling">
+A row has coefficients $[10^{-6}, 10^{-5}, 10^{-6}]$ and RHS $10^{-5}$. How does row scaling fix it?
+<ExpandableSolution>
+Multiply the row by $10^5$ to become $[0.1, 1.0, 0.1] \le 1.0$, keeping numbers near $1.0$ for accurate LU factorization.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="14.4" level="Intermediate" title="Simplex vs. IPM Complexity">
+How does the iteration count of Primal-Dual IPM typically scale with problem dimension $n$ in practice?
+<ExpandableSolution>
+Remarkably flat: typically **$20\text{--}60$ iterations** almost regardless of $n$, though each iteration solves a sparse $n \times n$ Cholesky/KKT system.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="14.5" level="Advanced" title="Feasibility vs. Optimality Tolerance">
+Default solver feasibility tolerance is $\epsilon = 10^{-6}$. Why can a huge coefficient ($10^9 x_1$) combined with $10^{-6}$ tolerance cause a noticeable real-world error?
+<ExpandableSolution>
+A constraint violation of $10^{-6}$ on a scaled row or $x_1 = 10^{-7}$ inside $10^9 x_1$ allows $100$ units of unpenalized activity—another reason tight scaling is critical.
+</ExpandableSolution>
+</Exercise>

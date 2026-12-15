@@ -12,7 +12,7 @@ learningObjectives:
   - "Explain the difference between prediction (ML), simulation, and prescriptive mathematical optimization."
 prerequisites:
   - "High school algebra and comfort with linear inequalities"
-readingTime: "20 min"
+readingTime: "24 min"
 ---
 
 ## 1. Opening Problem: The Precision Workshop Dilemma
@@ -64,12 +64,33 @@ Checking units on both sides of every inequality prevents 90% of modeling errors
   caption="Complete workshop optimization model."
 />
 
-## 4. Hand-Worked Feasibility & Optimality Check
+## 4. Multiple Worked Examples & Interactive Sandbox
 
 <WorkedExample number="1.1" title="Testing Candidate Production Plans">
 - **Plan A: $(30, 30)$** — Machining: $2(30) + 30 = 90 \le 100$ (OK). Assembly: $30 + 2(30) = 90 > 80$ (**Infeasible!**).
 - **Plan B: $(40, 20)$** — Machining: $2(40) + 20 = 100 \le 100$ (tight). Assembly: $40 + 2(20) = 80 \le 80$ (tight). Profit: $40(40) + 50(20) = 2600$ USD.
 </WorkedExample>
+
+<WorkedExample number="1.2" title="Why Greedy Heuristics Fail">
+Suppose a manager greedily prioritizes Pumps because $50 > 40$ USD profit per unit. Building only Pumps hits the Assembly limit at $x_2 = 40$ ($40 \times 2 = 80$ hr), yielding $40 \times 50 = 2000$ USD—leaving $60$ hours of CNC Machining completely idle and losing $600$ USD per week!
+</WorkedExample>
+
+<WorkedExample number="1.3" title="Diet / Blending Cost Minimization">
+A nutritionist chooses grams of Oats ($x_1$, $0.02$ USD/g, $0.15$ g protein/g, $4$ kcal/g) and Whey ($x_2$, $0.06$ USD/g, $0.80$ g protein/g, $4$ kcal/g) to supply at least $30$ g protein and $200$ kcal at minimum cost:
+$$\min \; 0.02 x_1 + 0.06 x_2 \quad \text{s.t.} \quad 0.15 x_1 + 0.80 x_2 \ge 30, \quad 4 x_1 + 4 x_2 \ge 200, \quad x_1, x_2 \ge 0.$$
+</WorkedExample>
+
+Experiment interactively by toggling constraints on and off below to see when a model becomes **optimal**, **infeasible**, or **unbounded**:
+
+<ConstraintBuilderLab />
+
+<NumericCheck
+  prompt="In the Precision Workshop model (Eq. 1.1), what is the profit (in USD) at the optimal plan (x1 = 40, x2 = 20)?"
+  answer={2600}
+  unit="USD"
+  hint="Multiply 40 * 40 + 50 * 20."
+  explanation="40(40) + 50(20) = 1600 + 1000 = 2600 USD."
+/>
 
 <PythonCode
   filename="ch01_workshop.py"
@@ -91,8 +112,8 @@ Never put a fixed input (like unit profit) in the decision-variable vector, and 
 
 <ChapterSummary>
 - Optimization finds the **best** feasible decision among all alternatives satisfying constraints.
+- Greedy single-metric rules fail whenever multiple constraints compete for resources.
 - Always check **units** on every objective term and constraint.
-- Deterministic models assume known parameters; uncertainty is handled in Part VII.
 </ChapterSummary>
 
 <QuickCheck
@@ -115,3 +136,33 @@ $\max \; 4x_1 + 2.5x_2$ subject to $0.5x_1 + 0.25x_2 \le 50$, $20x_1 + 15x_2 \le
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="1.2" level="Beginner" title="Variables vs. Parameters">
+A courier fleet delivers packages across $10$ neighborhoods. Which of these are **decision variables** and which are **parameters**: (a) fuel price per liter, (b) number of packages assigned to truck $k$, (c) truck capacity $Q$, (d) route departure time?
+<ExpandableSolution>
+- **Parameters (fixed inputs):** (a) fuel price per liter, (c) truck capacity $Q$.
+- **Decision variables (choices):** (b) packages assigned to truck $k$, (d) route departure time.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="1.3" level="Intermediate" title="Feasibility & Slack Check">
+In Exercise 1.1 (bakery), evaluate candidate plan $(x_1, x_2) = (18, 8)$: is it feasible, what is the profit, and how much flour and oven slack remain?
+<ExpandableSolution>
+- Flour used: $0.5(18) + 0.25(8) = 9 + 2 = 11 \le 50$ kg (slack $= 39$ kg).
+- Oven used: $20(18) + 15(8) = 360 + 120 = 480 \le 480$ min (slack $= 0$ min, binding!).
+- Profit: $4(18) + 2.5(8) = 72 + 20 = 92$ USD.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="1.4" level="Intermediate" title="Adding a Demand Cap & Overtime">
+Modify Eq. (1.1) if marketing says at most $35$ Valves can be sold per week, and the workshop can rent up to $15$ extra Assembly hours at $18$ USD/hr.
+<ExpandableSolution>
+Add variable $0 \le o_{\text{asm}} \le 15$, objective $\max \; 40x_1 + 50x_2 - 18 o_{\text{asm}}$, and constraints $2x_1 + x_2 \le 100$, $x_1 + 2x_2 \le 80 + o_{\text{asm}}$, $0 \le x_1 \le 35$, $x_2 \ge 0$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="1.5" level="Advanced" title="Comparing Prediction vs. Optimization">
+A retailer uses an ML model predicting weekly demand $\hat{d} = 200$ units. Why can simply ordering $200$ units be far from optimal when holding cost is $1$ USD/unit and stockout penalty is $15$ USD/unit?
+<ExpandableSolution>
+Because stockouts cost $15\times$ more than holding excess inventory! Optimization balances asymmetric costs (via Newsvendor/stochastic models) rather than blindly ordering the mean forecast $\hat{d}$.
+</ExpandableSolution>
+</Exercise>

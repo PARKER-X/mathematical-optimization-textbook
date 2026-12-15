@@ -17,17 +17,50 @@ readingTime: "24 min"
 
 ## 1. Piecewise Linear Functions & SOS2
 
-When a cost curve has breakpoints $(a_k, f(a_k))$, **Special Ordered Sets of Type 2 (SOS2)** allow at most two *adjacent* weights $\lambda_k, \lambda_{k+1}$ to be non-zero ($\sum \lambda_k = 1, \; x = \sum \lambda_k a_k$), linearizing separable nonlinearities inside an MILP!
+When a shipping or energy cost curve bends across breakpoints $(a_k, f(a_k))$, **Special Ordered Sets of Type 2 (SOS2)** allow at most two *adjacent* weights $\lambda_k, \lambda_{k+1}$ to be non-zero:
 
-## 2. Symmetry Breaking & Lazy Constraints
+<EquationBlock
+  tex="x = \sum_{k=1}^K \lambda_k a_k, \qquad \hat{f}(x) = \sum_{k=1}^K \lambda_k f(a_k), \qquad \sum_{k=1}^K \lambda_k = 1, \quad \lambda \in \text{SOS2}"
+  number="21.1"
+  caption="Piecewise linear approximation via SOS2 convex combinations."
+/>
 
-- **Symmetry Breaking:** If $5$ identical trucks can serve the same routes, permuting truck IDs creates $5! = 120$ identical subtrees. Adding ordering constraints ($y_1 \ge y_2 \ge \dots \ge y_5$) kills redundant branches.
-- **Lazy Constraints:** Constraints too numerous to list upfront (e.g., $2^n$ TSP subtour-elimination constraints) are added dynamically only when an integer candidate violates them.
+## 2. Worked Examples: Symmetry Breaking & Lazy Constraints
+
+<WorkedExample number="21.1" title="Breaking Truck Fleet Symmetry">
+If $4$ identical trucks serve customer clusters with total load $L_t$ on truck $t \in \{1,2,3,4\}$, permuting truck labels creates $4! = 24$ identical optimal solutions! Adding $y_1 \ge y_2 \ge y_3 \ge y_4$ (or $L_1 \ge L_2 \ge L_3 \ge L_4$) forces a canonical ordering and cuts the Branch-and-Bound tree dramatically.
+</WorkedExample>
+
+<WorkedExample number="21.2" title="Lazy Subtour Constraints in TSP">
+In an $n$-city Traveling Salesman Problem, there are $2^n - 2$ subtour elimination constraints. Instead of adding billions of rows, start without them and register a **lazy constraint callback**: whenever an integer solution contains a disconnected subtour $S$, dynamically inject $\sum_{i,j \in S} x_{ij} \le |S| - 1$.
+</WorkedExample>
+
+Compare how Big-$M$ tightness impacts solver relaxation bounds below:
+
+<BigMRelaxationGapViz />
+
+<NumericCheck
+  prompt="Suppose 6 identical servers can host workloads. Without symmetry breaking, how many identical permutations exist for assigning 6 distinct workloads to 6 identical servers (6!)?"
+  answer={720}
+  hint="6 * 5 * 4 * 3 * 2 * 1"
+  explanation="6! = 720 identical symmetric solutions that waste Branch-and-Bound exploration unless symmetry breaking is added."
+/>
 
 <ChapterSummary>
 - **SOS2** models piecewise-linear curves inside MILP.
 - **Symmetry breaking** and **lazy constraints** turn intractable models into seconds-fast solves.
 </ChapterSummary>
+
+<QuickCheck
+  question="When should you use a Lazy Constraint instead of a regular User Cut?"
+  options={[
+    "When the inequality is required for feasibility of the integer model (removing invalid integer candidates)",
+    "When the inequality is redundant for integers and only tightens LP bounds",
+    "Only in continuous LPs",
+  ]}
+  correctIndex={0}
+  explanation="User cuts tighten the LP relaxation without removing integer solutions; lazy constraints are essential model constraints (like TSP subtours) that exclude invalid integer candidates."
+/>
 
 ## Exercises
 
@@ -38,3 +71,31 @@ In **SOS1**, at most **one** variable in the set can be non-zero. In **SOS2**, a
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="21.2" level="Beginner" title="Warm Start Purpose">
+Why is passing a known feasible heuristic solution (`warm start`) helpful at the start of an MILP solve?
+<ExpandableSolution>
+It gives the solver an immediate **incumbent** $Z_{\text{best}}$, enabling Branch-and-Bound to prune bad nodes right from the root!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="21.3" level="Intermediate" title="SOS2 Weight Interpolation">
+Breakpoints are $a = [0, 10, 30]$ with $f(a) = [0, 50, 90]$. Using $\lambda = [0, 0.5, 0.5]$, what are $x$ and $\hat{f}(x)$?
+<ExpandableSolution>
+$x = 0.5(10) + 0.5(30) = 20$; $\hat{f}(20) = 0.5(50) + 0.5(90) = 70$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="21.4" level="Intermediate" title="Indicator Constraint Advantage">
+Why do solvers support indicator constraints (`y == 1 -> a^T x <= b`) as an alternative to Big-$M$?
+<ExpandableSolution>
+Indicator constraints avoid choosing an arbitrary $M$ that could cause floating-point ill-conditioning when coefficients vary by many orders of magnitude.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="21.5" level="Advanced" title="Symmetry Breaking for Bin Packing">
+In Bin Packing with $B$ identical bins ($y_j \in \{0, 1\}$ open, $x_{ij} \in \{0, 1\}$ item $i$ in bin $j$), write two symmetry-breaking inequalities.
+<ExpandableSolution>
+1. Bin ordering: $y_1 \ge y_2 \ge \dots \ge y_B$.
+2. Item-index ordering: assign item $i$ only to bins $j \le i$ ($x_{ij} = 0$ for $j > i$).
+</ExpandableSolution>
+</Exercise>

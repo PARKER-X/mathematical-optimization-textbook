@@ -12,30 +12,79 @@ learningObjectives:
   - "Explore LP relaxation vs. integer lattice points interactively."
 prerequisites:
   - "Chapter 17: Integer Programming Formulations"
-readingTime: "22 min"
+readingTime: "24 min"
 ---
 
 ## 1. Dropping Integrality to Get a Bound
 
-Replacing $z_i \in \{0, 1\}$ with $0 \le z_i \le 1$ yields the **LP Relaxation**. Because the feasible set expands, for maximization $Z_{\text{LP}}^* \ge Z_{\text{MILP}}^*$. The difference $Z_{\text{LP}}^* - Z_{\text{MILP}}^*$ is the **integrality gap**.
+Replacing $z_i \in \{0, 1\}$ with $0 \le z_i \le 1$ yields the **LP Relaxation**. Because the feasible set expands, for maximization $Z_{\text{LP}}^* \ge Z_{\text{MILP}}^*$ (and for minimization $Z_{\text{LP}}^* \le Z_{\text{MILP}}^*$). The difference $|Z_{\text{LP}}^* - Z_{\text{MILP}}^*|$ is the **integrality gap**.
 
 <LPRelaxationBranchBoundViz />
 
 ## 2. Tight Formulations Win
 
-Two MILP formulations can have the **exact same integer solutions** yet wildly different LP relaxations! Adding disaggregate constraints ($x_{ij} \le d_j y_i$ alongside $\sum_j x_{ij} \le K_i y_i$) shrinks the LP feasible region toward the **integer convex hull**, slashing Branch-and-Bound nodes by orders of magnitude.
+<WorkedExample number="18.1" title="Aggregated vs. Disaggregated Facility Location">
+Consider opening 1 warehouse ($f_1 = 1000$, capacity $K_1 = 500$) to serve 1 customer ($d_1 = 20$).
+- **Weak (Aggregated) constraint $x_{11} \le 500 y_1$:** LP sets $y_1 = 20/500 = 0.04$, paying only $40$ USD instead of $1000$ USD!
+- **Tight (Disaggregated) constraint $x_{11} \le 20 y_1$:** LP sets $y_1 = 20/20 = 1.0$, closing the integrality gap to **zero**!
+</WorkedExample>
+
+Experiment with how $M$ controls the relaxation gap below:
+
+<BigMRelaxationGapViz />
+
+<NumericCheck
+  prompt="For a 0-1 Knapsack max 10z1 + 9z2 s.t. 6z1 + 6z2 <= 9 (z in {0,1}), the integer optimum is Z_ILP = 10. What is Z_LP of the LP relaxation (0 <= z <= 1)?"
+  answer={14.5}
+  hint="Set z1 = 1 (weight 6, value 10), then take z2 = 3/6 = 0.5 (value 4.5)."
+  explanation="Fractional greedy ordering picks z1 = 1, z2 = 0.5, yielding Z_LP = 10 + 0.5(9) = 14.5 (gap = 4.5)."
+/>
 
 <ChapterSummary>
 - **LP Relaxation** provides fast, provable optimality bounds.
-- **Tight formulations** minimize the integrality gap before branching even begins.
+- **Tight formulations** shrink the integrality gap before Branch and Bound even begins.
 </ChapterSummary>
+
+<QuickCheck
+  question="Formulation F1 has LP relaxation bound 105 and Formulation F2 (for the exact same integer set) has LP relaxation bound 101, while the true integer max is 100. Which formulation is tighter?"
+  options={["F1", "F2", "They are equally tight"]}
+  correctIndex={1}
+  explanation="For maximization, a smaller LP upper bound (101 vs 105) is closer to the true integer optimum 100, so F2 is tighter."
+/>
 
 ## Exercises
 
-<Exercise number="18.1" level="Intermediate" title="Integrality Gap">
+<Exercise number="18.1" level="Beginner" title="Integrality Gap">
 If an MILP minimization problem has $Z_{\text{LP}}^* = 80$ and $Z_{\text{MILP}}^* = 100$, what is the relative integrality gap?
 <ExpandableSolution>
 $(100 - 80) / 100 = 20\%$.
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="18.2" level="Beginner" title="LP Relaxation Bound Direction">
+In a **minimization** MILP, can the LP relaxation optimum ever be strictly *greater* than the MILP optimum?
+<ExpandableSolution>
+**No.** Relaxing integrality enlarges the feasible region, so the minimum over a larger set is always $\le$ the minimum over the integer subset ($Z_{\text{LP}}^* \le Z_{\text{MILP}}^*$).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="18.3" level="Intermediate" title="Ideal Formulation">
+What is the **convex hull** of all feasible integer points called, and what is the integrality gap if we formulate over it directly?
+<ExpandableSolution>
+The **integer hull** $\text{conv}(P \cap \mathbb{Z}^n)$. If your LP formulation matches the integer hull, its integrality gap is **$0$** and Simplex solves the integer problem in one shot!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="18.4" level="Intermediate" title="Valid Inequality Check">
+For $3x_1 + 3x_2 \le 7$ with $x_1, x_2 \in \mathbb{Z}_{\ge 0}$, is $x_1 + x_2 \le 2$ a valid inequality?
+<ExpandableSolution>
+Dividing by $3$ gives $x_1 + x_2 \le 2.333$. Since $x_1 + x_2$ must be an integer, $x_1 + x_2 \le 2$ holds for all integer points—**valid**!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="18.5" level="Advanced" title="Weak vs. Strong Linking Comparison">
+In a network with $10$ customers of demand $d_j = 15$ and a warehouse of capacity $K = 300$, compare the minimum fractional $y_{\text{LP}}$ required to serve $3$ customers under $x_{11}+x_{12}+x_{13} \le 300 y$ vs. adding $x_{1j} \le 15 y$.
+<ExpandableSolution>
+Under the aggregated bound, $45 \le 300y \implies y_{\text{LP}} = 45/300 = 0.15$. Under disaggregate cuts, each $15 \le 15y \implies y_{\text{LP}} = 1.0$, eliminating the fractional solution completely!
+</ExpandableSolution>
+</Exercise>

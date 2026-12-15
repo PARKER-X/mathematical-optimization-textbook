@@ -12,7 +12,7 @@ learningObjectives:
   - "Observe how changing RHS bounds or profit weights shifts the optimum."
 prerequisites:
   - "Chapter 7: Introduction to Linear Programming"
-readingTime: "20 min"
+readingTime: "24 min"
 ---
 
 ## 1. Sliding the Iso-Profit Line
@@ -21,25 +21,76 @@ For any target profit $Z_0$, $c_1 x_1 + c_2 x_2 = Z_0$ is a straight **iso-profi
 
 <LPFeasibleRegionViz />
 
-## 2. Exceptional Graphical Cases
-
-1. **Multiple Optima:** The iso-profit line is parallel to a binding edge—every point on that edge segment achieves the same optimal profit.
-2. **Vertex Degeneracy:** Three or more constraint lines intersect at the exact same vertex.
+## 2. Worked Examples & Exceptional Cases
 
 <WorkedExample number="8.1" title="Corner Enumeration">
 For $\max \; 40x_1 + 30x_2$ s.t. $2x_1 + x_2 \le 10$, $x_1 + 2x_2 \le 11$, $x \ge 0$, the vertices are $(0,0) \to 0$, $(5,0) \to 200$, $(3,4) \to 240$, $(0,5.5) \to 165$. The unique optimum is $(3, 4)$ with $Z^* = 240$.
 </WorkedExample>
 
+<WorkedExample number="8.2" title="Cost Minimization with >= Constraints">
+Minimize $Z = 6x_1 + 4x_2$ subject to $x_1 + x_2 \ge 5$, $2x_1 + x_2 \ge 7$, $x_1, x_2 \ge 0$. Notice the feasible region is unbounded above, yet bounded below! Its extreme points are $(0, 7) \to 28$, $(2, 3) \to 24$, and $(5, 0) \to 30$. The minimum cost occurs at $(2, 3)$ with $Z^* = 24$.
+</WorkedExample>
+
+<WorkedExample number="8.3" title="Multiple Optima Along an Edge">
+If objective becomes $\max \; 20x_1 + 40x_2$ on Worked Example 8.1, $(3, 4) \to 220$ and $(0, 5.5) \to 220$: every point $\lambda(3, 4) + (1-\lambda)(0, 5.5)$ on the Finishing edge achieves $Z^* = 220$!
+</WorkedExample>
+
+<NumericCheck
+  prompt="Evaluate Z = 6*x1 + 4*x2 at vertex (2, 3) in Worked Example 8.2."
+  answer={24}
+  hint="6*2 + 4*3"
+  explanation="6(2) + 4(3) = 12 + 12 = 24."
+/>
+
 <ChapterSummary>
 - Graphical LP makes the Fundamental Theorem of LP visible: optimal points always touch a vertex (or edge) of the feasible polytope.
+- Unbounded feasible regions can still have finite minima when minimizing positive costs.
 </ChapterSummary>
+
+<QuickCheck
+  question="When does a 2D Linear Program have infinitely many optimal solutions?"
+  options={[
+    "Whenever two constraints intersect",
+    "When the iso-profit line is parallel to a binding edge at the optimal boundary",
+    "Whenever all variables are non-negative",
+  ]}
+  correctIndex={1}
+  explanation="If the objective line matches the slope of the optimal boundary face, every convex combination on that face attains the same optimal value."
+/>
 
 ## Exercises
 
-<Exercise number="8.1" level="Intermediate" title="Slope Sensitivity">
+<Exercise number="8.1" level="Beginner" title="Slope Sensitivity">
 In Worked Example 8.1, if profit on $x_1$ drops from $40$ to $10$ while $x_2$ stays at $30$, which vertex becomes optimal?
 <ExpandableSolution>
 Now $Z = 10x_1 + 30x_2$: $(3,4) \to 150$, while $(0, 5.5) \to 165$. The optimum shifts to $(0, 5.5)$.
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="8.2" level="Beginner" title="Finding Intercepts">
+Plot the line $3x_1 + 5x_2 = 30$. What are its $x_1$- and $x_2$-intercepts?
+<ExpandableSolution>
+$x_1$-intercept ($x_2=0$): $(10, 0)$. $x_2$-intercept ($x_1=0$): $(0, 6)$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="8.3" level="Intermediate" title="Detecting Unboundedness">
+Consider $\max \; 3x_1 + 2x_2$ subject to $x_1 - x_2 \le 2$ and $x_1, x_2 \ge 0$. Is this LP bounded?
+<ExpandableSolution>
+**No.** Set $x_1 = x_2 = t$ for any $t \ge 0$: $t - t = 0 \le 2$ always holds, while $Z = 5t \to \infty$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="8.4" level="Intermediate" title="Complete Graphical Solve">
+Solve graphically: $\max \; 5x_1 + 4x_2$ s.t. $x_1 + x_2 \le 6$, $2x_1 + x_2 \le 9$, $x_1, x_2 \ge 0$.
+<ExpandableSolution>
+Vertices: $(0,0) \to 0$, $(4.5, 0) \to 22.5$, $(3, 3) \to 27$, $(0, 6) \to 24$. Optimum is $(3, 3)$ with $Z^* = 27$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="8.5" level="Advanced" title="Objective Slope Range">
+In Exercise 8.4, keep $c_2 = 4$. For what range of $c_1$ does $(3, 3)$ remain optimal?
+<ExpandableSolution>
+The slope $-c_1 / 4$ must lie between the two binding constraint slopes ($-1$ and $-2$): $-2 \le -c_1/4 \le -1 \implies 4 \le c_1 \le 8$.
+</ExpandableSolution>
+</Exercise>

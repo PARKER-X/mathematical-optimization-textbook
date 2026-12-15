@@ -12,22 +12,72 @@ learningObjectives:
   - "Compare O(n) gradient descent vs. O(n^3) Newton vs. BFGS/L-BFGS."
 prerequisites:
   - "Chapter 23: Unconstrained Nonlinear Optimization"
-readingTime: "26 min"
+readingTime: "28 min"
 ---
 
 ## 1. Steepest Descent & Step-Size Selection
 
-Gradient descent updates $x_{k+1} = x_k - \eta_k \nabla f(x_k)$. Choosing $\eta_k$ via **backtracking line search** (Armijo rule) guarantees sufficient decrease at every step. Explore $\eta$ below:
+Gradient descent updates $x_{k+1} = x_k - \eta_k \nabla f(x_k)$. Choosing $\eta_k$ via **backtracking line search** (Armijo rule) guarantees sufficient decrease at every step. Explore $\eta$ in 1D below:
 
 <GradientDescentViz />
 
-## 2. Newton, BFGS, and Trust-Region Methods
+## 2. Why Gradient Descent Zig-Zags (and How Newton Fixes It)
 
-**Newton's method** uses curvature: $x_{k+1} = x_k - [\nabla^2 f(x_k)]^{-1} \nabla f(x_k)$, achieving quadratic convergence near $x^*$. When $n$ is large, **BFGS** and **L-BFGS** approximate the inverse Hessian using only gradient history.
+In narrow elliptical valleys ($f(x, y) = 0.5x^2 + 5y^2$), the gradient points mostly across the steep canyon walls rather than along the valley floor! **Newton's method** rescales by the inverse Hessian:
+
+<EquationBlock
+  tex="x_{k+1} = x_k - \left[\nabla^2 f(x_k)\right]^{-1} \nabla f(x_k)"
+  number="24.1"
+  caption="Newton's step using inverse Hessian curvature."
+/>
+
+Compare zig-zagging Gradient Descent against Newton's 1-step quadratic convergence interactively:
+
+<NewtonVsGradient2D />
+
+## 3. Worked Examples & Python BFGS
+
+<WorkedExample number="24.1" title="Manual Gradient Descent vs. Newton Step">
+For $f(x) = x^4 - 6x^2 + 4x$ starting at $x_0 = 2$:
+- $f'(2) = 4(8) - 24 + 4 = 12$, $f''(2) = 12(4) - 12 = 36$.
+- **Gradient descent ($\eta = 0.05$):** $x_1 = 2 - 0.05(12) = 1.40$.
+- **Newton's step:** $x_1 = 2 - \frac{12}{36} = 1.667$.
+</WorkedExample>
+
+<PythonCode
+  filename="ch24_bfgs_vs_gd.py"
+  code={`from scipy.optimize import minimize
+
+def rosenbrock(v):
+    x, y = v
+    return (1 - x) ** 2 + 100 * (y - x**2) ** 2
+
+res = minimize(rosenbrock, x0=[-1.2, 1.0], method="BFGS")
+print("BFGS nit:", res.nit, "x*:", res.x, "f(x*):", res.fun)`}
+/>
+
+<NumericCheck
+  prompt="For f(x) = 3x^2 - 12x + 5, starting at x0 = 5 with learning rate eta = 0.1, what is x1 after one Gradient Descent step?"
+  answer={3.2}
+  hint="f'(5) = 6(5) - 12 = 18. Compute 5 - 0.1 * 18."
+  explanation="f'(5) = 18, so x1 = 5 - 0.1(18) = 3.2."
+/>
 
 <ChapterSummary>
-- Gradient descent zig-zags in narrow valleys; **Newton / BFGS** rescales by curvature for rapid convergence.
+- Gradient descent zig-zags in ill-conditioned valleys; **Newton / BFGS** rescales by curvature for rapid convergence.
+- **L-BFGS** stores only the last $m \approx 10$ gradient vectors ($O(mn)$ memory), scaling to millions of variables.
 </ChapterSummary>
+
+<QuickCheck
+  question="Why do large-scale optimization libraries prefer BFGS or L-BFGS over exact Newton's method when n = 50,000?"
+  options={[
+    "Exact Newton requires forming and inverting a 50,000 x 50,000 Hessian (O(n^3) per step)",
+    "Newton's method is less accurate near a quadratic minimum",
+    "BFGS requires no gradients",
+  ]}
+  correctIndex={0}
+  explanation="Inverting a dense n x n Hessian is prohibitive at n = 50,000; L-BFGS approximates curvature in O(n) memory using recent gradient differences."
+/>
 
 ## Exercises
 
@@ -38,3 +88,31 @@ We need $|1 - \eta L| < 1 \iff 0 < \eta < \frac{2}{L}$.
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="24.2" level="Beginner" title="Exact Line Search Step">
+For $f(x) = (x - 3)^2$, starting at $x_0 = 7$, what step size $\eta$ reaches $x^* = 3$ in 1 gradient step?
+<ExpandableSolution>
+$f'(7) = 2(7 - 3) = 8$. We want $7 - 8\eta = 3 \implies \eta = 0.5$ ($= 1 / f''(x)$).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="24.3" level="Intermediate" title="Newton Step in 2D">
+Minimize $f(x_1, x_2) = 2x_1^2 + 8x_2^2$ starting at $(4, 2)$. Compute the Newton step $d = -H^{-1}\nabla f(4, 2)$.
+<ExpandableSolution>
+$\nabla f(4, 2) = [4(4), 16(2)]^T = [16, 32]^T$. $H = \text{diag}(4, 16) \implies H^{-1} = \text{diag}(1/4, 1/16)$.
+$d = -[16/4, 32/16]^T = [-4, -2]^T$, landing directly at $(0, 0)$ in 1 step!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="24.4" level="Intermediate" title="Armijo Backtracking Condition">
+At $x = 2$ with $f(2) = 10$, $f'(2) = -4$, descent direction $d = +1$, and $c_1 = 0.1$, does trial step $\eta = 1$ with $f(3) = 9.8$ pass Armijo sufficient decrease $f(x + \eta d) \le f(x) + c_1 \eta f'(x) d$?
+<ExpandableSolution>
+Required RHS: $10 + 0.1(1)(-4)(1) = 9.6$. Actual $f(3) = 9.8 > 9.6$, so **fails**—halve $\eta$ to $0.5$ and re-test!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="24.5" level="Advanced" title="Newton on Nonconvex Saddle">
+If $\nabla^2 f(x_k)$ has a negative eigenvalue, what goes wrong with pure Newton $x_{k+1} = x_k - H^{-1}\nabla f$?
+<ExpandableSolution>
+$H^{-1}\nabla f$ can become an **ascent** direction toward a local maximum or saddle point! Modified Newton / Trust-Region methods add $\lambda I$ to $H$ until $H + \lambda I \succ 0$.
+</ExpandableSolution>
+</Exercise>

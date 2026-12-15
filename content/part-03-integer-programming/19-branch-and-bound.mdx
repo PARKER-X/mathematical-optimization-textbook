@@ -12,7 +12,7 @@ learningObjectives:
   - "Interpret global lower/upper bounds and the MIP optimality gap."
 prerequisites:
   - "Chapter 18: LP Relaxation"
-readingTime: "26 min"
+readingTime: "28 min"
 ---
 
 ## 1. Divide, Bound, and Prune
@@ -21,18 +21,37 @@ With $100$ binary variables, there are $2^{100}$ combinations—impossible to en
 
 <MermaidDiagram
   chart={`flowchart TD
-    R["Root LP: Z = 16.50, x1 = 2.7"] --> L["Branch x1 <= 2: Z_LP = 16.0"]
-    R --> G["Branch x1 >= 3: Z_LP = 14.2"]
-    L --> L1["Integer Incumbent Found"]
-    L --> L2["Infeasible -> Pruned"]
-    G --> G1["Z_LP <= Best Incumbent -> Pruned by Bound"]`}
-  caption="Figure 19.1: Branch-and-Bound search tree with fathoming."
+    R["Root LP: Z = 20.70, x1 = 2.7"] --> L["Branch x1 <= 2: Z_LP = 20.0"]
+    R --> G["Branch x1 >= 3: Z_LP = 19.8"]
+    L --> L1["Node 1A: Integer (2,2), Z = 18 Incumbent"]
+    L --> L2["Node 1B: Z_LP = 19.5 -> Leaves pruned"]
+    G --> G1["Node 2A: Integer (3,1), Z = 19 Optimal"]
+    G --> G2["Node 2B: Infeasible -> Pruned"]`}
+  caption="Figure 19.1: Branch-and-Bound search tree with bounding and pruning."
 />
 
-A node is **pruned (fathomed)** when:
-1. Its LP relaxation is **infeasible**.
-2. Its LP bound is **no better than the best integer incumbent** $Z_{\text{best}}$.
-3. Its LP solution is **all-integer** (update $Z_{\text{best}}$ if improved).
+<StepDerivation
+  title="The 3 Pruning (Fathoming) Rules in Branch and Bound"
+  steps={[
+    {
+      title: "Rule 1: Prune by Infeasibility",
+      body: "If a node's LP relaxation is infeasible, no integer point can exist inside that subtree. Discard the node immediately.",
+      formula: "LP(node) infeasible  ==>  Fathom",
+    },
+    {
+      title: "Rule 2: Prune by Bound",
+      body: "For maximization, if Z_LP(node) <= Z_incumbent, no integer descendant can beat our existing best integer solution. Discard the node.",
+      formula: "Z_LP(node) <= Z_best  ==>  Fathom",
+    },
+    {
+      title: "Rule 3: Prune by Integrality",
+      body: "If the LP relaxation returns an all-integer solution, it is the best possible integer point in that subtree! Update Z_best if improved and stop branching there.",
+      formula: "x_LP in Z^n  ==>  Update Z_best, Fathom",
+    },
+  ]}
+/>
+
+## 2. Manual Worked Walkthrough
 
 <WorkedExample number="19.1" title="Manual Branch-and-Bound Walkthrough">
 Maximize $Z = 5x_1 + 4x_2$ subject to $x_1 + x_2 \le 4.5$, $2x_1 + x_2 \le 7.2$, $x_1, x_2 \in \mathbb{Z}_{\ge 0}$:
@@ -44,10 +63,29 @@ Maximize $Z = 5x_1 + 4x_2$ subject to $x_1 + x_2 \le 4.5$, $2x_1 + x_2 \le 7.2$,
 4. **Termination:** All leaves fathomed; **$(3, 1)$ with $Z^* = 19$** is globally optimal!
 </WorkedExample>
 
+<NumericCheck
+  prompt="In a minimization MILP, our best integer incumbent is Z_best = 420 and the global best lower bound across all open nodes is Z_bound = 399. What is the relative MIP gap (in %) = (420 - 399)/420 * 100?"
+  answer={5}
+  unit="%"
+  hint="(420 - 399) / 420 = 21 / 420."
+  explanation="21 / 420 = 0.05 = 5%."
+/>
+
 <ChapterSummary>
-- **Branching** partitions fractional regions without losing any integer solution.
-- **Pruning by bound** eliminates entire subtrees without solving them.
+- **Branching** partitions fractional space without losing any integer solution.
+- **Pruning by bound** avoids exploring subtrees that cannot beat the current incumbent.
 </ChapterSummary>
+
+<QuickCheck
+  question="In a maximization problem, a node's LP relaxation gives fractional solution (2.5, 3) with Z_LP = 18.5, while your current integer incumbent is Z_best = 19. What do you do?"
+  options={[
+    "Branch on x1 <= 2 and x1 >= 3",
+    "Prune the node immediately by bound",
+    "Update the incumbent to 18.5",
+  ]}
+  correctIndex={1}
+  explanation="Because Z_LP = 18.5 is an upper bound on all integer solutions in that subtree, none can beat Z_best = 19."
+/>
 
 ## Exercises
 
@@ -58,3 +96,30 @@ $|250 - 245| / 250 = 2.0\%$.
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="19.2" level="Beginner" title="Branching Rules">
+If $x_3 = 4.65$ in an LP relaxation, what two branching constraints are created?
+<ExpandableSolution>
+Left child: $x_3 \le 4$. Right child: $x_3 \ge 5$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="19.3" level="Intermediate" title="Minimization Pruning">
+Suppose we are **minimizing** cost with incumbent $Z_{\text{best}} = 420$. A node yields $Z_{\text{LP}} = 435$ with fractional variables. Should we branch further?
+<ExpandableSolution>
+**No — prune by bound!** $435$ is a lower bound for that entire subtree, so no descendant can beat $420$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="19.4" level="Intermediate" title="Best-First vs Depth-First Search">
+Why does **Depth-First Search (DFS)** find a first integer incumbent quickly, whereas **Best-Bound First** minimizes total nodes explored to prove optimality?
+<ExpandableSolution>
+DFS dives quickly to leaf nodes (getting a valid incumbent early for pruning), while Best-Bound First always expands the node with the tightest global bound—shrinking the global MIP gap fastest.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="19.5" level="Advanced" title="Why Branching Never Loses Integer Solutions">
+Prove that for any $x_k \in \mathbb{Z}$ and fractional $v \notin \mathbb{Z}$, $\{x_k \le \lfloor v \rfloor\} \cup \{x_k \ge \lceil v \rceil\}$ contains all integers.
+<ExpandableSolution>
+Because there are strictly zero integers in the open interval $(\lfloor v \rfloor, \lceil v \rceil)$! Every integer is either $\le \lfloor v \rfloor$ or $\ge \lfloor v \rfloor + 1 = \lceil v \rceil$.
+</ExpandableSolution>
+</Exercise>

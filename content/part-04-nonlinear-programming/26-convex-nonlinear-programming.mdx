@@ -21,10 +21,50 @@ In convex NLP ($f, g_i$ convex, $h_j$ affine), **any KKT point is globally optim
 - **QP** powers Markowitz portfolio variance minimization and Model Predictive Control (MPC).
 - **SOCP** handles robust linear constraints with ellipsoidal uncertainty ($\|A_i x\|_2 \le b_i$).
 
+## 2. Worked Examples & CVXPY
+
+<WorkedExample number="26.1" title="Least-Squares with Box Constraints (QP)">
+Minimize $\|Ax - b\|_2^2$ subject to $0 \le x \le 1$. Expanding $\|Ax - b\|_2^2 = x^T(A^T A)x - 2b^T A x + b^T b$, we see $Q = 2A^T A \succeq 0$ is always positive semidefinite—making box-constrained regression a **convex QP**!
+</WorkedExample>
+
+<WorkedExample number="26.2" title="Robust Linear Constraint as SOCP">
+If uncertain demand coefficients vary in an ellipsoid around $\bar{a}$ with radius $r$, requiring $\bar{a}^T x + r \|x\|_2 \le b$ converts directly into a **Second-Order Cone Program (SOCP)** solved globally in milliseconds!
+</WorkedExample>
+
+<PythonCode
+  filename="ch26_socp_cvxpy.py"
+  code={`import cvxpy as cp
+import numpy as np
+
+x = cp.Variable(2)
+# Minimize -3*x1 - 4*x2 subject to Euclidean norm ball ||x||_2 <= 5 (SOCP)
+prob = cp.Problem(cp.Minimize(-3 * x[0] - 4 * x[1]), [cp.norm(x, 2) <= 5])
+prob.solve()
+print("SOCP optimum:", np.round(x.value, 4), "Value:", round(prob.value, 4))`}
+/>
+
+<NumericCheck
+  prompt="In ch26_socp_cvxpy.py (min -3*x1 - 4*x2 s.t. x1^2 + x2^2 <= 25), what is the optimal value of 3*x1 + 4*x2?"
+  answer={25}
+  hint="By Cauchy-Schwarz, |[3, 4] . x| <= ||[3,4]||_2 * ||x||_2 = 5 * 5."
+  explanation="The vector x* = (3, 4) has norm 5 and aligns with [3, 4], attaining 3(3) + 4(4) = 25 (so min = -25)."
+/>
+
 <ChapterSummary>
 - Convex NLP solves reliably to **certified global optimality** in polynomial time.
 - **CVXPY** automates Disciplined Convex Programming (DCP) verification and conic reformulation.
 </ChapterSummary>
+
+<QuickCheck
+  question="Under Slater's condition for a convex optimization problem, what holds for any point satisfying the 4 KKT conditions?"
+  options={[
+    "It may only be a local saddle point",
+    "It is guaranteed to be a global optimum",
+    "It must lie at a vertex",
+  ]}
+  correctIndex={1}
+  explanation="For convex programs, KKT conditions are both necessary (under Slater's condition) and sufficient for global optimality."
+/>
 
 ## Exercises
 
@@ -35,3 +75,30 @@ Whenever $Q$ is **positive semidefinite** ($Q \succeq 0$).
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="26.2" level="Beginner" title="Norm Ball Convexity">
+Is the feasible set $\{x \in \mathbb{R}^n : \|x\|_2 \le 10\}$ convex?
+<ExpandableSolution>
+**Yes.** Every norm is convex, so its sublevel set $\|x\|_2 \le 10$ is a convex Euclidean ball.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="26.3" level="Intermediate" title="Checking DCP Rules">
+In CVXPY, why is `cp.sqrt(x) <= 2` rejected as nonconvex while `x >= 0` and `cp.square(x) <= 4` is accepted?
+<ExpandableSolution>
+`sqrt(x)` is **concave**, and `concave <= constant` is not a convex inequality! Meanwhile `square(x)` is **convex**, so `convex <= constant` is valid DCP.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="26.4" level="Intermediate" title="Slater's Condition Check">
+Does $\min x$ s.t. $x^2 \le 0$ satisfy Slater's condition (strict feasibility)?
+<ExpandableSolution>
+**No.** There is no point with $x^2 < 0$, so strict inequality fails.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="26.5" level="Advanced" title="Quadratic-over-Linear Perspective">
+Show that $f(x, t) = x^2 / t$ ($t > 0$) is convex in $(x, t)$ by computing its $2 \times 2$ Hessian.
+<ExpandableSolution>
+$\nabla^2 f = \frac{2}{t^3} \begin{bmatrix} t^2 & -tx \\ -tx & x^2 \end{bmatrix} = \frac{2}{t^3} \begin{bmatrix} t \\ -x \end{bmatrix} \begin{bmatrix} t & -x \end{bmatrix} \succeq 0$ everywhere for $t > 0$!
+</ExpandableSolution>
+</Exercise>

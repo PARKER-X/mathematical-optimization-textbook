@@ -33,16 +33,75 @@ prob.solve()
 print("Weights:", np.round(w.value, 4), "Min Std:", np.sqrt(prob.value).round(4))`}
 />
 
+## 2. Analytical Gradients & Multi-Start for Nonconvex NLP
+
+Providing an exact analytical gradient (`jac=...`) avoids finite-difference numerical noise and speeds up `BFGS` / `SLSQP` by $n\times$. For nonconvex objectives, loop over multiple `x0` seeds and keep the lowest objective value.
+
+<NewtonVsGradient2D />
+
+<NumericCheck
+  prompt="In ch37_cvxpy_portfolio.py, if the covariance matrix Sigma were diagonal with variances [0.04, 0.04] and weights w = [0.5, 0.5], what is portfolio standard deviation sqrt(w^T Sigma w)?"
+  answer={0.1414}
+  tolerance={0.01}
+  hint="0.5^2 * 0.04 + 0.5^2 * 0.04 = 0.02; take sqrt(0.02)."
+  explanation="w^T Sigma w = 0.01 + 0.01 = 0.02, so std = sqrt(0.02) ~ 0.1414 (diversification cuts variance in half!)."
+/>
+
 <ChapterSummary>
-- Use **CVXPY** whenever a problem is convex; use **IPOPT / SciPy SLSQP** with multi-start for smooth nonconvex NLPs.
+- Use **CVXPY** whenever a problem is convex; use **IPOPT / SciPy SLSQP** with analytical gradients and multi-start for smooth nonconvex NLPs.
 </ChapterSummary>
+
+<QuickCheck
+  question="Why does scipy.optimize.minimize require an initial guess x0 while CVXPY does not?"
+  options={[
+    "SciPy uses local iterative search from x0 (and may converge to different local optima on nonconvex problems), whereas CVXPY solves convex conic problems globally",
+    "CVXPY only handles integers",
+    "SciPy cannot compute gradients",
+  ]}
+  correctIndex={0}
+  explanation="In nonconvex NLP, starting point x0 determines which local basin the solver descends into."
+/>
 
 ## Exercises
 
-<Exercise number="37.1" level="Beginner" title="Initial Guess Sensitivity">
-Why does `scipy.optimize.minimize` require `x0` while `CVXPY` does not?
+<Exercise number="37.1" level="Beginner" title="Providing Analytical Gradient">
+In `scipy.optimize.minimize(f, x0, jac=grad_f, method="BFGS")`, why pass `jac=grad_f`?
 <ExpandableSolution>
-`scipy.optimize.minimize` supports general nonconvex NLPs via local search from `x0`; `CVXPY` solves convex conic problems where any starting point reaches the global optimum.
+Passing analytical gradients eliminates $n$ extra finite-difference function evaluations per step and avoids step-size roundoff noise.
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="37.2" level="Beginner" title="Checking Solver Termination">
+Before trusting `res.x` in SciPy `minimize`, which boolean attribute must you check?
+<ExpandableSolution>
+`res.success` (and inspect `res.message` and `res.status`!).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="37.3" level="Intermediate" title="Multi-Start Loop in Python">
+Write a 5-line Python loop running `SLSQP` from $10$ random initial seeds inside $[0, 5]^2$ and keeping the best feasible solution.
+<ExpandableSolution>
+```python
+best = None
+for _ in range(10):
+    x0 = np.random.uniform(0, 5, size=2)
+    r = minimize(obj, x0, method="SLSQP", bounds=[(0,5), (0,5)], constraints=cons)
+    if r.success and (best is None or r.fun < best.fun):
+        best = r
+```
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="37.4" level="Intermediate" title="SciPy Box Bounds vs Constraints">
+How should you encode $0 \le x_1 \le 10$ in `scipy.optimize.minimize`—as a general `ineq` constraint or via `bounds=[(0, 10)]`?
+<ExpandableSolution>
+Via `bounds=[(0, 10)]`: solvers enforce simple box bounds directly and accurately without adding Jacobian rows!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="37.5" level="Advanced" title="Log-Barrier Numerical Overflow">
+If an NLP evaluates `np.log(x[0])` during a line search that temporarily steps to `x[0] = -0.01`, what happens?
+<ExpandableSolution>
+`np.log(-0.01)` returns `NaN` and crashes line search! Always set `bounds=[(1e-8, None)]` so trial steps never cross into undefined log/sqrt regions.
+</ExpandableSolution>
+</Exercise>

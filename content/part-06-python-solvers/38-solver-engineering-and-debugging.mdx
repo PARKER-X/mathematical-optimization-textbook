@@ -12,26 +12,117 @@ learningObjectives:
   - "Fix numerical scaling issues before blaming the solver."
 prerequisites:
   - "Chapters 35–37"
-readingTime: "24 min"
+readingTime: "26 min"
 ---
 
 ## 1. Debugging Infeasibility & Ill-Conditioning
 
 When a model returns `Infeasible`:
-1. **Compute an IIS (Irreducible Infeasible Subsystem):** A minimal subset of constraints that cannot all hold simultaneously.
-2. **Elastic Slack Relaxation:** Add non-negative slack $s_i$ to suspicious constraints and minimize $\sum s_i$—every $s_i > 0$ pinpoints the exact conflicting business rules!
+1. **Compute an IIS (Irreducible Infeasible Subsystem):** A minimal subset of constraints that cannot all hold simultaneously—removing any single constraint makes the subset feasible.
+2. **Elastic Slack Relaxation (Works in ANY Solver):** Add non-negative penalty slack $s_i \ge 0$ to soft/suspect constraints and minimize $\sum w_i s_i$. Any $s_i^* > 0$ pinpoints the exact conflicting business rules!
 3. **Matrix Scaling:** Keep coefficients roughly inside $[10^{-3}, 10^{6}]$ so LU factorizations stay numerically accurate.
+
+<StepDerivation
+  title="Systematic 4-Step Infeasibility Diagnosis"
+  steps={[
+    {
+      title: "Check Data & Variable Bounds First",
+      body: "Verify no negative demand, inverted lb > ub bounds, or unit mismatch (e.g. grams vs kilograms) crept into input JSON.",
+      formula: "assert lb <= ub  for all variables",
+    },
+    {
+      title: "Wrap Constraints with Elastic Slacks s_i >= 0",
+      body: "Replace a_i^T x <= b_i with a_i^T x - s_i <= b_i and minimize sum(s_i).",
+      formula: "min sum(s_i)   s.t.  Ax - s <= b,  s >= 0",
+    },
+    {
+      title: "Inspect Non-Zero Slacks (or IIS)",
+      body: "Any constraint with s_i* > 0 is an active bottleneck impossible to satisfy under current capacities.",
+      formula: "s_i* = 300  ==>  Capacity is short by exactly 300 units!",
+    },
+    {
+      title: "Surface Plain-English Explanation",
+      body: "Translate s_i* into user-friendly diagnostic messages rather than returning raw solver codes.",
+      formula: "'Demand exceeds Warehouse North capacity by 300 units'",
+    },
+  ]}
+/>
+
+## 2. Elastic Slack Debugger in Python
+
+<PythonCode
+  filename="ch38_elastic_debugger.py"
+  code={`import pulp
+
+# Conflicting constraints: 2*x <= 8 (x <= 4) AND x >= 6
+m = pulp.LpProblem("Elastic_Debug", pulp.LpMinimize)
+x = pulp.LpVariable("x", lowBound=0)
+s1 = pulp.LpVariable("slack_cap", lowBound=0)
+s2 = pulp.LpVariable("slack_demand", lowBound=0)
+
+m += s1 + s2  # Minimize total constraint violation
+m += 2 * x - s1 <= 8, "Capacity"
+m += x + s2 >= 6, "MinDemand"
+m.solve(pulp.PULP_CBC_CMD(msg=False))
+print("x:", x.varValue, "| cap_violation:", s1.varValue, "| demand_shortfall:", s2.varValue)`}
+/>
+
+<NumericCheck
+  prompt="In ch38_elastic_debugger.py (2x - s1 <= 8 and x + s2 >= 6), what is the minimum total violation s1 + s2 (choose x = 4 so s1 = 0, s2 = 2)?"
+  answer={2}
+  hint="At x=4, 2(4) <= 8 (s1=0) and 4 + s2 >= 6 => s2 = 2."
+  explanation="Total violation is 2 (compared to x=6 which gives 2(6) - s1 <= 8 => s1 = 4!)."
+/>
 
 <ChapterSummary>
 - Never trust a solution without checking `status`, `mipGap`, and independently validating every constraint in Python.
+- **Elastic slack relaxation** diagnoses infeasibility cleanly in any open-source or commercial solver.
 </ChapterSummary>
+
+<QuickCheck
+  question="What defines an Irreducible Infeasible Subsystem (IIS)?"
+  options={[
+    "All constraints in the model",
+    "A minimal subset of constraints that is infeasible, but becomes feasible if ANY single constraint in it is removed",
+    "The set of non-binding constraints",
+  ]}
+  correctIndex={1}
+  explanation="An IIS isolates the exact minimal conflicting group of constraints causing infeasibility."
+/>
 
 ## Exercises
 
-<Exercise number="38.1" level="Intermediate" title="Scaling Hazard">
+<Exercise number="38.1" level="Beginner" title="Scaling Hazard">
 A model mixes facility costs in dollars ($10^7$) with chemical concentrations in parts-per-million ($10^{-6}$). What happens?
 <ExpandableSolution>
 The matrix condition number explodes ($\sim 10^{13}$), causing false infeasibility or numerical drift. Rescale dollars to millions ($10$) and concentrations to percent ($10^{-4}$).
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="38.2" level="Beginner" title="Reading a Solver Log">
+In an MILP log, `BestBound = 1200`, `Incumbent = 1212`, `Gap = 0.99%`. Should you wait 2 more hours if business data itself has $\pm 5\%$ demand noise?
+<ExpandableSolution>
+**No!** A `0.99%` gap is already far tighter than the $\pm 5\%$ uncertainty in the input data; stop and return the solution.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="38.3" level="Intermediate" title="Diagnosing Unboundedness">
+A maximization LP returns `Unbounded`. How do you quickly locate which variable is shooting to $+\infty$?
+<ExpandableSolution>
+Temporarily add a large box bound $x_j \le 10^6$ to all variables and re-solve—any variable hitting $10^6$ reveals the exact missing constraint!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="38.4" level="Intermediate" title="Reproducibility Across Runs">
+Why can two runs of the same MILP on different machines return different optimal solutions with the same objective?
+<ExpandableSolution>
+Multiple optimal solutions (ties) or parallel thread timing can pick different branches unless a fixed `randomSeed` and deterministic thread count (`threads=1`) are configured.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="38.5" level="Advanced" title="Independent Validator Precision">
+After solving an MILP with `integrality` tolerance $10^{-5}$, a solver returns `y_1 = 0.999998` and `x_1 = 500`. Your validator checks `if y_1 == 1:`. What goes wrong, and how do you fix it?
+<ExpandableSolution>
+Exact equality `== 1` fails on `0.999998`! Round integer/binary outputs only after verifying `abs(y_1 - round(y_1)) <= 1e-5`, and re-verify `Ax <= b` using the rounded integers.
+</ExpandableSolution>
+</Exercise>

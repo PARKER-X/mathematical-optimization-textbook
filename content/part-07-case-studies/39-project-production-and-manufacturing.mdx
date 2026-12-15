@@ -142,13 +142,42 @@ for p in products:
   explanation="Oversized Big-M values allow tiny fractional y_p in the LP relaxation to support large x_p without paying the fixed setup cost F_p."
 />
 
+<NumericCheck
+  prompt="In the Section 3 hand-worked example (Margins 40 and 50, setups 200 and 150, capacities 100 and 80), what is the net optimal profit after subtracting both setup costs?"
+  answer={2250}
+  unit="USD"
+  hint="40(40) + 50(20) - (200 + 150)"
+  explanation="Gross profit 2600 - setup costs 350 = 2250 USD."
+/>
+
 ## Exercises
 
-<Exercise number="39.1" level="Intermediate" title="Adding Overtime Capacity">
+<Exercise number="39.1" level="Beginner" title="Setup Linking Logic">
+Why does $x_p \le D_p^{\max} y_p$ enforce $x_p = 0$ when $y_p = 0$?
+<ExpandableSolution>
+When $y_p = 0$, the constraint becomes $x_p \le 0$, which together with $x_p \ge 0$ forces $x_p = 0$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="39.2" level="Intermediate" title="Adding Overtime Capacity">
 Modify Eq. (39.2) so machine $m$ can buy up to $O_m^{\max}$ hours of overtime $o_m \ge 0$ at cost $w_m$ USD/hr.
 <ExpandableSolution>
 Add decision variable $0 \le o_m \le O_m^{\max}$, subtract $\sum_m w_m o_m$ from the objective, and change the machine capacity constraint to:
 $$\sum_{p \in P} (a_{mp} x_p + s_{mp} y_p) \le C_m + o_m.$$
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="39.3" level="Intermediate" title="Setup-Time Opportunity Cost">
+In Section 4 (`cap["CNC"] = 120`, `setup_hrs["CNC", "Manifolds"] = 6`), how many CNC hours remain for production if all three lines are activated?
+<ExpandableSolution>
+$120 - (4 + 3 + 6) = 107$ CNC hours remain for unit production.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="39.4" level="Advanced" title="Multi-Period Inventory Extension">
+Extend Eq. (39.2) to a $T$-week horizon where weekly demand $d_{pt}$ can be met from current production $x_{pt}$ or prior inventory $I_{p, t-1}$ (holding cost $h_p$).
+<ExpandableSolution>
+Add flow balance $I_{pt} = I_{p,t-1} + x_{pt} - d_{pt}$ ($I_{pt} \ge 0$), subtract $\sum_{p,t} h_p I_{pt}$ from the objective, and enforce machine capacities per week $t$.
 </ExpandableSolution>
 </Exercise>
 

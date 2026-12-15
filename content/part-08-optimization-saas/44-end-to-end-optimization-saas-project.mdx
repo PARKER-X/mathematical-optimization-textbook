@@ -154,9 +154,23 @@ Adjust capacities and profit weights on the left, toggle **Enforce Integer Varia
   explanation="Independent constraint verification catches floating-point drift, unit conversion mistakes, and formulation bugs before results reach business dashboards."
 />
 
+<NumericCheck
+  prompt="In opt_saas/ (Eq. 44.1 with b1 = 100, b2 = 80, c1 = 40, c2 = 50), if a user toggles integer_only=False vs integer_only=True, why is the integrality gap 0 here?"
+  answer={0}
+  hint="Because the LP optimum (40, 20) already consists of whole integers!"
+  explanation="Since (40, 20) is already integer, LP relaxation = Integer optimum = 2600, so gap = 0."
+/>
+
 ## Exercises
 
-<Exercise number="44.1" level="Intermediate" title="Multi-Tenant Quota Enforcement">
+<Exercise number="44.1" level="Beginner" title="Asynchronous Job Flow">
+Why does `POST /v1/jobs` return HTTP `202 Accepted` with a `job_id` instead of waiting for the MILP solver to finish?
+<ExpandableSolution>
+MILP solves can run for seconds or minutes; returning `202 Accepted` prevents HTTP gateway timeouts and keeps FastAPI responsive for other tenants.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="44.2" level="Intermediate" title="Multi-Tenant Quota Enforcement">
 A SaaS platform offers **Starter** (max $30\text{s}$ solve, $1$ concurrent job) and **Enterprise** (max $900\text{s}$ solve, $10$ concurrent jobs) tiers. Where and how should quotas be enforced?
 <ExpandableSolution>
 1. **API Gateway (`POST /v1/jobs`):** Query `COUNT(*) FROM optimization_jobs WHERE org_id = $1 AND status IN ('QUEUED', 'RUNNING')`; return `429 Too Many Requests` if at tier limit.
@@ -165,7 +179,14 @@ A SaaS platform offers **Starter** (max $30\text{s}$ solve, $1$ concurrent job) 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="44.2" level="Advanced" title="Extending opt_saas/ with Scenario Comparison">
+<Exercise number="44.3" level="Intermediate" title="Reproducible Audit Schema">
+In `opt_saas/schema.sql`, why do we link `optimization_jobs` to an immutable `dataset_versions` row instead of reading live mutable tables?
+<ExpandableSolution>
+If a user edits input data tomorrow, immutable `dataset_versions` + `solver_config` snapshots ensure last week's optimal plan remains 100% reproducible and auditable.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="44.4" level="Advanced" title="Extending opt_saas/ with Scenario Comparison">
 Design a `POST /v1/scenarios/compare` endpoint that takes a `base_job_id` and a list of `overrides` (e.g., `+10 assembly_hours`, `integer_only=True`) and returns the exact profit delta and bottleneck shift.
 <ExpandableSolution>
 Fetch the base `ProductionRequest` from `optimization_jobs`, apply each override dict via `req.model_copy(update=override)`, execute `execute_pipeline()` for each scenario, and return `delta_objective = scenario.objective - base.objective` alongside the new binding constraints (`slack == 0`).

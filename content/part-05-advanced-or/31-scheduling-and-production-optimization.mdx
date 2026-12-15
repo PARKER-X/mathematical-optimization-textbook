@@ -21,16 +21,78 @@ Let $s_j \ge 0$ be the start time and $p_j$ the duration of job $j$. To minimize
 - **Disjunctive non-overlap on one machine:** Introduce $z_{jk} \in \{0, 1\}$ ($1$ if $j$ precedes $k$):
   $$s_k \ge s_j + p_j - M(1 - z_{jk}), \qquad s_j \ge s_k + p_k - M z_{jk}.$$
 
+## 2. Worked Examples: Job Shop & Time-Indexed Models
+
+<WorkedExample number="31.1" title="2-Job Single-Machine Scheduling">
+Job 1 has duration $p_1 = 4$, release time $r_1 = 0$, due date $d_1 = 7$. Job 2 has $p_2 = 3$, release $r_2 = 2$, due date $d_2 = 5$.
+- If $1 \prec 2$ ($z_{12} = 1$): $s_1 = 0 \implies s_2 \ge 4 \implies C_2 = 4 + 3 = 7 > d_2 = 5$ (late by $2$!).
+- If $2 \prec 1$ ($z_{12} = 0$): $s_2 = 2 \implies C_2 = 5 \le d_2$; $s_1 = 5 \implies C_1 = 9 > d_1 = 7$ (late by $2$!).
+Scheduling minimizes total tardiness or makespan across these discrete orderings.
+</WorkedExample>
+
+<WorkedExample number="31.2" title="Time-Indexed MILP (Tighter Relaxation)">
+Instead of continuous start times $s_j$ with Big-$M$, define $x_{jt} \in \{0, 1\}$ equal to $1$ if job $j$ starts at discrete time slot $t$. Disjunctive non-overlap becomes $\sum_{j} \sum_{\tau = t - p_j + 1}^t x_{j\tau} \le 1$ for every $t$—giving a much tighter LP relaxation at the cost of $O(n T)$ variables!
+</WorkedExample>
+
+<BigMRelaxationGapViz />
+
+<NumericCheck
+  prompt="Job A (p=5) must precede Job B (p=4), and Job B must precede Job C (p=3). If Job A starts at t=0, what is the minimum possible makespan C_max?"
+  answer={12}
+  unit="hours"
+  hint="Sum the serial durations 5 + 4 + 3."
+  explanation="s_A=0 -> finishes 5; s_B=5 -> finishes 9; s_C=9 -> finishes 12."
+/>
+
 <ChapterSummary>
-- Binary ordering variables $z_{jk}$ resolve machine conflicts in job-shop MILPs.
+- Binary ordering variables $z_{jk}$ resolve machine conflicts in continuous-time scheduling MILPs.
+- Time-indexed formulations ($x_{jt}$) avoid Big-$M$ weakness when time horizons $T$ are moderate.
 </ChapterSummary>
+
+<QuickCheck
+  question="In disjunctive constraints s_k >= s_j + p_j - M(1 - z_jk) and s_j >= s_k + p_k - M*z_jk, what does z_jk = 1 enforce?"
+  options={[
+    "Job k finishes before Job j starts",
+    "Job j finishes before Job k starts (the first constraint is active, second is relaxed)",
+    "Both jobs run simultaneously",
+  ]}
+  correctIndex={1}
+  explanation="When z_jk = 1, 1 - z_jk = 0 so s_k >= s_j + p_j holds tightly, while s_j >= s_k + p_k - M is inactive."
+/>
 
 ## Exercises
 
-<Exercise number="31.1" level="Intermediate" title="Tight Big-M for Scheduling">
-If all jobs finish by horizon $H = 100$, what is a tight Big-$M$ for $s_k \ge s_j + p_j - M(1 - z_{jk})$?
+<Exercise number="31.1" level="Beginner" title="Precedence Constraint">
+Job 4 (duration $6$) cannot start until BOTH Job 1 (duration $3$) and Job 2 (duration $5$) finish. Write the precedence inequalities.
 <ExpandableSolution>
-$M = H = 100$ (or specifically $s_j^{\max} + p_j - s_k^{\min}$).
+$s_4 \ge s_1 + 3$ and $s_4 \ge s_2 + 5$.
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="31.2" level="Intermediate" title="Tight Big-M for Scheduling">
+If all jobs finish by horizon $H = 100$, what is a tight Big-$M$ for $s_k \ge s_j + p_j - M(1 - z_{jk})$?
+<ExpandableSolution>
+$M = H = 100$ (or more tightly $s_j^{\max} + p_j - s_k^{\min}$).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="31.3" level="Intermediate" title="Parallel Machine Load Balancing">
+Two identical machines must process jobs of durations $[4, 5, 6, 3, 2]$. What is the minimum possible makespan $C_{\max}$?
+<ExpandableSolution>
+Total work $= 20$, so $C_{\max} \ge 20 / 2 = 10$. Partition $\{4, 6\}$ on Machine 1 ($10$) and $\{5, 3, 2\}$ on Machine 2 ($10$) achieves **$C_{\max}^* = 10$**!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="31.4" level="Intermediate" title="Sequence-Dependent Setup Time">
+If switching from job $j$ to job $k$ requires $S_{jk}$ extra setup hours, how does $s_k \ge s_j + p_j - M(1 - z_{jk})$ change?
+<ExpandableSolution>
+$s_k \ge s_j + p_j + S_{jk} - M(1 - z_{jk})$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="31.5" level="Advanced" title="Modeling Tardiness Linearly">
+If job $j$ finishes at $C_j = s_j + p_j$ and has due date $d_j$, formulate minimizing total tardiness $\sum_j \max(0, C_j - d_j)$.
+<ExpandableSolution>
+Introduce $T_j \ge 0$ with $T_j \ge (s_j + p_j) - d_j$ for all $j$, and minimize $\sum_j T_j$.
+</ExpandableSolution>
+</Exercise>

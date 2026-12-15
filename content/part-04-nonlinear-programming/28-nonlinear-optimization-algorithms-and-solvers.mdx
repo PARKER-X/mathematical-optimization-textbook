@@ -16,13 +16,66 @@ readingTime: "24 min"
 
 ## 1. How NLP Solvers Work Under the Hood
 
-1. **Sequential Quadratic Programming (SQP):** Approximates the NLP at each step by a **Quadratic Program** of the Lagrangian and linearizes constraints. Ideal for medium-sized, highly nonlinear problems.
+1. **Sequential Quadratic Programming (SQP):** Approximates the NLP at each step by a **Quadratic Program** of the Lagrangian and linearizes constraints. Ideal for small/medium, highly nonlinear problems (like SciPy `SLSQP`).
 2. **Interior-Point / Barrier Methods (IPOPT):** Replaces $g_i(x) \le 0$ with $-\mu \sum \ln(-g_i(x))$ and solves perturbed KKT systems via Newton's method as $\mu \to 0$. Scales to **hundreds of thousands** of variables.
-3. **Augmented Lagrangian:** Combines quadratic penalties with Lagrange multiplier updates to avoid ill-conditioning.
+3. **Penalty vs. Augmented Lagrangian:** Pure quadratic penalties ($f(x) + \frac{\rho}{2} h(x)^2$) require $\rho \to \infty$, causing severe ill-conditioning. **Augmented Lagrangian** adds multiplier estimates $\lambda_k h(x)$ so exact feasibility is achieved with moderate finite $\rho$!
+
+<StepDerivation
+  title="One Iteration of Sequential Quadratic Programming (SQP)"
+  steps={[
+    {
+      title: "Build Quadratic Model of the Lagrangian",
+      body: "At current iterate (x_k, lam_k), compute gradient grad f(x_k) and approximate Hessian B_k ~ grad^2 L(x_k, lam_k).",
+      formula: "min_d  grad f(x_k)^T d + 1/2 d^T B_k d",
+    },
+    {
+      title: "Linearize All Constraints Around x_k",
+      body: "Replace nonlinear inequalities and equalities with their first-order tangent approximations.",
+      formula: "g_i(x_k) + grad g_i(x_k)^T d <= 0,   h_j(x_k) + grad h_j(x_k)^T d = 0",
+    },
+    {
+      title: "Solve QP Subproblem & Line Search",
+      body: "Solve the convex QP for search direction d_k and take step x_{k+1} = x_k + alpha_k * d_k reducing a merit function.",
+      formula: "x_{k+1} = x_k + alpha_k * d_k",
+    },
+  ]}
+/>
+
+## 2. Worked Example in Python (`SLSQP`)
+
+<PythonCode
+  filename="ch28_slsqp_constrained.py"
+  code={`from scipy.optimize import minimize
+
+# Minimize (x1 - 3)^2 + (x2 - 2)^2 subject to x1 + x2 <= 3
+obj = lambda x: (x[0] - 3)**2 + (x[1] - 2)**2
+cons = [{"type": "ineq", "fun": lambda x: 3.0 - x[0] - x[1]}]  # SciPy ineq means >= 0
+res = minimize(obj, x0=[0.0, 0.0], method="SLSQP", constraints=cons)
+print("Success:", res.success, "| x*:", res.x.round(4), "| f*:", round(res.fun, 4))`}
+/>
+
+<NumericCheck
+  prompt="In ch28_slsqp_constrained.py (min (x1-3)^2 + (x2-2)^2 s.t. x1 + x2 <= 3), what is the optimal objective value f(x*) at x* = (2, 1)?"
+  answer={2}
+  hint="(2 - 3)^2 + (1 - 2)^2"
+  explanation="(-1)^2 + (-1)^2 = 1 + 1 = 2."
+/>
 
 <ChapterSummary>
 - **SQP** excels at small/medium dense NLPs; **IPOPT (Interior-Point)** dominates large sparse NLPs.
+- **Augmented Lagrangian** avoids the $\rho \to \infty$ ill-conditioning of pure penalty methods.
 </ChapterSummary>
+
+<QuickCheck
+  question="In scipy.optimize.minimize(..., method='SLSQP'), how must an inequality constraint g(x) <= 0 be written?"
+  options={[
+    "As 'fun': lambda x: g(x)",
+    "As 'fun': lambda x: -g(x) (because SciPy requires fun(x) >= 0)",
+    "SciPy does not support inequalities",
+  ]}
+  correctIndex={1}
+  explanation="SciPy SLSQP defines inequality constraints as fun(x) >= 0, so a <= b becomes b - a >= 0."
+/>
 
 ## Exercises
 
@@ -33,3 +86,30 @@ As $g(x) \to 0^-$, $-\ln(-g(x)) \to +\infty$, creating an infinite energy wall a
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="28.2" level="Beginner" title="Solver Choice">
+Which solver would you pick for a $100,000$-variable sparse chemical plant NLP: `SLSQP` or `IPOPT`?
+<ExpandableSolution>
+**IPOPT**, because its interior-point Newton steps exploit sparse linear algebra, whereas `SLSQP` maintains dense QP matrices.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="28.3" level="Intermediate" title="Pure Penalty Bias">
+For $\min x^2$ s.t. $x = 2$, minimize the quadratic penalty $P_\rho(x) = x^2 + \frac{\rho}{2}(x - 2)^2$ for $\rho = 10$. How close is $x_\rho^*$ to $2$?
+<ExpandableSolution>
+$P'_\rho(x) = 2x + 10(x - 2) = 12x - 20 = 0 \implies x_{10}^* = \frac{20}{12} \approx 1.667 \neq 2$! You need $\rho \to \infty$ (ill-conditioned) unless you add an Augmented Lagrangian multiplier.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="28.4" level="Intermediate" title="Active-Set Strategy">
+How does an Active-Set QP solver solve $\min \frac{1}{2}x^T Q x + c^T x$ s.t. $Ax \le b$?
+<ExpandableSolution>
+It maintains a working set $\mathcal{W}$ of active equality constraints, solves one equality-constrained KKT linear system, and adds/drops one constraint per step until $\mu \ge 0$ and $Ax \le b$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="28.5" level="Advanced" title="Augmented Lagrangian Update">
+Given $\mathcal{L}_\rho(x, \lambda) = f(x) + \lambda h(x) + \frac{\rho}{2} h(x)^2$, what is the standard dual multiplier update after finding $x_k$?
+<ExpandableSolution>
+$\lambda_{k+1} = \lambda_k + \rho \, h(x_k)$, which drives $h(x_k) \to 0$ at finite $\rho$!
+</ExpandableSolution>
+</Exercise>

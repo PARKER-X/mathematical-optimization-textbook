@@ -21,23 +21,95 @@ Instead of branching immediately, a **cutting plane** is a linear inequality $a^
 1. Is **satisfied by every feasible integer solution**, and
 2. **Violates** the current fractional LP optimum $x_{\text{LP}}^*$.
 
+<StepDerivation
+  title="Deriving a Chvátal-Gomory Cut in 3 Steps"
+  steps={[
+    {
+      title: "Take a Non-Negative Combination of Constraints",
+      body: "Combine constraints so all LHS coefficients become fractions you want to round down (or integers).",
+      formula: "2 x1 + 2 x2 <= 5   ==>   x1 + x2 <= 2.5",
+    },
+    {
+      title: "Round Down LHS Coefficients (for x >= 0)",
+      body: "For x >= 0, replacing any coefficient a_j with floor(a_j) produces an integer LHS that is <= the original LHS.",
+      formula: "floor(a_1) x1 + floor(a_2) x2 <= 2.5",
+    },
+    {
+      title: "Round Down the RHS to the Nearest Integer",
+      body: "Since the new LHS is a sum of integer products of integers, the LHS MUST be an integer—so it cannot exceed floor(2.5) = 2!",
+      formula: "x1 + x2 <= 2",
+    },
+  ]}
+/>
+
+## 2. Worked Examples: Cover Cuts & Gomory Cuts
+
 <WorkedExample number="20.1" title="Knapsack Cover Inequality">
 Suppose $6z_1 + 6z_2 + 5z_3 \le 10$ with $z_i \in \{0, 1\}$. Notice $\{1, 2\}$ is a **minimal cover** ($6 + 6 = 12 > 10$), so we cannot pick both: $z_1 + z_2 \le 1$ is a valid cut that slices off fractional LP point $(1, 2/3, 0)$!
 </WorkedExample>
 
-Combining cut generation with Branch and Bound yields **Branch-and-Cut**, the universal architecture of HiGHS, Gurobi, CPLEX, and SCIP.
+<WorkedExample number="20.2" title="Gomory Fractional Cut from a Simplex Row">
+Suppose a Simplex row has $x_1 + 0.4 s_1 + 0.7 s_2 = 3.6$ ($x_1 \in \mathbb{Z}, s_1, s_2 \ge 0$). Separating integer and fractional parts gives $x_1 - 3 = 0.6 - 0.4 s_1 - 0.7 s_2 \in \mathbb{Z}$. Since $s_1, s_2 \ge 0$, the RHS is $\le 0.6$, and being an integer forces $\le 0$, giving the Gomory cut:
+$$0.4 s_1 + 0.7 s_2 \ge 0.6.$$
+At the current LP point $(s_1=s_2=0)$, $0 \ge 0.6$ is violated—slicing it off!
+</WorkedExample>
+
+<NumericCheck
+  prompt="Suppose 4*z1 + 4*z2 + 4*z3 <= 9 with z_i in {0, 1}. What is the Chvatal-Gomory integer upper bound on z1 + z2 + z3?"
+  answer={2}
+  hint="Divide 9 by 4 = 2.25 and take floor(2.25)."
+  explanation="z1 + z2 + z3 <= 2.25 and integrality forces z1 + z2 + z3 <= 2."
+/>
 
 <ChapterSummary>
 - **Cutting planes** tighten the LP relaxation toward the integer convex hull.
-- **Cover cuts** and **Gomory cuts** dramatically reduce tree size in Branch-and-Cut.
+- **Cover cuts** and **Gomory cuts** combine with Branch and Bound inside modern **Branch-and-Cut** solvers.
 </ChapterSummary>
+
+<QuickCheck
+  question="What two properties define a valid cutting plane in MILP?"
+  options={[
+    "It deletes all fractional points AND some integer points",
+    "It is satisfied by ALL feasible integer points, and strictly violated by the current fractional LP optimum",
+    "It must be nonlinear",
+  ]}
+  correctIndex={1}
+  explanation="A cut must never delete any true integer solution while slicing off the current fractional LP solution."
+/>
 
 ## Exercises
 
-<Exercise number="20.1" level="Intermediate" title="Chvátal-Gomory Rounding">
-If $2x_1 + 2x_2 \le 5$ and $x_1, x_2 \in \mathbb{Z}$, what valid inequality follows by dividing by $2$ and rounding down the RHS?
+<Exercise number="20.1" level="Beginner" title="Chvátal-Gomory Rounding">
+If $2x_1 + 2x_2 \le 5$ and $x_1, x_2 \in \mathbb{Z}$, what valid inequality follows?
 <ExpandableSolution>
-$x_1 + x_2 \le 2.5 \implies x_1 + x_2 \le 2$ (since $x_1 + x_2$ must be an integer!).
+$x_1 + x_2 \le 2.5 \implies x_1 + x_2 \le 2$.
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="20.2" level="Beginner" title="Minimal Cover Identification">
+For $5z_1 + 4z_2 + 3z_3 \le 6$ ($z_i \in \{0,1\}$), list all minimal cover inequalities.
+<ExpandableSolution>
+Pairs exceeding $6$: $\{1, 2\}$ ($5+4=9>6 \implies z_1 + z_2 \le 1$) and $\{1, 3\}$ ($5+3=8>6 \implies z_1 + z_3 \le 1$) and $\{2, 3\}$ ($4+3=7>6 \implies z_2 + z_3 \le 1$).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="20.3" level="Intermediate" title="Lifted Cover Cut">
+In $7z_1 + 5z_2 + 4z_3 + 3z_4 \le 11$, $\{1, 2\}$ is a minimal cover ($z_1 + z_2 \le 1$). Notice $z_1 + z_2 + z_3$ cannot exceed $1$ either ($7+4=11$? Wait: $5+4=9 \le 11$, so $\{2, 3\}$ IS feasible!). Can $\{1, 2, 3\}$ be lifted?
+<ExpandableSolution>
+Check $z_1 = 1$: remaining capacity is $11 - 7 = 4$, so $z_3 = 1$ IS feasible alongside $z_1 = 1$ ($7+4=11$). Thus $z_3$ gets lifting coefficient $0$ in $z_1 + z_2 \le 1$—it stays $z_1 + z_2 \le 1$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="20.4" level="Intermediate" title="Gomory Cut Construction">
+Derive the Gomory cut from the optimal Simplex row $x_2 + 0.25 s_1 + 0.5 s_2 = 2.75$ ($x_2 \in \mathbb{Z}$).
+<ExpandableSolution>
+$x_2 - 2 = 0.75 - 0.25 s_1 - 0.5 s_2 \le 0 \implies 0.25 s_1 + 0.5 s_2 \ge 0.75$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="20.5" level="Advanced" title="Separation Problem Meaning">
+Why do solvers not add *all* $2^n$ cover inequalities upfront?
+<ExpandableSolution>
+There are exponentially many valid cuts! Instead, solvers solve a fast **separation subproblem** at each node to generate only cuts violated by the current fractional $x_{\text{LP}}^*$.
+</ExpandableSolution>
+</Exercise>

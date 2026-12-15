@@ -11,24 +11,100 @@ learningObjectives:
   - "Contrast Column Generation (Dantzig-Wolfe) with Row Generation (Benders)."
 prerequisites:
   - "Chapter 12: Duality Theory"
-readingTime: "24 min"
+readingTime: "26 min"
 ---
 
 ## 1. Divide and Conquer for Giant Models
 
-- **Column Generation (Dantzig-Wolfe):** Starts with a small subset of variables (columns) in a **Restricted Master Problem**; uses dual prices $\pi$ to solve a **Pricing Subproblem** that generates only profitable new columns ($\bar{c}_j < 0$). Powers airline crew scheduling and cutting stock!
+When an LP/MILP has $10$ million variables (cutting stock, crew pairing) or $1,000$ stochastic scenarios, loading the full matrix into memory crashes solvers. Decomposition splits the problem into a **Master Problem** and independent **Subproblems**:
+- **Column Generation (Dantzig-Wolfe):** Starts with a small subset of variables (columns) in a Restricted Master Problem; uses dual prices $\pi$ to solve a **Pricing Subproblem** that generates only profitable new columns ($\bar{c}_j < 0$).
 - **Benders Decomposition:** Fixes complicating integer/first-stage variables $x$ in the Master; solves continuous subproblems $y$ to generate **feasibility and optimality cuts** back to the Master.
 
+<StepDerivation
+  title="How Column Generation Works (Cutting Stock)"
+  steps={[
+    {
+      title: "Solve Restricted Master Problem (RMP)",
+      body: "Start with trivial cutting patterns (columns) and solve the small LP to get dual prices pi_i on each roll width demand constraint.",
+      formula: "min sum_p x_p   s.t.  sum_p a_{ip} x_p >= d_i   (duals pi_i >= 0)",
+    },
+    {
+      title: "Solve the Pricing Subproblem (0-1 / Integer Knapsack)",
+      body: "Find a new feasible cutting pattern a satisfying roll width W that maximizes dual value sum(pi_i * a_i).",
+      formula: "c_bar = 1 - max { sum_i pi_i a_i : sum_i w_i a_i <= W, a_i in Z_>=0 }",
+    },
+    {
+      title: "Add Pattern or Terminate",
+      body: "If c_bar < 0, append the new column to RMP and repeat. If c_bar >= 0, NO pattern can improve the LP—global optimality is proven!",
+      formula: "c_bar >= 0  ==>  Globally Optimal LP!",
+    },
+  ]}
+/>
+
+## 2. Worked Example: Cutting Stock Pricing
+
+<WorkedExample number="33.1" title="Pricing a New Paper Roll Pattern">
+A paper mill cuts $100\text{ cm}$ master rolls into widths $w = [45, 36, 31]\text{ cm}$. Current Master duals are $\pi = [0.50, 0.40, 0.35]$. Solving the knapsack pricing subproblem $\max \; 0.50 a_1 + 0.40 a_2 + 0.35 a_3$ s.t. $45a_1 + 36a_2 + 31a_3 \le 100$:
+- Pattern $[0, 1, 2]$ uses $36 + 62 = 98 \le 100\text{ cm}$ and achieves dual value $0.40 + 2(0.35) = 1.10 > 1$.
+- Reduced cost $\bar{c} = 1 - 1.10 = -0.10 < 0 \implies$ **Add pattern $[0, 1, 2]$ to Master!**
+</WorkedExample>
+
+<NumericCheck
+  prompt="In Worked Example 33.1, if Master duals are pi = [0.60, 0.30, 0.25], what is the reduced cost c_bar = 1 - sum(pi_i * a_i) of pattern a = [2, 0, 0] (45*2 = 90 <= 100)?"
+  answer={-0.2}
+  hint="1 - (0.60 * 2)"
+  explanation="1 - 1.20 = -0.20 < 0, so pattern [2, 0, 0] improves the objective!"
+/>
+
 <ChapterSummary>
-- **Column Generation** adds variables lazily; **Benders** adds constraints (cuts) lazily.
+- **Column Generation** adds profitable variables lazily via dual prices; **Benders** adds cuts (rows) lazily.
+- **Lagrangian Relaxation** dualizes complicating linking constraints into the objective to decouple independent subproblems.
 </ChapterSummary>
+
+<QuickCheck
+  question="In Benders Decomposition, what happens when the continuous subproblem for a candidate Master solution x_hat turns out to be infeasible?"
+  options={[
+    "The entire problem is immediately infeasible",
+    "Dual extreme rays of the subproblem generate a Benders Feasibility Cut eliminating x_hat from the Master",
+    "We switch to Gradient Descent",
+  ]}
+  correctIndex={1}
+  explanation="By Farkas' Lemma, an infeasible subproblem yields a dual ray that forms a linear cut forcing the Master away from invalid x_hat."
+/>
 
 ## Exercises
 
-<Exercise number="33.1" level="Beginner" title="Pricing Subproblem">
+<Exercise number="33.1" level="Beginner" title="Pricing Subproblem Termination">
 In Column Generation for a minimization Master Problem, when can we stop generating new columns?
 <ExpandableSolution>
 When the Pricing Subproblem proves that **no column has negative reduced cost** ($\min \bar{c}_j \ge 0$).
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="33.2" level="Beginner" title="Columns vs Rows">
+Which method adds variables dynamically, and which adds constraints dynamically?
+<ExpandableSolution>
+**Column Generation** adds variables dynamically; **Benders Decomposition** adds constraints (cuts) dynamically.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="33.3" level="Intermediate" title="Checking Pattern Feasibility">
+In Worked Example 33.1 ($W = 100\text{ cm}$, widths $[45, 36, 31]$), is pattern $[1, 1, 1]$ valid, and what is its trim waste?
+<ExpandableSolution>
+$45 + 36 + 31 = 112 > 100\text{ cm}$—**infeasible!**
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="33.4" level="Intermediate" title="Benders Optimality Cut Form">
+For two-stage problem $\min c^T x + \theta$ where subproblem dual objective is $u^T(h - T x)$, what is the Benders optimality cut?
+<ExpandableSolution>
+$\theta \ge (u^*)^T (h - T x)$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="33.5" level="Advanced" title="Branch-and-Price">
+If Column Generation solves the **LP relaxation** of an integer cutting-stock model and yields fractional $x_p$, why can't you just branch on $x_p$ using standard MILP?
+<ExpandableSolution>
+Fixing $x_p = 0$ doesn't stop the pricing subproblem from re-generating the exact same pattern column! You must branch on original structure decisions (**Branch-and-Price**).
+</ExpandableSolution>
+</Exercise>

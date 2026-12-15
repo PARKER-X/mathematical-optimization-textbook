@@ -20,7 +20,14 @@ import { ConvexVsNonconvexViz } from "@/components/math-viz/ConvexVsNonconvexViz
 import { LPRelaxationBranchBoundViz } from "@/components/math-viz/LPRelaxationBranchBoundViz";
 import { SimplexVertexViz } from "@/components/math-viz/SimplexVertexViz";
 import { KKTViz } from "@/components/math-viz/KKTViz";
+import { ConstraintBuilderLab } from "@/components/math-viz/ConstraintBuilderLab";
+import { BigMRelaxationGapViz } from "@/components/math-viz/BigMRelaxationGapViz";
+import { SensitivityRangeViz } from "@/components/math-viz/SensitivityRangeViz";
+import { NewtonVsGradient2D } from "@/components/math-viz/NewtonVsGradient2D";
+import { NetworkMinCostFlowViz } from "@/components/math-viz/NetworkMinCostFlowViz";
 import { QuickCheck } from "./QuickCheck";
+import { StepDerivation } from "./StepDerivation";
+import { NumericCheck } from "./NumericCheck";
 import { ProjectExplorer } from "@/components/interactive/ProjectExplorer";
 import { SolverGraphSection } from "@/components/interactive/SolverGraphSection";
 import { FastApiConsoleSection } from "@/components/interactive/FastApiConsoleSection";
@@ -59,7 +66,14 @@ export const mdxComponents = {
   LPRelaxationBranchBoundViz,
   SimplexVertexViz,
   KKTViz,
+  ConstraintBuilderLab,
+  BigMRelaxationGapViz,
+  SensitivityRangeViz,
+  NewtonVsGradient2D,
+  NetworkMinCostFlowViz,
   QuickCheck,
+  StepDerivation,
+  NumericCheck,
   ProjectExplorer,
   SolverGraphSection,
   FastApiConsoleSection,

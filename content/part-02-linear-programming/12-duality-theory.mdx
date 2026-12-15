@@ -12,7 +12,7 @@ learningObjectives:
   - "Apply Complementary Slackness to recover dual optima from primal solutions."
 prerequisites:
   - "Chapter 10: Simplex Algorithm — First Principles"
-readingTime: "28 min"
+readingTime: "30 min"
 ---
 
 ## 1. Economic Story: Renting the Workshop
@@ -32,20 +32,97 @@ For any primal feasible $x$ and dual feasible $y$: $c^T x \le y^T A x \le b^T y$
 $$y_i^* (b_i - a_i^T x^*) = 0 \quad \forall i, \qquad x_j^* (a_{\cdot j}^T y^* - c_j) = 0 \quad \forall j.$$
 </Theorem>
 
-- Unused resource ($b_i - a_i^T x^* > 0$) $\implies$ shadow price $y_i^* = 0$.
-- Positive production ($x_j^* > 0$) $\implies$ zero reduced cost ($a_{\cdot j}^T y^* = c_j$).
+<StepDerivation
+  title="3-Line Proof of Weak Duality & Complementary Slackness"
+  steps={[
+    {
+      title: "Start from Dual Feasibility (A^T y >= c) and x >= 0",
+      body: "Since x >= 0, taking the dot product preserves >=.",
+      formula: "c^T x <= (A^T y)^T x = y^T A x",
+    },
+    {
+      title: "Apply Primal Feasibility (Ax <= b) and y >= 0",
+      body: "Since y >= 0, multiplying Ax <= b by y^T preserves <=.",
+      formula: "y^T A x <= y^T b = b^T y  ==>  c^T x <= b^T y",
+    },
+    {
+      title: "Set c^T x* = b^T y* at Strong Duality",
+      body: "Both inequalities become equalities, forcing y^T(b - Ax*) = 0 and x*^T(A^T y* - c) = 0. Since every term is >= 0, each product must be 0!",
+      formula: "y_i*(b_i - a_i^T x*) = 0,   x_j*(a_{.j}^T y* - c_j) = 0",
+    },
+  ]}
+/>
+
+## 3. Worked Examples
+
+<WorkedExample number="12.1" title="Recovering Duals via Complementary Slackness">
+For the workshop LP, we know $x^* = (40, 20)$ has $x_1^* > 0$ and $x_2^* > 0$. By Complementary Slackness, both dual constraints must hold with equality: $2y_1 + y_2 = 40$ and $y_1 + 2y_2 = 50 \implies y_1^* = 10, \; y_2^* = 20$. Check Strong Duality: $100(10) + 80(20) = 2600 = 40(40) + 50(20)$!
+</WorkedExample>
+
+<WorkedExample number="12.2" title="Non-Binding Constraint Zero Shadow Price">
+Suppose a third constraint $x_1 \le 50$ is added. At $(40, 20)$, $x_1^* = 40 < 50$ (slack $= 10 > 0$). Complementary Slackness forces $y_3^* = 0$: extra market cap beyond $50$ adds zero value!
+</WorkedExample>
+
+<WorkedExample number="12.3" title="Mixed Equality & Free Dual Variables">
+If a primal constraint is an equality $a_i^T x = b_i$, we can view it as $a_i^T x \le b_i$ and $-a_i^T x \le -b_i$, giving $y_i = y_i^+ - y_i^- \in \mathbb{R}$ (**unrestricted dual variable**).
+</WorkedExample>
+
+<NumericCheck
+  prompt="For Primal max 5*x1 + 8*x2 s.t. x1 + x2 <= 6, x1 <= 4, x >= 0, the optimum is (x1*, x2*) = (0, 6). Using Complementary Slackness, what is y1*?"
+  answer={8}
+  hint="x2* = 6 > 0 means the 2nd dual constraint (y1 >= 8) is tight, and x1 <= 4 has slack 4 > 0 so y2* = 0."
+  explanation="y2* = 0 because x1* = 0 < 4. Since x2* > 0, y1* + 0*y2* = 8 => y1* = 8. Check: 6*8 + 4*0 = 48 = 8*6!"
+/>
 
 <ChapterSummary>
 - The **Dual** prices scarce resources; **Strong Duality** closes the primal-dual gap to zero.
-- **Complementary Slackness** links primal slack directly to dual zero-pricing.
+- **Complementary Slackness** states that non-binding resources have zero shadow price.
 </ChapterSummary>
+
+<QuickCheck
+  question="If Primal LP is unbounded (optimal value = +infinity), what MUST be true about its Dual LP?"
+  options={[
+    "The Dual is also unbounded",
+    "The Dual is infeasible (empty feasible set)",
+    "The Dual has multiple optima",
+  ]}
+  correctIndex={1}
+  explanation="By Weak Duality, any dual feasible y gives an upper bound b^T y >= c^T x for all primal x. If c^T x -> +infinity, no such y can exist!"
+/>
 
 ## Exercises
 
-<Exercise number="12.1" level="Intermediate" title="Dual of the Dual">
+<Exercise number="12.1" level="Beginner" title="Constructing the Dual">
+Write the Dual of $\max \; 3x_1 + 5x_2$ s.t. $x_1 + 2x_2 \le 10$, $4x_1 + x_2 \le 12$, $x_1, x_2 \ge 0$.
+<ExpandableSolution>
+$\min \; 10y_1 + 12y_2$ s.t. $y_1 + 4y_2 \ge 3$, $2y_1 + y_2 \ge 5$, $y_1, y_2 \ge 0$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="12.2" level="Beginner" title="Weak Duality Bound Check">
+In Exercise 12.1, test primal $x = (2, 4)$ and dual $y = (3, 1)$. Are both feasible, and what bound interval do they prove for $Z^*$?
+<ExpandableSolution>
+Primal: $2+8=10 \le 10$, $8+4=12 \le 12$ (feasible, $Z = 26$). Dual: $3+4=7 \ge 3$, $6+1=7 \ge 5$ (feasible, $W = 42$). Thus $26 \le Z^* \le 42$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="12.3" level="Intermediate" title="Dual of the Dual">
 Take the dual of $\min \; b^T y$ s.t. $A^T y \ge c, y \ge 0$. What do you get?
 <ExpandableSolution>
 Rewriting as $\max \; (-b)^T y$ s.t. $(-A^T) y \le -c, y \ge 0$ and dualizing gives $\min \; (-c)^T x$ s.t. $(-A)x \ge -b, x \ge 0$, which is $\max \; c^T x$ s.t. $Ax \le b, x \ge 0$—the **exact original Primal**!
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="12.4" level="Intermediate" title="Complementary Slackness Verification">
+For Exercise 12.1, check whether $x^* = (2, 4)$ is optimal by solving for $y^*$ via Complementary Slackness.
+<ExpandableSolution>
+Both $x_1, x_2 > 0$, so $y_1 + 4y_2 = 3$ and $2y_1 + y_2 = 5$. Solving gives $7y_1 = 17 \implies y_1^* = 17/7, \; y_2^* = 1/7$ (both $\ge 0$!). Dual value: $10(17/7) + 12(1/7) = 182/7 = 26 = 3(2) + 5(4)$. Optimal!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="12.5" level="Advanced" title="Both Primal and Dual Infeasible">
+Construct a tiny 1-variable LP where *both* the Primal and its Dual are infeasible.
+<ExpandableSolution>
+Consider $\max \; 2x_1$ s.t. $x_1 \le 1$, $-x_1 \le -2$ ($x_1 \ge 2$), $x_1 \ge 0$? Wait: if $x_1 \ge 0$ is dropped or kept, let's check dual: $\min \; y_1 - 2y_2$ s.t. $y_1 - y_2 = 2$ (free $x_1$) or $\ge 2$. With $y_1 - y_2 \ge 2$, $y = (2, 0)$ IS feasible! To make *both* infeasible, use 2 variables: $\max \; x_1 + x_2$ s.t. $x_1 - x_2 \le -1, \; -x_1 + x_2 \le -1, \; x_1, x_2 \ge 0$. Adding gives $0 \le -2$ (primal infeasible); dual requires $y_1 - y_2 \ge 1$ and $-y_1 + y_2 \ge 1$, adding gives $0 \ge 2$ (dual infeasible)!
+</ExpandableSolution>
+</Exercise>

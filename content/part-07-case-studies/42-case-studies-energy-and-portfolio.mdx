@@ -78,12 +78,41 @@ for r in [0.08, 0.11, 0.14, 0.16]:
   explanation="Any P_max larger than max_t(g_t) is strictly suboptimal when pi_peak > 0, so optimality forces equality at the peak hour."
 />
 
+<NumericCheck
+  prompt="In Eq. (42.1), if grid draws over 3 hours are g = [12, 28, 19] MW and peak-demand tariff is 50 USD/MW, what is the peak-demand charge pi_peak * P_max?"
+  answer={1400}
+  unit="USD"
+  hint="P_max = max(12, 28, 19) = 28 MW."
+  explanation="50 * 28 = 1400 USD."
+/>
+
 ## Exercises
 
-<Exercise number="42.1" level="Intermediate" title="Concentration Cap">
+<Exercise number="42.1" level="Beginner" title="Battery Energy Balance">
+Write the battery state-of-charge equation linking $E_t$ to $E_{t-1}$, charge $c_t$ (efficiency $\eta_c = 0.95$), and discharge $d_t$ (efficiency $\eta_d = 0.95$).
+<ExpandableSolution>
+$E_t = E_{t-1} + 0.95 c_t - \frac{1}{0.95} d_t$, with $0 \le E_t \le E_{\max}$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="42.2" level="Intermediate" title="Concentration Cap">
 How do you prevent any single asset from exceeding $35\%$ of the portfolio in Eq. (42.2)?
 <ExpandableSolution>
 Add the linear bound $w_i \le 0.35$ for all $i = 1, \dots, n$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="42.3" level="Intermediate" title="Transaction Turnover Penalty">
+If current portfolio weights are $w^{\text{prev}}$, how do you penalize portfolio turnover $\gamma \sum_i |w_i - w_i^{\text{prev}}|$ inside CVXPY?
+<ExpandableSolution>
+Add `+ gamma * cp.norm1(w - w_prev)` to `cp.Minimize(...)`—the $\ell_1$-norm is convex and DCP-compliant!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="42.4" level="Advanced" title="Cardinality-Constrained Portfolio (MIQP)">
+If an investor wants at most $K = 10$ active stocks out of $500$ ($w_i > 0$ for at most $10$ stocks), how does the model class change?
+<ExpandableSolution>
+Introduce $z_i \in \{0, 1\}$, add $0 \le w_i \le z_i$ and $\sum z_i \le 10$, converting the convex QP into a **Mixed-Integer Quadratic Program (MIQP)**.
 </ExpandableSolution>
 </Exercise>
 

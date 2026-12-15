@@ -13,7 +13,7 @@ learningObjectives:
 prerequisites:
   - "Chapter 4: Geometry of Optimization"
   - "Chapter 5: Calculus for Optimization"
-readingTime: "24 min"
+readingTime: "26 min"
 ---
 
 ## 1. Why Convexity Divides All of Optimization
@@ -30,7 +30,7 @@ Test Jensen's inequality interactively below:
 
 <ConvexVsNonconvexViz />
 
-## 2. Second-Order Convexity & Positive Semidefinite Matrices
+## 2. Second-Order Convexity & Global Optimality
 
 A twice-differentiable function $f$ on $\mathbb{R}^n$ is convex if and only if $\nabla^2 f(x) \succeq 0$ (**positive semidefinite**, i.e., $d^T \nabla^2 f(x) d \ge 0$ for all $d$) everywhere.
 
@@ -38,10 +38,60 @@ A twice-differentiable function $f$ on $\mathbb{R}^n$ is convex if and only if $
 If $f$ is convex on a convex set $C$, any **local minimum** $x^* \in C$ is a **global minimum** on $C$. If $f$ is **strictly convex**, the global minimum is **unique**.
 </Theorem>
 
+<StepDerivation
+  title="Proof Sketch: Why Local = Global Under Convexity"
+  steps={[
+    {
+      title: "Assume a better point y exists",
+      body: "Suppose x* is a local minimum, yet some distant point y in C has f(y) < f(x*).",
+      formula: "f(y) - f(x*) < 0",
+    },
+    {
+      title: "Walk slightly toward y using convexity",
+      body: "Because C is convex, x_lam = (1 - lam)x* + lam*y stays inside C for any tiny lam in (0, 1]. Apply Jensen's inequality.",
+      formula: "f(x_lam) <= (1 - lam)f(x*) + lam f(y) = f(x*) + lam(f(y) - f(x*)) < f(x*)",
+    },
+    {
+      title: "Contradiction!",
+      body: "For arbitrarily small lam > 0, x_lam is inside any tiny neighborhood around x* yet strictly beats f(x*), contradicting that x* was a local minimum.",
+      formula: "Local Minimum ==> Global Minimum",
+    },
+  ]}
+/>
+
+## 3. Worked Examples
+
+<WorkedExample number="6.1" title="Concavity of Diminishing Returns">
+For $R(x) = \ln(1 + x)$ ($x \ge 0$), $R'(x) = \frac{1}{1+x}$ and $R''(x) = -\frac{1}{(1+x)^2} < 0$. Thus $R(x)$ is **strictly concave**, and maximizing $R(x)$ (or minimizing $-R(x)$) is a convex optimization problem!
+</WorkedExample>
+
+<WorkedExample number="6.2" title="Nonconvex Set Counterexample">
+The union of two disks or the integer lattice $\{0, 1, 2\}$ is **not convex**: $\frac{1}{2}(0) + \frac{1}{2}(1) = 0.5 \notin \{0, 1, 2\}$. That is why Integer Programming is fundamentally harder than continuous convex optimization!
+</WorkedExample>
+
+<NumericCheck
+  prompt="For convex f(x) = x^2, compute the chord value 0.5*f(-2) + 0.5*f(4) minus the midpoint value f(0.5*(-2) + 0.5*(4))."
+  answer={9}
+  hint="Chord = 0.5*(4) + 0.5*(16) = 10. Midpoint = f(1) = 1."
+  explanation="Chord = 10, midpoint f(1) = 1, difference = 10 - 1 = 9 >= 0 (Jensen's inequality holds)."
+/>
+
 <ChapterSummary>
 - **Convexity** means no hidden local traps: **local = global**.
 - $\nabla^2 f(x) \succeq 0$ everywhere is the cleanest algebraic test for smooth convexity.
+- Maximizing a **concave** function over a convex set is also a convex optimization problem.
 </ChapterSummary>
+
+<QuickCheck
+  question="Which optimization problem is NOT convex?"
+  options={[
+    "Minimize x^2 + y^2 subject to x + y >= 4",
+    "Maximize ln(x) + ln(y) subject to x + y <= 10, x,y > 0",
+    "Minimize x^2 + y^2 subject to x^2 + y^2 >= 4",
+  ]}
+  correctIndex={2}
+  explanation="The constraint x^2 + y^2 >= 4 is the outside of a disk (a nonconvex 'hole'), violating convex feasible set rules."
+/>
 
 ## Exercises
 
@@ -52,3 +102,30 @@ If $f_1(x)$ and $f_2(x)$ are convex, is $f(x) = 3f_1(x) + 5f_2(x)$ convex? What 
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="6.2" level="Beginner" title="Sublevel Set Test">
+What is the $4$-sublevel set $\{x \in \mathbb{R}^2 : x_1^2 + x_2^2 \le 4\}$, and is it convex?
+<ExpandableSolution>
+It is the closed disk of radius $2$ centered at the origin, which is a **convex set** (every sublevel set of a convex function is convex).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="6.3" level="Intermediate" title="Checking Strong Convexity">
+Find the strong convexity parameter $m > 0$ (such that $f''(x) \ge m$) for $f(x) = 2x^2 + e^x$ on $x \ge 0$.
+<ExpandableSolution>
+$f''(x) = 4 + e^x$. Since $e^x \ge 1$ for $x \ge 0$, $f''(x) \ge 5$, so $f$ is $5$-strongly convex on $x \ge 0$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="6.4" level="Intermediate" title="First-Order Convexity Tangent">
+Verify $f(y) \ge f(x) + f'(x)(y - x)$ for $f(x) = x^2$ at $x = 1, y = 3$.
+<ExpandableSolution>
+$f(3) = 9$. Tangent value: $f(1) + f'(1)(3 - 1) = 1 + 2(2) = 5$. Indeed $9 \ge 5$!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="6.5" level="Advanced" title="Positive Semidefiniteness of Gram Matrix">
+Prove that $f(x) = \|Ax - b\|_2^2$ is always convex for **any** matrix $A \in \mathbb{R}^{m \times n}$, even if $A$ has fewer rows than columns.
+<ExpandableSolution>
+$\nabla^2 f(x) = 2 A^T A$. For any vector $d \in \mathbb{R}^n$, $d^T (2 A^T A) d = 2 \|A d\|_2^2 \ge 0$. Hence $\nabla^2 f(x) \succeq 0$ everywhere!
+</ExpandableSolution>
+</Exercise>

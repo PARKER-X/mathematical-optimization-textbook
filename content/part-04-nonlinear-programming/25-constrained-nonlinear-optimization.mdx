@@ -12,7 +12,7 @@ learningObjectives:
   - "Interpret Lagrange multipliers as nonlinear shadow prices."
 prerequisites:
   - "Chapter 24: Gradient-Based Optimization"
-readingTime: "28 min"
+readingTime: "30 min"
 ---
 
 ## 1. The Lagrangian and KKT Conditions
@@ -27,9 +27,31 @@ Under a constraint qualification (such as LICQ or Slater's condition), any local
 4. **Complementary Slackness:** $\mu_i^* g_i(x^*) = 0 \quad \forall i$
 </Theorem>
 
-Explore KKT complementary slackness interactively:
+Explore KKT complementary slackness interactively by sliding $b$:
 
 <KKTViz />
+
+## 2. Worked Examples: Solving KKT by Hand
+
+<WorkedExample number="25.1" title="Equality-Constrained Lagrange Multiplier">
+Minimize $f(x_1, x_2) = x_1^2 + x_2^2$ subject to $x_1 + 2x_2 = 10$.
+$\mathcal{L} = x_1^2 + x_2^2 + \lambda(x_1 + 2x_2 - 10)$.
+Stationarity: $2x_1 + \lambda = 0 \implies x_1 = -\lambda/2$, and $2x_2 + 2\lambda = 0 \implies x_2 = -\lambda$.
+Substitute into $x_1 + 2x_2 = 10$: $-\frac{\lambda}{2} - 2\lambda = 10 \implies -\frac{5}{2}\lambda = 10 \implies \lambda^* = -4$, giving **$x^* = (2, 4)$** and $f^* = 20$!
+</WorkedExample>
+
+<WorkedExample number="25.2" title="Active vs. Inactive Inequality Cases">
+Minimize $(x_1 - 3)^2 + (x_2 - 2)^2$ s.t. $x_1 + x_2 \le 3$:
+- **Case 1 ($\mu = 0$, inactive):** $x = (3, 2)$, violates $3 + 2 = 5 > 3$ (infeasible).
+- **Case 2 ($\mu > 0$, active $x_1 + x_2 = 3$):** $2(x_1 - 3) + \mu = 0$ and $2(x_2 - 2) + \mu = 0 \implies x_1 + x_2 = 5 - \mu = 3 \implies \mu^* = 2 > 0$, $x^* = (2, 1)$. All 4 KKT conditions hold!
+</WorkedExample>
+
+<NumericCheck
+  prompt="In Worked Example 25.1 (min x1^2 + x2^2 s.t. x1 + 2x2 = 10), what is the minimum objective value x1*^2 + x2*^2?"
+  answer={20}
+  hint="x* = (2, 4)"
+  explanation="2^2 + 4^2 = 4 + 16 = 20."
+/>
 
 <ChapterSummary>
 - **KKT conditions** balance the objective gradient against active constraint normals.
@@ -49,10 +71,37 @@ Explore KKT complementary slackness interactively:
 
 ## Exercises
 
-<Exercise number="25.1" level="Intermediate" title="KKT Inequality">
+<Exercise number="25.1" level="Beginner" title="KKT Inequality">
 Minimize $(x - 4)^2$ subject to $x \le 2$. Find $x^*$ and $\mu^*$.
 <ExpandableSolution>
 Stationarity: $2(x - 4) + \mu = 0$. Since $x = 4$ is infeasible, $x^* = 2$ (active), giving $2(2 - 4) + \mu^* = 0 \implies \mu^* = 4 \ge 0$.
 </ExpandableSolution>
 </Exercise>
 
+<Exercise number="25.2" level="Beginner" title="Sign of Inequality Multiplier">
+For $\min f(x)$ s.t. $g(x) \le 0$, why must $\mu^* \ge 0$?
+<ExpandableSolution>
+Stationarity gives $-\nabla f(x^*) = \mu^* \nabla g(x^*)$. The steepest descent direction $-\nabla f$ must point outward (along $+\nabla g$) so no feasible inward step improves $f$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="25.3" level="Intermediate" title="Lagrange Multiplier Sensitivity">
+In Worked Example 25.1 ($x_1 + 2x_2 = 10$, $f^* = 20$, $\lambda^* = -4$), if RHS increases to $10.1$, approximate the new $f^*$.
+<ExpandableSolution>
+By the Envelope Theorem, $\frac{df^*}{db} = -\lambda^* = +4$, so $f^* \approx 20 + 4(0.1) = 20.4$ (exact: $10.1^2/5 = 20.402$).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="25.4" level="Intermediate" title="Two-Variable KKT System">
+Minimize $x_1^2 + x_2^2$ subject to $x_1 + x_2 \ge 6$. Find $x^*$ and $\mu^*$.
+<ExpandableSolution>
+Rewrite as $6 - x_1 - x_2 \le 0$. Active boundary $x_1 + x_2 = 6$: $2x_1 - \mu = 0, \; 2x_2 - \mu = 0 \implies x_1 = x_2 = 3$, $\mu^* = 6 \ge 0$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="25.5" level="Advanced" title="Failure of LICQ Counterexample">
+Minimize $x$ subject to $x^2 \le 0$ ($g(x) = x^2$). Clearly $x^* = 0$ is optimal, yet show that the KKT stationarity condition fails at $x^* = 0$!
+<ExpandableSolution>
+At $x^* = 0$, $\nabla f(0) = 1$ and $\nabla g(0) = 2(0) = 0$. Stationarity requires $1 + \mu(0) = 0 \implies 1 = 0$, impossible! Here LICQ fails because $\nabla g(0) = 0$ is linearly dependent.
+</ExpandableSolution>
+</Exercise>
