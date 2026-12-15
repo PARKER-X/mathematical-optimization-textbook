@@ -7,7 +7,7 @@ const STORAGE_KEY = "math-opt-textbook-progress-v1";
 const DEFAULT_STATE: ReadingProgressState = {
   completedSlugs: [],
   lastReadSlug: null,
-  fontSize: "md",
+  fontSize: "lg",
 };
 
 export function loadProgress(): ReadingProgressState {
@@ -27,7 +27,7 @@ export function loadProgress(): ReadingProgressState {
         parsed.fontSize === "md" ||
         parsed.fontSize === "lg"
           ? parsed.fontSize
-          : "md",
+          : "lg",
     };
   } catch {
     return DEFAULT_STATE;

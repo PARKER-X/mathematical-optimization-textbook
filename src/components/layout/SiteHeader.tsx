@@ -8,7 +8,6 @@ import {
   Moon,
   Search,
   Sun,
-  Type,
   ListTree,
 } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
@@ -28,12 +27,7 @@ export function SiteHeader({
   showReadingControls = false,
 }: SiteHeaderProps) {
   const { theme, toggleTheme, fontSize, setFontSize } = useTheme();
-
-  const cycleFontSize = () => {
-    const order: FontSizeOption[] = ["sm", "md", "lg"];
-    const next = order[(order.indexOf(fontSize) + 1) % order.length];
-    setFontSize(next);
-  };
+  const fontSizes: FontSizeOption[] = ["sm", "md", "lg"];
 
   return (
     <header className="no-print sticky top-0 z-40 h-14 border-b-[1.5px] border-[var(--border-color)] bg-paper/95 backdrop-blur supports-[backdrop-filter]:bg-paper/85">
@@ -101,16 +95,26 @@ export function SiteHeader({
           </button>
 
           {showReadingControls && (
-            <button
-              type="button"
-              onClick={cycleFontSize}
-              title={`Font size: ${fontSize.toUpperCase()}`}
-              aria-label="Adjust reading font size"
-              className="inline-flex h-8 items-center gap-1 rounded-md border-[1.5px] border-[var(--border-color)] bg-surface px-2 text-xs font-mono font-medium text-ink"
+            <div
+              role="group"
+              aria-label="Reading text size"
+              className="inline-flex h-8 overflow-hidden rounded-md border-[1.5px] border-[var(--border-color)] bg-surface font-mono text-[11px] font-bold"
             >
-              <Type className="h-3.5 w-3.5" />
-              <span className="uppercase">{fontSize}</span>
-            </button>
+              {fontSizes.map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  onClick={() => setFontSize(sz)}
+                  className={`px-2 uppercase transition-colors ${
+                    fontSize === sz
+                      ? "bg-[#5eead4] text-slate-950"
+                      : "text-muted hover:text-ink hover:bg-[var(--bg-subtle)]"
+                  }`}
+                >
+                  {sz}
+                </button>
+              ))}
+            </div>
           )}
 
           <a

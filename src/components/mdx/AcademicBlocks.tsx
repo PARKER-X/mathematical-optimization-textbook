@@ -29,7 +29,7 @@ export function Definition({ title, number, children }: BlockProps) {
           {title ? ` — ${title}` : ""}
         </span>
       </div>
-      <div className="px-5 py-4 text-[15.5px] leading-[1.75] text-ink/95 [&>p]:mb-3 [&>p:last-child]:mb-0 [&>ul]:my-2.5 [&>ul>li]:mb-1.5">
+      <div className="px-5 py-4 text-[0.96em] leading-[1.75] text-ink/95 [&>p]:mb-3 [&>p:last-child]:mb-0 [&>ul]:my-2.5 [&>ul>li]:mb-1.5">
         {children}
       </div>
     </div>
@@ -46,7 +46,7 @@ export function Theorem({ title, number, children }: BlockProps) {
           {title ? ` (${title})` : ""}
         </span>
       </div>
-      <div className="px-5 py-4 font-serif text-[16.5px] leading-[1.75] text-ink [&>p]:mb-3 [&>p:last-child]:mb-0 [&>ol]:my-2.5 [&>ol>li]:mb-1.5">
+      <div className="px-5 py-4 font-serif text-[1.02em] leading-[1.75] text-ink [&>p]:mb-3 [&>p:last-child]:mb-0 [&>ol]:my-2.5 [&>ol>li]:mb-1.5">
         {children}
       </div>
     </div>
@@ -59,7 +59,7 @@ export function Proof({ title, children }: { title?: string; children: React.Rea
       <div className="mb-1.5 font-mono text-xs font-bold italic text-muted">
         Proof{title ? ` (${title})` : ""}.
       </div>
-      <div className="text-[15px] leading-[1.75] text-ink/90 [&>p]:mb-2.5 [&>p:last-child]:mb-0">
+      <div className="text-[0.94em] leading-[1.75] text-ink/90 [&>p]:mb-2.5 [&>p:last-child]:mb-0">
         {children}
       </div>
       <div className="mt-2 text-right font-serif text-sm text-ink select-none">
@@ -79,7 +79,7 @@ export function WorkedExample({ title, number, children }: BlockProps) {
           {title ? ` — ${title}` : ""}
         </span>
       </div>
-      <div className="px-5 sm:px-6 py-5 text-[15.5px] sm:text-[16px] leading-[1.78] text-ink/95 [&>p]:mb-3.5 [&>p:last-child]:mb-0 [&>ul]:my-3 [&>ul>li]:mb-2 [&>ol]:my-3 [&>ol>li]:mb-2.5 [&>h4]:mt-4 [&>h4]:mb-1.5 [&>h4]:font-mono [&>h4]:text-xs [&>h4]:font-bold [&>h4]:uppercase [&>h4]:tracking-wider [&>h4]:text-muted">
+      <div className="px-5 sm:px-6 py-5 text-[0.96em] leading-[1.78] text-ink/95 [&>p]:mb-3.5 [&>p:last-child]:mb-0 [&>ul]:my-3 [&>ul>li]:mb-2 [&>ol]:my-3 [&>ol>li]:mb-2.5 [&>h4]:mt-4 [&>h4]:mb-1.5 [&>h4]:font-mono [&>h4]:text-xs [&>h4]:font-bold [&>h4]:uppercase [&>h4]:tracking-wider [&>h4]:text-muted">
         {children}
       </div>
     </div>
@@ -93,7 +93,7 @@ export function NumericalSolution({ title, children }: { title?: string; childre
         <FileCheck2 className="h-4 w-4" />
         <span>{title || "Step-by-Step Numerical Solution"}</span>
       </div>
-      <div className="text-[15px] leading-[1.72] [&>p]:mb-2.5 [&>p:last-child]:mb-0">
+      <div className="text-[0.94em] leading-[1.72] [&>p]:mb-2.5 [&>p:last-child]:mb-0">
         {children}
       </div>
     </div>
@@ -107,7 +107,7 @@ export function ImportantNote({ title, children }: { title?: string; children: R
         <Info className="h-4 w-4" />
         <span>{title || "Important Note"}</span>
       </div>
-      <div className="text-[15px] leading-[1.72] text-ink/95 [&>p:last-child]:mb-0">
+      <div className="text-[0.94em] leading-[1.72] text-ink/95 [&>p:last-child]:mb-0">
         {children}
       </div>
     </div>
@@ -121,7 +121,7 @@ export function CommonMistake({ title, children }: { title?: string; children: R
         <AlertTriangle className="h-4 w-4" />
         <span>{title || "Common Pitfall"}</span>
       </div>
-      <div className="text-[15px] leading-[1.72] text-ink/95 [&>p:last-child]:mb-0">
+      <div className="text-[0.94em] leading-[1.72] text-ink/95 [&>p:last-child]:mb-0">
         {children}
       </div>
     </div>
@@ -135,7 +135,7 @@ export function ChapterSummary({ children }: { children: React.ReactNode }) {
         <CheckCircle2 className="h-4 w-4" />
         <span>Key Takeaways</span>
       </div>
-      <div className="text-[15px] leading-[1.75] [&>ul]:my-1.5 [&>ul>li]:mb-1.5 [&>p:last-child]:mb-0">
+      <div className="text-[0.94em] leading-[1.75] [&>ul]:my-1.5 [&>ul>li]:mb-1.5 [&>p:last-child]:mb-0">
         {children}
       </div>
     </div>
@@ -163,9 +163,9 @@ export function Exercise({
         : "bg-[#fcd34d] text-slate-950";
 
   return (
-    <div className="academic-callout brutal-card my-5 p-5">
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-        <span className="font-serif text-base sm:text-[17px] font-bold text-ink">
+    <div className="academic-callout brutal-card my-6 p-5 sm:p-6">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-2.5">
+        <span className="font-serif text-[1.05em] font-bold text-ink">
           Exercise{number ? ` ${number}` : ""}
           {title ? ` — ${title}` : ""}
         </span>
@@ -173,7 +173,10 @@ export function Exercise({
           {level}
         </span>
       </div>
-      <div className="text-[15px] leading-[1.72] [&>p]:mb-2.5 [&>p:last-child]:mb-0">
+      <div className="mb-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+        Problem Statement
+      </div>
+      <div className="text-[0.95em] leading-[1.75] [&>p]:mb-2.5 [&>p:last-child]:mb-0">
         {children}
       </div>
     </div>
@@ -200,7 +203,7 @@ export function ExpandableSolution({ children }: { children: React.ReactNode }) 
       <div
         className={`${
           open ? "block" : "hidden"
-        } print-expand mt-3 rounded-md border border-hairline bg-[var(--bg-subtle)]/70 px-4 py-3.5 text-[14.5px] leading-[1.72] [&>p]:mb-2 [&>p:last-child]:mb-0`}
+        } print-expand mt-3 rounded-md border border-hairline bg-[var(--bg-subtle)]/70 px-4 py-3.5 text-[0.92em] leading-[1.72] [&>p]:mb-2 [&>p:last-child]:mb-0`}
       >
         {children}
       </div>

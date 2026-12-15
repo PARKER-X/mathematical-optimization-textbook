@@ -14,13 +14,13 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue>({
   theme: "light",
   toggleTheme: () => {},
-  fontSize: "md",
+  fontSize: "lg",
   setFontSize: () => {},
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<"light" | "dark">("light");
-  const [fontSize, setFontSizeState] = useState<FontSizeOption>("md");
+  const [fontSize, setFontSizeState] = useState<FontSizeOption>("lg");
 
   useEffect(() => {
     const savedTheme = window.localStorage.getItem("math-opt-theme");

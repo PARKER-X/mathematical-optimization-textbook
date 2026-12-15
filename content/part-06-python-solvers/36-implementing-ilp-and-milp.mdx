@@ -61,7 +61,7 @@ A procurement team must buy $D = 500$ units across candidate suppliers $s \in S$
 <BigMRelaxationGapViz />
 
 <NumericCheck
-  prompt="In ch36_facility_milp.py above (demands 40, 50, 30; fixed North=500, South=400; caps 100, 80), both warehouses must open. What is the optimal total cost?"
+  prompt="In Facility Location with demands [40, 50, 30], fixed opening costs North=500, South=400, capacities 100, 80, and unit shipping costs North=[4, 6, 9], South=[7, 5, 3], both warehouses must open. What is the optimal total cost?"
   answer={1400}
   unit="USD"
   hint="Fixed = 500 + 400 = 900. Ship C1 (40) from North (4*40=160), C2 (50) from South (5*50=250), C3 (30) from South (3*30=90)."

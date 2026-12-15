@@ -113,15 +113,15 @@ body {
 /* Reading font size utilities */
 .prose-size-sm {
   font-size: 0.95rem;
-  line-height: 1.7;
+  line-height: 1.72;
 }
 .prose-size-md {
-  font-size: 1.05rem;
-  line-height: 1.75;
+  font-size: 1.0625rem;
+  line-height: 1.76;
 }
 .prose-size-lg {
-  font-size: 1.175rem;
-  line-height: 1.78;
+  font-size: 1.2rem;
+  line-height: 1.8;
 }
 
 @media print {

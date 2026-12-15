@@ -19,12 +19,12 @@ export function QuickCheck({
   const [chosen, setChosen] = useState<number | null>(null);
 
   return (
-    <div className="academic-callout brutal-card my-6 p-4 sm:p-5 space-y-3">
-      <div className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+    <div className="not-prose academic-callout brutal-card my-7 p-5 space-y-3">
+      <div className="flex items-center gap-2 border-b border-hairline pb-2 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
         <HelpCircle className="h-4 w-4 text-[#8b5cf6]" />
-        <span>Interactive Quick Check</span>
+        <span>Interactive Quick Check — Problem Statement</span>
       </div>
-      <div className="text-sm font-bold text-ink">{question}</div>
+      <div className="text-[0.95em] leading-[1.7] font-bold text-ink">{question}</div>
       <div className="space-y-2">
         {options.map((opt, idx) => {
           const isChosen = chosen === idx;
