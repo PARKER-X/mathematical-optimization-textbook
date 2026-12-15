@@ -32,6 +32,17 @@ Setting $M = 10^9$ in $x \le M z$ creates a loose LP relaxation where $z = 10^{-
 - Tight **Big-$M$** constants are the single highest-leverage modeling habit in MILP.
 </ChapterSummary>
 
+<QuickCheck
+  question="How do you linearly encode 'If facility B is opened (z_B = 1), then facility A must also be opened (z_A = 1)'?"
+  options={[
+    "z_A + z_B <= 1",
+    "z_B <= z_A",
+    "z_A <= z_B",
+  ]}
+  correctIndex={1}
+  explanation="When z_B = 1, z_B <= z_A forces 1 <= z_A, so z_A must equal 1. When z_B = 0, z_A is free to be 0 or 1."
+/>
+
 ## Exercises
 
 <Exercise number="16.1" level="Intermediate" title="Either-Or Constraint">

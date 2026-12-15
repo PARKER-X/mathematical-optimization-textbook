@@ -59,15 +59,27 @@ export function SiteHeader({
         </div>
 
         {!showReadingControls && (
-          <nav className="hidden lg:flex items-center gap-6 text-xs font-medium text-muted">
+          <nav className="hidden xl:flex items-center gap-4 text-xs font-medium text-muted">
             <a href="#taxonomy" className="hover:text-ink transition-colors">
               Seven families
             </a>
             <a href="#pipeline" className="hover:text-ink transition-colors">
               Pipeline
             </a>
-            <a href="#explorer" className="hover:text-ink transition-colors">
+            <a href="#explorer-project" className="hover:text-ink transition-colors">
               Explorer
+            </a>
+            <a href="#solver-graph" className="hover:text-ink transition-colors">
+              SolverGraph
+            </a>
+            <a href="#fastapi-console" className="hover:text-ink transition-colors">
+              FastAPI
+            </a>
+            <a href="#tutorial-course" className="hover:text-ink transition-colors">
+              Course
+            </a>
+            <a href="#live-lab" className="hover:text-ink transition-colors">
+              Simulator
             </a>
             <a href="#curriculum" className="hover:text-ink transition-colors">
               Curriculum

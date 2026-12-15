@@ -45,6 +45,17 @@ When a basic variable equals $0$, $\theta^* = 0$ and a pivot changes the basis w
 - All reduced costs $\le 0$ (max) or $\ge 0$ (min) certifies global LP optimality.
 </ChapterSummary>
 
+<QuickCheck
+  question="In a maximization Simplex iteration, when do you know the current Basic Feasible Solution is globally optimal?"
+  options={[
+    "When all non-basic reduced costs c_bar_j <= 0",
+    "When all slack variables equal zero",
+    "After exactly m pivots",
+  ]}
+  correctIndex={0}
+  explanation="When every non-basic variable has reduced cost <= 0, no edge can improve the objective, certifying global LP optimality."
+/>
+
 ## Exercises
 
 <Exercise number="10.1" level="Intermediate" title="Unboundedness in Simplex">

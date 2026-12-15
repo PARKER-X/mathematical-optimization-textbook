@@ -95,6 +95,17 @@ Never put a fixed input (like unit profit) in the decision-variable vector, and 
 - Deterministic models assume known parameters; uncertainty is handled in Part VII.
 </ChapterSummary>
 
+<QuickCheck
+  question="In the Precision Workshop model, why is (30, 30) not an optimal solution?"
+  options={[
+    "It gives lower profit than (0, 0)",
+    "It violates the 80-hour Assembly constraint (30 + 2*30 = 90 > 80)",
+    "Valves cannot be produced in multiples of 10",
+  ]}
+  correctIndex={1}
+  explanation="Feasibility always comes first: (30, 30) uses 90 assembly hours against a hard 80-hour limit, so it is infeasible."
+/>
+
 ## Exercises
 
 <Exercise number="1.1" level="Beginner" title="Bakery Formulation">

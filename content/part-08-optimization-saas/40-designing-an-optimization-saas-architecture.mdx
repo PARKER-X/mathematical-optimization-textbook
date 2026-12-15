@@ -35,6 +35,17 @@ A MILP solve can saturate $4$ CPU cores and $8\text{ GB}$ RAM for $2$ minutes. R
 - Always enforce hard container memory limits and solver `time_limit`s.
 </ChapterSummary>
 
+<QuickCheck
+  question="Why should MILP/NLP solves never run synchronously inside a FastAPI HTTP request handler?"
+  options={[
+    "FastAPI cannot import NumPy",
+    "Long CPU-bound solves time out HTTP gateways and block web workers",
+    "HTTP only supports GET requests",
+  ]}
+  correctIndex={1}
+  explanation="Solvers can run for seconds or minutes on heavy CPU/RAM; asynchronous worker queues keep the web API responsive."
+/>
+
 ## Exercises
 
 <Exercise number="40.1" level="Intermediate" title="Worker Isolation">

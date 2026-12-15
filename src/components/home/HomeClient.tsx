@@ -17,6 +17,12 @@ import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SearchModal } from "@/components/search/SearchModal";
 import { loadProgress } from "@/lib/progress";
 import { LPFeasibleRegionViz } from "@/components/math-viz/LPFeasibleRegionViz";
+import { ProjectExplorer } from "@/components/interactive/ProjectExplorer";
+import { SolverGraphSection } from "@/components/interactive/SolverGraphSection";
+import { FastApiConsoleSection } from "@/components/interactive/FastApiConsoleSection";
+import { DataFlowMatrixSection } from "@/components/interactive/DataFlowMatrixSection";
+import { TwelveLessonCourse } from "@/components/interactive/TwelveLessonCourse";
+import { LiveLabSimulator } from "@/components/interactive/LiveLabSimulator";
 
 interface HomeClientProps {
   parts: PartGroup[];
@@ -530,11 +536,29 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
           </div>
         </section>
 
-        {/* SECTION 03 / INTERACTIVE EXPLORER */}
+        {/* SECTION 03 / PROJECT EXPLORER */}
+        <ProjectExplorer />
+
+        {/* SECTION 04 / SOLVER EXECUTION GRAPH */}
+        <SolverGraphSection />
+
+        {/* SECTION 05 / FASTAPI TRY-IT CONSOLE */}
+        <FastApiConsoleSection />
+
+        {/* SECTION 06 / DATA FLOW MATRIX */}
+        <DataFlowMatrixSection />
+
+        {/* SECTION 07 / 12-LESSON END-TO-END COURSE */}
+        <TwelveLessonCourse />
+
+        {/* SECTION 08 / LIVE LAB SIMULATOR */}
+        <LiveLabSimulator />
+
+        {/* SECTION 09 / INTERACTIVE LP GEOMETRY */}
         <section id="explorer" className="space-y-4 scroll-mt-20">
           <div>
             <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
-              03 / INTERACTIVE GEOMETRY
+              09 / INTERACTIVE GEOMETRY
             </div>
             <h2 className="mt-1 font-serif text-3xl font-extrabold tracking-tight text-ink">
               See the polytope move in real time
@@ -548,11 +572,11 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
           <LPFeasibleRegionViz />
         </section>
 
-        {/* SECTION 04 / COMPLETE CURRICULUM */}
+        {/* SECTION 10 / COMPLETE CURRICULUM */}
         <section id="curriculum" className="space-y-5 scroll-mt-20">
           <div>
             <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
-              04 / COMPLETE CURRICULUM
+              10 / COMPLETE CURRICULUM
             </div>
             <h2 className="mt-1 font-serif text-3xl font-extrabold tracking-tight text-ink">
               Table of Contents ({totalChapters} Chapters)

@@ -36,6 +36,17 @@ Explore KKT complementary slackness interactively:
 - Multipliers $\mu_i^*$ measure marginal objective sensitivity, just like LP shadow prices.
 </ChapterSummary>
 
+<QuickCheck
+  question="If an inequality constraint g_i(x*) < 0 is strictly inactive at a KKT point, what must its multiplier mu_i* equal?"
+  options={[
+    "mu_i* > 0",
+    "mu_i* = 0 (Complementary Slackness)",
+    "mu_i* = -1",
+  ]}
+  correctIndex={1}
+  explanation="By Complementary Slackness (mu_i* * g_i(x*) = 0), if g_i(x*) < 0 then mu_i* must be 0."
+/>
+
 ## Exercises
 
 <Exercise number="25.1" level="Intermediate" title="KKT Inequality">

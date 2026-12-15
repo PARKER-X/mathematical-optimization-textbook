@@ -20,6 +20,7 @@ import { ConvexVsNonconvexViz } from "@/components/math-viz/ConvexVsNonconvexViz
 import { LPRelaxationBranchBoundViz } from "@/components/math-viz/LPRelaxationBranchBoundViz";
 import { SimplexVertexViz } from "@/components/math-viz/SimplexVertexViz";
 import { KKTViz } from "@/components/math-viz/KKTViz";
+import { QuickCheck } from "./QuickCheck";
 import { slugifyHeading } from "@/lib/content";
 
 function extractText(children: React.ReactNode): string {
@@ -52,6 +53,7 @@ export const mdxComponents = {
   LPRelaxationBranchBoundViz,
   SimplexVertexViz,
   KKTViz,
+  QuickCheck,
   h2: ({ children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) => {
     const id = slugifyHeading(extractText(children));
     return (
