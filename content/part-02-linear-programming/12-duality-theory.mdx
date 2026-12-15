@@ -55,16 +55,29 @@ $$y_i^* (b_i - a_i^T x^*) = 0 \quad \forall i, \qquad x_j^* (a_{\cdot j}^T y^* -
 
 ## 3. Worked Examples
 
-<WorkedExample number="12.1" title="Recovering Duals via Complementary Slackness">
-For the workshop LP, we know $x^* = (40, 20)$ has $x_1^* > 0$ and $x_2^* > 0$. By Complementary Slackness, both dual constraints must hold with equality: $2y_1 + y_2 = 40$ and $y_1 + 2y_2 = 50 \implies y_1^* = 10, \; y_2^* = 20$. Check Strong Duality: $100(10) + 80(20) = 2600 = 40(40) + 50(20)$!
+<WorkedExample number="12.1" title="Recovering Shadow Prices via Complementary Slackness">
+#### 1. Given Primal Optimum
+For the workshop LP ($\max \; 40x_1 + 50x_2$ s.t. $2x_1 + x_2 \le 100$, $x_1 + 2x_2 \le 80$), we know $x^* = (40, 20)$.
+
+#### 2. Applying Complementary Slackness Step by Step
+1. Because $x_1^* = 40 > 0$ and $x_2^* = 20 > 0$, both primal variables are strictly positive—so **both dual constraints must hold with equality** ($a_{\cdot j}^T y^* = c_j$):
+   $$2y_1^* + y_2^* = 40, \qquad y_1^* + 2y_2^* = 50.$$
+2. Multiply the second equation by $2$: $2y_1^* + 4y_2^* = 100$. Subtract the first: $3y_2^* = 60 \implies y_2^* = 20$ USD/hr.
+3. Substitute back: $2y_1^* + 20 = 40 \implies y_1^* = 10$ USD/hr.
+4. **Strong Duality Sanity Check:** $b^T y^* = 100(10) + 80(20) = 2600 = 40(40) + 50(20) = c^T x^*$!
 </WorkedExample>
 
-<WorkedExample number="12.2" title="Non-Binding Constraint Zero Shadow Price">
-Suppose a third constraint $x_1 \le 50$ is added. At $(40, 20)$, $x_1^* = 40 < 50$ (slack $= 10 > 0$). Complementary Slackness forces $y_3^* = 0$: extra market cap beyond $50$ adds zero value!
+<WorkedExample number="12.2" title="Why Non-Binding Resources Have Zero Shadow Price">
+#### 1. Scenario
+Add a third constraint $x_1 \le 50$ (market demand cap for Valves) to the workshop LP. At $(40, 20)$, $x_1^* = 40 < 50$ leaves $s_3 = 10 > 0$ units of slack.
+
+#### 2. Economic Proof
+By Complementary Slackness ($y_3^* s_3 = 0$), since $s_3 = 10 \neq 0$, we must have $y_3^* = 0$! Intuitively, if you aren't even hitting your sales cap of $50$ Valves, paying extra to raise the cap to $51$ earns **$0$** additional profit.
 </WorkedExample>
 
-<WorkedExample number="12.3" title="Mixed Equality & Free Dual Variables">
-If a primal constraint is an equality $a_i^T x = b_i$, we can view it as $a_i^T x \le b_i$ and $-a_i^T x \le -b_i$, giving $y_i = y_i^+ - y_i^- \in \mathbb{R}$ (**unrestricted dual variable**).
+<WorkedExample number="12.3" title="Dual Variables for Equality Constraints Are Unrestricted">
+#### 1. Algebraic Derivation
+Suppose a primal constraint is an exact equality $a_i^T x = b_i$. Write it as two inequalities: $a_i^T x \le b_i$ (dual $y_i^+ \ge 0$) and $-a_i^T x \le -b_i$ (dual $y_i^- \ge 0$). Combining them in the dual objective gives $(y_i^+ - y_i^-) b_i$. Defining $y_i = y_i^+ - y_i^-$, the dual variable $y_i \in \mathbb{R}$ is **unrestricted in sign**!
 </WorkedExample>
 
 <NumericCheck

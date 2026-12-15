@@ -23,10 +23,15 @@ Replacing $z_i \in \{0, 1\}$ with $0 \le z_i \le 1$ yields the **LP Relaxation**
 
 ## 2. Tight Formulations Win
 
-<WorkedExample number="18.1" title="Aggregated vs. Disaggregated Facility Location">
-Consider opening 1 warehouse ($f_1 = 1000$, capacity $K_1 = 500$) to serve 1 customer ($d_1 = 20$).
-- **Weak (Aggregated) constraint $x_{11} \le 500 y_1$:** LP sets $y_1 = 20/500 = 0.04$, paying only $40$ USD instead of $1000$ USD!
-- **Tight (Disaggregated) constraint $x_{11} \le 20 y_1$:** LP sets $y_1 = 20/20 = 1.0$, closing the integrality gap to **zero**!
+<WorkedExample number="18.1" title="Aggregated vs. Disaggregated Facility Location (First Principles)">
+#### 1. Operational Setup
+Consider a single warehouse ($f_1 = 1000$ USD fixed opening cost, capacity $K_1 = 500$ units) serving one customer whose demand is $d_1 = 20$ units ($x_{11} = 20$). Clearly, in any integer solution $y_1^* = 1$ and fixed cost $= 1000$ USD.
+
+#### 2. Comparing Two Equivalent MILP Formulations
+1. **Weak (Aggregated) Linking Constraint:** $x_{11} \le K_1 y_1 \implies 20 \le 500 y_1$.
+   When we relax $y_1 \in \{0, 1\}$ to $0 \le y_1 \le 1$, the LP sets $y_1 = \frac{20}{500} = 0.04$, pretending the fixed cost is only $0.04 \times 1000 = 40$ USD (**$96\%$ integrality gap!**).
+2. **Tight (Disaggregated) Valid Inequality:** Add $x_{11} \le d_1 y_1 \implies 20 \le 20 y_1$.
+   Now the LP relaxation forces $y_1 \ge \frac{20}{20} = 1.0$, recovering the exact $1000$ USD cost (**$0\%$ gap!**).
 </WorkedExample>
 
 Experiment with how $M$ controls the relaxation gap below:

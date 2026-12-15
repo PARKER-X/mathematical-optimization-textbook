@@ -61,12 +61,21 @@ If $f$ is convex on a convex set $C$, any **local minimum** $x^* \in C$ is a **g
 
 ## 3. Worked Examples
 
-<WorkedExample number="6.1" title="Concavity of Diminishing Returns">
-For $R(x) = \ln(1 + x)$ ($x \ge 0$), $R'(x) = \frac{1}{1+x}$ and $R''(x) = -\frac{1}{(1+x)^2} < 0$. Thus $R(x)$ is **strictly concave**, and maximizing $R(x)$ (or minimizing $-R(x)$) is a convex optimization problem!
+<WorkedExample number="6.1" title="Proving Concavity of Diminishing Returns">
+#### 1. Operational Context
+In advertising, response follows $R(x) = \alpha \ln(1 + x)$ for spend $x \ge 0$ ($\alpha > 0$). Why can we maximize $\sum_k R_k(x_k)$ globally?
+
+#### 2. Step-by-Step Second-Derivative Proof
+1. First derivative (marginal conversions per dollar): $R'(x) = \frac{\alpha}{1 + x} > 0$ (more spend always helps, but slows down).
+2. Second derivative: $R''(x) = -\frac{\alpha}{(1 + x)^2} < 0$ for all $x \ge 0$.
+3. Because $R''(x) < 0$, $R(x)$ is **strictly concave** (equivalently $-R(x)$ is strictly convex), so any KKT solution is the unique **global optimum**!
 </WorkedExample>
 
-<WorkedExample number="6.2" title="Nonconvex Set Counterexample">
-The union of two disks or the integer lattice $\{0, 1, 2\}$ is **not convex**: $\frac{1}{2}(0) + \frac{1}{2}(1) = 0.5 \notin \{0, 1, 2\}$. That is why Integer Programming is fundamentally harder than continuous convex optimization!
+<WorkedExample number="6.2" title="Why Discrete Sets Break Convexity">
+#### 1. Counterexample
+Consider the binary decision set $S = \{0, 1\}$. Pick two valid decisions $x = 0 \in S$ and $y = 1 \in S$, and take their midpoint ($\lambda = 0.5$):
+$$0.5(0) + 0.5(1) = 0.5 \notin \{0, 1\}.$$
+Because the line segment between $0$ and $1$ leaves the feasible set, discrete optimization is **nonconvex**, which is why Integer Programming needs Branch and Bound instead of plain Simplex!
 </WorkedExample>
 
 <NumericCheck

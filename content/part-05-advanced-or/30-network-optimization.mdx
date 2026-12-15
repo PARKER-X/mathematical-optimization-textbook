@@ -32,12 +32,22 @@ Experiment with integer flows and capacity spillover interactively below:
 
 ## 2. Worked Examples: Shortest Path & Max-Flow Min-Cut
 
-<WorkedExample number="30.1" title="Shortest Path as Min-Cost Flow">
-To find the shortest path from Source $S$ to Target $T$, simply set $b_S = +1$, $b_T = -1$, all intermediate $b_v = 0$, $u_{ij} = 1$, and $c_{ij} = \text{distance}_{ij}$. Solving the continuous LP sends $1$ unit of flow along the shortest path!
+<WorkedExample number="30.1" title="Shortest Path as a Unit-Flow LP">
+#### 1. Why Graphs Beat Generic Matrix Formulations
+Suppose a courier wants the shortest route from Origin $S$ to Destination $T$ across a road network with travel times $c_{ij} \ge 0$. Instead of writing dynamic programming, send **exactly $1$ unit of flow** into $S$ and extract $1$ unit at $T$:
+- Set supply $b_S = +1$, demand $b_T = -1$, and $b_v = 0$ at every intermediate intersection $v$.
+- Give every road arc capacity $u_{ij} = 1$ and cost $c_{ij} = \text{time}_{ij}$.
+
+#### 2. Why the Continuous LP Gives a Single Path
+Because the node-arc incidence matrix is Totally Unimodular, every extreme point of $0 \le x_{ij} \le 1$ has $x_{ij}^* \in \{0, 1\}$—never $0.5$ on two paths! The arcs with $x_{ij}^* = 1$ trace the exact shortest $S \to T$ path.
 </WorkedExample>
 
-<WorkedExample number="30.2" title="Max-Flow / Min-Cut Duality">
-Add an artificial return arc $T \to S$ with cost $c_{TS} = -1$ and infinite capacity $u_{TS} = \infty$, set all other arc costs $c_{ij} = 0$, and $b_i = 0$ everywhere. Minimizing $-x_{TS}$ finds the **maximum flow** from $S$ to $T$, and its dual prices identify the exact **minimum-capacity cut**!
+<WorkedExample number="30.2" title="Max-Flow and Min-Cut via Linear Programming Duality">
+#### 1. Problem Setup
+We want the maximum throughput $F$ from $S$ to $T$ through capacitated pipes ($0 \le x_{ij} \le u_{ij}$).
+
+#### 2. First-Principles LP Trick & Dual Meaning
+Add one artificial feedback pipe $T \to S$ with flow $x_{TS}$, cost $-1$, and $\infty$ capacity, set all other arc costs $c_{ij} = 0$, and enforce $b_v = 0$ at every node (pure circulation). Minimizing $-x_{TS}$ maximizes flow! By Strong Duality, the dual variables assign potential $0$ or $1$ to each node, automatically partitioning the graph into the exact **minimum-capacity cut** whose sum of arc capacities equals $F^*$!
 </WorkedExample>
 
 <NumericCheck

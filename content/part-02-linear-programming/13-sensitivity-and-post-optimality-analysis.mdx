@@ -34,8 +34,14 @@ Keeping $x_B = B^{-1} \begin{bmatrix} 10 \\ 11 + \Delta b_2 \end{bmatrix} \ge 0$
 Within $b_2 \in [5, 20]$, $y_2^* = \frac{20}{3} \approx 6.67$ USD/hr is exact!
 </WorkedExample>
 
-<WorkedExample number="13.2" title="Pricing a New Product via Reduced Cost">
-Suppose engineering proposes Product $P_3$ earning $35$ USD/unit and using $1$ Machining hr ($y_1^* = 50/3$) and $2$ Assembly hrs ($y_2^* = 20/3$). Its imputed resource cost is $1(50/3) + 2(20/3) = 90/3 = 30$ USD $< 35$ USD. Reduced cost $= +5 > 0$, so **$P_3$ IS profitable** and should enter production!
+<WorkedExample number="13.2" title="Pricing a Candidate New Product via Dual Shadow Prices">
+#### 1. Business Question
+Engineering proposes launching Product $P_3$ earning $35$ USD/unit, consuming $1\text{ hr}$ of Machining ($y_1^* = 50/3$ USD/hr) and $2\text{ hr}$ of Assembly ($y_2^* = 20/3$ USD/hr). Should we manufacture $P_3$?
+
+#### 2. First-Principles Reduced Cost Test
+Compute the **opportunity cost** of the scarce resources $P_3$ steals from Desks and Tables:
+$$\text{Imputed Resource Cost} = 1\left(\frac{50}{3}\right) + 2\left(\frac{20}{3}\right) = \frac{50 + 40}{3} = 30\text{ USD/unit}.$$
+Since $P_3$ earns $35$ USD/unit against an opportunity cost of $30$ USD/unit, its reduced cost is $\bar{c}_3 = 35 - 30 = +5 > 0$: **$P_3$ increases total profit by $+5$ USD per unit** and should enter production!
 </WorkedExample>
 
 <NumericCheck

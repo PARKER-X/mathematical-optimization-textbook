@@ -27,12 +27,22 @@ When a shipping or energy cost curve bends across breakpoints $(a_k, f(a_k))$, *
 
 ## 2. Worked Examples: Symmetry Breaking & Lazy Constraints
 
-<WorkedExample number="21.1" title="Breaking Truck Fleet Symmetry">
-If $4$ identical trucks serve customer clusters with total load $L_t$ on truck $t \in \{1,2,3,4\}$, permuting truck labels creates $4! = 24$ identical optimal solutions! Adding $y_1 \ge y_2 \ge y_3 \ge y_4$ (or $L_1 \ge L_2 \ge L_3 \ge L_4$) forces a canonical ordering and cuts the Branch-and-Bound tree dramatically.
+<WorkedExample number="21.1" title="Breaking Fleet Symmetry to Slash Search Trees">
+#### 1. Why Identical Trucks Create Exponential Waste
+Suppose $4$ identical delivery trucks ($t = 1, 2, 3, 4$) serve regional routes with total route loads $L_t$ and activation binaries $y_t \in \{0, 1\}$. If $2$ trucks are needed, swapping truck IDs creates $\binom{4}{2} = 6$ (and for $10$ trucks, $10! = 3.6 \times 10^6$) **mathematically identical** optimal solutions! Branch-and-Bound wastes hours proving they all have the same cost.
+
+#### 2. Canonical Symmetry-Breaking Fix
+Add ordering inequalities forcing lower-indexed trucks to activate and carry heavier loads first:
+$$y_1 \ge y_2 \ge y_3 \ge y_4, \qquad L_1 \ge L_2 \ge L_3 \ge L_4.$$
+This collapses $4! = 24$ symmetric permutations down to **one canonical branch** without losing the optimal cost!
 </WorkedExample>
 
-<WorkedExample number="21.2" title="Lazy Subtour Constraints in TSP">
-In an $n$-city Traveling Salesman Problem, there are $2^n - 2$ subtour elimination constraints. Instead of adding billions of rows, start without them and register a **lazy constraint callback**: whenever an integer solution contains a disconnected subtour $S$, dynamically inject $\sum_{i,j \in S} x_{ij} \le |S| - 1$.
+<WorkedExample number="21.2" title="Lazy Subtour Elimination in Traveling Salesman (TSP)">
+#### 1. The Combinatorial Constraint Explosion
+In a $50$-city TSP, requiring every subset $S \subset V$ ($2 \le |S| \le 48$) to have no isolated subtour needs $2^{50} - 2 \approx 10^{15}$ linear constraints—impossible to fit in RAM!
+
+#### 2. How Lazy Constraint Callbacks Solve It
+Start the MILP with only the $2n$ degree constraints ($\sum_j x_{ij} = 1, \sum_i x_{ij} = 1$). Whenever Branch-and-Bound finds an integer candidate $x^*$, inspect its connected components in $O(n)$ time: if a disconnected subtour $S$ exists (e.g., $1 \to 2 \to 3 \to 1$), dynamically inject $\sum_{i,j \in S} x_{ij} \le |S| - 1$ as a **lazy constraint** and continue!
 </WorkedExample>
 
 Compare how Big-$M$ tightness impacts solver relaxation bounds below:

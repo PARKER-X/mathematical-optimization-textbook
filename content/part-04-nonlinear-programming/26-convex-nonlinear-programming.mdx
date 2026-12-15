@@ -23,12 +23,24 @@ In convex NLP ($f, g_i$ convex, $h_j$ affine), **any KKT point is globally optim
 
 ## 2. Worked Examples & CVXPY
 
-<WorkedExample number="26.1" title="Least-Squares with Box Constraints (QP)">
-Minimize $\|Ax - b\|_2^2$ subject to $0 \le x \le 1$. Expanding $\|Ax - b\|_2^2 = x^T(A^T A)x - 2b^T A x + b^T b$, we see $Q = 2A^T A \succeq 0$ is always positive semidefinite—making box-constrained regression a **convex QP**!
+<WorkedExample number="26.1" title="Box-Constrained Least Squares as a Convex QP">
+#### 1. Operational Context
+Suppose we estimate non-negative blending proportions $x \in [0, 1]^n$ matching target sensor measurements $b \approx Ax$ by minimizing squared error $\|Ax - b\|_2^2$.
+
+#### 2. Proving Convexity via Expansion
+Expand the squared Euclidean norm:
+$$\|Ax - b\|_2^2 = (Ax - b)^T(Ax - b) = x^T (A^T A) x - 2(A^T b)^T x + b^T b.$$
+For any vector $d \in \mathbb{R}^n$, $d^T (A^T A) d = \|Ad\|_2^2 \ge 0$, proving the Hessian $Q = 2A^T A \succeq 0$ is **always positive semidefinite**! Thus box-constrained regression is a **convex QP** solved globally.
 </WorkedExample>
 
-<WorkedExample number="26.2" title="Robust Linear Constraint as SOCP">
-If uncertain demand coefficients vary in an ellipsoid around $\bar{a}$ with radius $r$, requiring $\bar{a}^T x + r \|x\|_2 \le b$ converts directly into a **Second-Order Cone Program (SOCP)** solved globally in milliseconds!
+<WorkedExample number="26.2" title="Robust Linear Constraint as a Second-Order Cone (SOCP)">
+#### 1. Operational Context
+In portfolio or supply planning, a constraint $a^T x \le b$ has uncertain coefficients $a$ lying in an ellipsoid around nominal $\bar{a}$: $a = \bar{a} + r u$ with $\|u\|_2 \le 1$.
+
+#### 2. Deriving the Exact SOCP Reformulation
+To guarantee feasibility for *every* perturbation $\|u\|_2 \le 1$, maximize the LHS over $u$:
+$$\max_{\|u\|_2 \le 1} (\bar{a} + r u)^T x = \bar{a}^T x + r \max_{\|u\|_2 \le 1} u^T x = \bar{a}^T x + r \|x\|_2 \le b.$$
+Wait—by Cauchy-Schwarz, the worst-case $u$ aligns with $x / \|x\|_2$, giving a single deterministic **Second-Order Cone (SOCP)** constraint $\bar{a}^T x + r \|x\|_2 \le b$!
 </WorkedExample>
 
 <PythonCode

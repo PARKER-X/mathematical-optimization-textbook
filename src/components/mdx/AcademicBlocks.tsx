@@ -21,30 +21,32 @@ interface BlockProps {
 
 export function Definition({ title, number, children }: BlockProps) {
   return (
-    <div className="academic-callout brutal-card my-6 px-5 py-4 border-l-[5px] !border-l-[#5eead4]">
-      <div className="mb-1.5 flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+    <div className="academic-callout brutal-card my-7 overflow-hidden border-l-[5px] !border-l-[#5eead4]">
+      <div className="flex items-center gap-2 border-b border-hairline bg-[var(--bg-subtle)]/60 px-5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
         <BookMarked className="h-3.5 w-3.5" />
         <span>
           Definition{number ? ` ${number}` : ""}
           {title ? ` — ${title}` : ""}
         </span>
       </div>
-      <div className="text-ink/95 [&>p:last-child]:mb-0">{children}</div>
+      <div className="px-5 py-4 text-[15.5px] leading-[1.75] text-ink/95 [&>p]:mb-3 [&>p:last-child]:mb-0 [&>ul]:my-2.5 [&>ul>li]:mb-1.5">
+        {children}
+      </div>
     </div>
   );
 }
 
 export function Theorem({ title, number, children }: BlockProps) {
   return (
-    <div className="academic-callout brutal-card my-6 px-5 py-4 !bg-[#ede8da]/50 dark:!bg-[#1f222a]">
-      <div className="mb-2 flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+    <div className="academic-callout brutal-card my-7 overflow-hidden !bg-[#ede8da]/50 dark:!bg-[#1f222a]">
+      <div className="flex items-center gap-2 border-b border-[var(--border-color)]/30 bg-[var(--bg-subtle)] px-5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
         <Compass className="h-3.5 w-3.5" />
         <span>
           Theorem{number ? ` ${number}` : ""}
           {title ? ` (${title})` : ""}
         </span>
       </div>
-      <div className="font-serif text-[1.03em] leading-relaxed text-ink [&>p:last-child]:mb-0">
+      <div className="px-5 py-4 font-serif text-[16.5px] leading-[1.75] text-ink [&>p]:mb-3 [&>p:last-child]:mb-0 [&>ol]:my-2.5 [&>ol>li]:mb-1.5">
         {children}
       </div>
     </div>
@@ -53,11 +55,11 @@ export function Theorem({ title, number, children }: BlockProps) {
 
 export function Proof({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <div className="academic-callout my-5 rounded-r-lg border-l-2 border-[var(--border-color)] bg-surface/60 px-5 py-3.5">
-      <div className="mb-1 font-mono text-xs font-semibold italic text-muted">
+    <div className="academic-callout my-6 rounded-r-lg border-l-[3px] border-[var(--border-color)] bg-surface/70 px-5 py-4">
+      <div className="mb-1.5 font-mono text-xs font-bold italic text-muted">
         Proof{title ? ` (${title})` : ""}.
       </div>
-      <div className="text-sm leading-relaxed text-ink/90 [&>p:last-child]:mb-0">
+      <div className="text-[15px] leading-[1.75] text-ink/90 [&>p]:mb-2.5 [&>p:last-child]:mb-0">
         {children}
       </div>
       <div className="mt-2 text-right font-serif text-sm text-ink select-none">
@@ -69,63 +71,71 @@ export function Proof({ title, children }: { title?: string; children: React.Rea
 
 export function WorkedExample({ title, number, children }: BlockProps) {
   return (
-    <div className="academic-callout brutal-card my-7 p-5">
-      <div className="mb-2.5 flex items-center gap-2 border-b border-[var(--border-color)] pb-2 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
-        <Lightbulb className="h-3.5 w-3.5" />
+    <div className="academic-callout brutal-card my-8 overflow-hidden">
+      <div className="flex items-center gap-2 border-b-[1.5px] border-[var(--border-color)] bg-[#ede8da]/75 dark:bg-[#22252c] px-5 sm:px-6 py-3 font-mono text-xs font-bold uppercase tracking-wider text-ink">
+        <Lightbulb className="h-4 w-4 text-[#d97706] dark:text-[#fcd34d]" />
         <span>
           Worked Example{number ? ` ${number}` : ""}
-          {title ? `: ${title}` : ""}
+          {title ? ` — ${title}` : ""}
         </span>
       </div>
-      <div className="[&>p:last-child]:mb-0">{children}</div>
+      <div className="px-5 sm:px-6 py-5 text-[15.5px] sm:text-[16px] leading-[1.78] text-ink/95 [&>p]:mb-3.5 [&>p:last-child]:mb-0 [&>ul]:my-3 [&>ul>li]:mb-2 [&>ol]:my-3 [&>ol>li]:mb-2.5 [&>h4]:mt-4 [&>h4]:mb-1.5 [&>h4]:font-mono [&>h4]:text-xs [&>h4]:font-bold [&>h4]:uppercase [&>h4]:tracking-wider [&>h4]:text-muted">
+        {children}
+      </div>
     </div>
   );
 }
 
 export function NumericalSolution({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <div className="academic-callout my-4 rounded-md border-[1.5px] border-[var(--border-color)] bg-[var(--bg-subtle)]/70 px-4 py-3">
-      <div className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-ink">
-        <FileCheck2 className="h-3.5 w-3.5" />
+    <div className="academic-callout my-5 rounded-lg border-[1.5px] border-[var(--border-color)] bg-[var(--bg-subtle)]/70 px-5 py-4">
+      <div className="mb-2 flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-ink">
+        <FileCheck2 className="h-4 w-4" />
         <span>{title || "Step-by-Step Numerical Solution"}</span>
       </div>
-      <div className="text-sm [&>p:last-child]:mb-0">{children}</div>
+      <div className="text-[15px] leading-[1.72] [&>p]:mb-2.5 [&>p:last-child]:mb-0">
+        {children}
+      </div>
     </div>
   );
 }
 
 export function ImportantNote({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <div className="academic-callout brutal-card my-6 px-4 py-3.5 !bg-[#93c5fd]/20">
-      <div className="mb-1 flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
-        <Info className="h-3.5 w-3.5" />
+    <div className="academic-callout brutal-card my-6 px-5 py-4 !bg-[#93c5fd]/20">
+      <div className="mb-1.5 flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-ink">
+        <Info className="h-4 w-4" />
         <span>{title || "Important Note"}</span>
       </div>
-      <div className="text-sm text-ink/90 [&>p:last-child]:mb-0">{children}</div>
+      <div className="text-[15px] leading-[1.72] text-ink/95 [&>p:last-child]:mb-0">
+        {children}
+      </div>
     </div>
   );
 }
 
 export function CommonMistake({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <div className="academic-callout brutal-card my-6 px-4 py-3.5 !bg-[#fcd34d]/25">
-      <div className="mb-1 flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
-        <AlertTriangle className="h-3.5 w-3.5" />
+    <div className="academic-callout brutal-card my-6 px-5 py-4 !bg-[#fcd34d]/25">
+      <div className="mb-1.5 flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-ink">
+        <AlertTriangle className="h-4 w-4" />
         <span>{title || "Common Pitfall"}</span>
       </div>
-      <div className="text-sm text-ink/90 [&>p:last-child]:mb-0">{children}</div>
+      <div className="text-[15px] leading-[1.72] text-ink/95 [&>p:last-child]:mb-0">
+        {children}
+      </div>
     </div>
   );
 }
 
 export function ChapterSummary({ children }: { children: React.ReactNode }) {
   return (
-    <div className="academic-callout brutal-card my-8 p-5 !bg-[#86efac]/20">
-      <div className="mb-2.5 flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
-        <CheckCircle2 className="h-3.5 w-3.5" />
+    <div className="academic-callout brutal-card my-8 p-5 sm:p-6 !bg-[#86efac]/20">
+      <div className="mb-2.5 flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-ink">
+        <CheckCircle2 className="h-4 w-4" />
         <span>Key Takeaways</span>
       </div>
-      <div className="text-sm leading-relaxed [&>ul]:my-1 [&>p:last-child]:mb-0">
+      <div className="text-[15px] leading-[1.75] [&>ul]:my-1.5 [&>ul>li]:mb-1.5 [&>p:last-child]:mb-0">
         {children}
       </div>
     </div>
@@ -153,17 +163,17 @@ export function Exercise({
         : "bg-[#fcd34d] text-slate-950";
 
   return (
-    <div className="academic-callout brutal-card my-5 p-4 sm:p-5">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <span className="font-serif text-base font-bold text-ink">
+    <div className="academic-callout brutal-card my-5 p-5">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <span className="font-serif text-base sm:text-[17px] font-bold text-ink">
           Exercise{number ? ` ${number}` : ""}
           {title ? ` — ${title}` : ""}
         </span>
-        <span className={`rounded border border-[var(--border-color)] px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${badgeColor}`}>
+        <span className={`rounded border border-[var(--border-color)] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${badgeColor}`}>
           {level}
         </span>
       </div>
-      <div className="text-sm leading-relaxed [&>p:last-child]:mb-0">
+      <div className="text-[15px] leading-[1.72] [&>p]:mb-2.5 [&>p:last-child]:mb-0">
         {children}
       </div>
     </div>
@@ -174,7 +184,7 @@ export function ExpandableSolution({ children }: { children: React.ReactNode }) 
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="mt-3 border-t border-hairline pt-2.5">
+    <div className="mt-3.5 border-t border-hairline pt-3">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -190,7 +200,7 @@ export function ExpandableSolution({ children }: { children: React.ReactNode }) 
       <div
         className={`${
           open ? "block" : "hidden"
-        } print-expand mt-2.5 rounded-md border border-hairline bg-[var(--bg-subtle)]/70 px-4 py-3 text-sm leading-relaxed [&>p:last-child]:mb-0`}
+        } print-expand mt-3 rounded-md border border-hairline bg-[var(--bg-subtle)]/70 px-4 py-3.5 text-[14.5px] leading-[1.72] [&>p]:mb-2 [&>p:last-child]:mb-0`}
       >
         {children}
       </div>

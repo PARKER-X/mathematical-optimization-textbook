@@ -26,14 +26,23 @@ Unless your problem is proven convex or solved by a **deterministic global solve
 
 ## 2. Worked Examples: Local Traps & McCormick Envelopes
 
-<WorkedExample number="27.1" title="Multi-Start Trap">
-Minimize $f(x) = 0.12x^2 + 1.1\cos(1.6x) + 1.5$ on $[-3.5, 3.5]$. Starting local gradient descent from $x_0 = 0.2$ climbs down to $x \approx 1.88$ ($f \approx 0.83$); starting from $x_0 = -0.2$ finds $x \approx -1.88$ ($f \approx 0.83$). On asymmetric functions, one starting point can get stuck at $f = 5.0$ while another finds $f = 0.2$!
+<WorkedExample number="27.1" title="Why Local Solvers Depend on Initial Point x0">
+#### 1. Problem Setup
+Minimize $f(x) = 0.12x^2 + 1.1\cos(1.6x) + 0.15x + 1.5$ on $[-3.5, 3.5]$. Notice the $0.15x$ tilt makes the left valley **deeper** than the right valley!
+
+#### 2. Tracing Two Local Searches
+- **Start at $x_0 = +0.5$:** Negative gradient pushes right into the right-hand valley at $x \approx +1.82$ ($f \approx 1.11$). Gradient is $0$ and $f'' > 0$, so the local solver stops and declares success!
+- **Start at $x_0 = -0.5$:** Positive gradient pushes left into the deeper left-hand valley at $x \approx -1.94$ ($f \approx 0.57$)! Without global search, a planner starting at $+0.5$ misses nearly $50\%$ cost savings.
 </WorkedExample>
 
-<WorkedExample number="27.2" title="McCormick Convex Relaxation of x*y">
-For bilinear $w = xy$ on box $[x^L, x^U] \times [y^L, y^U]$, **McCormick envelopes** construct tight linear under- and over-estimators:
-$$w \ge x^L y + x y^L - x^L y^L, \qquad w \ge x^U y + x y^U - x^U y^U.$$
-Spatial Branch and Bound splits the box $[x^L, x^U]$ until the relaxation gap shrinks below $\epsilon$!
+<WorkedExample number="27.2" title="Constructing McCormick Envelopes for Bilinear Terms">
+#### 1. Why Bilinear $w = xy$ Is Hard
+In chemical blending and pooling, flow $x \in [0, 4]$ times concentration $y \in [0, 5]$ produces the nonconvex term $w = xy$.
+
+#### 2. Step-by-Step Linear Underestimators
+Given bounds $x \in [x^L, x^U]$ and $y \in [y^L, y^U]$, notice $(x - x^L)(y - y^L) \ge 0$ and $(x^U - x)(y^U - y) \ge 0$ are **always true** inside the box! Expanding both yields two valid linear lower bounds on $w = xy$:
+1. $x y - x^L y - x y^L + x^L y^L \ge 0 \implies w \ge x^L y + x y^L - x^L y^L$.
+2. $x^U y^U - x^U y - x y^U + x y \ge 0 \implies w \ge x^U y + x y^U - x^U y^U$.
 </WorkedExample>
 
 <NumericCheck

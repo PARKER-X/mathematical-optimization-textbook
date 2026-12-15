@@ -37,11 +37,16 @@ Compare zig-zagging Gradient Descent against Newton's 1-step quadratic convergen
 
 ## 3. Worked Examples & Python BFGS
 
-<WorkedExample number="24.1" title="Manual Gradient Descent vs. Newton Step">
-For $f(x) = x^4 - 6x^2 + 4x$ starting at $x_0 = 2$:
-- $f'(2) = 4(8) - 24 + 4 = 12$, $f''(2) = 12(4) - 12 = 36$.
-- **Gradient descent ($\eta = 0.05$):** $x_1 = 2 - 0.05(12) = 1.40$.
-- **Newton's step:** $x_1 = 2 - \frac{12}{36} = 1.667$.
+<WorkedExample number="24.1" title="Gradient Descent vs. Newton Step Side by Side">
+#### 1. Problem Setup
+Minimize $f(x) = x^4 - 6x^2 + 4x$ starting from $x_0 = 2$.
+
+#### 2. Comparing One Step of Each Method
+1. **Compute Local Slope & Curvature at $x_0 = 2$:**
+   - First derivative: $f'(x) = 4x^3 - 12x + 4 \implies f'(2) = 32 - 24 + 4 = +12$ (positive slope, so we step left!).
+   - Second derivative: $f''(x) = 12x^2 - 12 \implies f''(2) = 48 - 12 = +36 > 0$.
+2. **Gradient Descent ($\eta = 0.05$):** $x_1^{\text{GD}} = 2 - 0.05(12) = 1.40$. Note that choosing $\eta = 0.20$ overshoots to $2 - 2.4 = -0.40$!
+3. **Newton's Step (Scale-Invariant):** $x_1^{\text{N}} = 2 - \frac{f'(2)}{f''(2)} = 2 - \frac{12}{36} = \frac{5}{3} \approx 1.667$, automatically dividing by local curvature $36$ without tuning $\eta$!
 </WorkedExample>
 
 <PythonCode

@@ -48,8 +48,14 @@ print("Total Cost:", pulp.value(m.objective))`}
 
 ## 2. Supplier Selection & Transportation Example
 
-<WorkedExample number="36.1" title="Supplier Selection with Fixed Onboarding Fee">
-Each supplier $s \in S$ has fixed qualification cost $F_s$, unit price $p_s$, and max capacity $K_s$. Using $z_s \in \{0,1\}$ and order quantity $q_s \ge 0$, enforce $\sum q_s = D$ and $q_s \le K_s z_s$.
+<WorkedExample number="36.1" title="Supplier Selection with Fixed Onboarding Fees (First Principles)">
+#### 1. Operational Scenario
+A procurement team must buy $D = 500$ units across candidate suppliers $s \in S$. Each supplier $s$ charges a fixed contract onboarding fee $F_s$ (USD), unit price $p_s$ (USD/unit), and has max production capacity $K_s$.
+
+#### 2. Building the MILP Step by Step
+1. **Variables:** $z_s \in \{0, 1\}$ ($1$ if supplier $s$ is selected) and $q_s \ge 0$ (units ordered from $s$).
+2. **Objective:** $\min \sum_{s \in S} (F_s z_s + p_s q_s)$.
+3. **Demand & Tight Linking:** $\sum_{s \in S} q_s = D$ and $q_s \le \min(K_s, D) z_s \;\forall s$ (using $\min(K_s, D)$ as the tightest valid Big-$M$!).
 </WorkedExample>
 
 <BigMRelaxationGapViz />

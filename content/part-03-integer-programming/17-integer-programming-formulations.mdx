@@ -33,9 +33,14 @@ readingTime: "28 min"
 A city has 4 neighborhoods ($N_1 \dots N_4$) and 3 candidate station sites covering subsets $S_1 = \{N_1, N_2\}$, $S_2 = \{N_2, N_3, N_4\}$, $S_3 = \{N_1, N_4\}$ with costs $10, 14, 9$. Minimize $\sum c_j z_j$ s.t. $z_1 + z_3 \ge 1$, $z_1 + z_2 \ge 1$, $z_2 \ge 1$, $z_2 + z_3 \ge 1$. Since $z_2 \ge 1 \implies z_2 = 1$, only $N_1$ remains uncovered: pick $z_3 = 1$ (cost $9 < 10$) for total cost $14 + 9 = 23$!
 </WorkedExample>
 
-<WorkedExample number="17.2" title="Lot-Sizing Across Time Periods">
-In multi-period manufacturing, let $x_t \ge 0$ be production in period $t$, $I_t \ge 0$ ending inventory, and $y_t \in \{0,1\}$ setup:
-$$\min \sum_t (K_t y_t + c_t x_t + h_t I_t) \quad \text{s.t.} \quad I_t = I_{t-1} + x_t - d_t, \quad x_t \le M_t y_t.$$
+<WorkedExample number="17.2" title="Multi-Period Lot-Sizing MILP from Scratch">
+#### 1. Operational Problem
+A manufacturer plans production over $T$ weeks to meet known demand $d_t$ at minimum setup ($K_t$), unit production ($c_t$), and inventory holding ($h_t$) cost.
+
+#### 2. Step-by-Step Formulation
+1. **Decision Variables:** $x_t \ge 0$ (units made in week $t$), $I_t \ge 0$ (ending inventory), and $y_t \in \{0, 1\}$ ($1$ if factory line runs in week $t$).
+2. **Inventory Flow Balance:** Ending inventory equals prior inventory plus production minus demand: $I_t = I_{t-1} + x_t - d_t$.
+3. **Tight Setup Linking:** You can only produce if $y_t = 1$, and never more than total remaining demand: $x_t \le \left(\sum_{k=t}^T d_k\right) y_t$.
 </WorkedExample>
 
 <PythonCode

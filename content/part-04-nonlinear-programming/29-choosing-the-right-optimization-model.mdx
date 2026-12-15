@@ -26,14 +26,21 @@ readingTime: "22 min"
 
 ## 2. Worked Examples: Reformulating Up or Down
 
-<WorkedExample number="29.1" title="Exact Linearization of Binary * Continuous">
-Suppose a problem multiplies a binary switch $y \in \{0, 1\}$ by a bounded continuous variable $0 \le x \le U$: $w = x \cdot y$. Leaving it as $x \cdot y$ makes it a hard **MINLP**! Instead, replace $x \cdot y$ with $w$ and four linear inequalities (McCormick exact when $y$ is binary):
+<WorkedExample number="29.1" title="Exact Linearization of Binary x Continuous (MINLP -> MILP)">
+#### 1. Operational Problem
+Suppose a generator can either be off ($y = 0$) or on ($y = 1$), producing power $0 \le x \le U$. Its fuel cost includes a product term $w = y \cdot x$, which looks like an MINLP!
+
+#### 2. Step-by-Step Exact Reformulation
+Replace $y \cdot x$ with a new continuous variable $w$ and four linear inequalities:
 $$0 \le w \le U y, \qquad x - U(1 - y) \le w \le x.$$
-Now it is a fast **MILP**!
+- **Check $y = 0$:** First pair forces $0 \le w \le 0 \implies w = 0 = 0 \cdot x$. Second pair reads $x - U \le 0 \le x$ (always true!).
+- **Check $y = 1$:** Second pair forces $x \le w \le x \implies w = x = 1 \cdot x$. First pair reads $0 \le x \le U$ (always true!).
+We eliminated the nonlinearity with **zero approximation error**!
 </WorkedExample>
 
-<WorkedExample number="29.2" title="Avoiding Unnecessary Integrality">
-A shipping problem moves $50,000$ liters of liquid fuel between depots. Modeling integer liters adds no business realism and hurts solve speed—keep continuous variables ($x_{ij} \ge 0$) so the problem solves as an **LP** in milliseconds.
+<WorkedExample number="29.2" title="When Continuous LP Beats Unnecessary Integer Modeling">
+#### 1. Operational Rule
+A fuel distributor ships $50,000$ liters of diesel across $30$ regional depots. A junior engineer marks every $x_{ij}$ as `cat="Integer"`. Because liters are tiny relative to $50,000$, forcing integers triggers expensive Branch-and-Bound for zero business benefit—keeping $x_{ij} \ge 0$ continuous solves as an **LP** $100\times$ faster!
 </WorkedExample>
 
 <LPFeasibleRegionViz />

@@ -66,18 +66,55 @@ Checking units on both sides of every inequality prevents 90% of modeling errors
 
 ## 4. Multiple Worked Examples & Interactive Sandbox
 
-<WorkedExample number="1.1" title="Testing Candidate Production Plans">
-- **Plan A: $(30, 30)$** — Machining: $2(30) + 30 = 90 \le 100$ (OK). Assembly: $30 + 2(30) = 90 > 80$ (**Infeasible!**).
-- **Plan B: $(40, 20)$** — Machining: $2(40) + 20 = 100 \le 100$ (tight). Assembly: $40 + 2(20) = 80 \le 80$ (tight). Profit: $40(40) + 50(20) = 2600$ USD.
+<WorkedExample number="1.1" title="Testing Candidate Production Plans from Scratch">
+#### 1. Problem & Given Data
+In Eq. (1.1), we want to maximize weekly workshop profit $Z(x_1, x_2) = 40x_1 + 50x_2$ subject to Machining ($2x_1 + x_2 \le 100\text{ hr}$) and Assembly ($x_1 + 2x_2 \le 80\text{ hr}$). Suppose two shift supervisors propose candidate schedules: **Plan A** $(30, 30)$ and **Plan B** $(40, 20)$.
+
+#### 2. Step-by-Step Feasibility & Profit Audit
+1. **Check Plan A: $(x_1, x_2) = (30, 30)$**
+   - Machining required: $2(30) + 1(30) = 60 + 30 = 90\text{ hr} \le 100\text{ hr}$ (feasible, $10\text{ hr}$ idle).
+   - Assembly required: $1(30) + 2(30) = 30 + 60 = 90\text{ hr} > 80\text{ hr}$ (**Infeasible by $10\text{ hr}$!**).
+   - *Conclusion:* Even though $(30, 30)$ would earn $40(30) + 50(30) = 2700$ USD on paper, the shop physically runs out of Assembly workers before finishing!
+
+2. **Check Plan B: $(x_1, x_2) = (40, 20)$**
+   - Machining required: $2(40) + 1(20) = 80 + 20 = 100\text{ hr} \le 100\text{ hr}$ ($0\text{ hr}$ slack — **binding**).
+   - Assembly required: $1(40) + 2(20) = 40 + 40 = 80\text{ hr} \le 80\text{ hr}$ ($0\text{ hr}$ slack — **binding**).
+   - Weekly profit: $40(40) + 50(20) = 1600 + 1000 = 2600$ USD.
+
+#### 3. First-Principles Insight
+Notice why $(40, 20)$ beats every other feasible mix: both bottlenecks are $100\%$ utilized simultaneously (found by solving $2x_1 + x_2 = 100$ and $x_1 + 2x_2 = 80$). No resource is left wasted.
 </WorkedExample>
 
-<WorkedExample number="1.2" title="Why Greedy Heuristics Fail">
-Suppose a manager greedily prioritizes Pumps because $50 > 40$ USD profit per unit. Building only Pumps hits the Assembly limit at $x_2 = 40$ ($40 \times 2 = 80$ hr), yielding $40 \times 50 = 2000$ USD—leaving $60$ hours of CNC Machining completely idle and losing $600$ USD per week!
+<WorkedExample number="1.2" title="Why Greedy Single-Product Heuristics Fail">
+#### 1. The Naive Heuristic
+A manager sees that Hydraulic Pumps earn $50$ USD/unit while Industrial Valves earn only $40$ USD/unit ($50 > 40$). They propose a greedy rule: *"Build only the highest-margin product (Pumps) until we hit a wall!"*
+
+#### 2. Tracing What Breaks
+1. Each Pump takes $2$ hours of Assembly. With $80$ Assembly hours available, we can build at most $x_2 = 80 / 2 = 40$ Pumps ($x_1 = 0$).
+2. Profit earned: $40 \times 50 = 2000$ USD.
+3. Machining hours used: $1 \times 40 = 40\text{ hr}$ out of $100\text{ hr}$—leaving **$60$ CNC Machining hours completely idle**!
+
+#### 3. First-Principles Takeaway (Profit per Bottleneck Hour)
+Compare **profit per Assembly hour**, not profit per unit: a Pump earns $50/2 = 25$ USD per Assembly hour, whereas a Valve earns $40/1 = 40$ USD per Assembly hour! Ignoring multi-resource opportunity cost loses $2600 - 2000 = 600$ USD every single week.
 </WorkedExample>
 
-<WorkedExample number="1.3" title="Diet / Blending Cost Minimization">
-A nutritionist chooses grams of Oats ($x_1$, $0.02$ USD/g, $0.15$ g protein/g, $4$ kcal/g) and Whey ($x_2$, $0.06$ USD/g, $0.80$ g protein/g, $4$ kcal/g) to supply at least $30$ g protein and $200$ kcal at minimum cost:
-$$\min \; 0.02 x_1 + 0.06 x_2 \quad \text{s.t.} \quad 0.15 x_1 + 0.80 x_2 \ge 30, \quad 4 x_1 + 4 x_2 \ge 200, \quad x_1, x_2 \ge 0.$$
+<WorkedExample number="1.3" title="First-Principles Diet / Blending Cost Minimization">
+#### 1. Operational Scenario & Units
+A sports nutritionist mixes **Oats ($x_1$ grams)** and **Whey Isolate ($x_2$ grams)** to build a recovery shake meeting two daily minimums: at least $30\text{ g}$ protein and at least $200\text{ kcal}$ energy, at minimum cost.
+- Oats: $0.02\text{ USD/g}$, $0.15\text{ g protein/g}$, $4\text{ kcal/g}$.
+- Whey: $0.06\text{ USD/g}$, $0.80\text{ g protein/g}$, $4\text{ kcal/g}$.
+
+#### 2. Building the Mathematical Model
+- **Objective (USD):** $\min \; C(x_1, x_2) = 0.02 x_1 + 0.06 x_2$.
+- **Protein constraint (g):** $0.15 x_1 + 0.80 x_2 \ge 30$.
+- **Calorie constraint (kcal):** $4 x_1 + 4 x_2 \ge 200 \implies x_1 + x_2 \ge 50$.
+
+#### 3. Step-by-Step Solution from First Principles
+Since both ingredients supply identical calories ($4\text{ kcal/g}$) and Oats are $3\times$ cheaper ($0.02$ vs $0.06$), we want **just enough Whey** to hit the $30\text{ g}$ protein requirement while hitting the $50\text{ g}$ total weight ($200\text{ kcal}$):
+1. Set both constraints active: $x_1 + x_2 = 50$ and $0.15 x_1 + 0.80 x_2 = 30$.
+2. Substitute $x_1 = 50 - x_2$: $0.15(50 - x_2) + 0.80 x_2 = 30 \implies 7.5 + 0.65 x_2 = 30$.
+3. Solve for $x_2$: $0.65 x_2 = 22.5 \implies x_2^* = \frac{22.5}{0.65} \approx 34.62\text{ g Whey}$, and $x_1^* = 50 - 34.62 = 15.38\text{ g Oats}$.
+4. Minimum cost: $0.02(15.38) + 0.06(34.62) = 0.31 + 2.08 = 2.39$ USD!
 </WorkedExample>
 
 Experiment interactively by toggling constraints on and off below to see when a model becomes **optimal**, **infeasible**, or **unbounded**:

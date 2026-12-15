@@ -35,14 +35,29 @@ Drag $M$ from $8$ (tightest valid bound) to $1000$ below and watch the LP relaxa
 
 ## 3. Worked Examples
 
-<WorkedExample number="16.1" title="Conditional Minimum Batch Size">
-If factory line $A$ runs ($z_A = 1$), it must produce between $50$ and $200$ units; otherwise $x_A = 0$:
-$$50 z_A \le x_A \le 200 z_A, \qquad z_A \in \{0, 1\}.$$
+<WorkedExample number="16.1" title="Conditional Minimum Batch Size (Semi-Continuous)">
+#### 1. Operational Rule
+If manufacturing line $A$ is turned on ($z_A = 1$), machine calibration requires producing **at least $50$ units** and capacity caps production at **$200$ units**. If the line is off ($z_A = 0$), production must be **zero** ($x_A = 0$).
+
+#### 2. Step-by-Step Verification
+Combine two linear bounds using binary switch $z_A \in \{0, 1\}$:
+$$50 z_A \le x_A \le 200 z_A.$$
+- **Test $z_A = 0$:** $0 \le x_A \le 0 \implies x_A = 0$ (forced off!).
+- **Test $z_A = 1$:** $50 \le x_A \le 200$ (valid operating batch!).
 </WorkedExample>
 
-<WorkedExample number="16.2" title="k-out-of-n Activation (Either-Or Constraints)">
-Suppose a warehouse must satisfy **either** $2x_1 + x_2 \le 10$ **or** $x_1 + 3x_2 \le 12$ (with $M_1 = 20, M_2 = 25$). Introduce $z \in \{0, 1\}$:
-$$2x_1 + x_2 \le 10 + M_1 z, \qquad x_1 + 3x_2 \le 12 + M_2(1 - z).$$
+<WorkedExample number="16.2" title="Either-Or Disjunctive Constraints via Big-M">
+#### 1. Problem Setup
+A factory must satisfy **at least one** of two alternative compliance rules:
+- Rule 1: $2x_1 + x_2 \le 10$
+- Rule 2: $x_1 + 3x_2 \le 12$
+where physical limits guarantee $2x_1 + x_2 \le 30$ and $x_1 + 3x_2 \le 37$ everywhere.
+
+#### 2. Deriving the Exact Linearization
+Introduce a binary selector $z \in \{0, 1\}$ ($z = 0$ enforces Rule 1; $z = 1$ enforces Rule 2) and tight Big-$M$ slacks $M_1 = 30 - 10 = 20$, $M_2 = 37 - 12 = 25$:
+$$2x_1 + x_2 \le 10 + 20 z, \qquad x_1 + 3x_2 \le 12 + 25(1 - z).$$
+- If $z = 0$: Rule 1 ($2x_1 + x_2 \le 10$) is enforced, while Rule 2 becomes $x_1 + 3x_2 \le 37$ (always satisfied).
+- If $z = 1$: Rule 1 relaxes to $\le 30$, while Rule 2 ($x_1 + 3x_2 \le 12$) is enforced!
 </WorkedExample>
 
 <NumericCheck

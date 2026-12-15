@@ -42,12 +42,25 @@ At an unconstrained local minimum $x^*$, $\nabla f(x^*) = 0$ (first-order necess
 
 ## 4. Worked Examples & Interactive Descent
 
-<WorkedExample number="5.1" title="Saddle Point Counterexample">
-For $f(x_1, x_2) = x_1^2 - x_2^2$, $\nabla f(0,0) = [0, 0]^T$, but $H = \text{diag}(2, -2)$ has eigenvalues $+2$ and $-2$: $(0,0)$ is a **saddle point**, not a minimum!
+<WorkedExample number="5.1" title="Saddle Point Counterexample (Why Gradient = 0 Is Not Enough)">
+#### 1. Problem Setup
+Consider $f(x_1, x_2) = x_1^2 - x_2^2$ (a hyperbolic paraboloid "Pringle chip").
+
+#### 2. First- and Second-Order Analysis
+1. **Gradient:** $\nabla f(x) = [2x_1, -2x_2]^T = [0, 0]^T$ at $(0, 0)$, so $(0, 0)$ is a stationary point.
+2. **Hessian:** $H = \nabla^2 f(0, 0) = \begin{bmatrix} 2 & 0 \\ 0 & -2 \end{bmatrix}$ has eigenvalues $+2 > 0$ and $-2 < 0$.
+3. **Directional Check:** Moving along $(t, 0)$ increases $f = t^2 > 0$, while moving along $(0, t)$ *decreases* $f = -t^2 < 0$. Thus $(0, 0)$ is a **saddle point**, proving why second-order curvature is indispensable!
 </WorkedExample>
 
-<WorkedExample number="5.2" title="Finding a Unconstrained Minimum">
-Minimize $f(x_1, x_2) = x_1^2 + 3x_2^2 - 6x_1 + 12x_2 + 25$. Setting $\nabla f = [2x_1 - 6,\; 6x_2 + 12]^T = 0$ yields $x^* = (3, -2)$. Since $\nabla^2 f = \text{diag}(2, 6) \succ 0$, $(3, -2)$ is a strict minimum with $f(3, -2) = 9 + 12 - 18 - 24 + 25 = 4$.
+<WorkedExample number="5.2" title="Finding and Certifying a Unconstrained Minimum">
+#### 1. Problem Setup
+Minimize $f(x_1, x_2) = x_1^2 + 3x_2^2 - 6x_1 + 12x_2 + 25$ over $\mathbb{R}^2$.
+
+#### 2. Step-by-Step Solution
+1. **Set Gradient to Zero:**
+   $$\frac{\partial f}{\partial x_1} = 2x_1 - 6 = 0 \implies x_1^* = 3, \qquad \frac{\partial f}{\partial x_2} = 6x_2 + 12 = 0 \implies x_2^* = -2.$$
+2. **Check Hessian Positivity:** $H = \begin{bmatrix} 2 & 0 \\ 0 & 6 \end{bmatrix}$ has eigenvalues $2 > 0$ and $6 > 0$ ($H \succ 0$ everywhere).
+3. **Evaluate Minimum Value:** $f(3, -2) = 3^2 + 3(-2)^2 - 6(3) + 12(-2) + 25 = 9 + 12 - 18 - 24 + 25 = 4$.
 </WorkedExample>
 
 <GradientDescentViz />

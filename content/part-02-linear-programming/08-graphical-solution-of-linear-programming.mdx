@@ -23,16 +23,34 @@ For any target profit $Z_0$, $c_1 x_1 + c_2 x_2 = Z_0$ is a straight **iso-profi
 
 ## 2. Worked Examples & Exceptional Cases
 
-<WorkedExample number="8.1" title="Corner Enumeration">
-For $\max \; 40x_1 + 30x_2$ s.t. $2x_1 + x_2 \le 10$, $x_1 + 2x_2 \le 11$, $x \ge 0$, the vertices are $(0,0) \to 0$, $(5,0) \to 200$, $(3,4) \to 240$, $(0,5.5) \to 165$. The unique optimum is $(3, 4)$ with $Z^* = 240$.
+<WorkedExample number="8.1" title="Full Vertex Enumeration of the Furniture LP">
+#### 1. Problem Setup
+Maximize $Z = 40x_1 + 30x_2$ subject to $2x_1 + x_2 \le 10$, $x_1 + 2x_2 \le 11$, and $x_1, x_2 \ge 0$.
+
+#### 2. Finding All Four Extreme Points (Corners)
+1. **Origin:** $(0, 0) \implies Z = 0$.
+2. **Carpentry $x_1$-intercept ($x_2 = 0$):** $2x_1 = 10 \implies (5, 0) \implies Z = 40(5) = 200$.
+3. **Finishing $x_2$-intercept ($x_1 = 0$):** $2x_2 = 11 \implies (0, 5.5) \implies Z = 30(5.5) = 165$.
+4. **Intersection of both lines:** Multiply $x_1 + 2x_2 = 11$ by $2$: $2x_1 + 4x_2 = 22$. Subtract $2x_1 + x_2 = 10 \implies 3x_2 = 12 \implies x_2^* = 4$, and $x_1^* = 11 - 2(4) = 3$. Profit: $Z^* = 40(3) + 30(4) = 240$ USD!
 </WorkedExample>
 
-<WorkedExample number="8.2" title="Cost Minimization with >= Constraints">
-Minimize $Z = 6x_1 + 4x_2$ subject to $x_1 + x_2 \ge 5$, $2x_1 + x_2 \ge 7$, $x_1, x_2 \ge 0$. Notice the feasible region is unbounded above, yet bounded below! Its extreme points are $(0, 7) \to 28$, $(2, 3) \to 24$, and $(5, 0) \to 30$. The minimum cost occurs at $(2, 3)$ with $Z^* = 24$.
+<WorkedExample number="8.2" title="Cost Minimization over an Unbounded Feasible Region">
+#### 1. Problem Setup
+Minimize $Z = 6x_1 + 4x_2$ subject to $x_1 + x_2 \ge 5$, $2x_1 + x_2 \ge 7$, and $x_1, x_2 \ge 0$.
+
+#### 2. Why an Unbounded Region Still Has a Finite Minimum
+Since all constraints are $\ge$, $(x_1, x_2)$ can grow arbitrarily large upward and to the right. Yet because costs $6 > 0$ and $4 > 0$ pull *downward* toward the origin, the minimum must occur on the lower boundary vertices:
+1. $x_1 = 0$ on $2x_1 + x_2 = 7$: $(0, 7) \implies Z = 4(7) = 28$.
+2. $x_2 = 0$ on $x_1 + x_2 = 5$: $(5, 0) \implies Z = 6(5) = 30$.
+3. Intersection of $x_1 + x_2 = 5$ and $2x_1 + x_2 = 7$: subtract to get $x_1^* = 2$, $x_2^* = 3 \implies Z^* = 6(2) + 4(3) = 24$!
 </WorkedExample>
 
-<WorkedExample number="8.3" title="Multiple Optima Along an Edge">
-If objective becomes $\max \; 20x_1 + 40x_2$ on Worked Example 8.1, $(3, 4) \to 220$ and $(0, 5.5) \to 220$: every point $\lambda(3, 4) + (1-\lambda)(0, 5.5)$ on the Finishing edge achieves $Z^* = 220$!
+<WorkedExample number="8.3" title="Multiple Optima Along a Binding Edge">
+#### 1. Scenario
+Change the objective in Worked Example 8.1 to $\max \; 20x_1 + 40x_2$. Notice the objective gradient $[20, 40] = 20[1, 2]$ is an exact scalar multiple of the Finishing constraint normal $[1, 2]$!
+
+#### 2. Consequence
+At $(3, 4)$, $Z = 20(3) + 40(4) = 220$. At $(0, 5.5)$, $Z = 20(0) + 40(5.5) = 220$. Therefore, **every point** $\lambda(3, 4) + (1 - \lambda)(0, 5.5)$ for $\lambda \in [0, 1]$ along that edge is optimal with $Z^* = 220$!
 </WorkedExample>
 
 <NumericCheck

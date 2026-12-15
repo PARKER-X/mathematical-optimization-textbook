@@ -53,13 +53,24 @@ Real models have $\le$, $\ge$, $=$, $\max$, $\min$, and variables that can be ne
 
 ## 2. Worked Examples
 
-<WorkedExample number="9.1" title="Standardizing Mixed Constraints & Free Variables">
-Convert $\max \; 2x_1 - x_2$ s.t. $x_1 + x_2 \ge 3$, $x_1 \le 5$, $x_1 \ge 0$, $x_2 \in \mathbb{R}$:
-$$\min \; -2x_1 + x_2^+ - x_2^- \quad \text{s.t.} \quad x_1 + x_2^+ - x_2^- - e_1 = 3, \quad x_1 + s_2 = 5, \quad x_1, x_2^+, x_2^-, e_1, s_2 \ge 0.$$
+<WorkedExample number="9.1" title="Step-by-Step Standardization of Mixed Constraints">
+#### 1. Original Messy Problem
+Convert $\max \; Z = 2x_1 - x_2$ subject to $x_1 + x_2 \ge 3$, $x_1 \le 5$, $x_1 \ge 0$, and $x_2 \in \mathbb{R}$ (unrestricted).
+
+#### 2. Applying the 4 Rules
+1. Flip objective to minimization: $\min \; -2x_1 + x_2$.
+2. Split unrestricted $x_2 = x_2^+ - x_2^-$ with $x_2^+, x_2^- \ge 0$.
+3. Subtract surplus $e_1 \ge 0$ on row 1: $x_1 + x_2^+ - x_2^- - e_1 = 3$.
+4. Add slack $s_2 \ge 0$ on row 2: $x_1 + s_2 = 5$.
+5. **Final Standard Form:** $\min \; -2x_1 + x_2^+ - x_2^-$ s.t. $x_1 + x_2^+ - x_2^- - e_1 = 3$, $x_1 + s_2 = 5$, all variables $\ge 0$.
 </WorkedExample>
 
-<WorkedExample number="9.2" title="Non-Positive Variable (x <= 0)">
-If a variable is constrained to $x_3 \le 0$, define $u_3 = -x_3 \ge 0$ and substitute $x_3 = -u_3$ everywhere—using only **one** new variable instead of splitting into two!
+<WorkedExample number="9.2" title="Handling Non-Positive Variables Efficiently">
+#### 1. Problem Setup
+Suppose $x_3 \le 0$ represents a temperature drop below $0^\circ\text{C}$.
+
+#### 2. One-Variable Substitution
+Rather than splitting $x_3 = x_3^+ - x_3^-$ (2 variables), simply define $u_3 = -x_3 \ge 0$ and replace $x_3$ with $-u_3$ everywhere—keeping the basis compact and avoiding redundant columns!
 </WorkedExample>
 
 <NumericCheck

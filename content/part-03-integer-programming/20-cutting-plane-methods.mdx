@@ -44,14 +44,29 @@ Instead of branching immediately, a **cutting plane** is a linear inequality $a^
 
 ## 2. Worked Examples: Cover Cuts & Gomory Cuts
 
-<WorkedExample number="20.1" title="Knapsack Cover Inequality">
-Suppose $6z_1 + 6z_2 + 5z_3 \le 10$ with $z_i \in \{0, 1\}$. Notice $\{1, 2\}$ is a **minimal cover** ($6 + 6 = 12 > 10$), so we cannot pick both: $z_1 + z_2 \le 1$ is a valid cut that slices off fractional LP point $(1, 2/3, 0)$!
+<WorkedExample number="20.1" title="Knapsack Cover Inequality from First Principles">
+#### 1. Problem Setup
+Suppose a cargo drone has capacity $10\text{ kg}$ and three parcels weighing $[6, 6, 5]\text{ kg}$:
+$$6z_1 + 6z_2 + 5z_3 \le 10, \qquad z_1, z_2, z_3 \in \{0, 1\}.$$
+
+#### 2. Deriving the Cover Cut
+1. In the LP relaxation, the solver can pack $z = (1, 2/3, 0)$ using $6(1) + 6(2/3) = 10\text{ kg}$!
+2. Notice items $\{1, 2\}$ together weigh $6 + 6 = 12 > 10\text{ kg}$ (**minimal cover**). Thus, in *any* valid binary packing, we can take at most **one** of items $1$ and $2$:
+   $$z_1 + z_2 \le 1.$$
+3. Evaluate at the fractional LP point $(1, 2/3, 0)$: $1 + 2/3 = 1.67 > 1$ (violated!), slicing off the fractional vertex without deleting a single integer solution!
 </WorkedExample>
 
-<WorkedExample number="20.2" title="Gomory Fractional Cut from a Simplex Row">
-Suppose a Simplex row has $x_1 + 0.4 s_1 + 0.7 s_2 = 3.6$ ($x_1 \in \mathbb{Z}, s_1, s_2 \ge 0$). Separating integer and fractional parts gives $x_1 - 3 = 0.6 - 0.4 s_1 - 0.7 s_2 \in \mathbb{Z}$. Since $s_1, s_2 \ge 0$, the RHS is $\le 0.6$, and being an integer forces $\le 0$, giving the Gomory cut:
-$$0.4 s_1 + 0.7 s_2 \ge 0.6.$$
-At the current LP point $(s_1=s_2=0)$, $0 \ge 0.6$ is violated—slicing it off!
+<WorkedExample number="20.2" title="Deriving a Gomory Fractional Cut from a Simplex Row">
+#### 1. Given Optimal Simplex Tableau Row
+Suppose an LP relaxation terminates with $x_1 \in \mathbb{Z}_{\ge 0}$ basic and non-basic slacks $s_1, s_2 \ge 0$:
+$$x_1 + 0.4 s_1 + 0.7 s_2 = 3.6.$$
+
+#### 2. Step-by-Step Gomory Derivation
+1. Split the RHS into integer and fractional parts: $3.6 = 3 + 0.6$, giving:
+   $$x_1 - 3 = 0.6 - 0.4 s_1 - 0.7 s_2.$$
+2. Because $x_1 \in \mathbb{Z}$, the left-hand side $x_1 - 3$ **must be an integer**.
+3. Because $s_1, s_2 \ge 0$, the right-hand side is at most $0.6$. The largest integer $\le 0.6$ is **$0$**!
+4. Therefore $0.6 - 0.4 s_1 - 0.7 s_2 \le 0 \implies 0.4 s_1 + 0.7 s_2 \ge 0.6$. At the current LP point ($s_1 = s_2 = 0$), $0 \ge 0.6$ is violated—eliminating the fractional optimum cleanly!
 </WorkedExample>
 
 <NumericCheck

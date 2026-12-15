@@ -41,18 +41,33 @@ An **equality** $g(x) = b$ restricts decisions to a thin surface (e.g., flow con
 
 ## 4. Worked Examples & Interactive Activity
 
-<WorkedExample number="2.1" title="Classifying Optimization Models">
-1. $\min \; 3x_1 + 5x_2$ s.t. $x_1 + 2x_2 \ge 10$ → **Linear Program (LP)**.
-2. $\min \; x_1^2 + 4x_2^2$ s.t. $x_1 + x_2 = 1$ → **Quadratic Program (QP)**.
-3. $\min \; \sin(x_1) + x_2^2$ s.t. $x_1^2 + x_2^2 \le 4$ → **Nonconvex NLP**.
+<WorkedExample number="2.1" title="Classifying Models by Algebraic Structure">
+#### 1. Why Classification Comes First
+Before choosing a solver, inspect every term in the objective and constraints:
+1. **$\min \; 3x_1 + 5x_2$ s.t. $x_1 + 2x_2 \ge 10$:** Every term is degree-1 ($c_1 x_1 + c_2 x_2$). Constant slope everywhere $\implies$ **Linear Program (LP)** solved globally by HiGHS.
+2. **$\min \; x_1^2 + 4x_2^2$ s.t. $x_1 + x_2 = 1$:** Squared terms with positive coefficients ($Q = \text{diag}(2, 8) \succ 0$) over a linear plane $\implies$ **Convex Quadratic Program (QP)** solved globally by CVXPY/Clarabel.
+3. **$\min \; \sin(x_1) + x_2^2$ s.t. $x_1^2 + x_2^2 \le 4$:** Oscillating $\sin(x_1)$ creates multiple local valleys $\implies$ **Nonconvex NLP**, where gradient solvers only certify local optima.
 </WorkedExample>
 
-<WorkedExample number="2.2" title="Hidden Nonlinearity in Ratios">
-Suppose a planner wants to maximize profit per hour: $\max \; \frac{40x_1 + 50x_2}{2x_1 + x_2 + 1}$. As written, this ratio is **nonlinear**! Yet via Charnes-Cooper transformation ($t = \frac{1}{2x_1 + x_2 + 1}, \; z = t x$), linear fractional programs convert cleanly into an equivalent LP.
+<WorkedExample number="2.2" title="Turning a Nonlinear Ratio into a Linear Program">
+#### 1. The Operational Problem
+A logistics planner wants to maximize **profit per labor hour** across two routes:
+$$\max_{x_1, x_2 \ge 0} \; \frac{40x_1 + 50x_2}{2x_1 + x_2 + 10} \quad \text{subject to} \quad x_1 + x_2 \le 20.$$
+
+#### 2. Step-by-Step Charnes-Cooper Linearization
+As written, dividing by $2x_1 + x_2 + 10$ makes the objective nonlinear. Yet we can rescue linearity from first principles:
+1. Define the scaling factor $t = \frac{1}{2x_1 + x_2 + 10} > 0$ and scaled variables $z_1 = t x_1, \; z_2 = t x_2$.
+2. By definition of $t$, $2z_1 + z_2 + 10t = 1$.
+3. Multiply $x_1 + x_2 \le 20$ by $t > 0$: $z_1 + z_2 \le 20t \implies z_1 + z_2 - 20t \le 0$.
+4. The problem becomes a pure **Linear Program**: $\max \; 40z_1 + 50z_2$ s.t. $2z_1 + z_2 + 10t = 1$, $z_1 + z_2 - 20t \le 0$, $z_1, z_2, t \ge 0$! Recover $x_i^* = z_i^* / t^*$.
 </WorkedExample>
 
-<WorkedExample number="2.3" title="Domain Restrictions via Logarithms">
-In $f(x) = -\ln(x_1) - \ln(x_2)$, the domain is strictly $x_1 > 0, x_2 > 0$. Setting $x_1 = 0$ causes $-\ln(0) = +\infty$, which automatically acts as an interior barrier!
+<WorkedExample number="2.3" title="How Logarithms Enforce Strict Positivity">
+#### 1. Problem Setup
+Suppose an allocation model maximizes utility $U(x_1, x_2) = \ln(x_1) + \ln(x_2)$ subject to $x_1 + x_2 \le 10$.
+
+#### 2. First-Principles Domain Analysis
+Unlike $x_1 + x_2$, $\ln(x_i)$ is only defined for $x_i > 0$. As $x_1 \to 0^+$, $\ln(x_1) \to -\infty$, acting as a natural mathematical barrier that forces diversification ($x_1^* = x_2^* = 5$) and forbids shutting off either channel completely.
 </WorkedExample>
 
 Test how changing equality and inequality bounds alters feasibility interactively:

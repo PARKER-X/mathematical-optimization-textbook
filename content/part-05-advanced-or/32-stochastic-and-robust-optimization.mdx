@@ -23,16 +23,28 @@ Solving a supply chain using "average demand" (**the flaw of averages**) fails c
 
 ## 2. Worked Examples: Newsvendor & Value of Stochastic Solution
 
-<WorkedExample number="32.1" title="Discrete Newsvendor (2 Scenarios)">
-A bakery decides how many loaves $x$ to bake at $2$ USD each before knowing daily demand ($D = 100$ with $p=0.5$, or $D = 200$ with $p=0.5$). Loaves sell for $5$ USD; unsold loaves yield $0$.
-- **Deterministic mean ($D = 150$):** Baking $150$ costs $300$. If $D=100$, revenue $= 500$ (profit $200$); if $D=200$, revenue $= 750$ (profit $450$). Expected profit $= 325$ USD.
-- **Stochastic optimum:** Test $x = 200$: cost $400$; if $D=100$, rev $500$ (profit $100$); if $D=200$, rev $1000$ (profit $600$). Expected profit $= 0.5(100) + 0.5(600) = 350$ USD! Because unit margin ($3$) exceeds unit cost ($2$), baking $200$ beats baking the average $150$ by $+25$ USD (**Value of the Stochastic Solution = 25 USD**)!
+<WorkedExample number="32.1" title="Discrete Newsvendor & Value of Stochastic Solution (First Principles)">
+#### 1. Operational Scenario
+A bakery decides how many loaves $x$ to bake at $c = 2$ USD/loaf before knowing daily demand, which is either **Low ($D = 100$)** with probability $0.5$ or **High ($D = 200$)** with probability $0.5$. Loaves sell for $p = 5$ USD; unsold loaves have $0$ salvage value.
+
+#### 2. Why Planning for Average Demand ($D = 150$) Underperforms
+1. **Deterministic Mean Plan ($x = 150$):** Baking cost $= 2(150) = 300$ USD.
+   - If $D = 100$: sell $100$ loaves $\implies$ revenue $500$, profit $= 500 - 300 = 200$ USD.
+   - If $D = 200$: sell all $150$ loaves $\implies$ revenue $750$, profit $= 750 - 300 = 450$ USD.
+   - Expected profit $= 0.5(200) + 0.5(450) = 325$ USD.
+2. **Two-Stage Stochastic Optimum ($x = 200$):** Baking cost $= 2(200) = 400$ USD.
+   - If $D = 100$: revenue $500$, profit $= 100$ USD.
+   - If $D = 200$: revenue $1000$, profit $= 600$ USD.
+   - Expected profit $= 0.5(100) + 0.5(600) = 350$ USD!
+3. **Value of Stochastic Solution (VSS):** $350 - 325 = +25$ USD/day solely from accounting for asymmetric profit ($+3$ USD) vs. waste ($-2$ USD)!
 </WorkedExample>
 
-<WorkedExample number="32.2" title="Robust Linear Inequality (Box Uncertainty)">
-Suppose $a_1 x_1 + a_2 x_2 \le 100$ where $a_1 \in [1.8, 2.2]$ and $a_2 \in [0.9, 1.1]$ ($x_1, x_2 \ge 0$). The worst-case realization sets coefficients to their upper bounds:
-$$2.2 x_1 + 1.1 x_2 \le 100.$$
-This **robust counterpart** is still a pure LP!
+<WorkedExample number="32.2" title="Robust Linear Inequality Under Box Uncertainty">
+#### 1. Problem Setup
+A factory must guarantee machine hours never exceed $100$ even when unit machining times fluctuate inside boxes: $a_1 \in [1.8, 2.2]$ and $a_2 \in [0.9, 1.1]$ ($x_1, x_2 \ge 0$).
+
+#### 2. Deriving the Robust Counterpart
+Because $x_1, x_2 \ge 0$, the worst-case (largest) LHS $a_1 x_1 + a_2 x_2$ occurs when every coefficient hits its upper bound ($a_1 = 2.2, a_2 = 1.1$). Replacing the uncertain constraint with $2.2 x_1 + 1.1 x_2 \le 100$ immunizes the schedule against **every** realization in the box while remaining a fast **LP**!
 </WorkedExample>
 
 <StepDerivation

@@ -26,12 +26,22 @@ Unlike LP, an NLP optimum can sit in the **smooth interior** of the feasible reg
 
 ## 2. Worked Examples: Linear vs. Nonlinear Optima
 
-<WorkedExample number="22.1" title="Interior Optimum in Nonlinear Programming">
-Minimize $f(x_1, x_2) = (x_1 - 2)^2 + (x_2 - 2)^2$ subject to $0 \le x_1 \le 5, \; 0 \le x_2 \le 5$. Notice the feasible region is a square with 4 corners $(0,0), (5,0), (0,5), (5,5)$, yet the unique optimum is **$(2, 2)$** right in the strict interior!
+<WorkedExample number="22.1" title="Why Nonlinear Optima Leave the Corners">
+#### 1. Problem Setup
+Minimize squared distance to target $(2, 2)$ inside a square factory floor:
+$$\min \; f(x_1, x_2) = (x_1 - 2)^2 + (x_2 - 2)^2 \quad \text{subject to} \quad 0 \le x_1 \le 5, \quad 0 \le x_2 \le 5.$$
+
+#### 2. First-Principles Contrast with LP
+If $f$ were linear, the optimum would always sit at one of the 4 corners $(0,0), (5,0), (0,5), (5,5)$ (where $f$ equals $8, 13, 13, 18$). Instead, $\nabla f = [2(x_1 - 2), 2(x_2 - 2)]^T = 0$ directly inside the square at **$x^* = (2, 2)$** with $f^* = 0$! Nonlinear objectives pull optima into the interior.
 </WorkedExample>
 
-<WorkedExample number="22.2" title="Diminishing Returns Ad Spend">
-With $R(x_1, x_2) = 100\ln(1 + x_1) + 100\ln(1 + x_2)$ and budget $x_1 + x_2 \le 10$, a linear model would put $100\%$ of the budget into one channel. Because $\ln(\cdot)$ is strictly concave, the NLP optimum splits evenly: $x_1^* = x_2^* = 5$!
+<WorkedExample number="22.2" title="Diminishing Returns Forces Diversification">
+#### 1. Marketing Budget Allocation
+A growth team allocates $10$k USD across Search ($x_1$) and Social ($x_2$) where conversions obey $R(x_1, x_2) = 100\ln(1 + x_1) + 100\ln(1 + x_2)$ and $x_1 + x_2 \le 10$.
+
+#### 2. Linear vs. Concave NLP Behavior
+- **Linear model** ($50x_1 + 49x_2$): puts $100\%$ into Search ($x_1 = 10, x_2 = 0$).
+- **Nonlinear diminishing-returns model:** At $x_1 = 10$, marginal return is $\frac{100}{11} \approx 9.1$ per $1$k USD, whereas Social at $x_2 = 0$ offers $\frac{100}{1} = 100$ per $1$k USD! Moving dollars from Search to Social until $\frac{100}{1 + x_1} = \frac{100}{1 + x_2}$ yields the optimal split **$x_1^* = x_2^* = 5$** ($R^* = 200\ln 6 \approx 358.4$ vs. $100\ln 11 \approx 239.8$)!
 </WorkedExample>
 
 Compare convex vs. nonconvex landscapes below:

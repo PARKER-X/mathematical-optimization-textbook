@@ -33,17 +33,29 @@ Explore KKT complementary slackness interactively by sliding $b$:
 
 ## 2. Worked Examples: Solving KKT by Hand
 
-<WorkedExample number="25.1" title="Equality-Constrained Lagrange Multiplier">
-Minimize $f(x_1, x_2) = x_1^2 + x_2^2$ subject to $x_1 + 2x_2 = 10$.
-$\mathcal{L} = x_1^2 + x_2^2 + \lambda(x_1 + 2x_2 - 10)$.
-Stationarity: $2x_1 + \lambda = 0 \implies x_1 = -\lambda/2$, and $2x_2 + 2\lambda = 0 \implies x_2 = -\lambda$.
-Substitute into $x_1 + 2x_2 = 10$: $-\frac{\lambda}{2} - 2\lambda = 10 \implies -\frac{5}{2}\lambda = 10 \implies \lambda^* = -4$, giving **$x^* = (2, 4)$** and $f^* = 20$!
+<WorkedExample number="25.1" title="Equality-Constrained Lagrange Multiplier Step by Step">
+#### 1. Geometric Problem
+Find the point $(x_1, x_2)$ on the line $x_1 + 2x_2 = 10$ that is closest to the origin—i.e., minimize $f(x_1, x_2) = x_1^2 + x_2^2$ subject to $h(x_1, x_2) = x_1 + 2x_2 - 10 = 0$.
+
+#### 2. Step-by-Step Lagrangian Solution
+1. **Form the Lagrangian:** $\mathcal{L}(x_1, x_2, \lambda) = x_1^2 + x_2^2 + \lambda(x_1 + 2x_2 - 10)$.
+2. **Stationarity ($\nabla_x \mathcal{L} = 0$):**
+   $$\frac{\partial \mathcal{L}}{\partial x_1} = 2x_1 + \lambda = 0 \implies x_1 = -\frac{\lambda}{2}, \qquad \frac{\partial \mathcal{L}}{\partial x_2} = 2x_2 + 2\lambda = 0 \implies x_2 = -\lambda.$$
+   Notice $[2x_1, 2x_2]^T = -\lambda [1, 2]^T$: the circle's gradient is parallel to the line's normal vector (geometric tangency!).
+3. **Substitute into Constraint:** $(-\frac{\lambda}{2}) + 2(-\lambda) = 10 \implies -\frac{5}{2}\lambda = 10 \implies \lambda^* = -4$.
+4. **Recover $x^*$ and $f^*$:** $x_1^* = 2, \; x_2^* = 4$, and $f^* = 2^2 + 4^2 = 20$.
 </WorkedExample>
 
-<WorkedExample number="25.2" title="Active vs. Inactive Inequality Cases">
-Minimize $(x_1 - 3)^2 + (x_2 - 2)^2$ s.t. $x_1 + x_2 \le 3$:
-- **Case 1 ($\mu = 0$, inactive):** $x = (3, 2)$, violates $3 + 2 = 5 > 3$ (infeasible).
-- **Case 2 ($\mu > 0$, active $x_1 + x_2 = 3$):** $2(x_1 - 3) + \mu = 0$ and $2(x_2 - 2) + \mu = 0 \implies x_1 + x_2 = 5 - \mu = 3 \implies \mu^* = 2 > 0$, $x^* = (2, 1)$. All 4 KKT conditions hold!
+<WorkedExample number="25.2" title="Active vs. Inactive KKT Case Analysis">
+#### 1. Problem Setup
+Minimize $f(x_1, x_2) = (x_1 - 3)^2 + (x_2 - 2)^2$ subject to $g(x_1, x_2) = x_1 + x_2 - 3 \le 0$.
+
+#### 2. Systematic Two-Case KKT Check
+Because Complementary Slackness says $\mu^* (x_1^* + x_2^* - 3) = 0$, either $\mu^* = 0$ (inactive) or $x_1^* + x_2^* = 3$ (active):
+- **Case 1 ($\mu^* = 0$, constraint inactive):** Stationarity gives $\nabla f = [2(x_1 - 3), 2(x_2 - 2)]^T = 0 \implies (3, 2)$. Check feasibility: $3 + 2 - 3 = +2 > 0$ (**Infeasible! Reject Case 1**).
+- **Case 2 ($x_1^* + x_2^* = 3$, constraint active):** Stationarity gives $2(x_1 - 3) + \mu = 0 \implies x_1 = 3 - \mu/2$, and $2(x_2 - 2) + \mu = 0 \implies x_2 = 2 - \mu/2$.
+  Plug into active boundary: $(3 - \mu/2) + (2 - \mu/2) = 3 \implies 5 - \mu = 3 \implies \mu^* = 2$.
+- **Verify Dual Feasibility:** $\mu^* = 2 \ge 0$ holds! Thus $x^* = (2, 1)$ is the unique global optimum with $f^* = 2$.
 </WorkedExample>
 
 <NumericCheck

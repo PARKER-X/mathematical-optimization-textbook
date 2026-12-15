@@ -31,21 +31,38 @@ For any $\le$ constraint $a_i^T x \le b_i$, **slack** is $s_i = b_i - a_i^T x \g
 
 ## 3. Worked Examples & Interactive Sandbox
 
-<WorkedExample number="7.1" title="Slack & Surplus in Action">
-Suppose we add a third constraint: minimum order $x_1 + x_2 \ge 5$. At the vertex $(3, 4)$:
-- Carpentry slack: $s_1 = 10 - (2(3) + 4) = 0$ (binding).
-- Finishing slack: $s_2 = 11 - (3 + 2(4)) = 0$ (binding).
-- Order surplus: $e_3 = (3 + 4) - 5 = 2$ (non-binding, $+2$ units above minimum!).
+<WorkedExample number="7.1" title="Slack, Surplus & Binding Constraints in Action">
+#### 1. Problem Setup
+Start with Eq. (7.1): $\max \; 40x_1 + 30x_2$ s.t. $2x_1 + x_2 \le 10$ (Carpentry), $x_1 + 2x_2 \le 11$ (Finishing), and add a minimum total output contract $x_1 + x_2 \ge 5$.
+
+#### 2. Evaluating at Vertex $(x_1, x_2) = (3, 4)$
+1. **Carpentry slack:** $s_1 = 10 - (2(3) + 4) = 10 - 10 = 0\text{ hr}$. Because $s_1 = 0$, Carpentry is **binding** ($100\%$ utilized).
+2. **Finishing slack:** $s_2 = 11 - (3 + 2(4)) = 11 - 11 = 0\text{ hr}$. Also **binding**.
+3. **Order surplus:** $e_3 = (3 + 4) - 5 = 7 - 5 = 2\text{ units} > 0$. Because $e_3 > 0$, the minimum contract is **non-binding** (we exceed it by $2$ units).
+4. **Total Profit:** $40(3) + 30(4) = 120 + 120 = 240$ USD.
 </WorkedExample>
 
-<WorkedExample number="7.2" title="Redundant Constraint Example">
-If management adds $x_1 \le 8$ to Eq. (7.1), notice that $2x_1 + x_2 \le 10$ with $x_2 \ge 0$ already forces $x_1 \le 5$. Thus $x_1 \le 8$ never touches the feasible polygon—it is **redundant**.
+<WorkedExample number="7.2" title="How to Spot a Redundant Constraint">
+#### 1. Scenario
+Suppose a new safety rule limits Desks to $x_1 \le 8$. Does this change our optimal plan $(3, 4)$?
+
+#### 2. First-Principles Proof
+From the Carpentry constraint $2x_1 + x_2 \le 10$ and non-negativity $x_2 \ge 0$, we already know $2x_1 \le 10 \implies x_1 \le 5$. Every feasible point already satisfies $x_1 \le 5 < 8$, so $x_1 \le 8$ never touches the feasible region—it is **redundant** and has zero impact on $Z^*$.
 </WorkedExample>
 
-<WorkedExample number="7.3" title="Blending Oil Refinery LP">
-A refinery blends Crude A ($x_1$, $30$ USD/bbl, $80\%$ octane) and Crude B ($x_2$, $20$ USD/bbl, $60\%$ octane) to produce $100$ barrels with average octane $\ge 72\%$:
-$$\min \; 30x_1 + 20x_2 \quad \text{s.t.} \quad x_1 + x_2 = 100, \quad 0.80x_1 + 0.60x_2 \ge 72, \quad x_1, x_2 \ge 0.$$
-Notice $0.80x_1 + 0.60(100 - x_1) \ge 72 \implies 0.20x_1 \ge 12 \implies x_1^* = 60, x_2^* = 40$, minimum cost $= 2600$ USD!
+<WorkedExample number="7.3" title="Refinery Blending Cost Minimization (Complete Solve)">
+#### 1. Operational Problem
+A refinery blends **Crude A ($x_1$ barrels)** and **Crude B ($x_2$ barrels)** to produce an exact $100$-barrel batch with average octane $\ge 72\%$.
+- Crude A: $30$ USD/bbl, $80\%$ octane.
+- Crude B: $20$ USD/bbl, $60\%$ octane.
+
+#### 2. Formulating & Solving Step by Step
+1. **Objective (USD):** $\min \; C = 30x_1 + 20x_2$.
+2. **Batch volume:** $x_1 + x_2 = 100 \implies x_2 = 100 - x_1$.
+3. **Octane blend:** $\frac{80x_1 + 60x_2}{100} \ge 72 \implies 0.80 x_1 + 0.60 x_2 \ge 72$.
+4. **Substitute $x_2 = 100 - x_1$:**
+   $$0.80 x_1 + 0.60(100 - x_1) \ge 72 \implies 60 + 0.20 x_1 \ge 72 \implies x_1 \ge 60.$$
+5. **Economic choice:** Since Crude A ($30$ USD) is more expensive than Crude B ($20$ USD), we use the **minimum** required Crude A: $x_1^* = 60\text{ bbl}$, $x_2^* = 40\text{ bbl}$, for minimum cost $30(60) + 20(40) = 1800 + 800 = 2600$ USD!
 </WorkedExample>
 
 Toggle constraints on/off below to test how binding limits, infeasibility, and unboundedness arise:
