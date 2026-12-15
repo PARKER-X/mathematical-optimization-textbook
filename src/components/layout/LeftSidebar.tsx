@@ -6,8 +6,10 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   Circle,
   Filter,
+  PanelLeftClose,
 } from "lucide-react";
 import type { PartGroup } from "@/types/book";
 import { loadProgress } from "@/lib/progress";
@@ -16,15 +18,20 @@ interface LeftSidebarProps {
   parts: PartGroup[];
   currentSlug: string;
   onNavigate?: () => void;
+  onCollapseSidebar?: () => void;
 }
+
+const PROGRESS_COLLAPSE_KEY = "math-opt-progress-collapsed-v1";
 
 export function LeftSidebar({
   parts,
   currentSlug,
   onNavigate,
+  onCollapseSidebar,
 }: LeftSidebarProps) {
   const [completedSlugs, setCompletedSlugs] = useState<string[]>([]);
   const [filterText, setFilterText] = useState("");
+  const [progressCollapsed, setProgressCollapsed] = useState(false);
   const [expandedParts, setExpandedParts] = useState<Record<string, boolean>>(
     () => {
       const init: Record<string, boolean> = {};
@@ -38,9 +45,27 @@ export function LeftSidebar({
   useEffect(() => {
     const sync = () => setCompletedSlugs(loadProgress().completedSlugs);
     sync();
+    try {
+      const saved = window.localStorage.getItem(PROGRESS_COLLAPSE_KEY);
+      if (saved === "true") setProgressCollapsed(true);
+    } catch {
+      // ignore
+    }
     window.addEventListener("math-opt-progress-change", sync);
     return () => window.removeEventListener("math-opt-progress-change", sync);
   }, []);
+
+  const toggleProgressCard = () => {
+    setProgressCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(PROGRESS_COLLAPSE_KEY, String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   const totalChapters = parts.reduce((acc, p) => acc + p.chapters.length, 0);
   const completedCount = completedSlugs.length;
@@ -55,19 +80,50 @@ export function LeftSidebar({
 
   return (
     <nav aria-label="Book chapters" className="flex flex-col gap-3.5 text-sm">
-      <div className="brutal-card p-3">
-        <div className="flex items-center justify-between font-mono text-[11px] font-medium text-muted mb-1.5">
-          <span>PROGRESS</span>
-          <span className="text-ink font-bold">
-            {completedCount}/{totalChapters} ({pct}%)
-          </span>
+      {/* Collapsible Study Progress Card */}
+      <div className="brutal-card px-3 py-2.5">
+        <div className="flex items-center justify-between gap-2 font-mono text-[11px] font-medium text-muted">
+          <button
+            type="button"
+            onClick={toggleProgressCard}
+            aria-expanded={!progressCollapsed}
+            title={progressCollapsed ? "Expand progress" : "Collapse progress"}
+            className="flex flex-1 items-center justify-between gap-2 text-left hover:text-ink transition-colors"
+          >
+            <span className="flex items-center gap-1.5">
+              {progressCollapsed ? (
+                <ChevronDown className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronUp className="h-3.5 w-3.5" />
+              )}
+              <span>PROGRESS</span>
+            </span>
+            <span className="text-ink font-bold">
+              {completedCount}/{totalChapters} ({pct}%)
+            </span>
+          </button>
+
+          {onCollapseSidebar && (
+            <button
+              type="button"
+              onClick={onCollapseSidebar}
+              title="Collapse chapters sidebar"
+              aria-label="Collapse chapters sidebar"
+              className="rounded p-1 text-muted hover:bg-[var(--bg-subtle)] hover:text-ink transition-colors"
+            >
+              <PanelLeftClose className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
-        <div className="h-2 w-full overflow-hidden rounded-full border border-[var(--border-color)] bg-paper">
-          <div
-            className="h-full bg-[#5eead4] transition-all duration-300"
-            style={{ width: `${pct}%` }}
-          />
-        </div>
+
+        {!progressCollapsed && (
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full border border-[var(--border-color)] bg-paper">
+            <div
+              className="h-full bg-[#5eead4] transition-all duration-300"
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+        )}
       </div>
 
       {/* Quick Chapter Filter */}

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { PanelLeftOpen, X } from "lucide-react";
 import type { HeadingItem, PartGroup } from "@/types/book";
 import { SiteHeader } from "./SiteHeader";
 import { LeftSidebar } from "./LeftSidebar";
@@ -27,6 +27,7 @@ export function ReadingShell({
   const [searchOpen, setSearchOpen] = useState(false);
   const [leftDrawerOpen, setLeftDrawerOpen] = useState(false);
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
+  const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [scrollPct, setScrollPct] = useState(0);
 
   useEffect(() => {
@@ -85,11 +86,29 @@ export function ReadingShell({
 
       <div className="mx-auto flex w-full max-w-[1440px] flex-1 gap-8 px-4 sm:px-6 py-8">
         {/* Desktop Left Sidebar */}
-        <aside className="no-print hidden xl:block w-[280px] shrink-0">
-          <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-2">
-            <LeftSidebar parts={parts} currentSlug={currentSlug} />
+        {leftCollapsed ? (
+          <div className="no-print hidden xl:block shrink-0">
+            <button
+              type="button"
+              onClick={() => setLeftCollapsed(false)}
+              title="Expand chapters sidebar"
+              className="brutal-btn sticky top-20 inline-flex items-center gap-1.5 rounded-md bg-surface px-2.5 py-2 font-mono text-xs font-semibold text-ink"
+            >
+              <PanelLeftOpen className="h-4 w-4" />
+              <span>Chapters</span>
+            </button>
           </div>
-        </aside>
+        ) : (
+          <aside className="no-print hidden xl:block w-[280px] shrink-0">
+            <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-2">
+              <LeftSidebar
+                parts={parts}
+                currentSlug={currentSlug}
+                onCollapseSidebar={() => setLeftCollapsed(true)}
+              />
+            </div>
+          </aside>
+        )}
 
         {/* Center Content */}
         <main className="min-w-0 flex-1">

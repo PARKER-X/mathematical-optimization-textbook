@@ -16,18 +16,34 @@ prerequisites:
 readingTime: "55 min"
 ---
 
-## 1. Why Optimization SaaS Exists (and Why Spreadsheets Fail)
+## 1. The SaaS Problem Statement: "Apex Precision" Decision Engine
 
-Most operations teams start with a multi-tab Excel workbook. Spreadsheets break the moment a business scales:
-- Excel Solver hits variable limits or stalls for 40 minutes on integer routing/scheduling models.
+Before writing a single line of FastAPI or Python, every Optimization SaaS must start from a **concrete, recurring business problem** that costs a real organization money every week.
+
+### Business Scenario & Operational Pain
+**Apex Precision & Distribution Co.** operates a precision manufacturing workshop and regional distribution network. Every Monday morning, planners must answer three coupled operational questions using data exported from their ERP:
+1. **Production Mix (LP / ILP):** Given weekly **Machining** ($b_1 = 100\text{ hr}$) and **Assembly** ($b_2 = 80\text{ hr}$) capacity, how many **Industrial Valves ($x_1$)** and **Hydraulic Pumps ($x_2$)** should the factory build to maximize weekly profit ($c_1 x_1 + c_2 x_2$)? When batch contracts require whole units, variables must satisfy $x_1, x_2 \in \mathbb{Z}_{\ge 0}$.
+2. **Warehouse Network (MILP):** Which candidate regional warehouses ($y_i \in \{0,1\}$, fixed lease $f_i$) should stay open and how much volume ($x_{ij} \ge 0$) should ship to each customer zone to meet demand $d_j$ at minimum fixed + freight cost?
+3. **Treasury Reserve Allocation (Convex QP):** How should cash reserves ($w_k \ge 0, \sum w_k = 1$) be allocated across short-term instruments to minimize portfolio variance ($w^T \Sigma w$) while guaranteeing target yield $\mu^T w \ge R_{\min}$?
+
+### Formal Mathematical Problem Statement for `opt_saas/`
+
+<EquationBlock
+  tex="\max_{x_1, x_2 \ge 0} \; c_1 x_1 + c_2 x_2 \quad \text{s.t.} \quad 2x_1 + x_2 \le b_1, \quad x_1 + 2x_2 \le b_2, \quad x_1, x_2 \in \mathbb{R} \text{ or } \mathbb{Z}"
+  number="44.1"
+  caption="Core production optimization kernel implemented in opt_saas/models/production_lp.py."
+/>
+
+**Why spreadsheets fail here:**
+- Planners cannot safely edit 200+ constraints in Excel without breaking formulas or hitting Solver's variable ceiling.
+- Executives ask *"What happens to profit if we add 10 hours of Assembly overtime?"* (requiring automated **shadow prices $y^*$**) and *"What is the cost of enforcing whole-unit integer batches?"* (requiring automated **integrality gap** comparison).
 - There is no immutable audit trail of *which* dataset version produced last week's plan.
-- Planners need **what-if scenario comparison** ("Baseline vs. +10 Assembly Hours vs. Integer-Only") and **plain-English bottleneck alerts**—not `Primal Infeasible` errors.
 
 | Software Category | Core Question | Example Output |
 | :--- | :--- | :--- |
 | **BI Dashboard** | *What happened last quarter?* | Chart showing $12\%$ overtime spike |
 | **ML Forecasting** | *What will demand be next week?* | Forecast: $1,420 \pm 90$ units |
-| **Optimization SaaS** | *What exact plan should we execute?* | Open Warehouse B, ship $420$ units via Route 3, save $18,400$ USD/wk |
+| **Optimization SaaS (`opt_saas/`)** | *What exact plan should we execute?* | Build $(40, 20)$ units for $2,600$ USD profit; Assembly shadow price $= 20$ USD/hr |
 
 ## 2. Production Architecture: Never Run Solvers in HTTP Handlers
 
