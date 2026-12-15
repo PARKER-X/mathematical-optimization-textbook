@@ -85,8 +85,8 @@ export function ReadingShell({
       </div>
 
       <div
-        className={`mx-auto flex w-full max-w-[1440px] flex-1 px-4 sm:px-6 py-8 ${
-          leftCollapsed ? "gap-4" : "gap-8"
+        className={`mx-auto flex w-full max-w-[1400px] flex-1 px-4 sm:px-6 py-6 ${
+          leftCollapsed ? "gap-3" : "gap-5"
         }`}
       >
         {/* Desktop Left Sidebar */}
@@ -103,8 +103,8 @@ export function ReadingShell({
             </button>
           </div>
         ) : (
-          <aside className="no-print hidden xl:block w-[280px] shrink-0">
-            <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-2">
+          <aside className="no-print hidden xl:block w-[256px] shrink-0">
+            <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-1.5">
               <LeftSidebar
                 parts={parts}
                 currentSlug={currentSlug}
@@ -116,20 +116,14 @@ export function ReadingShell({
 
         {/* Center Content */}
         <main className="min-w-0 flex-1">
-          <article
-            className={`${
-              leftCollapsed
-                ? "w-full max-w-[1060px]"
-                : "mx-auto max-w-[74ch]"
-            } ${sizeClass}`}
-          >
+          <article className={`w-full ${sizeClass}`}>
             {children}
           </article>
         </main>
 
         {/* Desktop Right Sidebar */}
-        <aside className="no-print hidden lg:block w-[235px] shrink-0">
-          <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pl-2">
+        <aside className="no-print hidden lg:block w-[216px] shrink-0">
+          <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pl-1.5">
             <RightSidebar headings={headings} slug={currentSlug} />
           </div>
         </aside>

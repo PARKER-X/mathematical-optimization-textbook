@@ -239,9 +239,9 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
     <div className="min-h-screen text-ink">
       <SiteHeader onOpenSearch={() => setSearchOpen(true)} />
 
-      <main className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16 space-y-20">
+      <main className="mx-auto max-w-[1400px] px-4 sm:px-6 py-8 sm:py-10 space-y-14">
         {/* HERO SECTION (Field Guide Style) */}
-        <section className="grid gap-10 lg:grid-cols-[1.05fr_1fr] items-center">
+        <section className="grid gap-8 lg:grid-cols-[1.05fr_1fr] items-center">
           <div className="space-y-6">
             <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-widest text-muted">
               <span className="inline-block h-2 w-2 bg-ink" />
