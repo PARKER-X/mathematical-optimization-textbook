@@ -2,11 +2,6 @@
 
 import React, { useMemo, useState } from "react";
 
-// Minimize f(x) = 0.5 * (x - 1)^2 + 0.6 * sin(2 * x) + 1.2
-function f(x: number): number {
-  return 0.5 * (x - 1) * (x - 1) + 0.35 * (x * x * 0.1) + 0.5;
-}
-
 // Clean convex quadratic with gentle asymmetry: f(x) = 0.45*(x - 0.5)^2 + 0.6
 function fQuad(x: number): number {
   return 0.45 * (x - 0.5) * (x - 0.5) + 0.6;

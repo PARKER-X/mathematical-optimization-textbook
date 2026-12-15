@@ -47,7 +47,7 @@ If a hospital requires at least $6$ nurses on duty ($x_1 + x_2 \ge 6$), setting 
 <WorkedExample number="11.1" title="Phase I Finding a Valid BFS">
 Minimize $Z = 2x_1 + 3x_2$ s.t. $x_1 + x_2 \ge 6$, $x_1 \le 4$, $x_1, x_2 \ge 0$.
 Standard form with artificial $a_1$: $x_1 + x_2 - e_1 + a_1 = 6$, $x_1 + s_2 = 4$.
-Phase I minimizes $W = a_1 = 6 - x_1 - x_2 + e_1$. Pivoting $x_1$ in gives $(4, 0, s_2=0, a_1=2, W=2)$; pivoting $x_2$ in gives $(4, 2, s_2=0, a_1=0, W=0)$. Phase I succeeds with BFS $(4, 2)$! Phase II then improves along $x_1 + x_2 = 6$ to $(0, 6)$ with $Z^* = 18$? Wait: $(0, 6)$ has $x_1 = 0 \le 4$ and $Z = 2(0) + 3(6) = 18$, whereas $(4, 2)$ has $Z = 2(4) + 3(2) = 14$! So Phase II stays at $(4, 2)$ with $Z^* = 14$!
+Phase I minimizes $W = a_1 = 6 - x_1 - x_2 + e_1$. Pivoting $x_1$ in gives $(4, 0, s_2=0, a_1=2, W=2)$; pivoting $x_2$ in gives $(4, 2, s_2=0, a_1=0, W=0)$. Phase I succeeds with BFS $(4, 2)$! In Phase II, substituting $x_1 = 4 - s_2$ and $x_2 = 2 + s_2 + e_1$ into $Z = 2x_1 + 3x_2$ gives $Z = 14 + s_2 + 3e_1$: both non-basic reduced costs are strictly positive ($\bar{c}_{s_2} = +1 > 0, \; \bar{c}_{e_1} = +3 > 0$), certifying that **$(4, 2)$ with $Z^* = 14$** is already optimal for minimization!
 </WorkedExample>
 
 <WorkedExample number="11.2" title="Phase I Infeasibility Certificate from First Principles">

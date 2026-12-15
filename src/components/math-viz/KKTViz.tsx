@@ -18,7 +18,7 @@ export function KKTViz() {
   const width = 380;
   const height = 260;
   const pad = 34;
-  const maxC = 6;
+  const maxC = 7;
   const sx = (x: number) => pad + (x / maxC) * (width - 2 * pad);
   const sy = (y: number) => height - pad - (y / maxC) * (height - 2 * pad);
 
@@ -40,29 +40,41 @@ export function KKTViz() {
 
       <div className="grid gap-5 md:grid-cols-[1fr_215px] items-center">
         <svg viewBox={`0 0 ${width} ${height}`} className="w-full max-w-[400px] mx-auto">
+          <defs>
+            <clipPath id="kkt-plot-clip">
+              <rect
+                x={pad}
+                y={pad}
+                width={width - 2 * pad}
+                height={height - 2 * pad}
+              />
+            </clipPath>
+          </defs>
           <line x1={sx(0)} y1={sy(0)} x2={sx(maxC)} y2={sy(0)} stroke="currentColor" strokeOpacity={0.3} />
           <line x1={sx(0)} y1={sy(0)} x2={sx(0)} y2={sy(maxC)} stroke="currentColor" strokeOpacity={0.3} />
 
-          {/* Feasible triangle x1 + x2 <= b */}
-          <polygon
-            points={`${sx(0)},${sy(0)} ${sx(b)},${sy(0)} ${sx(0)},${sy(b)}`}
-            className="fill-sky-500/15 stroke-sky-600"
-            strokeWidth={1.8}
-          />
-
-          {/* Level-set circles centered at (3, 2.5) */}
-          {[0.6, 1.3, 2.1].map((r) => (
-            <circle
-              key={r}
-              cx={sx(3)}
-              cy={sy(2.5)}
-              r={(r / maxC) * (width - 2 * pad)}
-              fill="none"
-              stroke="currentColor"
-              strokeOpacity={0.18}
-              strokeDasharray="3 3"
+          <g clipPath="url(#kkt-plot-clip)">
+            {/* Feasible triangle x1 + x2 <= b */}
+            <polygon
+              points={`${sx(0)},${sy(0)} ${sx(b)},${sy(0)} ${sx(0)},${sy(b)}`}
+              className="fill-sky-500/15 stroke-sky-600"
+              strokeWidth={1.8}
             />
-          ))}
+
+            {/* Level-set circles centered at (3, 2.5) */}
+            {[0.6, 1.3, 2.1].map((r) => (
+              <circle
+                key={r}
+                cx={sx(3)}
+                cy={sy(2.5)}
+                r={(r / maxC) * (width - 2 * pad)}
+                fill="none"
+                stroke="currentColor"
+                strokeOpacity={0.18}
+                strokeDasharray="3 3"
+              />
+            ))}
+          </g>
 
           {/* Unconstrained center */}
           <circle cx={sx(3)} cy={sy(2.5)} r={3.5} fill="#6366f1" />

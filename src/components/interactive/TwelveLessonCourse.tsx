@@ -95,7 +95,7 @@ export function TwelveLessonCourse() {
 
       {/* 2-Column Lesson Selector + Detail */}
       <div className="grid gap-5 lg:grid-cols-[0.85fr_1.35fr] items-start">
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           {TWELVE_LESSONS.map((l) => {
             const active = l.id === activeId;
             const done = completedIds.includes(l.id);
@@ -124,7 +124,7 @@ export function TwelveLessonCourse() {
           })}
         </div>
 
-        <div className="brutal-card p-5 space-y-4">
+        <div className="brutal-card min-w-0 p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 font-mono text-xs">
               <span className="text-muted">

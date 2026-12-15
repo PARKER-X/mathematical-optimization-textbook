@@ -48,27 +48,30 @@ export const OPT_SAAS_FILES: ProjectFile[] = [
     badgeColor: "#fdba74",
     whyExists: "HTTP front door: validates payloads with Pydantic, enqueues optimization jobs, and serves 202/200 responses.",
     calledBy: ["uvicorn / client"],
-    calls: ["schemas.py", "queue_worker.py", "engine.py"],
+    calls: ["schemas.py", "queue_worker.py"],
     readsWrites: "Reads job status & duals from job store; writes new queued jobs.",
     code: `from fastapi import FastAPI, BackgroundTasks, HTTPException
 import uuid
 from schemas import ProductionRequest, JobResponse
-from queue_worker import JOBS, run_optimization_job
+from queue_worker import JOBS, JOBS_LOCK, run_optimization_job
 
 app = FastAPI(title="OptSaaS Production Engine", version="1.0.0")
 
 @app.post("/v1/jobs", response_model=JobResponse, status_code=202)
 def submit_job(req: ProductionRequest, bg: BackgroundTasks):
     job_id = str(uuid.uuid4())
-    JOBS[job_id] = {"job_id": job_id, "status": "QUEUED", "result": None}
+    with JOBS_LOCK:
+        JOBS[job_id] = {"job_id": job_id, "status": "QUEUED", "result": None}
+        snapshot = dict(JOBS[job_id])
     bg.add_task(run_optimization_job, job_id, req)
-    return JOBS[job_id]
+    return snapshot
 
 @app.get("/v1/jobs/{job_id}", response_model=JobResponse)
 def get_job(job_id: str):
-    if job_id not in JOBS:
-        raise HTTPException(status_code=404, detail="Job not found")
-    return JOBS[job_id]`,
+    with JOBS_LOCK:
+        if job_id not in JOBS:
+            raise HTTPException(status_code=404, detail="Job not found")
+        return dict(JOBS[job_id])`,
     annotations: [
       {
         lines: "L1-L6",
@@ -78,18 +81,18 @@ def get_job(job_id: str):
         desc: "Imports Pydantic request schemas and the background worker so HTTP handlers never block on solver CPU.",
       },
       {
-        lines: "L8-L13",
+        lines: "L8-L15",
         startLine: 8,
-        endLine: 13,
+        endLine: 15,
         title: "202 Accepted Job Submission",
-        desc: "Generates a UUID, stores QUEUED state, and dispatches the solver task asynchronously.",
+        desc: "Generates a UUID, stores thread-safe QUEUED state under lock, and dispatches the solver task asynchronously.",
       },
       {
-        lines: "L15-L19",
-        startLine: 15,
-        endLine: 19,
+        lines: "L17-L22",
+        startLine: 17,
+        endLine: 22,
         title: "Status & Solution Polling",
-        desc: "Returns 404 for unknown IDs or the completed primal plan, shadow prices, and slack.",
+        desc: "Returns 404 for unknown IDs or a snapshot of the completed primal plan, shadow prices, and slack.",
       },
     ],
     quiz: [
@@ -257,28 +260,33 @@ def execute_pipeline(req: ProductionRequest) -> dict:
     calledBy: ["main.py"],
     calls: ["engine.py"],
     readsWrites: "Updates JOBS state store with results or error messages.",
-    code: `from typing import Dict, Any
+    code: `import threading
+from typing import Dict, Any
 from schemas import ProductionRequest
 from engine import execute_pipeline
 
 JOBS: Dict[str, Dict[str, Any]] = {}
+JOBS_LOCK = threading.Lock()
 
 def run_optimization_job(job_id: str, req: ProductionRequest) -> None:
-    JOBS[job_id]["status"] = "RUNNING"
+    with JOBS_LOCK:
+        JOBS[job_id]["status"] = "RUNNING"
     try:
         result = execute_pipeline(req)
-        JOBS[job_id]["status"] = "COMPLETED"
-        JOBS[job_id]["result"] = result
+        with JOBS_LOCK:
+            JOBS[job_id]["status"] = "COMPLETED"
+            JOBS[job_id]["result"] = result
     except Exception as exc:
-        JOBS[job_id]["status"] = "FAILED"
-        JOBS[job_id]["result"] = {"error": str(exc)}`,
+        with JOBS_LOCK:
+            JOBS[job_id]["status"] = "FAILED"
+            JOBS[job_id]["result"] = {"error": str(exc)}`,
     annotations: [
       {
-        lines: "L7-L15",
-        startLine: 7,
-        endLine: 15,
+        lines: "L9-L20",
+        startLine: 9,
+        endLine: 20,
         title: "Safe Lifecycle Wrapper",
-        desc: "Transitions status cleanly and captures exceptions so worker crashes never leave jobs stuck in RUNNING.",
+        desc: "Transitions status under lock and captures exceptions so worker crashes never leave jobs stuck in RUNNING.",
       },
     ],
     quiz: [
@@ -325,16 +333,20 @@ def solve_production_model(
 
     if not integer_only:
         res = linprog(c, A_ub=A, b_ub=b, bounds=[(0, None), (0, None)], method="highs")
+        if not res.success or res.x is None:
+            return {"status": res.message, "x": None, "objective": None, "slack": None, "raw_duals": None}
         duals = (-res.ineqlin.marginals).tolist()
         slack = res.slack.tolist()
     else:
         constraints = LinearConstraint(A, -np.inf, b)
         res = milp(c=c, integrality=[1, 1], bounds=Bounds(0, np.inf), constraints=constraints)
+        if not res.success or res.x is None:
+            return {"status": res.message, "x": None, "objective": None, "slack": None, "raw_duals": None}
         duals = None
         slack = (b - A @ res.x).tolist()
 
     return {
-        "status": "Optimal" if res.success else res.message,
+        "status": "Optimal",
         "x": {"valves": float(res.x[0]), "pumps": float(res.x[1])},
         "objective": float(-res.fun),
         "slack": {"machining": float(slack[0]), "assembly": float(slack[1])},
@@ -349,16 +361,16 @@ def solve_production_model(
         desc: "SciPy minimizes c^T x by default, so maximizing profit c_valve*x1 + c_pump*x2 minimizes -c^T x.",
       },
       {
-        lines: "L11-L15",
+        lines: "L11-L16",
         startLine: 11,
-        endLine: 15,
+        endLine: 16,
         title: "Continuous LP via HiGHS",
-        desc: "Solves the LP and extracts dual shadow prices from res.ineqlin.marginals.",
+        desc: "Solves the LP, guards against non-optimal outcomes, and extracts dual shadow prices from res.ineqlin.marginals.",
       },
       {
-        lines: "L16-L19",
-        startLine: 16,
-        endLine: 19,
+        lines: "L17-L22",
+        startLine: 17,
+        endLine: 22,
         title: "Pure Integer ILP via Branch & Cut",
         desc: "Passes integrality=[1, 1] to scipy.optimize.milp (powered by HiGHS Branch-and-Cut).",
       },
@@ -410,9 +422,16 @@ def solve_facility_location(warehouses, customers, fixed_cost, cap, demand, ship
         m += pulp.lpSum(x[i, j] for i in warehouses) == demand[j]
     for i in warehouses:
         m += pulp.lpSum(x[i, j] for j in customers) <= cap[i] * y[i]
+        for j in customers:
+            m += x[i, j] <= min(cap[i], demand[j]) * y[i]
 
     m.solve(pulp.PULP_CBC_CMD(msg=False))
-    return {"status": pulp.LpStatus[m.status], "cost": pulp.value(m.objective)}`,
+    return {
+        "status": pulp.LpStatus[m.status],
+        "cost": pulp.value(m.objective),
+        "open": [i for i in warehouses if (pulp.value(y[i]) or 0) > 0.5],
+        "shipments": {(i, j): pulp.value(x[i, j]) for i in warehouses for j in customers if (pulp.value(x[i, j]) or 0) > 1e-6},
+    }`,
     annotations: [
       {
         lines: "L5-L6",
@@ -422,11 +441,11 @@ def solve_facility_location(warehouses, customers, fixed_cost, cap, demand, ship
         desc: "y[i] is Binary {0,1} (open/close); x[i,j] >= 0 is continuous shipping volume.",
       },
       {
-        lines: "L14-L15",
+        lines: "L14-L17",
         startLine: 14,
-        endLine: 15,
-        title: "Tight Capacity Linking Constraint",
-        desc: "Sum of shipments out of warehouse i cannot exceed cap[i] * y[i] (0 if closed).",
+        endLine: 17,
+        title: "Tight Capacity & Disaggregate Linking Cuts",
+        desc: "Aggregate cap[i]*y[i] plus disaggregate x[i,j] <= min(cap[i], demand[j])*y[i] tighten the LP relaxation.",
       },
     ],
     quiz: [
@@ -462,25 +481,28 @@ import numpy as np
 
 def solve_portfolio(mu: np.ndarray, Sigma: np.ndarray, target_return: float) -> dict:
     n = len(mu)
+    Sigma_sym = 0.5 * (Sigma + Sigma.T)
     w = cp.Variable(n)
-    risk = cp.quad_form(w, Sigma)
+    risk = cp.quad_form(w, cp.psd_wrap(Sigma_sym))
     prob = cp.Problem(
         cp.Minimize(risk),
         [mu @ w >= target_return, cp.sum(w) == 1, w >= 0],
     )
     prob.solve()
+    if prob.status not in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE) or w.value is None:
+        return {"status": prob.status, "weights": None, "std_dev": None}
     return {
         "status": prob.status,
         "weights": np.round(w.value, 4).tolist(),
-        "std_dev": float(np.sqrt(prob.value)),
+        "std_dev": float(np.sqrt(max(0.0, float(prob.value)))),
     }`,
     annotations: [
       {
-        lines: "L7-L11",
-        startLine: 7,
-        endLine: 11,
-        title: "Convex Quadratic Objective",
-        desc: "cp.quad_form(w, Sigma) is convex whenever covariance Sigma is positive semidefinite.",
+        lines: "L6-L14",
+        startLine: 6,
+        endLine: 14,
+        title: "Convex Quadratic Objective & Status Guard",
+        desc: "cp.psd_wrap(Sigma_sym) guarantees DCP convexity and explicit status checking prevents NoneType errors if target_return is infeasible.",
       },
     ],
     quiz: [
@@ -568,20 +590,26 @@ def verify_solution(x: dict, req: ProductionRequest, tol: float = 1e-6) -> None:
     code: `def compute_shadow_prices(raw: dict) -> dict:
     duals = raw.get("raw_duals") or [0.0, 0.0]
     y_mach, y_asm = float(duals[0]), float(duals[1])
+    if y_mach <= 1e-6 and y_asm <= 1e-6:
+        rec = "Neither resource is binding (zero shadow prices)"
+    elif abs(y_asm - y_mach) <= 1e-6:
+        rec = "Equal marginal value on both resources"
+    elif y_asm > y_mach:
+        rec = "Expand Assembly first"
+    else:
+        rec = "Expand Machining first"
     return {
         "machining_usd_per_hr": round(y_mach, 4),
         "assembly_usd_per_hr": round(y_asm, 4),
-        "recommendation": (
-            "Expand Assembly first" if y_asm > y_mach else "Expand Machining first"
-        ),
+        "recommendation": rec,
     }`,
     annotations: [
       {
-        lines: "L1-L10",
+        lines: "L1-L16",
         startLine: 1,
-        endLine: 10,
+        endLine: 16,
         title: "Economic Interpretation of Duals",
-        desc: "Maps dual variables y1, y2 to marginal dollar value per extra resource hour.",
+        desc: "Maps dual variables y1, y2 to marginal dollar value per extra resource hour and handles ties or non-binding slacks cleanly.",
       },
     ],
     quiz: [
@@ -702,7 +730,7 @@ pytest==8.3.3`,
     file: "solvers/sensitivity.py",
     command: "python -c \"from solvers.sensitivity import compute_shadow_prices; print(compute_shadow_prices({'raw_duals':[10,20]}))\"",
     checkpoint: "Verify machining = 10.0 USD/hr, assembly = 20.0 USD/hr.",
-    code: OPT_SAAS_FILES[6].code,
+    code: OPT_SAAS_FILES[8].code,
   },
   {
     id: 5,
@@ -732,7 +760,7 @@ print("Integer optimum:", res.x, "Z*:", -res.fun)`,
     badgeColor: "#86efac",
     goal: "Combine binary opening decisions y_i with continuous shipping flows x_ij.",
     file: "models/facility_milp.py",
-    command: "python -m models.facility_milp",
+    command: "python -c \"from models.facility_milp import solve_facility_location; print(solve_facility_location(['N','S'], ['C1','C2'], {'N':40,'S':30}, {'N':100,'S':100}, {'C1':40,'C2':30}, {('N','C1'):2,('N','C2'):4,('S','C1'):5,('S','C2'):1}))\"",
     checkpoint: "Confirm closed warehouses carry zero outbound flow.",
     code: OPT_SAAS_FILES[5].code,
   },
@@ -743,7 +771,7 @@ print("Integer optimum:", res.x, "Z*:", -res.fun)`,
     badgeColor: "#93c5fd",
     goal: "Minimize portfolio variance w^T Sigma w using CVXPY Disciplined Convex Programming.",
     file: "models/portfolio_qp.py",
-    command: "python -m models.portfolio_qp",
+    command: "python -c \"import numpy as np; from models.portfolio_qp import solve_portfolio; print(solve_portfolio(np.array([0.07,0.14]), np.diag([0.02,0.08]), 0.11))\"",
     checkpoint: "Verify weights sum to 1.0 and return >= target.",
     code: OPT_SAAS_FILES[6].code,
   },
@@ -844,19 +872,33 @@ export function solveWorkshopExact(params: {
     if (z > lpBest.z) lpBest = { x1: Math.max(0, p.x1), x2: Math.max(0, p.x2), z };
   }
 
-  // Exact shadow prices via complementary slackness on binding constraints
+  // Exact dual shadow prices by minimizing dual objective b^T y over dual LP vertices:
+  // min b1*y1 + b2*y2  s.t.  2y1 + y2 >= c1,  y1 + 2y2 >= c2,  y1, y2 >= 0
   const s1 = Math.max(0, b1 - (2 * lpBest.x1 + lpBest.x2));
   const s2 = Math.max(0, b2 - (lpBest.x1 + 2 * lpBest.x2));
+  const dualCandidates = [
+    { y1: c1 / 2, y2: 0 },
+    { y1: 0, y2: c2 / 2 },
+    { y1: c1, y2: 0 },
+    { y1: 0, y2: c2 },
+    { y1: (2 * c1 - c2) / 3, y2: (2 * c2 - c1) / 3 },
+  ].filter(
+    (d) =>
+      d.y1 >= -eps &&
+      d.y2 >= -eps &&
+      2 * d.y1 + d.y2 >= c1 - eps &&
+      d.y1 + 2 * d.y2 >= c2 - eps
+  );
   let y1 = 0;
   let y2 = 0;
-  if (s1 < 1e-6 && s2 < 1e-6) {
-    // Both binding: 2y1 + y2 = c1, y1 + 2y2 = c2
-    y1 = Math.max(0, (2 * c1 - c2) / 3);
-    y2 = Math.max(0, (2 * c2 - c1) / 3);
-  } else if (s1 < 1e-6) {
-    y1 = lpBest.x1 > 1e-6 ? c1 / 2 : c2;
-  } else if (s2 < 1e-6) {
-    y2 = lpBest.x2 > 1e-6 ? c2 / 2 : c1;
+  let dualBestObj = Infinity;
+  for (const d of dualCandidates) {
+    const obj = b1 * Math.max(0, d.y1) + b2 * Math.max(0, d.y2);
+    if (obj < dualBestObj) {
+      dualBestObj = obj;
+      y1 = Math.max(0, d.y1);
+      y2 = Math.max(0, d.y2);
+    }
   }
 
   if (!params.integer_only) {

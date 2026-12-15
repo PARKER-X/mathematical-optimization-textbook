@@ -39,11 +39,11 @@ export function EquationBlock({ tex, number, caption }: EquationBlockProps) {
     <div className="math-block brutal-card group relative my-6 px-4 py-3.5">
       <div className="flex items-center justify-between gap-3">
         <div
-          className="flex-1 overflow-x-auto py-1 text-center"
+          className="min-w-0 flex-1 overflow-x-auto py-1 text-center"
           dangerouslySetInnerHTML={{ __html: html }}
         />
         {number && (
-          <span className="shrink-0 font-mono text-xs font-semibold text-muted select-none">
+          <span className="shrink-0 pl-1 font-mono text-xs font-semibold text-muted select-none">
             ({number})
           </span>
         )}

@@ -35,7 +35,21 @@ print("Weights:", np.round(w.value, 4), "Min Std:", np.sqrt(prob.value).round(4)
 
 ## 2. Analytical Gradients & Multi-Start for Nonconvex NLP
 
-Providing an exact analytical gradient (`jac=...`) avoids finite-difference numerical noise and speeds up `BFGS` / `SLSQP` by $n\times$. For nonconvex objectives, loop over multiple `x0` seeds and keep the lowest objective value.
+Providing an exact analytical gradient (`jac=...`) avoids finite-difference numerical noise and speeds up `BFGS` / `SLSQP` by $n\times$. For nonconvex objectives, loop over multiple `x0` seeds and keep the lowest objective value, or use Pyomo with IPOPT for sparse large-scale NLPs via automatic differentiation:
+
+<PythonCode
+  filename="ch37_nonconvex_pyomo_ipopt.py"
+  code={`import pyomo.environ as pyo
+
+m = pyo.ConcreteModel()
+m.x = pyo.Var(bounds=(-3.5, 3.5), initialize=-0.5)
+m.obj = pyo.Objective(
+    expr=0.12 * m.x**2 + 1.1 * pyo.cos(1.6 * m.x) + 0.15 * m.x + 1.5,
+    sense=pyo.minimize,
+)
+pyo.SolverFactory("ipopt").solve(m)
+print("Local optimum x*:", round(pyo.value(m.x), 4), "f*:", round(pyo.value(m.obj), 4))`}
+/>
 
 <NewtonVsGradient2D />
 
@@ -79,7 +93,7 @@ Before trusting `res.x` in SciPy `minimize`, which boolean attribute must you ch
 </Exercise>
 
 <Exercise number="37.3" level="Intermediate" title="Multi-Start Loop in Python">
-Write a 5-line Python loop running `SLSQP` from $10$ random initial seeds inside $[0, 5]^2$ and keeping the best feasible solution.
+Write a 6-line Python loop running `SLSQP` from $10$ random initial seeds inside $[0, 5]^2$ and keeping the best feasible solution.
 <ExpandableSolution>
 ```python
 best = None

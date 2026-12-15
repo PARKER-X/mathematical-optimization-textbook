@@ -113,8 +113,8 @@ A sports nutritionist mixes **Oats ($x_1$ grams)** and **Whey Isolate ($x_2$ gra
 Since both ingredients supply identical calories ($4\text{ kcal/g}$) and Oats are $3\times$ cheaper ($0.02$ vs $0.06$), we want **just enough Whey** to hit the $30\text{ g}$ protein requirement while hitting the $50\text{ g}$ total weight ($200\text{ kcal}$):
 1. Set both constraints active: $x_1 + x_2 = 50$ and $0.15 x_1 + 0.80 x_2 = 30$.
 2. Substitute $x_1 = 50 - x_2$: $0.15(50 - x_2) + 0.80 x_2 = 30 \implies 7.5 + 0.65 x_2 = 30$.
-3. Solve for $x_2$: $0.65 x_2 = 22.5 \implies x_2^* = \frac{22.5}{0.65} \approx 34.62\text{ g Whey}$, and $x_1^* = 50 - 34.62 = 15.38\text{ g Oats}$.
-4. Minimum cost: $0.02(15.38) + 0.06(34.62) = 0.31 + 2.08 = 2.39$ USD!
+3. Solve for $x_2$: $0.65 x_2 = 22.5 \implies x_2^* = \frac{450}{13} \approx 34.62\text{ g Whey}$, and $x_1^* = 50 - \frac{450}{13} = \frac{200}{13} \approx 15.38\text{ g Oats}$.
+4. Minimum cost: $0.02\left(\frac{200}{13}\right) + 0.06\left(\frac{450}{13}\right) = \frac{31}{13} \approx 2.38$ USD!
 </WorkedExample>
 
 Experiment interactively by toggling constraints on and off below to see when a model becomes **optimal**, **infeasible**, or **unbounded**:

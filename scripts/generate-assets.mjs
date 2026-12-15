@@ -48,16 +48,36 @@ function collectChapters() {
 
 function cleanMdxForText(mdx) {
   return mdx
-    .replace(/<EquationBlock[\s\S]*?tex="([^"]+)"[\s\S]*?\/>/g, "\n[Equation: $1]\n")
-    .replace(/<PythonCode[\s\S]*?code=\{`([\s\S]*?)`\}[\s\S]*?\/>/g, "\n[Python Code]\n$1\n")
-    .replace(/<MermaidDiagram[\s\S]*?caption="([^"]+)"[\s\S]*?\/>/g, "\n[Diagram: $1]\n")
+    .replace(/<EquationBlock[\s\S]*?tex="([^"]+)"[\s\S]*?\/>/g, " ")
+    .replace(/<PythonCode[\s\S]*?code=\{`([\s\S]*?)`\}[\s\S]*?\/>/g, "\n$1\n")
+    .replace(/<AnnotatedCodeExplorer[\s\S]*?filename="([^"]+)"[\s\S]*?\/>/g, " $1 ")
+    .replace(/<MermaidDiagram[\s\S]*?caption="([^"]+)"[\s\S]*?\/>/g, " $1 ")
     .replace(/<[^>]+>/g, " ")
-    .replace(/\$\$([\s\S]*?)\$\$/g, " $1 ")
-    .replace(/\$([^$]+)\$/g, "$1")
-    .replace(/```[\s\S]*?```/g, "")
-    .replace(/[#*_`>|]/g, " ")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/^\|?[\s:-]+(?:\|[\s:-]+)+\|?$/gm, " ")
+    .replace(/\$\$([\s\S]*?)\$\$/g, (_, m) => ` ${stripTex(m)} `)
+    .replace(/\$([^$\n]+)\$/g, (_, m) => ` ${stripTex(m)} `)
+    .replace(/[#*`>|]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function stripTex(tex) {
+  return tex
+    .replace(/\\mathbb\{([A-Z])\}/g, "$1")
+    .replace(/\\text\{([^}]*)\}/g, "$1")
+    .replace(/\\(?:hat|bar|tilde|vec|mathbf)\{([^}]*)\}/g, "$1")
+    .replace(/\\times\b/g, "x")
+    .replace(/\\leq?/g, "<=")
+    .replace(/\\geq?/g, ">=")
+    .replace(/\\neq\b/g, "!=")
+    .replace(/\\in\b/g, "in")
+    .replace(/\\sum\b/g, "sum")
+    .replace(/\\min\b/g, "min")
+    .replace(/\\max\b/g, "max")
+    .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, "$1/$2")
+    .replace(/\\[a-zA-Z]+/g, " ")
+    .replace(/[{}^_]/g, " ");
 }
 
 function generateSearchIndex(chapters) {

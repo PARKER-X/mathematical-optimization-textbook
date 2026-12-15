@@ -134,8 +134,8 @@ Both $x_1, x_2 > 0$, so $y_1 + 4y_2 = 3$ and $2y_1 + y_2 = 5$. Solving gives $7y
 </Exercise>
 
 <Exercise number="12.5" level="Advanced" title="Both Primal and Dual Infeasible">
-Construct a tiny 1-variable LP where *both* the Primal and its Dual are infeasible.
+Construct a tiny 2-variable LP where *both* the Primal and its Dual are infeasible.
 <ExpandableSolution>
-Consider $\max \; 2x_1$ s.t. $x_1 \le 1$, $-x_1 \le -2$ ($x_1 \ge 2$), $x_1 \ge 0$? Wait: if $x_1 \ge 0$ is dropped or kept, let's check dual: $\min \; y_1 - 2y_2$ s.t. $y_1 - y_2 = 2$ (free $x_1$) or $\ge 2$. With $y_1 - y_2 \ge 2$, $y = (2, 0)$ IS feasible! To make *both* infeasible, use 2 variables: $\max \; x_1 + x_2$ s.t. $x_1 - x_2 \le -1, \; -x_1 + x_2 \le -1, \; x_1, x_2 \ge 0$. Adding gives $0 \le -2$ (primal infeasible); dual requires $y_1 - y_2 \ge 1$ and $-y_1 + y_2 \ge 1$, adding gives $0 \ge 2$ (dual infeasible)!
+Consider $\max \; x_1 + x_2$ subject to $x_1 - x_2 \le -1$, $-x_1 + x_2 \le -1$, with $x_1, x_2 \ge 0$. Adding the two primal inequalities gives $0 \le -2$ (Primal infeasible). Its Dual is $\min \; -y_1 - y_2$ subject to $y_1 - y_2 \ge 1$, $-y_1 + y_2 \ge 1$, $y_1, y_2 \ge 0$; adding these two dual inequalities gives $0 \ge 2$ (Dual also infeasible!).
 </ExpandableSolution>
 </Exercise>

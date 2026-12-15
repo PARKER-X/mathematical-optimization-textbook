@@ -116,7 +116,7 @@ export function LiveLabSimulator() {
       {/* 3-Column Lab */}
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Left: Problem Input */}
-        <div className="brutal-card p-4 space-y-4">
+        <div className="brutal-card min-w-0 p-4 space-y-4">
           <div className="border-b border-hairline pb-2 font-mono text-xs font-bold uppercase tracking-wider text-ink">
             ● Problem Input
           </div>

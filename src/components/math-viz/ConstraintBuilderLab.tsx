@@ -26,12 +26,8 @@ export function ConstraintBuilderLab() {
     detail = "With Machining uncapped, we spend all 11 Assembly hours on x₁ (higher profit/hr).";
   } else if (useCap1 && !useCap2) {
     status = "Bounded by Machining Only";
-    opt = useMinX1 ? "Infeasible" : "(0.0, 10.0) · Z* = 300";
+    opt = "(0.0, 10.0) · Z* = 300";
     detail = "With Assembly uncapped, x₂ yields $30 per Machining hour vs $20 for x₁.";
-  } else if (useMinX1 && !useCap1) {
-    status = "Optimal with Minimum Quota";
-    opt = "(6.0, 2.5) · Z* = 315";
-    detail = "x₁ ≥ 6 forces at least 6 units of x₁; remaining Assembly capacity goes to x₂.";
   }
 
   return (

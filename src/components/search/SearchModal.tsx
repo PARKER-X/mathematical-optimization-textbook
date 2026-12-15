@@ -106,6 +106,9 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
         <div className="flex items-center gap-3 border-b border-hairline px-4 py-3">
           <Search className="h-4 w-4 text-muted shrink-0" />
           <input
+            id="global-search-input"
+            name="searchQuery"
+            aria-label="Search chapters, theorems, algorithms, or Python solvers"
             autoFocus
             type="text"
             value={query}

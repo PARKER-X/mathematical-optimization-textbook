@@ -133,7 +133,7 @@ export function ProjectExplorer() {
       {/* 3-Column Code + Line Guide + Connects To */}
       <div className="grid gap-4 lg:grid-cols-[1.35fr_0.9fr_0.85fr]">
         {/* Code Viewer */}
-        <div className="brutal-card overflow-hidden flex flex-col">
+        <div className="brutal-card min-w-0 overflow-hidden flex flex-col">
           <div className="flex items-center justify-between border-b-[1.5px] border-[var(--border-color)] bg-[var(--bg-subtle)] px-4 py-2.5">
             <span className="font-mono text-xs font-bold text-ink">
               opt_saas/{file.path}

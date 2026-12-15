@@ -120,8 +120,8 @@ export function DataFlowMatrixSection() {
         </div>
       </div>
 
-      <div className="brutal-card overflow-x-auto">
-        <table className="min-w-full text-xs">
+      <div className="brutal-card w-full min-w-0 max-w-full overflow-x-auto">
+        <table className="w-full min-w-[640px] text-xs">
           <thead>
             <tr className="border-b-[1.5px] border-[var(--border-color)]">
               <th className="px-4 py-3 text-left font-mono text-[11px] uppercase tracking-wider text-muted">

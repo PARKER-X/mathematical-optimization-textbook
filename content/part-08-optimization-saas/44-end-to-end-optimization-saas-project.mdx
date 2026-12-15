@@ -155,10 +155,12 @@ Adjust capacities and profit weights on the left, toggle **Enforce Integer Varia
 />
 
 <NumericCheck
-  prompt="In opt_saas/ (Eq. 44.1 with b1 = 100, b2 = 80, c1 = 40, c2 = 50), if a user toggles integer_only=False vs integer_only=True, why is the integrality gap 0 here?"
+  prompt="In opt_saas/ (Eq. 44.1 with b1 = 100, b2 = 80, c1 = 40, c2 = 50), compute the numeric integrality gap Z_LP* - Z_ILP* (in USD) when toggling integer_only=False vs integer_only=True."
   answer={0}
-  hint="Because the LP optimum (40, 20) already consists of whole integers!"
-  explanation="Since (40, 20) is already integer, LP relaxation = Integer optimum = 2600, so gap = 0."
+  tolerance={0.01}
+  unit="USD"
+  hint="Solve the LP relaxation first: (x1, x2) = (40, 20) already consists of whole integers."
+  explanation="Since the LP optimum (40, 20) is already integer-valued, Z_LP* = Z_ILP* = 2600 USD and the integrality gap is 0 USD."
 />
 
 ## Exercises

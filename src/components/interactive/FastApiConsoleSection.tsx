@@ -96,7 +96,16 @@ export function FastApiConsoleSection() {
       const c2 = Number(parsed.profit_pump);
       const intOnly = Boolean(parsed.integer_only);
 
-      if (!(b1 > 0) || !(b2 > 0) || c1 < 0 || c2 < 0) {
+      if (
+        !Number.isFinite(b1) ||
+        !Number.isFinite(b2) ||
+        !Number.isFinite(c1) ||
+        !Number.isFinite(c2) ||
+        b1 <= 0 ||
+        b2 <= 0 ||
+        c1 < 0 ||
+        c2 < 0
+      ) {
         setResponseJson(
           JSON.stringify(
             {
@@ -211,7 +220,7 @@ export function FastApiConsoleSection() {
 
       {/* Endpoints + Try-It Console */}
       <div className="grid gap-4 lg:grid-cols-[0.9fr_1.2fr] items-start">
-        <div className="space-y-2.5">
+        <div className="min-w-0 space-y-2.5">
           {ENDPOINTS.map((item) => {
             const active = item.id === selectedEp;
             return (
@@ -250,7 +259,7 @@ export function FastApiConsoleSection() {
           })}
         </div>
 
-        <div className="brutal-card p-4 space-y-3">
+        <div className="brutal-card min-w-0 p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-2.5">
             <span className="font-mono text-xs font-bold text-ink">
               {ep.method} {ep.path}
@@ -285,7 +294,7 @@ export function FastApiConsoleSection() {
 
           <div className="space-y-1.5">
             <div className="font-mono text-[10px] uppercase tracking-wider text-muted">
-              Response ({ep.status})
+              Response ({ep.id === "post_jobs" ? "202 Accepted → Poll Result" : ep.status})
             </div>
             <pre className="max-h-56 overflow-auto rounded-md border border-hairline bg-[var(--bg-subtle)]/70 p-2.5 font-mono text-xs text-ink">
               {responseJson}

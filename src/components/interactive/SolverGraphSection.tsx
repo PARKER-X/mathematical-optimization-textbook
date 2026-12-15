@@ -115,7 +115,7 @@ export function SolverGraphSection() {
 
       {/* Interactive Node Graph + Inspector */}
       <div className="grid gap-4 lg:grid-cols-[1.25fr_1fr] items-start">
-        <div className="brutal-card p-5 space-y-4">
+        <div className="brutal-card min-w-0 p-5 space-y-4">
           <div className="font-mono text-xs text-muted">
             Interactive Solver Graph from <code className="text-ink font-semibold">engine.py</code> — click a node
           </div>
@@ -148,8 +148,8 @@ export function SolverGraphSection() {
           </div>
         </div>
 
-        <div className="space-y-3">
-          <div className="brutal-card p-4">
+        <div className="min-w-0 space-y-3">
+          <div className="brutal-card min-w-0 p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-sm font-bold text-ink">
                 {active.label}()
@@ -166,7 +166,7 @@ export function SolverGraphSection() {
             </p>
           </div>
 
-          <div className="brutal-card overflow-hidden">
+          <div className="brutal-card min-w-0 overflow-hidden">
             <div className="border-b border-[var(--border-color)] bg-[var(--bg-subtle)] px-3.5 py-2 font-mono text-[11px] font-bold text-ink">
               {active.label} — Python slice
             </div>

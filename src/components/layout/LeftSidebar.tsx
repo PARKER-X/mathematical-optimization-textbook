@@ -130,6 +130,9 @@ export function LeftSidebar({
       <div className="relative">
         <Filter className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted" />
         <input
+          id="sidebar-chapter-filter"
+          name="chapterFilter"
+          aria-label="Filter chapters"
           type="text"
           value={filterText}
           onChange={(e) => setFilterText(e.target.value)}

@@ -69,7 +69,7 @@ prob.solve()
 
 print("Optimal Spend ($k):", np.round(x.value, 2))
 print("Expected Conversions:", round(prob.value, 2))
-print("Budget Shadow Price mu*:", round(budget_constraint.dual_value, 4))`}
+print("Budget Shadow Price mu*:", round(float(budget_constraint.dual_value), 4))`}
   guides={[
     {
       lines: "L4-L6",

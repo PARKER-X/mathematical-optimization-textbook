@@ -109,9 +109,9 @@ Pairs exceeding $6$: $\{1, 2\}$ ($5+4=9>6 \implies z_1 + z_2 \le 1$) and $\{1, 3
 </Exercise>
 
 <Exercise number="20.3" level="Intermediate" title="Lifted Cover Cut">
-In $7z_1 + 5z_2 + 4z_3 + 3z_4 \le 11$, $\{1, 2\}$ is a minimal cover ($z_1 + z_2 \le 1$). Notice $z_1 + z_2 + z_3$ cannot exceed $1$ either ($7+4=11$? Wait: $5+4=9 \le 11$, so $\{2, 3\}$ IS feasible!). Can $\{1, 2, 3\}$ be lifted?
+In $7z_1 + 5z_2 + 4z_3 + 3z_4 \le 11$ ($z_i \in \{0, 1\}$), $\{1, 2\}$ is a minimal cover ($z_1 + z_2 \le 1$). Can this cover inequality be lifted to include $z_3$ with a positive integer coefficient ($z_1 + z_2 + \alpha_3 z_3 \le 1, \; \alpha_3 \ge 1$)?
 <ExpandableSolution>
-Check $z_1 = 1$: remaining capacity is $11 - 7 = 4$, so $z_3 = 1$ IS feasible alongside $z_1 = 1$ ($7+4=11$). Thus $z_3$ gets lifting coefficient $0$ in $z_1 + z_2 \le 1$—it stays $z_1 + z_2 \le 1$.
+Set $z_3 = 1$: remaining capacity is $11 - 4 = 7$. Both $\{1, 3\}$ ($7+4=11 \le 11$) and $\{2, 3\}$ ($5+4=9 \le 11$) are **feasible**, so $z_1 + z_2$ can still equal $1$ when $z_3 = 1$. Thus the lifting coefficient is $\alpha_3 = 1 - \max(z_1 + z_2 \mid 7z_1 + 5z_2 \le 7) = 1 - 1 = 0$, and $z_1 + z_2 \le 1$ cannot be lifted to include $z_3$.
 </ExpandableSolution>
 </Exercise>
 

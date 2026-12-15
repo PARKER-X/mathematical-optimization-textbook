@@ -44,20 +44,20 @@ export function LPRelaxationBranchBoundViz() {
     root: {
       title: "Root Node (LP Relaxation)",
       opt: "(2.70, 1.80)",
-      z: "LP Bound = 16.50",
-      desc: "LP relaxation allows fractional x₁ = 2.70, x₂ = 1.80. We branch on x₁ ≤ 2 vs x₁ ≥ 3.",
+      z: "LP Bound = 18.90",
+      desc: "For max 5x₁ + 3x₂, LP relaxation allows fractional x₁ = 2.70, x₂ = 1.80. We branch on x₁ ≤ 2 vs x₁ ≥ 3.",
     },
     left: {
       title: "Left Branch: x₁ ≤ 2",
       opt: "(2.00, 2.50)",
-      z: "LP Bound = 16.00 (x₂ fractional)",
-      desc: "Adding x₁ ≤ 2 removes the fractional root optimum and tightens the upper bound to 16.00.",
+      z: "LP Bound = 17.50 (x₂ fractional)",
+      desc: "Adding x₁ ≤ 2 removes the fractional root optimum and tightens the upper bound for max 5x₁ + 3x₂ to 17.50.",
     },
     right: {
       title: "Right Branch: x₁ ≥ 3",
       opt: "(3.00, 1.20)",
-      z: "Best Integer: (3, 1) → Z = 13",
-      desc: "Adding x₁ ≥ 3 isolates the right subregion; integer lattice point (3, 1) gives a valid incumbent.",
+      z: "LP Bound = 18.60 · Int (3, 1) → Z = 18",
+      desc: "Adding x₁ ≥ 3 isolates the right subregion; branching further yields integer (3, 1) with Z = 18 > 17.50, pruning Left by bound.",
     },
   }[branch];
 
@@ -69,7 +69,7 @@ export function LPRelaxationBranchBoundViz() {
             LP Relaxation vs. Integer Lattice &amp; Branching
           </h4>
           <p className="text-xs text-muted">
-            Inspect how branching partitions the continuous feasible region while preserving all integer lattice points.
+            Objective: max 5x₁ + 3x₂ s.t. x₁ + x₂ ≤ 4.5, 2x₁ + x₂ ≤ 7.2. Inspect how branching partitions the feasible region.
           </p>
         </div>
         <div className="flex gap-1.5 text-xs">

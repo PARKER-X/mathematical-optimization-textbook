@@ -624,7 +624,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                         {part.partTitle}
                       </div>
                       <div className="font-mono text-xs text-muted mt-0.5">
-                        {part.chapters.length} chapters
+                        {part.chapters.length} {part.chapters.length === 1 ? "chapter" : "chapters"}
                       </div>
                     </div>
                     {isOpen ? (

@@ -63,6 +63,7 @@ $$2x_1 + x_2 \le 10 + 20 z, \qquad x_1 + 3x_2 \le 12 + 25(1 - z).$$
 <NumericCheck
   prompt="In min 50z + 2x s.t. x >= 8, x <= M*z (0 <= z <= 1), if someone lazily sets M = 200 instead of 8, what fractional value does z take in the LP relaxation?"
   answer={0.04}
+  tolerance={0.005}
   hint="z_LP = 8 / M."
   explanation="z_LP = 8 / 200 = 0.04, paying only 2 USD of the 50 USD fixed cost in the LP relaxation!"
 />

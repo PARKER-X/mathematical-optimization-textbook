@@ -129,8 +129,8 @@ It is a **2-dimensional triangle** (the scaled 2-simplex) with vertices $(10,0,0
 </Exercise>
 
 <Exercise number="2.5" level="Advanced" title="Proving Bilinear Nonconvexity">
-Show by evaluating $f(x_1, x_2) = x_1 x_2$ at $(1, 0)$ and $(0, 1)$ that $x_1 x_2$ is neither convex nor concave on $\mathbb{R}^2$.
+Show by evaluating $f(x_1, x_2) = x_1 x_2$ along the midpoint between $(1, 1)$ & $(-1, -1)$ and between $(1, -1)$ & $(-1, 1)$ that $x_1 x_2$ is neither convex nor concave on $\mathbb{R}^2$.
 <ExpandableSolution>
-Wait: at $p_1 = (1, 1)$ ($f=1$) and $p_2 = (-1, -1)$ ($f=1$), midpoint $(0,0)$ has $f=0 < 1$ (violates concavity). At $q_1 = (1, -1)$ ($f=-1$) and $q_2 = (-1, 1)$ ($f=-1$), midpoint $(0,0)$ has $f=0 > -1$ (violates convexity). Thus $x_1 x_2$ is indefinite (saddle).
+At $p_1 = (1, 1)$ ($f=1$) and $p_2 = (-1, -1)$ ($f=1$), the midpoint $(0, 0)$ has $f(0, 0) = 0 < 1$, violating the concavity inequality $f(\frac{p_1+p_2}{2}) \ge \frac{1}{2}f(p_1) + \frac{1}{2}f(p_2)$. At $q_1 = (1, -1)$ ($f=-1$) and $q_2 = (-1, 1)$ ($f=-1$), the midpoint $(0, 0)$ has $f(0, 0) = 0 > -1$, violating convexity. Thus $x_1 x_2$ is neither convex nor concave (an indefinite saddle).
 </ExpandableSolution>
 </Exercise>

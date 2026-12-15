@@ -65,7 +65,7 @@ export function LPFeasibleRegionViz() {
     return { vertices: unique, optimal: best, maxZ: bestZ };
   }, [b1, b2, c1, c2]);
 
-  const maxCoord = 10;
+  const maxCoord = 14;
   const width = 420;
   const height = 320;
   const pad = 42;
@@ -111,8 +111,18 @@ export function LPFeasibleRegionViz() {
             viewBox={`0 0 ${width} ${height}`}
             className="w-full max-w-[440px] mx-auto select-none"
           >
+            <defs>
+              <clipPath id="lp-plot-clip">
+                <rect
+                  x={pad}
+                  y={pad}
+                  width={width - 2 * pad}
+                  height={height - 2 * pad}
+                />
+              </clipPath>
+            </defs>
             {/* Grid lines */}
-            {[0, 2, 4, 6, 8, 10].map((v) => (
+            {[0, 2, 4, 6, 8, 10, 12, 14].map((v) => (
               <g key={v}>
                 <line
                   x1={sx(v)}
@@ -184,46 +194,48 @@ export function LPFeasibleRegionViz() {
               x₂
             </text>
 
-            {/* Feasible polygon */}
-            {vertices.length >= 3 && (
-              <polygon
-                points={polygonPoints}
-                className="fill-sky-500/20 stroke-sky-600 dark:stroke-sky-400"
-                strokeWidth={2}
-              />
-            )}
+            <g clipPath="url(#lp-plot-clip)">
+              {/* Feasible polygon */}
+              {vertices.length >= 3 && (
+                <polygon
+                  points={polygonPoints}
+                  className="fill-sky-500/20 stroke-sky-600 dark:stroke-sky-400"
+                  strokeWidth={2}
+                />
+              )}
 
-            {/* Constraint lines */}
-            <line
-              x1={sx(0)}
-              y1={sy(b1)}
-              x2={sx(b1 / 2)}
-              y2={sy(0)}
-              stroke="#1e3a5f"
-              strokeWidth={1.5}
-              strokeDasharray="4 3"
-            />
-            <line
-              x1={sx(0)}
-              y1={sy(b2 / 2)}
-              x2={sx(b2)}
-              y2={sy(0)}
-              stroke="#b45309"
-              strokeWidth={1.5}
-              strokeDasharray="4 3"
-            />
-
-            {/* Iso-profit line */}
-            {isoLine && (
+              {/* Constraint lines */}
               <line
-                x1={sx(isoLine[0].x)}
-                y1={sy(isoLine[0].y)}
-                x2={sx(isoLine[1].x)}
-                y2={sy(isoLine[1].y)}
-                stroke="#15803d"
-                strokeWidth={2}
+                x1={sx(0)}
+                y1={sy(b1)}
+                x2={sx(b1 / 2)}
+                y2={sy(0)}
+                stroke="#1e3a5f"
+                strokeWidth={1.5}
+                strokeDasharray="4 3"
               />
-            )}
+              <line
+                x1={sx(0)}
+                y1={sy(b2 / 2)}
+                x2={sx(b2)}
+                y2={sy(0)}
+                stroke="#b45309"
+                strokeWidth={1.5}
+                strokeDasharray="4 3"
+              />
+
+              {/* Iso-profit line */}
+              {isoLine && (
+                <line
+                  x1={sx(isoLine[0].x)}
+                  y1={sy(isoLine[0].y)}
+                  x2={sx(isoLine[1].x)}
+                  y2={sy(isoLine[1].y)}
+                  stroke="#15803d"
+                  strokeWidth={2}
+                />
+              )}
+            </g>
 
             {/* Vertices */}
             {vertices.map((p, i) => (

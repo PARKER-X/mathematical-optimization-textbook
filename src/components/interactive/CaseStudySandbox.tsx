@@ -75,7 +75,7 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
     return best;
   }, [cncCap, manifoldSetup, valveMargin]);
 
-  // --- MODE 2: Facility Location MILP ---
+  // --- MODE 2: Facility Location MILP (Exact Bipartite Min-Cost Flow Subproblem) ---
   const [demandScale, setDemandScale] = useState(1.0);
   const [northFixed, setNorthFixed] = useState(50000);
 
@@ -87,6 +87,83 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
     ];
     const demands = [400, 550, 350, 450].map((d) => Math.round(d * demandScale));
     const totalDemand = demands.reduce((a, b) => a + b, 0);
+
+    const solveMinCostTransport = (openIdx: number[]): number => {
+      const m = openIdx.length;
+      const n = demands.length;
+      const source = 0;
+      const sink = 1 + m + n;
+      const totalNodes = sink + 1;
+      interface Edge {
+        to: number;
+        rev: number;
+        cap: number;
+        cost: number;
+      }
+      const graph: Edge[][] = Array.from({ length: totalNodes }, () => []);
+      const addEdge = (u: number, v: number, cap: number, cost: number) => {
+        graph[u].push({ to: v, rev: graph[v].length, cap, cost });
+        graph[v].push({ to: u, rev: graph[u].length - 1, cap: 0, cost: -cost });
+      };
+
+      for (let wi = 0; wi < m; wi++) {
+        const wNode = 1 + wi;
+        const wOrig = warehouses[openIdx[wi]];
+        addEdge(source, wNode, wOrig.cap, 0);
+        for (let ci = 0; ci < n; ci++) {
+          const cNode = 1 + m + ci;
+          addEdge(wNode, cNode, demands[ci], wOrig.costs[ci]);
+        }
+      }
+      for (let ci = 0; ci < n; ci++) {
+        addEdge(1 + m + ci, sink, demands[ci], 0);
+      }
+
+      let flow = 0;
+      let totalCost = 0;
+      while (flow < totalDemand) {
+        const dist = new Array(totalNodes).fill(Infinity);
+        const parentNode = new Array(totalNodes).fill(-1);
+        const parentEdge = new Array(totalNodes).fill(-1);
+        const inQueue = new Array(totalNodes).fill(false);
+        dist[source] = 0;
+        const queue: number[] = [source];
+        inQueue[source] = true;
+
+        for (let head = 0; head < queue.length; head++) {
+          const u = queue[head];
+          inQueue[u] = false;
+          for (let ei = 0; ei < graph[u].length; ei++) {
+            const e = graph[u][ei];
+            if (e.cap > 0 && dist[u] + e.cost < dist[e.to] - 1e-9) {
+              dist[e.to] = dist[u] + e.cost;
+              parentNode[e.to] = u;
+              parentEdge[e.to] = ei;
+              if (!inQueue[e.to]) {
+                queue.push(e.to);
+                inQueue[e.to] = true;
+              }
+            }
+          }
+        }
+        if (dist[sink] === Infinity) return Infinity;
+
+        let push = totalDemand - flow;
+        for (let v = sink; v !== source; v = parentNode[v]) {
+          const u = parentNode[v];
+          push = Math.min(push, graph[u][parentEdge[v]].cap);
+        }
+        for (let v = sink; v !== source; v = parentNode[v]) {
+          const u = parentNode[v];
+          const e = graph[u][parentEdge[v]];
+          e.cap -= push;
+          graph[v][e.rev].cap += push;
+          totalCost += push * e.cost;
+        }
+        flow += push;
+      }
+      return totalCost;
+    };
 
     let best = {
       open: [] as string[],
@@ -102,24 +179,7 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
       if (totalCap < totalDemand) continue;
 
       const fixedCost = openIdx.reduce((s, i) => s + warehouses[i].fixed, 0);
-      // Greedy transportation allocation ordered by cheapest marginal cost
-      const remCap = openIdx.map((i) => warehouses[i].cap);
-      let shipCost = 0;
-      const pairs: { c: number; wi: number; ci: number }[] = [];
-      for (let ci = 0; ci < 4; ci++) {
-        openIdx.forEach((wOrig, wi) => {
-          pairs.push({ c: warehouses[wOrig].costs[ci], wi, ci });
-        });
-      }
-      pairs.sort((a, b) => a.c - b.c);
-      const remDem = [...demands];
-      for (const pair of pairs) {
-        if (remDem[pair.ci] <= 0 || remCap[pair.wi] <= 0) continue;
-        const qty = Math.min(remDem[pair.ci], remCap[pair.wi]);
-        shipCost += qty * pair.c;
-        remDem[pair.ci] -= qty;
-        remCap[pair.wi] -= qty;
-      }
+      const shipCost = solveMinCostTransport(openIdx);
       const total = fixedCost + shipCost;
       if (total < best.total) {
         best = {
@@ -134,7 +194,7 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
     return { ...best, totalDemand };
   }, [demandScale, northFixed]);
 
-  // --- MODE 3: Multi-Period Inventory ---
+  // --- MODE 3: Multi-Period Inventory (Exact Lot-Sizing MILP) ---
   const [initInv, setInitInv] = useState(160);
   const [safetyStock, setSafetyStock] = useState(30);
   const [orderFee, setOrderFee] = useState(250);
@@ -152,61 +212,58 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
       };
     }
 
-    // Enumerate exact feasible binary order patterns (z1, z2, z3, z4=0)
-    // Total needed across Weeks 2..4 = d[1]+d[2]+d[3] + safetyStock - i1
-    const needTotal = Math.max(0, d[1] + d[2] + d[3] + safetyStock - i1);
     let best = { totalCost: Infinity, weeks: [] as { w: number; q: number; inv: number }[] };
 
-    // Simple optimal lot-sizing over Weeks 1, 2, 3 (arriving in Weeks 2, 3, 4)
+    // Because marginal cost decreases strictly with period (16.5 > 15.0 > 13.5),
+    // for any fixed order pattern (z1, z2, z3) in {0,1}^3 the optimal q_t is the
+    // tightest lower bound forced by downstream safety stock & 400-unit order caps.
     for (const z1 of [0, 1]) {
       for (const z2 of [0, 1]) {
         for (const z3 of [0, 1]) {
-          // Minimum cumulative arrivals required:
-          // Week 2: i1 + q1 - 180 >= S -> q1 >= max(0, 180 + S - i1)
-          const minQ1 = Math.max(0, d[1] + safetyStock - i1);
-          if (z1 === 0 && minQ1 > 0) continue;
-          if (z1 === 1 && minQ1 > 400) continue;
-          const q1Options = z1 === 0 ? [0] : [Math.max(80, minQ1), Math.min(400, needTotal)];
+          const q1 =
+            z1 === 0
+              ? 0
+              : Math.max(
+                  80,
+                  d[1] + safetyStock - i1,
+                  d[1] + d[2] + safetyStock - i1 - 400 * z2,
+                  d[1] + d[2] + d[3] + safetyStock - i1 - 400 * z2 - 400 * z3
+                );
+          if (q1 > 400) continue;
+          const i2 = i1 + q1 - d[1];
+          if (i2 < safetyStock) continue;
 
-          for (const q1 of q1Options) {
-            if (q1 > 400) continue;
-            const i2 = i1 + q1 - d[1];
-            if (i2 < safetyStock) continue;
-            const minQ2 = Math.max(0, d[2] + safetyStock - i2);
-            if (z2 === 0 && minQ2 > 0) continue;
-            if (z2 === 1 && minQ2 > 400) continue;
-            const q2Options =
-              z2 === 0
-                ? [0]
-                : [Math.max(80, minQ2), Math.min(400, Math.max(0, d[2] + d[3] + safetyStock - i2))];
+          const q2 =
+            z2 === 0
+              ? 0
+              : Math.max(
+                  80,
+                  d[2] + safetyStock - i2,
+                  d[2] + d[3] + safetyStock - i2 - 400 * z3
+                );
+          if (q2 > 400) continue;
+          const i3 = i2 + q2 - d[2];
+          if (i3 < safetyStock) continue;
 
-            for (const q2 of q2Options) {
-              if (q2 > 400) continue;
-              const i3 = i2 + q2 - d[2];
-              if (i3 < safetyStock) continue;
-              const minQ3 = Math.max(0, d[3] + safetyStock - i3);
-              if (z3 === 0 && minQ3 > 0) continue;
-              if (z3 === 1 && minQ3 > 400) continue;
-              const q3 = z3 === 0 ? 0 : Math.max(80, minQ3);
-              const i4 = i3 + q3 - d[3];
-              if (i4 < safetyStock) continue;
+          const q3 = z3 === 0 ? 0 : Math.max(80, d[3] + safetyStock - i3);
+          if (q3 > 400) continue;
+          const i4 = i3 + q3 - d[3];
+          if (i4 < safetyStock) continue;
 
-              const fixedCost = orderFee * (z1 + z2 + z3);
-              const purchCost = 12 * (q1 + q2 + q3);
-              const holdCost = 1.5 * (i1 + i2 + i3 + i4);
-              const totalCost = fixedCost + purchCost + holdCost;
-              if (totalCost < best.totalCost) {
-                best = {
-                  totalCost,
-                  weeks: [
-                    { w: 1, q: q1, inv: i1 },
-                    { w: 2, q: q2, inv: i2 },
-                    { w: 3, q: q3, inv: i3 },
-                    { w: 4, q: 0, inv: i4 },
-                  ],
-                };
-              }
-            }
+          const fixedCost = orderFee * (z1 + z2 + z3);
+          const purchCost = 12 * (q1 + q2 + q3);
+          const holdCost = 1.5 * (i1 + i2 + i3 + i4);
+          const totalCost = fixedCost + purchCost + holdCost;
+          if (totalCost < best.totalCost) {
+            best = {
+              totalCost,
+              weeks: [
+                { w: 1, q: q1, inv: i1 },
+                { w: 2, q: q2, inv: i2 },
+                { w: 3, q: q3, inv: i3 },
+                { w: 4, q: 0, inv: i4 },
+              ],
+            };
           }
         }
       }
@@ -220,7 +277,7 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
     };
   }, [initInv, safetyStock, orderFee]);
 
-  // --- MODE 4: Markowitz Portfolio QP ---
+  // --- MODE 4: Markowitz Portfolio QP (Exact Continuous Active-Set KKT Solver) ---
   const [targetRet, setTargetRet] = useState(0.11);
   const [maxWeight, setMaxWeight] = useState(0.6);
 
@@ -232,37 +289,123 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
       [0.002, 0.01, 0.06, 0.02],
       [0.001, 0.008, 0.02, 0.095],
     ];
-    // Grid search over feasible simplex with maxWeight cap (4 assets, step 0.05 -> super fast exact-grid QP)
+
+    const solveLinear = (A: number[][], b: number[]): number[] | null => {
+      const n = b.length;
+      const M = A.map((row, idx) => [...row, b[idx]]);
+      for (let col = 0; col < n; col++) {
+        let piv = col;
+        for (let r = col + 1; r < n; r++) {
+          if (Math.abs(M[r][col]) > Math.abs(M[piv][col])) piv = r;
+        }
+        if (Math.abs(M[piv][col]) < 1e-12) return null;
+        [M[col], M[piv]] = [M[piv], M[col]];
+        const div = M[col][col];
+        for (let j = col; j <= n; j++) M[col][j] /= div;
+        for (let r = 0; r < n; r++) {
+          if (r === col) continue;
+          const factor = M[r][col];
+          for (let j = col; j <= n; j++) M[r][j] -= factor * M[col][j];
+        }
+      }
+      return M.map((row) => row[n]);
+    };
+
     let bestVar = Infinity;
     let bestW = [0.25, 0.25, 0.25, 0.25];
-    const step = 0.05;
-    const capSteps = Math.round(maxWeight / step);
-    for (let a = 0; a <= Math.min(20, capSteps); a++) {
-      for (let b = 0; b <= Math.min(20 - a, capSteps); b++) {
-        for (let c = 0; c <= Math.min(20 - a - b, capSteps); c++) {
-          const d = 20 - a - b - c;
-          if (d > capSteps) continue;
-          const w = [a * step, b * step, c * step, d * step];
-          const ret = w[0] * mu[0] + w[1] * mu[1] + w[2] * mu[2] + w[3] * mu[3];
-          if (ret < targetRet - 1e-6) continue;
-          let variance = 0;
+
+    // Enumerate active sets: state[i] in {0 (w=0), 1 (w=maxWeight), 2 (free)}
+    for (let code = 0; code < 81; code++) {
+      let tmp = code;
+      const states: number[] = [];
+      const freeIdx: number[] = [];
+      const fixedW = [0, 0, 0, 0];
+      for (let i = 0; i < 4; i++) {
+        const s = tmp % 3;
+        tmp = Math.floor(tmp / 3);
+        states.push(s);
+        if (s === 0) fixedW[i] = 0;
+        else if (s === 1) fixedW[i] = maxWeight;
+        else freeIdx.push(i);
+      }
+
+      for (const bindRet of [false, true]) {
+        const nf = freeIdx.length;
+        const eqCount = bindRet ? 2 : 1;
+        if (nf === 0 && bindRet) continue;
+
+        let wCand: number[] | null = null;
+        if (nf === 0) {
+          wCand = [...fixedW];
+        } else {
+          // KKT system over free variables w_F and Lagrange multipliers (nu, lambda?)
+          const dim = nf + eqCount;
+          const A = Array.from({ length: dim }, () => new Array(dim).fill(0));
+          const b = new Array(dim).fill(0);
+
+          let fixedSum = 0;
+          let fixedRet = 0;
           for (let i = 0; i < 4; i++) {
-            for (let j = 0; j < 4; j++) {
-              variance += w[i] * Sigma[i][j] * w[j];
+            if (states[i] !== 2) {
+              fixedSum += fixedW[i];
+              fixedRet += mu[i] * fixedW[i];
             }
           }
-          if (variance < bestVar) {
-            bestVar = variance;
-            bestW = w;
+
+          for (let r = 0; r < nf; r++) {
+            const ir = freeIdx[r];
+            for (let c = 0; c < nf; c++) {
+              A[r][c] = Sigma[ir][freeIdx[c]];
+            }
+            let rhs = 0;
+            for (let i = 0; i < 4; i++) {
+              if (states[i] !== 2) rhs -= Sigma[ir][i] * fixedW[i];
+            }
+            b[r] = rhs;
+
+            // Equality 1: sum(w) = 1
+            A[r][nf] = 1;
+            A[nf][r] = 1;
+            // Equality 2: mu^T w = targetRet
+            if (bindRet) {
+              A[r][nf + 1] = mu[ir];
+              A[nf + 1][r] = mu[ir];
+            }
           }
+          b[nf] = 1 - fixedSum;
+          if (bindRet) b[nf + 1] = targetRet - fixedRet;
+
+          const sol = solveLinear(A, b);
+          if (!sol) continue;
+          wCand = [...fixedW];
+          for (let r = 0; r < nf; r++) wCand[freeIdx[r]] = sol[r];
+        }
+
+        const sumW = wCand.reduce((s, v) => s + v, 0);
+        const retW = wCand.reduce((s, v, i) => s + v * mu[i], 0);
+        if (Math.abs(sumW - 1) > 1e-7) continue;
+        if (retW < targetRet - 1e-7) continue;
+        if (wCand.some((wi) => wi < -1e-7 || wi > maxWeight + 1e-7)) continue;
+
+        const cleanW = wCand.map((wi) => (Math.abs(wi) < 1e-8 ? 0 : wi));
+        let variance = 0;
+        for (let i = 0; i < 4; i++) {
+          for (let j = 0; j < 4; j++) {
+            variance += cleanW[i] * Sigma[i][j] * cleanW[j];
+          }
+        }
+        if (variance < bestVar) {
+          bestVar = variance;
+          bestW = cleanW;
         }
       }
     }
+
     const retActual = bestW.reduce((s, wi, i) => s + wi * mu[i], 0);
     return {
       feasible: bestVar < Infinity,
       weights: bestW,
-      std: bestVar < Infinity ? Math.sqrt(bestVar) : 0,
+      std: bestVar < Infinity ? Math.sqrt(Math.max(0, bestVar)) : 0,
       ret: retActual,
     };
   }, [targetRet, maxWeight]);

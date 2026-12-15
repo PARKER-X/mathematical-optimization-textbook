@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { Calculator, CheckCircle2, XCircle } from "lucide-react";
 
 interface NumericCheckProps {
@@ -20,6 +20,7 @@ export function NumericCheck({
   hint,
   explanation,
 }: NumericCheckProps) {
+  const inputId = useId();
   const [input, setInput] = useState("");
   const [status, setStatus] = useState<"idle" | "correct" | "wrong">("idle");
 
@@ -47,6 +48,9 @@ export function NumericCheck({
 
       <form onSubmit={handleCheck} className="flex flex-wrap items-center gap-2 pt-1">
         <input
+          id={inputId}
+          name={`numeric-check-${inputId}`}
+          aria-label={prompt}
           type="text"
           value={input}
           onChange={(e) => {

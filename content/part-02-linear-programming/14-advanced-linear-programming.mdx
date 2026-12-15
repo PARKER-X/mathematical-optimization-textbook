@@ -44,7 +44,7 @@ readingTime: "24 min"
 ## 2. Presolve, Scaling, and Crossover
 
 <WorkedExample number="14.1" title="Presolve Shrinking a Model Before Solving">
-Suppose constraints include $x_1 + x_2 \le 10$, $x_1 \ge 4$, and $x_2 \ge 7$? Presolve immediately detects $x_1 + x_2 \ge 11 > 10$ (**infeasible in 0 pivots!**). Or if $x_3 = 5$ is fixed, presolve substitutes $5$ everywhere and deletes column $x_3$.
+Suppose constraints include $x_1 + x_2 \le 10$, $x_1 \ge 4$, and $x_2 \ge 7$. Presolve immediately detects $x_1 + x_2 \ge 11 > 10$ (**infeasible in 0 pivots!**). Or if $x_3 = 5$ is fixed, presolve substitutes $5$ everywhere and deletes column $x_3$.
 </WorkedExample>
 
 <WorkedExample number="14.2" title="Choosing Simplex vs. Barrier in HiGHS / Gurobi">

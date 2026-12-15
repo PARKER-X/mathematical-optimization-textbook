@@ -31,8 +31,8 @@ Unless your problem is proven convex or solved by a **deterministic global solve
 Minimize $f(x) = 0.12x^2 + 1.1\cos(1.6x) + 0.15x + 1.5$ on $[-3.5, 3.5]$. Notice the $0.15x$ tilt makes the left valley **deeper** than the right valley!
 
 #### 2. Tracing Two Local Searches
-- **Start at $x_0 = +0.5$:** Negative gradient pushes right into the right-hand valley at $x \approx +1.82$ ($f \approx 1.11$). Gradient is $0$ and $f'' > 0$, so the local solver stops and declares success!
-- **Start at $x_0 = -0.5$:** Positive gradient pushes left into the deeper left-hand valley at $x \approx -1.94$ ($f \approx 0.57$)! Without global search, a planner starting at $+0.5$ misses nearly $50\%$ cost savings.
+- **Start at $x_0 = +0.5$:** Negative gradient pushes right into the right-hand valley at $x \approx +1.76$ ($f \approx 1.09$). Gradient is $0$ and $f'' > 0$, so the local solver stops and declares success!
+- **Start at $x_0 = -0.5$:** Positive gradient pushes left into the deeper left-hand valley at $x \approx -1.86$ ($f \approx 0.55$)! Without global search, a planner starting at $+0.5$ misses nearly $50\%$ cost savings.
 </WorkedExample>
 
 <WorkedExample number="27.2" title="Constructing McCormick Envelopes for Bilinear Terms">

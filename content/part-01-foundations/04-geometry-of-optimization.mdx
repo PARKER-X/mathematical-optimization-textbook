@@ -66,7 +66,7 @@ Consider the triangle formed by vertices $v_1 = (0, 0)$, $v_2 = (4, 0)$, and $v_
 Take non-negative weights $\lambda_1 = 0.25$, $\lambda_2 = 0.50$, $\lambda_3 = 0.25$ (note $0.25 + 0.50 + 0.25 = 1.0$):
 $$p = 0.25(0, 0) + 0.50(4, 0) + 0.25(0, 4) = (2.0, 1.0).$$
 1. Check feasibility: $2 + 1 = 3 \le 4$ and $2, 1 \ge 0$, so $p$ lies strictly inside the triangle.
-2. Check objective $Z = 3x_1 + 2x_2$: $Z(p) = 8$, which is strictly worse than $Z(v_2) = 12$—illustrating why an interior convex combination can never beat the best vertex!
+2. Check objective **Maximize** $Z = 3x_1 + 2x_2$: $Z(p) = 8$, which is strictly worse than $Z(v_2) = 12$—illustrating why an interior convex combination can never beat the best vertex!
 </WorkedExample>
 
 <WorkedExample number="4.2" title="Counterexample: When a Polyhedron Has Zero Extreme Points">

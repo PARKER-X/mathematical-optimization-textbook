@@ -153,9 +153,9 @@ for i in warehouses:
 Once warehouses open, trucks of capacity $Q$ deliver orders $q_j$ starting from depot $0$. Let $x_{ijk} \in \{0,1\}$ equal $1$ if vehicle $k$ traverses arc $(i, j)$ (distance $d_{ij}$), and let continuous $u_{ik}$ track cumulative load delivered up to stop $i$ (Miller-Tucker-Zemlin subtour elimination):
 
 <EquationBlock
-  tex="\min \sum_{k,i,j} d_{ij} x_{ijk} \quad \text{s.t.} \quad u_{jk} \ge u_{ik} + q_j - Q(1 - x_{ijk}), \quad q_i \le u_{ik} \le Q"
+  tex="\min \sum_{k,i,j} d_{ij} x_{ijk} \quad \text{s.t.} \quad u_{jk} \ge u_{ik} + q_j - Q(1 - x_{ijk}), \; q_i \le u_{ik} \le Q \quad \forall i,j \in V \setminus \{0\}, \; i \neq j"
   number="40.2"
-  caption="MTZ capacity and subtour elimination constraints for CVRP."
+  caption="MTZ capacity and subtour elimination constraints across non-depot customer nodes V \ {0}."
 />
 
 **Computational Reality:** Exact MILP handles $\sim 40\text{--}80$ stops; for $500+$ daily stops, production Logistics SaaS uses **Google OR-Tools** guided local search or **Column Generation**.

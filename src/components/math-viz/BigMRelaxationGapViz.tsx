@@ -21,7 +21,7 @@ export function BigMRelaxationGapViz() {
             Why Oversized Big-M Destroys LP Relaxations
           </h4>
           <p className="text-xs text-muted">
-            Model: min 50z + 2x s.t. x ≥ 8, x ≤ M·z, z ∈ &#123;0, 1&#125;. Drag M from 8 (tightest) to 10,000.
+            Model: min 50z + 2x s.t. x ≥ 8, x ≤ M·z, z ∈ &#123;0, 1&#125;. Drag M from 8 (tightest) to 1,000.
           </p>
         </div>
         <span className="rounded border border-[var(--border-color)] bg-[#fcd34d] px-2.5 py-1 font-mono text-[11px] font-bold text-slate-950">

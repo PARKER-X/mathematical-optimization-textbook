@@ -59,7 +59,7 @@ Notice why $D_p^{\max}$ is the **tightest valid Big-$M$**: when $y_p = 0$, $0 \l
 
 <WorkedExample number="39.1" title="Manual Evaluation of Setup Combinations (2 Products)">
 #### 1. Synthetic Given Data
-Two products ($P_1$ Valve, $P_2$ Pump), Machining ($C_1 = 100\text{ hr}$), Assembly ($C_2 = 80\text{ hr}$), zero setup hours ($s_{mp} = 0$), setup costs $F_1 = 200$ USD, $F_2 = 150$ USD, margins $r_1 = 40$ USD, $r_2 = 50$ USD, and $D_1^{\max} = 60, D_2^{\max} = 50$.
+Two products ($P_1$ Valve, $P_2$ Pump), Machining ($C_1 = 100\text{ hr}$, usage $a_{11}=2, a_{12}=1$), Assembly ($C_2 = 80\text{ hr}$, usage $a_{21}=1, a_{22}=2$), zero setup hours ($s_{mp} = 0$), setup costs $F_1 = 200$ USD, $F_2 = 150$ USD, margins $r_1 = 40$ USD, $r_2 = 50$ USD, $D_p^{\min} = 0$, and $D_1^{\max} = 60, D_2^{\max} = 50$.
 
 #### 2. Comparing All Feasible Setup Decisions
 1. **Activate both ($y_1 = 1, y_2 = 1$):** Solving $2x_1 + x_2 \le 100$ and $x_1 + 2x_2 \le 80$ gives $(40, 20)$. Gross profit $= 40(40) + 50(20) = 2600$ USD. Subtract setups $200 + 150 = 350$ USD $\implies$ **Net Profit $= 2250$ USD**.
@@ -176,7 +176,7 @@ for p in products:
   chart={`flowchart LR
     CSV["Upload BOM and Machine CSV"] --> VAL["Pydantic Schema Validator"]
     VAL --> ENG["Production MILP Builder"]
-    ENG --> SOL["HiGHS Worker Container"]
+    ENG --> SOL["CBC / HiGHS Worker Container"]
     SOL --> KPI["Net Profit and Bottleneck Utilization"]
     KPI --> UI["What-If Overtime Scenario Dashboard"]`}
   caption="Figure 39.1: End-to-end Production Optimization SaaS workflow."

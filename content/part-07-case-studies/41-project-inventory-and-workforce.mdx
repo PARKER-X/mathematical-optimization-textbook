@@ -40,7 +40,7 @@ Suppose starting inventory is $I_0 = 140$ units, Week 1 demand is $d_1 = 120$, s
 #### 2. Step-by-Step Flow Balance
 1. Because `lead_time = 1`, even an order placed immediately in Week 1 arrives in **Week 2** ($t + 1 = 2$). Week 1 arrivals $= 0$.
 2. Compute Week 1 ending inventory: $I_1 = I_0 + 0 - d_1 = 140 - 120 = 20$ units.
-3. Compare against safety stock: $20 < 30$ (**Infeasible!**). No solver setting can fix this unless $I_0 \ge 150$, an in-transit order $q_0 \ge 10$ exists, or backorders/lower safety stock ($I_0 = 160$) are permitted!
+3. Compare against safety stock: $20 < 30$ (**Infeasible!**). No solver setting can fix this unless $I_0 \ge 150$ (e.g., $I_0 = 160$), an in-transit order $q_0 \ge 10$ exists, or backorders/lower safety stock are permitted!
 </WorkedExample>
 
 ## 4. Interactive Project C Simulator

@@ -29,7 +29,10 @@ export function extractHeadings(mdxContent: string): HeadingItem[] {
     const match = /^(#{2,3})\s+(.+)$/.exec(line.trim());
     if (match) {
       const level = match[1].length as 2 | 3;
-      const text = match[2].replace(/[`*_]/g, "").trim();
+      const text = match[2]
+        .replace(/`/g, "")
+        .replace(/\*\*([^*]+)\*\*/g, "$1")
+        .trim();
       headings.push({
         id: slugifyHeading(text),
         text,

@@ -118,6 +118,6 @@ Required RHS: $10 + 0.1(1)(-4)(1) = 9.6$. Actual $f(3) = 9.8 > 9.6$, so **fails*
 <Exercise number="24.5" level="Advanced" title="Newton on Nonconvex Saddle">
 If $\nabla^2 f(x_k)$ has a negative eigenvalue, what goes wrong with pure Newton $x_{k+1} = x_k - H^{-1}\nabla f$?
 <ExpandableSolution>
-$H^{-1}\nabla f$ can become an **ascent** direction toward a local maximum or saddle point! Modified Newton / Trust-Region methods add $\lambda I$ to $H$ until $H + \lambda I \succ 0$.
+$-H^{-1}\nabla f$ can become an **ascent** direction toward a local maximum or saddle point! Modified Newton / Trust-Region methods add $\lambda I$ to $H$ until $H + \lambda I \succ 0$.
 </ExpandableSolution>
 </Exercise>
