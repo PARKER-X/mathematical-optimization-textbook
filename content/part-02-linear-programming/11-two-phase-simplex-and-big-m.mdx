@@ -1,0 +1,128 @@
+---
+title: "Two-Phase Simplex and Big-M Method"
+slug: "two-phase-simplex-and-big-m"
+part: "part-02-linear-programming"
+partTitle: "Part II: Linear Programming"
+partNumber: 2
+chapterNumber: 11
+description: "Starting Simplex when the origin is infeasible: artificial variables, Phase I feasibility detection, Big-M numerical hazards, and infeasibility certificates."
+learningObjectives:
+  - "Construct Phase I auxiliary problems with artificial variables."
+  - "Detect infeasibility rigorously when Phase I optimum > 0."
+  - "Compare Two-Phase Simplex against the Big-M method."
+prerequisites:
+  - "Chapter 10: Simplex Algorithm — First Principles"
+readingTime: "24 min"
+---
+
+## 1. Opening Problem: When $(0, 0)$ Is Infeasible
+
+If a hospital requires at least $6$ nurses on duty ($x_1 + x_2 \ge 6$), setting $x_1 = x_2 = 0$ violates the constraint! Standard Simplex cannot start from the origin. We need a systematic way to either **find** an initial Basic Feasible Solution or **prove** that none exists.
+
+## 2. Two-Phase Simplex
+
+<StepDerivation
+  title="How Two-Phase Simplex Bootstraps Feasibility"
+  steps={[
+    {
+      title: "Add Artificial Variables a_i >= 0",
+      body: "After converting >= and = rows to standard form (with b >= 0), add one artificial variable a_i >= 0 to each row that lacks an identity slack column.",
+      formula: "x1 + x2 - e1 + a1 = 6",
+    },
+    {
+      title: "Phase I: Minimize Total Artificial Violation",
+      body: "Temporarily ignore c^T x and minimize W = sum(a_i) starting from basic artificial variables.",
+      formula: "min W = a1 + ... + ak",
+    },
+    {
+      title: "Test Phase I Optimal Value W*",
+      body: "If W* > 0, no feasible solution exists (certified infeasible). If W* = 0, drop artificial columns and launch Phase II with original c^T x!",
+      formula: "W* == 0  ==>  Valid BFS found for Phase II",
+    },
+  ]}
+/>
+
+## 3. Worked Examples: Feasible vs. Infeasible
+
+<WorkedExample number="11.1" title="Phase I Finding a Valid BFS">
+Minimize $Z = 2x_1 + 3x_2$ s.t. $x_1 + x_2 \ge 6$, $x_1 \le 4$, $x_1, x_2 \ge 0$.
+Standard form with artificial $a_1$: $x_1 + x_2 - e_1 + a_1 = 6$, $x_1 + s_2 = 4$.
+Phase I minimizes $W = a_1 = 6 - x_1 - x_2 + e_1$. Pivoting $x_1$ in gives $(4, 0, s_2=0, a_1=2, W=2)$; pivoting $x_2$ in gives $(4, 2, s_2=0, a_1=0, W=0)$. Phase I succeeds with BFS $(4, 2)$! In Phase II, substituting $x_1 = 4 - s_2$ and $x_2 = 2 + s_2 + e_1$ into $Z = 2x_1 + 3x_2$ gives $Z = 14 + s_2 + 3e_1$: both non-basic reduced costs are strictly positive ($\bar{c}_{s_2} = +1 > 0, \; \bar{c}_{e_1} = +3 > 0$), certifying that **$(4, 2)$ with $Z^* = 14$** is already optimal for minimization!
+</WorkedExample>
+
+<WorkedExample number="11.2" title="Phase I Infeasibility Certificate from First Principles">
+#### 1. Contradictory Constraints
+Suppose a scheduling rule demands $x_1 + x_2 \ge 6$ (at least 6 workers) while budget caps $x_1 + x_2 \le 4$ (at most 4 workers).
+
+#### 2. Step-by-Step Phase I Proof
+1. Standardize with slack $s_2 \ge 0$, surplus $e_1 \ge 0$, and artificial $a_1 \ge 0$:
+   $$x_1 + x_2 + s_2 = 4, \qquad x_1 + x_2 - e_1 + a_1 = 6.$$
+2. Subtract row 1 from row 2 to solve for $a_1$: $a_1 = 2 + s_2 + e_1$.
+3. Because $s_2 \ge 0$ and $e_1 \ge 0$, the Phase I objective satisfies $W = a_1 \ge 2 > 0$ everywhere! Thus $W^* = 2 > 0$ **proves mathematically** that no feasible schedule exists.
+</WorkedExample>
+
+<WorkedExample number="11.3" title="Why Oversized Big-M Causes Floating-Point Failure">
+#### 1. Numerical Ill-Conditioning Counterexample
+In the Big-M method ($\min \; c^T x + M a_1$), engineers often set $M = 10^{12}$ "to be safe." When combined with real unit costs $c_j \approx 10^{-3}$, the ratio $M / c_j = 10^{15}$ approaches IEEE-754 double precision ($10^{16}$), erasing significant digits during $B^{-1}$ Gaussian elimination and falsely declaring feasible LPs infeasible! **Two-Phase Simplex** keeps Phase I coefficients near $1.0$ and avoids this trap.
+</WorkedExample>
+
+<NumericCheck
+  prompt="In Worked Example 11.2 (x1 + x2 >= 6 and x1 + x2 <= 4), what is the minimum possible Phase I objective W* = a1?"
+  answer={2}
+  hint="Substitute x1 + x2 = 4 - s2 into a1 = 6 - (x1 + x2)."
+  explanation="a1 = 6 - (4 - s2) = 2 + s2 >= 2, so W* = 2 > 0."
+/>
+
+<ChapterSummary>
+- **Phase I** separates finding feasibility ($W^* = 0$) from optimizing cost (**Phase II**).
+- **Two-Phase Simplex** avoids the numerical ill-conditioning of arbitrary Big-$M$ penalties.
+</ChapterSummary>
+
+<QuickCheck
+  question="What happens if Phase I ends with W* = 0 and an artificial variable a_1 remains in the basis at value 0?"
+  options={[
+    "The problem is infeasible",
+    "This is a degenerate feasible basis; we can pivot a_1 out (or lock it at 0) before Phase II",
+    "We must switch to nonlinear programming",
+  ]}
+  correctIndex={1}
+  explanation="W* = 0 guarantees all artificial variables equal 0, so the solution is feasible; keeping a_1 locked <= 0 prevents it from turning positive in Phase II."
+/>
+
+## Exercises
+
+<Exercise number="11.1" level="Beginner" title="Phase I Interpretation">
+Suppose Phase I terminates with $W^* = 2.5$ and $a_1 = 2.5$. What do you conclude about the original LP?
+<ExpandableSolution>
+The original LP is **infeasible**; no $x \ge 0$ satisfies all constraints simultaneously.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="11.2" level="Beginner" title="Counting Artificial Variables">
+How many artificial variables are needed for constraints: (1) $x_1 + x_2 \le 10$, (2) $2x_1 - x_2 = 5$, (3) $x_1 + 3x_2 \ge 8$?
+<ExpandableSolution>
+**Two** artificial variables: row (1) gets slack $s_1$ (no artificial needed); row (2) ($=$) and row (3) ($\ge$) each need an artificial variable.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="11.3" level="Intermediate" title="Writing the Phase I Objective">
+Write the Phase I problem in terms of $x_1, x_2, e_1, s_2$ for: $x_1 + x_2 \ge 5$, $2x_1 + x_2 = 8$, $x_1, x_2 \ge 0$.
+<ExpandableSolution>
+Add $a_1, a_2 \ge 0$: $x_1 + x_2 - e_1 + a_1 = 5$ and $2x_1 + x_2 + a_2 = 8$.
+Phase I objective: $\min \; W = a_1 + a_2 = (5 - x_1 - x_2 + e_1) + (8 - 2x_1 - x_2) = 13 - 3x_1 - 2x_2 + e_1$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="11.4" level="Intermediate" title="Big-M Formulation">
+Formulate the Big-M objective for $\min \; 4x_1 + 7x_2$ subject to $x_1 + x_2 = 10$ using artificial $a_1 \ge 0$.
+<ExpandableSolution>
+$\min \; 4x_1 + 7x_2 + M a_1$ subject to $x_1 + x_2 + a_1 = 10$ ($M \gg 7$).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="11.5" level="Advanced" title="Farkas Certificate from Phase I">
+When Phase I ends with $W^* > 0$, the dual variables $y^*$ of Phase I satisfy $y^T A \ge 0$ and $y^T b < 0$. Verify this certificate for $x_1 \ge 5, \; x_1 \le 3$.
+<ExpandableSolution>
+Write $-x_1 \le -5$ and $x_1 \le 3$. Dual weights $y = [1, 1]^T \ge 0$ yield $(-1 + 1)x_1 = 0 \ge 0$ on the LHS, while $-5 + 3 = -2 < 0$ on the RHS: $0 \cdot x_1 \le -2$ proves infeasibility!
+</ExpandableSolution>
+</Exercise>

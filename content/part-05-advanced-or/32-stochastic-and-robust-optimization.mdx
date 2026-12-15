@@ -1,0 +1,130 @@
+---
+title: "Stochastic and Robust Optimization"
+slug: "stochastic-and-robust-optimization"
+part: "part-05-advanced-or"
+partTitle: "Part V: Advanced Operations Research"
+partNumber: 5
+chapterNumber: 32
+description: "Making decisions under uncertainty: two-stage stochastic programming with recourse, chance constraints, CVaR risk measures, and robust uncertainty sets."
+learningObjectives:
+  - "Formulate a two-stage stochastic program with recourse."
+  - "Contrast expected-value stochastic optimization with worst-case robust optimization."
+prerequisites:
+  - "Part III: Integer and Mixed-Integer Programming"
+readingTime: "26 min"
+---
+
+## 1. Beyond Deterministic Averages
+
+Solving a supply chain using "average demand" (**the flaw of averages**) fails catastrophically when demand spikes!
+- **Two-Stage Stochastic Programming:** Choose first-stage $x$ ("here-and-now" capacity) before observing scenario $\omega \in \Omega$ (probability $p_\omega$), then choose recourse $y_\omega$ ("wait-and-see" expedited shipping):
+  $$\min \; c^T x + \sum_{\omega \in \Omega} p_\omega q_\omega^T y_\omega.$$
+- **Robust Optimization:** Guarantee feasibility for **every** realization inside an uncertainty set $\mathcal{U}$ (box or ellipsoid) without needing exact probability distributions.
+
+## 2. Worked Examples: Newsvendor & Value of Stochastic Solution
+
+<WorkedExample number="32.1" title="Discrete Newsvendor & Value of Stochastic Solution (First Principles)">
+#### 1. Operational Scenario
+A bakery decides how many loaves $x$ to bake at $c = 2$ USD/loaf before knowing daily demand, which is either **Low ($D = 100$)** with probability $0.5$ or **High ($D = 200$)** with probability $0.5$. Loaves sell for $p = 5$ USD; unsold loaves have $0$ salvage value.
+
+#### 2. Why Planning for Average Demand ($D = 150$) Underperforms
+1. **Deterministic Mean Plan ($x = 150$):** Baking cost $= 2(150) = 300$ USD.
+   - If $D = 100$: sell $100$ loaves $\implies$ revenue $500$, profit $= 500 - 300 = 200$ USD.
+   - If $D = 200$: sell all $150$ loaves $\implies$ revenue $750$, profit $= 750 - 300 = 450$ USD.
+   - Expected profit $= 0.5(200) + 0.5(450) = 325$ USD.
+2. **Two-Stage Stochastic Optimum ($x = 200$):** Baking cost $= 2(200) = 400$ USD.
+   - If $D = 100$: revenue $500$, profit $= 100$ USD.
+   - If $D = 200$: revenue $1000$, profit $= 600$ USD.
+   - Expected profit $= 0.5(100) + 0.5(600) = 350$ USD!
+3. **Value of Stochastic Solution (VSS):** $350 - 325 = +25$ USD/day solely from accounting for asymmetric profit ($+3$ USD) vs. waste ($-2$ USD)!
+</WorkedExample>
+
+<WorkedExample number="32.2" title="Robust Linear Inequality Under Box Uncertainty">
+#### 1. Problem Setup
+A factory must guarantee machine hours never exceed $100$ even when unit machining times fluctuate inside boxes: $a_1 \in [1.8, 2.2]$ and $a_2 \in [0.9, 1.1]$ ($x_1, x_2 \ge 0$).
+
+#### 2. Deriving the Robust Counterpart
+Because $x_1, x_2 \ge 0$, the worst-case (largest) LHS $a_1 x_1 + a_2 x_2$ occurs when every coefficient hits its upper bound ($a_1 = 2.2, a_2 = 1.1$). Replacing the uncertain constraint with $2.2 x_1 + 1.1 x_2 \le 100$ immunizes the schedule against **every** realization in the box while remaining a fast **LP**!
+</WorkedExample>
+
+<StepDerivation
+  title="Building a Two-Stage Stochastic Program"
+  steps={[
+    {
+      title: "Separate Here-and-Now (x) from Recourse (y_w)",
+      body: "First-stage variables x are chosen once before uncertainty resolves; recourse variables y_w get one copy per scenario w.",
+      formula: "x (shared),   y_1, y_2, ..., y_S (per scenario)",
+    },
+    {
+      title: "Minimize First-Stage Cost + Expected Recourse Cost",
+      body: "Weight each scenario's recourse cost by its probability p_w.",
+      formula: "min c^T x + sum_w p_w (q_w^T y_w)",
+    },
+    {
+      title: "Enforce Non-Anticipativity & Scenario Feasibility",
+      body: "Every scenario w must satisfy T_w x + W y_w <= h_w using the exact same x.",
+      formula: "T_w x + W y_w <= h_w   for all w in Omega",
+    },
+  ]}
+/>
+
+<NumericCheck
+  prompt="In Worked Example 32.1 (Newsvendor: cost $2/loaf, sell $5/loaf, D=100 or 200 at 50/50 odds), what is the expected profit at x = 200?"
+  answer={350}
+  unit="USD"
+  hint="0.5*(5*100 - 400) + 0.5*(5*200 - 400)"
+  explanation="0.5(100) + 0.5(600) = 350 USD."
+/>
+
+<ChapterSummary>
+- **Stochastic programming** optimizes expected cost across scenarios; **Robust optimization** immunizes against worst-case uncertainty sets.
+- Replacing uncertain parameters with their averages ignores asymmetric stockout/overage penalties.
+</ChapterSummary>
+
+<QuickCheck
+  question="In a two-stage stochastic supply chain model, why don't we give x its own copy x_w per scenario?"
+  options={[
+    "Because capacity x must be built BEFORE knowing which scenario w will happen (non-anticipativity)",
+    "Because solvers only allow one variable",
+    "To make the problem infeasible",
+  ]}
+  correctIndex={0}
+  explanation="You cannot peek into the future when choosing first-stage investments x; only second-stage recourse y_w adapts to scenario w."
+/>
+
+## Exercises
+
+<Exercise number="32.1" level="Beginner" title="Recourse Variables">
+In capacity planning under uncertain demand, which variable is first-stage and which is second-stage?
+<ExpandableSolution>
+Building factory capacity is **first-stage** (here-and-now); overtime production after demand arrives is **second-stage** (recourse).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="32.2" level="Beginner" title="Robust Box Counterpart">
+Write the worst-case robust counterpart of $a_1 x_1 + a_2 x_2 \le 50$ ($x_1, x_2 \ge 0$) when $a_1 \in [3, 5]$ and $a_2 \in [2, 4]$.
+<ExpandableSolution>
+$5x_1 + 4x_2 \le 50$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="32.3" level="Intermediate" title="Chance Constraint via Binary Scenarios">
+Suppose we want $\Pr(\text{demand}_w \le x) \ge 0.90$ across $10$ equiprobable scenarios. Formulate using binary indicators $z_w \in \{0, 1\}$.
+<ExpandableSolution>
+$d_w \le x + M(1 - z_w)$ and $\sum_{w=1}^{10} z_w \ge 9$, where $z_w = 1$ means scenario $w$ is satisfied.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="32.4" level="Intermediate" title="Critical Fractile Formula">
+For continuous Newsvendor with unit purchase cost $c = 2$ and selling price $p = 5$ (salvage $0$), what quantile of demand is optimal?
+<ExpandableSolution>
+Critical fractile $= \frac{p - c}{p} = \frac{5 - 2}{5} = 0.60$ ($60\text{th}$ percentile of demand).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="32.5" level="Advanced" title="CVaR Convexity Advantage">
+Why do financial and supply-chain optimizers prefer **CVaR (Conditional Value at Risk)** over **VaR (Value at Risk)** inside optimization models?
+<ExpandableSolution>
+VaR (a quantile) is nonconvex and requires binary scenario indicators, whereas **CVaR** (the average of the worst $\alpha\%$ tail losses) is **convex and linearizable** via Rockafellar-Uryasev's LP formulation!
+</ExpandableSolution>
+</Exercise>

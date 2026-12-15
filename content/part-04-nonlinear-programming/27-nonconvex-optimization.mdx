@@ -1,0 +1,106 @@
+---
+title: "Nonconvex Optimization"
+slug: "nonconvex-optimization"
+part: "part-04-nonlinear-programming"
+partTitle: "Part IV: Nonlinear Programming"
+partNumber: 4
+chapterNumber: 27
+description: "Multiple local optima, saddle points, multi-start local search, spatial Branch and Bound, convex underestimators, and global optimality certificates."
+learningObjectives:
+  - "Clearly distinguish a local KKT solution from a certified global optimum."
+  - "Understand multi-start heuristics vs. deterministic spatial Branch and Bound."
+prerequisites:
+  - "Chapter 26: Convex Nonlinear Programming"
+readingTime: "24 min"
+---
+
+## 1. Local vs. Global Optima
+
+Nonconvex functions can have many valleys. A gradient solver (IPOPT, SQP) starting at $x_0$ descends to the **nearest local KKT point**—it has no way to know whether a deeper valley exists elsewhere!
+
+<ImportantNote title="Never Confuse Local with Global">
+Unless your problem is proven convex or solved by a **deterministic global solver** (such as spatial Branch and Bound with McCormick relaxations in SCIP/BARON), never claim global optimality!
+</ImportantNote>
+
+<ConvexVsNonconvexViz />
+
+## 2. Worked Examples: Local Traps & McCormick Envelopes
+
+<WorkedExample number="27.1" title="Why Local Solvers Depend on Initial Point x0">
+#### 1. Problem Setup
+Minimize $f(x) = 0.12x^2 + 1.1\cos(1.6x) + 0.15x + 1.5$ on $[-3.5, 3.5]$. Notice the $0.15x$ tilt makes the left valley **deeper** than the right valley!
+
+#### 2. Tracing Two Local Searches
+- **Start at $x_0 = +0.5$:** Negative gradient pushes right into the right-hand valley at $x \approx +1.76$ ($f \approx 1.09$). Gradient is $0$ and $f'' > 0$, so the local solver stops and declares success!
+- **Start at $x_0 = -0.5$:** Positive gradient pushes left into the deeper left-hand valley at $x \approx -1.86$ ($f \approx 0.55$)! Without global search, a planner starting at $+0.5$ misses nearly $50\%$ cost savings.
+</WorkedExample>
+
+<WorkedExample number="27.2" title="Constructing McCormick Envelopes for Bilinear Terms">
+#### 1. Why Bilinear $w = xy$ Is Hard
+In chemical blending and pooling, flow $x \in [0, 4]$ times concentration $y \in [0, 5]$ produces the nonconvex term $w = xy$.
+
+#### 2. Step-by-Step Linear Underestimators
+Given bounds $x \in [x^L, x^U]$ and $y \in [y^L, y^U]$, notice $(x - x^L)(y - y^L) \ge 0$ and $(x^U - x)(y^U - y) \ge 0$ are **always true** inside the box! Expanding both yields two valid linear lower bounds on $w = xy$:
+1. $x y - x^L y - x y^L + x^L y^L \ge 0 \implies w \ge x^L y + x y^L - x^L y^L$.
+2. $x^U y^U - x^U y - x y^U + x y \ge 0 \implies w \ge x^U y + x y^U - x^U y^U$.
+</WorkedExample>
+
+<NumericCheck
+  prompt="For w = x*y on [0, 4] x [0, 5], using McCormick underestimator w >= x^L*y + x*y^L - x^L*y^L and w >= x^U*y + x*y^U - x^U*y^U, evaluate the second bound at (x=2, y=3)."
+  answer={2}
+  hint="4*3 + 2*5 - 4*5 = 12 + 10 - 20."
+  explanation="12 + 10 - 20 = 2 <= 2*3 = 6 (valid lower bound!)."
+/>
+
+<ChapterSummary>
+- **Multi-start** improves local search empirically but gives no optimality proof.
+- **Spatial Branch and Bound** uses convex relaxations (like McCormick envelopes) over partitioned boxes to certify global optimality.
+</ChapterSummary>
+
+<QuickCheck
+  question="If IPOPT returns 'Optimal Solution Found' on a chemical blending problem with bilinear terms x_i * y_j, what did it prove?"
+  options={[
+    "Global optimality across the entire domain",
+    "Local KKT stationarity near the chosen initial point x0",
+    "Integer feasibility",
+  ]}
+  correctIndex={1}
+  explanation="Bilinear pooling terms make the problem nonconvex; interior-point solvers like IPOPT only guarantee local KKT optimality."
+/>
+
+## Exercises
+
+<Exercise number="27.1" level="Beginner" title="Local Solver Behavior">
+If IPOPT returns `Optimal Solution Found` on a bilinear pooling problem ($x_1 x_2$), is it guaranteed to be the global optimum?
+<ExpandableSolution>
+**No.** Bilinear terms $x_1 x_2$ are nonconvex; IPOPT guarantees only a **local KKT point**.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="27.2" level="Beginner" title="Multi-Start Heuristic">
+How does multi-start local optimization reduce the risk of a poor local minimum?
+<ExpandableSolution>
+It launches local NLP solves from $K$ diverse initial points (e.g., Latin Hypercube samples) and returns the best solution found.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="27.3" level="Intermediate" title="Exact McCormick Overestimators">
+Write the two linear **upper** bounding inequalities (overestimators) for $w = xy$ on $[x^L, x^U] \times [y^L, y^U]$.
+<ExpandableSolution>
+$w \le x^U y + x y^L - x^U y^L$ and $w \le x^L y + x y^U - x^L y^U$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="27.4" level="Intermediate" title="Spatial Branching Tightness">
+What happens to the McCormick envelope error for $w = xy$ as you bisect $[x^L, x^U]$ in half?
+<ExpandableSolution>
+The maximum relaxation gap $\frac{1}{4}(x^U - x^L)(y^U - y^L)$ cuts in half with every bisection, converging to $0$!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="27.5" level="Advanced" title="Heuristics vs. Exact Global Solvers">
+Compare Simulated Annealing / Genetic Algorithms against Spatial Branch and Bound (SCIP/BARON) for mission-critical engineering design.
+<ExpandableSolution>
+Metaheuristics scale easily to black-box simulations but offer **no lower bound or optimality gap proof**; Spatial B&B requires algebraic equations and is slower, yet delivers a certified $\epsilon$-global optimality guarantee.
+</ExpandableSolution>
+</Exercise>

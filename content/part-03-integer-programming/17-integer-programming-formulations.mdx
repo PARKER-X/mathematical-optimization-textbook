@@ -1,0 +1,115 @@
+---
+title: "Integer Programming Formulations"
+slug: "integer-programming-formulations"
+part: "part-03-integer-programming"
+partTitle: "Part III: Integer and Mixed-Integer Programming"
+partNumber: 3
+chapterNumber: 17
+description: "Canonical ILP/MILP templates: Knapsack, Set Covering, Set Packing, Set Partitioning, Assignment, Facility Location, Lot Sizing, and Capital Budgeting."
+learningObjectives:
+  - "Formulate Knapsack, Set Covering, Assignment, and Fixed-Charge Facility Location."
+  - "Distinguish Set Covering (>= 1), Set Packing (<= 1), and Set Partitioning (= 1)."
+  - "Implement a complete Facility Location MILP in Python."
+prerequisites:
+  - "Chapter 16: Binary Decision Variables"
+readingTime: "28 min"
+---
+
+## 1. The Core MILP Archetypes
+
+1. **0-1 Knapsack:** $\max \sum v_i z_i$ s.t. $\sum w_i z_i \le W, \; z_i \in \{0,1\}$.
+2. **Set Covering / Packing / Partitioning:** $\sum_{j : i \in S_j} z_j \ge 1$ (cover), $\le 1$ (pack), $= 1$ (partition).
+3. **Capacitated Facility Location:**
+
+<EquationBlock
+  tex="\min \sum_i f_i y_i + \sum_{i,j} c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_i x_{ij} = d_j, \quad \sum_j x_{ij} \le K_i y_i, \quad y_i \in \{0,1\}"
+  number="17.1"
+  caption="Capacitated Facility Location MILP."
+/>
+
+## 2. Worked Examples & Python Solver
+
+<WorkedExample number="17.1" title="Set Covering Fire Stations">
+A city has 4 neighborhoods ($N_1 \dots N_4$) and 3 candidate station sites covering subsets $S_1 = \{N_1, N_2\}$, $S_2 = \{N_2, N_3, N_4\}$, $S_3 = \{N_1, N_4\}$ with costs $10, 14, 9$. Minimize $\sum c_j z_j$ s.t. $z_1 + z_3 \ge 1$, $z_1 + z_2 \ge 1$, $z_2 \ge 1$, $z_2 + z_3 \ge 1$. Since $z_2 \ge 1 \implies z_2 = 1$, only $N_1$ remains uncovered: pick $z_3 = 1$ (cost $9 < 10$) for total cost $14 + 9 = 23$!
+</WorkedExample>
+
+<WorkedExample number="17.2" title="Multi-Period Lot-Sizing MILP from Scratch">
+#### 1. Operational Problem
+A manufacturer plans production over $T$ weeks to meet known demand $d_t$ at minimum setup ($K_t$), unit production ($c_t$), and inventory holding ($h_t$) cost.
+
+#### 2. Step-by-Step Formulation
+1. **Decision Variables:** $x_t \ge 0$ (units made in week $t$), $I_t \ge 0$ (ending inventory), and $y_t \in \{0, 1\}$ ($1$ if factory line runs in week $t$).
+2. **Inventory Flow Balance:** Ending inventory equals prior inventory plus production minus demand: $I_t = I_{t-1} + x_t - d_t$.
+3. **Tight Setup Linking:** You can only produce if $y_t = 1$, and never more than total remaining demand: $x_t \le \left(\sum_{k=t}^T d_k\right) y_t$.
+</WorkedExample>
+
+<PythonCode
+  filename="ch17_knapsack_pulp.py"
+  code={`import pulp
+
+values = [60, 100, 120]
+weights = [10, 20, 30]
+cap = 50
+
+m = pulp.LpProblem("Knapsack", pulp.LpMaximize)
+z = [pulp.LpVariable(f"z_{i}", cat="Binary") for i in range(3)]
+m += pulp.lpSum(values[i] * z[i] for i in range(3))
+m += pulp.lpSum(weights[i] * z[i] for i in range(3)) <= cap
+m.solve(pulp.PULP_CBC_CMD(msg=False))
+print("Selected:", [pulp.value(v) for v in z], "Value:", pulp.value(m.objective))`}
+/>
+
+<NumericCheck
+  prompt="In ch17_knapsack_pulp.py above (values=[60, 100, 120], weights=[10, 20, 30], capacity=50), what is the optimal 0-1 Knapsack value?"
+  answer={220}
+  hint="Compare {0,1} (160), {0,2} (180), and {1,2} (weight 20+30=50)."
+  explanation="Items 1 and 2 have weight 20 + 30 = 50 <= 50 and total value 100 + 120 = 220."
+/>
+
+<ChapterSummary>
+- Recognizing canonical templates (Knapsack, Set Cover, Facility Location, Lot Sizing) lets you formulate complex business problems rapidly.
+</ChapterSummary>
+
+<QuickCheck
+  question="In airline crew scheduling, every flight leg must be covered by AT LEAST one crew (with deadheading allowed). Which template is this?"
+  options={["Set Packing", "Set Covering", "Assignment"]}
+  correctIndex={1}
+  explanation="At least one (>= 1) is Set Covering; exactly one (= 1) is Set Partitioning; at most one (<= 1) is Set Packing."
+/>
+
+## Exercises
+
+<Exercise number="17.1" level="Beginner" title="Set Partitioning vs Covering">
+In airline crew pairing, every flight leg must be flown by **exactly one** crew. Which template is this?
+<ExpandableSolution>
+**Set Partitioning** ($\sum_{j: i \in S_j} z_j = 1$).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="17.2" level="Beginner" title="Assignment Model">
+3 workers must be assigned 1-to-1 to 3 tasks with cost matrix $c_{ij}$. Write the linear constraints.
+<ExpandableSolution>
+$\sum_{j=1}^3 x_{ij} = 1 \;\forall i$, $\sum_{i=1}^3 x_{ij} = 1 \;\forall j$, $x_{ij} \in \{0, 1\}$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="17.3" level="Intermediate" title="Fixed-Charge Production">
+Product $A$ has setup cost $500$, unit cost $10$, and demand $100$. Formulate minimizing total cost using $x \ge 0$ and $y \in \{0,1\}$.
+<ExpandableSolution>
+$\min \; 500y + 10x$ s.t. $x = 100$ (or $x \ge 100$), $x \le 100 y$, $y \in \{0,1\}$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="17.4" level="Intermediate" title="Tight Big-M in Lot Sizing">
+In Worked Example 17.2, if remaining demands from period $t$ to $T$ sum to $\sum_{k=t}^T d_k = 340$, what is the tightest valid Big-$M_t$ for $x_t \le M_t y_t$?
+<ExpandableSolution>
+You never need to produce more than all remaining future demand: $M_t = \sum_{k=t}^T d_k = 340$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="17.5" level="Advanced" title="Multi-Choice Knapsack">
+Extend 0-1 Knapsack so items are partitioned into disjoint groups $G_1, \dots, G_m$, and **at most one** item may be picked from each group.
+<ExpandableSolution>
+Add $\sum_{i \in G_k} z_i \le 1$ for every group $k = 1, \dots, m$.
+</ExpandableSolution>
+</Exercise>

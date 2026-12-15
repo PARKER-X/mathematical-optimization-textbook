@@ -1,0 +1,134 @@
+---
+title: "Standard Form and Canonical Form"
+slug: "standard-form-and-canonical-form"
+part: "part-02-linear-programming"
+partTitle: "Part II: Linear Programming"
+partNumber: 2
+chapterNumber: 9
+description: "Converting any mix of <=, >=, =, maximization, and unrestricted variables into clean matrix standard form for algebraic solvers."
+learningObjectives:
+  - "Convert inequalities to equalities using slack and surplus variables."
+  - "Handle unrestricted (free) variables and non-positive variables."
+  - "Write any LP in standard matrix form min c^T x s.t. Ax = b, x >= 0."
+prerequisites:
+  - "Chapter 8: Graphical Solution of Linear Programming"
+readingTime: "20 min"
+---
+
+## 1. Why Standardize?
+
+Real models have $\le$, $\ge$, $=$, $\max$, $\min$, and variables that can be negative. Solvers only want **one** universal algebraic format:
+
+<EquationBlock
+  tex="\min \; c^T x \quad \text{subject to} \quad Ax = b, \quad x \ge 0, \quad b \ge 0"
+  number="9.1"
+  caption="Standard equality form of a Linear Program."
+/>
+
+<StepDerivation
+  title="4-Step Standardization Recipe"
+  steps={[
+    {
+      title: "Convert Max to Min",
+      body: "Maximizing c^T x is identical to minimizing -c^T x (just negate the final optimal value).",
+      formula: "max c^T x  <==>  - min (-c^T x)",
+    },
+    {
+      title: "Fix Negative Right-Hand Sides",
+      body: "If any b_i < 0, multiply the entire row by -1 (and flip <= to >= or vice versa).",
+      formula: "a^T x <= -5  ==>  -a^T x >= 5",
+    },
+    {
+      title: "Add Slack (<=) or Subtract Surplus (>=)",
+      body: "Introduce non-negative variables s_i >= 0 or e_i >= 0 so every inequality becomes an exact equality.",
+      formula: "a^T x + s_i = b_i,   a^T x - e_i = b_i",
+    },
+    {
+      title: "Split Free Variables (x_j in R)",
+      body: "Any variable allowed to be negative or positive is replaced by the difference of two non-negative variables.",
+      formula: "x_j = x_j^+ - x_j^-,   x_j^+, x_j^- >= 0",
+    },
+  ]}
+/>
+
+## 2. Worked Examples
+
+<WorkedExample number="9.1" title="Step-by-Step Standardization of Mixed Constraints">
+#### 1. Original Messy Problem
+Convert $\max \; Z = 2x_1 - x_2$ subject to $x_1 + x_2 \ge 3$, $x_1 \le 5$, $x_1 \ge 0$, and $x_2 \in \mathbb{R}$ (unrestricted).
+
+#### 2. Applying the 4 Rules
+1. Flip objective to minimization: $\min \; -2x_1 + x_2$.
+2. Split unrestricted $x_2 = x_2^+ - x_2^-$ with $x_2^+, x_2^- \ge 0$.
+3. Subtract surplus $e_1 \ge 0$ on row 1: $x_1 + x_2^+ - x_2^- - e_1 = 3$.
+4. Add slack $s_2 \ge 0$ on row 2: $x_1 + s_2 = 5$.
+5. **Final Standard Form:** $\min \; -2x_1 + x_2^+ - x_2^-$ s.t. $x_1 + x_2^+ - x_2^- - e_1 = 3$, $x_1 + s_2 = 5$, all variables $\ge 0$.
+</WorkedExample>
+
+<WorkedExample number="9.2" title="Handling Non-Positive Variables Efficiently">
+#### 1. Problem Setup
+Suppose $x_3 \le 0$ represents a temperature drop below $0^\circ\text{C}$.
+
+#### 2. One-Variable Substitution
+Rather than splitting $x_3 = x_3^+ - x_3^-$ (2 variables), simply define $u_3 = -x_3 \ge 0$ and replace $x_3$ with $-u_3$ everywhere—keeping the basis compact and avoiding redundant columns!
+</WorkedExample>
+
+<NumericCheck
+  prompt="If an LP has 4 decision variables, 2 (<=) constraints, 1 (>=) constraint, and 1 unrestricted variable, how many total non-negative variables exist in standard form?"
+  answer={8}
+  hint="3 non-negative + 2 split for the free variable + 2 slacks + 1 surplus = ?"
+  explanation="3 regular variables + 2 (split free variable) + 2 slacks + 1 surplus = 8 non-negative variables."
+/>
+
+<ChapterSummary>
+- Every LP, no matter how messy, reduces algebraically to $\min c^T x$ s.t. $Ax = b, x \ge 0$.
+- Never allow $x_j^+ > 0$ and $x_j^- > 0$ simultaneously in a BFS—their columns are negatives of each other, hence linearly dependent!
+</ChapterSummary>
+
+<QuickCheck
+  question="Why can x_j^+ and x_j^- never both be basic (positive) in a Simplex Basic Feasible Solution?"
+  options={[
+    "Because their sum is negative",
+    "Because their columns in A are negatives of each other (linearly dependent), so they cannot coexist in an invertible basis B",
+    "Because solvers delete free variables",
+  ]}
+  correctIndex={1}
+  explanation="A basis matrix B requires linearly independent columns; column(x_j^+) = -column(x_j^-), so at most one can be in B."
+/>
+
+## Exercises
+
+<Exercise number="9.1" level="Beginner" title="Negative RHS">
+If a constraint is $2x_1 - x_2 = -5$, how do you make $b \ge 0$?
+<ExpandableSolution>
+Multiply the entire equation by $-1$: $-2x_1 + x_2 = 5$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="9.2" level="Beginner" title="Slack vs. Surplus">
+Convert $4x_1 + 3x_2 \le 12$ and $x_1 + 2x_2 \ge 4$ into equalities.
+<ExpandableSolution>
+$4x_1 + 3x_2 + s_1 = 12$ and $x_1 + 2x_2 - e_2 = 4$ with $s_1, e_2 \ge 0$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="9.3" level="Intermediate" title="Upper and Lower Bounds">
+Convert $2 \le x_1 \le 7$ into standard form with non-negative variables starting at $0$.
+<ExpandableSolution>
+Let $\tilde{x}_1 = x_1 - 2 \ge 0$, so $x_1 = \tilde{x}_1 + 2$. Then $\tilde{x}_1 \le 5 \implies \tilde{x}_1 + s_1 = 5$ with $\tilde{x}_1, s_1 \ge 0$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="9.4" level="Intermediate" title="Full Matrix Representation">
+Write the $A$, $b$, and $c$ arrays for $\max \; 3x_1 + 5x_2$ s.t. $x_1 \le 4, \; 2x_2 \le 12, \; x_1, x_2 \ge 0$ in standard minimization form.
+<ExpandableSolution>
+$x = [x_1, x_2, s_1, s_2]^T$, $c = [-3, -5, 0, 0]^T$, $A = \begin{bmatrix} 1 & 0 & 1 & 0 \\ 0 & 2 & 0 & 1 \end{bmatrix}$, $b = \begin{bmatrix} 4 \\ 12 \end{bmatrix}$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="9.5" level="Advanced" title="Eliminating Equality Constraints">
+Suppose you have $Ax = b$ where $x_1 + x_2 + x_3 = 10$ and $x_1 \in \mathbb{R}$ is free. How can you eliminate $x_1$ and the equation completely?
+<ExpandableSolution>
+Solve $x_1 = 10 - x_2 - x_3$ and substitute into the objective and remaining constraints—eliminating both one row and the free variable!
+</ExpandableSolution>
+</Exercise>

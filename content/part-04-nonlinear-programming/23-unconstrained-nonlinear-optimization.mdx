@@ -1,0 +1,121 @@
+---
+title: "Unconstrained Nonlinear Optimization"
+slug: "unconstrained-nonlinear-optimization"
+part: "part-04-nonlinear-programming"
+partTitle: "Part IV: Nonlinear Programming"
+partNumber: 4
+chapterNumber: 23
+description: "First- and second-order optimality conditions for unconstrained NLP: stationary points, local minima, maxima, and saddle points."
+learningObjectives:
+  - "Find stationary points by solving grad f(x) = 0."
+  - "Classify stationary points using Hessian eigenvalues (positive definite, negative definite, indefinite)."
+prerequisites:
+  - "Chapter 22: Why Nonlinear Programming?"
+readingTime: "24 min"
+---
+
+## 1. First- and Second-Order Optimality
+
+For smooth unconstrained $\min_{x \in \mathbb{R}^n} f(x)$:
+1. **First-Order Necessary Condition:** $\nabla f(x^*) = 0$ (stationary point).
+2. **Second-Order Sufficient Condition:** $\nabla f(x^*) = 0$ and $\nabla^2 f(x^*) \succ 0$ (strictly positive definite) guarantees $x^*$ is a **strict local minimum**. If $\nabla^2 f(x^*)$ has both positive and negative eigenvalues, $x^*$ is a **saddle point**.
+
+<StepDerivation
+  title="Solving Unconstrained Quadratics in 1 Matrix Step"
+  steps={[
+    {
+      title: "Write the General Quadratic",
+      body: "Any smooth function near its minimum looks like f(x) = 0.5 x^T Q x - b^T x + c with symmetric Q.",
+      formula: "f(x) = 1/2 x^T Q x - b^T x + c",
+    },
+    {
+      title: "Set Gradient to Zero",
+      body: "Differentiate with respect to vector x to obtain a linear system!",
+      formula: "grad f(x) = Q x - b = 0  ==>  Q x* = b",
+    },
+    {
+      title: "Verify Curvature Q > 0",
+      body: "If Q is positive definite (all eigenvalues > 0), x* = Q^(-1) b is the unique global minimum.",
+      formula: "x* = Q^(-1) b",
+    },
+  ]}
+/>
+
+## 2. Worked Examples & Interactive Descent
+
+<WorkedExample number="23.1" title="Solving and Certifying a 2D Quadratic Bowl">
+#### 1. Problem Setup
+Minimize $f(x_1, x_2) = x_1^2 + 2x_2^2 - 4x_1 - 8x_2 + 15$ over $\mathbb{R}^2$.
+
+#### 2. Step-by-Step First-Principles Solution
+1. **First-Order Necessary Condition ($\nabla f = 0$):**
+   $$\frac{\partial f}{\partial x_1} = 2x_1 - 4 = 0 \implies x_1^* = 2, \qquad \frac{\partial f}{\partial x_2} = 4x_2 - 8 = 0 \implies x_2^* = 2.$$
+2. **Second-Order Verification ($\nabla^2 f \succ 0$):** $H = \begin{bmatrix} 2 & 0 \\ 0 & 4 \end{bmatrix}$ has strictly positive eigenvalues $2 > 0$ and $4 > 0$, certifying $(2, 2)$ as the **unique global minimum**.
+3. **Evaluate Optimal Value:** $f(2, 2) = 4 + 2(4) - 4(2) - 8(2) + 15 = 4 + 8 - 8 - 16 + 15 = 3$.
+</WorkedExample>
+
+<WorkedExample number="23.2" title="Counterexample: Flat Inflection Point (f'' = 0)">
+#### 1. Why $f'(x^*) = 0$ and $f''(x^*) \ge 0$ Are Not Sufficient
+Test $f(x) = x^3$ at $x = 0$: $f'(0) = 3(0)^2 = 0$ and $f''(0) = 6(0) = 0$. Yet $f(-0.1) = -0.001 < 0 = f(0) < +0.001 = f(+0.1)$: sliding left strictly lowers $f$, so $x = 0$ is an **inflection point**, not a minimum! Compare with $g(x) = x^4$ ($g''(0) = 0$ too, yet $g(x) \ge 0$ everywhere—a minimum). You must check higher-order derivatives when $f''(x^*) = 0$.
+</WorkedExample>
+
+<GradientDescentViz />
+
+<NumericCheck
+  prompt="For f(x1, x2) = 2*x1^2 + 5*x2^2 - 8*x1 - 20*x2 + 30, find the x1-coordinate of the global minimum."
+  answer={2}
+  hint="Set partial f / partial x1 = 4*x1 - 8 = 0."
+  explanation="4*x1 - 8 = 0 => x1* = 2 (and 10*x2 - 20 = 0 => x2* = 2)."
+/>
+
+<ChapterSummary>
+- $\nabla f(x^*) = 0$ finds candidate optima; $\nabla^2 f(x^*)$ confirms whether it is a minimum, maximum, or saddle.
+</ChapterSummary>
+
+<QuickCheck
+  question="If f'(x*) = 0 and f''(x*) = 0 for a 1D smooth function, what can you conclude?"
+  options={[
+    "x* is guaranteed to be a minimum",
+    "x* is guaranteed to be a maximum",
+    "The second-derivative test is inconclusive (e.g. x^3 vs x^4)",
+  ]}
+  correctIndex={2}
+  explanation="x^4 has a strict minimum at 0 with f''(0)=0, whereas x^3 has an inflection point at 0 with f''(0)=0."
+/>
+
+## Exercises
+
+<Exercise number="23.1" level="Beginner" title="1D Stationary Points">
+Find all stationary points of $f(x) = x^3 - 6x^2 + 9x + 1$ and classify them.
+<ExpandableSolution>
+$f'(x) = 3x^2 - 12x + 9 = 3(x - 1)(x - 3) = 0 \implies x = 1, 3$. $f''(x) = 6x - 12$: $f''(1) = -6 < 0$ (local max); $f''(3) = +6 > 0$ (local min).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="23.2" level="Intermediate" title="Stationary Point Test">
+Find and classify the stationary point of $f(x, y) = x^2 - 4x + y^2 + 6y$.
+<ExpandableSolution>
+$\nabla f = [2x - 4, 2y + 6]^T = 0 \implies (2, -3)$. $\nabla^2 f = \text{diag}(2, 2) \succ 0$, so $(2, -3)$ is a **strict global minimum**.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="23.3" level="Intermediate" title="2D Saddle Point Detection">
+Classify $(0, 0)$ for $f(x, y) = x^2 + 4xy + y^2$.
+<ExpandableSolution>
+$\nabla^2 f = \begin{bmatrix} 2 & 4 \\ 4 & 2 \end{bmatrix}$. $\det(H) = 4 - 16 = -12 < 0$, so eigenvalues have opposite signs ($+6, -2$): $(0, 0)$ is a **saddle point**.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="23.4" level="Intermediate" title="Least-Squares Linear Regression">
+Given points $(1, 2)$ and $(3, 4)$, find slope $w$ minimizing $L(w) = (w \cdot 1 - 2)^2 + (w \cdot 3 - 4)^2$.
+<ExpandableSolution>
+$L'(w) = 2(w - 2) + 6(3w - 4) = 20w - 28 = 0 \implies w^* = 1.4$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="23.5" level="Advanced" title="Multiple Local Minima">
+Show that $f(x) = x^4 - 4x^2 + x$ has two local minima and one local maximum.
+<ExpandableSolution>
+$f'(x) = 4x^3 - 8x + 1 = 0$ has three distinct real roots (check sign changes at $-2, 0, 1, 2$): roughly $-1.47$ (min), $0.126$ (max), and $+1.35$ (min) since $f''(x) = 12x^2 - 8$.
+</ExpandableSolution>
+</Exercise>

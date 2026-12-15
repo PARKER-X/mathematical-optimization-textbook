@@ -1,0 +1,205 @@
+---
+title: "The Mathematics of Decision Making"
+slug: "mathematics-of-decision-making"
+part: "part-01-foundations"
+partTitle: "Part I: Mathematical Foundations"
+partNumber: 1
+chapterNumber: 1
+description: "Why optimization exists, how real-world operational trade-offs become decision variables, objectives, and constraints, and how prescriptive optimization differs from prediction and simulation."
+learningObjectives:
+  - "Translate an operational problem into decision variables, parameters, an objective function, and constraints."
+  - "Distinguish feasible, infeasible, unbounded, and optimal decisions."
+  - "Explain the difference between prediction (ML), simulation, and prescriptive mathematical optimization."
+prerequisites:
+  - "High school algebra and comfort with linear inequalities"
+readingTime: "24 min"
+---
+
+## 1. Opening Problem: The Precision Workshop Dilemma
+
+Imagine you run a precision manufacturing workshop producing **Industrial Valves ($V$)** and **Hydraulic Pumps ($P$)**. Every week you face two hard physical bottlenecks:
+- **Machining center:** at most $100$ machine-hours per week.
+- **Assembly floor:** at most $80$ labor-hours per week.
+
+Each Valve requires $2$ machine-hours and $1$ labor-hour, yielding $40$ USD profit. Each Pump requires $1$ machine-hour and $2$ labor-hours, yielding $50$ USD profit.
+
+**The core question:** *How many valves and pumps should we manufacture this week to maximize profit without violating our machine or labor limits?*
+
+If you only sold one product, no mathematics would be needed—you would simply make as many as possible until a resource ran out. With two or more competing products, every pump steals machine and labor hours from valves. You are facing a **resource-allocation trade-off**.
+
+## 2. Prediction vs. Simulation vs. Optimization
+
+1. **Prediction (Machine Learning):** Answers *"What will happen?"* (e.g., forecasting next month's pump demand).
+2. **Simulation:** Answers *"What happens if we try this specific plan?"* (e.g., testing $20$ valves and $30$ pumps).
+3. **Mathematical Optimization:** Answers *"Out of infinitely many valid plans, which exact plan is best?"*
+
+<MermaidDiagram
+  chart={`flowchart LR
+    A["Business Problem"] --> B["Decision Variables x"]
+    A --> C["Parameters c, A, b"]
+    B --> D["Objective Function f(x)"]
+    B --> E["Constraints g(x) <= b"]
+    C --> D
+    C --> E
+    D --> F["Optimization Solver"]
+    E --> F
+    F --> G["Optimal Decision x*"]`}
+  caption="Figure 1.1: Translating an operational bottleneck into a mathematical optimization model."
+/>
+
+## 3. First-Principles Formulation
+
+<Definition number="1.1" title="Core Anatomy of an Optimization Model">
+- **Decision Variables ($x$):** Quantities we control ($x_1$ = valves/week, $x_2$ = pumps/week).
+- **Parameters:** Fixed problem data ($40$, $50$, $100$, $80$).
+- **Objective Function ($Z$):** Scalar performance measure: $Z(x_1, x_2) = 40x_1 + 50x_2$.
+- **Constraints:** Hard physical or business limits on $x$.
+</Definition>
+
+Checking units on both sides of every inequality prevents 90% of modeling errors:
+
+<EquationBlock
+  tex="\max_{x_1, x_2} \; 40x_1 + 50x_2 \quad \text{s.t.} \quad 2x_1 + x_2 \le 100, \quad x_1 + 2x_2 \le 80, \quad x_1, x_2 \ge 0"
+  number="1.1"
+  caption="Complete workshop optimization model."
+/>
+
+## 4. Multiple Worked Examples & Interactive Sandbox
+
+<WorkedExample number="1.1" title="Testing Candidate Production Plans from Scratch">
+#### 1. Problem & Given Data
+In Eq. (1.1), we want to maximize weekly workshop profit $Z(x_1, x_2) = 40x_1 + 50x_2$ subject to Machining ($2x_1 + x_2 \le 100\text{ hr}$) and Assembly ($x_1 + 2x_2 \le 80\text{ hr}$). Suppose two shift supervisors propose candidate schedules: **Plan A** $(30, 30)$ and **Plan B** $(40, 20)$.
+
+#### 2. Step-by-Step Feasibility & Profit Audit
+1. **Check Plan A: $(x_1, x_2) = (30, 30)$**
+   - Machining required: $2(30) + 1(30) = 60 + 30 = 90\text{ hr} \le 100\text{ hr}$ (feasible, $10\text{ hr}$ idle).
+   - Assembly required: $1(30) + 2(30) = 30 + 60 = 90\text{ hr} > 80\text{ hr}$ (**Infeasible by $10\text{ hr}$!**).
+   - *Conclusion:* Even though $(30, 30)$ would earn $40(30) + 50(30) = 2700$ USD on paper, the shop physically runs out of Assembly workers before finishing!
+
+2. **Check Plan B: $(x_1, x_2) = (40, 20)$**
+   - Machining required: $2(40) + 1(20) = 80 + 20 = 100\text{ hr} \le 100\text{ hr}$ ($0\text{ hr}$ slack — **binding**).
+   - Assembly required: $1(40) + 2(20) = 40 + 40 = 80\text{ hr} \le 80\text{ hr}$ ($0\text{ hr}$ slack — **binding**).
+   - Weekly profit: $40(40) + 50(20) = 1600 + 1000 = 2600$ USD.
+
+#### 3. First-Principles Insight
+Notice why $(40, 20)$ beats every other feasible mix: both bottlenecks are $100\%$ utilized simultaneously (found by solving $2x_1 + x_2 = 100$ and $x_1 + 2x_2 = 80$). No resource is left wasted.
+</WorkedExample>
+
+<WorkedExample number="1.2" title="Why Greedy Single-Product Heuristics Fail">
+#### 1. The Naive Heuristic
+A manager sees that Hydraulic Pumps earn $50$ USD/unit while Industrial Valves earn only $40$ USD/unit ($50 > 40$). They propose a greedy rule: *"Build only the highest-margin product (Pumps) until we hit a wall!"*
+
+#### 2. Tracing What Breaks
+1. Each Pump takes $2$ hours of Assembly. With $80$ Assembly hours available, we can build at most $x_2 = 80 / 2 = 40$ Pumps ($x_1 = 0$).
+2. Profit earned: $40 \times 50 = 2000$ USD.
+3. Machining hours used: $1 \times 40 = 40\text{ hr}$ out of $100\text{ hr}$—leaving **$60$ CNC Machining hours completely idle**!
+
+#### 3. First-Principles Takeaway (Profit per Bottleneck Hour)
+Compare **profit per Assembly hour**, not profit per unit: a Pump earns $50/2 = 25$ USD per Assembly hour, whereas a Valve earns $40/1 = 40$ USD per Assembly hour! Ignoring multi-resource opportunity cost loses $2600 - 2000 = 600$ USD every single week.
+</WorkedExample>
+
+<WorkedExample number="1.3" title="First-Principles Diet / Blending Cost Minimization">
+#### 1. Operational Scenario & Units
+A sports nutritionist mixes **Oats ($x_1$ grams)** and **Whey Isolate ($x_2$ grams)** to build a recovery shake meeting two daily minimums: at least $30\text{ g}$ protein and at least $200\text{ kcal}$ energy, at minimum cost.
+- Oats: $0.02\text{ USD/g}$, $0.15\text{ g protein/g}$, $4\text{ kcal/g}$.
+- Whey: $0.06\text{ USD/g}$, $0.80\text{ g protein/g}$, $4\text{ kcal/g}$.
+
+#### 2. Building the Mathematical Model
+- **Objective (USD):** $\min \; C(x_1, x_2) = 0.02 x_1 + 0.06 x_2$.
+- **Protein constraint (g):** $0.15 x_1 + 0.80 x_2 \ge 30$.
+- **Calorie constraint (kcal):** $4 x_1 + 4 x_2 \ge 200 \implies x_1 + x_2 \ge 50$.
+
+#### 3. Step-by-Step Solution from First Principles
+Since both ingredients supply identical calories ($4\text{ kcal/g}$) and Oats are $3\times$ cheaper ($0.02$ vs $0.06$), we want **just enough Whey** to hit the $30\text{ g}$ protein requirement while hitting the $50\text{ g}$ total weight ($200\text{ kcal}$):
+1. Set both constraints active: $x_1 + x_2 = 50$ and $0.15 x_1 + 0.80 x_2 = 30$.
+2. Substitute $x_1 = 50 - x_2$: $0.15(50 - x_2) + 0.80 x_2 = 30 \implies 7.5 + 0.65 x_2 = 30$.
+3. Solve for $x_2$: $0.65 x_2 = 22.5 \implies x_2^* = \frac{450}{13} \approx 34.62\text{ g Whey}$, and $x_1^* = 50 - \frac{450}{13} = \frac{200}{13} \approx 15.38\text{ g Oats}$.
+4. Minimum cost: $0.02\left(\frac{200}{13}\right) + 0.06\left(\frac{450}{13}\right) = \frac{31}{13} \approx 2.38$ USD!
+</WorkedExample>
+
+Experiment interactively by toggling constraints on and off below to see when a model becomes **optimal**, **infeasible**, or **unbounded**:
+
+<ConstraintBuilderLab />
+
+<NumericCheck
+  prompt="Maximize workshop profit Z = 40*x1 + 50*x2 subject to 2*x1 + x2 <= 100 and x1 + 2*x2 <= 80. What is the profit (in USD) at the optimal plan (x1 = 40, x2 = 20)?"
+  answer={2600}
+  unit="USD"
+  hint="Multiply 40 * 40 + 50 * 20."
+  explanation="40(40) + 50(20) = 1600 + 1000 = 2600 USD."
+/>
+
+<PythonCode
+  filename="ch01_workshop.py"
+  code={`from scipy.optimize import linprog
+
+res = linprog(
+    c=[-40, -50],
+    A_ub=[[2, 1], [1, 2]],
+    b_ub=[100, 80],
+    bounds=[(0, None), (0, None)],
+    method="highs",
+)
+print("Optimal (Valves, Pumps):", res.x, "Max Profit:", -res.fun)`}
+/>
+
+<CommonMistake title="Confusing Parameters with Variables">
+Never put a fixed input (like unit profit) in the decision-variable vector, and never hardcode a decision (like production quantity) as a constant. Ask: *"Does the solver choose this number?"*
+</CommonMistake>
+
+<ChapterSummary>
+- Optimization finds the **best** feasible decision among all alternatives satisfying constraints.
+- Greedy single-metric rules fail whenever multiple constraints compete for resources.
+- Always check **units** on every objective term and constraint.
+</ChapterSummary>
+
+<QuickCheck
+  question="In the Precision Workshop model, why is (30, 30) not an optimal solution?"
+  options={[
+    "It gives lower profit than (0, 0)",
+    "It violates the 80-hour Assembly constraint (30 + 2*30 = 90 > 80)",
+    "Valves cannot be produced in multiples of 10",
+  ]}
+  correctIndex={1}
+  explanation="Feasibility always comes first: (30, 30) uses 90 assembly hours against a hard 80-hour limit, so it is infeasible."
+/>
+
+## Exercises
+
+<Exercise number="1.1" level="Beginner" title="Bakery Formulation">
+A bakery makes sourdough ($x_1$, $4$ USD profit, $0.5$ kg flour, $20$ min oven) and baguettes ($x_2$, $2.5$ USD profit, $0.25$ kg flour, $15$ min oven). Daily limits: $50$ kg flour, $480$ min oven. Write the model.
+<ExpandableSolution>
+$\max \; 4x_1 + 2.5x_2$ subject to $0.5x_1 + 0.25x_2 \le 50$, $20x_1 + 15x_2 \le 480$, $x_1, x_2 \ge 0$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="1.2" level="Beginner" title="Variables vs. Parameters">
+A courier fleet delivers packages across $10$ neighborhoods. Which of these are **decision variables** and which are **parameters**: (a) fuel price per liter, (b) number of packages assigned to truck $k$, (c) truck capacity $Q$, (d) route departure time?
+<ExpandableSolution>
+- **Parameters (fixed inputs):** (a) fuel price per liter, (c) truck capacity $Q$.
+- **Decision variables (choices):** (b) packages assigned to truck $k$, (d) route departure time.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="1.3" level="Intermediate" title="Feasibility & Slack Check">
+In Exercise 1.1 (bakery), evaluate candidate plan $(x_1, x_2) = (18, 8)$: is it feasible, what is the profit, and how much flour and oven slack remain?
+<ExpandableSolution>
+- Flour used: $0.5(18) + 0.25(8) = 9 + 2 = 11 \le 50$ kg (slack $= 39$ kg).
+- Oven used: $20(18) + 15(8) = 360 + 120 = 480 \le 480$ min (slack $= 0$ min, binding!).
+- Profit: $4(18) + 2.5(8) = 72 + 20 = 92$ USD.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="1.4" level="Intermediate" title="Adding a Demand Cap & Overtime">
+Modify Eq. (1.1) if marketing says at most $35$ Valves can be sold per week, and the workshop can rent up to $15$ extra Assembly hours at $18$ USD/hr.
+<ExpandableSolution>
+Add variable $0 \le o_{\text{asm}} \le 15$, objective $\max \; 40x_1 + 50x_2 - 18 o_{\text{asm}}$, and constraints $2x_1 + x_2 \le 100$, $x_1 + 2x_2 \le 80 + o_{\text{asm}}$, $0 \le x_1 \le 35$, $x_2 \ge 0$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="1.5" level="Advanced" title="Comparing Prediction vs. Optimization">
+A retailer uses an ML model predicting weekly demand $\hat{d} = 200$ units. Why can simply ordering $200$ units be far from optimal when holding cost is $1$ USD/unit and stockout penalty is $15$ USD/unit?
+<ExpandableSolution>
+Because stockouts cost $15\times$ more than holding excess inventory! Optimization balances asymmetric costs (via Newsvendor/stochastic models) rather than blindly ordering the mean forecast $\hat{d}$.
+</ExpandableSolution>
+</Exercise>

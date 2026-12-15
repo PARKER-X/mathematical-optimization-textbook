@@ -1,0 +1,187 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-primary: #f6f3ea;
+  --bg-surface: #fffdf8;
+  --bg-subtle: #ede8da;
+  --dot-color: #d6cfbe;
+  --text-primary: #141413;
+  --text-muted: #57534e;
+  --border-color: #141413;
+  --border-soft: #d6d0c0;
+  --accent-primary: #2dd4bf;
+  --accent-primary-ink: #0f172a;
+  --accent-secondary: #f472b6;
+  --shadow-hard: 3px 3px 0px #141413;
+  --shadow-hard-lg: 4px 4px 0px #141413;
+  --code-bg: #fffdf8;
+}
+
+.dark {
+  --bg-primary: #111215;
+  --bg-surface: #191b20;
+  --bg-subtle: #22252c;
+  --dot-color: #2c303a;
+  --text-primary: #f4f1ea;
+  --text-muted: #a1a1aa;
+  --border-color: #e4e0d5;
+  --border-soft: #2e323d;
+  --accent-primary: #2dd4bf;
+  --accent-primary-ink: #09090b;
+  --accent-secondary: #f472b6;
+  --shadow-hard: 3px 3px 0px #000000;
+  --shadow-hard-lg: 4px 4px 0px #000000;
+  --code-bg: #15171c;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg-primary);
+  background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+  background-size: 20px 20px;
+  color: var(--text-primary);
+  font-feature-settings: "kern" 1, "liga" 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.brutal-card {
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--border-color);
+  box-shadow: var(--shadow-hard);
+  border-radius: 0.65rem;
+}
+
+.brutal-btn {
+  border: 1.5px solid var(--border-color);
+  box-shadow: 2.5px 2.5px 0px var(--border-color);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.brutal-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3.5px 3.5px 0px var(--border-color);
+}
+
+.brutal-btn:active {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 1px 1px 0px var(--border-color);
+}
+
+.wavy-underline {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #f472b6;
+  text-underline-offset: 6px;
+  text-decoration-thickness: 2.5px;
+}
+
+/* Responsive KaTeX display math scrolling */
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.5rem 0;
+  margin: 1.25rem 0 !important;
+  max-width: 100%;
+}
+
+.katex-display > .katex {
+  white-space: nowrap;
+}
+
+.prose code::before,
+.prose code::after {
+  content: none !important;
+}
+
+.prose :not(pre) > code {
+  background-color: var(--bg-subtle);
+  padding: 0.12em 0.35em;
+  border-radius: 0.25rem;
+  font-weight: 500;
+}
+
+/* Shiki dual-theme support */
+.shiki-wrapper pre {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  overflow-x: auto;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  background-color: var(--code-bg) !important;
+}
+
+.dark .shiki,
+.dark .shiki span {
+  color: var(--shiki-dark) !important;
+  background-color: transparent !important;
+}
+
+/* Reading font size utilities */
+.prose-size-sm {
+  font-size: 0.95rem;
+  line-height: 1.72;
+}
+.prose-size-md {
+  font-size: 1.0625rem;
+  line-height: 1.76;
+}
+.prose-size-lg {
+  font-size: 1.2rem;
+  line-height: 1.8;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 20mm 18mm 22mm 18mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+    font-size: 10.5pt !important;
+    line-height: 1.55 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-expand {
+    display: block !important;
+  }
+
+  .brutal-card {
+    box-shadow: none !important;
+    border: 1px solid #d4d4d8 !important;
+  }
+
+  article {
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  pre,
+  blockquote,
+  table,
+  .math-block,
+  .academic-callout {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+}

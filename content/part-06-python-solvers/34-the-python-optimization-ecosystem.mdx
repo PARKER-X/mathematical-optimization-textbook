@@ -1,0 +1,111 @@
+---
+title: "The Python Optimization Ecosystem"
+slug: "the-python-optimization-ecosystem"
+part: "part-06-python-solvers"
+partTitle: "Part VI: Python and Optimization Solvers"
+partNumber: 6
+chapterNumber: 34
+description: "Separating modeling languages (PuLP, Pyomo, CVXPY, OR-Tools) from solver kernels (HiGHS, CBC, SCIP, IPOPT, Gurobi, CPLEX) and licensing trade-offs."
+learningObjectives:
+  - "Distinguish algebraic modeling libraries from mathematical solver engines."
+  - "Select the right Python library and solver for LP, MILP, Routing, and Convex NLP."
+prerequisites:
+  - "Parts II–IV"
+readingTime: "22 min"
+---
+
+## 1. Modeling Languages vs. Solvers
+
+Never confuse the **modeling API** (which builds matrices) with the **solver engine** (which runs Simplex, Branch-and-Cut, or Interior-Point):
+
+| Tool | Role | Problem Families | License |
+| :--- | :--- | :--- | :--- |
+| **SciPy (`linprog`, `milp`, `minimize`)** | Numerical library | LP, MILP (via HiGHS), small NLP | BSD |
+| **PuLP** | Lightweight Python AML | LP, MILP | MIT |
+| **Pyomo** | Full Algebraic Modeling Language | LP, MILP, NLP, MINLP, Stochastic | BSD |
+| **Google OR-Tools** | Routing, CP-SAT, LP/MILP | VRP, Scheduling, MILP | Apache 2.0 |
+| **CVXPY** | Disciplined Convex Prog. | LP, QP, SOCP, SDP | Apache 2.0 |
+| **HiGHS / CBC / SCIP** | Open-Source Solver Kernels | LP, MILP, MINLP | MIT / EPL / Apache |
+| **IPOPT** | Open-Source NLP Kernel | Large-scale smooth NLP | EPL |
+| **Gurobi / CPLEX** | Commercial Solver Engines | Hardest industrial MILP/MIQP | Commercial |
+
+## 2. Worked Example: Same LP in SciPy vs. PuLP
+
+<PythonCode
+  filename="ch34_compare_apis.py"
+  code={`# 1. Matrix-form via SciPy + HiGHS
+from scipy.optimize import linprog
+res = linprog([-40, -50], A_ub=[[2, 1], [1, 2]], b_ub=[100, 80], method="highs")
+print("SciPy HiGHS:", res.x, -res.fun)
+
+# 2. Algebraic-form via PuLP
+import pulp
+m = pulp.LpProblem("Workshop", pulp.LpMaximize)
+x1, x2 = pulp.LpVariable("Valves", 0), pulp.LpVariable("Pumps", 0)
+m += 40 * x1 + 50 * x2
+m += 2 * x1 + x2 <= 100
+m += x1 + 2 * x2 <= 80
+m.solve(pulp.PULP_CBC_CMD(msg=False))
+print("PuLP CBC:", x1.varValue, x2.varValue, pulp.value(m.objective))`}
+/>
+
+<NumericCheck
+  prompt="Both SciPy HiGHS and PuLP CBC in ch34_compare_apis.py solve the exact same Workshop LP. What maximum profit do both return?"
+  answer={2600}
+  unit="USD"
+  hint="40(40) + 50(20)"
+  explanation="Different modeling APIs and solvers reach the exact same global LP optimum 2600.0."
+/>
+
+<ChapterSummary>
+- **PuLP / Pyomo** target LP & MILP; **CVXPY** targets Convex NLP; **OR-Tools** excels at Vehicle Routing & CP-SAT.
+- Always check open-source vs. commercial OEM licensing before embedding a solver inside a multi-tenant SaaS.
+</ChapterSummary>
+
+<QuickCheck
+  question="Is Pyomo a mathematical optimization solver or an Algebraic Modeling Language (AML)?"
+  options={[
+    "An Algebraic Modeling Language that builds models and delegates solving to HiGHS, CBC, IPOPT, or Gurobi",
+    "A C++ Simplex solver kernel",
+    "A plotting library",
+  ]}
+  correctIndex={0}
+  explanation="Pyomo constructs symbolic variables, objectives, and constraints in Python and invokes external solver executables/libraries."
+/>
+
+## Exercises
+
+<Exercise number="34.1" level="Beginner" title="API vs Solver">
+Is `PuLP` a solver or a modeling library?
+<ExpandableSolution>
+`PuLP` is a Python modeling library (it ships with the `CBC` solver binary by default and can also call `HiGHS`, `Gurobi`, or `CPLEX`).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="34.2" level="Beginner" title="Choosing a Convex Library">
+Which Python library verifies convexity automatically using Disciplined Convex Programming (DCP) rules?
+<ExpandableSolution>
+**CVXPY**.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="34.3" level="Intermediate" title="Choosing an Engine for VRP">
+A logistics SaaS needs to route $300$ delivery trucks with time windows in under $10$ seconds per request. Which open-source library is best suited?
+<ExpandableSolution>
+**Google OR-Tools** (specifically its Routing + CP-SAT solvers, which use specialized vehicle-routing neighborhood heuristics).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="34.4" level="Intermediate" title="HiGHS Licensing Advantage">
+Why did `HiGHS` (integrated into `scipy.optimize`) transform commercial Python optimization startups?
+<ExpandableSolution>
+HiGHS is **MIT-licensed** (permissive for commercial SaaS with zero royalties) while matching commercial-grade speed on many LP and medium MILP benchmarks.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="34.5" level="Advanced" title="Matrix vs. Symbolic Build Time">
+For a 500,000-variable LP, building constraints via Python `for` loops in PuLP/Pyomo can take $20$ seconds before the solver even starts. How do you speed up model construction by $20\times$?
+<ExpandableSolution>
+Construct sparse matrices directly using **NumPy / `scipy.sparse.csc_matrix`** (or vectorized `highspy` / `linopy`) instead of creating $500,000$ pure-Python expression objects.
+</ExpandableSolution>
+</Exercise>

@@ -1,0 +1,182 @@
+---
+title: "Project C: Inventory, Supply Chain & Workforce Scheduling"
+slug: "project-inventory-and-workforce"
+part: "part-07-case-studies"
+partTitle: "Part VII: Real-World Case Studies & Projects"
+partNumber: 7
+chapterNumber: 41
+description: "Complete end-to-end Case Studies 3 & 5 + Project C: Multi-period SKU replenishment with lead times, holding/stockout costs, MOQ linking, Workforce Shift Scheduling MILP, line-by-line Python code, and interactive simulator."
+learningObjectives:
+  - "Formulate multi-period inventory flow balance with lead times and safety stock."
+  - "Model fixed order costs and MOQ (Minimum Order Quantities) with binary variables."
+  - "Follow the complete Python replenishment MILP line by line and test lead-time feasibility interactively."
+prerequisites:
+  - "Chapter 40: Project B: Warehouse Location, VRP & Logistics"
+readingTime: "38 min"
+---
+
+## 1. Business Background: Multi-Period Inventory & Lead Times
+
+A retail chain manages SKUs $s \in S$ across $T$ weeks. Planners face two classic failures:
+- **Ordering too frequently:** Triggers excessive fixed supplier dispatch & customs fees ($K_s$ per order).
+- **Ordering too late:** Because suppliers take a $L_s$-week **lead time**, an order placed in Week 2 does not hit warehouse shelves until Week $2 + L_s$—causing stockouts if safety buffers are missed!
+
+## 2. Mathematical Formulation (Project C)
+
+Let $q_{st} \ge 0$ be the order quantity placed in week $t$, $z_{st} \in \{0, 1\}$ indicate whether an order is placed, and $I_{st} \ge I_s^{\text{safety}}$ track ending inventory:
+
+<EquationBlock
+  tex="I_{st} = I_{s,t-1} + q_{s, t - L_s} - d_{st}, \qquad \text{MOQ}_s z_{st} \le q_{st} \le M_s z_{st}"
+  number="41.1"
+  caption="Multi-period inventory balance with lead time L_s and Minimum Order Quantity (MOQ)."
+/>
+
+## 3. Hand-Worked Lead-Time Feasibility Check
+
+<WorkedExample number="41.1" title="Catching a Week-1 Infeasibility Before Solving">
+#### 1. Synthetic Given Data
+Suppose starting inventory is $I_0 = 140$ units, Week 1 demand is $d_1 = 120$, supplier `lead_time = 1` week, and policy mandates `safety_stock = 30` units.
+
+#### 2. Step-by-Step Flow Balance
+1. Because `lead_time = 1`, even an order placed immediately in Week 1 arrives in **Week 2** ($t + 1 = 2$). Week 1 arrivals $= 0$.
+2. Compute Week 1 ending inventory: $I_1 = I_0 + 0 - d_1 = 140 - 120 = 20$ units.
+3. Compare against safety stock: $20 < 30$ (**Infeasible!**). No solver setting can fix this unless $I_0 \ge 150$ (e.g., $I_0 = 160$), an in-transit order $q_0 \ge 10$ exists, or backorders/lower safety stock are permitted!
+</WorkedExample>
+
+## 4. Interactive Project C Simulator
+
+Adjust **Initial Inventory $I_0$**, **Safety Stock**, and **Fixed Order Fee $K$** below—try dropping $I_0$ to $140$ with Safety Stock $30$ to watch the exact Week-1 infeasibility alert trigger, then raise $I_0 \ge 160$ to see optimal batching across Weeks 1–4:
+
+<CaseStudySandbox mode="inventory" />
+
+## 5. Line-by-Line Python Implementation (Project C)
+
+<AnnotatedCodeExplorer
+  filename="project_c_inventory_milp.py"
+  code={`import pulp
+
+T = [1, 2, 3, 4]
+demand = {1: 120, 2: 180, 3: 150, 4: 200}
+I0 = 160
+safety_stock = 30
+lead_time = 1
+fixed_order_cost = 250
+unit_cost = 12
+holding_cost = 1.5
+moq = 80
+max_order = 400
+
+m = pulp.LpProblem("Inventory_Replenishment", pulp.LpMinimize)
+q = pulp.LpVariable.dicts("order_qty", T, lowBound=0)
+z = pulp.LpVariable.dicts("place_order", T, cat="Binary")
+inv = pulp.LpVariable.dicts("inventory", T, lowBound=safety_stock)
+
+m += pulp.lpSum(
+    fixed_order_cost * z[t] + unit_cost * q[t] + holding_cost * inv[t]
+    for t in T
+)
+
+for t in T:
+    prev_inv = I0 if t == 1 else inv[t - 1]
+    arriving = q[t - lead_time] if t - lead_time >= 1 else 0
+    m += inv[t] == prev_inv + arriving - demand[t], f"Balance_{t}"
+    m += q[t] >= moq * z[t], f"MOQ_{t}"
+    m += q[t] <= max_order * z[t], f"MaxOrd_{t}"
+
+m.solve(pulp.PULP_CBC_CMD(msg=False))
+print("Status:", pulp.LpStatus[m.status], "| Total Cost:", pulp.value(m.objective))
+for t in T:
+    print(f"  Week {t}: order={q[t].varValue:.0f}, end_inv={inv[t].varValue:.0f}")`}
+  guides={[
+    {
+      lines: "L3-L12",
+      startLine: 3,
+      endLine: 12,
+      title: "Horizon, Demand, Lead Time & Costs",
+      explanation: "Sets 4-week planning horizon T, initial stock I0=160, safety stock floor 30, 1-week supplier lead time, order fee K=250, MOQ=80, and cap=400.",
+    },
+    {
+      lines: "L14-L17",
+      startLine: 14,
+      endLine: 17,
+      title: "Variables with Safety Stock Lower Bound",
+      explanation: "q[t] is order size, z[t] in {0,1} triggers the fixed dispatch fee, and inv[t] enforces inv[t] >= safety_stock directly in its variable bound.",
+    },
+    {
+      lines: "L19-L22",
+      startLine: 19,
+      endLine: 22,
+      title: "Fixed + Purchasing + Holding Objective",
+      explanation: "Minimizes total fixed order fees, unit purchase spend, and weekly warehouse holding cost across all periods.",
+    },
+    {
+      lines: "L24-L29",
+      startLine: 24,
+      endLine: 29,
+      title: "Lead-Time Flow Balance & MOQ Linking",
+      explanation: "L26 lags arrivals by lead_time (q[t - 1]), L27 preserves conservation I_t = I_{t-1} + arriving - d_t, and L28-29 enforce MOQ*z_t <= q_t <= max*z_t.",
+    },
+  ]}
+/>
+
+## 6. Case Study 5: Workforce & Employee Shift Scheduling
+
+A fulfillment center covers hourly headcount $r_t$ ($t=1,\dots,24$) using employees $e \in E$ and shift templates $s \in S$ (cost $c_{es}$, coverage $a_{ts} \in \{0,1\}$):
+
+<EquationBlock
+  tex="\min \sum_{e,s} c_{es} x_{es} \quad \text{s.t.} \quad \sum_{e,s} a_{ts} x_{es} \ge r_t \;\forall t, \quad \sum_{s} x_{es} \le 1 \;\forall e"
+  number="41.2"
+  caption="Workforce scheduling MILP with coverage and single-shift-per-day rules."
+/>
+
+Rest-period labor laws (no morning shift right after a night shift) map to $x_{e,\text{night},d} + x_{e,\text{morning},d+1} \le 1$.
+
+<NumericCheck
+  prompt="In Project C (starting inventory I0 = 160, Week 1 demand = 120, lead_time = 1 so no Week 1 arrivals), what is ending inventory I1 at the end of Week 1?"
+  answer={40}
+  unit="units"
+  hint="160 + 0 - 120"
+  explanation="160 - 120 = 40 units (safely above safety_stock = 30!)."
+/>
+
+<ChapterSummary>
+- Inventory flow balance $I_t = I_{t-1} + q_{t-L} - d_t$ links time periods cleanly inside MILPs.
+- Always test initial inventory $I_0 - \sum_{t=1}^L d_t \ge I^{\text{safety}}$ before running solvers.
+</ChapterSummary>
+
+<QuickCheck
+  question="In Project C, if lead_time = 2 weeks, an order q_1 placed in Week 1 arrives in which week?"
+  options={["Week 1", "Week 2", "Week 3"]}
+  correctIndex={2}
+  explanation="Arriving inventory in week t comes from q_{t - L}; for t - 2 = 1, t = 3 (Week 3)."
+/>
+
+## Exercises
+
+<Exercise number="41.1" level="Beginner" title="Initial Inventory Feasibility">
+In `project_c_inventory_milp.py`, if $I_0 = 140$, $d_1 = 120$, and `lead_time = 1`, why is `safety_stock = 30` infeasible? What is the max feasible `safety_stock`?
+<ExpandableSolution>
+Because no order can arrive in Week 1 (`arriving = 0`), $I_1 = 140 - 120 = 20 < 30$. Thus `safety_stock` can be at most $20$ (or an in-transit pipeline order $q_0 \ge 10$ must exist).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="41.2" level="Intermediate" title="Adding Backorders">
+How would you allow temporary stockouts (backorders $B_{st} \ge 0$) at penalty $p_{\text{bo}}$ instead of hard infeasibility?
+<ExpandableSolution>
+Replace $I_{st}$ with net inventory $I_{st}^+ - B_{st}$, where $I_{st}^+, B_{st} \ge 0$, and add $\sum_{s,t} p_{\text{bo}} B_{st}$ to the minimization objective.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="41.3" level="Intermediate" title="Purchasing Budget Limit">
+Add a weekly purchasing budget $B_t$ across all SKUs $s \in S$ in Project C.
+<ExpandableSolution>
+$\sum_{s \in S} (K_s z_{st} + p_s q_{st}) \le B_t \quad \forall t \in T$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="41.4" level="Advanced" title="Fairness in Workforce Scheduling">
+In Eq. (41.2), how do you balance overtime shifts fairly across employees so no single worker gets overloaded?
+<ExpandableSolution>
+Define $W_{\max}$ and $W_{\min}$ as maximum and minimum total hours worked across employees ($\sum_s h_s x_{es} \le W_{\max}$ and $\ge W_{\min}$) and add $\lambda (W_{\max} - W_{\min})$ to the minimization objective!
+</ExpandableSolution>
+</Exercise>

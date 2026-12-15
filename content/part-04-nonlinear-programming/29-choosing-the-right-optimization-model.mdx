@@ -1,0 +1,106 @@
+---
+title: "Choosing the Right Optimization Model"
+slug: "choosing-the-right-optimization-model"
+part: "part-04-nonlinear-programming"
+partTitle: "Part IV: Nonlinear Programming"
+partNumber: 4
+chapterNumber: 29
+description: "Bridging LP, ILP, MILP, NLP, MIQP, and MINLP: how to select the simplest mathematical family that captures operational reality."
+learningObjectives:
+  - "Compare LP, ILP, MILP, QP, NLP, and MINLP across tractability and solver guarantees."
+  - "Avoid unnecessary nonlinearity or integrality when a simpler model suffices."
+prerequisites:
+  - "Parts II–IV"
+readingTime: "22 min"
+---
+
+## 1. The Model Selection Matrix
+
+| Family | Variables | Functions | Global Proof? | Typical Scale |
+| :--- | :--- | :--- | :--- | :--- |
+| **LP** | Continuous | Linear | Yes (polynomial/Simplex) | $10^6+$ vars |
+| **ILP / MILP** | Discrete + Cont. | Linear | Yes (Branch & Cut) | $10^3\text{--}10^5$ binaries |
+| **Convex QP/NLP** | Continuous | Convex | Yes (KKT / IPM) | $10^4\text{--}10^5$ vars |
+| **Nonconvex NLP** | Continuous | General Smooth | Local only (unless Spatial B&B) | $10^2\text{--}10^4$ vars |
+| **MINLP** | Discrete + Cont. | Nonlinear | Hardest class | $10^1\text{--}10^3$ vars |
+
+## 2. Worked Examples: Reformulating Up or Down
+
+<WorkedExample number="29.1" title="Exact Linearization of Binary x Continuous (MINLP -> MILP)">
+#### 1. Operational Problem
+Suppose a generator can either be off ($y = 0$) or on ($y = 1$), producing power $0 \le x \le U$. Its fuel cost includes a product term $w = y \cdot x$, which looks like an MINLP!
+
+#### 2. Step-by-Step Exact Reformulation
+Replace $y \cdot x$ with a new continuous variable $w$ and four linear inequalities:
+$$0 \le w \le U y, \qquad x - U(1 - y) \le w \le x.$$
+- **Check $y = 0$:** First pair forces $0 \le w \le 0 \implies w = 0 = 0 \cdot x$. Second pair reads $x - U \le 0 \le x$ (always true!).
+- **Check $y = 1$:** Second pair forces $x \le w \le x \implies w = x = 1 \cdot x$. First pair reads $0 \le x \le U$ (always true!).
+We eliminated the nonlinearity with **zero approximation error**!
+</WorkedExample>
+
+<WorkedExample number="29.2" title="When Continuous LP Beats Unnecessary Integer Modeling">
+#### 1. Operational Rule
+A fuel distributor ships $50,000$ liters of diesel across $30$ regional depots. A junior engineer marks every $x_{ij}$ as `cat="Integer"`. Because liters are tiny relative to $50,000$, forcing integers triggers expensive Branch-and-Bound for zero business benefit—keeping $x_{ij} \ge 0$ continuous solves as an **LP** $100\times$ faster!
+</WorkedExample>
+
+<LPFeasibleRegionViz />
+
+<NumericCheck
+  prompt="In Worked Example 29.1 (0 <= x <= 100, y in {0,1}), if y = 1 and x = 42, what unique value does w = x*y take under 0 <= w <= 100*y and x - 100*(1-y) <= w <= x?"
+  answer={42}
+  hint="When y = 1, the second pair gives x <= w <= x."
+  explanation="When y = 1, 42 - 0 <= w <= 42 forces w = 42."
+/>
+
+<ChapterSummary>
+- Always choose the **simplest** model class (LP before MILP, convex QP before general NLP) that faithfully represents the business decision.
+- Exact binary-times-continuous linearization turns many apparent MINLPs into clean MILPs.
+</ChapterSummary>
+
+<QuickCheck
+  question="You have a discrete routing decision (y_ij in {0, 1}) AND a bilinear term (y_ij * flow_ij) where 0 <= flow_ij <= 500. Which approach solves fastest to certified global optimality?"
+  options={[
+    "Feed y_ij * flow_ij directly to a nonconvex MINLP solver",
+    "Linearize w_ij = y_ij * flow_ij using w_ij <= 500*y_ij and solve as an MILP",
+    "Drop all constraints",
+  ]}
+  correctIndex={1}
+  explanation="Exact McCormick linearization of binary * bounded-continuous turns the MINLP into a linear MILP solved cleanly by Branch-and-Cut."
+/>
+
+## Exercises
+
+<Exercise number="29.1" level="Beginner" title="Model Simplification">
+A shipping problem has integer truck counts and linear fuel costs. Should you model it as MINLP or MILP?
+<ExpandableSolution>
+**MILP**—the objective and constraints are linear, so no nonlinear solver is needed.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="29.2" level="Beginner" title="Convex QP Identification">
+Portfolio allocation minimizes $w^T \Sigma w$ ($\Sigma \succ 0$) with continuous weights $w \ge 0$ and linear budget constraints. Which family is this?
+<ExpandableSolution>
+**Convex Quadratic Programming (QP)**—solvable to global optimality in milliseconds.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="29.3" level="Intermediate" title="Exact Binary-Continuous Check">
+Verify what happens in Worked Example 29.1 when $y = 0$ and $x = 42$.
+<ExpandableSolution>
+$0 \le w \le 100(0) \implies w = 0$. Meanwhile $42 - 100(1) = -58 \le 0 \le 42$ holds automatically!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="29.4" level="Intermediate" title="Piecewise Linear vs NLP">
+When would you approximate a nonlinear cost curve $f(x)$ with SOS2 breakpoints inside an MILP instead of solving an MINLP?
+<ExpandableSolution>
+When the rest of the model is already a large MILP (e.g. unit commitment or supply chain network)—SOS2 keeps the entire problem in one fast MILP solver!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="29.5" level="Advanced" title="Maximin Linearization">
+Convert $\max_{x \in P} \min_{k=1..3} c_k^T x$ into a standard LP.
+<ExpandableSolution>
+Introduce scalar variable $t$: $\max \; t$ subject to $t \le c_k^T x$ for $k = 1, 2, 3$ and $x \in P$.
+</ExpandableSolution>
+</Exercise>

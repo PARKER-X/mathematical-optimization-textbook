@@ -1,0 +1,130 @@
+---
+title: "Cutting Plane Methods"
+slug: "cutting-plane-methods"
+part: "part-03-integer-programming"
+partTitle: "Part III: Integer and Mixed-Integer Programming"
+partNumber: 3
+chapterNumber: 20
+description: "Slicing off fractional LP vertices without removing integer solutions: valid inequalities, Gomory cuts, knapsack cover cuts, and Branch-and-Cut."
+learningObjectives:
+  - "Define valid inequalities and separation problems."
+  - "Derive a knapsack cover inequality and Gomory fractional cut."
+  - "Explain how Branch-and-Cut powers modern MILP engines."
+prerequisites:
+  - "Chapter 19: Branch and Bound"
+readingTime: "24 min"
+---
+
+## 1. Slicing Away Fractional Space
+
+Instead of branching immediately, a **cutting plane** is a linear inequality $a^T x \le b$ that:
+1. Is **satisfied by every feasible integer solution**, and
+2. **Violates** the current fractional LP optimum $x_{\text{LP}}^*$.
+
+<StepDerivation
+  title="Deriving a Chvátal-Gomory Cut in 3 Steps"
+  steps={[
+    {
+      title: "Take a Non-Negative Combination of Constraints",
+      body: "Combine constraints so all LHS coefficients become fractions you want to round down (or integers).",
+      formula: "2 x1 + 2 x2 <= 5   ==>   x1 + x2 <= 2.5",
+    },
+    {
+      title: "Round Down LHS Coefficients (for x >= 0)",
+      body: "For x >= 0, replacing any coefficient a_j with floor(a_j) produces an integer LHS that is <= the original LHS.",
+      formula: "floor(a_1) x1 + floor(a_2) x2 <= 2.5",
+    },
+    {
+      title: "Round Down the RHS to the Nearest Integer",
+      body: "Since the new LHS is a sum of integer products of integers, the LHS MUST be an integer—so it cannot exceed floor(2.5) = 2!",
+      formula: "x1 + x2 <= 2",
+    },
+  ]}
+/>
+
+## 2. Worked Examples: Cover Cuts & Gomory Cuts
+
+<WorkedExample number="20.1" title="Knapsack Cover Inequality from First Principles">
+#### 1. Problem Setup
+Suppose a cargo drone has capacity $10\text{ kg}$ and three parcels weighing $[6, 6, 5]\text{ kg}$:
+$$6z_1 + 6z_2 + 5z_3 \le 10, \qquad z_1, z_2, z_3 \in \{0, 1\}.$$
+
+#### 2. Deriving the Cover Cut
+1. In the LP relaxation, the solver can pack $z = (1, 2/3, 0)$ using $6(1) + 6(2/3) = 10\text{ kg}$!
+2. Notice items $\{1, 2\}$ together weigh $6 + 6 = 12 > 10\text{ kg}$ (**minimal cover**). Thus, in *any* valid binary packing, we can take at most **one** of items $1$ and $2$:
+   $$z_1 + z_2 \le 1.$$
+3. Evaluate at the fractional LP point $(1, 2/3, 0)$: $1 + 2/3 = 1.67 > 1$ (violated!), slicing off the fractional vertex without deleting a single integer solution!
+</WorkedExample>
+
+<WorkedExample number="20.2" title="Deriving a Gomory Fractional Cut from a Simplex Row">
+#### 1. Given Optimal Simplex Tableau Row
+Suppose an LP relaxation terminates with $x_1 \in \mathbb{Z}_{\ge 0}$ basic and non-basic slacks $s_1, s_2 \ge 0$:
+$$x_1 + 0.4 s_1 + 0.7 s_2 = 3.6.$$
+
+#### 2. Step-by-Step Gomory Derivation
+1. Split the RHS into integer and fractional parts: $3.6 = 3 + 0.6$, giving:
+   $$x_1 - 3 = 0.6 - 0.4 s_1 - 0.7 s_2.$$
+2. Because $x_1 \in \mathbb{Z}$, the left-hand side $x_1 - 3$ **must be an integer**.
+3. Because $s_1, s_2 \ge 0$, the right-hand side is at most $0.6$. The largest integer $\le 0.6$ is **$0$**!
+4. Therefore $0.6 - 0.4 s_1 - 0.7 s_2 \le 0 \implies 0.4 s_1 + 0.7 s_2 \ge 0.6$. At the current LP point ($s_1 = s_2 = 0$), $0 \ge 0.6$ is violated—eliminating the fractional optimum cleanly!
+</WorkedExample>
+
+<NumericCheck
+  prompt="Suppose 4*z1 + 4*z2 + 4*z3 <= 9 with z_i in {0, 1}. What is the Chvatal-Gomory integer upper bound on z1 + z2 + z3?"
+  answer={2}
+  hint="Divide 9 by 4 = 2.25 and take floor(2.25)."
+  explanation="z1 + z2 + z3 <= 2.25 and integrality forces z1 + z2 + z3 <= 2."
+/>
+
+<ChapterSummary>
+- **Cutting planes** tighten the LP relaxation toward the integer convex hull.
+- **Cover cuts** and **Gomory cuts** combine with Branch and Bound inside modern **Branch-and-Cut** solvers.
+</ChapterSummary>
+
+<QuickCheck
+  question="What two properties define a valid cutting plane in MILP?"
+  options={[
+    "It deletes all fractional points AND some integer points",
+    "It is satisfied by ALL feasible integer points, and strictly violated by the current fractional LP optimum",
+    "It must be nonlinear",
+  ]}
+  correctIndex={1}
+  explanation="A cut must never delete any true integer solution while slicing off the current fractional LP solution."
+/>
+
+## Exercises
+
+<Exercise number="20.1" level="Beginner" title="Chvátal-Gomory Rounding">
+If $2x_1 + 2x_2 \le 5$ and $x_1, x_2 \in \mathbb{Z}$, what valid inequality follows?
+<ExpandableSolution>
+$x_1 + x_2 \le 2.5 \implies x_1 + x_2 \le 2$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="20.2" level="Beginner" title="Minimal Cover Identification">
+For $5z_1 + 4z_2 + 3z_3 \le 6$ ($z_i \in \{0,1\}$), list all minimal cover inequalities.
+<ExpandableSolution>
+Pairs exceeding $6$: $\{1, 2\}$ ($5+4=9>6 \implies z_1 + z_2 \le 1$) and $\{1, 3\}$ ($5+3=8>6 \implies z_1 + z_3 \le 1$) and $\{2, 3\}$ ($4+3=7>6 \implies z_2 + z_3 \le 1$).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="20.3" level="Intermediate" title="Lifted Cover Cut">
+In $7z_1 + 5z_2 + 4z_3 + 3z_4 \le 11$ ($z_i \in \{0, 1\}$), $\{1, 2\}$ is a minimal cover ($z_1 + z_2 \le 1$). Can this cover inequality be lifted to include $z_3$ with a positive integer coefficient ($z_1 + z_2 + \alpha_3 z_3 \le 1, \; \alpha_3 \ge 1$)?
+<ExpandableSolution>
+Set $z_3 = 1$: remaining capacity is $11 - 4 = 7$. Both $\{1, 3\}$ ($7+4=11 \le 11$) and $\{2, 3\}$ ($5+4=9 \le 11$) are **feasible**, so $z_1 + z_2$ can still equal $1$ when $z_3 = 1$. Thus the lifting coefficient is $\alpha_3 = 1 - \max(z_1 + z_2 \mid 7z_1 + 5z_2 \le 7) = 1 - 1 = 0$, and $z_1 + z_2 \le 1$ cannot be lifted to include $z_3$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="20.4" level="Intermediate" title="Gomory Cut Construction">
+Derive the Gomory cut from the optimal Simplex row $x_2 + 0.25 s_1 + 0.5 s_2 = 2.75$ ($x_2 \in \mathbb{Z}$).
+<ExpandableSolution>
+$x_2 - 2 = 0.75 - 0.25 s_1 - 0.5 s_2 \le 0 \implies 0.25 s_1 + 0.5 s_2 \ge 0.75$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="20.5" level="Advanced" title="Separation Problem Meaning">
+Why do solvers not add *all* $2^n$ cover inequalities upfront?
+<ExpandableSolution>
+There are exponentially many valid cuts! Instead, solvers solve a fast **separation subproblem** at each node to generate only cuts violated by the current fractional $x_{\text{LP}}^*$.
+</ExpandableSolution>
+</Exercise>

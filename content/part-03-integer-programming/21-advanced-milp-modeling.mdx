@@ -1,0 +1,111 @@
+---
+title: "Advanced MILP Modeling"
+slug: "advanced-milp-modeling"
+part: "part-03-integer-programming"
+partTitle: "Part III: Integer and Mixed-Integer Programming"
+partNumber: 3
+chapterNumber: 21
+description: "Indicator constraints, SOS1/SOS2 piecewise linear functions, symmetry breaking, warm starts, lazy constraints, and why formulation quality beats solver tuning."
+learningObjectives:
+  - "Model piecewise linear functions using SOS2 variables."
+  - "Eliminate symmetric search trees using symmetry-breaking constraints."
+  - "Use warm starts and lazy constraints for large combinatorial models."
+prerequisites:
+  - "Chapter 20: Cutting Plane Methods"
+readingTime: "24 min"
+---
+
+## 1. Piecewise Linear Functions & SOS2
+
+When a shipping or energy cost curve bends across breakpoints $(a_k, f(a_k))$, **Special Ordered Sets of Type 2 (SOS2)** allow at most two *adjacent* weights $\lambda_k, \lambda_{k+1}$ to be non-zero:
+
+<EquationBlock
+  tex="x = \sum_{k=1}^K \lambda_k a_k, \qquad \hat{f}(x) = \sum_{k=1}^K \lambda_k f(a_k), \qquad \sum_{k=1}^K \lambda_k = 1, \quad \lambda \in \text{SOS2}"
+  number="21.1"
+  caption="Piecewise linear approximation via SOS2 convex combinations."
+/>
+
+## 2. Worked Examples: Symmetry Breaking & Lazy Constraints
+
+<WorkedExample number="21.1" title="Breaking Fleet Symmetry to Slash Search Trees">
+#### 1. Why Identical Trucks Create Exponential Waste
+Suppose $4$ identical delivery trucks ($t = 1, 2, 3, 4$) serve regional routes with total route loads $L_t$ and activation binaries $y_t \in \{0, 1\}$. If $2$ trucks are needed, swapping truck IDs creates $\binom{4}{2} = 6$ (and for $10$ trucks, $10! = 3.6 \times 10^6$) **mathematically identical** optimal solutions! Branch-and-Bound wastes hours proving they all have the same cost.
+
+#### 2. Canonical Symmetry-Breaking Fix
+Add ordering inequalities forcing lower-indexed trucks to activate and carry heavier loads first:
+$$y_1 \ge y_2 \ge y_3 \ge y_4, \qquad L_1 \ge L_2 \ge L_3 \ge L_4.$$
+This collapses $4! = 24$ symmetric permutations down to **one canonical branch** without losing the optimal cost!
+</WorkedExample>
+
+<WorkedExample number="21.2" title="Lazy Subtour Elimination in Traveling Salesman (TSP)">
+#### 1. The Combinatorial Constraint Explosion
+In a $50$-city TSP, requiring every subset $S \subset V$ ($2 \le |S| \le 48$) to have no isolated subtour needs $2^{50} - 2 \approx 10^{15}$ linear constraints—impossible to fit in RAM!
+
+#### 2. How Lazy Constraint Callbacks Solve It
+Start the MILP with only the $2n$ degree constraints ($\sum_j x_{ij} = 1, \sum_i x_{ij} = 1$). Whenever Branch-and-Bound finds an integer candidate $x^*$, inspect its connected components in $O(n)$ time: if a disconnected subtour $S$ exists (e.g., $1 \to 2 \to 3 \to 1$), dynamically inject $\sum_{i,j \in S} x_{ij} \le |S| - 1$ as a **lazy constraint** and continue!
+</WorkedExample>
+
+Compare how Big-$M$ tightness impacts solver relaxation bounds below:
+
+<BigMRelaxationGapViz />
+
+<NumericCheck
+  prompt="Suppose 6 identical servers can host workloads. Without symmetry breaking, how many identical permutations exist for assigning 6 distinct workloads to 6 identical servers (6!)?"
+  answer={720}
+  hint="6 * 5 * 4 * 3 * 2 * 1"
+  explanation="6! = 720 identical symmetric solutions that waste Branch-and-Bound exploration unless symmetry breaking is added."
+/>
+
+<ChapterSummary>
+- **SOS2** models piecewise-linear curves inside MILP.
+- **Symmetry breaking** and **lazy constraints** turn intractable models into seconds-fast solves.
+</ChapterSummary>
+
+<QuickCheck
+  question="When should you use a Lazy Constraint instead of a regular User Cut?"
+  options={[
+    "When the inequality is required for feasibility of the integer model (removing invalid integer candidates)",
+    "When the inequality is redundant for integers and only tightens LP bounds",
+    "Only in continuous LPs",
+  ]}
+  correctIndex={0}
+  explanation="User cuts tighten the LP relaxation without removing integer solutions; lazy constraints are essential model constraints (like TSP subtours) that exclude invalid integer candidates."
+/>
+
+## Exercises
+
+<Exercise number="21.1" level="Beginner" title="SOS1 vs SOS2">
+What is the difference between SOS1 and SOS2?
+<ExpandableSolution>
+In **SOS1**, at most **one** variable in the set can be non-zero. In **SOS2**, at most **two adjacent** variables can be non-zero.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="21.2" level="Beginner" title="Warm Start Purpose">
+Why is passing a known feasible heuristic solution (`warm start`) helpful at the start of an MILP solve?
+<ExpandableSolution>
+It gives the solver an immediate **incumbent** $Z_{\text{best}}$, enabling Branch-and-Bound to prune bad nodes right from the root!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="21.3" level="Intermediate" title="SOS2 Weight Interpolation">
+Breakpoints are $a = [0, 10, 30]$ with $f(a) = [0, 50, 90]$. Using $\lambda = [0, 0.5, 0.5]$, what are $x$ and $\hat{f}(x)$?
+<ExpandableSolution>
+$x = 0.5(10) + 0.5(30) = 20$; $\hat{f}(20) = 0.5(50) + 0.5(90) = 70$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="21.4" level="Intermediate" title="Indicator Constraint Advantage">
+Why do solvers support indicator constraints (`y == 1 -> a^T x <= b`) as an alternative to Big-$M$?
+<ExpandableSolution>
+Indicator constraints avoid choosing an arbitrary $M$ that could cause floating-point ill-conditioning when coefficients vary by many orders of magnitude.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="21.5" level="Advanced" title="Symmetry Breaking for Bin Packing">
+In Bin Packing with $B$ identical bins ($y_j \in \{0, 1\}$ open, $x_{ij} \in \{0, 1\}$ item $i$ in bin $j$), write two symmetry-breaking inequalities.
+<ExpandableSolution>
+1. Bin ordering: $y_1 \ge y_2 \ge \dots \ge y_B$.
+2. Item-index ordering: assign item $i$ only to bins $j \le i$ ($x_{ij} = 0$ for $j > i$).
+</ExpandableSolution>
+</Exercise>

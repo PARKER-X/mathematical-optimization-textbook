@@ -1,0 +1,136 @@
+---
+title: "Functions, Equations and Inequalities"
+slug: "functions-equations-and-inequalities"
+part: "part-01-foundations"
+partTitle: "Part I: Mathematical Foundations"
+partNumber: 1
+chapterNumber: 2
+description: "Why the mathematical shape of your objective and constraints—linear, quadratic, exponential, or logarithmic—determines which optimization solver can solve your problem."
+learningObjectives:
+  - "Distinguish linear, quadratic, polynomial, exponential, and logarithmic functions."
+  - "Interpret equations as boundaries and inequalities as feasible regions."
+  - "Identify why different function classes lead to LP, QP, or general NLP."
+prerequisites:
+  - "Chapter 1: The Mathematics of Decision Making"
+readingTime: "22 min"
+---
+
+## 1. Opening Problem: Pricing vs. Production
+
+A factory's **cost** for producing $x$ units at constant unit cost $c$ is linear: $C(x) = cx$. But when the marketing team models **advertising conversions** as a function of spend $s$, doubling the ad budget does *not* double sales—it follows a diminishing-returns curve such as $R(s) = \alpha \ln(1 + \beta s)$. Meanwhile, holding risk across stocks scales quadratically as $w^T \Sigma w$.
+
+Why does this distinction matter? Because the **shape** of the functions in your model dictates whether your problem solves in milliseconds (LP) or requires iterative calculus (NLP).
+
+## 2. Taxonomy of Functions in Optimization
+
+<Definition number="2.1" title="Linear vs. Nonlinear Functions">
+- **Linear (Affine):** $f(x) = a_1 x_1 + \dots + a_n x_n + b$. Constant slope everywhere; no products $x_1 x_2$, powers $x^2$, or logs.
+- **Quadratic:** $f(x) = \frac{1}{2} x^T Q x + c^T x$ (e.g., portfolio variance or squared tracking error).
+- **Exponential & Logarithmic:** $e^{ax}$, $\ln(1 + bx)$ (diminishing returns, entropy, survival models).
+</Definition>
+
+## 3. Equations, Inequalities, and Feasible Regions
+
+An **equality** $g(x) = b$ restricts decisions to a thin surface (e.g., flow conservation: inflow = outflow). An **inequality** $g(x) \le b$ carves out a solid half-space or volume (e.g., capacity limits). The intersection of all constraints is the **feasible region** $\mathcal{F}$:
+
+<EquationBlock
+  tex="\mathcal{F} = \{ x \in \mathbb{R}^n : g_i(x) \le b_i \;\forall i, \quad h_j(x) = d_j \;\forall j \}"
+  number="2.1"
+  caption="General feasible region defined by inequalities and equalities."
+/>
+
+## 4. Worked Examples & Interactive Activity
+
+<WorkedExample number="2.1" title="Classifying Models by Algebraic Structure">
+#### 1. Why Classification Comes First
+Before choosing a solver, inspect every term in the objective and constraints:
+1. **$\min \; 3x_1 + 5x_2$ s.t. $x_1 + 2x_2 \ge 10$:** Every term is degree-1 ($c_1 x_1 + c_2 x_2$). Constant slope everywhere $\implies$ **Linear Program (LP)** solved globally by HiGHS.
+2. **$\min \; x_1^2 + 4x_2^2$ s.t. $x_1 + x_2 = 1$:** Squared terms with positive coefficients ($Q = \text{diag}(2, 8) \succ 0$) over a linear plane $\implies$ **Convex Quadratic Program (QP)** solved globally by CVXPY/Clarabel.
+3. **$\min \; \sin(x_1) + x_2^2$ s.t. $x_1^2 + x_2^2 \le 4$:** Oscillating $\sin(x_1)$ creates multiple local valleys $\implies$ **Nonconvex NLP**, where gradient solvers only certify local optima.
+</WorkedExample>
+
+<WorkedExample number="2.2" title="Turning a Nonlinear Ratio into a Linear Program">
+#### 1. The Operational Problem
+A logistics planner wants to maximize **profit per labor hour** across two routes:
+$$\max_{x_1, x_2 \ge 0} \; \frac{40x_1 + 50x_2}{2x_1 + x_2 + 10} \quad \text{subject to} \quad x_1 + x_2 \le 20.$$
+
+#### 2. Step-by-Step Charnes-Cooper Linearization
+As written, dividing by $2x_1 + x_2 + 10$ makes the objective nonlinear. Yet we can rescue linearity from first principles:
+1. Define the scaling factor $t = \frac{1}{2x_1 + x_2 + 10} > 0$ and scaled variables $z_1 = t x_1, \; z_2 = t x_2$.
+2. By definition of $t$, $2z_1 + z_2 + 10t = 1$.
+3. Multiply $x_1 + x_2 \le 20$ by $t > 0$: $z_1 + z_2 \le 20t \implies z_1 + z_2 - 20t \le 0$.
+4. The problem becomes a pure **Linear Program**: $\max \; 40z_1 + 50z_2$ s.t. $2z_1 + z_2 + 10t = 1$, $z_1 + z_2 - 20t \le 0$, $z_1, z_2, t \ge 0$! Recover $x_i^* = z_i^* / t^*$.
+</WorkedExample>
+
+<WorkedExample number="2.3" title="How Logarithms Enforce Strict Positivity">
+#### 1. Problem Setup
+Suppose an allocation model maximizes utility $U(x_1, x_2) = \ln(x_1) + \ln(x_2)$ subject to $x_1 + x_2 \le 10$.
+
+#### 2. First-Principles Domain Analysis
+Unlike $x_1 + x_2$, $\ln(x_i)$ is only defined for $x_i > 0$. As $x_1 \to 0^+$, $\ln(x_1) \to -\infty$, acting as a natural mathematical barrier that forces diversification ($x_1^* = x_2^* = 5$) and forbids shutting off either channel completely.
+</WorkedExample>
+
+Test how changing equality and inequality bounds alters feasibility interactively:
+
+<ConstraintBuilderLab />
+
+<NumericCheck
+  prompt="Evaluate the quadratic cost f(x1, x2) = 2*x1^2 + 3*x2^2 - 4*x1 at (x1, x2) = (3, 2)."
+  answer={18}
+  hint="2*(3^2) + 3*(2^2) - 4*(3) = 18 + 12 - 12."
+  explanation="2(9) + 3(4) - 12 = 18 + 12 - 12 = 18."
+/>
+
+<ChapterSummary>
+- Function structure determines solver choice: linear functions yield **LP**, quadratic yield **QP**, smooth curves yield **NLP**.
+- Inequalities define **volumes**; equalities define **surfaces**.
+- Watch out for cross-products ($x_1 x_2$) and ratios ($x_1 / x_2$): both make models nonlinear.
+</ChapterSummary>
+
+<QuickCheck
+  question="Which function is linear (affine) in decision variables (x1, x2)?"
+  options={[
+    "f(x1, x2) = 5*x1 - 3*x2 + 12",
+    "f(x1, x2) = 5*x1*x2 + 12",
+    "f(x1, x2) = 5*x1^2 - 3*x2",
+  ]}
+  correctIndex={0}
+  explanation="5*x1 - 3*x2 + 12 has only degree-1 terms plus a constant; x1*x2 and x1^2 are nonlinear."
+/>
+
+## Exercises
+
+<Exercise number="2.1" level="Beginner" title="Linearity Check">
+Is $f(x_1, x_2) = 3x_1 - 2x_1 x_2 + 5$ a linear function? Why or why not?
+<ExpandableSolution>
+**No.** The cross-product term $-2x_1 x_2$ multiplies two decision variables together, making $f$ **bilinear (nonlinear)**.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="2.2" level="Beginner" title="Domain of Logarithmic Utility">
+For $U(x_1, x_2) = \ln(x_1 - 2) + \ln(10 - x_2)$, what open interval must $(x_1, x_2)$ belong to?
+<ExpandableSolution>
+Arguments of $\ln(\cdot)$ must be strictly positive: $x_1 > 2$ and $x_2 < 10$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="2.3" level="Intermediate" title="Linearizing an Absolute Value Objective">
+Rewrite $\min \; |x - 5|$ (subject to $0 \le x \le 10$) as a purely linear program.
+<ExpandableSolution>
+Introduce auxiliary variable $t \ge 0$ with constraints $t \ge x - 5$ and $t \ge 5 - x$, and minimize $t$. At optimality, $t^* = |x^* - 5|$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="2.4" level="Intermediate" title="Equality vs. Inequality Degrees of Freedom">
+In $\mathbb{R}^3$, you have constraints $x_1 + x_2 + x_3 = 10$ and $x_1, x_2, x_3 \ge 0$. Geometrically, what shape is this feasible region?
+<ExpandableSolution>
+It is a **2-dimensional triangle** (the scaled 2-simplex) with vertices $(10,0,0)$, $(0,10,0)$, and $(0,0,10)$ embedded in $\mathbb{R}^3$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="2.5" level="Advanced" title="Proving Bilinear Nonconvexity">
+Show by evaluating $f(x_1, x_2) = x_1 x_2$ along the midpoint between $(1, 1)$ & $(-1, -1)$ and between $(1, -1)$ & $(-1, 1)$ that $x_1 x_2$ is neither convex nor concave on $\mathbb{R}^2$.
+<ExpandableSolution>
+At $p_1 = (1, 1)$ ($f=1$) and $p_2 = (-1, -1)$ ($f=1$), the midpoint $(0, 0)$ has $f(0, 0) = 0 < 1$, violating the concavity inequality $f(\frac{p_1+p_2}{2}) \ge \frac{1}{2}f(p_1) + \frac{1}{2}f(p_2)$. At $q_1 = (1, -1)$ ($f=-1$) and $q_2 = (-1, 1)$ ($f=-1$), the midpoint $(0, 0)$ has $f(0, 0) = 0 > -1$, violating convexity. Thus $x_1 x_2$ is neither convex nor concave (an indefinite saddle).
+</ExpandableSolution>
+</Exercise>

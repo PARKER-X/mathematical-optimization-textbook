@@ -1,0 +1,119 @@
+---
+title: "Constrained Nonlinear Optimization"
+slug: "constrained-nonlinear-optimization"
+part: "part-04-nonlinear-programming"
+partTitle: "Part IV: Nonlinear Programming"
+partNumber: 4
+chapterNumber: 25
+description: "Equality and inequality constraints in NLP: Lagrange multipliers, the Lagrangian, constraint qualifications, and the Karush-Kuhn-Tucker (KKT) conditions."
+learningObjectives:
+  - "Formulate the Lagrangian for equality and inequality constraints."
+  - "State and apply all four KKT conditions."
+  - "Interpret Lagrange multipliers as nonlinear shadow prices."
+prerequisites:
+  - "Chapter 24: Gradient-Based Optimization"
+readingTime: "30 min"
+---
+
+## 1. The Lagrangian and KKT Conditions
+
+For $\min f(x)$ s.t. $g_i(x) \le 0, \; h_j(x) = 0$, define $\mathcal{L}(x, \mu, \lambda) = f(x) + \sum_i \mu_i g_i(x) + \sum_j \lambda_j h_j(x)$.
+
+<Theorem number="25.1" title="KKT Necessary Conditions">
+Under a constraint qualification (such as LICQ or Slater's condition), any local minimum $x^*$ satisfies:
+1. **Stationarity:** $\nabla f(x^*) + \sum_i \mu_i^* \nabla g_i(x^*) + \sum_j \lambda_j^* \nabla h_j(x^*) = 0$
+2. **Primal Feasibility:** $g_i(x^*) \le 0, \quad h_j(x^*) = 0$
+3. **Dual Feasibility:** $\mu_i^* \ge 0 \quad \forall i$
+4. **Complementary Slackness:** $\mu_i^* g_i(x^*) = 0 \quad \forall i$
+</Theorem>
+
+Explore KKT complementary slackness interactively by sliding $b$:
+
+<KKTViz />
+
+## 2. Worked Examples: Solving KKT by Hand
+
+<WorkedExample number="25.1" title="Equality-Constrained Lagrange Multiplier Step by Step">
+#### 1. Geometric Problem
+Find the point $(x_1, x_2)$ on the line $x_1 + 2x_2 = 10$ that is closest to the origin—i.e., minimize $f(x_1, x_2) = x_1^2 + x_2^2$ subject to $h(x_1, x_2) = x_1 + 2x_2 - 10 = 0$.
+
+#### 2. Step-by-Step Lagrangian Solution
+1. **Form the Lagrangian:** $\mathcal{L}(x_1, x_2, \lambda) = x_1^2 + x_2^2 + \lambda(x_1 + 2x_2 - 10)$.
+2. **Stationarity ($\nabla_x \mathcal{L} = 0$):**
+   $$\frac{\partial \mathcal{L}}{\partial x_1} = 2x_1 + \lambda = 0 \implies x_1 = -\frac{\lambda}{2}, \qquad \frac{\partial \mathcal{L}}{\partial x_2} = 2x_2 + 2\lambda = 0 \implies x_2 = -\lambda.$$
+   Notice $[2x_1, 2x_2]^T = -\lambda [1, 2]^T$: the circle's gradient is parallel to the line's normal vector (geometric tangency!).
+3. **Substitute into Constraint:** $(-\frac{\lambda}{2}) + 2(-\lambda) = 10 \implies -\frac{5}{2}\lambda = 10 \implies \lambda^* = -4$.
+4. **Recover $x^*$ and $f^*$:** $x_1^* = 2, \; x_2^* = 4$, and $f^* = 2^2 + 4^2 = 20$.
+</WorkedExample>
+
+<WorkedExample number="25.2" title="Active vs. Inactive KKT Case Analysis">
+#### 1. Problem Setup
+Minimize $f(x_1, x_2) = (x_1 - 3)^2 + (x_2 - 2)^2$ subject to $g(x_1, x_2) = x_1 + x_2 - 3 \le 0$.
+
+#### 2. Systematic Two-Case KKT Check
+Because Complementary Slackness says $\mu^* (x_1^* + x_2^* - 3) = 0$, either $\mu^* = 0$ (inactive) or $x_1^* + x_2^* = 3$ (active):
+- **Case 1 ($\mu^* = 0$, constraint inactive):** Stationarity gives $\nabla f = [2(x_1 - 3), 2(x_2 - 2)]^T = 0 \implies (3, 2)$. Check feasibility: $3 + 2 - 3 = +2 > 0$ (**Infeasible! Reject Case 1**).
+- **Case 2 ($x_1^* + x_2^* = 3$, constraint active):** Stationarity gives $2(x_1 - 3) + \mu = 0 \implies x_1 = 3 - \mu/2$, and $2(x_2 - 2) + \mu = 0 \implies x_2 = 2 - \mu/2$.
+  Plug into active boundary: $(3 - \mu/2) + (2 - \mu/2) = 3 \implies 5 - \mu = 3 \implies \mu^* = 2$.
+- **Verify Dual Feasibility:** $\mu^* = 2 \ge 0$ holds! Thus $x^* = (2, 1)$ is the unique global optimum with $f^* = 2$.
+</WorkedExample>
+
+<NumericCheck
+  prompt="In Worked Example 25.1 (min x1^2 + x2^2 s.t. x1 + 2x2 = 10), what is the minimum objective value x1*^2 + x2*^2?"
+  answer={20}
+  hint="x* = (2, 4)"
+  explanation="2^2 + 4^2 = 4 + 16 = 20."
+/>
+
+<ChapterSummary>
+- **KKT conditions** balance the objective gradient against active constraint normals.
+- Multipliers $\mu_i^*$ measure marginal objective sensitivity, just like LP shadow prices.
+</ChapterSummary>
+
+<QuickCheck
+  question="If an inequality constraint g_i(x*) < 0 is strictly inactive at a KKT point, what must its multiplier mu_i* equal?"
+  options={[
+    "mu_i* > 0",
+    "mu_i* = 0 (Complementary Slackness)",
+    "mu_i* = -1",
+  ]}
+  correctIndex={1}
+  explanation="By Complementary Slackness (mu_i* * g_i(x*) = 0), if g_i(x*) < 0 then mu_i* must be 0."
+/>
+
+## Exercises
+
+<Exercise number="25.1" level="Beginner" title="KKT Inequality">
+Minimize $(x - 4)^2$ subject to $x \le 2$. Find $x^*$ and $\mu^*$.
+<ExpandableSolution>
+Stationarity: $2(x - 4) + \mu = 0$. Since $x = 4$ is infeasible, $x^* = 2$ (active), giving $2(2 - 4) + \mu^* = 0 \implies \mu^* = 4 \ge 0$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="25.2" level="Beginner" title="Sign of Inequality Multiplier">
+For $\min f(x)$ s.t. $g(x) \le 0$, why must $\mu^* \ge 0$?
+<ExpandableSolution>
+Stationarity gives $-\nabla f(x^*) = \mu^* \nabla g(x^*)$. The steepest descent direction $-\nabla f$ must point outward (along $+\nabla g$) so no feasible inward step improves $f$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="25.3" level="Intermediate" title="Lagrange Multiplier Sensitivity">
+In Worked Example 25.1 ($x_1 + 2x_2 = 10$, $f^* = 20$, $\lambda^* = -4$), if RHS increases to $10.1$, approximate the new $f^*$.
+<ExpandableSolution>
+By the Envelope Theorem, $\frac{df^*}{db} = -\lambda^* = +4$, so $f^* \approx 20 + 4(0.1) = 20.4$ (exact: $10.1^2/5 = 20.402$).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="25.4" level="Intermediate" title="Two-Variable KKT System">
+Minimize $x_1^2 + x_2^2$ subject to $x_1 + x_2 \ge 6$. Find $x^*$ and $\mu^*$.
+<ExpandableSolution>
+Rewrite as $6 - x_1 - x_2 \le 0$. Active boundary $x_1 + x_2 = 6$: $2x_1 - \mu = 0, \; 2x_2 - \mu = 0 \implies x_1 = x_2 = 3$, $\mu^* = 6 \ge 0$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="25.5" level="Advanced" title="Failure of LICQ Counterexample">
+Minimize $x$ subject to $x^2 \le 0$ ($g(x) = x^2$). Clearly $x^* = 0$ is optimal, yet show that the KKT stationarity condition fails at $x^* = 0$!
+<ExpandableSolution>
+At $x^* = 0$, $\nabla f(0) = 1$ and $\nabla g(0) = 2(0) = 0$. Stationarity requires $1 + \mu(0) = 0 \implies 1 = 0$, impossible! Here LICQ fails because $\nabla g(0) = 0$ is linearly dependent.
+</ExpandableSolution>
+</Exercise>

@@ -1,0 +1,134 @@
+---
+title: "Simplex Algorithm — First Principles"
+slug: "simplex-algorithm-first-principles"
+part: "part-02-linear-programming"
+partTitle: "Part II: Linear Programming"
+partNumber: 2
+chapterNumber: 10
+description: "Deriving the Simplex algorithm from Basic Feasible Solutions, reduced costs, minimum ratio tests, pivot operations, degeneracy, and Bland's rule."
+learningObjectives:
+  - "Identify Basic Feasible Solutions (BFS) and basis matrices B."
+  - "Compute reduced costs and perform Simplex pivots by hand."
+  - "Explain degeneracy, cycling, and Bland's anti-cycling rule."
+prerequisites:
+  - "Chapter 9: Standard Form and Canonical Form"
+readingTime: "30 min"
+---
+
+## 1. Geometry to Algebra: Walking Between Vertices
+
+In $n=1000$ dimensions, we cannot list all vertices. **Simplex** starts at one vertex (BFS) and walks along improving edges until no improving edge exists.
+
+<SimplexVertexViz />
+
+## 2. Deriving Reduced Costs and the Ratio Test
+
+Partition $A = [B \mid N]$ where $B \in \mathbb{R}^{m \times m}$ is invertible, and $x = (x_B, x_N)$. From $Bx_B + Nx_N = b$:
+$$x_B = B^{-1}b - B^{-1}N x_N.$$
+Substituting into $Z = c_B^T x_B + c_N^T x_N$ gives:
+
+<EquationBlock
+  tex="Z = c_B^T B^{-1}b + \left(c_N^T - c_B^T B^{-1} N\right) x_N"
+  number="10.1"
+  caption="Simplex objective in terms of non-basic variables; the coefficient vector is the reduced cost."
+/>
+
+<StepDerivation
+  title="One Complete Simplex Pivot Step"
+  steps={[
+    {
+      title: "Check Optimality (Reduced Costs)",
+      body: "For maximization, compute c_bar_j = c_j - c_B^T B^(-1) a_j for every non-basic variable. If all c_bar_j <= 0, STOP: current BFS is globally optimal.",
+      formula: "c_bar_j = c_j - c_B^T B^(-1) a_j",
+    },
+    {
+      title: "Select Entering Variable & Direction d",
+      body: "Pick an entering variable x_j with c_bar_j > 0. Increasing x_j by theta changes basic variables along d = B^(-1) a_j.",
+      formula: "x_B(theta) = x_B - theta * d",
+    },
+    {
+      title: "Minimum Ratio Test (Leaving Variable)",
+      body: "To keep x_B >= 0, stop at the smallest ratio theta* across rows with d_i > 0. If all d_i <= 0, the LP is unbounded!",
+      formula: "theta* = min_{i : d_i > 0} (x_B)_i / d_i",
+    },
+  ]}
+/>
+
+## 3. Manual Worked Simplex Tableaus
+
+<WorkedExample number="10.1" title="Step-by-Step 2x2 Simplex Pivots">
+Maximize $Z = 40x_1 + 30x_2$ subject to $2x_1 + x_2 + s_1 = 10$, $x_1 + 2x_2 + s_2 = 11$, $x_1, x_2, s_1, s_2 \ge 0$:
+1. **Initial BFS ($B = \{s_1, s_2\}$):** $(0, 0, 10, 11)$, $Z = 0$. $\bar{c}_1 = 40 > 0, \; \bar{c}_2 = 30 > 0 \implies x_1$ enters.
+2. **Ratio Test 1:** $\min(10/2, 11/1) = 5 \implies s_1$ leaves! Pivoting yields $x_1 + 0.5x_2 + 0.5s_1 = 5$ and $1.5x_2 - 0.5s_1 + s_2 = 6$. New BFS: $(5, 0, 0, 6)$, $Z = 200$.
+3. **Iteration 2 ($B = \{x_1, s_2\}$):** $\bar{c}_2 = 30 - 40(0.5) = +10 > 0 \implies x_2$ enters. Ratio test: $\min(5/0.5, 6/1.5) = 4 \implies s_2$ leaves!
+4. **Optimal BFS ($B = \{x_1, x_2\}$):** $(3, 4, 0, 0)$, $Z^* = 240$. Solving the dual system $2y_1+y_2=40, \; y_1+2y_2=30$ yields $y_1=50/3, \; y_2=20/3$, so both non-basic reduced costs are non-positive ($\bar{c}_{s_1} = -50/3 \le 0$ and $\bar{c}_{s_2} = -20/3 \le 0$) $\implies$ **Optimal!**
+</WorkedExample>
+
+<WorkedExample number="10.2" title="Degeneracy Counterexample (Zero Step Size Pivot)">
+#### 1. How Degeneracy Occurs Geometrically
+Suppose three 2D constraint lines intersect at the exact same corner $(4, 0)$: $x_1 \le 4$, $x_1 + x_2 \le 4$, and $2x_1 + x_2 \le 8$.
+
+#### 2. Algebraic Consequence & Bland's Rule
+At vertex $(4, 0)$, both $s_1 = 0$ and $s_2 = 0$, yet one of them stays in the basis $B$ at value $0$! When Simplex tries to pivot $x_2$ in, the minimum ratio test gives $\theta^* = 0 / 1 = 0$: the basis labels swap without moving $(x_1, x_2)$ or improving $Z$. Without an anti-cycling rule, Simplex can loop infinitely among degenerate bases at $(4, 0)$. **Bland's Rule** (always pick the lowest-index entering & leaving variable) breaks every cycle deterministically.
+</WorkedExample>
+
+<NumericCheck
+  prompt="In Worked Example 10.1 at BFS (5, 0) where x1 = 5 - 0.5*x2 - 0.5*s1, what is the reduced cost c_bar_2 of x2 (c2 = 30, c1 = 40)?"
+  answer={10}
+  hint="Substitute x1 = 5 - 0.5*x2 into Z = 40*x1 + 30*x2."
+  explanation="Z = 40(5 - 0.5*x2) + 30*x2 = 200 + (30 - 20)*x2 = 200 + 10*x2, so c_bar_2 = +10."
+/>
+
+<ChapterSummary>
+- **BFS = Vertex**; **Pivot = Walk along an edge**.
+- All reduced costs $\le 0$ (max) or $\ge 0$ (min) certifies global LP optimality.
+- **Bland's Rule** prevents cycling on degenerate vertices.
+</ChapterSummary>
+
+<QuickCheck
+  question="In a maximization Simplex iteration, when do you know the current Basic Feasible Solution is globally optimal?"
+  options={[
+    "When all non-basic reduced costs c_bar_j <= 0",
+    "When all slack variables equal zero",
+    "After exactly m pivots",
+  ]}
+  correctIndex={0}
+  explanation="When every non-basic variable has reduced cost <= 0, no edge can improve the objective, certifying global LP optimality."
+/>
+
+## Exercises
+
+<Exercise number="10.1" level="Beginner" title="Entering Variable Selection">
+In a maximization tableau, non-basic reduced costs are $\bar{c}_2 = -4$, $\bar{c}_3 = +7$, $\bar{c}_4 = +2$. Which variable enters under Dantzig's largest-coefficient rule vs. Bland's rule?
+<ExpandableSolution>
+Dantzig's rule picks $x_3$ (largest $+7$). Bland's rule also picks $x_3$ (smallest index with positive reduced cost).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="10.2" level="Intermediate" title="Ratio Test Execution">
+Basic variables are $x_B = [12, 8, 15]^T$ and the entering column is $d = B^{-1} a_j = [3, -2, 5]^T$. Compute $\theta^*$ and identify the leaving row.
+<ExpandableSolution>
+Only positive entries ($d_i > 0$) restrict growth: row 1 gives $12/3 = 4$; row 2 ($-2 \le 0$) is ignored; row 3 gives $15/5 = 3$. Minimum ratio is $\theta^* = 3$, so **row 3 leaves**!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="10.3" level="Intermediate" title="Unboundedness in Simplex">
+During a Simplex pivot for maximization, $\bar{c}_j > 0$, but every entry of $d = B^{-1}a_j$ is $\le 0$. What does this mean?
+<ExpandableSolution>
+As $x_j \to \infty$, $x_B = B^{-1}b - d x_j$ increases or stays constant, so no basic variable ever hits $0$. The LP is **unbounded**.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="10.4" level="Intermediate" title="Complete Manual Simplex Solve">
+Solve by hand: $\max \; 3x_1 + 2x_2$ s.t. $x_1 + x_2 \le 4$, $x_1 \le 2$, $x_1, x_2 \ge 0$.
+<ExpandableSolution>
+Start at $(0, 0)$, $Z=0$. Enter $x_1$ ($\bar{c}_1 = 3$): ratio test $\min(4/1, 2/1) = 2 \implies (2, 0), Z = 6$. Now $x_2$ has $\bar{c}_2 = 2 > 0$: from $x_1 = 2 - s_2$, $x_2 + s_1 - s_2 = 2$, ratio $\theta^* = 2 \implies (2, 2), Z^* = 10$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="10.5" level="Advanced" title="Computing c_bar Matrix Formula">
+Given basis $B = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$, $c_B = [40, 30]^T$, and non-basic slack column $a_{s_1} = [1, 0]^T$ ($c_{s_1} = 0$), compute $\bar{c}_{s_1} = 0 - c_B^T B^{-1} a_{s_1}$.
+<ExpandableSolution>
+$B^{-1} a_{s_1} = \frac{1}{3} [2, -1]^T$. Then $c_B^T B^{-1} a_{s_1} = \frac{1}{3}(80 - 30) = \frac{50}{3}$. Thus $\bar{c}_{s_1} = -\frac{50}{3} \approx -16.67$.
+</ExpandableSolution>
+</Exercise>

@@ -1,0 +1,172 @@
+---
+title: "Case Studies: Energy Dispatch & Portfolio Optimization"
+slug: "case-studies-energy-and-portfolio"
+part: "part-07-case-studies"
+partTitle: "Part VII: Real-World Case Studies & Projects"
+partNumber: 7
+chapterNumber: 42
+description: "Deep dive into Case Studies 6 & 7: Industrial Energy Dispatch with peak-demand charges & battery storage, Markowitz Mean-Variance Portfolio Optimization (Convex QP), interactive efficient-frontier sandbox, and line-by-line CVXPY guide."
+learningObjectives:
+  - "Formulate multi-period industrial energy dispatch with peak-demand ratchets."
+  - "Derive and solve Markowitz Portfolio Optimization as a Convex Quadratic Program."
+  - "Trace the risk-return efficient frontier interactively and follow CVXPY code line by line."
+prerequisites:
+  - "Chapter 26: Convex Nonlinear Programming"
+readingTime: "34 min"
+---
+
+## 1. Case Study 6: Industrial Energy Dispatch & Peak Shaving
+
+An industrial plant operates across $T$ hours facing time-of-use electricity tariffs $p_t$ (USD/MWh), battery storage ($0 \le E_t \le E_{\max}$, charge/discharge $c_t, d_t \ge 0$), and a **monthly peak-demand charge** $\pi_{\text{peak}} \cdot P_{\max}$ proportional to the single highest 15-minute grid draw:
+
+<EquationBlock
+  tex="\min \sum_{t=1}^T p_t g_t + \pi_{\text{peak}} P_{\max} \quad \text{s.t.} \quad g_t + d_t - c_t = L_t, \quad g_t \le P_{\max} \;\forall t"
+  number="42.1"
+  caption="Linear-cost energy dispatch with peak-shaving battery storage."
+/>
+
+**Why the epigraph trick $g_t \le P_{\max}$ works:** Minimizing $\pi_{\text{peak}} P_{\max}$ ($\pi_{\text{peak}} > 0$) pushes $P_{\max}$ down until it equals $\max_t g_t$ without introducing any non-differentiable `max()` function!
+
+## 2. Case Study 7: Markowitz Portfolio Optimization (Convex QP)
+
+An investor allocates capital weights $w \in \mathbb{R}^n$ ($\sum w_i = 1, \; w \ge 0$) across assets with expected returns $\mu \in \mathbb{R}^n$ and positive semidefinite covariance matrix $\Sigma \succeq 0$:
+
+<EquationBlock
+  tex="\min_{w \ge 0} \; w^T \Sigma w \quad \text{subject to} \quad \mu^T w \ge R_{\min}, \quad \mathbf{1}^T w = 1"
+  number="42.2"
+  caption="Markowitz minimum-variance portfolio Quadratic Program."
+/>
+
+<WorkedExample number="42.1" title="Why Diversification Cuts Variance (2-Asset Hand Proof)">
+#### 1. Synthetic Given Data
+Consider two uncorrelated assets ($\sigma_{12} = 0$) each with variance $\sigma_1^2 = \sigma_2^2 = 0.04$ (standard deviation $20\%$), both yielding $10\%$.
+
+#### 2. Comparing Concentrated vs. Diversified Risk
+- **100% in Asset 1 ($w = [1, 0]$):** Variance $= 1^2(0.04) = 0.04 \implies \text{Std} = 20.0\%$.
+- **50/50 Split ($w = [0.5, 0.5]$):** Variance $= 0.5^2(0.04) + 0.5^2(0.04) = 0.01 + 0.01 = 0.02 \implies \text{Std} = \sqrt{0.02} \approx 14.14\%$!
+Because variance scales **quadratically** ($w_i^2$), splitting weights cuts portfolio risk by nearly $30\%$ with zero loss in expected return!
+</WorkedExample>
+
+## 3. Interactive Efficient Frontier Simulator
+
+Adjust **Target Return $R_{\min}$** and **Max Single-Asset Weight** below to trace how the optimal Convex QP allocation shifts from Bonds to Growth and Tech:
+
+<CaseStudySandbox mode="portfolio" />
+
+## 4. Line-by-Line CVXPY Implementation
+
+Click any card on the right to inspect how Disciplined Convex Programming (DCP) builds the Markowitz Efficient Frontier line by line:
+
+<AnnotatedCodeExplorer
+  filename="case_study_efficient_frontier.py"
+  code={`import cvxpy as cp
+import numpy as np
+
+mu = np.array([0.07, 0.11, 0.14, 0.18])
+Sigma = np.array([
+    [0.015, 0.003, 0.002, 0.001],
+    [0.003, 0.035, 0.010, 0.008],
+    [0.002, 0.010, 0.060, 0.020],
+    [0.001, 0.008, 0.020, 0.095],
+])
+
+w = cp.Variable(4)
+target = cp.Parameter()
+risk = cp.quad_form(w, Sigma)
+
+prob = cp.Problem(
+    cp.Minimize(risk),
+    [mu @ w >= target, cp.sum(w) == 1, w >= 0],
+)
+
+for r in [0.08, 0.11, 0.14, 0.16]:
+    target.value = r
+    prob.solve()
+    print(f"Target={r:.2f} -> Std={np.sqrt(prob.value):.4f}, Weights={np.round(w.value, 3)}")`}
+  guides={[
+    {
+      lines: "L4-L10",
+      startLine: 4,
+      endLine: 10,
+      title: "Expected Returns mu & Covariance Sigma",
+      explanation: "Defines 4 asset classes (Bonds 7%, Value 11%, Growth 14%, Tech 18%) and a symmetric positive-definite 4x4 covariance matrix Sigma.",
+    },
+    {
+      lines: "L12-L14",
+      startLine: 12,
+      endLine: 14,
+      title: "Decision Vector w, Parameter & Quadratic Risk",
+      explanation: "cp.Parameter() lets CVXPY compile the conic solver matrix once and sweep target returns fast. cp.quad_form(w, Sigma) represents w^T Sigma w.",
+    },
+    {
+      lines: "L16-L19",
+      startLine: 16,
+      endLine: 19,
+      title: "Convex QP Formulation (Eq. 42.2)",
+      explanation: "Minimizes variance subject to expected return >= target, full investment sum(w) == 1, and no short-selling w >= 0.",
+    },
+    {
+      lines: "L21-L24",
+      startLine: 21,
+      endLine: 24,
+      title: "Tracing the Efficient Frontier",
+      explanation: "Loops over target returns 8%..16%, solves globally in milliseconds, and prints portfolio standard deviation sqrt(w^T Sigma w).",
+    },
+  ]}
+/>
+
+**Practical Limitations:** Sample covariance $\Sigma$ and mean $\mu$ carry estimation noise; production WealthTech SaaS pairs Markowitz QP with **Ledoit-Wolf covariance shrinkage** or **SOCP robust return ellipsoids**.
+
+<NumericCheck
+  prompt="In Eq. (42.1), if grid draws over 3 hours are g = [12, 28, 19] MW and peak-demand tariff is 50 USD/MW, what is the peak-demand charge pi_peak * P_max?"
+  answer={1400}
+  unit="USD"
+  hint="P_max = max(12, 28, 19) = 28 MW."
+  explanation="50 * 28 = 1400 USD."
+/>
+
+<ChapterSummary>
+- Peak-demand charges linearize cleanly via $g_t \le P_{\max}$.
+- Markowitz QP is convex ($\Sigma \succeq 0$), guaranteeing a globally optimal portfolio for each target return.
+</ChapterSummary>
+
+<QuickCheck
+  question="Why does g_t <= P_max for all t correctly model P_max = max_t(g_t) when minimizing pi_peak * P_max?"
+  options={[
+    "Because P_max is binary",
+    "Since pi_peak > 0, minimizing pushes P_max down until it equals the largest g_t",
+    "Because g_t is constant",
+  ]}
+  correctIndex={1}
+  explanation="Any P_max larger than max_t(g_t) is strictly suboptimal when pi_peak > 0, so optimality forces equality at the peak hour."
+/>
+
+## Exercises
+
+<Exercise number="42.1" level="Beginner" title="Battery Energy Balance">
+Write the battery state-of-charge equation linking $E_t$ to $E_{t-1}$, charge $c_t$ (efficiency $\eta_c = 0.95$), and discharge $d_t$ (efficiency $\eta_d = 0.95$).
+<ExpandableSolution>
+$E_t = E_{t-1} + 0.95 c_t - \frac{1}{0.95} d_t$, with $0 \le E_t \le E_{\max}$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="42.2" level="Intermediate" title="Concentration Cap">
+How do you prevent any single asset from exceeding $35\%$ of the portfolio in Eq. (42.2)?
+<ExpandableSolution>
+Add the linear bound $w_i \le 0.35$ for all $i = 1, \dots, n$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="42.3" level="Intermediate" title="Transaction Turnover Penalty">
+If current portfolio weights are $w^{\text{prev}}$, how do you penalize portfolio turnover $\gamma \sum_i |w_i - w_i^{\text{prev}}|$ inside CVXPY?
+<ExpandableSolution>
+Add `+ gamma * cp.norm1(w - w_prev)` to `cp.Minimize(...)`—the $\ell_1$-norm is convex and DCP-compliant!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="42.4" level="Advanced" title="Cardinality-Constrained Portfolio (MIQP)">
+If an investor wants at most $K = 10$ active stocks out of $500$ ($w_i > 0$ for at most $10$ stocks), how does the model class change?
+<ExpandableSolution>
+Introduce $z_i \in \{0, 1\}$, add $0 \le w_i \le z_i$ and $\sum z_i \le 10$, converting the convex QP into a **Mixed-Integer Quadratic Program (MIQP)**.
+</ExpandableSolution>
+</Exercise>

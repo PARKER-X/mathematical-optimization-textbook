@@ -1,0 +1,116 @@
+---
+title: "Convex Nonlinear Programming"
+slug: "convex-nonlinear-programming"
+part: "part-04-nonlinear-programming"
+partTitle: "Part IV: Nonlinear Programming"
+partNumber: 4
+chapterNumber: 26
+description: "Quadratic Programming (QP), Second-Order Cone Programming (SOCP), Geometric Programming, and Semidefinite Programming (SDP) in industry."
+learningObjectives:
+  - "Recognize QP, QCQP, SOCP, GP, and SDP formulations."
+  - "Explain why KKT conditions are both necessary and sufficient under convexity."
+prerequisites:
+  - "Chapter 25: Constrained Nonlinear Optimization"
+readingTime: "24 min"
+---
+
+## 1. The Hierarchy of Convex Optimization
+
+In convex NLP ($f, g_i$ convex, $h_j$ affine), **any KKT point is globally optimal**:
+- **LP $\subset$ QP $\subset$ QCQP $\subset$ SOCP $\subset$ SDP**.
+- **QP** powers Markowitz portfolio variance minimization and Model Predictive Control (MPC).
+- **SOCP** handles robust linear constraints with ellipsoidal uncertainty ($\|A_i x\|_2 \le b_i$).
+
+## 2. Worked Examples & CVXPY
+
+<WorkedExample number="26.1" title="Box-Constrained Least Squares as a Convex QP">
+#### 1. Operational Context
+Suppose we estimate non-negative blending proportions $x \in [0, 1]^n$ matching target sensor measurements $b \approx Ax$ by minimizing squared error $\|Ax - b\|_2^2$.
+
+#### 2. Proving Convexity via Expansion
+Expand the squared Euclidean norm:
+$$\|Ax - b\|_2^2 = (Ax - b)^T(Ax - b) = x^T (A^T A) x - 2(A^T b)^T x + b^T b.$$
+For any vector $d \in \mathbb{R}^n$, $d^T (A^T A) d = \|Ad\|_2^2 \ge 0$, proving the Hessian $Q = 2A^T A \succeq 0$ is **always positive semidefinite**! Thus box-constrained regression is a **convex QP** solved globally.
+</WorkedExample>
+
+<WorkedExample number="26.2" title="Robust Linear Constraint as a Second-Order Cone (SOCP)">
+#### 1. Operational Context
+In portfolio or supply planning, a constraint $a^T x \le b$ has uncertain coefficients $a$ lying in an ellipsoid around nominal $\bar{a}$: $a = \bar{a} + r u$ with $\|u\|_2 \le 1$.
+
+#### 2. Deriving the Exact SOCP Reformulation
+To guarantee feasibility for *every* perturbation $\|u\|_2 \le 1$, maximize the LHS over $u$:
+$$\max_{\|u\|_2 \le 1} (\bar{a} + r u)^T x = \bar{a}^T x + r \max_{\|u\|_2 \le 1} u^T x = \bar{a}^T x + r \|x\|_2 \le b.$$
+Wait—by Cauchy-Schwarz, the worst-case $u$ aligns with $x / \|x\|_2$, giving a single deterministic **Second-Order Cone (SOCP)** constraint $\bar{a}^T x + r \|x\|_2 \le b$!
+</WorkedExample>
+
+<PythonCode
+  filename="ch26_socp_cvxpy.py"
+  code={`import cvxpy as cp
+import numpy as np
+
+x = cp.Variable(2)
+# Minimize -3*x1 - 4*x2 subject to Euclidean norm ball ||x||_2 <= 5 (SOCP)
+prob = cp.Problem(cp.Minimize(-3 * x[0] - 4 * x[1]), [cp.norm(x, 2) <= 5])
+prob.solve()
+print("SOCP optimum:", np.round(x.value, 4), "Value:", round(prob.value, 4))`}
+/>
+
+<NumericCheck
+  prompt="In ch26_socp_cvxpy.py (min -3*x1 - 4*x2 s.t. x1^2 + x2^2 <= 25), what is the optimal value of 3*x1 + 4*x2?"
+  answer={25}
+  hint="By Cauchy-Schwarz, |[3, 4] . x| <= ||[3,4]||_2 * ||x||_2 = 5 * 5."
+  explanation="The vector x* = (3, 4) has norm 5 and aligns with [3, 4], attaining 3(3) + 4(4) = 25 (so min = -25)."
+/>
+
+<ChapterSummary>
+- Convex NLP solves reliably to **certified global optimality** in polynomial time.
+- **CVXPY** automates Disciplined Convex Programming (DCP) verification and conic reformulation.
+</ChapterSummary>
+
+<QuickCheck
+  question="Under Slater's condition for a convex optimization problem, what holds for any point satisfying the 4 KKT conditions?"
+  options={[
+    "It may only be a local saddle point",
+    "It is guaranteed to be a global optimum",
+    "It must lie at a vertex",
+  ]}
+  correctIndex={1}
+  explanation="For convex programs, KKT conditions are both necessary (under Slater's condition) and sufficient for global optimality."
+/>
+
+## Exercises
+
+<Exercise number="26.1" level="Beginner" title="Convexity of QP">
+When is $\min \frac{1}{2} x^T Q x + c^T x$ s.t. $Ax \le b$ a convex QP?
+<ExpandableSolution>
+Whenever $Q$ is **positive semidefinite** ($Q \succeq 0$).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="26.2" level="Beginner" title="Norm Ball Convexity">
+Is the feasible set $\{x \in \mathbb{R}^n : \|x\|_2 \le 10\}$ convex?
+<ExpandableSolution>
+**Yes.** Every norm is convex, so its sublevel set $\|x\|_2 \le 10$ is a convex Euclidean ball.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="26.3" level="Intermediate" title="Checking DCP Rules">
+In CVXPY, why is `cp.sqrt(x) <= 2` rejected as nonconvex while `x >= 0` and `cp.square(x) <= 4` is accepted?
+<ExpandableSolution>
+`sqrt(x)` is **concave**, and `concave <= constant` is not a convex inequality! Meanwhile `square(x)` is **convex**, so `convex <= constant` is valid DCP.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="26.4" level="Intermediate" title="Slater's Condition Check">
+Does $\min x$ s.t. $x^2 \le 0$ satisfy Slater's condition (strict feasibility)?
+<ExpandableSolution>
+**No.** There is no point with $x^2 < 0$, so strict inequality fails.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="26.5" level="Advanced" title="Quadratic-over-Linear Perspective">
+Show that $f(x, t) = x^2 / t$ ($t > 0$) is convex in $(x, t)$ by computing its $2 \times 2$ Hessian.
+<ExpandableSolution>
+$\nabla^2 f = \frac{2}{t^3} \begin{bmatrix} t^2 & -tx \\ -tx & x^2 \end{bmatrix} = \frac{2}{t^3} \begin{bmatrix} t \\ -x \end{bmatrix} \begin{bmatrix} t & -x \end{bmatrix} \succeq 0$ everywhere for $t > 0$!
+</ExpandableSolution>
+</Exercise>

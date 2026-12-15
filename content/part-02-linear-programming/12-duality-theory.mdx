@@ -1,0 +1,141 @@
+---
+title: "Duality Theory"
+slug: "duality-theory"
+part: "part-02-linear-programming"
+partTitle: "Part II: Linear Programming"
+partNumber: 2
+chapterNumber: 12
+description: "Economic interpretation of the Dual LP, shadow prices, Weak Duality proof, Strong Duality, Complementary Slackness, and the dual of the dual."
+learningObjectives:
+  - "Construct the Dual LP from any Primal LP."
+  - "Prove Weak Duality and interpret Strong Duality."
+  - "Apply Complementary Slackness to recover dual optima from primal solutions."
+prerequisites:
+  - "Chapter 10: Simplex Algorithm — First Principles"
+readingTime: "30 min"
+---
+
+## 1. Economic Story: Renting the Workshop
+
+In our workshop ($\max \; 40x_1 + 50x_2$ s.t. $2x_1 + x_2 \le 100$, $x_1 + 2x_2 \le 80$), a competitor offers to rent your $100$ machine hours at price $y_1$ and $80$ labor hours at price $y_2$. To be acceptable, each product's resource rent must beat its profit: $2y_1 + y_2 \ge 40$ and $y_1 + 2y_2 \ge 50$. The competitor minimizes total rent $100y_1 + 80y_2$.
+
+<EquationBlock
+  tex="\min_{y \ge 0} \; b^T y \quad \text{subject to} \quad A^T y \ge c"
+  number="12.1"
+  caption="The Dual LP corresponding to Primal max c^T x s.t. Ax <= b, x >= 0."
+/>
+
+## 2. Weak Duality, Strong Duality & Complementary Slackness
+
+<Theorem number="12.1" title="Weak & Strong Duality">
+For any primal feasible $x$ and dual feasible $y$: $c^T x \le y^T A x \le b^T y$ (**Weak Duality**). At optimality, $c^T x^* = b^T y^*$ (**Strong Duality**), which implies **Complementary Slackness**:
+$$y_i^* (b_i - a_i^T x^*) = 0 \quad \forall i, \qquad x_j^* (a_{\cdot j}^T y^* - c_j) = 0 \quad \forall j.$$
+</Theorem>
+
+<StepDerivation
+  title="3-Line Proof of Weak Duality & Complementary Slackness"
+  steps={[
+    {
+      title: "Start from Dual Feasibility (A^T y >= c) and x >= 0",
+      body: "Since x >= 0, taking the dot product preserves >=.",
+      formula: "c^T x <= (A^T y)^T x = y^T A x",
+    },
+    {
+      title: "Apply Primal Feasibility (Ax <= b) and y >= 0",
+      body: "Since y >= 0, multiplying Ax <= b by y^T preserves <=.",
+      formula: "y^T A x <= y^T b = b^T y  ==>  c^T x <= b^T y",
+    },
+    {
+      title: "Set c^T x* = b^T y* at Strong Duality",
+      body: "Both inequalities become equalities, forcing y^T(b - Ax*) = 0 and x*^T(A^T y* - c) = 0. Since every term is >= 0, each product must be 0!",
+      formula: "y_i*(b_i - a_i^T x*) = 0,   x_j*(a_{.j}^T y* - c_j) = 0",
+    },
+  ]}
+/>
+
+## 3. Worked Examples
+
+<WorkedExample number="12.1" title="Recovering Shadow Prices via Complementary Slackness">
+#### 1. Given Primal Optimum
+For the workshop LP ($\max \; 40x_1 + 50x_2$ s.t. $2x_1 + x_2 \le 100$, $x_1 + 2x_2 \le 80$), we know $x^* = (40, 20)$.
+
+#### 2. Applying Complementary Slackness Step by Step
+1. Because $x_1^* = 40 > 0$ and $x_2^* = 20 > 0$, both primal variables are strictly positive—so **both dual constraints must hold with equality** ($a_{\cdot j}^T y^* = c_j$):
+   $$2y_1^* + y_2^* = 40, \qquad y_1^* + 2y_2^* = 50.$$
+2. Multiply the second equation by $2$: $2y_1^* + 4y_2^* = 100$. Subtract the first: $3y_2^* = 60 \implies y_2^* = 20$ USD/hr.
+3. Substitute back: $2y_1^* + 20 = 40 \implies y_1^* = 10$ USD/hr.
+4. **Strong Duality Sanity Check:** $b^T y^* = 100(10) + 80(20) = 2600 = 40(40) + 50(20) = c^T x^*$!
+</WorkedExample>
+
+<WorkedExample number="12.2" title="Why Non-Binding Resources Have Zero Shadow Price">
+#### 1. Scenario
+Add a third constraint $x_1 \le 50$ (market demand cap for Valves) to the workshop LP. At $(40, 20)$, $x_1^* = 40 < 50$ leaves $s_3 = 10 > 0$ units of slack.
+
+#### 2. Economic Proof
+By Complementary Slackness ($y_3^* s_3 = 0$), since $s_3 = 10 \neq 0$, we must have $y_3^* = 0$! Intuitively, if you aren't even hitting your sales cap of $50$ Valves, paying extra to raise the cap to $51$ earns **$0$** additional profit.
+</WorkedExample>
+
+<WorkedExample number="12.3" title="Dual Variables for Equality Constraints Are Unrestricted">
+#### 1. Algebraic Derivation
+Suppose a primal constraint is an exact equality $a_i^T x = b_i$. Write it as two inequalities: $a_i^T x \le b_i$ (dual $y_i^+ \ge 0$) and $-a_i^T x \le -b_i$ (dual $y_i^- \ge 0$). Combining them in the dual objective gives $(y_i^+ - y_i^-) b_i$. Defining $y_i = y_i^+ - y_i^-$, the dual variable $y_i \in \mathbb{R}$ is **unrestricted in sign**!
+</WorkedExample>
+
+<NumericCheck
+  prompt="For Primal max 5*x1 + 8*x2 s.t. x1 + x2 <= 6, x1 <= 4, x >= 0, the optimum is (x1*, x2*) = (0, 6). Using Complementary Slackness, what is y1*?"
+  answer={8}
+  hint="x2* = 6 > 0 means the 2nd dual constraint (y1 >= 8) is tight, and x1 <= 4 has slack 4 > 0 so y2* = 0."
+  explanation="y2* = 0 because x1* = 0 < 4. Since x2* > 0, y1* + 0*y2* = 8 => y1* = 8. Check: 6*8 + 4*0 = 48 = 8*6!"
+/>
+
+<ChapterSummary>
+- The **Dual** prices scarce resources; **Strong Duality** closes the primal-dual gap to zero.
+- **Complementary Slackness** states that non-binding resources have zero shadow price.
+</ChapterSummary>
+
+<QuickCheck
+  question="If Primal LP is unbounded (optimal value = +infinity), what MUST be true about its Dual LP?"
+  options={[
+    "The Dual is also unbounded",
+    "The Dual is infeasible (empty feasible set)",
+    "The Dual has multiple optima",
+  ]}
+  correctIndex={1}
+  explanation="By Weak Duality, any dual feasible y gives an upper bound b^T y >= c^T x for all primal x. If c^T x -> +infinity, no such y can exist!"
+/>
+
+## Exercises
+
+<Exercise number="12.1" level="Beginner" title="Constructing the Dual">
+Write the Dual of $\max \; 3x_1 + 5x_2$ s.t. $x_1 + 2x_2 \le 10$, $4x_1 + x_2 \le 12$, $x_1, x_2 \ge 0$.
+<ExpandableSolution>
+$\min \; 10y_1 + 12y_2$ s.t. $y_1 + 4y_2 \ge 3$, $2y_1 + y_2 \ge 5$, $y_1, y_2 \ge 0$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="12.2" level="Beginner" title="Weak Duality Bound Check">
+In Exercise 12.1, test primal $x = (2, 4)$ and dual $y = (3, 1)$. Are both feasible, and what bound interval do they prove for $Z^*$?
+<ExpandableSolution>
+Primal: $2+8=10 \le 10$, $8+4=12 \le 12$ (feasible, $Z = 26$). Dual: $3+4=7 \ge 3$, $6+1=7 \ge 5$ (feasible, $W = 42$). Thus $26 \le Z^* \le 42$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="12.3" level="Intermediate" title="Dual of the Dual">
+Take the dual of $\min \; b^T y$ s.t. $A^T y \ge c, y \ge 0$. What do you get?
+<ExpandableSolution>
+Rewriting as $\max \; (-b)^T y$ s.t. $(-A^T) y \le -c, y \ge 0$ and dualizing gives $\min \; (-c)^T x$ s.t. $(-A)x \ge -b, x \ge 0$, which is $\max \; c^T x$ s.t. $Ax \le b, x \ge 0$—the **exact original Primal**!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="12.4" level="Intermediate" title="Complementary Slackness Verification">
+For Exercise 12.1, check whether $x^* = (2, 4)$ is optimal by solving for $y^*$ via Complementary Slackness.
+<ExpandableSolution>
+Both $x_1, x_2 > 0$, so $y_1 + 4y_2 = 3$ and $2y_1 + y_2 = 5$. Solving gives $7y_1 = 17 \implies y_1^* = 17/7, \; y_2^* = 1/7$ (both $\ge 0$!). Dual value: $10(17/7) + 12(1/7) = 182/7 = 26 = 3(2) + 5(4)$. Optimal!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="12.5" level="Advanced" title="Both Primal and Dual Infeasible">
+Construct a tiny 2-variable LP where *both* the Primal and its Dual are infeasible.
+<ExpandableSolution>
+Consider $\max \; x_1 + x_2$ subject to $x_1 - x_2 \le -1$, $-x_1 + x_2 \le -1$, with $x_1, x_2 \ge 0$. Adding the two primal inequalities gives $0 \le -2$ (Primal infeasible). Its Dual is $\min \; -y_1 - y_2$ subject to $y_1 - y_2 \ge 1$, $-y_1 + y_2 \ge 1$, $y_1, y_2 \ge 0$; adding these two dual inequalities gives $0 \ge 2$ (Dual also infeasible!).
+</ExpandableSolution>
+</Exercise>

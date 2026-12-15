@@ -1,0 +1,142 @@
+---
+title: "Geometry of Optimization"
+slug: "geometry-of-optimization"
+part: "part-01-foundations"
+partTitle: "Part I: Mathematical Foundations"
+partNumber: 1
+chapterNumber: 4
+description: "Hyperplanes, half-spaces, polytopes, convex hulls, and supporting hyperplanes—the geometric proof of why LP optima always live at vertices."
+learningObjectives:
+  - "Visualize linear constraints as half-spaces and feasible regions as polytopes."
+  - "Define extreme points, convex combinations, and convex hulls."
+  - "Explain geometrically why an LP optimum occurs at a vertex."
+prerequisites:
+  - "Chapter 3: Vectors, Matrices and Linear Algebra for Optimization"
+readingTime: "24 min"
+---
+
+## 1. Opening Problem: Why Corners Win
+
+When you draw resource inequalities on paper, you get a flat-sided polygon. Why does the best profit always happen at one of the sharp corners, and never strictly in the middle of the interior?
+
+## 2. Hyperplanes, Half-Spaces, and Polytopes
+
+- A single linear equation $a^T x = b$ defines a **hyperplane** perpendicular to normal vector $a$.
+- An inequality $a^T x \le b$ defines a **closed half-space** (everything on one side of the hyperplane).
+- Intersecting finitely many half-spaces yields a **polyhedron** $P = \{x : Ax \le b\}$; if bounded, it is a **polytope**.
+
+<Definition number="4.1" title="Convex Combination and Convex Hull">
+A **convex combination** of points $x_1, \dots, x_k$ is $\sum_{i=1}^k \lambda_i x_i$ with $\lambda_i \ge 0$ and $\sum \lambda_i = 1$. The **convex hull** $\text{conv}(S)$ is the smallest convex set containing $S$.
+</Definition>
+
+## 3. Extreme Points and the Fundamental Theorem of LP
+
+<Theorem number="4.1" title="Fundamental Theorem of Linear Programming">
+If a linear program $\min \{ c^T x : Ax \le b, x \ge 0 \}$ has a finite optimal value, then at least one **extreme point (vertex)** of the feasible polyhedron is optimal.
+</Theorem>
+
+<StepDerivation
+  title="Why an Interior Point Cannot Beat Every Vertex"
+  steps={[
+    {
+      title: "Suppose interior point x is strictly better than all vertices",
+      body: "Because x is not an extreme point, there exist two distinct feasible points y, z in P such that x = (y + z)/2.",
+      formula: "d = y - z != 0,   x + t*d in P for small |t|",
+    },
+    {
+      title: "Move along improving direction +/- d",
+      body: "Since c^T x is linear, either c^T d <= 0 (so moving +d does not increase cost) or c^T(-d) < 0 (so moving -d decreases cost).",
+      formula: "c^T(x + t d) = c^T x + t (c^T d)",
+    },
+    {
+      title: "Hit a boundary face and repeat",
+      body: "Keep sliding along the improving ray until a constraint becomes binding; repeating reduces dimension down to a 0-dimensional extreme point (vertex) with objective <= c^T x.",
+      formula: "Z(vertex) <= Z(interior)",
+    },
+  ]}
+/>
+
+## 4. Worked Examples & Interactive Visualization
+
+<WorkedExample number="4.1" title="Testing Interior vs. Extreme Points via Convex Combinations">
+#### 1. Given Vertices
+Consider the triangle formed by vertices $v_1 = (0, 0)$, $v_2 = (4, 0)$, and $v_3 = (0, 4)$.
+
+#### 2. Step-by-Step Verification
+Take non-negative weights $\lambda_1 = 0.25$, $\lambda_2 = 0.50$, $\lambda_3 = 0.25$ (note $0.25 + 0.50 + 0.25 = 1.0$):
+$$p = 0.25(0, 0) + 0.50(4, 0) + 0.25(0, 4) = (2.0, 1.0).$$
+1. Check feasibility: $2 + 1 = 3 \le 4$ and $2, 1 \ge 0$, so $p$ lies strictly inside the triangle.
+2. Check objective **Maximize** $Z = 3x_1 + 2x_2$: $Z(p) = 8$, which is strictly worse than $Z(v_2) = 12$—illustrating why an interior convex combination can never beat the best vertex!
+</WorkedExample>
+
+<WorkedExample number="4.2" title="Counterexample: When a Polyhedron Has Zero Extreme Points">
+#### 1. Problem Setup
+Minimize $Z = x_1$ subject to $x_1 + x_2 \ge 1$ where **no non-negativity** is imposed ($x_1, x_2 \in \mathbb{R}$).
+
+#### 2. Geometric Proof
+The feasible set is a single half-plane extending infinitely along the boundary line $x_1 + x_2 = 1$. Every boundary point $(x_1, 1 - x_1)$ is the exact midpoint of $(x_1 - 1, 2 - x_1)$ and $(x_1 + 1, -x_1)$, so **zero vertices exist**—and letting $x_1 \to -\infty, x_2 = 1 - x_1$ drives $Z \to -\infty$!
+</WorkedExample>
+
+Drag resource bounds and profit slopes below to watch the feasible polytope and optimal extreme point shift live:
+
+<LPFeasibleRegionViz />
+
+<NumericCheck
+  prompt="Compute the convex combination lambda*v1 + (1 - lambda)*v2 for v1 = (2, 6), v2 = (10, 2) with lambda = 0.25. What is the x1-coordinate?"
+  answer={8}
+  hint="0.25 * 2 + 0.75 * 10"
+  explanation="0.25(2) + 0.75(10) = 0.5 + 7.5 = 8."
+/>
+
+<ChapterSummary>
+- Half-spaces intersect to form **polyhedra** and **polytopes**.
+- **Supporting hyperplanes** (iso-profit lines) touch the feasible polytope at an optimal **extreme point**.
+</ChapterSummary>
+
+<QuickCheck
+  question="What is the geometric relationship between vector a and the hyperplane a^T x = b?"
+  options={[
+    "a is parallel to the hyperplane",
+    "a is normal (perpendicular) to the hyperplane",
+    "a always lies on the hyperplane",
+  ]}
+  correctIndex={1}
+  explanation="For any two points x1, x2 on the hyperplane, a^T(x1 - x2) = b - b = 0, so a is orthogonal to every direction in the hyperplane."
+/>
+
+## Exercises
+
+<Exercise number="4.1" level="Beginner" title="Hyperplane Normal">
+Find a unit normal vector to the hyperplane $3x_1 + 4x_2 = 10$.
+<ExpandableSolution>
+The normal vector is $a = [3, 4]^T$ with norm $\|a\|_2 = \sqrt{3^2 + 4^2} = 5$. The unit normal is $\hat{a} = [0.6, 0.8]^T$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="4.2" level="Beginner" title="Half-Space Membership">
+Does point $p = (2, 3)$ lie in the closed half-space $4x_1 - x_2 \le 5$?
+<ExpandableSolution>
+$4(2) - 3 = 8 - 3 = 5 \le 5$. **Yes**, it lies right on the boundary hyperplane!
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="4.3" level="Intermediate" title="Extreme Point Test">
+Is $p = (2, 2)$ an extreme point of the square $[0, 4] \times [0, 4]$? Why or why not?
+<ExpandableSolution>
+**No.** $p = \frac{1}{2}(0, 2) + \frac{1}{2}(4, 2)$, so it is a strict convex combination of two distinct points in the square.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="4.4" level="Intermediate" title="Convex Hull of Four Points">
+Find the convex hull of $S = \{(0,0), (4,0), (0,4), (1,1)\}$. Which point is redundant?
+<ExpandableSolution>
+$(1, 1) = 0.5(0,0) + 0.25(4,0) + 0.25(0,4)$ lies strictly inside the triangle formed by the other three points, so $(1, 1)$ is not an extreme point of $\text{conv}(S)$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="4.5" level="Advanced" title="Supporting Hyperplane at Optimality">
+For $\max \; 3x_1 + 2x_2$ over $x_1 + x_2 \le 4, \; x_1, x_2 \ge 0$, write the equation of the supporting hyperplane at the optimum.
+<ExpandableSolution>
+The optimum is $(4, 0)$ with $Z^* = 12$. The supporting hyperplane is $3x_1 + 2x_2 = 12$.
+</ExpandableSolution>
+</Exercise>

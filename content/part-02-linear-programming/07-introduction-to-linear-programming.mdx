@@ -1,0 +1,132 @@
+---
+title: "Introduction to Linear Programming"
+slug: "introduction-to-linear-programming"
+part: "part-02-linear-programming"
+partTitle: "Part II: Linear Programming"
+partNumber: 2
+chapterNumber: 7
+description: "Deriving the classical production planning LP from scratch: decision variables, resource limits, binding constraints, slack, surplus, and pathological cases."
+learningObjectives:
+  - "Formulate multi-product resource allocation LPs from scratch."
+  - "Compute slack and surplus to classify binding vs. non-binding constraints."
+  - "Recognize redundant constraints, infeasibility, and unboundedness."
+prerequisites:
+  - "Part I: Mathematical Foundations"
+readingTime: "24 min"
+---
+
+## 1. Opening Problem: Production Planning
+
+A furniture maker produces **Desks ($x_1$)** and **Tables ($x_2$)** using Carpentry ($2x_1 + x_2 \le 10$) and Finishing ($x_1 + 2x_2 \le 11$) hours, earning $40$ USD per desk and $30$ USD per table.
+
+<EquationBlock
+  tex="\max_{x_1, x_2 \ge 0} \; 40x_1 + 30x_2 \quad \text{s.t.} \quad 2x_1 + x_2 \le 10, \quad x_1 + 2x_2 \le 11"
+  number="7.1"
+  caption="Classical two-product LP."
+/>
+
+## 2. Slack, Surplus, and Binding Constraints
+
+For any $\le$ constraint $a_i^T x \le b_i$, **slack** is $s_i = b_i - a_i^T x \ge 0$. For a $\ge$ constraint $a_i^T x \ge b_i$, **surplus** is $e_i = a_i^T x - b_i \ge 0$. When $s_i = 0$ (or $e_i = 0$), the constraint is **binding**—it actively restricts the solution.
+
+## 3. Worked Examples & Interactive Sandbox
+
+<WorkedExample number="7.1" title="Slack, Surplus & Binding Constraints in Action">
+#### 1. Problem Setup
+Start with Eq. (7.1): $\max \; 40x_1 + 30x_2$ s.t. $2x_1 + x_2 \le 10$ (Carpentry), $x_1 + 2x_2 \le 11$ (Finishing), and add a minimum total output contract $x_1 + x_2 \ge 5$.
+
+#### 2. Evaluating at Vertex $(x_1, x_2) = (3, 4)$
+1. **Carpentry slack:** $s_1 = 10 - (2(3) + 4) = 10 - 10 = 0\text{ hr}$. Because $s_1 = 0$, Carpentry is **binding** ($100\%$ utilized).
+2. **Finishing slack:** $s_2 = 11 - (3 + 2(4)) = 11 - 11 = 0\text{ hr}$. Also **binding**.
+3. **Order surplus:** $e_3 = (3 + 4) - 5 = 7 - 5 = 2\text{ units} > 0$. Because $e_3 > 0$, the minimum contract is **non-binding** (we exceed it by $2$ units).
+4. **Total Profit:** $40(3) + 30(4) = 120 + 120 = 240$ USD.
+</WorkedExample>
+
+<WorkedExample number="7.2" title="How to Spot a Redundant Constraint">
+#### 1. Scenario
+Suppose a new safety rule limits Desks to $x_1 \le 8$. Does this change our optimal plan $(3, 4)$?
+
+#### 2. First-Principles Proof
+From the Carpentry constraint $2x_1 + x_2 \le 10$ and non-negativity $x_2 \ge 0$, we already know $2x_1 \le 10 \implies x_1 \le 5$. Every feasible point already satisfies $x_1 \le 5 < 8$, so $x_1 \le 8$ never touches the feasible region—it is **redundant** and has zero impact on $Z^*$.
+</WorkedExample>
+
+<WorkedExample number="7.3" title="Refinery Blending Cost Minimization (Complete Solve)">
+#### 1. Operational Problem
+A refinery blends **Crude A ($x_1$ barrels)** and **Crude B ($x_2$ barrels)** to produce an exact $100$-barrel batch with average octane $\ge 72\%$.
+- Crude A: $30$ USD/bbl, $80\%$ octane.
+- Crude B: $20$ USD/bbl, $60\%$ octane.
+
+#### 2. Formulating & Solving Step by Step
+1. **Objective (USD):** $\min \; C = 30x_1 + 20x_2$.
+2. **Batch volume:** $x_1 + x_2 = 100 \implies x_2 = 100 - x_1$.
+3. **Octane blend:** $\frac{80x_1 + 60x_2}{100} \ge 72 \implies 0.80 x_1 + 0.60 x_2 \ge 72$.
+4. **Substitute $x_2 = 100 - x_1$:**
+   $$0.80 x_1 + 0.60(100 - x_1) \ge 72 \implies 60 + 0.20 x_1 \ge 72 \implies x_1 \ge 60.$$
+5. **Economic choice:** Since Crude A ($30$ USD) is more expensive than Crude B ($20$ USD), we use the **minimum** required Crude A: $x_1^* = 60\text{ bbl}$, $x_2^* = 40\text{ bbl}$, for minimum cost $30(60) + 20(40) = 1800 + 800 = 2600$ USD!
+</WorkedExample>
+
+Toggle constraints on/off below to test how binding limits, infeasibility, and unboundedness arise:
+
+<ConstraintBuilderLab />
+
+<NumericCheck
+  prompt="Given the Finishing constraint x1 + 2*x2 <= 11 hours, if a workshop produces (x1, x2) = (2, 3), how many hours of Finishing slack s2 = 11 - (x1 + 2*x2) remain?"
+  answer={3}
+  unit="hours"
+  hint="11 - (2 + 2*3) = 11 - 8."
+  explanation="2 + 2(3) = 8 hours used out of 11, leaving s2 = 3 hours of slack."
+/>
+
+<ChapterSummary>
+- LP assumes proportionality, additivity, divisibility (continuous variables), and certainty.
+- Slack ($s_i$) measures unused capacity; surplus ($e_i$) measures excess above a $\ge$ requirement.
+- Unbounded LPs in practice always signal a missing capacity or demand limit.
+</ChapterSummary>
+
+<QuickCheck
+  question="If constraint 2x1 + x2 <= 10 has slack s1 = 4 at an optimal plan, what does this mean?"
+  options={[
+    "The constraint is violated by 4 units",
+    "The constraint is non-binding and 4 hours remain unused",
+    "The constraint must be removed",
+  ]}
+  correctIndex={1}
+  explanation="Positive slack (s1 > 0) means the resource limit is not tight—4 units of capacity sit idle."
+/>
+
+## Exercises
+
+<Exercise number="7.1" level="Beginner" title="Slack Calculation">
+At $(x_1, x_2) = (3, 4)$ in Eq. (7.1), compute the slack on both constraints and the profit.
+<ExpandableSolution>
+Carpentry: $10 - (2(3) + 4) = 0$ (binding). Finishing: $11 - (3 + 2(4)) = 0$ (binding). Profit: $40(3) + 30(4) = 240$ USD.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="7.2" level="Beginner" title="Surplus Calculation">
+Given $3x_1 + 2x_2 \ge 18$ at $(x_1, x_2) = (4, 5)$, compute the surplus $e$.
+<ExpandableSolution>
+$3(4) + 2(5) = 22 \ge 18$, so surplus $e = 22 - 18 = 4$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="7.3" level="Intermediate" title="Detecting Infeasibility">
+Is the LP $\max \; x_1 + x_2$ subject to $x_1 + x_2 \le 4$, $x_1 \ge 3$, $x_2 \ge 2$ feasible? Explain.
+<ExpandableSolution>
+**Infeasible.** $x_1 \ge 3$ and $x_2 \ge 2$ imply $x_1 + x_2 \ge 5$, contradicting $x_1 + x_2 \le 4$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="7.4" level="Intermediate" title="Transportation Model Formulation">
+Two plants (supplies $50, 70$) ship to two stores (demands $40, 80$) at unit costs $c_{11}=4, c_{12}=6, c_{21}=5, c_{22}=3$. Formulate the LP.
+<ExpandableSolution>
+$\min \; 4x_{11} + 6x_{12} + 5x_{21} + 3x_{22}$ s.t. $x_{11}+x_{12} \le 50$, $x_{21}+x_{22} \le 70$, $x_{11}+x_{21} = 40$, $x_{12}+x_{22} = 80$, $x_{ij} \ge 0$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="7.5" level="Advanced" title="Multiple Optimal Solutions Condition">
+In Eq. (7.1), if profit changes to $40x_1 + c_2 x_2$, what value of $c_2$ makes the entire Carpentry edge $2x_1 + x_2 = 10$ optimal?
+<ExpandableSolution>
+The objective gradient $[40, c_2]$ must be parallel to the Carpentry normal $[2, 1]$: $\frac{40}{2} = \frac{c_2}{1} \implies c_2 = 20$.
+</ExpandableSolution>
+</Exercise>

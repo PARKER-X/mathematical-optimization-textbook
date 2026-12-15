@@ -1,0 +1,197 @@
+---
+title: "End-to-End Optimization SaaS Project: From Math Model to Production Software"
+slug: "end-to-end-optimization-saas-project"
+part: "part-08-optimization-saas"
+partTitle: "Part VIII: Building Optimization SaaS"
+partNumber: 8
+chapterNumber: 44
+description: "Complete end-to-end engineering manual for building a commercial Optimization SaaS (opt_saas/): interactive codebase explorer, solver execution graph, FastAPI Try-it console, PostgreSQL schema, 12-lesson build course, live Simplex/MILP simulator, and SaaS commercialization."
+learningObjectives:
+  - "Design a production Optimization SaaS architecture separating FastAPI web I/O from CPU-bound solver workers."
+  - "Build the complete opt_saas/ Python project (Pydantic schemas, LP/MILP/QP models, validator, shadow prices, FastAPI, pytest)."
+  - "Test live FastAPI optimization endpoints, trace solver artifact R/W flows, and step through Simplex/Branch-and-Cut interactively."
+  - "Model immutable PostgreSQL dataset versions, multi-tenant quotas, and solver licensing economics."
+prerequisites:
+  - "Parts I–VII"
+readingTime: "55 min"
+---
+
+## 1. The SaaS Problem Statement: "Apex Precision" Decision Engine
+
+Before writing a single line of FastAPI or Python, every Optimization SaaS must start from a **concrete, recurring business problem** that costs a real organization money every week.
+
+### Business Scenario & Operational Pain
+**Apex Precision & Distribution Co.** operates a precision manufacturing workshop and regional distribution network. Every Monday morning, planners must answer three coupled operational questions using data exported from their ERP:
+1. **Production Mix (LP / ILP):** Given weekly **Machining** ($b_1 = 100\text{ hr}$) and **Assembly** ($b_2 = 80\text{ hr}$) capacity, how many **Industrial Valves ($x_1$)** and **Hydraulic Pumps ($x_2$)** should the factory build to maximize weekly profit ($c_1 x_1 + c_2 x_2$)? When batch contracts require whole units, variables must satisfy $x_1, x_2 \in \mathbb{Z}_{\ge 0}$.
+2. **Warehouse Network (MILP):** Which candidate regional warehouses ($y_i \in \{0,1\}$, fixed lease $f_i$) should stay open and how much volume ($x_{ij} \ge 0$) should ship to each customer zone to meet demand $d_j$ at minimum fixed + freight cost?
+3. **Treasury Reserve Allocation (Convex QP):** How should cash reserves ($w_k \ge 0, \sum w_k = 1$) be allocated across short-term instruments to minimize portfolio variance ($w^T \Sigma w$) while guaranteeing target yield $\mu^T w \ge R_{\min}$?
+
+### Formal Mathematical Problem Statement for `opt_saas/`
+
+<EquationBlock
+  tex="\max_{x_1, x_2 \ge 0} \; c_1 x_1 + c_2 x_2 \quad \text{s.t.} \quad 2x_1 + x_2 \le b_1, \quad x_1 + 2x_2 \le b_2, \quad x_1, x_2 \in \mathbb{R} \text{ or } \mathbb{Z}"
+  number="44.1"
+  caption="Core production optimization kernel implemented in opt_saas/models/production_lp.py."
+/>
+
+**Why spreadsheets fail here:**
+- Planners cannot safely edit 200+ constraints in Excel without breaking formulas or hitting Solver's variable ceiling.
+- Executives ask *"What happens to profit if we add 10 hours of Assembly overtime?"* (requiring automated **shadow prices $y^*$**) and *"What is the cost of enforcing whole-unit integer batches?"* (requiring automated **integrality gap** comparison).
+- There is no immutable audit trail of *which* dataset version produced last week's plan.
+
+| Software Category | Core Question | Example Output |
+| :--- | :--- | :--- |
+| **BI Dashboard** | *What happened last quarter?* | Chart showing $12\%$ overtime spike |
+| **ML Forecasting** | *What will demand be next week?* | Forecast: $1,420 \pm 90$ units |
+| **Optimization SaaS (`opt_saas/`)** | *What exact plan should we execute?* | Build $(40, 20)$ units for $2,600$ USD profit; Assembly shadow price $= 20$ USD/hr |
+
+## 2. Production Architecture: Never Run Solvers in HTTP Handlers
+
+A MILP solve can saturate $4$ CPU cores and $8\text{ GB}$ of RAM for $2$ minutes. Running solvers synchronously inside a FastAPI route blocks web workers and triggers gateway timeouts. Instead, use an **asynchronous job-queue architecture**:
+
+<MermaidDiagram
+  chart={`flowchart LR
+    U["Next.js Frontend"] -->|"POST /v1/jobs 202"| API["FastAPI Backend"]
+    API -->|"Persist Dataset and Job"| DB[("PostgreSQL")]
+    API -->|"Enqueue Job ID"| Q[("Redis Queue")]
+    Q --> W["Isolated Solver Worker"]
+    W -->|"Run HiGHS / PuLP / CVXPY"| S["Solver Kernel"]
+    W -->|"Verify and Extract Duals"| DB
+    U -->|"Poll / SSE Status"| API`}
+  caption="Figure 44.1: Production Optimization SaaS architecture separating web I/O from isolated solver containers."
+/>
+
+## 3. Complete `opt_saas/` Codebase Explorer (Line-by-Line)
+
+Below is the complete, runnable end-to-end `opt_saas/` Python project. Click any file in `CORE/`, `MODELS/`, `SOLVERS/`, or `TESTS/`, inspect its line-by-line annotations, trace its module dependencies, and pass the 3-question quiz for each file:
+
+<ProjectExplorer />
+
+## 4. Solver Execution Graph & Artifact Data Flow
+
+Every optimization job flows through seven deterministic stages: **ingest → build matrices → presolve & scale → LP relaxation → Branch & Cut → independent verification → dual shadow prices**. Click any stage below to inspect its exact mathematical role and Python code:
+
+<SolverGraphSection />
+
+Press **Play** on the matrix below to watch which stage reads (`R`) or writes (`W` / `RW`) each mathematical artifact (`Input`, `Matrix`, `Basis B`, `Primal x*`, `Cuts`, `Incumbent`, `Duals y*`, `Audit Log`):
+
+<DataFlowMatrixSection />
+
+## 5. FastAPI Backend & Live Try-It Console
+
+Edit the `ProductionRequest` JSON below (try changing `machining_hours`, `assembly_hours`, or toggling `"integer_only": true`), switch between endpoints (`/v1/jobs`, `/v1/scenarios/compare`, `/v1/jobs/{id}/duals`), and click **Try it** to run the exact OR solver live:
+
+<FastApiConsoleSection />
+
+## 6. Immutable PostgreSQL Schema for Reproducibility
+
+Never overwrite input rows in place after a solve. Store an immutable `dataset_version_id`, `model_version`, and `solver_config` JSONB snapshot on every `optimization_jobs` record so any executive decision can be audited months later:
+
+<PythonCode
+  filename="opt_saas/schema.sql"
+  lang="sql"
+  code={`CREATE TABLE organizations (
+  id UUID PRIMARY KEY,
+  name TEXT NOT NULL,
+  plan_tier TEXT NOT NULL DEFAULT 'pro',
+  max_concurrent_jobs INT NOT NULL DEFAULT 3
+);
+
+CREATE TABLE dataset_versions (
+  id UUID PRIMARY KEY,
+  org_id UUID REFERENCES organizations(id),
+  checksum TEXT NOT NULL,
+  s3_uri TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE optimization_jobs (
+  id UUID PRIMARY KEY,
+  org_id UUID REFERENCES organizations(id),
+  dataset_version_id UUID REFERENCES dataset_versions(id),
+  model_version TEXT NOT NULL,
+  status TEXT NOT NULL,
+  solver_config JSONB NOT NULL,
+  result_summary JSONB,
+  solve_seconds NUMERIC,
+  created_at TIMESTAMPTZ DEFAULT now()
+);`}
+/>
+
+## 7. Build It Yourself: 12-Lesson Step-by-Step Course
+
+Follow the 12 lessons below to construct `opt_saas/` from scratch—from `requirements.txt` and Pydantic schemas to HiGHS LP/MILP, CVXPY portfolio QP, FastAPI, and `pytest`. Your progress is saved automatically in your browser:
+
+<TwelveLessonCourse />
+
+## 8. Live Lab Simulator: Watch Simplex & Branch-and-Cut Run
+
+Adjust capacities and profit weights on the left, toggle **Enforce Integer Variables (ILP)**, and step through the live solver trace on the right:
+
+<LiveLabSimulator />
+
+## 9. Product UX, Licensing & Commercialization
+
+- **Hide Jargon Behind Planner Workflows:** Translate `Primal Infeasible` into *"Region North demand (1,200) exceeds warehouse capacity (900) by 300 units"* and translate duals $y_i^*$ into *"Adding 10 Assembly hours yields +200 USD weekly profit."*
+- **Licensing Economics:** Start with **HiGHS** (`MIT`), **Google OR-Tools** (`Apache 2.0`), and **CVXPY** (`Apache 2.0`) for zero per-seat royalties. Upgrade to commercial OEM licenses (**Gurobi / CPLEX**) only when enterprise customers require maximum speed on massive MILPs.
+- **Compute Quotas & Pricing:** Track `solve_seconds` and `peak_memory_mb` per tenant; price by concurrent solver slots, solve-time tiers, and operational scale (warehouses, SKUs, or vehicles managed).
+
+<ChapterSummary>
+- Separate **FastAPI web I/O** from **isolated solver workers** with strict timeouts and memory limits.
+- Structure your engine as **Validate → Build → Solve → Independently Verify → Extract Duals**.
+- Immutable `dataset_versions` + `solver_config` snapshots guarantee 100% reproducibility.
+- Sell **quantified operational ROI and scenario clarity**, not mathematical notation.
+</ChapterSummary>
+
+<QuickCheck
+  question="In opt_saas/, why do we run solvers/validator.py after the solver already returned status='Optimal'?"
+  options={[
+    "To compute the inverse Hessian",
+    "To independently verify every constraint within 1e-6 tolerance and catch scaling or unit bugs before shipping results",
+    "To convert LP into NLP",
+  ]}
+  correctIndex={1}
+  explanation="Independent constraint verification catches floating-point drift, unit conversion mistakes, and formulation bugs before results reach business dashboards."
+/>
+
+<NumericCheck
+  prompt="In opt_saas/ (Eq. 44.1 with b1 = 100, b2 = 80, c1 = 40, c2 = 50), compute the numeric integrality gap Z_LP* - Z_ILP* (in USD) when toggling integer_only=False vs integer_only=True."
+  answer={0}
+  tolerance={0.01}
+  unit="USD"
+  hint="Solve the LP relaxation first: (x1, x2) = (40, 20) already consists of whole integers."
+  explanation="Since the LP optimum (40, 20) is already integer-valued, Z_LP* = Z_ILP* = 2600 USD and the integrality gap is 0 USD."
+/>
+
+## Exercises
+
+<Exercise number="44.1" level="Beginner" title="Asynchronous Job Flow">
+Why does `POST /v1/jobs` return HTTP `202 Accepted` with a `job_id` instead of waiting for the MILP solver to finish?
+<ExpandableSolution>
+MILP solves can run for seconds or minutes; returning `202 Accepted` prevents HTTP gateway timeouts and keeps FastAPI responsive for other tenants.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="44.2" level="Intermediate" title="Multi-Tenant Quota Enforcement">
+A SaaS platform offers **Starter** (max $30\text{s}$ solve, $1$ concurrent job) and **Enterprise** (max $900\text{s}$ solve, $10$ concurrent jobs) tiers. Where and how should quotas be enforced?
+<ExpandableSolution>
+1. **API Gateway (`POST /v1/jobs`):** Query `COUNT(*) FROM optimization_jobs WHERE org_id = $1 AND status IN ('QUEUED', 'RUNNING')`; return `429 Too Many Requests` if at tier limit.
+2. **Queue Routing:** Route Enterprise jobs to a dedicated high-priority Redis queue so Starter jobs never block Enterprise SLAs.
+3. **Worker Guardrail:** Pass `time_limit = tier_max_sec` directly to HiGHS/SCIP and enforce a hard container/process kill timeout at `tier_max_sec + 10s`.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="44.3" level="Intermediate" title="Reproducible Audit Schema">
+In `opt_saas/schema.sql`, why do we link `optimization_jobs` to an immutable `dataset_versions` row instead of reading live mutable tables?
+<ExpandableSolution>
+If a user edits input data tomorrow, immutable `dataset_versions` + `solver_config` snapshots ensure last week's optimal plan remains 100% reproducible and auditable.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="44.4" level="Advanced" title="Extending opt_saas/ with Scenario Comparison">
+Design a `POST /v1/scenarios/compare` endpoint that takes a `base_job_id` and a list of `overrides` (e.g., `+10 assembly_hours`, `integer_only=True`) and returns the exact profit delta and bottleneck shift.
+<ExpandableSolution>
+Fetch the base `ProductionRequest` from `optimization_jobs`, apply each override dict via `req.model_copy(update=override)`, execute `execute_pipeline()` for each scenario, and return `delta_objective = scenario.objective - base.objective` alongside the new binding constraints (`slack == 0`).
+</ExpandableSolution>
+</Exercise>
+

@@ -1,0 +1,104 @@
+---
+title: "Why Integer Variables?"
+slug: "why-integer-variables"
+part: "part-03-integer-programming"
+partTitle: "Part III: Integer and Mixed-Integer Programming"
+partNumber: 3
+chapterNumber: 15
+description: "Why continuous LP fails on indivisible decisions, the failure of naive rounding, and the formal distinction between Pure ILP and Mixed-Integer Linear Programming (MILP)."
+learningObjectives:
+  - "Explain why rounding fractional LP optima can be infeasible or suboptimal."
+  - "Distinguish Pure ILP, Binary IP, and Mixed-Integer Linear Programming (MILP)."
+  - "Recognize when integrality constraints are essential."
+prerequisites:
+  - "Part II: Linear Programming"
+readingTime: "22 min"
+---
+
+## 1. Opening Problem: 2.7 Factories and 1.6 Cranes
+
+An LP tells a logistics planner to build $2.7$ warehouses and hire $1.6$ cranes. Rounding $2.7 \to 3$ violates the capital budget; rounding $2.7 \to 2$ leaves customer demand unserved! Even worse, sometimes the true integer optimum lies *far away* from the rounded LP optimum.
+
+<Definition number="15.1" title="ILP vs. MILP">
+- **Pure ILP:** All decision variables must be integers ($x \in \mathbb{Z}^n$) with linear objective and linear constraints.
+- **MILP:** Some variables are integer/binary ($y \in \mathbb{Z}^p$) while others remain continuous ($x \in \mathbb{R}^n$).
+</Definition>
+
+## 2. Worked Examples: Why Rounding Fails
+
+<WorkedExample number="15.1" title="Why Naive LP Rounding Fails Both Ways">
+#### 1. Problem Setup
+Maximize $Z = 5x_1 + 4x_2$ subject to $x_1 + x_2 \le 4.5$, $2x_1 + x_2 \le 7.2$, and $x_1, x_2 \in \mathbb{Z}_{\ge 0}$.
+
+#### 2. Comparing LP Optimum vs. Rounded Candidates
+1. **Continuous LP Optimum:** Intersecting $x_1 + x_2 = 4.5$ and $2x_1 + x_2 = 7.2$ yields $x_{\text{LP}}^* = (2.7, 1.8)$ with $Z_{\text{LP}} = 5(2.7) + 4(1.8) = 20.7$.
+2. **Round to Nearest Integer $(3, 2)$:** $3 + 2 = 5 > 4.5$ and $6 + 2 = 8 > 7.2$—**violates BOTH constraints!**
+3. **Round Down $(2, 1)$:** Feasible ($2+1=3 \le 4.5$, $4+1=5 \le 7.2$), yet earns only $Z = 5(2) + 4(1) = 14$.
+4. **True Integer Optimum $(3, 1)$:** Check $3+1=4 \le 4.5$, $6+1=7 \le 7.2 \implies Z_{\text{ILP}}^* = 5(3) + 4(1) = 19$ ($+36\%$ higher than rounding down!).
+</WorkedExample>
+
+<WorkedExample number="15.2" title="High-Volume Commodities vs. Capital Equipment">
+#### 1. Practical Engineering Rule
+- **Bolts / Liters ($x \approx 10,000$):** If an LP recommends $10,000.4$ bolts, rounding to $10,000$ changes total cost by $0.004\%$—keep $x$ continuous for $100\times$ faster solves.
+- **Cargo Ships / Warehouses ($y \approx 1.4$):** Rounding $1.4 \to 1$ cuts fleet capacity by $29\%$; rounding $1.4 \to 2$ blows up CapEx by $43\%$—integrality is mandatory!
+</WorkedExample>
+
+Explore how LP optima sit outside the discrete integer lattice below:
+
+<LPRelaxationBranchBoundViz />
+
+<NumericCheck
+  prompt="In Worked Example 15.1, the LP optimum is Z_LP = 20.7 and true integer optimum is Z_ILP = 19. What is the integrality gap (Z_LP - Z_ILP)?"
+  answer={1.7}
+  hint="20.7 - 19"
+  explanation="20.7 - 19 = 1.7."
+/>
+
+<ChapterSummary>
+- Naive rounding of LP solutions frequently breaks constraints or misses the true integer optimum.
+- **MILP** combines discrete structural decisions with continuous operational flows.
+</ChapterSummary>
+
+<QuickCheck
+  question="In a supply chain model where y_i in {0, 1} opens warehouse i and x_ij >= 0 is liters of fuel shipped, how is the model classified?"
+  options={["Pure ILP", "Mixed-Integer Linear Program (MILP)", "Nonlinear Program (NLP)"]}
+  correctIndex={1}
+  explanation="It mixes discrete binary variables y_i with continuous flow variables x_ij, all in linear equations: an MILP."
+/>
+
+## Exercises
+
+<Exercise number="15.1" level="Beginner" title="ILP vs MILP Classification">
+In a warehouse model where $y_i \in \{0, 1\}$ opens warehouse $i$ and $x_{ij} \ge 0$ is tons shipped, is this an ILP or MILP?
+<ExpandableSolution>
+It is an **MILP**, because $y_i$ are discrete (binary) while $x_{ij}$ are continuous.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="15.2" level="Beginner" title="Testing Rounded Points">
+For $\max \; x_1 + 5x_2$ s.t. $x_1 + 10x_2 \le 15$, $x_1 \le 4$, $x_1, x_2 \in \mathbb{Z}_{\ge 0}$, find the LP optimum and check all four integer points surrounding it.
+<ExpandableSolution>
+LP optimum: $(4, 1.1)$ ($Z = 9.5$). Checking the four nearest integer grid points: $(3, 2)$ ($3 + 20 = 23 > 15$, infeasible); $(4, 2)$ ($4 + 20 = 24 > 15$, infeasible); $(3, 1)$ ($3 + 10 = 13 \le 15 \implies Z = 8$); and **$(4, 1)$** ($4 + 10 = 14 \le 15 \implies Z = 9$, optimal).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="15.3" level="Intermediate" title="Extreme Rounding Failure">
+Consider $\max \; x_1 + 25x_2$ s.t. $x_1 + 20x_2 \le 19$, $x_1, x_2 \in \mathbb{Z}_{\ge 0}$. Compare the LP optimum and its rounded-down point with the true integer optimum.
+<ExpandableSolution>
+LP puts all weight on $x_2$, reaching **$(0, 0.95)$** with $Z_{\text{LP}} = 23.75$. Naive rounding down produces $(0, 0)$ with $Z = 0$. Yet moving along the $x_1$-axis reaches the true integer optimum **$(19, 0)$** with $Z_{\text{ILP}}^* = 19$ ($x_2 = 0$, demonstrating why rounding fails completely when coefficients are skewed).
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="15.4" level="Intermediate" title="0-1 Knapsack Enumeration">
+Solve by checking all feasible binary combinations: $\max \; 12z_1 + 9z_2 + 7z_3$ s.t. $5z_1 + 4z_2 + 3z_3 \le 8$, $z_i \in \{0, 1\}$.
+<ExpandableSolution>
+Feasible subsets: $\{1, 3\}$ weight $5+3=8 \le 8$, value $12+7=19$; $\{2, 3\}$ weight $4+3=7$, value $16$; $\{1, 2\}$ weight $9 > 8$ (infeasible). Optimum is **$(1, 0, 1)$** with $Z^* = 19$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="15.5" level="Advanced" title="Why Total Unimodularity Avoids ILP">
+If $Ax = b$ has a Totally Unimodular matrix $A$ and integer $b$, do we need Branch and Bound?
+<ExpandableSolution>
+**No.** Every Basic Feasible Solution of the continuous LP relaxation is guaranteed to be integer automatically.
+</ExpandableSolution>
+</Exercise>

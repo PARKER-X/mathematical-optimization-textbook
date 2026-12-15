@@ -1,0 +1,108 @@
+---
+title: "Sensitivity and Post-Optimality Analysis"
+slug: "sensitivity-and-post-optimality-analysis"
+part: "part-02-linear-programming"
+partTitle: "Part II: Linear Programming"
+partNumber: 2
+chapterNumber: 13
+description: "Interpreting shadow prices, allowable RHS and objective ranges, reduced costs, and parametric what-if analysis without re-solving from scratch."
+learningObjectives:
+  - "Interpret shadow prices and allowable increases/decreases."
+  - "Use reduced costs to evaluate unprofitable products."
+  - "Determine when the optimal basis remains unchanged under parameter perturbations."
+prerequisites:
+  - "Chapter 12: Duality Theory"
+readingTime: "24 min"
+---
+
+## 1. Opening Problem: Should We Buy 10 Extra Assembly Hours?
+
+Suppose an overtime contractor offers extra Assembly hours at $15$ USD/hr. Should management accept? Instead of re-running the model for every price, **sensitivity analysis** reads the answer directly from the optimal basis $B$:
+- Shadow price $y_2^*$ tells you the exact marginal profit per extra hour—**valid only as long as $B^{-1}(b + \Delta b) \ge 0$** (the allowable RHS range)!
+
+Drag the Assembly capacity $b_2$ slider below to watch the shadow price stay constant inside $[5, 20]$ and suddenly jump outside it:
+
+<SensitivityRangeViz />
+
+## 2. Worked Examples: RHS Range, Objective Range & New Products
+
+<WorkedExample number="13.1" title="Deriving the Exact Allowable RHS Range">
+For $\max \; 40x_1 + 30x_2$ s.t. $2x_1 + x_2 \le 10$, $x_1 + 2x_2 \le 11 + \Delta b_2$, the optimal basis is $B = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ with $B^{-1} = \frac{1}{3}\begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}$.
+Keeping $x_B = B^{-1} \begin{bmatrix} 10 \\ 11 + \Delta b_2 \end{bmatrix} \ge 0$ requires:
+- $x_1 = \frac{9 - \Delta b_2}{3} \ge 0 \implies \Delta b_2 \le 9$ (upper limit $b_2 \le 20$).
+- $x_2 = \frac{12 + 2\Delta b_2}{3} \ge 0 \implies \Delta b_2 \ge -6$ (lower limit $b_2 \ge 5$).
+Within $b_2 \in [5, 20]$, $y_2^* = \frac{20}{3} \approx 6.67$ USD/hr is exact!
+</WorkedExample>
+
+<WorkedExample number="13.2" title="Pricing a Candidate New Product via Dual Shadow Prices">
+#### 1. Business Question
+Engineering proposes launching Product $P_3$ earning $35$ USD/unit, consuming $1\text{ hr}$ of Carpentry ($y_1^* = 50/3$ USD/hr) and $2\text{ hr}$ of Finishing ($y_2^* = 20/3$ USD/hr). Should we manufacture $P_3$?
+
+#### 2. First-Principles Reduced Cost Test
+Compute the **opportunity cost** of the scarce resources $P_3$ steals from Desks and Tables:
+$$\text{Imputed Resource Cost} = 1\left(\frac{50}{3}\right) + 2\left(\frac{20}{3}\right) = \frac{50 + 40}{3} = 30\text{ USD/unit}.$$
+Since $P_3$ earns $35$ USD/unit against an opportunity cost of $30$ USD/unit, its reduced cost is $\bar{c}_3 = 35 - 30 = +5 > 0$: **$P_3$ increases total profit by $+5$ USD per unit** and should enter production!
+</WorkedExample>
+
+<NumericCheck
+  prompt="In Worked Example 13.1 (where y2* = 20/3 USD/hr on [5, 20]), if b2 increases from 11 to 17 (+6 hours, still inside [5, 20]), by how many USD does optimal profit Z* increase?"
+  answer={40}
+  unit="USD"
+  hint="Delta Z = y2* * Delta b2 = (20/3) * 6."
+  explanation="(20/3) * 6 = 40 USD, raising profit from 240 to 280 USD."
+/>
+
+<ChapterSummary>
+- **Shadow prices** hold strictly inside the **allowable RHS range** where $B^{-1}(b + \Delta b) \ge 0$.
+- **Reduced costs** price candidate new products against dual resource values without re-solving.
+</ChapterSummary>
+
+<QuickCheck
+  question="Why does a shadow price eventually drop to 0 if you keep buying more of a single resource?"
+  options={[
+    "Because solvers round large numbers",
+    "Because another resource becomes the bottleneck first, leaving the expanded resource with positive slack",
+    "Because dual variables must alternate signs",
+  ]}
+  correctIndex={1}
+  explanation="Once another constraint limits production, extra units of the expanded resource sit unused (slack > 0), forcing its shadow price to 0 by Complementary Slackness."
+/>
+
+## Exercises
+
+<Exercise number="13.1" level="Beginner" title="Evaluating a New Product">
+A product has profit $c_{\text{new}} = 25$ USD and uses $2$ machining hours ($y_1^* = 10$) and $1$ assembly hour ($y_2^* = 20$). Should we produce it?
+<ExpandableSolution>
+Imputed resource cost $= 2(10) + 1(20) = 40 > 25$. Reduced cost is $25 - 40 = -15 < 0$, so **do not produce it**—its profit would need to exceed $40$ USD.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="13.2" level="Beginner" title="Non-Binding Resource Value">
+If Warehouse Space has slack $= 200\text{ sq ft}$ at optimality, how much should the company pay to rent $1$ extra sq ft?
+<ExpandableSolution>
+**$0$ USD.** Positive slack guarantees $y^* = 0$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="13.3" level="Intermediate" title="Computing Allowable b1 Range">
+In Worked Example 13.1, hold $b_2 = 11$ fixed and find the allowable range for $b_1 = 10 + \Delta b_1$ where $B = \{x_1, x_2\}$ stays feasible.
+<ExpandableSolution>
+$x_1 = \frac{2b_1 - 11}{3} \ge 0 \implies b_1 \ge 5.5$.
+$x_2 = \frac{22 - b_1}{3} \ge 0 \implies b_1 \le 22$.
+Allowable range: $b_1 \in [5.5, 22]$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="13.4" level="Intermediate" title="100% Rule Intuition">
+If both $b_1$ increases by half of its allowable increase AND $b_2$ increases by half of its allowable increase simultaneously, does the basis $B$ stay feasible?
+<ExpandableSolution>
+**Yes!** By linearity of $B^{-1} b$ (the **100% Rule**), since $\sum |\Delta b_i / \Delta b_i^{\max}| = 0.5 + 0.5 \le 1$, the convex combination of feasible shifts stays $\ge 0$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="13.5" level="Advanced" title="Degenerate Shadow Prices">
+At a degenerate vertex where a binding constraint has $0$ slack *and* a basic variable equals $0$, can the left-hand and right-hand shadow prices differ?
+<ExpandableSolution>
+**Yes!** At a degenerate primal optimum, the dual LP has **multiple optimal solutions** ($y_{\text{left}}^* \neq y_{\text{right}}^*$). One dual vertex gives the marginal value of increasing $b_i$, while another gives the cost of decreasing $b_i$.
+</ExpandableSolution>
+</Exercise>

@@ -1,0 +1,161 @@
+---
+title: "Vectors, Matrices and Linear Algebra for Optimization"
+slug: "vectors-matrices-and-linear-algebra"
+part: "part-01-foundations"
+partTitle: "Part I: Mathematical Foundations"
+partNumber: 1
+chapterNumber: 3
+description: "Vectors, matrices, dot products, linear independence, basis, rank, and null space—the exact linear algebra engine behind Simplex and modern solvers."
+learningObjectives:
+  - "Express large systems of constraints compactly as Ax <= b."
+  - "Connect basis, rank, and matrix inverses directly to Basic Feasible Solutions."
+  - "Understand column space, row space, and null space in optimization."
+prerequisites:
+  - "Chapter 2: Functions, Equations and Inequalities"
+readingTime: "26 min"
+---
+
+## 1. Opening Problem: Scaling to 10,000 Products
+
+Writing $2x_1 + x_2 \le 100$ works for two products. A real supply chain has $50,000$ variables and $12,000$ constraints. Matrices let us write **any** linear program—regardless of size—in one line:
+
+<EquationBlock
+  tex="\min_{x \in \mathbb{R}^n} \; c^T x \quad \text{subject to} \quad Ax \le b, \quad x \ge 0"
+  number="3.1"
+  caption="Matrix-vector form of Linear Programming."
+/>
+
+## 2. Vectors, Dot Products, and Linear Combinations
+
+- A **vector** $x \in \mathbb{R}^n$ is an ordered list of $n$ numbers.
+- The **dot product** $c^T x = \sum_{j=1}^n c_j x_j$ computes total cost or profit.
+- Matrix-vector multiplication $Ax$ is a **linear combination of the columns of $A$** weighted by $x$: $Ax = x_1 a_{\cdot 1} + x_2 a_{\cdot 2} + \dots + x_n a_{\cdot n}$.
+
+## 3. Basis, Rank, and Matrix Inverses
+
+<Definition number="3.1" title="Linear Independence, Basis, and Rank">
+- Columns $v_1, \dots, v_k$ are **linearly independent** if $\sum \alpha_i v_i = 0 \implies \alpha_1 = \dots = \alpha_k = 0$.
+- The **rank** of $A$ is the maximum number of linearly independent columns (equals the number of independent rows).
+- A **basis** for $\mathbb{R}^m$ is any set of $m$ linearly independent vectors; stacking them into $B \in \mathbb{R}^{m \times m}$ guarantees $B^{-1}$ exists!
+</Definition>
+
+<StepDerivation
+  title="From Ax = b to a Basic Feasible Solution"
+  steps={[
+    {
+      title: "Partition columns into Basic (B) and Non-Basic (N)",
+      body: "Given m equations and n > m variables, choose m linearly independent columns for invertible B (m x m) and put the remaining n - m columns in N.",
+      formula: "A x = [B | N] [x_B; x_N] = B x_B + N x_N = b",
+    },
+    {
+      title: "Set non-basic variables to zero",
+      body: "At a corner (vertex), n - m boundary constraints x_j = 0 are active, setting x_N = 0.",
+      formula: "x_N = 0  ==>  B x_B = b",
+    },
+    {
+      title: "Invert B to solve uniquely for x_B",
+      body: "Because B has full rank m, B^(-1) exists and yields a unique Basic Solution. If x_B >= 0, it is a Basic Feasible Solution (BFS)!",
+      formula: "x_B = B^(-1) b",
+    },
+  ]}
+/>
+
+## 4. Worked Examples & Python Verification
+
+<WorkedExample number="3.1" title="Solving a 2x2 Basis System Step by Step">
+#### 1. Given System
+Consider the binding workshop constraints from Chapter 1 written in matrix form $B x = b$:
+$$B = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}, \qquad b = \begin{bmatrix} 100 \\ 80 \end{bmatrix}.$$
+
+#### 2. Step-by-Step Inversion & Verification
+1. **Check Linear Independence:** Compute $\det(B) = (2)(2) - (1)(1) = 3 \neq 0$. Because $\det(B) \neq 0$, the two columns $[2, 1]^T$ and $[1, 2]^T$ are linearly independent, $\text{rank}(B) = 2$, and a unique solution exists.
+2. **Compute $B^{-1}$:** Swap diagonal entries, negate off-diagonal entries, and divide by $\det(B) = 3$:
+   $$B^{-1} = \frac{1}{3} \begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}.$$
+3. **Multiply $x^* = B^{-1} b$:**
+   $$x_1^* = \frac{2(100) - 1(80)}{3} = \frac{120}{3} = 40, \qquad x_2^* = \frac{-1(100) + 2(80)}{3} = \frac{60}{3} = 20.$$
+4. **Sanity Check:** $2(40) + 20 = 100$ and $40 + 2(20) = 80$, and both $x_1^*, x_2^* \ge 0$, confirming $(40, 20)$ is a valid Basic Feasible Solution!
+</WorkedExample>
+
+<WorkedExample number="3.2" title="Null Space as Zero-Cost Feasible Movement">
+#### 1. Problem Setup
+In a 3-node power grid, conservation requires $x_1 + x_2 - x_3 = 0$, i.e., $A x = 0$ with $A = \begin{bmatrix} 1 & 1 & -1 \end{bmatrix}$.
+
+#### 2. Finding & Interpreting the Null Space
+Choose free variables $x_1 = 1, x_2 = 1 \implies x_3 = 2$, giving $d = [1, 1, 2]^T$. Notice $Ad = 1(1) + 1(1) - 1(2) = 0$.
+If $x = [10, 10, 20]^T$ is already feasible, moving to $x + \theta d = [10+\theta, 10+\theta, 20+2\theta]^T$ satisfies $A(x + \theta d) = Ax + \theta Ad = 0 + 0 = 0$ for **every** $\theta$! That is why Simplex moves along null-space directions of the active constraints.
+</WorkedExample>
+
+<WorkedExample number="3.3" title="Rank Deficiency: Redundant vs. Infeasible Systems">
+#### 1. Case A (Redundant Constraint)
+Suppose a model has $x_1 + 2x_2 = 10$ and $2x_1 + 4x_2 = 20$. Row 2 is exactly $2 \times$ Row 1, so $\text{rank}(A) = 1 < 2$. Any point satisfying Row 1 automatically satisfies Row 2—Simplex presolve deletes Row 2.
+
+#### 2. Case B (Contradictory / Infeasible)
+Now change Row 2's RHS to $25$: $2x_1 + 4x_2 = 25$. Subtracting $2 \times$ Row 1 gives $0 = 5$, an immediate proof of infeasibility!
+</WorkedExample>
+
+<NumericCheck
+  prompt="For c = [40, 50, 20]^T and x = [10, 5, 2]^T, compute the dot product c^T x."
+  answer={690}
+  hint="40*10 + 50*5 + 20*2"
+  explanation="400 + 250 + 40 = 690."
+/>
+
+<PythonCode
+  filename="ch03_linalg_basis.py"
+  code={`import numpy as np
+
+B = np.array([[2.0, 1.0], [1.0, 2.0]])
+b = np.array([100.0, 80.0])
+x_B = np.linalg.solve(B, b)
+print("Rank:", np.linalg.matrix_rank(B), "| x_B:", x_B)`}
+/>
+
+<ChapterSummary>
+- $Ax \le b$ packages thousands of constraints into one matrix inequality.
+- **Null space** $\{d : Ad = 0\}$ describes directions you can move without violating equalities.
+- Invertible $m \times m$ **basis matrices** $B$ correspond algebraically to vertices of the feasible region.
+</ChapterSummary>
+
+<QuickCheck
+  question="If A is a 3 x 7 constraint matrix of rank 3, how many variables are in a Basic Solution's basis B?"
+  options={["7 variables", "3 variables", "4 variables"]}
+  correctIndex={1}
+  explanation="A basis matrix B is m x m where m = 3 is the number of linearly independent equality rows."
+/>
+
+## Exercises
+
+<Exercise number="3.1" level="Beginner" title="Dot Product Calculation">
+Compute $c^T x$ for $c = [12, -5, 8]^T$ and $x = [3, 4, 2]^T$.
+<ExpandableSolution>
+$12(3) + (-5)(4) + 8(2) = 36 - 20 + 16 = 32$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="3.2" level="Intermediate" title="Rank and Invertibility">
+If $A = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$, what is $\text{rank}(A)$ and does $A^{-1}$ exist?
+<ExpandableSolution>
+Row 2 is $2 \times$ Row 1, so $\det(A) = 4 - 4 = 0$. Thus $\text{rank}(A) = 1 < 2$, and $A^{-1}$ does **not** exist.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="3.3" level="Intermediate" title="Solving a 2x2 Basis Inverse">
+Compute $B^{-1} b$ for $B = \begin{bmatrix} 3 & 1 \\ 1 & 2 \end{bmatrix}$ and $b = \begin{bmatrix} 11 \\ 7 \end{bmatrix}$.
+<ExpandableSolution>
+$\det(B) = 6 - 1 = 5$. $x_B = \frac{1}{5} \begin{bmatrix} 2 & -1 \\ -1 & 3 \end{bmatrix} \begin{bmatrix} 11 \\ 7 \end{bmatrix} = \frac{1}{5} \begin{bmatrix} 15 \\ 10 \end{bmatrix} = \begin{bmatrix} 3 \\ 2 \end{bmatrix}$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="3.4" level="Intermediate" title="Null Space Verification">
+Find a non-zero vector $d$ in the null space of $A = \begin{bmatrix} 2 & -4 & 1 \end{bmatrix}$.
+<ExpandableSolution>
+Set $x_2 = 1, x_3 = 0 \implies 2x_1 - 4 = 0 \implies x_1 = 2$. So $d = [2, 1, 0]^T$ satisfies $Ad = 0$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="3.5" level="Advanced" title="Maximum Number of Bases">
+In an LP in standard form $Ax = b$ with $m = 4$ rows and $n = 10$ variables, what is the upper bound on the number of possible basic solutions?
+<ExpandableSolution>
+At most $\binom{10}{4} = \frac{10 \times 9 \times 8 \times 7}{4 \times 3 \times 2 \times 1} = 210$ candidate bases (some may be singular or infeasible).
+</ExpandableSolution>
+</Exercise>
