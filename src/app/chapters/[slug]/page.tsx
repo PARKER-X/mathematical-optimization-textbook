@@ -102,6 +102,8 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
           source={chapter.content}
           components={mdxComponents}
           options={{
+            blockJS: false,
+            blockDangerousJS: true,
             mdxOptions: {
               remarkPlugins: [remarkGfm, remarkMath],
               rehypePlugins: [rehypeKatex],

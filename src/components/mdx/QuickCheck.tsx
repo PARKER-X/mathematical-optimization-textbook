@@ -12,11 +12,12 @@ interface QuickCheckProps {
 
 export function QuickCheck({
   question,
-  options,
+  options = [],
   correctIndex,
   explanation,
 }: QuickCheckProps) {
   const [chosen, setChosen] = useState<number | null>(null);
+  if (!options || options.length === 0) return null;
 
   return (
     <div className="not-prose academic-callout brutal-card my-7 p-5 space-y-3">
