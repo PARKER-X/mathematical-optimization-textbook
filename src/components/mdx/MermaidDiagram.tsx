@@ -20,16 +20,19 @@ export function MermaidDiagram({ chart, caption }: MermaidDiagramProps) {
         startOnLoad: false,
         theme: theme === "dark" ? "dark" : "neutral",
         securityLevel: "loose",
+        suppressErrorRendering: true,
         fontFamily: "var(--font-inter), system-ui, sans-serif",
       });
       try {
+        const trimmed = chart.trim();
+        await mermaid.parse(trimmed);
         const { svg: rendered } = await mermaid.render(
           `mermaid-${id}-${theme}`,
-          chart.trim()
+          trimmed
         );
         if (active) setSvg(rendered);
       } catch {
-        // fallback if syntax error
+        // Fallback: keep clean UI without injecting Mermaid's error bomb SVG
       }
     });
     return () => {
@@ -38,7 +41,7 @@ export function MermaidDiagram({ chart, caption }: MermaidDiagramProps) {
   }, [chart, theme, id]);
 
   return (
-    <figure className="my-7 rounded-lg border border-hairline bg-surface p-4">
+    <figure className="not-prose brutal-card my-7 p-4">
       <div className="flex justify-center overflow-x-auto">
         {svg ? (
           <div
@@ -46,15 +49,16 @@ export function MermaidDiagram({ chart, caption }: MermaidDiagramProps) {
             dangerouslySetInnerHTML={{ __html: svg }}
           />
         ) : (
-          <div className="py-8 text-xs text-muted">Rendering diagram...</div>
+          <div className="py-6 font-mono text-xs text-muted">
+            Rendering diagram...
+          </div>
         )}
       </div>
       {caption && (
-        <figcaption className="mt-3 text-center text-xs text-muted">
+        <figcaption className="mt-3 text-center font-mono text-xs text-muted">
           {caption}
         </figcaption>
       )}
     </figure>
   );
 }
-

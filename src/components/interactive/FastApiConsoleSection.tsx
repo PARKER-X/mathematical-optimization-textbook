@@ -186,7 +186,7 @@ export function FastApiConsoleSection() {
   const ep = ENDPOINTS.find((e) => e.id === selectedEp) || ENDPOINTS[0];
 
   return (
-    <section id="fastapi-console" className="space-y-6 scroll-mt-20">
+    <section id="fastapi-console" className="not-prose space-y-6 scroll-mt-20">
       <div>
         <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
           05 / FASTAPI IN 10 MINUTES

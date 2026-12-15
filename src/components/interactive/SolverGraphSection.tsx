@@ -90,7 +90,7 @@ export function SolverGraphSection() {
     GRAPH_NODES.find((n) => n.id === selectedId) || GRAPH_NODES[0];
 
   return (
-    <section id="solver-graph" className="space-y-6 scroll-mt-20">
+    <section id="solver-graph" className="not-prose space-y-6 scroll-mt-20">
       <div>
         <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
           04 / SOLVER EXECUTION GRAPH

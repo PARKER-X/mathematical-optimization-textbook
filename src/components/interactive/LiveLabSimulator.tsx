@@ -71,7 +71,7 @@ export function LiveLabSimulator() {
   const stages = ["ingest()", "lp_relax()", integerOnly ? "branch_cut()" : "duals()", "verify()"];
 
   return (
-    <section id="live-lab" className="space-y-6 scroll-mt-20">
+    <section id="live-lab" className="not-prose space-y-6 scroll-mt-20">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="font-mono text-[11px] uppercase tracking-widest text-muted">

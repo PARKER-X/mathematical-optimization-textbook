@@ -114,11 +114,11 @@ for p in products:
 
 <MermaidDiagram
   chart={`flowchart LR
-    CSV[Upload BOM & Machine CSV] --> VAL[Pydantic Schema Validator]
-    VAL --> ENG[Production MILP Builder]
-    ENG --> SOL[HiGHS Worker Container]
-    SOL --> KPI[Net Profit & Bottleneck Utilization]
-    KPI --> UI[What-If Overtime Scenario Dashboard]`}
+    CSV["Upload BOM and Machine CSV"] --> VAL["Pydantic Schema Validator"]
+    VAL --> ENG["Production MILP Builder"]
+    ENG --> SOL["HiGHS Worker Container"]
+    SOL --> KPI["Net Profit and Bottleneck Utilization"]
+    KPI --> UI["What-If Overtime Scenario Dashboard"]`}
   caption="Figure 39.1: End-to-end Production Optimization SaaS workflow."
 />
 

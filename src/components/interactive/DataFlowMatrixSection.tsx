@@ -80,7 +80,7 @@ export function DataFlowMatrixSection() {
   const activeStage = STAGES[stepIdx];
 
   return (
-    <section id="data-matrix" className="space-y-5 scroll-mt-20">
+    <section id="data-matrix" className="not-prose space-y-5 scroll-mt-20">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="font-mono text-[11px] uppercase tracking-widest text-muted">

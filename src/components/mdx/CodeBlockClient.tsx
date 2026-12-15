@@ -29,7 +29,7 @@ export function CodeBlockClient({
   };
 
   return (
-    <div className="brutal-card my-6 overflow-hidden">
+    <div className="not-prose brutal-card my-6 overflow-hidden">
       <div className="flex items-center justify-between border-b-[1.5px] border-[var(--border-color)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs text-ink">
         <div className="flex items-center gap-2 font-mono font-semibold">
           <Terminal className="h-3.5 w-3.5" />

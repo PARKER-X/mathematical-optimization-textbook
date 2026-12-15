@@ -47,7 +47,7 @@ export function ProjectExplorer() {
   };
 
   return (
-    <section id="explorer-project" className="space-y-6 scroll-mt-20">
+    <section id="explorer-project" className="not-prose space-y-6 scroll-mt-20">
       <div>
         <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
           03 / PROJECT EXPLORER
@@ -166,7 +166,7 @@ export function ProjectExplorer() {
                   <span className="w-6 shrink-0 select-none text-right text-muted">
                     {lineNum}
                   </span>
-                  <pre className="whitespace-pre text-ink">{line || " "}</pre>
+                  <code className="whitespace-pre font-mono text-ink">{line || " "}</code>
                 </div>
               );
             })}
