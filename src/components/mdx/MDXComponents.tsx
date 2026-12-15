@@ -21,6 +21,12 @@ import { LPRelaxationBranchBoundViz } from "@/components/math-viz/LPRelaxationBr
 import { SimplexVertexViz } from "@/components/math-viz/SimplexVertexViz";
 import { KKTViz } from "@/components/math-viz/KKTViz";
 import { QuickCheck } from "./QuickCheck";
+import { ProjectExplorer } from "@/components/interactive/ProjectExplorer";
+import { SolverGraphSection } from "@/components/interactive/SolverGraphSection";
+import { FastApiConsoleSection } from "@/components/interactive/FastApiConsoleSection";
+import { DataFlowMatrixSection } from "@/components/interactive/DataFlowMatrixSection";
+import { TwelveLessonCourse } from "@/components/interactive/TwelveLessonCourse";
+import { LiveLabSimulator } from "@/components/interactive/LiveLabSimulator";
 import { slugifyHeading } from "@/lib/content";
 
 function extractText(children: React.ReactNode): string {
@@ -54,6 +60,12 @@ export const mdxComponents = {
   SimplexVertexViz,
   KKTViz,
   QuickCheck,
+  ProjectExplorer,
+  SolverGraphSection,
+  FastApiConsoleSection,
+  DataFlowMatrixSection,
+  TwelveLessonCourse,
+  LiveLabSimulator,
   h2: ({ children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) => {
     const id = slugifyHeading(extractText(children));
     return (

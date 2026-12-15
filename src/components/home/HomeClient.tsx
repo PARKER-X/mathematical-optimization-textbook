@@ -36,7 +36,7 @@ const PILLARS = [
   { id: "04", name: "MILP", color: "#86efac", slug: "binary-decision-variables", x: 22, y: 58 },
   { id: "05", name: "Convex NLP", color: "#93c5fd", slug: "convex-nonlinear-programming", x: 50, y: 18 },
   { id: "06", name: "Nonconvex", color: "#f9a8d4", slug: "nonconvex-optimization", x: 36, y: 80 },
-  { id: "07", name: "Opt SaaS", color: "#fdba74", slug: "what-is-optimization-saas", x: 20, y: 28 },
+  { id: "07", name: "Opt SaaS", color: "#fdba74", slug: "end-to-end-optimization-saas-project", x: 20, y: 28 },
 ];
 
 const TAXONOMY_ROWS = [
@@ -113,8 +113,7 @@ const TAXONOMY_ROWS = [
     summary: "Turning mathematical models into multi-tenant commercial software with FastAPI, Redis worker queues, and scenario dashboards.",
     meta: "Stack: FastAPI + HiGHS/Pyomo + Postgres",
     links: [
-      { label: "ch40-architecture", slug: "designing-an-optimization-saas-architecture" },
-      { label: "ch41-engine", slug: "building-a-reusable-optimization-engine" },
+      { label: "ch44-end-to-end-saas", slug: "end-to-end-optimization-saas-project" },
     ],
   },
 ];
