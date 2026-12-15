@@ -28,6 +28,8 @@ import { NetworkMinCostFlowViz } from "@/components/math-viz/NetworkMinCostFlowV
 import { QuickCheck } from "./QuickCheck";
 import { StepDerivation } from "./StepDerivation";
 import { NumericCheck } from "./NumericCheck";
+import { AnnotatedCodeExplorer } from "./AnnotatedCodeExplorer";
+import { CaseStudySandbox } from "@/components/interactive/CaseStudySandbox";
 import { ProjectExplorer } from "@/components/interactive/ProjectExplorer";
 import { SolverGraphSection } from "@/components/interactive/SolverGraphSection";
 import { FastApiConsoleSection } from "@/components/interactive/FastApiConsoleSection";
@@ -74,6 +76,8 @@ export const mdxComponents = {
   QuickCheck,
   StepDerivation,
   NumericCheck,
+  AnnotatedCodeExplorer,
+  CaseStudySandbox,
   ProjectExplorer,
   SolverGraphSection,
   FastApiConsoleSection,

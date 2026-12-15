@@ -5,39 +5,67 @@ part: "part-07-case-studies"
 partTitle: "Part VII: Real-World Case Studies & Projects"
 partNumber: 7
 chapterNumber: 40
-description: "Complete end-to-end Case Studies & Project B: Capacitated Facility Location MILP, Vehicle Routing Problem (VRP) with capacity and time windows, computational complexity, and network visualization SaaS."
+description: "Complete end-to-end Case Studies 2 & 4 + Project B: Capacitated Facility Location MILP with disaggregate valid inequalities, Vehicle Routing (CVRP), line-by-line Python code guide, and interactive simulator."
 learningObjectives:
   - "Formulate Capacitated Facility Location with disaggregate valid inequalities."
-  - "Formulate the Capacitated Vehicle Routing Problem (CVRP) and explain subtour elimination."
-  - "Design a Warehouse Location Optimization SaaS with scenario comparison."
+  - "Formulate the Capacitated Vehicle Routing Problem (CVRP) and explain MTZ subtour elimination."
+  - "Follow the complete Python MILP implementation line by line and test demand/lease shifts live."
 prerequisites:
   - "Chapter 39: Project A: Manufacturing Production Optimization & SaaS"
-readingTime: "36 min"
+readingTime: "40 min"
 ---
 
-## 1. Case Study 2 & Project B: Warehouse Facility Location
+## 1. Business Background & Why Facility Location Is Difficult
 
-A regional distributor serves $N$ customer zones ($j \in J$, demand $d_j$) and must decide which candidate warehouses ($i \in I$, fixed annual lease $f_i$, throughput capacity $K_i$) to open, and how to assign customer volume ($x_{ij} \ge 0$) at unit freight cost $c_{ij}$ (USD/unit).
+A regional distributor serves $N$ customer zones ($j \in J$, demand $d_j$) and must decide **which candidate warehouses ($i \in I$)** to lease and **how much freight ($x_{ij}$)** to ship from each open warehouse to each customer.
+- Opening more warehouses cuts last-mile freight costs $c_{ij}$—but every warehouse incurs a massive annual fixed lease & staffing cost $f_i$.
+- With $40$ candidate cities, there are $2^{40} \approx 1.1 \times 10^{12}$ warehouse combinations, and weak formulations stall Branch-and-Bound for hours.
 
-**Why it is difficult:** Opening a warehouse saves last-mile freight ($c_{ij}$) but incurs millions in fixed lease & staffing ($f_i$). With $40$ candidate cities, there are $2^{40} \approx 1.1 \times 10^{12}$ network configurations.
+## 2. Data Requirements & Mathematical Formulation
+
+| Parameter | Symbol | Unit | Description |
+| :--- | :--- | :--- | :--- |
+| Fixed opening lease | $f_i$ | USD / period | Paid iff warehouse $i$ opens ($y_i = 1$) |
+| Warehouse throughput | $K_i$ | units | Maximum outbound capacity of depot $i$ |
+| Customer demand | $d_j$ | units | Required volume at customer zone $j$ |
+| Unit shipping cost | $c_{ij}$ | USD / unit | Freight cost per unit from $i$ to $j$ |
 
 <EquationBlock
-  tex="\min_{y, x} \sum_{i \in I} f_i y_i + \sum_{i \in I}\sum_{j \in J} c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_{i \in I} x_{ij} = d_j, \quad \sum_{j \in J} x_{ij} \le K_i y_i, \quad x_{ij} \le d_j y_i"
+  tex="\min_{y, x} \sum_{i \in I} f_i y_i + \sum_{i \in I}\sum_{j \in J} c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_{i \in I} x_{ij} = d_j \;\forall j, \quad \sum_{j \in J} x_{ij} \le K_i y_i \;\forall i, \quad x_{ij} \le d_j y_i"
   number="40.1"
-  caption="Strong Capacitated Facility Location MILP with disaggregate valid cuts x_ij <= d_j y_i."
+  caption="Strong Capacitated Facility Location MILP with disaggregate cuts x_ij <= d_j y_i."
 />
 
-Notice the extra constraint $x_{ij} \le d_j y_i$: mathematically redundant for integers, yet **essential** because it slices away fractional LP relaxation vertices!
+**Why the extra cut $x_{ij} \le d_j y_i$ matters:** For integer $y_i \in \{0, 1\}$, $x_{ij} \le d_j y_i$ is redundant. Yet in the **LP relaxation** ($0 \le y_i \le 1$), without this cut a warehouse can serve $100\%$ of a small customer while setting $y_i = d_j / K_i \approx 0.05$, undercounting fixed costs by $95\%$!
 
-## 2. Hand-Worked Facility Location Example
+## 3. Hand-Worked Synthetic Numerical Example
 
-Suppose 2 candidate warehouses ($W_1$: $f_1 = 500, K_1 = 100$; $W_2$: $f_2 = 400, K_2 = 80$) serve 3 customers ($d = [40, 50, 30]$, total demand $= 120$).
-- Notice total demand $120 > K_1 = 100$ and $120 > K_2 = 80$, so **at least two warehouses must open** ($y_1 = y_2 = 1$, fixed cost $= 900$).
-- With shipping costs $c_{1,\cdot} = [4, 6, 9]$ and $c_{2,\cdot} = [7, 5, 3]$: ship $C_1$ from $W_1$ ($40 \times 4 = 160$), $C_3$ from $W_2$ ($30 \times 3 = 90$), and $C_2$ from $W_2$ ($50 \times 5 = 250$). Total cost $= 900 + 160 + 90 + 250 = 1400$ USD!
+<WorkedExample number="40.1" title="2-Warehouse, 3-Customer Facility Location Solve">
+#### 1. Given Synthetic Data
+- Candidate warehouses: $W_1$ ($f_1 = 500$, $K_1 = 100$) and $W_2$ ($f_2 = 400$, $K_2 = 80$).
+- Customer demands: $d = [40, 50, 30]$ $\implies$ Total demand $= 40 + 50 + 30 = 120$ units.
+- Freight costs: $c_{1,\cdot} = [4, 6, 9]$ USD/unit; $c_{2,\cdot} = [7, 5, 3]$ USD/unit.
 
-## 3. Complete Python Implementation (Project B)
+#### 2. Step-by-Step First-Principles Reasoning
+1. **Check Single-Warehouse Feasibility:** Total demand is $120$. Neither $W_1$ ($K_1 = 100 < 120$) nor $W_2$ ($K_2 = 80 < 120$) can serve all demand alone! Thus **both warehouses must open** ($y_1^* = y_2^* = 1$), incurring fixed cost $500 + 400 = 900$ USD.
+2. **Optimize Freight Allocation:** Look at cost differences ($c_{1j} - c_{2j}$):
+   - Customer 1 ($d_1 = 40$): $W_1$ is $3$/u cheaper ($4 < 7$) $\implies$ ship all $40$ from $W_1$ ($160$ USD).
+   - Customer 3 ($d_3 = 30$): $W_2$ is $6$/u cheaper ($3 < 9$) $\implies$ ship all $30$ from $W_2$ ($90$ USD).
+   - Customer 2 ($d_2 = 50$): $W_2$ is $1$/u cheaper ($5 < 6$), and $W_2$ still has $80 - 30 = 50$ capacity left! Ship all $50$ from $W_2$ ($250$ USD).
+3. **Total Cost:** Fixed $900$ + Freight $(160 + 250 + 90 = 500) = 1400$ USD.
+</WorkedExample>
 
-<PythonCode
+## 4. Interactive Case Study 2 Simulator
+
+Scale total demand or change North warehouse's lease cost below to observe the optimal open-depot set flip:
+
+<CaseStudySandbox mode="facility" />
+
+## 5. Line-by-Line Python Implementation (Project B)
+
+Inspect every line of `project_b_facility_location.py` alongside its mathematical meaning:
+
+<AnnotatedCodeExplorer
   filename="project_b_facility_location.py"
   code={`import pulp
 
@@ -62,34 +90,87 @@ m += (
 )
 
 for j in customers:
-    m += pulp.lpSum(x[i, j] for i in warehouses) == demand[j]
-for i in warehouses:
-    m += pulp.lpSum(x[i, j] for j in customers) <= cap[i] * y[i]
-    for j in customers:
-        m += x[i, j] <= demand[j] * y[i]  # Disaggregate tightening cut
+    m += pulp.lpSum(x[i, j] for i in warehouses) == demand[j], f"Demand_{j}"
 
-m.solve(pulp.PULP_CBC_CMD(msg=False))
+for i in warehouses:
+    m += pulp.lpSum(x[i, j] for j in customers) <= cap[i] * y[i], f"Cap_{i}"
+    for j in customers:
+        m += x[i, j] <= demand[j] * y[i], f"TightCut_{i}_{j}"
+
+m.solve(pulp.PULP_CBC_CMD(msg=False, gapRel=0.01))
 print("Optimal Network Cost:", pulp.value(m.objective))
 for i in warehouses:
     if y[i].varValue > 0.5:
-        print(f"  OPEN {i}: ships", {j: x[i, j].varValue for j in customers if x[i, j].varValue > 0})`}
+        print(f"  OPEN {i}:", {j: x[i, j].varValue for j in customers if x[i, j].varValue > 0})`}
+  guides={[
+    {
+      lines: "L3-L12",
+      startLine: 3,
+      endLine: 12,
+      title: "Network Data & Freight Matrix",
+      explanation: "Defines candidate depots I, customer zones J, fixed lease costs f_i, warehouse capacities K_i, demands d_j, and unit freight costs c_{ij}.",
+    },
+    {
+      lines: "L14-L16",
+      startLine: 14,
+      endLine: 16,
+      title: "Mixed Binary & Continuous Variables",
+      explanation: "y[i] in {0, 1} decides whether depot i opens; x[i, j] >= 0 decides how many units ship along arc (i, j).",
+    },
+    {
+      lines: "L18-L21",
+      startLine: 18,
+      endLine: 21,
+      title: "Fixed + Variable Cost Objective",
+      explanation: "Minimizes total annual lease spend sum(f_i y_i) plus total outbound transportation cost sum(c_{ij} x_{ij}).",
+    },
+    {
+      lines: "L23-L24",
+      startLine: 23,
+      endLine: 24,
+      title: "Customer Demand Satisfaction",
+      explanation: "Ensures every customer j receives 100% of its required demand d_j across all open warehouses.",
+    },
+    {
+      lines: "L26-L29",
+      startLine: 26,
+      endLine: 29,
+      title: "Capacity Linking + Disaggregate Cuts",
+      explanation: "L27 enforces total outbound flow <= K_i y_i; L29 adds the disaggregate valid cut x_{ij} <= d_j y_i that tightens the LP relaxation!",
+    },
+    {
+      lines: "L31-L35",
+      startLine: 31,
+      endLine: 35,
+      title: "Solve with 1% MIP Gap & Interpret",
+      explanation: "Runs CBC Branch-and-Cut and prints only open warehouses (y_i > 0.5) along with their assigned customer flows.",
+    },
+  ]}
 />
 
-## 4. Case Study 4: Vehicle Routing Problem (CVRP & VRPTW)
+## 6. Case Study 4: Vehicle Routing Problem (CVRP)
 
-Once warehouses are open, trucks of capacity $Q$ must deliver orders to customers $1, \dots, n$ starting from depot $0$. Let $x_{ijk} \in \{0,1\}$ equal $1$ if vehicle $k$ drives arc $(i, j)$ (distance $d_{ij}$), and let $u_{ik}$ track cumulative load delivered up to node $i$ (MTZ subtour elimination):
+Once warehouses open, trucks of capacity $Q$ deliver orders $q_j$ starting from depot $0$. Let $x_{ijk} \in \{0,1\}$ equal $1$ if vehicle $k$ traverses arc $(i, j)$ (distance $d_{ij}$), and let continuous $u_{ik}$ track cumulative load delivered up to stop $i$ (Miller-Tucker-Zemlin subtour elimination):
 
 <EquationBlock
   tex="\min \sum_{k,i,j} d_{ij} x_{ijk} \quad \text{s.t.} \quad u_{jk} \ge u_{ik} + q_j - Q(1 - x_{ijk}), \quad q_i \le u_{ik} \le Q"
   number="40.2"
-  caption="Miller-Tucker-Zemlin (MTZ) capacity & subtour elimination constraints for CVRP."
+  caption="MTZ capacity and subtour elimination constraints for CVRP."
 />
 
-**Computational Reality:** Exact MILP handles up to $\sim 40\text{--}80$ stops; for $500+$ daily stops, production SaaS uses **Google OR-Tools** routing heuristics (guided local search + savings) or **Column Generation**.
+**Computational Reality:** Exact MILP handles $\sim 40\text{--}80$ stops; for $500+$ daily stops, production Logistics SaaS uses **Google OR-Tools** guided local search or **Column Generation**.
+
+<NumericCheck
+  prompt="In Worked Example 40.1 (W1 fixed=500, W2 fixed=400, optimal freight = 160 + 250 + 90 = 500), what is the total cost?"
+  answer={1400}
+  unit="USD"
+  hint="Fixed (500 + 400) + Freight (500)."
+  explanation="900 + 500 = 1400 USD."
+/>
 
 <ChapterSummary>
 - Adding disaggregate cuts $x_{ij} \le d_j y_i$ dramatically accelerates Facility Location MILPs.
-- For large-scale Vehicle Routing ($100+$ stops), pair exact MILP foundations with **OR-Tools** metaheuristics.
+- For large-scale Vehicle Routing ($100+$ stops), pair exact MILP foundations with **OR-Tools** heuristics.
 </ChapterSummary>
 
 <QuickCheck
@@ -101,14 +182,6 @@ Once warehouses are open, trucks of capacity $Q$ must deliver orders to customer
   ]}
   correctIndex={1}
   explanation="Without x_ij <= d_j y_i, a fractional y_i = d_j / K_i can serve all of customer j while paying only a tiny fraction of fixed cost f_i."
-/>
-
-<NumericCheck
-  prompt="In the Section 2 hand-worked Facility Location example (W1 fixed=500, W2 fixed=400, optimal freight = 160 + 250 + 90 = 500), what is the total cost?"
-  answer={1400}
-  unit="USD"
-  hint="Fixed (500 + 400) + Freight (500)."
-  explanation="900 + 500 = 1400 USD."
 />
 
 ## Exercises
@@ -140,4 +213,3 @@ How would you extend Eq. (40.1) if factories $p \in P$ must first ship products 
 Add continuous flow variables $w_{pi} \ge 0$ (factory $p \to$ warehouse $i$), warehouse flow conservation $\sum_p w_{pi} = \sum_j x_{ij}$, and factory capacity limits $\sum_i w_{pi} \le C_p$.
 </ExpandableSolution>
 </Exercise>
-

@@ -5,14 +5,14 @@ part: "part-07-case-studies"
 partTitle: "Part VII: Real-World Case Studies & Projects"
 partNumber: 7
 chapterNumber: 43
-description: "Deep dive into Case Studies 8, 9 & 10: Multi-commodity Telecommunications Network Routing (LP/MILP), Diminishing-Returns Advertising & Pricing (Convex NLP), and Capital Budgeting (Binary ILP)."
+description: "Deep dive into Case Studies 8, 9 & 10: Multi-commodity Telecommunications Network Routing (LP), Diminishing-Returns Advertising Water-Filling (Convex NLP), Capital Budgeting (Binary ILP), interactive KKT simulator, and line-by-line Python guide."
 learningObjectives:
-  - "Formulate multi-commodity telecom traffic routing under link capacity limits."
-  - "Solve diminishing-returns advertising allocation analytically via KKT and numerically via SciPy/CVXPY."
+  - "Formulate multi-commodity telecom traffic routing under shared fiber bandwidth limits."
+  - "Solve diminishing-returns advertising allocation analytically via KKT water-filling and in CVXPY."
   - "Model project dependencies and mutual exclusivity in Capital Budgeting ILPs."
 prerequisites:
   - "Chapter 42: Case Studies: Energy Dispatch & Portfolio Optimization"
-readingTime: "30 min"
+readingTime: "34 min"
 ---
 
 ## 1. Case Study 8: Telecommunications Network Capacity Routing
@@ -25,22 +25,33 @@ A telecom carrier routes $K$ origin-destination traffic commodities ($s_k \to t_
   caption="Multi-commodity network flow LP for telecom routing."
 />
 
+Explore how capacity bottlenecks trigger spillover routing interactively:
+
+<NetworkMinCostFlowViz />
+
 ## 2. Case Study 9: Diminishing-Returns Ad Allocation (Convex NLP)
 
 A growth team allocates budget $B$ across channels $k \in \{1,\dots,m\}$ where channel $k$'s conversions follow $R_k(x_k) = \alpha_k \ln(1 + \beta_k x_k)$ ($\alpha_k, \beta_k > 0$). Maximizing $\sum_k R_k(x_k)$ s.t. $\sum_k x_k \le B, \; x_k \ge 0$ is a **concave maximization (convex NLP)**!
 
-By KKT stationarity, every active channel ($x_k^* > 0$) satisfies:
-$$\frac{\alpha_k \beta_k}{1 + \beta_k x_k^*} = \mu^* \implies x_k^* = \max\left(0,\; \frac{\alpha_k}{\mu^*} - \frac{1}{\beta_k}\right).$$
-This is the famous **water-filling** solution: equalize marginal conversions per dollar across all funded channels!
+<WorkedExample number="43.1" title="Deriving the KKT Water-Filling Formula Step by Step">
+#### 1. Form the Lagrangian
+Let $\mu \ge 0$ be the shadow price on total marketing budget $\sum x_k \le B$ and $\nu_k \ge 0$ on $x_k \ge 0$:
+$$\mathcal{L}(x, \mu, \nu) = -\sum_{k=1}^m \alpha_k \ln(1 + \beta_k x_k) + \mu\left(\sum_{k=1}^m x_k - B\right) - \sum_{k=1}^m \nu_k x_k.$$
 
-## 3. Case Study 10: Capital Budgeting & Project Selection (ILP)
+#### 2. Apply KKT Stationarity & Complementary Slackness
+1. **Stationarity:** $-\frac{\alpha_k \beta_k}{1 + \beta_k x_k^*} + \mu^* - \nu_k^* = 0$.
+2. **Active channel ($x_k^* > 0$):** Complementary slackness gives $\nu_k^* = 0$, so every funded channel equalizes marginal conversions per dollar:
+   $$\frac{\alpha_k \beta_k}{1 + \beta_k x_k^*} = \mu^* \implies x_k^* = \frac{\alpha_k}{\mu^*} - \frac{1}{\beta_k}.$$
+3. **Inactive channel ($x_k^* = 0$):** If initial return $\alpha_k \beta_k \le \mu^*$, then $\nu_k^* = \mu^* - \alpha_k \beta_k \ge 0$ holds and channel $k$ receives **$0$ budget**! Combining both gives $x_k^* = \max\left(0,\; \frac{\alpha_k}{\mu^*} - \frac{1}{\beta_k}\right)$.
+</WorkedExample>
 
-A CFO selects from candidate capex projects $p \in P$ (NPV $v_p$, cost $c_p$) under budget $B$:
-- **Budget:** $\sum_p c_p z_p \le B, \quad z_p \in \{0,1\}$.
-- **Prerequisite ($P_3$ requires $P_1$):** $z_3 \le z_1$.
-- **Mutual Exclusivity ($P_2, P_4$ cannot both run):** $z_2 + z_4 \le 1$.
+Drag the total marketing budget $B$ below to watch KKT water-filling activate channels sequentially as $\mu^*$ drops:
 
-<PythonCode
+<CaseStudySandbox mode="ad_budget" />
+
+## 3. Line-by-Line CVXPY Implementation (Case Study 9)
+
+<AnnotatedCodeExplorer
   filename="case_study_ad_allocation_nlp.py"
   code={`import cvxpy as cp
 import numpy as np
@@ -51,10 +62,58 @@ budget = 200.0
 
 x = cp.Variable(3, nonneg=True)
 conversions = cp.sum(cp.multiply(alpha, cp.log(1 + cp.multiply(beta, x))))
-prob = cp.Problem(cp.Maximize(conversions), [cp.sum(x) <= budget])
+budget_constraint = cp.sum(x) <= budget
+
+prob = cp.Problem(cp.Maximize(conversions), [budget_constraint])
 prob.solve()
 
-print("Optimal Ad Spend:", np.round(x.value, 2), "| Expected Conversions:", round(prob.value, 2))`}
+print("Optimal Spend ($k):", np.round(x.value, 2))
+print("Expected Conversions:", round(prob.value, 2))
+print("Budget Shadow Price mu*:", round(budget_constraint.dual_value, 4))`}
+  guides={[
+    {
+      lines: "L4-L6",
+      startLine: 4,
+      endLine: 6,
+      title: "Diminishing-Returns Parameters & Budget",
+      explanation: "Defines scale alpha_k and saturation rate beta_k for 3 channels (notice Channel 2 starts steep at 90*0.05 = 4.5 conv/$1k, Channel 1 at 2.4, Channel 3 at 1.5).",
+    },
+    {
+      lines: "L8-L10",
+      startLine: 8,
+      endLine: 10,
+      title: "Concave Objective & Budget Constraint",
+      explanation: "cp.log(1 + ...) is strictly concave, so maximizing conversions is DCP-compliant and globally solvable.",
+    },
+    {
+      lines: "L12-L13",
+      startLine: 12,
+      endLine: 13,
+      title: "Global Conic Solve",
+      explanation: "CVXPY converts log() into exponential-cone constraints and solves to certified global optimality.",
+    },
+    {
+      lines: "L15-L17",
+      startLine: 15,
+      endLine: 17,
+      title: "Reading Primal Spend & KKT Multiplier mu*",
+      explanation: "Prints optimal spend x* per channel and reads the exact KKT shadow price mu* directly from budget_constraint.dual_value!",
+    },
+  ]}
+/>
+
+## 4. Case Study 10: Capital Budgeting & Project Selection (ILP)
+
+A CFO selects from candidate capex projects $p \in P$ (NPV $v_p$, cost $c_p$) under budget $B$:
+- **Budget:** $\sum_p c_p z_p \le B, \quad z_p \in \{0,1\}$.
+- **Prerequisite ($P_3$ requires $P_1$):** $z_3 \le z_1$.
+- **Mutual Exclusivity ($P_2, P_4$ cannot both run):** $z_2 + z_4 \le 1$.
+
+<NumericCheck
+  prompt="In Case Study 9 water-filling (R_1(x1) = 120 ln(1 + 0.02 x1)), what is the marginal conversion rate R_1'(0) at x1 = 0?"
+  answer={2.4}
+  hint="R_1'(x) = alpha_1 * beta_1 / (1 + beta_1 * x). Evaluate at x = 0."
+  explanation="120 * 0.02 / 1 = 2.4 conversions per marginal dollar at x=0."
 />
 
 <ChapterSummary>
@@ -71,15 +130,6 @@ print("Optimal Ad Spend:", np.round(x.value, 2), "| Expected Conversions:", roun
   ]}
   correctIndex={1}
   explanation="Channels whose maximum marginal return at x=0 cannot beat mu* are priced out and receive zero budget."
-/>
-
-<NetworkMinCostFlowViz />
-
-<NumericCheck
-  prompt="In Case Study 9 water-filling (R_1(x1) = 120 ln(1 + 0.02 x1)), what is the marginal conversion rate R_1'(0) at x1 = 0?"
-  answer={2.4}
-  hint="R_1'(x) = alpha_1 * beta_1 / (1 + beta_1 * x). Evaluate at x = 0."
-  explanation="120 * 0.02 / 1 = 2.4 conversions per marginal dollar at x=0."
 />
 
 ## Exercises
@@ -111,4 +161,3 @@ Suppose demand is $D(p) = 1000 - 20p$ and unit cost is $10$ USD. Maximize profit
 Expand $\Pi(p) = -20p^2 + 1200p - 10000$. Set $\Pi'(p) = -40p + 1200 = 0 \implies p^* = 30$ USD, yielding demand $400$ and profit $8000$ USD.
 </ExpandableSolution>
 </Exercise>
-
