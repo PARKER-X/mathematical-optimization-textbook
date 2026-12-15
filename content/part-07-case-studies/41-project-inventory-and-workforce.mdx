@@ -1,0 +1,102 @@
+---
+title: "Project C: Inventory, Supply Chain & Workforce Scheduling"
+slug: "project-inventory-and-workforce"
+part: "part-07-case-studies"
+partTitle: "Part VII: Real-World Case Studies & Projects"
+partNumber: 7
+chapterNumber: 41
+description: "Complete end-to-end Case Studies 3 & 5 + Project C: Multi-period SKU replenishment with lead times, holding/stockout costs, purchasing budgets, and Workforce Shift Scheduling MILP."
+learningObjectives:
+  - "Formulate multi-period inventory flow balance with lead times and safety stock."
+  - "Model fixed order costs and MOQ (Minimum Order Quantities) with binary variables."
+  - "Formulate Workforce Shift Scheduling with rest periods and coverage constraints."
+prerequisites:
+  - "Chapter 40: Project B: Warehouse Location, VRP & Logistics"
+readingTime: "34 min"
+---
+
+## 1. Case Study 3 & Project C: Multi-Period Inventory Replenishment
+
+A retailer manages $S$ SKUs across $T$ weeks with deterministic or scenario-based demand $d_{st}$, supplier lead time $L_s$ weeks, holding cost $h_s$ (USD/unit/week), unit purchase cost $p_s$, fixed order fee $K_s$, and weekly warehouse space $V_t$.
+
+Let $q_{st} \ge 0$ be order quantity placed in week $t$, $z_{st} \in \{0,1\}$ be $1$ if an order is placed, and $I_{st} \ge I_s^{\text{safety}}$ be ending inventory:
+
+<EquationBlock
+  tex="I_{st} = I_{s,t-1} + q_{s, t - L_s} - d_{st}, \qquad \text{MOQ}_s z_{st} \le q_{st} \le M_s z_{st}"
+  number="41.1"
+  caption="Multi-period inventory balance with lead time L_s and Minimum Order Quantity (MOQ)."
+/>
+
+## 2. Complete Python Implementation (Project C)
+
+<PythonCode
+  filename="project_c_inventory_milp.py"
+  code={`import pulp
+
+T = [1, 2, 3, 4]
+demand = {1: 120, 2: 180, 3: 150, 4: 200}
+I0 = 140
+safety_stock = 30
+lead_time = 1
+fixed_order_cost = 250
+unit_cost = 12
+holding_cost = 1.5
+moq = 80
+max_order = 400
+
+m = pulp.LpProblem("Inventory_Replenishment", pulp.LpMinimize)
+q = pulp.LpVariable.dicts("order_qty", T, lowBound=0)
+z = pulp.LpVariable.dicts("place_order", T, cat="Binary")
+inv = pulp.LpVariable.dicts("inventory", T, lowBound=safety_stock)
+
+m += pulp.lpSum(
+    fixed_order_cost * z[t] + unit_cost * q[t] + holding_cost * inv[t]
+    for t in T
+)
+
+for t in T:
+    prev_inv = I0 if t == 1 else inv[t - 1]
+    arriving = q[t - lead_time] if t - lead_time >= 1 else 0
+    m += inv[t] == prev_inv + arriving - demand[t], f"Balance_{t}"
+    m += q[t] >= moq * z[t], f"MOQ_{t}"
+    m += q[t] <= max_order * z[t], f"MaxOrd_{t}"
+
+m.solve(pulp.PULP_CBC_CMD(msg=False))
+print("Status:", pulp.LpStatus[m.status], "| Total Cost:", pulp.value(m.objective))
+for t in T:
+    print(f"  Week {t}: order={q[t].varValue:.0f}, end_inv={inv[t].varValue:.0f}")`}
+/>
+
+## 3. Case Study 5: Workforce & Employee Shift Scheduling
+
+A fulfillment center must meet hourly headcount $r_t$ ($t=1,\dots,24$) using employees $e \in E$ and shift templates $s \in S$ (cost $c_{es}$, coverage indicator $a_{ts} \in \{0,1\}$). Let $x_{es} \in \{0,1\}$ assign employee $e$ to shift $s$:
+
+<EquationBlock
+  tex="\min \sum_{e,s} c_{es} x_{es} \quad \text{s.t.} \quad \sum_{e,s} a_{ts} x_{es} \ge r_t \;\forall t, \quad \sum_{s} x_{es} \le 1 \;\forall e"
+  number="41.2"
+  caption="Workforce scheduling MILP with coverage and single-shift-per-day rules."
+/>
+
+Rest-period labor laws (e.g., no morning shift right after a night shift) are encoded cleanly as $x_{e,\text{night},d} + x_{e,\text{morning},d+1} \le 1$.
+
+<ChapterSummary>
+- Inventory flow balance $I_t = I_{t-1} + q_{t-L} - d_t$ links time periods cleanly inside MILPs.
+- Workforce rules (availability, rest periods, max weekly hours) map directly to binary linear inequalities.
+</ChapterSummary>
+
+<QuickCheck
+  question="In Project C, if lead_time = 2 weeks, an order q_1 placed in Week 1 arrives in which week?"
+  options={["Week 1", "Week 2", "Week 3"]}
+  correctIndex={2}
+  explanation="Arriving inventory in week t comes from q_{t - L}; for t - 2 = 1, t = 3 (Week 3)."
+/>
+
+## Exercises
+
+<Exercise number="41.1" level="Intermediate" title="Adding Backorders">
+How would you allow temporary stockouts (backorders $B_{st} \ge 0$) at penalty $p_{\text{bo}}$ instead of hard infeasibility?
+<ExpandableSolution>
+Replace $I_{st}$ with net inventory $I_{st}^+ - B_{st}$, where $I_{st}^+, B_{st} \ge 0$, and add $\sum_{s,t} p_{\text{bo}} B_{st}$ to the minimization objective.
+</ExpandableSolution>
+</Exercise>
+

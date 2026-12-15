@@ -34,6 +34,16 @@ A node is **pruned (fathomed)** when:
 2. Its LP bound is **no better than the best integer incumbent** $Z_{\text{best}}$.
 3. Its LP solution is **all-integer** (update $Z_{\text{best}}$ if improved).
 
+<WorkedExample number="19.1" title="Manual Branch-and-Bound Walkthrough">
+Maximize $Z = 5x_1 + 4x_2$ subject to $x_1 + x_2 \le 4.5$, $2x_1 + x_2 \le 7.2$, $x_1, x_2 \in \mathbb{Z}_{\ge 0}$:
+1. **Root LP:** $x^* = (2.7, 1.8)$, $Z_{\text{LP}} = 20.7$ (upper bound). Branch on $x_1 = 2.7$:
+2. **Node 1 ($x_1 \le 2$):** LP gives $(2, 2.5)$, $Z_{\text{LP}} = 20.0$. Branch on $x_2 = 2.5$:
+   - **Node 1A ($x_1 \le 2, x_2 \le 2$):** Integer $(2, 2)$, $Z = 18$ (**Incumbent $Z_{\text{best}} = 18$**).
+   - **Node 1B ($x_1 \le 2, x_2 \ge 3$):** LP gives $(1.5, 3)$, $Z_{\text{LP}} = 19.5 > 18$. Branching gives $(1, 3) \to Z = 17$ (pruned) and $(2, 3)$ (infeasible, $2+3=5 > 4.5$).
+3. **Node 2 ($x_1 \ge 3$):** LP gives $(3, 1.2)$, $Z_{\text{LP}} = 19.8$. Branching $x_2 \le 1$ gives integer $(3, 1)$ with $Z = 19 > 18$ (**New Incumbent $Z_{\text{best}} = 19$**); $x_2 \ge 2$ gives $3+2=5 > 4.5$ (infeasible).
+4. **Termination:** All leaves fathomed; **$(3, 1)$ with $Z^* = 19$** is globally optimal!
+</WorkedExample>
+
 <ChapterSummary>
 - **Branching** partitions fractional regions without losing any integer solution.
 - **Pruning by bound** eliminates entire subtrees without solving them.

@@ -1,0 +1,114 @@
+---
+title: "Project B: Warehouse Location, VRP & Logistics"
+slug: "project-warehouse-location-and-vrp"
+part: "part-07-case-studies"
+partTitle: "Part VII: Real-World Case Studies & Projects"
+partNumber: 7
+chapterNumber: 40
+description: "Complete end-to-end Case Studies & Project B: Capacitated Facility Location MILP, Vehicle Routing Problem (VRP) with capacity and time windows, computational complexity, and network visualization SaaS."
+learningObjectives:
+  - "Formulate Capacitated Facility Location with disaggregate valid inequalities."
+  - "Formulate the Capacitated Vehicle Routing Problem (CVRP) and explain subtour elimination."
+  - "Design a Warehouse Location Optimization SaaS with scenario comparison."
+prerequisites:
+  - "Chapter 39: Project A: Manufacturing Production Optimization & SaaS"
+readingTime: "36 min"
+---
+
+## 1. Case Study 2 & Project B: Warehouse Facility Location
+
+A regional distributor serves $N$ customer zones ($j \in J$, demand $d_j$) and must decide which candidate warehouses ($i \in I$, fixed annual lease $f_i$, throughput capacity $K_i$) to open, and how to assign customer volume ($x_{ij} \ge 0$) at unit freight cost $c_{ij}$ (USD/unit).
+
+**Why it is difficult:** Opening a warehouse saves last-mile freight ($c_{ij}$) but incurs millions in fixed lease & staffing ($f_i$). With $40$ candidate cities, there are $2^{40} \approx 1.1 \times 10^{12}$ network configurations.
+
+<EquationBlock
+  tex="\min_{y, x} \sum_{i \in I} f_i y_i + \sum_{i \in I}\sum_{j \in J} c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_{i \in I} x_{ij} = d_j, \quad \sum_{j \in J} x_{ij} \le K_i y_i, \quad x_{ij} \le d_j y_i"
+  number="40.1"
+  caption="Strong Capacitated Facility Location MILP with disaggregate valid cuts x_ij <= d_j y_i."
+/>
+
+Notice the extra constraint $x_{ij} \le d_j y_i$: mathematically redundant for integers, yet **essential** because it slices away fractional LP relaxation vertices!
+
+## 2. Hand-Worked Facility Location Example
+
+Suppose 2 candidate warehouses ($W_1$: $f_1 = 500, K_1 = 100$; $W_2$: $f_2 = 400, K_2 = 80$) serve 3 customers ($d = [40, 50, 30]$, total demand $= 120$).
+- Notice total demand $120 > K_1 = 100$ and $120 > K_2 = 80$, so **at least two warehouses must open** ($y_1 = y_2 = 1$, fixed cost $= 900$).
+- With shipping costs $c_{1,\cdot} = [4, 6, 9]$ and $c_{2,\cdot} = [7, 5, 3]$: ship $C_1$ from $W_1$ ($40 \times 4 = 160$), $C_3$ from $W_2$ ($30 \times 3 = 90$), and $C_2$ from $W_2$ ($50 \times 5 = 250$). Total cost $= 900 + 160 + 90 + 250 = 1400$ USD!
+
+## 3. Complete Python Implementation (Project B)
+
+<PythonCode
+  filename="project_b_facility_location.py"
+  code={`import pulp
+
+warehouses = ["North", "South", "Central"]
+customers = ["C1", "C2", "C3", "C4"]
+fixed_cost = {"North": 50000, "South": 42000, "Central": 48000}
+cap = {"North": 1200, "South": 1000, "Central": 1100}
+demand = {"C1": 400, "C2": 550, "C3": 350, "C4": 450}
+ship_cost = {
+    ("North", "C1"): 4, ("North", "C2"): 6, ("North", "C3"): 9, ("North", "C4"): 7,
+    ("South", "C1"): 8, ("South", "C2"): 5, ("South", "C3"): 3, ("South", "C4"): 6,
+    ("Central", "C1"): 5, ("Central", "C2"): 4, ("Central", "C3"): 5, ("Central", "C4"): 4,
+}
+
+m = pulp.LpProblem("Facility_Location_Strong", pulp.LpMinimize)
+y = pulp.LpVariable.dicts("open", warehouses, cat="Binary")
+x = pulp.LpVariable.dicts("ship", [(i, j) for i in warehouses for j in customers], lowBound=0)
+
+m += (
+    pulp.lpSum(fixed_cost[i] * y[i] for i in warehouses)
+    + pulp.lpSum(ship_cost[i, j] * x[i, j] for i in warehouses for j in customers)
+)
+
+for j in customers:
+    m += pulp.lpSum(x[i, j] for i in warehouses) == demand[j]
+for i in warehouses:
+    m += pulp.lpSum(x[i, j] for j in customers) <= cap[i] * y[i]
+    for j in customers:
+        m += x[i, j] <= demand[j] * y[i]  # Disaggregate tightening cut
+
+m.solve(pulp.PULP_CBC_CMD(msg=False))
+print("Optimal Network Cost:", pulp.value(m.objective))
+for i in warehouses:
+    if y[i].varValue > 0.5:
+        print(f"  OPEN {i}: ships", {j: x[i, j].varValue for j in customers if x[i, j].varValue > 0})`}
+/>
+
+## 4. Case Study 4: Vehicle Routing Problem (CVRP & VRPTW)
+
+Once warehouses are open, trucks of capacity $Q$ must deliver orders to customers $1, \dots, n$ starting from depot $0$. Let $x_{ijk} \in \{0,1\}$ equal $1$ if vehicle $k$ drives arc $(i, j)$ (distance $d_{ij}$), and let $u_{ik}$ track cumulative load delivered up to node $i$ (MTZ subtour elimination):
+
+<EquationBlock
+  tex="\min \sum_{k,i,j} d_{ij} x_{ijk} \quad \text{s.t.} \quad u_{jk} \ge u_{ik} + q_j - Q(1 - x_{ijk}), \quad q_i \le u_{ik} \le Q"
+  number="40.2"
+  caption="Miller-Tucker-Zemlin (MTZ) capacity & subtour elimination constraints for CVRP."
+/>
+
+**Computational Reality:** Exact MILP handles up to $\sim 40\text{--}80$ stops; for $500+$ daily stops, production SaaS uses **Google OR-Tools** routing heuristics (guided local search + savings) or **Column Generation**.
+
+<ChapterSummary>
+- Adding disaggregate cuts $x_{ij} \le d_j y_i$ dramatically accelerates Facility Location MILPs.
+- For large-scale Vehicle Routing ($100+$ stops), pair exact MILP foundations with **OR-Tools** metaheuristics.
+</ChapterSummary>
+
+<QuickCheck
+  question="Why do we include x_ij <= d_j * y_i in Facility Location when sum_j x_ij <= K_i * y_i is already present?"
+  options={[
+    "To make the problem nonlinear",
+    "It tightens the LP relaxation, slashing Branch-and-Bound nodes",
+    "To allow negative shipments",
+  ]}
+  correctIndex={1}
+  explanation="Without x_ij <= d_j y_i, a fractional y_i = d_j / K_i can serve all of customer j while paying only a tiny fraction of fixed cost f_i."
+/>
+
+## Exercises
+
+<Exercise number="40.1" level="Intermediate" title="Single-Sourcing Constraint">
+Suppose business policy requires each customer $j$ to be served by **exactly one** warehouse (no split deliveries). How do you modify Eq. (40.1)?
+<ExpandableSolution>
+Replace continuous $x_{ij}$ with binary assignment $z_{ij} \in \{0, 1\}$ (meaning $100\%$ of $j$'s demand comes from $i$), set $\sum_i z_{ij} = 1$, and $\sum_j d_j z_{ij} \le K_i y_i$.
+</ExpandableSolution>
+</Exercise>
+

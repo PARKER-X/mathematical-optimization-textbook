@@ -83,7 +83,10 @@ export function getAllChaptersMeta(): ChapterMeta[] {
     };
   });
 
-  return chapters.sort((a, b) => a.chapterNumber - b.chapterNumber);
+  return chapters.sort((a, b) => {
+    if (a.partNumber !== b.partNumber) return a.partNumber - b.partNumber;
+    return a.chapterNumber - b.chapterNumber;
+  });
 }
 
 export function getPartsGrouped(): PartGroup[] {

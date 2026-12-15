@@ -1,0 +1,89 @@
+---
+title: "Case Studies: Energy Dispatch & Portfolio Optimization"
+slug: "case-studies-energy-and-portfolio"
+part: "part-07-case-studies"
+partTitle: "Part VII: Real-World Case Studies & Projects"
+partNumber: 7
+chapterNumber: 42
+description: "Deep dive into Case Studies 6 & 7: Industrial Energy Dispatch with peak-demand charges & quadratic losses, and Markowitz Mean-Variance Portfolio Optimization (Convex QP) with CVXPY."
+learningObjectives:
+  - "Formulate multi-period industrial energy dispatch with peak-demand ratchets."
+  - "Derive and solve Markowitz Portfolio Optimization as a Convex Quadratic Program."
+  - "Trace the risk-return efficient frontier in Python."
+prerequisites:
+  - "Chapter 26: Convex Nonlinear Programming"
+readingTime: "30 min"
+---
+
+## 1. Case Study 6: Industrial Energy Optimization
+
+An industrial plant operates across $T$ hours with time-of-use electricity prices $p_t$ (USD/MWh), battery storage ($0 \le E_t \le E_{\max}$, charge/discharge $c_t, d_t \ge 0$), and a **monthly peak-demand charge** $\pi_{\text{peak}} \cdot P_{\max}$:
+
+<EquationBlock
+  tex="\min \sum_{t=1}^T p_t g_t + \pi_{\text{peak}} P_{\max} \quad \text{s.t.} \quad g_t + d_t - c_t = L_t, \quad g_t \le P_{\max} \;\forall t"
+  number="42.1"
+  caption="Linear-cost energy dispatch with peak-shaving battery storage."
+/>
+
+Notice the epigraph trick $g_t \le P_{\max}$: minimizing $P_{\max}$ automatically forces $P_{\max} = \max_t g_t$ without any `max()` nonlinearity! When generator fuel heat-rate is quadratic ($a_2 g_t^2 + a_1 g_t$), the model becomes a **Convex QP**.
+
+## 2. Case Study 7: Markowitz Portfolio Optimization (Convex QP)
+
+An investor allocates capital weights $w \in \mathbb{R}^n$ ($\sum w_i = 1, \; w \ge 0$) across assets with expected returns $\mu$ and positive semidefinite covariance matrix $\Sigma \succeq 0$:
+
+<EquationBlock
+  tex="\min_{w \ge 0} \; w^T \Sigma w \quad \text{subject to} \quad \mu^T w \ge R_{\min}, \quad \mathbf{1}^T w = 1"
+  number="42.2"
+  caption="Markowitz minimum-variance portfolio Quadratic Program."
+/>
+
+<PythonCode
+  filename="case_study_efficient_frontier.py"
+  code={`import cvxpy as cp
+import numpy as np
+
+mu = np.array([0.07, 0.11, 0.14, 0.18])
+Sigma = np.array([
+    [0.015, 0.003, 0.002, 0.001],
+    [0.003, 0.035, 0.010, 0.008],
+    [0.002, 0.010, 0.060, 0.020],
+    [0.001, 0.008, 0.020, 0.095],
+])
+
+w = cp.Variable(4)
+target = cp.Parameter()
+prob = cp.Problem(cp.Minimize(cp.quad_form(w, Sigma)), [mu @ w >= target, cp.sum(w) == 1, w >= 0])
+
+for r in [0.08, 0.11, 0.14, 0.16]:
+    target.value = r
+    prob.solve()
+    print(f"Target={r:.2f} -> Risk(std)={np.sqrt(prob.value):.4f}, Weights={np.round(w.value, 3)}")`}
+/>
+
+**Practical Limitations:** Sample covariance $\Sigma$ and mean $\mu$ are noisy estimates; production portfolio SaaS adds **shrinkage estimators** or **robust ellipsoidal return uncertainty (SOCP)**.
+
+<ChapterSummary>
+- Peak-demand charges linearize cleanly via $g_t \le P_{\max}$.
+- Markowitz QP is convex ($\Sigma \succeq 0$), guaranteeing a globally optimal portfolio for each target return.
+</ChapterSummary>
+
+<QuickCheck
+  question="Why does g_t <= P_max for all t correctly model P_max = max_t(g_t) when minimizing pi_peak * P_max?"
+  options={[
+    "Because P_max is binary",
+    "Since pi_peak > 0, minimizing pushes P_max down until it equals the largest g_t",
+    "Because g_t is constant",
+  ]}
+  correctIndex={1}
+  explanation="Any P_max larger than max_t(g_t) is strictly suboptimal when pi_peak > 0, so optimality forces equality at the peak hour."
+/>
+
+## Exercises
+
+<Exercise number="42.1" level="Intermediate" title="Concentration Cap">
+How do you prevent any single asset from exceeding $35\%$ of the portfolio in Eq. (42.2)?
+<ExpandableSolution>
+Add the linear bound $w_i \le 0.35$ for all $i = 1, \dots, n$.
+</ExpandableSolution>
+</Exercise>
+

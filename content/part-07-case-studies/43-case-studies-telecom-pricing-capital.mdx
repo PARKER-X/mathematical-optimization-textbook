@@ -1,0 +1,84 @@
+---
+title: "Case Studies: Telecom, Pricing & Capital Budgeting"
+slug: "case-studies-telecom-pricing-capital"
+part: "part-07-case-studies"
+partTitle: "Part VII: Real-World Case Studies & Projects"
+partNumber: 7
+chapterNumber: 43
+description: "Deep dive into Case Studies 8, 9 & 10: Multi-commodity Telecommunications Network Routing (LP/MILP), Diminishing-Returns Advertising & Pricing (Convex NLP), and Capital Budgeting (Binary ILP)."
+learningObjectives:
+  - "Formulate multi-commodity telecom traffic routing under link capacity limits."
+  - "Solve diminishing-returns advertising allocation analytically via KKT and numerically via SciPy/CVXPY."
+  - "Model project dependencies and mutual exclusivity in Capital Budgeting ILPs."
+prerequisites:
+  - "Chapter 42: Case Studies: Energy Dispatch & Portfolio Optimization"
+readingTime: "30 min"
+---
+
+## 1. Case Study 8: Telecommunications Network Capacity Routing
+
+A telecom carrier routes $K$ origin-destination traffic commodities ($s_k \to t_k$, demand $d_k$ Gbps) across directed fiber links $(u, v) \in E$ with bandwidth $C_{uv}$. Let $f_{uv}^k \ge 0$ be commodity $k$'s flow on link $(u, v)$:
+
+<EquationBlock
+  tex="\min \sum_{(u,v)\in E} \sum_{k=1}^K w_{uv} f_{uv}^k \quad \text{s.t.} \quad \sum_{k=1}^K f_{uv}^k \le C_{uv} \;\forall (u,v), \quad \text{flow conservation } \forall u, k"
+  number="43.1"
+  caption="Multi-commodity network flow LP for telecom routing."
+/>
+
+## 2. Case Study 9: Diminishing-Returns Ad Allocation (Convex NLP)
+
+A growth team allocates budget $B$ across channels $k \in \{1,\dots,m\}$ where channel $k$'s conversions follow $R_k(x_k) = \alpha_k \ln(1 + \beta_k x_k)$ ($\alpha_k, \beta_k > 0$). Maximizing $\sum_k R_k(x_k)$ s.t. $\sum_k x_k \le B, \; x_k \ge 0$ is a **concave maximization (convex NLP)**!
+
+By KKT stationarity, every active channel ($x_k^* > 0$) satisfies:
+$$\frac{\alpha_k \beta_k}{1 + \beta_k x_k^*} = \mu^* \implies x_k^* = \max\left(0,\; \frac{\alpha_k}{\mu^*} - \frac{1}{\beta_k}\right).$$
+This is the famous **water-filling** solution: equalize marginal conversions per dollar across all funded channels!
+
+## 3. Case Study 10: Capital Budgeting & Project Selection (ILP)
+
+A CFO selects from candidate capex projects $p \in P$ (NPV $v_p$, cost $c_p$) under budget $B$:
+- **Budget:** $\sum_p c_p z_p \le B, \quad z_p \in \{0,1\}$.
+- **Prerequisite ($P_3$ requires $P_1$):** $z_3 \le z_1$.
+- **Mutual Exclusivity ($P_2, P_4$ cannot both run):** $z_2 + z_4 \le 1$.
+
+<PythonCode
+  filename="case_study_ad_allocation_nlp.py"
+  code={`import cvxpy as cp
+import numpy as np
+
+alpha = np.array([120.0, 90.0, 150.0])
+beta = np.array([0.02, 0.05, 0.01])
+budget = 200.0
+
+x = cp.Variable(3, nonneg=True)
+conversions = cp.sum(cp.multiply(alpha, cp.log(1 + cp.multiply(beta, x))))
+prob = cp.Problem(cp.Maximize(conversions), [cp.sum(x) <= budget])
+prob.solve()
+
+print("Optimal Ad Spend:", np.round(x.value, 2), "| Expected Conversions:", round(prob.value, 2))`}
+/>
+
+<ChapterSummary>
+- **Multi-commodity flow** models telecom & freight networks sharing finite link capacity.
+- **Diminishing-returns ad spend** has an exact KKT water-filling structure solved globally by CVXPY.
+</ChapterSummary>
+
+<QuickCheck
+  question="In the advertising water-filling KKT condition, what happens to channels whose initial marginal return alpha_k * beta_k is below the shadow price mu*?"
+  options={[
+    "They receive negative spend",
+    "They receive x_k* = 0 (complementary slackness on non-negativity)",
+    "They receive the entire budget",
+  ]}
+  correctIndex={1}
+  explanation="Channels whose maximum marginal return at x=0 cannot beat mu* are priced out and receive zero budget."
+/>
+
+## Exercises
+
+<Exercise number="43.1" level="Beginner" title="Capital Budgeting Logic">
+Write the constraint: "If Project A is selected, at least one of Project B or C must be selected."
+<ExpandableSolution>
+$z_A \le z_B + z_C$.
+</ExpandableSolution>
+</Exercise>
+

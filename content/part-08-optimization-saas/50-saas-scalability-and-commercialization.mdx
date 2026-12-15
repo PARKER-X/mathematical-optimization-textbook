@@ -4,14 +4,14 @@ slug: "saas-scalability-and-commercialization"
 part: "part-08-optimization-saas"
 partTitle: "Part VIII: Building Optimization SaaS"
 partNumber: 8
-chapterNumber: 45
+chapterNumber: 50
 description: "Solver licensing economics (HiGHS vs. Gurobi), cloud CPU/memory autoscaling, usage quotas, B2B pricing models, and enterprise security."
 learningObjectives:
   - "Compare open-source (HiGHS, SCIP, IPOPT) vs. commercial (Gurobi, CPLEX) SaaS licensing."
   - "Design usage-based and value-tiered B2B pricing for optimization products."
 prerequisites:
-  - "Chapter 44: Optimization SaaS Product Design"
-readingTime: "20 min"
+  - "Chapter 49: Optimization SaaS Product Design"
+readingTime: "22 min"
 ---
 
 ## 1. Licensing & Cloud Economics
@@ -26,7 +26,7 @@ readingTime: "20 min"
 
 ## Exercises
 
-<Exercise number="45.1" level="Beginner" title="SaaS Unit Economics">
+<Exercise number="50.1" level="Beginner" title="SaaS Unit Economics">
 Why must an Optimization SaaS track `solve_seconds` and `peak_memory_mb` per tenant?
 <ExpandableSolution>
 Because CPU-bound solver workers dominate cloud compute costs; tracking per-tenant compute prevents noisy-neighbor outages and informs tiered pricing.

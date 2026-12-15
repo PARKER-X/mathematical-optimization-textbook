@@ -2,7 +2,13 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ChevronDown, ChevronRight, Circle } from "lucide-react";
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Circle,
+  Filter,
+} from "lucide-react";
 import type { PartGroup } from "@/types/book";
 import { loadProgress } from "@/lib/progress";
 
@@ -18,6 +24,7 @@ export function LeftSidebar({
   onNavigate,
 }: LeftSidebarProps) {
   const [completedSlugs, setCompletedSlugs] = useState<string[]>([]);
+  const [filterText, setFilterText] = useState("");
   const [expandedParts, setExpandedParts] = useState<Record<string, boolean>>(
     () => {
       const init: Record<string, boolean> = {};
@@ -44,32 +51,56 @@ export function LeftSidebar({
     setExpandedParts((prev) => ({ ...prev, [partKey]: !prev[partKey] }));
   };
 
+  const q = filterText.trim().toLowerCase();
+
   return (
-    <nav aria-label="Book chapters" className="flex flex-col gap-4 text-sm">
-      <div className="rounded-lg border border-hairline bg-surface p-3">
-        <div className="flex items-center justify-between text-xs font-medium text-muted mb-1.5">
-          <span>Reading Progress</span>
-          <span className="font-mono text-ink">
+    <nav aria-label="Book chapters" className="flex flex-col gap-3.5 text-sm">
+      <div className="brutal-card p-3">
+        <div className="flex items-center justify-between font-mono text-[11px] font-medium text-muted mb-1.5">
+          <span>PROGRESS</span>
+          <span className="text-ink font-bold">
             {completedCount}/{totalChapters} ({pct}%)
           </span>
         </div>
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+        <div className="h-2 w-full overflow-hidden rounded-full border border-[var(--border-color)] bg-paper">
           <div
-            className="h-full bg-accent transition-all duration-300"
+            className="h-full bg-[#5eead4] transition-all duration-300"
             style={{ width: `${pct}%` }}
           />
         </div>
       </div>
 
+      {/* Quick Chapter Filter */}
+      <div className="relative">
+        <Filter className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted" />
+        <input
+          type="text"
+          value={filterText}
+          onChange={(e) => setFilterText(e.target.value)}
+          placeholder="Filter chapters..."
+          className="w-full rounded-md border border-hairline bg-surface py-1.5 pl-8 pr-2.5 font-mono text-xs text-ink placeholder:text-muted focus:border-[var(--border-color)] focus:outline-none"
+        />
+      </div>
+
       <div className="space-y-1.5">
         {parts.map((part) => {
-          const isOpen = !!expandedParts[part.part];
+          const matchingChapters = q
+            ? part.chapters.filter(
+                (c) =>
+                  c.title.toLowerCase().includes(q) ||
+                  String(c.chapterNumber).includes(q)
+              )
+            : part.chapters;
+
+          if (q && matchingChapters.length === 0) return null;
+          const isOpen = q ? true : !!expandedParts[part.part];
+
           return (
             <div key={part.part}>
               <button
                 type="button"
                 onClick={() => togglePart(part.part)}
-                className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs font-semibold uppercase tracking-wider text-muted hover:bg-[var(--bg-subtle)] hover:text-ink transition-colors"
+                className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left font-mono text-[11px] font-bold uppercase tracking-wider text-muted hover:bg-[var(--bg-subtle)] hover:text-ink transition-colors"
               >
                 <span className="truncate">{part.partTitle}</span>
                 {isOpen ? (
@@ -80,8 +111,8 @@ export function LeftSidebar({
               </button>
 
               {isOpen && (
-                <ul className="mt-1 space-y-0.5 pl-2 border-l border-hairline ml-2">
-                  {part.chapters.map((ch) => {
+                <ul className="mt-1 space-y-0.5 pl-2 border-l border-[var(--border-color)]/30 ml-2">
+                  {matchingChapters.map((ch) => {
                     const active = ch.slug === currentSlug;
                     const done = completedSlugs.includes(ch.slug);
                     return (
@@ -89,16 +120,22 @@ export function LeftSidebar({
                         <Link
                           href={`/chapters/${ch.slug}`}
                           onClick={onNavigate}
-                          className={`flex items-start gap-2 rounded-md px-2.5 py-1.5 text-[13px] leading-snug transition-colors ${
+                          className={`flex items-start gap-2 rounded-md px-2.5 py-1.5 text-[12.5px] leading-snug transition-colors ${
                             active
-                              ? "bg-accent/10 font-semibold text-accent"
+                              ? "border border-[var(--border-color)] bg-[#5eead4] font-bold text-slate-950 shadow-[1.5px_1.5px_0px_#141413]"
                               : "text-muted hover:bg-[var(--bg-subtle)] hover:text-ink"
                           }`}
                         >
                           {done ? (
-                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                            <CheckCircle2
+                              className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                                active
+                                  ? "text-slate-950"
+                                  : "text-emerald-600 dark:text-emerald-400"
+                              }`}
+                            />
                           ) : (
-                            <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-35" />
+                            <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-40" />
                           )}
                           <span>
                             {ch.chapterNumber}. {ch.title}
@@ -116,4 +153,3 @@ export function LeftSidebar({
     </nav>
   );
 }
-

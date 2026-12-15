@@ -1,0 +1,154 @@
+---
+title: "Project A: Manufacturing Production Optimization & SaaS"
+slug: "project-production-and-manufacturing"
+part: "part-07-case-studies"
+partTitle: "Part VII: Real-World Case Studies & Projects"
+partNumber: 7
+chapterNumber: 39
+description: "Complete end-to-end case study and SaaS project: multi-product manufacturing mix with machine capacities, discrete machine setups (MILP), shadow-price bottleneck analysis, and FastAPI integration."
+learningObjectives:
+  - "Formulate both continuous LP and fixed-setup MILP production planning models."
+  - "Solve a hand-worked numerical manufacturing example and verify dual shadow prices."
+  - "Implement the full Python HiGHS/PuLP solver and package it as a Production Optimization SaaS."
+prerequisites:
+  - "Part VI: Python and Optimization Solvers"
+readingTime: "35 min"
+---
+
+## 1. Business Background & Operational Bottleneck
+
+A mid-sized industrial manufacturer produces $P$ distinct product families (e.g., **Precision Valves**, **Hydraulic Pumps**, **Control Manifolds**) across $M$ shared work centers (**CNC Machining**, **Heat Treatment**, **Final Assembly**, **Quality Testing**). Every week, operations planners face competing pressures:
+- **Sales** wants high-volume runs of the highest-revenue SKU.
+- **Floor supervisors** warn that switching a CNC line between SKUs incurs a $F_p$ fixed setup cost and $S_p$ setup hours.
+- **Finance** wants to maximize total contribution margin while respecting raw material quotas.
+
+**Why spreadsheets fail:** With $50$ SKUs, $12$ work centers, and discrete setup decisions ($y_p \in \{0,1\}$), manual Excel Goal Seek cannot explore $2^{50}$ setup combinations or quantify which machine is the true economic bottleneck.
+
+## 2. Mathematical Formulation (LP → MILP)
+
+Let:
+- $x_p \ge 0$: units of product $p \in P$ manufactured this week (continuous or integer).
+- $y_p \in \{0, 1\}$: $1$ if product line $p$ is set up and activated this week, $0$ otherwise.
+- $r_p$: unit contribution margin (selling price minus variable material/energy cost, USD/unit).
+- $F_p$: fixed weekly changeover/setup cost if product $p$ is produced (USD).
+- $a_{mp}$: hours required on machine $m \in M$ per unit of product $p$ (hr/unit).
+- $s_{mp}$: setup hours consumed on machine $m$ when activating product $p$ (hr).
+- $C_m$: total available hours on machine $m$ this week (hr).
+- $D_p^{\min}, D_p^{\max}$: contracted minimum demand and maximum market cap for product $p$.
+
+<EquationBlock
+  tex="\max_{x, y} \sum_{p \in P} \left( r_p x_p - F_p y_p \right)"
+  number="39.1"
+  caption="Weekly net contribution margin minus fixed setup costs."
+/>
+
+Subject to machine capacity (including setup time), linking bounds, and market demand limits:
+
+<EquationBlock
+  tex="\sum_{p \in P} \left( a_{mp} x_p + s_{mp} y_p \right) \le C_m \quad \forall m \in M, \qquad D_p^{\min} y_p \le x_p \le D_p^{\max} y_p \quad \forall p \in P"
+  number="39.2"
+  caption="Machine-hour capacity with setup consumption and tight Big-M linking."
+/>
+
+Notice why $D_p^{\max}$ is the **tightest valid Big-$M$**: if $y_p = 0$, $0 \le x_p \le 0 \implies x_p = 0$; if $y_p = 1$, $D_p^{\min} \le x_p \le D_p^{\max}$.
+
+## 3. Hand-Worked Synthetic Numerical Example
+
+Consider two products ($P_1$ Valve, $P_2$ Pump) and two machines (Machining $C_1 = 100$ hr, Assembly $C_2 = 80$ hr) with zero setup time ($s_{mp} = 0$) and fixed setup costs $F_1 = 200$ USD, $F_2 = 150$ USD, margins $r_1 = 40$ USD, $r_2 = 50$ USD, and $D_1^{\max} = 60, D_2^{\max} = 50$:
+
+1. **Both active ($y_1 = 1, y_2 = 1$):** Solving the LP $2x_1 + x_2 \le 100$, $x_1 + 2x_2 \le 80$ gives $(x_1, x_2) = (40, 20)$. Gross profit $= 40(40) + 50(20) = 2600$ USD; minus setups $200 + 150 = 350$ USD $\implies$ **Net Profit $= 2250$ USD**.
+2. **Only $P_1$ active ($y_1 = 1, y_2 = 0$):** Max $x_1 = \min(100/2, 80/1, 60) = 50$. Net Profit $= 40(50) - 200 = 1800$ USD.
+3. **Only $P_2$ active ($y_1 = 0, y_2 = 1$):** Max $x_2 = \min(100/1, 80/2, 50) = 40$. Net Profit $= 50(40) - 150 = 1850$ USD.
+
+Therefore, activating both lines at $(40, 20)$ is globally optimal at **$2250$ USD**.
+
+## 4. Complete Python Implementation (PuLP / HiGHS)
+
+<PythonCode
+  filename="project_a_production_milp.py"
+  code={`import pulp
+
+products = ["Valves", "Pumps", "Manifolds"]
+machines = ["CNC", "HeatTreat", "Assembly"]
+
+margin = {"Valves": 40, "Pumps": 50, "Manifolds": 75}
+fixed_setup = {"Valves": 200, "Pumps": 150, "Manifolds": 450}
+d_min = {"Valves": 10, "Pumps": 10, "Manifolds": 5}
+d_max = {"Valves": 60, "Pumps": 50, "Manifolds": 35}
+cap = {"CNC": 120, "HeatTreat": 90, "Assembly": 100}
+
+usage = {
+    ("CNC", "Valves"): 2.0, ("CNC", "Pumps"): 1.0, ("CNC", "Manifolds"): 3.0,
+    ("HeatTreat", "Valves"): 1.0, ("HeatTreat", "Pumps"): 1.5, ("HeatTreat", "Manifolds"): 2.0,
+    ("Assembly", "Valves"): 1.0, ("Assembly", "Pumps"): 2.0, ("Assembly", "Manifolds"): 2.5,
+}
+setup_hrs = {
+    ("CNC", "Valves"): 4.0, ("CNC", "Pumps"): 3.0, ("CNC", "Manifolds"): 6.0,
+    ("HeatTreat", "Valves"): 1.0, ("HeatTreat", "Pumps"): 1.0, ("HeatTreat", "Manifolds"): 2.0,
+    ("Assembly", "Valves"): 1.0, ("Assembly", "Pumps"): 1.0, ("Assembly", "Manifolds"): 2.0,
+}
+
+model = pulp.LpProblem("Production_Mix_MILP", pulp.LpMaximize)
+x = pulp.LpVariable.dicts("qty", products, lowBound=0, cat="Integer")
+y = pulp.LpVariable.dicts("active", products, cat="Binary")
+
+model += pulp.lpSum(margin[p] * x[p] - fixed_setup[p] * y[p] for p in products)
+
+for m in machines:
+    model += (
+        pulp.lpSum(usage[m, p] * x[p] + setup_hrs[m, p] * y[p] for p in products) <= cap[m],
+        f"Cap_{m}",
+    )
+
+for p in products:
+    model += x[p] >= d_min[p] * y[p], f"Min_{p}"
+    model += x[p] <= d_max[p] * y[p], f"Max_{p}"
+
+model.solve(pulp.PULP_CBC_CMD(msg=False))
+print("Status:", pulp.LpStatus[model.status], "| Net Profit:", pulp.value(model.objective))
+for p in products:
+    print(f"  {p}: active={int(y[p].varValue)}, qty={int(x[p].varValue)}")`}
+/>
+
+## 5. Converting Project A into a Commercial SaaS
+
+<MermaidDiagram
+  chart={`flowchart LR
+    CSV[Upload BOM & Machine CSV] --> VAL[Pydantic Schema Validator]
+    VAL --> ENG[Production MILP Builder]
+    ENG --> SOL[HiGHS Worker Container]
+    SOL --> KPI[Net Profit & Bottleneck Utilization]
+    KPI --> UI[What-If Overtime Scenario Dashboard]`}
+  caption="Figure 39.1: End-to-end Production Optimization SaaS workflow."
+/>
+
+- **Database tables:** `products`, `machines`, `bom_routing`, `scenarios`, `optimization_jobs`.
+- **Key SaaS feature:** Fix $y_p$ from the MILP solution and re-solve the continuous LP to display **machine shadow prices** ("Buying 10 hours of CNC overtime adds +280 USD net profit").
+- **Limitations:** Deterministic weekly model assumes static demand and zero machine breakdowns; extend with multi-period inventory balance ($I_{pt}$) for rolling-horizon planning.
+
+<ChapterSummary>
+- Separating discrete **setup activation ($y_p$)** from continuous/integer **production volume ($x_p$)** captures real factory economics.
+- Using $D_p^{\max}$ as Big-$M$ keeps the LP relaxation tight and Branch-and-Bound fast.
+</ChapterSummary>
+
+<QuickCheck
+  question="In Eq. (39.2), why do we write x_p <= D_p^max * y_p instead of x_p <= 10^9 * y_p?"
+  options={[
+    "Because 10^9 causes integer overflow in Python",
+    "Tight Big-M bounds shrink the LP relaxation gap and speed up Branch-and-Bound",
+    "Because D_p^max is always 1",
+  ]}
+  correctIndex={1}
+  explanation="Oversized Big-M values allow tiny fractional y_p in the LP relaxation to support large x_p without paying the fixed setup cost F_p."
+/>
+
+## Exercises
+
+<Exercise number="39.1" level="Intermediate" title="Adding Overtime Capacity">
+Modify Eq. (39.2) so machine $m$ can buy up to $O_m^{\max}$ hours of overtime $o_m \ge 0$ at cost $w_m$ USD/hr.
+<ExpandableSolution>
+Add decision variable $0 \le o_m \le O_m^{\max}$, subtract $\sum_m w_m o_m$ from the objective, and change the machine capacity constraint to:
+$$\sum_{p \in P} (a_{mp} x_p + s_{mp} y_p) \le C_m + o_m.$$
+</ExpandableSolution>
+</Exercise>
+

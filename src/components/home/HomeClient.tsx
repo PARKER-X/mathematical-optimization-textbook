@@ -574,13 +574,35 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
 
         {/* SECTION 10 / COMPLETE CURRICULUM */}
         <section id="curriculum" className="space-y-5 scroll-mt-20">
-          <div>
-            <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
-              10 / COMPLETE CURRICULUM
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
+                10 / COMPLETE CURRICULUM
+              </div>
+              <h2 className="mt-1 font-serif text-3xl font-extrabold tracking-tight text-ink">
+                Table of Contents ({totalChapters} Chapters)
+              </h2>
             </div>
-            <h2 className="mt-1 font-serif text-3xl font-extrabold tracking-tight text-ink">
-              Table of Contents ({totalChapters} Chapters)
-            </h2>
+            <div className="flex gap-2 font-mono text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  const allOpen: Record<string, boolean> = {};
+                  parts.forEach((p) => (allOpen[p.part] = true));
+                  setOpenParts(allOpen);
+                }}
+                className="brutal-btn rounded-md bg-surface px-3 py-1.5 font-semibold text-ink"
+              >
+                Expand all
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpenParts({})}
+                className="brutal-btn rounded-md bg-surface px-3 py-1.5 font-semibold text-ink"
+              >
+                Collapse all
+              </button>
+            </div>
           </div>
 
           <div className="brutal-card overflow-hidden divide-y divide-[var(--border-color)]">

@@ -4,20 +4,20 @@ slug: "designing-optimization-apis"
 part: "part-08-optimization-saas"
 partTitle: "Part VIII: Building Optimization SaaS"
 partNumber: 8
-chapterNumber: 42
-description: "RESTful FastAPI endpoints for datasets, validation, job submission (202 Accepted), status polling, cancellation, scenario comparison, and result exports."
+chapterNumber: 47
+description: "RESTful FastAPI endpoints for projects, datasets, validation, job submission (202 Accepted), status polling, cancellation, scenario comparison, and result exports."
 learningObjectives:
   - "Design asynchronous job-submission and polling endpoints in FastAPI."
-  - "Structure clean Pydantic request/response schemas and error codes."
+  - "Structure clean Pydantic request/response schemas and versioned API routes."
 prerequisites:
-  - "Chapter 41: Building a Reusable Optimization Engine"
+  - "Chapter 46: Building a Reusable Optimization Engine"
 readingTime: "22 min"
 ---
 
-## 1. Asynchronous FastAPI Endpoints
+## 1. Core Optimization SaaS API Surface
 
 <PythonCode
-  filename="ch42_fastapi_routes.py"
+  filename="optimization_api_v1.py"
   code={`from fastapi import FastAPI, BackgroundTasks, HTTPException
 from pydantic import BaseModel, Field
 import uuid
@@ -27,6 +27,7 @@ JOBS: dict[str, dict] = {}
 
 class SolveRequest(BaseModel):
     project_id: str
+    dataset_version_id: str
     time_limit_sec: int = Field(default=60, ge=5, le=900)
     mip_gap: float = Field(default=0.01, ge=0.0, le=0.2)
 
@@ -49,7 +50,7 @@ def get_job(job_id: str):
 
 ## Exercises
 
-<Exercise number="42.1" level="Beginner" title="HTTP Status Code">
+<Exercise number="47.1" level="Beginner" title="HTTP Status Code">
 Why does `POST /v1/jobs` return `202 Accepted` instead of `200 OK`?
 <ExpandableSolution>
 `202 Accepted` signals that the optimization job has been validated and queued for asynchronous background execution.

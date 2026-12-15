@@ -27,10 +27,26 @@ export function ReadingShell({
   const [searchOpen, setSearchOpen] = useState(false);
   const [leftDrawerOpen, setLeftDrawerOpen] = useState(false);
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
+  const [scrollPct, setScrollPct] = useState(0);
 
   useEffect(() => {
     setLastRead(currentSlug);
   }, [currentSlug]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const doc = document.documentElement;
+      const max = doc.scrollHeight - doc.clientHeight;
+      if (max <= 0) {
+        setScrollPct(100);
+        return;
+      }
+      setScrollPct(Math.min(100, Math.max(0, (window.scrollY / max) * 100)));
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -51,7 +67,7 @@ export function ReadingShell({
         : "prose-size-md";
 
   return (
-    <div className="min-h-screen flex flex-col bg-paper text-ink">
+    <div className="min-h-screen flex flex-col text-ink">
       <SiteHeader
         showReadingControls
         onOpenSearch={() => setSearchOpen(true)}
@@ -59,9 +75,17 @@ export function ReadingShell({
         onOpenRightDrawer={() => setRightDrawerOpen(true)}
       />
 
+      {/* Chapter Reading Scroll Progress Bar */}
+      <div className="no-print sticky top-14 z-30 h-1 w-full bg-[var(--bg-subtle)]">
+        <div
+          className="h-full bg-[#5eead4] transition-[width] duration-100"
+          style={{ width: `${scrollPct}%` }}
+        />
+      </div>
+
       <div className="mx-auto flex w-full max-w-[1440px] flex-1 gap-8 px-4 sm:px-6 py-8">
         {/* Desktop Left Sidebar */}
-        <aside className="no-print hidden xl:block w-[270px] shrink-0">
+        <aside className="no-print hidden xl:block w-[280px] shrink-0">
           <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-2">
             <LeftSidebar parts={parts} currentSlug={currentSlug} />
           </div>
@@ -69,13 +93,13 @@ export function ReadingShell({
 
         {/* Center Content */}
         <main className="min-w-0 flex-1">
-          <article className={`mx-auto max-w-[72ch] ${sizeClass}`}>
+          <article className={`mx-auto max-w-[74ch] ${sizeClass}`}>
             {children}
           </article>
         </main>
 
         {/* Desktop Right Sidebar */}
-        <aside className="no-print hidden lg:block w-[230px] shrink-0">
+        <aside className="no-print hidden lg:block w-[235px] shrink-0">
           <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pl-2">
             <RightSidebar headings={headings} slug={currentSlug} />
           </div>
@@ -89,11 +113,13 @@ export function ReadingShell({
           onClick={() => setLeftDrawerOpen(false)}
         >
           <div
-            className="h-full w-80 max-w-[85vw] overflow-y-auto border-r border-hairline bg-paper p-5"
+            className="h-full w-80 max-w-[85vw] overflow-y-auto border-r-[1.5px] border-[var(--border-color)] bg-paper p-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
-              <span className="text-sm font-semibold text-ink">Chapters</span>
+              <span className="font-serif text-base font-bold text-ink">
+                Chapters
+              </span>
               <button
                 type="button"
                 onClick={() => setLeftDrawerOpen(false)}
@@ -118,11 +144,11 @@ export function ReadingShell({
           onClick={() => setRightDrawerOpen(false)}
         >
           <div
-            className="h-full w-72 max-w-[85vw] overflow-y-auto border-l border-hairline bg-paper p-5"
+            className="h-full w-72 max-w-[85vw] overflow-y-auto border-l-[1.5px] border-[var(--border-color)] bg-paper p-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
-              <span className="text-sm font-semibold text-ink">
+              <span className="font-serif text-base font-bold text-ink">
                 On This Page
               </span>
               <button
@@ -146,4 +172,3 @@ export function ReadingShell({
     </div>
   );
 }
-
