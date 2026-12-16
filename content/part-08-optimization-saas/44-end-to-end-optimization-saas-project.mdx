@@ -118,9 +118,12 @@ CREATE TABLE optimization_jobs (
 );`}
 />
 
-## 7. Build It Yourself: 12-Lesson Step-by-Step Course
+## 7. Build It Yourself: Interactive Zero-to-SaaS Course
 
-Follow the 12 lessons below to construct `opt_saas/` from scratch—from `requirements.txt` and Pydantic schemas to HiGHS LP/MILP, CVXPY portfolio QP, FastAPI, and `pytest`. Your progress is saved automatically in your browser:
+Even if you have **zero prior background** in Operations Research or backend APIs, work through Lessons 01–12 in order:
+1. Read **Why This Matters (Zero Jargon)** and **First-Principles Math ↔ Code** first—understand *what decision* the code makes before looking at Python syntax.
+2. Click each **Line Guide** card to highlight and inspect the exact lines implementing that math or engineering rule.
+3. Click **Simulate Run in Browser** to see expected terminal/HTTP output, then pass the **Check Your Understanding** quiz before moving on.
 
 <TwelveLessonCourse />
 
@@ -135,6 +138,16 @@ Adjust capacities and profit weights on the left, toggle **Enforce Integer Varia
 - **Hide Jargon Behind Planner Workflows:** Translate `Primal Infeasible` into *"Region North demand (1,200) exceeds warehouse capacity (900) by 300 units"* and translate duals $y_i^*$ into *"Adding 10 Assembly hours yields +200 USD weekly profit."*
 - **Licensing Economics:** Start with **HiGHS** (`MIT`), **Google OR-Tools** (`Apache 2.0`), and **CVXPY** (`Apache 2.0`) for zero per-seat royalties. Upgrade to commercial OEM licenses (**Gurobi / CPLEX**) only when enterprise customers require maximum speed on massive MILPs.
 - **Compute Quotas & Pricing:** Track `solve_seconds` and `peak_memory_mb` per tenant; price by concurrent solver slots, solve-time tiers, and operational scale (warehouses, SKUs, or vehicles managed).
+
+## 10. Playbook: Build & Launch Your Own Optimization SaaS
+
+Once you complete Lessons 01–12, you can turn `opt_saas/` into **your own commercial SaaS** for any industry by following this 5-step blueprint:
+
+1. **Find a Painful Recurring Decision (Not Just Data Visualization):** Look for operations teams rebuilding fragile Excel workbooks every day or week—courier delivery routing, clinic/nurse shift rostering, factory steel/wood cutting stock, warehouse replenishment, or cloud/battery scheduling.
+2. **Write the 3-Question Mathematical Spec First:** Before touching FastAPI or UI components, write down on one page: (a) **Variables $x$** (*what numbers can we choose, and are they continuous or binary/integer?*), (b) **Objective $c^T x$** (*which exact dollar profit, cost, or tardiness score are we optimizing?*), and (c) **Constraints $Ax \le b$** (*what physical, budget, safety-stock, or regulatory limits must hold 100% of the time?*).
+3. **Swap Only the Model File (`models/your_domain.py`):** Keep `schemas.py` (input bounds + HTTP 422 errors), `solvers/validator.py` (1e-6 feasibility airbag), `queue_worker.py` (async timeout/failure isolation), `schema.sql` (immutable `dataset_versions` audit trail), and `main.py` (`202 Accepted` + polling) almost untouched—only swap the math kernel!
+4. **Ship Scenario Comparison & Clear ROI Metrics:** Planners do not want raw dual vectors; show side-by-side comparison cards (*"Current Spreadsheet Plan vs. Optimal Plan: +14,200 USD/month savings"*), highlight bottlenecks via shadow prices, and warn clearly on infeasible inputs (*"Week 1 safety stock exceeds starting inventory - Week 1 demand"*).
+5. **Lock In Correctness Before Launching:** Write at least three `pytest` assertions matching hand-worked small examples, known infeasible cases, and LP-vs-MILP integrality gaps, then enforce tenant quotas (`time_limit` + active job cap) in your API gateway before onboarding paying teams.
 
 <ChapterSummary>
 - Separate **FastAPI web I/O** from **isolated solver workers** with strict timeouts and memory limits.

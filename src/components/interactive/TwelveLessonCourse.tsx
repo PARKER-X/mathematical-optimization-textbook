@@ -1,7 +1,21 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Check, CheckCircle2, Circle, Copy, Terminal } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  Circle,
+  Copy,
+  HelpCircle,
+  Lightbulb,
+  Play,
+  Rocket,
+  Sigma,
+  Terminal,
+} from "lucide-react";
 import { TWELVE_LESSONS } from "@/data/optSaasProject";
 
 const COURSE_STORAGE_KEY = "math-opt-12lesson-course-v1";
@@ -10,6 +24,12 @@ export function TwelveLessonCourse() {
   const [activeId, setActiveId] = useState(1);
   const [completedIds, setCompletedIds] = useState<number[]>([]);
   const [copied, setCopied] = useState(false);
+  const [activeGuideIdx, setActiveGuideIdx] = useState(0);
+  const [simulatedLessonIds, setSimulatedLessonIds] = useState<Record<number, boolean>>({});
+  const [quizAnswers, setQuizAnswers] = useState<Record<number, number | null>>({});
+
+  const codeContainerRef = useRef<HTMLDivElement | null>(null);
+  const lineRefs = useRef<Record<number, HTMLDivElement | null>>({});
 
   useEffect(() => {
     try {
@@ -23,11 +43,43 @@ export function TwelveLessonCourse() {
     }
   }, []);
 
-  const toggleComplete = (id: number) => {
+  const lesson =
+    TWELVE_LESSONS.find((l) => l.id === activeId) || TWELVE_LESSONS[0];
+  const isDone = completedIds.includes(lesson.id);
+  const pct = Math.round((completedIds.length / TWELVE_LESSONS.length) * 100);
+  const codeLines = lesson.code.trimEnd().split("\n");
+  const activeGuide = lesson.lineGuides[activeGuideIdx] || lesson.lineGuides[0];
+  const hasSimulated = !!simulatedLessonIds[lesson.id];
+  const chosenQuiz = quizAnswers[lesson.id] ?? null;
+
+  useEffect(() => {
+    setActiveGuideIdx(0);
+    if (codeContainerRef.current) {
+      codeContainerRef.current.scrollTop = 0;
+    }
+  }, [activeId]);
+
+  useEffect(() => {
+    if (!activeGuide || !codeContainerRef.current) return;
+    const container = codeContainerRef.current;
+    const target = lineRefs.current[activeGuide.startLine];
+    if (!target) return;
+    const targetTop = target.offsetTop - container.offsetTop;
+    const desiredScroll = Math.max(0, targetTop - container.clientHeight * 0.25);
+    container.scrollTo({ top: desiredScroll, behavior: "smooth" });
+  }, [activeGuideIdx, activeGuide]);
+
+  const markComplete = (id: number, forceTrue?: boolean) => {
     setCompletedIds((prev) => {
-      const next = prev.includes(id)
-        ? prev.filter((x) => x !== id)
-        : [...prev, id];
+      const exists = prev.includes(id);
+      const next =
+        forceTrue === true
+          ? exists
+            ? prev
+            : [...prev, id]
+          : exists
+            ? prev.filter((x) => x !== id)
+            : [...prev, id];
       try {
         window.localStorage.setItem(COURSE_STORAGE_KEY, JSON.stringify(next));
       } catch {
@@ -36,11 +88,6 @@ export function TwelveLessonCourse() {
       return next;
     });
   };
-
-  const lesson =
-    TWELVE_LESSONS.find((l) => l.id === activeId) || TWELVE_LESSONS[0];
-  const isDone = completedIds.includes(lesson.id);
-  const pct = Math.round((completedIds.length / TWELVE_LESSONS.length) * 100);
 
   const handleCopy = async () => {
     try {
@@ -57,19 +104,22 @@ export function TwelveLessonCourse() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
-            07 / BUILD IT STEP BY STEP
+            07 / INTERACTIVE ZERO-TO-SAAS TUTORIAL
           </div>
           <h2 className="mt-1 font-serif text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
-            The 12-lesson end-to-end course
+            The 12-lesson first-principles course
           </h2>
           <p className="mt-2 max-w-2xl text-sm text-muted">
-            Build <code className="font-mono">opt_saas/</code> one file at a time—from <code className="font-mono">requirements.txt</code> and LP matrices to FastAPI and pytest. Progress is saved automatically in your browser.
+            Built for complete beginners: start with plain-English intuition, map every mathematical equation to exact Python lines, inspect line-by-line highlights, run simulated checks in-browser, test yourself, and see how to adapt each piece into your own Optimization SaaS.
           </p>
         </div>
 
         <div className="brutal-card px-4 py-2.5 flex items-center gap-3 font-mono text-xs">
           <span className="text-muted">
-            Progress: <strong className="text-ink">{completedIds.length} / {TWELVE_LESSONS.length}</strong>
+            Progress:{" "}
+            <strong className="text-ink">
+              {completedIds.length} / {TWELVE_LESSONS.length}
+            </strong>
           </span>
           <div className="h-2 w-24 overflow-hidden rounded-full border border-[var(--border-color)] bg-paper">
             <div
@@ -80,21 +130,24 @@ export function TwelveLessonCourse() {
         </div>
       </div>
 
-      {/* 3-Step Workflow Pills */}
+      {/* 4-Step Learning Method Pills */}
       <div className="flex flex-wrap gap-2 font-mono text-xs">
         <span className="brutal-card px-3 py-1.5">
-          1. Read the goal &amp; math code slice
+          1. Plain-English &amp; Math Bridge
         </span>
         <span className="brutal-card px-3 py-1.5">
-          2. Run the command in <code className="font-bold">opt_saas/</code>
+          2. Click Line-by-Line Guides
         </span>
         <span className="brutal-card px-3 py-1.5">
-          3. Verify the checkpoint &amp; mark complete
+          3. Simulate Command &amp; Mini-Quiz
+        </span>
+        <span className="brutal-card px-3 py-1.5">
+          4. Adapt to Your Own SaaS
         </span>
       </div>
 
-      {/* 2-Column Lesson Selector + Detail */}
-      <div className="grid gap-5 lg:grid-cols-[0.85fr_1.35fr] items-start">
+      {/* 2-Column Lesson Selector + Interactive Studio */}
+      <div className="grid gap-5 lg:grid-cols-[0.78fr_1.42fr] items-start">
         <div className="min-w-0 space-y-2">
           {TWELVE_LESSONS.map((l) => {
             const active = l.id === activeId;
@@ -124,8 +177,9 @@ export function TwelveLessonCourse() {
           })}
         </div>
 
-        <div className="brutal-card min-w-0 p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="brutal-card min-w-0 p-5 space-y-5">
+          {/* Header + Badge + Complete Toggle */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
             <div className="flex items-center gap-2 font-mono text-xs">
               <span className="text-muted">
                 Lesson {lesson.id} of {TWELVE_LESSONS.length}
@@ -139,11 +193,9 @@ export function TwelveLessonCourse() {
             </div>
             <button
               type="button"
-              onClick={() => toggleComplete(lesson.id)}
+              onClick={() => markComplete(lesson.id)}
               className={`brutal-btn rounded-md px-3 py-1.5 font-mono text-xs font-bold ${
-                isDone
-                  ? "bg-[#86efac] text-slate-950"
-                  : "bg-paper text-ink"
+                isDone ? "bg-[#86efac] text-slate-950" : "bg-paper text-ink"
               }`}
             >
               {isDone ? "✓ Completed" : "Mark complete"}
@@ -157,49 +209,263 @@ export function TwelveLessonCourse() {
             <p className="mt-1 text-sm text-muted">{lesson.goal}</p>
           </div>
 
-          {/* Code Block */}
-          <div className="rounded-lg border border-[var(--border-color)] overflow-hidden">
-            <div className="flex items-center justify-between border-b border-[var(--border-color)] bg-[var(--bg-subtle)] px-3.5 py-2">
-              <span className="font-mono text-xs font-semibold text-ink">
-                {lesson.file}
-              </span>
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="inline-flex items-center gap-1 rounded border border-[var(--border-color)] bg-surface px-2 py-0.5 font-mono text-[11px] font-medium text-ink"
-              >
-                {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                <span>{copied ? "Copied" : "Copy"}</span>
-              </button>
+          {/* 1. First-Principles Intuition & Math-to-Code Bridge */}
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="rounded-lg border border-hairline bg-[#fcd34d]/15 p-3.5 space-y-1.5">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+                <Lightbulb className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                <span>Why This Matters (Zero Jargon)</span>
+              </div>
+              <p className="text-xs leading-relaxed text-ink/90">
+                {lesson.plainEnglish}
+              </p>
             </div>
-            <pre className="overflow-x-auto p-3.5 font-mono text-xs leading-relaxed text-ink max-h-64">
-              {lesson.code}
-            </pre>
+
+            <div className="rounded-lg border border-hairline bg-[#93c5fd]/15 p-3.5 space-y-1.5">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+                <Sigma className="h-3.5 w-3.5 text-sky-700 dark:text-sky-300" />
+                <span>First-Principles Math ↔ Code</span>
+              </div>
+              <p className="text-xs leading-relaxed text-ink/90">
+                {lesson.mathBridge}
+              </p>
+            </div>
           </div>
 
-          {/* Run & Verify */}
-          <div className="grid gap-3 sm:grid-cols-2 text-xs">
-            <div className="rounded-lg border border-hairline bg-paper/70 p-3">
-              <div className="mb-1 flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase text-muted">
-                <Terminal className="h-3 w-3" />
-                <span>Run Command</span>
+          {/* 2. Code Viewer + Clickable Line-by-Line Guides */}
+          <div className="grid gap-3 xl:grid-cols-[1.25fr_0.95fr] items-start">
+            <div className="min-w-0 rounded-lg border border-[var(--border-color)] overflow-hidden">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--border-color)] bg-[var(--bg-subtle)] px-3.5 py-2">
+                <span className="truncate font-mono text-xs font-semibold text-ink">
+                  opt_saas/{lesson.file}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--border-color)] bg-surface px-2 py-0.5 font-mono text-[11px] font-medium text-ink"
+                >
+                  {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                  <span>{copied ? "Copied" : "Copy"}</span>
+                </button>
               </div>
-              <code className="font-mono text-[11px] text-ink break-all">
-                {lesson.command}
-              </code>
+              <div
+                ref={codeContainerRef}
+                className="max-h-72 overflow-auto p-2.5 font-mono text-xs leading-relaxed bg-paper/50"
+              >
+                <div className="w-max min-w-full">
+                  {codeLines.map((line, i) => {
+                    const ln = i + 1;
+                    const highlighted =
+                      activeGuide &&
+                      ln >= activeGuide.startLine &&
+                      ln <= activeGuide.endLine;
+                    return (
+                      <div
+                        key={ln}
+                        ref={(el) => {
+                          lineRefs.current[ln] = el;
+                        }}
+                        onClick={() => {
+                          const found = lesson.lineGuides.findIndex(
+                            (g) => ln >= g.startLine && ln <= g.endLine
+                          );
+                          if (found !== -1) setActiveGuideIdx(found);
+                        }}
+                        className={`flex gap-3 rounded px-2 py-0.5 cursor-pointer transition-colors ${
+                          highlighted
+                            ? "bg-[#fcd34d]/35 dark:bg-[#fcd34d]/20"
+                            : "hover:bg-[var(--bg-subtle)]/70"
+                        }`}
+                      >
+                        <span className="w-5 shrink-0 select-none text-right text-muted">
+                          {ln}
+                        </span>
+                        <code className="whitespace-pre font-mono text-ink">
+                          {line || " "}
+                        </code>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
-            <div className="rounded-lg border border-hairline bg-[#5eead4]/15 p-3">
-              <div className="mb-1 font-mono text-[10px] font-bold uppercase text-muted">
-                Verify Checkpoint
+
+            <div className="min-w-0 rounded-lg border border-hairline bg-paper/60 p-3 space-y-2">
+              <div className="flex items-center gap-1.5 border-b border-hairline pb-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+                <BookOpen className="h-3.5 w-3.5 text-[#0d9488] dark:text-[#5eead4]" />
+                <span>Click Line Guide</span>
               </div>
-              <div className="font-mono text-[11px] text-ink">
-                {lesson.checkpoint}
+              <div className="max-h-60 overflow-y-auto space-y-2 pr-0.5">
+                {lesson.lineGuides.map((g, idx) => {
+                  const isCurrent = idx === activeGuideIdx;
+                  return (
+                    <button
+                      key={g.lines}
+                      type="button"
+                      onClick={() => setActiveGuideIdx(idx)}
+                      className={`w-full rounded-md border p-2.5 text-left transition-colors ${
+                        isCurrent
+                          ? "border-[var(--border-color)] bg-[#fcd34d]/25"
+                          : "border-hairline bg-surface hover:border-[var(--border-color)]"
+                      }`}
+                    >
+                      <div className="font-mono text-[10px] font-bold text-muted">
+                        {g.lines}
+                      </div>
+                      <div className="text-xs font-bold text-ink">{g.title}</div>
+                      <p className="mt-1 text-[11px] leading-relaxed text-ink/85">
+                        {g.explanation}
+                      </p>
+                    </button>
+                  );
+                })}
               </div>
             </div>
+          </div>
+
+          {/* 3. Interactive Command Runner & Expected Output */}
+          <div className="rounded-lg border border-[var(--border-color)] bg-paper/70 p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+                <Terminal className="h-3.5 w-3.5" />
+                <span>Run Command &amp; Verify Checkpoint</span>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setSimulatedLessonIds((prev) => ({ ...prev, [lesson.id]: true }))
+                }
+                className="brutal-btn inline-flex items-center gap-1.5 rounded-md bg-[#5eead4] px-3 py-1 font-mono text-[11px] font-bold text-slate-950"
+              >
+                <Play className="h-3 w-3" />
+                <span>{hasSimulated ? "Re-run Simulation" : "Simulate Run in Browser"}</span>
+              </button>
+            </div>
+
+            <div className="grid gap-2.5 sm:grid-cols-2 text-xs">
+              <div className="rounded border border-hairline bg-surface p-2.5">
+                <div className="font-mono text-[10px] font-bold uppercase text-muted mb-1">
+                  Terminal Command
+                </div>
+                <code className="font-mono text-[11px] text-ink break-all">
+                  {lesson.command}
+                </code>
+              </div>
+              <div className="rounded border border-hairline bg-[#5eead4]/15 p-2.5">
+                <div className="font-mono text-[10px] font-bold uppercase text-muted mb-1">
+                  Expected Checkpoint
+                </div>
+                <div className="font-mono text-[11px] text-ink">
+                  {lesson.checkpoint}
+                </div>
+              </div>
+            </div>
+
+            {hasSimulated && (
+              <div className="rounded-md border border-emerald-700 bg-[#141413] p-3 font-mono text-[11px] text-zinc-100 overflow-x-auto">
+                <div className="mb-1 flex items-center justify-between text-[10px] text-[#5eead4]">
+                  <span>SIMULATED TERMINAL OUTPUT</span>
+                  <span>✓ CHECKPOINT PASSED</span>
+                </div>
+                <pre className="whitespace-pre-wrap leading-relaxed">
+                  {lesson.simulatedOutput}
+                </pre>
+              </div>
+            )}
+          </div>
+
+          {/* 4. Check Your Understanding Mini-Quiz */}
+          <div className="rounded-lg border border-hairline bg-paper/70 p-3.5 space-y-2.5">
+            <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+              <HelpCircle className="h-3.5 w-3.5 text-[#8b5cf6]" />
+              <span>Check Your Understanding — Problem Statement</span>
+            </div>
+            <div className="text-xs font-bold text-ink">{lesson.quiz.question}</div>
+            <div className="space-y-1.5">
+              {lesson.quiz.options.map((opt, idx) => {
+                const isChosen = chosenQuiz === idx;
+                const isRight = idx === lesson.quiz.correctIndex;
+                let cls =
+                  "border-hairline bg-surface text-ink hover:border-[var(--border-color)]";
+                if (chosenQuiz !== null) {
+                  if (isRight) {
+                    cls = "border-emerald-700 bg-[#86efac] text-slate-950 font-semibold";
+                  } else if (isChosen) {
+                    cls = "border-rose-700 bg-rose-200 dark:bg-rose-950/60 text-ink";
+                  }
+                }
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() =>
+                      setQuizAnswers((prev) => ({ ...prev, [lesson.id]: idx }))
+                    }
+                    className={`w-full rounded border px-3 py-2 text-left text-xs transition-colors ${cls}`}
+                  >
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+            {chosenQuiz !== null && (
+              <div className="rounded border border-hairline bg-[var(--bg-subtle)]/80 px-3 py-2 text-xs text-ink/90">
+                <strong>
+                  {chosenQuiz === lesson.quiz.correctIndex ? "✓ Correct: " : "Explanation: "}
+                </strong>
+                {lesson.quiz.explanation}
+              </div>
+            )}
+          </div>
+
+          {/* 5. Build Your Own SaaS Playbook */}
+          <div className="rounded-lg border border-hairline bg-[#86efac]/15 p-3.5 space-y-1">
+            <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+              <Rocket className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+              <span>How to Adapt This Step for Your Own SaaS</span>
+            </div>
+            <p className="text-xs leading-relaxed text-ink/90">
+              {lesson.saasPlaybook}
+            </p>
+          </div>
+
+          {/* 6. Linear Prev / Complete & Continue Footer */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-3">
+            <button
+              type="button"
+              disabled={lesson.id === 1}
+              onClick={() => setActiveId((id) => Math.max(1, id - 1))}
+              className="brutal-btn inline-flex items-center gap-1.5 rounded-md bg-surface px-3 py-1.5 font-mono text-xs font-semibold text-ink disabled:opacity-40"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Previous Lesson</span>
+            </button>
+
+            {lesson.id < TWELVE_LESSONS.length ? (
+              <button
+                type="button"
+                onClick={() => {
+                  markComplete(lesson.id, true);
+                  setActiveId((id) => Math.min(TWELVE_LESSONS.length, id + 1));
+                }}
+                className="brutal-btn inline-flex items-center gap-1.5 rounded-md bg-[#5eead4] px-3.5 py-1.5 font-mono text-xs font-bold text-slate-950"
+              >
+                <span>Complete &amp; Next Lesson</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => markComplete(lesson.id, true)}
+                className="brutal-btn inline-flex items-center gap-1.5 rounded-md bg-[#86efac] px-3.5 py-1.5 font-mono text-xs font-bold text-slate-950"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span>Finish Course</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
     </section>
   );
 }
-
