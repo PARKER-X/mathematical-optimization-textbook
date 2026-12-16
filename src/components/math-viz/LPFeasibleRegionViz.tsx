@@ -264,7 +264,7 @@ export function LPFeasibleRegionViz() {
         <div className="space-y-3.5 text-xs">
           <div>
             <div className="flex justify-between font-medium text-ink mb-1">
-              <span>Labor RHS (b₁): 2x₁ + x₂ ≤ {b1}</span>
+              <span>Resource 1 RHS (b₁): 2x₁ + x₂ ≤ {b1}</span>
             </div>
             <input
               type="range"
@@ -278,7 +278,7 @@ export function LPFeasibleRegionViz() {
           </div>
           <div>
             <div className="flex justify-between font-medium text-ink mb-1">
-              <span>Machine RHS (b₂): x₁ + 2x₂ ≤ {b2}</span>
+              <span>Resource 2 RHS (b₂): x₁ + 2x₂ ≤ {b2}</span>
             </div>
             <input
               type="range"
@@ -320,8 +320,8 @@ export function LPFeasibleRegionViz() {
           </div>
           <div className="rounded border border-hairline bg-[var(--bg-subtle)]/60 p-2.5 text-[11px] text-muted space-y-1">
             <div><span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-700 mr-1.5 align-middle" />Optimal vertex &amp; iso-profit line</div>
-            <div><span className="inline-block w-2.5 h-0.5 bg-[#1e3a5f] mr-1.5 align-middle" />Labor constraint</div>
-            <div><span className="inline-block w-2.5 h-0.5 bg-[#b45309] mr-1.5 align-middle" />Machine constraint</div>
+            <div><span className="inline-block w-2.5 h-0.5 bg-[#1e3a5f] mr-1.5 align-middle" />Resource 1 (2x₁ + x₂ ≤ b₁)</div>
+            <div><span className="inline-block w-2.5 h-0.5 bg-[#b45309] mr-1.5 align-middle" />Resource 2 (x₁ + 2x₂ ≤ b₂)</div>
           </div>
         </div>
       </div>

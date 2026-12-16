@@ -92,7 +92,7 @@ export function RightSidebar({
             title="Save this chapter as PDF via Print"
           >
             <Download className="h-3.5 w-3.5" />
-            <span>Chapter PDF</span>
+            <span>Save PDF</span>
           </button>
           <button
             type="button"
@@ -122,7 +122,7 @@ export function RightSidebar({
                       h.level === 3 ? "pl-5" : "pl-3"
                     } ${
                       isActive
-                        ? "border-accent font-medium text-accent"
+                        ? "border-[#0d9488] dark:border-[#5eead4] font-semibold text-teal-800 dark:text-[#5eead4]"
                         : "border-transparent text-muted hover:text-ink"
                     }`}
                   >

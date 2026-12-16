@@ -78,7 +78,7 @@ const TAXONOMY_ROWS = [
     name: "Convex NLP",
     bg: "#93c5fd",
     summary: "Curved objectives and constraints (portfolio variance, diminishing returns) where every local optimum is a certified global optimum.",
-    meta: "Condition: ∇²f(x) ⪰ 0 · KKT sufficient",
+    meta: "Condition: ∇²f(x) ⪰ 0 · Bowl-shaped (convex) so local = global",
     links: [
       { label: "ch06-convexity", slug: "convexity-the-most-important-bridge" },
       { label: "ch26-convex-nlp", slug: "convex-nonlinear-programming" },
@@ -89,7 +89,7 @@ const TAXONOMY_ROWS = [
     name: "Nonconvex NLP",
     bg: "#f9a8d4",
     summary: "Multiple local valleys and saddle points. Gradient methods find local KKT points; spatial Branch & Bound seeks global certificates.",
-    meta: "Solvers: IPOPT, SQP, Spatial B&B",
+    meta: "Solvers: IPOPT, SQP, Spatial Branch & Bound",
     links: [
       { label: "ch25-kkt", slug: "constrained-nonlinear-optimization" },
       { label: "ch27-nonconvex", slug: "nonconvex-optimization" },
@@ -100,7 +100,7 @@ const TAXONOMY_ROWS = [
     name: "Stochastic",
     bg: "#c4b5fd",
     summary: "Decisions made before uncertain demand or prices are realized, hedged with two-stage recourse or robust uncertainty sets.",
-    meta: "Form: min cᵀx + E[Q(x, ω)]",
+    meta: "Form: min cᵀx + E[Q(x, ω)] (Here-and-now + Expected Future Recourse)",
     links: [
       { label: "ch32-stochastic", slug: "stochastic-and-robust-optimization" },
       { label: "ch33-decomposition", slug: "decomposition-and-large-scale-optimization" },
@@ -119,12 +119,12 @@ const TAXONOMY_ROWS = [
 ];
 
 const NOTATION_GLOSSARY = [
-  { sym: "x, y", name: "Decision Variables", desc: "Unknown quantities the solver chooses (continuous R, integer Z, or binary {0,1})." },
+  { sym: "x in R^n, Z^n, {0,1}", name: "Decision Variables", desc: "Unknown quantities chosen by the solver: continuous (R), whole integers (Z), or yes/no switches ({0,1})." },
   { sym: "c^T x", name: "Linear Objective", desc: "Weighted sum c_1 x_1 + c_2 x_2 + ... measuring total profit (max) or cost (min)." },
-  { sym: "Ax <= b", name: "Linear Constraints", desc: "Resource limits, demand balances, or capacity rules; s_i = b_i - a_i^T x is slack." },
-  { sym: "y* (duals)", name: "Shadow Prices", desc: "Extra profit gained per +1 unit of constraint resource b_i; equals 0 if constraint has slack." },
-  { sym: "nabla f(x)", name: "Gradient Vector", desc: "Vector of partial derivatives pointing steepest uphill; zero at unconstrained optima." },
-  { sym: "H >= 0 (PSD)", name: "Positive Semidefinite", desc: "Hessian matrix curves upward in every direction (w^T H w >= 0), guaranteeing global convexity." },
+  { sym: "Ax <= b", name: "Linear Constraints", desc: "Resource limits, demand balances, or capacity rules; s_i = b_i - a_i^T x is leftover slack." },
+  { sym: "y* (duals)", name: "Shadow Prices", desc: "Extra profit gained per +1 unit of constraint resource b_i; equals 0 whenever s_i > 0." },
+  { sym: "nabla f(x), KKT", name: "Gradient & Optimality Rules", desc: "Partial-derivative uphill slope; KKT conditions test optimality when curved constraints meet." },
+  { sym: "H >= 0 (PSD), E[.]", name: "Convexity & Expectation", desc: "PSD Hessian curves upward in every direction (local = global); E[.] averages across random scenarios." },
 ];
 
 const PIPELINE_STAGES = [
@@ -225,7 +225,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
   const [lastReadSlug, setLastReadSlug] = useState<string | null>(null);
   const [activePillar, setActivePillar] = useState("01");
   const [activeTaxRow, setActiveTaxRow] = useState(0);
-  const [activeStage, setActiveStage] = useState(2);
+  const [activeStage, setActiveStage] = useState(0);
   const [openParts, setOpenParts] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {};
     parts.forEach((p, idx) => {
@@ -633,29 +633,11 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
           </div>
         </section>
 
-        {/* SECTION 03 / PROJECT EXPLORER */}
-        <ProjectExplorer />
-
-        {/* SECTION 04 / SOLVER EXECUTION GRAPH */}
-        <SolverGraphSection />
-
-        {/* SECTION 05 / FASTAPI TRY-IT CONSOLE */}
-        <FastApiConsoleSection />
-
-        {/* SECTION 06 / DATA FLOW MATRIX */}
-        <DataFlowMatrixSection />
-
-        {/* SECTION 07 / 12-LESSON END-TO-END COURSE */}
-        <TwelveLessonCourse />
-
-        {/* SECTION 08 / LIVE LAB SIMULATOR */}
-        <LiveLabSimulator />
-
-        {/* SECTION 09 / INTERACTIVE LP GEOMETRY */}
+        {/* SECTION 03 / INTERACTIVE LP GEOMETRY */}
         <section id="explorer" className="space-y-4 scroll-mt-20">
           <div>
             <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
-              09 / INTERACTIVE GEOMETRY
+              03 / INTERACTIVE GEOMETRY
             </div>
             <h2 className="mt-1 font-serif text-3xl font-extrabold tracking-tight text-ink">
               See the polytope move in real time
@@ -663,18 +645,18 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
             <p className="mt-1 text-sm text-muted max-w-2xl">
               Drag resource bounds and profit weights below to watch the
               feasible region, binding constraints, and optimal extreme point
-              update live.
+              update live before touching Python code.
             </p>
           </div>
           <LPFeasibleRegionViz />
         </section>
 
-        {/* SECTION 10 / COMPLETE CURRICULUM */}
+        {/* SECTION 04 / COMPLETE CURRICULUM */}
         <section id="curriculum" className="space-y-5 scroll-mt-20">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
-                10 / COMPLETE CURRICULUM
+                04 / COMPLETE CURRICULUM
               </div>
               <h2 className="mt-1 font-serif text-3xl font-extrabold tracking-tight text-ink">
                 Table of Contents ({totalChapters} Chapters)
@@ -769,6 +751,33 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
             })}
           </div>
         </section>
+
+        {/* PART VIII ENGINEERING STUDIO */}
+        <div className="border-t-[1.5px] border-[var(--border-color)] pt-10 space-y-12">
+          <div className="brutal-card bg-[#fdba74]/20 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted">
+                PART VIII PREVIEW · OPTIMIZATION SAAS ENGINEERING STUDIO
+              </div>
+              <div className="font-serif text-xl font-bold text-ink mt-0.5">
+                Ready to turn optimization math into production software?
+              </div>
+            </div>
+            <Link
+              href="/chapters/end-to-end-optimization-saas-project"
+              className="brutal-btn rounded-md bg-[#5eead4] px-3.5 py-2 font-mono text-xs font-bold text-slate-950"
+            >
+              Read Full Ch. 44 Guide →
+            </Link>
+          </div>
+
+          <ProjectExplorer />
+          <SolverGraphSection />
+          <FastApiConsoleSection />
+          <DataFlowMatrixSection />
+          <TwelveLessonCourse />
+          <LiveLabSimulator />
+        </div>
       </main>
 
       <footer className="border-t-[1.5px] border-[var(--border-color)] py-8 text-center font-mono text-xs text-muted">

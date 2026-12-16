@@ -137,8 +137,18 @@ export function LeftSidebar({
           value={filterText}
           onChange={(e) => setFilterText(e.target.value)}
           placeholder="Filter chapters..."
-          className="w-full rounded-md border border-hairline bg-surface py-1.5 pl-8 pr-2.5 font-mono text-xs text-ink placeholder:text-muted focus:border-[var(--border-color)] focus:outline-none"
+          className="w-full rounded-md border border-hairline bg-surface py-1.5 pl-8 pr-7 font-mono text-xs text-ink placeholder:text-muted focus:border-[var(--border-color)] focus:outline-none"
         />
+        {filterText && (
+          <button
+            type="button"
+            onClick={() => setFilterText("")}
+            aria-label="Clear filter"
+            className="absolute right-2 top-1.5 rounded px-1 font-mono text-xs text-muted hover:text-ink"
+          >
+            ×
+          </button>
+        )}
       </div>
 
       <div className="space-y-1.5">

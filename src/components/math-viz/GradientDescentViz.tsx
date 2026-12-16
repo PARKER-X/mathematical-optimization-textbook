@@ -180,9 +180,14 @@ export function GradientDescentViz() {
               className="w-full accent-accent"
             />
           </div>
-          <div className="rounded border border-hairline bg-[var(--bg-subtle)]/60 p-2.5 font-mono text-[11px] text-ink">
-            Final: x = {last.x.toFixed(3)}, f(x) = {last.y.toFixed(3)}
-            <div className="text-muted mt-0.5">True optimum: x* = 0.500</div>
+          <div className="rounded border border-hairline bg-[var(--bg-subtle)]/60 p-2.5 font-mono text-[11px] text-ink space-y-1">
+            <div>Final: x = {last.x.toFixed(3)}, f(x) = {last.y.toFixed(3)}</div>
+            <div className="text-muted">True optimum: x* = 0.500</div>
+            <div className="flex flex-wrap gap-2 pt-1 text-[10px] text-muted">
+              <span><span className="inline-block w-2 h-2 rounded-full bg-[#6366f1] mr-1" />Start</span>
+              <span><span className="inline-block w-2 h-2 rounded-full bg-[#b45309] mr-1" />Steps</span>
+              <span><span className="inline-block w-2 h-2 rounded-full bg-[#15803d] mr-1" />Final</span>
+            </div>
           </div>
         </div>
       </div>

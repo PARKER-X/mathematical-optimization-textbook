@@ -78,9 +78,9 @@ export function LPRelaxationBranchBoundViz() {
               key={b}
               type="button"
               onClick={() => setBranch(b)}
-              className={`rounded-md border px-2.5 py-1 font-medium capitalize ${
+              className={`rounded-md border px-2.5 py-1 font-semibold capitalize ${
                 branch === b
-                  ? "border-accent bg-accent text-white dark:text-slate-950"
+                  ? "border-[var(--border-color)] bg-[#5eead4] text-slate-950"
                   : "border-hairline bg-surface text-muted hover:text-ink"
               }`}
             >
@@ -92,9 +92,19 @@ export function LPRelaxationBranchBoundViz() {
 
       <div className="grid gap-5 md:grid-cols-[1fr_220px] items-center">
         <svg viewBox={`0 0 ${width} ${height}`} className="w-full max-w-[400px] mx-auto">
-          {/* Axes */}
+          {/* Axes & Ticks */}
+          {[0, 1, 2, 3, 4, 5].map((v) => (
+            <g key={v}>
+              <line x1={sx(v)} y1={sy(0)} x2={sx(v)} y2={sy(maxC)} stroke="currentColor" strokeOpacity={0.06} />
+              <line x1={sx(0)} y1={sy(v)} x2={sx(maxC)} y2={sy(v)} stroke="currentColor" strokeOpacity={0.06} />
+              <text x={sx(v)} y={sy(0) + 12} textAnchor="middle" className="fill-muted text-[9px] font-mono">{v}</text>
+              {v > 0 && <text x={sx(0) - 7} y={sy(v) + 3} textAnchor="end" className="fill-muted text-[9px] font-mono">{v}</text>}
+            </g>
+          ))}
           <line x1={sx(0)} y1={sy(0)} x2={sx(maxC)} y2={sy(0)} stroke="currentColor" strokeOpacity={0.35} />
           <line x1={sx(0)} y1={sy(0)} x2={sx(0)} y2={sy(maxC)} stroke="currentColor" strokeOpacity={0.35} />
+          <text x={sx(maxC) - 3} y={sy(0) - 5} textAnchor="end" className="fill-ink text-[10px] font-semibold">x₁</text>
+          <text x={sx(0) + 6} y={sy(maxC) + 9} className="fill-ink text-[10px] font-semibold">x₂</text>
 
           {/* Root LP feasible region: (0,0), (3.6,0), (2.7,1.8), (0,4.5) */}
           <polygon
@@ -151,7 +161,7 @@ export function LPRelaxationBranchBoundViz() {
           <div className="font-semibold text-ink">{info.title}</div>
           <div className="rounded bg-[var(--bg-subtle)] p-2 font-mono text-[11px] text-ink">
             <div>Optimum: {info.opt}</div>
-            <div className="text-accent mt-0.5">{info.z}</div>
+            <div className="text-teal-800 dark:text-[#5eead4] font-semibold mt-0.5">{info.z}</div>
           </div>
           <p className="text-muted leading-relaxed">{info.desc}</p>
         </div>

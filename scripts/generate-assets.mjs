@@ -51,33 +51,36 @@ function stripTex(tex) {
     .replace(/\\mathbb\{([A-Z])\}/g, "$1")
     .replace(/\\mathcal\{([A-Z])\}/g, "$1")
     .replace(/\\text\{([^}]*)\}/g, "$1")
-    .replace(/\\(?:hat|bar|tilde|vec|mathbf|boldsymbol)\{([^}]*)\}/g, "$1")
+    .replace(/\\operatorname\{([^}]*)\}/g, "$1")
+    .replace(/\\(?:hat|bar|tilde|vec|mathbf|boldsymbol|breve)\{([^}]*)\}/g, "$1")
     .replace(/\\begin\{bmatrix\}([\s\S]*?)\\end\{bmatrix\}/g, (_, inner) =>
       "[" + inner.replace(/\\\\/g, "; ").replace(/&/g, ", ").trim() + "]"
     )
-    .replace(/\\begin\{cases\}([\s\S]*?)\\end\{cases\}/g, (_, inner) =>
-      "{ " + inner.replace(/\\\\/g, "; ").replace(/&/g, " ").trim() + " }"
+    .replace(/\\begin\{(?:aligned|cases)\}([\s\S]*?)\\end\{(?:aligned|cases)\}/g, (_, inner) =>
+      inner.replace(/\\\\/g, " ; ").replace(/&/g, " ").trim()
     )
     .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)")
     .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)")
     .replace(/\\sqrt\{([^}]*)\}/g, "sqrt($1)")
-    .replace(/\\times\b/g, "x")
-    .replace(/\\cdot\b/g, "*")
-    .replace(/\\leq?\b/g, "<=")
-    .replace(/\\geq?\b/g, ">=")
-    .replace(/\\neq\b/g, "!=")
-    .replace(/\\approx\b/g, "~=")
-    .replace(/\\implies\b/g, "=>")
-    .replace(/\\iff\b/g, "<=>")
-    .replace(/\\to\b|\\rightarrow\b/g, "->")
-    .replace(/\\forall\b/g, "for all")
-    .replace(/\\exists\b/g, "exists")
-    .replace(/\\in\b/g, "in")
-    .replace(/\\notin\b/g, "not in")
+    .replace(/\\times\b/g, " x ")
+    .replace(/\\cdot\b/g, " * ")
+    .replace(/\\leq?\b/g, " <= ")
+    .replace(/\\geq?\b/g, " >= ")
+    .replace(/\\neq\b/g, " != ")
+    .replace(/\\approx\b/g, " ~= ")
+    .replace(/\\implies\b/g, " => ")
+    .replace(/\\iff\b/g, " <=> ")
+    .replace(/\\to\b|\\rightarrow\b/g, " -> ")
+    .replace(/\\forall\b/g, "for all ")
+    .replace(/\\exists\b/g, "exists ")
+    .replace(/\\in\b/g, " in ")
+    .replace(/\\notin\b/g, " not in ")
     .replace(/\\setminus\b/g, "\\")
-    .replace(/\\succ\b/g, "> 0 (PD)")
-    .replace(/\\succeq\b/g, ">= 0 (PSD)")
-    .replace(/\\nabla\b/g, "grad")
+    .replace(/\\succ\s*0\b/g, "> 0 (PD)")
+    .replace(/\\succeq\s*0\b/g, ">= 0 (PSD)")
+    .replace(/\\succ\b/g, "> (PD)")
+    .replace(/\\succeq\b/g, ">= (PSD)")
+    .replace(/\\nabla\b/g, "grad ")
     .replace(/\\partial\b/g, "d")
     .replace(/\\sum\b/g, "sum")
     .replace(/\\prod\b/g, "prod")
@@ -86,23 +89,53 @@ function stripTex(tex) {
     .replace(/\\beta\b/g, "beta")
     .replace(/\\gamma\b/g, "gamma")
     .replace(/\\delta\b/g, "delta")
+    .replace(/\\epsilon\b|\\varepsilon\b/g, "eps")
+    .replace(/\\eta\b/g, "eta")
     .replace(/\\theta\b/g, "theta")
     .replace(/\\lambda\b/g, "lambda")
     .replace(/\\mu\b/g, "mu")
     .replace(/\\pi\b/g, "pi")
+    .replace(/\\rho\b/g, "rho")
     .replace(/\\sigma\b/g, "sigma")
     .replace(/\\Sigma\b/g, "Sigma")
     .replace(/\\Delta\b/g, "Delta")
     .replace(/\\omega\b/g, "omega")
     .replace(/\\Omega\b/g, "Omega")
+    .replace(/\\Psi\b/g, "Psi")
     .replace(/\\ell\b/g, "l")
     .replace(/\\lfloor\s*([^\\]*?)\s*\\rfloor/g, "floor($1)")
     .replace(/\\lceil\s*([^\\]*?)\s*\\rceil/g, "ceil($1)")
-    .replace(/\\left|\\right|\\quad|\\qquad|\\;|\\,|\\!/g, " ")
+    .replace(/\\\|/g, "||")
+    .replace(/\\%/g, "%")
+    .replace(/\\\{/g, "SETLBRACE")
+    .replace(/\\\}/g, "SETRBRACE")
+    .replace(/\\(?:left|right|big|Big|bigl|bigr|Bigl|Bigr|quad|qquad|;|,|!|:)\b/g, " ")
+    .replace(/\\[,;!:]|\\ /g, " ")
     .replace(/\\([a-zA-Z]+)/g, "$1")
     .replace(/[{}]/g, "")
+    .replace(/SETLBRACE/g, "{")
+    .replace(/SETRBRACE/g, "}")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function cleanProseLine(text) {
+  const mathTokens = [];
+  let out = text
+    .replace(/\$\$([\s\S]*?)\$\$/g, (_, m) => {
+      mathTokens.push(stripTex(m));
+      return `@@MATH${mathTokens.length - 1}@@`;
+    })
+    .replace(/\$([^$\n]+)\$/g, (_, m) => {
+      mathTokens.push(stripTex(m));
+      return `@@MATH${mathTokens.length - 1}@@`;
+    })
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 ($2)")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .replace(/`([^`]+)`/g, "$1");
+  out = out.replace(/@@MATH(\d+)@@/g, (_, idx) => mathTokens[Number(idx)] ?? "");
+  return out;
 }
 
 function cleanMdxForText(mdx) {
@@ -162,8 +195,16 @@ function formatMdxToPdfBlocks(mdx) {
   // 4. QuickCheck & NumericCheck
   s = s.replace(/<QuickCheck\b[\s\S]*?\/>/g, (tag) => {
     const q = extractAttr(tag, "question");
+    const optsBlock = /options=\{\[([\s\S]*?)\]\}/.exec(tag);
+    const opts = optsBlock
+      ? [...optsBlock[1].matchAll(/"([^"]*)"/g)].map((m, idx) => `  (${String.fromCharCode(65 + idx)}) ${m[1]}`)
+      : [];
     const exp = extractAttr(tag, "explanation");
-    return `\n\n:::CALLOUT:::CONCEPT CHECK: ${q}\n${exp ? `Explanation: ${stripTex(exp)}` : ""}\n\n`;
+    return (
+      `\n\n:::CALLOUT:::CONCEPT CHECK: ${cleanProseLine(q)}\n` +
+      (opts.length ? opts.map(cleanProseLine).join("\n") + "\n" : "") +
+      (exp ? `Explanation: ${cleanProseLine(exp)}\n\n` : "\n")
+    );
   });
   s = s.replace(/<NumericCheck\b[\s\S]*?\/>/g, (tag) => {
     const p = extractAttr(tag, "prompt");
@@ -171,8 +212,11 @@ function formatMdxToPdfBlocks(mdx) {
     const unit = extractAttr(tag, "unit");
     const exp = extractAttr(tag, "explanation");
     const ans = ansMatch ? `${ansMatch[1]}${unit ? " " + unit : ""}` : "";
-    return `\n\n:::CALLOUT:::COMPUTE & VERIFY: ${p}\nAnswer: ${ans}${exp ? ` — ${stripTex(exp)}` : ""}\n\n`;
+    return `\n\n:::CALLOUT:::COMPUTE & VERIFY: ${cleanProseLine(p)}\nAnswer: ${ans}${exp ? ` — ${cleanProseLine(exp)}` : ""}\n\n`;
   });
+
+  // 4b. Multi-line $$ ... $$ display math blocks
+  s = s.replace(/\$\$([\s\S]*?)\$\$/g, (_, m) => `\n\n:::EQ:::${stripTex(m)}\n\n`);
 
   // 5. MermaidDiagram & Interactive visualizers
   s = s.replace(/<MermaidDiagram\b[\s\S]*?\/>/g, (tag) => {
@@ -431,7 +475,7 @@ function generatePdf(chapters) {
             .font("Helvetica-Bold")
             .fontSize(13)
             .fillColor("#18181B")
-            .text(stripTex(trimmed.replace(/^##\s+/, "").replace(/`/g, "")));
+            .text(cleanProseLine(trimmed.replace(/^##\s+/, "")));
           doc.moveDown(0.25);
         } else if (!inCode && trimmed.startsWith("### ")) {
           doc.moveDown(0.35);
@@ -439,7 +483,7 @@ function generatePdf(chapters) {
             .font("Helvetica-Bold")
             .fontSize(11)
             .fillColor("#27272A")
-            .text(stripTex(trimmed.replace(/^###\s+/, "").replace(/`/g, "")));
+            .text(cleanProseLine(trimmed.replace(/^###\s+/, "")));
           doc.moveDown(0.2);
         } else if (!inCode && trimmed.startsWith("#### ")) {
           doc.moveDown(0.25);
@@ -447,7 +491,7 @@ function generatePdf(chapters) {
             .font("Helvetica-Bold")
             .fontSize(10)
             .fillColor("#3F3F46")
-            .text(stripTex(trimmed.replace(/^####\s+/, "").replace(/`/g, "")));
+            .text(cleanProseLine(trimmed.replace(/^####\s+/, "")));
           doc.moveDown(0.15);
         } else if (inCode) {
           doc
@@ -459,12 +503,7 @@ function generatePdf(chapters) {
           const tableClean = trimmed.startsWith("|")
             ? trimmed.replace(/^\||\|$/g, "").replace(/\s*\|\s*/g, "  |  ")
             : trimmed;
-          const cleaned = tableClean
-            .replace(/\$\$([\s\S]*?)\$\$/g, (_, m) => stripTex(m))
-            .replace(/\$([^$\n]+)\$/g, (_, m) => stripTex(m))
-            .replace(/\*\*([^*]+)\*\*/g, "$1")
-            .replace(/\*([^*]+)\*/g, "$1")
-            .replace(/`([^`]+)`/g, "$1");
+          const cleaned = cleanProseLine(tableClean);
           doc
             .font("Helvetica")
             .fontSize(9.8)

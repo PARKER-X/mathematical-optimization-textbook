@@ -48,6 +48,11 @@ export function LiveLabSimulator() {
         color: "#c4b5fd",
         text: `Simplex converged to LP vertex (${lpSolved.x.valves}, ${lpSolved.x.pumps}) with LP Bound Z_LP = ${lpSolved.objective}.`,
       },
+      {
+        stage: "verify()",
+        color: "#86efac",
+        text: `Independent check passed: Machining slack = ${solved.slack.machining}h, Assembly slack = ${solved.slack.assembly}h. Status: ${solved.status}.`,
+      },
       integerOnly
         ? {
             stage: "branch_cut()",
@@ -57,18 +62,13 @@ export function LiveLabSimulator() {
         : {
             stage: "duals()",
             color: "#93c5fd",
-            text: `Strong Duality verified! Shadow prices: Machining = ${solved.shadow_prices?.machining_usd_per_hr} $/hr, Assembly = ${solved.shadow_prices?.assembly_usd_per_hr} $/hr.`,
+            text: `Strong Duality verified! Shadow prices: Machining = ${solved.shadow_prices?.machining_usd_per_hr} USD/hr, Assembly = ${solved.shadow_prices?.assembly_usd_per_hr} USD/hr.`,
           },
-      {
-        stage: "verify()",
-        color: "#86efac",
-        text: `Independent check passed: Machining slack = ${solved.slack.machining}h, Assembly slack = ${solved.slack.assembly}h. Status: ${solved.status}.`,
-      },
     ];
     return events;
   }, [bMach, bAsm, cValve, cPump, integerOnly, lpSolved, solved]);
 
-  const stages = ["ingest()", "lp_relax()", integerOnly ? "branch_cut()" : "duals()", "verify()"];
+  const stages = ["ingest()", "lp_relax()", "verify()", integerOnly ? "branch_cut()" : "duals()"];
 
   return (
     <section id="live-lab" className="not-prose space-y-6 scroll-mt-20">

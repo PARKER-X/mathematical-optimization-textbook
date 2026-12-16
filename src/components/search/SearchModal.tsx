@@ -147,10 +147,10 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
                     : "hover:bg-[var(--bg-subtle)]/60"
                 }`}
               >
-                <FileText className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                <FileText className="mt-0.5 h-4 w-4 shrink-0 text-teal-800 dark:text-[#5eead4]" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-accent">
+                    <span className="text-xs font-medium text-teal-800 dark:text-[#5eead4]">
                       Ch. {doc.chapterNumber} · {doc.partTitle}
                     </span>
                     <ArrowRight className="h-3.5 w-3.5 text-muted shrink-0" />

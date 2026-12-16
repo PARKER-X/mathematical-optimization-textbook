@@ -90,11 +90,21 @@ export function FastApiConsoleSection() {
   const handleTryIt = () => {
     try {
       const parsed = JSON.parse(requestJson);
-      const b1 = Number(parsed.machining_hours);
-      const b2 = Number(parsed.assembly_hours);
-      const c1 = Number(parsed.profit_valve);
-      const c2 = Number(parsed.profit_pump);
-      const intOnly = Boolean(parsed.integer_only);
+      const b1 = Number(parsed.machining_hours ?? 100);
+      const b2 = Number(parsed.assembly_hours ?? 80);
+      const c1 = Number(parsed.profit_valve ?? 40);
+      const c2 = Number(parsed.profit_pump ?? 50);
+      if (parsed.integer_only !== undefined && typeof parsed.integer_only !== "boolean") {
+        setResponseJson(
+          JSON.stringify(
+            { detail: [{ type: "bool_parsing", msg: "integer_only must be boolean true/false (HTTP 422)" }] },
+            null,
+            2
+          )
+        );
+        return;
+      }
+      const intOnly = parsed.integer_only === true;
 
       if (
         !Number.isFinite(b1) ||
@@ -123,6 +133,27 @@ export function FastApiConsoleSection() {
         return;
       }
 
+      const toPipelinePayload = (res: ReturnType<typeof solveWorkshopExact>, isInt: boolean) => {
+        const duals = res.shadow_prices;
+        const rec = !duals
+          ? null
+          : duals.machining_usd_per_hr <= 1e-6 && duals.assembly_usd_per_hr <= 1e-6
+            ? "Neither resource is binding (zero shadow prices)"
+            : Math.abs(duals.assembly_usd_per_hr - duals.machining_usd_per_hr) <= 1e-6
+              ? "Equal marginal value on both resources"
+              : duals.assembly_usd_per_hr > duals.machining_usd_per_hr
+                ? "Expand Assembly first"
+                : "Expand Machining first";
+        return {
+          status: "Optimal",
+          x: res.x,
+          objective: res.objective,
+          slack: res.slack,
+          raw_duals: isInt || !duals ? null : [duals.machining_usd_per_hr, duals.assembly_usd_per_hr],
+          shadow_prices: isInt || !duals ? null : { ...duals, recommendation: rec },
+        };
+      };
+
       const solved = solveWorkshopExact({
         machining_hours: b1,
         assembly_hours: b2,
@@ -149,8 +180,8 @@ export function FastApiConsoleSection() {
         setResponseJson(
           JSON.stringify(
             {
-              lp_relaxation: { x: lp.x, objective: lp.objective },
-              integer_solution: { x: ilp.x, objective: ilp.objective },
+              lp: toPipelinePayload(lp, false),
+              ilp: toPipelinePayload(ilp, true),
               integrality_gap: Number((lp.objective - ilp.objective).toFixed(2)),
             },
             null,
@@ -158,15 +189,13 @@ export function FastApiConsoleSection() {
           )
         );
       } else if (selectedEp === "duals") {
+        const payload = toPipelinePayload(solved, intOnly);
         setResponseJson(
           JSON.stringify(
             {
               job_id: "job-opt-1042",
-              shadow_prices: solved.shadow_prices,
-              slack: solved.slack,
-              note: intOnly
-                ? "Integer models do not expose continuous LP shadow prices."
-                : "Strong Duality verified: b^T y* == c^T x*.",
+              shadow_prices: payload.shadow_prices,
+              slack: payload.slack,
             },
             null,
             2
@@ -178,8 +207,7 @@ export function FastApiConsoleSection() {
             {
               job_id: "job-opt-1042",
               status: "QUEUED",
-              poll_url: "/v1/jobs/job-opt-1042",
-              note: "HTTP 202 Accepted in 4 ms — switch to GET /v1/jobs/{job_id} and click Try it to fetch COMPLETED solution.",
+              result: null,
             },
             null,
             2
@@ -191,7 +219,7 @@ export function FastApiConsoleSection() {
             {
               job_id: "job-opt-1042",
               status: "COMPLETED",
-              result: solved,
+              result: toPipelinePayload(solved, intOnly),
             },
             null,
             2

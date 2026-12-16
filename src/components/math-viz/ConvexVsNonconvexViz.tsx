@@ -56,9 +56,9 @@ export function ConvexVsNonconvexViz() {
           <button
             type="button"
             onClick={() => setMode("convex")}
-            className={`px-3 py-1 font-medium ${
+            className={`px-3 py-1 font-semibold ${
               mode === "convex"
-                ? "bg-accent text-white dark:text-slate-950"
+                ? "bg-[#5eead4] text-slate-950"
                 : "bg-surface text-muted hover:text-ink"
             }`}
           >
@@ -67,9 +67,9 @@ export function ConvexVsNonconvexViz() {
           <button
             type="button"
             onClick={() => setMode("nonconvex")}
-            className={`px-3 py-1 font-medium ${
+            className={`px-3 py-1 font-semibold ${
               mode === "nonconvex"
-                ? "bg-accent text-white dark:text-slate-950"
+                ? "bg-[#5eead4] text-slate-950"
                 : "bg-surface text-muted hover:text-ink"
             }`}
           >
@@ -114,7 +114,13 @@ export function ConvexVsNonconvexViz() {
             strokeWidth={2}
           />
           <circle cx={sx(x1)} cy={sy(y1)} r={4} fill="#b45309" />
+          <text x={sx(x1)} y={sy(y1) - 7} textAnchor="middle" className="fill-ink text-[9px] font-mono">
+            x₁
+          </text>
           <circle cx={sx(x2)} cy={sy(y2)} r={4} fill="#b45309" />
+          <text x={sx(x2)} y={sy(y2) - 7} textAnchor="middle" className="fill-ink text-[9px] font-mono">
+            x₂
+          </text>
           <circle cx={sx(xMix)} cy={sy(yChord)} r={4.5} fill="#b45309" />
           <circle
             cx={sx(xMix)}
@@ -122,6 +128,9 @@ export function ConvexVsNonconvexViz() {
             r={4.5}
             fill={satisfiesJensen ? "#15803d" : "#b91c1c"}
           />
+          <text x={sx(xMix)} y={sy(0) + 12} textAnchor="middle" className="fill-muted text-[9px] font-mono">
+            x_λ
+          </text>
         </svg>
 
         <div className="space-y-3 text-xs">
@@ -140,19 +149,27 @@ export function ConvexVsNonconvexViz() {
             />
           </div>
           <div className="rounded border border-hairline bg-[var(--bg-subtle)]/60 p-2.5 font-mono text-[11px] space-y-1">
-            <div>f(x_mix) = {yActual.toFixed(2)}</div>
+            <div>f(x_λ) = {yActual.toFixed(2)}</div>
             <div>Chord = {yChord.toFixed(2)}</div>
             <div
               className={
                 satisfiesJensen
-                  ? "text-emerald-700 dark:text-emerald-400 font-semibold"
+                  ? mode === "convex"
+                    ? "text-emerald-700 dark:text-emerald-400 font-semibold"
+                    : "text-amber-800 dark:text-amber-300 font-semibold"
                   : "text-rose-700 dark:text-rose-400 font-semibold"
               }
             >
               {satisfiesJensen
-                ? "✓ Chord lies above curve"
-                : "✗ Chord dips below curve!"}
+                ? mode === "convex"
+                  ? "✓ Chord lies above curve (holds for all λ)"
+                  : "Chord sits above at this λ, but fails around λ ≈ 0.50 — still nonconvex!"
+                : "✗ Chord dips below curve (nonconvex)!"}
             </div>
+          </div>
+          <div className="text-[11px] text-muted space-y-0.5">
+            <div><span className="inline-block w-3 h-0.5 bg-[#b45309] mr-1.5 align-middle" />Secant chord</div>
+            <div><span className="inline-block w-3 h-0.5 bg-[#1e3a5f] dark:bg-sky-400 mr-1.5 align-middle" />Objective curve f(x)</div>
           </div>
         </div>
       </div>

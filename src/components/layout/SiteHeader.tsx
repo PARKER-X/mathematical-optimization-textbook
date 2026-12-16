@@ -53,18 +53,21 @@ export function SiteHeader({
         </div>
 
         {!showReadingControls && (
-          <nav className="hidden xl:flex items-center gap-4 text-xs font-medium text-muted">
+          <nav className="hidden lg:flex items-center gap-3.5 text-xs font-medium text-muted">
             <a href="#taxonomy" className="hover:text-ink transition-colors">
               Seven families
             </a>
             <a href="#pipeline" className="hover:text-ink transition-colors">
               Pipeline
             </a>
-            <a href="#explorer-project" className="hover:text-ink transition-colors">
-              Explorer
+            <a href="#explorer" className="hover:text-ink transition-colors">
+              Geometry
             </a>
-            <a href="#solver-graph" className="hover:text-ink transition-colors">
-              SolverGraph
+            <a href="#curriculum" className="hover:text-ink transition-colors">
+              Curriculum
+            </a>
+            <a href="#explorer-project" className="hover:text-ink transition-colors">
+              SaaS Code
             </a>
             <a href="#fastapi-console" className="hover:text-ink transition-colors">
               FastAPI
@@ -74,9 +77,6 @@ export function SiteHeader({
             </a>
             <a href="#live-lab" className="hover:text-ink transition-colors">
               Simulator
-            </a>
-            <a href="#curriculum" className="hover:text-ink transition-colors">
-              Curriculum
             </a>
           </nav>
         )}
@@ -120,11 +120,12 @@ export function SiteHeader({
           <a
             href="/mathematical-optimization-textbook.pdf"
             download="Mathematical-Optimization-Textbook.pdf"
-            className="brutal-btn hidden sm:inline-flex h-8 items-center gap-1.5 rounded-md bg-[#5eead4] px-2.5 sm:px-3 text-xs font-semibold text-slate-950 whitespace-nowrap"
+            title="Download Complete Textbook PDF"
+            className="brutal-btn inline-flex h-8 items-center gap-1.5 rounded-md bg-[#5eead4] px-2 sm:px-3 text-xs font-semibold text-slate-950 whitespace-nowrap"
           >
             <Download className="h-3.5 w-3.5" />
             <span className="hidden lg:inline">Book PDF</span>
-            <span className="lg:hidden">PDF</span>
+            <span className="hidden sm:inline lg:hidden">PDF</span>
           </a>
 
           <button
