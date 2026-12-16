@@ -99,34 +99,137 @@ Toggle constraints on/off below to test how binding limits, infeasibility, and u
 <Exercise number="7.1" level="Beginner" title="Slack Calculation">
 At $(x_1, x_2) = (3, 4)$ in Eq. (7.1), compute the slack on both constraints and the profit.
 <ExpandableSolution>
-Carpentry: $10 - (2(3) + 4) = 0$ (binding). Finishing: $11 - (3 + 2(4)) = 0$ (binding). Profit: $40(3) + 30(4) = 240$ USD.
+
+#### 1. Intuition & Geometric Meaning
+Geometrically, $(x_1, x_2) = (3, 4)$ sits right at the corner where the Carpentry boundary line $2x_1 + x_2 = 10$ meets the Finishing boundary line $x_1 + 2x_2 = 11$. Economically, **slack** measures idle workshop capacity: when $s_i = 0$, the workshop has $0$ unused hours in department $i$, meaning that resource is a **bottleneck** running at $100\%$ utilization.
+
+#### 2. Symbols & Units
+- $x_1 = 3\text{ desks}$, $x_2 = 4\text{ tables}$ (decision variables).
+- $s_1 \ge 0$ (unused Carpentry hours, in $\text{hr}$); $s_2 \ge 0$ (unused Finishing hours, in $\text{hr}$).
+- $Z$ (total profit, in $\text{USD}$), with margins $c_1 = 40\text{ USD/desk}$ and $c_2 = 30\text{ USD/table}$.
+
+#### 3. Step-by-Step Calculations
+1. **Carpentry slack ($s_1$):** Rewrite $2x_1 + x_2 \le 10$ as $2x_1 + x_2 + s_1 = 10$:
+   $$s_1 = 10 - (2x_1 + x_2) = 10 - \bigl(2(3) + 4\bigr) = 10 - (6 + 4) = 0\text{ hr}.$$
+   Since $s_1 = 0$, Carpentry is **binding** ($100\%$ utilized).
+2. **Finishing slack ($s_2$):** Rewrite $x_1 + 2x_2 \le 11$ as $x_1 + 2x_2 + s_2 = 11$:
+   $$s_2 = 11 - (x_1 + 2x_2) = 11 - \bigl(3 + 2(4)\bigr) = 11 - (3 + 8) = 0\text{ hr}.$$
+   Since $s_2 = 0$, Finishing is also **binding**.
+3. **Total Profit ($Z$):**
+   $$Z = 40x_1 + 30x_2 = 40(3) + 30(4) = 120 + 120 = 240\text{ USD}.$$
+
+#### 4. Verification
+All non-negativity conditions hold ($x_1 = 3 \ge 0$, $x_2 = 4 \ge 0$, $s_1 = 0 \ge 0$, $s_2 = 0 \ge 0$), and plugging back into the equality forms confirms $2(3) + 4 + 0 = 10$ and $3 + 2(4) + 0 = 11$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="7.2" level="Beginner" title="Surplus Calculation">
 Given $3x_1 + 2x_2 \ge 18$ at $(x_1, x_2) = (4, 5)$, compute the surplus $e$.
 <ExpandableSolution>
-$3(4) + 2(5) = 22 \ge 18$, so surplus $e = 22 - 18 = 4$.
+
+#### 1. Intuition & Geometric Meaning
+A $\ge$ constraint acts as a **floor** (such as a minimum production quota or dietary requirement). Geometrically, $(4, 5)$ lies strictly inside the feasible half-space $3x_1 + 2x_2 \ge 18$, away from the boundary line $3x_1 + 2x_2 = 18$. Economically, **surplus** measures how far our plan over-achieves above the required minimum.
+
+#### 2. Symbols & Units
+- $x_1 = 4$, $x_2 = 5$ (activity levels, in units).
+- Left-hand side coefficients $a_1 = 3$, $a_2 = 2$ (requirement units per unit of $x_1, x_2$); right-hand side $b = 18$ (minimum required units).
+- $e \ge 0$ (surplus above the $18$-unit floor, in requirement units).
+
+#### 3. Step-by-Step Calculations
+1. **Convert the $\ge$ inequality to equality form:** Subtract the non-negative surplus $e \ge 0$:
+   $$3x_1 + 2x_2 - e = 18 \implies e = (3x_1 + 2x_2) - 18.$$
+2. **Evaluate the left-hand side at $(4, 5)$:**
+   $$3(4) + 2(5) = 12 + 10 = 22\text{ units}.$$
+3. **Compute the surplus:**
+   $$e = 22 - 18 = 4\text{ units}.$$
+
+#### 4. Verification
+Checking the equality form gives $3(4) + 2(5) - 4 = 22 - 4 = 18$, and $e = 4 > 0$ confirms the constraint is feasible and **non-binding** (exceeded by $4$ units).
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="7.3" level="Intermediate" title="Detecting Infeasibility">
 Is the LP $\max \; x_1 + x_2$ subject to $x_1 + x_2 \le 4$, $x_1 \ge 3$, $x_2 \ge 2$ feasible? Explain.
 <ExpandableSolution>
-**Infeasible.** $x_1 \ge 3$ and $x_2 \ge 2$ imply $x_1 + x_2 \ge 5$, contradicting $x_1 + x_2 \le 4$.
+
+#### 1. Intuition & Geometric Meaning
+In the $(x_1, x_2)$-plane, $x_1 + x_2 \le 4$ restricts us to the lower-left triangle below the line $x_1 + x_2 = 4$, whereas $x_1 \ge 3$ and $x_2 \ge 2$ restrict us to the upper-right quadrant anchored at $(3, 2)$. Because the corner $(3, 2)$ already sits strictly above the line $x_1 + x_2 = 4$ (since $3 + 2 = 5 > 4$), the two regions do not overlap at all—their intersection is empty! Economically, the minimum commitments ($3$ and $2$) demand more total resources ($5$) than the available budget ($4$).
+
+#### 2. Symbols & Units
+- $x_1, x_2 \ge 0$ (decision quantities, in units).
+- Slack $s_1 \ge 0$ for $x_1 + x_2 + s_1 = 4$; surpluses $e_2, e_3 \ge 0$ for $x_1 - e_2 = 3$ and $x_2 - e_3 = 2$.
+
+#### 3. Step-by-Step Algebraic Proof
+1. **Direct inequality contradiction:** Add the two lower-bound constraints together:
+   $$x_1 \ge 3 \quad \text{and} \quad x_2 \ge 2 \implies x_1 + x_2 \ge 3 + 2 = 5.$$
+   Comparing this with the upper-bound constraint $x_1 + x_2 \le 4$ forces:
+   $$5 \le x_1 + x_2 \le 4 \implies 5 \le 4,$$
+   which is impossible.
+2. **Slack/Surplus algebraic proof:** Subtract $x_1 - e_2 = 3$ and $x_2 - e_3 = 2$ from $x_1 + x_2 + s_1 = 4$:
+   $$(x_1 + x_2 + s_1) - (x_1 - e_2) - (x_2 - e_3) = 4 - 3 - 2 \implies s_1 + e_2 + e_3 = -1.$$
+   Because $s_1, e_2, e_3 \ge 0$, their sum must be $\ge 0$, contradicting $-1$.
+
+#### 4. Verification
+Writing all three inequalities in $\le$ form ($x_1 + x_2 \le 4$, $-x_1 \le -3$, $-x_2 \le -2$) and summing with weights $y = [1, 1, 1]^T \ge 0$ gives $0 \cdot x_1 + 0 \cdot x_2 \le 4 - 3 - 2 = -1$, providing an exact infeasibility certificate: the LP is **infeasible**.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="7.4" level="Intermediate" title="Transportation Model Formulation">
 Two plants (supplies $50, 70$) ship to two stores (demands $40, 80$) at unit costs $c_{11}=4, c_{12}=6, c_{21}=5, c_{22}=3$. Formulate the LP.
 <ExpandableSolution>
-$\min \; 4x_{11} + 6x_{12} + 5x_{21} + 3x_{22}$ s.t. $x_{11}+x_{12} \le 50$, $x_{21}+x_{22} \le 70$, $x_{11}+x_{21} = 40$, $x_{12}+x_{22} = 80$, $x_{ij} \ge 0$.
+
+#### 1. Intuition & Network Meaning
+Each shipping lane $(i, j)$ from Plant $i$ to Store $j$ carries a flow $x_{ij}$ that consumes capacity at Plant $i$ and satisfies demand at Store $j$. Notice that total supply ($50 + 70 = 120$ units) equals total demand ($40 + 80 = 120$ units): the network is **balanced**, meaning every plant will ship $100\%$ of its supply in any feasible schedule.
+
+#### 2. Symbols & Units
+- Decision variables: $x_{ij} \ge 0$ (units shipped from Plant $i \in \{1, 2\}$ to Store $j \in \{1, 2\}$).
+- Unit shipping costs: $c_{11} = 4$, $c_{12} = 6$, $c_{21} = 5$, $c_{22} = 3$ ($\text{USD/unit}$).
+- Total shipping cost: $Z$ ($\text{USD}$); plant supplies $50, 70$ ($\text{units}$); store demands $40, 80$ ($\text{units}$).
+
+#### 3. Step-by-Step Formulation
+1. **Objective Function (minimize total shipping cost in USD):**
+   $$\min \; Z = 4x_{11} + 6x_{12} + 5x_{21} + 3x_{22}.$$
+2. **Plant Supply Constraints (cannot ship more than available supply):**
+   $$x_{11} + x_{12} \le 50 \quad (\text{Plant 1}), \qquad x_{21} + x_{22} \le 70 \quad (\text{Plant 2}).$$
+3. **Store Demand Constraints (must meet exact store demand):**
+   $$x_{11} + x_{21} = 40 \quad (\text{Store 1}), \qquad x_{12} + x_{22} = 80 \quad (\text{Store 2}).$$
+4. **Non-Negativity:**
+   $$x_{11}, \, x_{12}, \, x_{21}, \, x_{22} \ge 0.$$
+
+#### 4. Verification & Sample Optimal Check
+Summing the two demand equalities gives total flow $x_{11} + x_{12} + x_{21} + x_{22} = 40 + 80 = 120$, while summing the supply limits gives $\le 50 + 70 = 120$, confirming both supply slacks must equal $0$ ($s_1 = s_2 = 0$). Routing via the cheapest arcs—$x_{11} = 40$, $x_{12} = 10$, $x_{21} = 0$, $x_{22} = 70$—satisfies all four row balances ($40 + 10 = 50$, $0 + 70 = 70$, $40 + 0 = 40$, $10 + 70 = 80$) with $x_{ij} \ge 0$ and total cost $4(40) + 6(10) + 5(0) + 3(70) = 160 + 60 + 210 = 430\text{ USD}$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="7.5" level="Advanced" title="Multiple Optimal Solutions Condition">
 In Eq. (7.1), if profit changes to $40x_1 + c_2 x_2$, what value of $c_2$ makes the entire Carpentry edge $2x_1 + x_2 = 10$ optimal?
 <ExpandableSolution>
-The objective gradient $[40, c_2]$ must be parallel to the Carpentry normal $[2, 1]$: $\frac{40}{2} = \frac{c_2}{1} \implies c_2 = 20$.
+
+#### 1. Intuition & Geometric / Economic Meaning
+Geometrically, the iso-profit lines $40x_1 + c_2 x_2 = Z_0$ slide outward in the direction of the gradient $c = [40, c_2]^T$. For the **entire** Carpentry edge $2x_1 + x_2 = 10$ to be optimal, the iso-profit line must lie flush (parallel) against that edge—meaning $c = [40, c_2]^T$ is a positive scalar multiple of the Carpentry constraint normal $a_1 = [2, 1]^T$. Economically, every Carpentry hour must yield the exact same marginal profit whether spent on Desks or Tables, so trading Desks for Tables along the Carpentry frontier leaves total profit unchanged!
+
+#### 2. Symbols & Units
+- $x_1$ (desks), $x_2$ (tables), $c_1 = 40\text{ USD/desk}$, $c_2$ ($\text{USD/table}$).
+- Carpentry normal $a_1 = [2, 1]^T$ ($\text{hr/unit}$); gradient $c = [40, c_2]^T$ ($\text{USD/unit}$); multiplier $\lambda > 0$ ($\text{USD/Carpentry hr}$).
+
+#### 3. Step-by-Step Calculations
+1. **Parallel gradient condition ($c = \lambda a_1$ with $\lambda > 0$):**
+   $$\begin{bmatrix} 40 \\ c_2 \end{bmatrix} = \lambda \begin{bmatrix} 2 \\ 1 \end{bmatrix} \implies \begin{cases} 40 = 2\lambda \implies \lambda = 20\text{ USD/hr}, \\ c_2 = 1 \cdot \lambda = 20\text{ USD/table}. \end{cases}$$
+2. **Slope check:** The Carpentry boundary $2x_1 + x_2 = 10$ has slope $\frac{dx_2}{dx_1} = -2$. Setting the iso-profit slope $-40 / c_2$ equal to $-2$:
+   $$-\frac{40}{c_2} = -2 \implies c_2 = 20\text{ USD/table}.$$
+   Notice why both products match per Carpentry hour: Desks earn $40 / 2 = 20\text{ USD/hr}$ and Tables earn $20 / 1 = 20\text{ USD/hr}$.
+
+#### 4. Verification
+With $Z = 40x_1 + 20x_2$, evaluate all four corners of Eq. (7.1):
+- Origin $(0, 0)$: $Z = 0\text{ USD}$.
+- Carpentry intercept $(5, 0)$: $Z = 40(5) + 20(0) = 200\text{ USD}$ (Carpentry $10 \le 10$, Finishing $5 \le 11$).
+- Intersection $(3, 4)$: $Z = 40(3) + 20(4) = 120 + 80 = 200\text{ USD}$ (Carpentry $10 \le 10$, Finishing $11 \le 11$).
+- Finishing intercept $(0, 5.5)$: $Z = 40(0) + 20(5.5) = 110\text{ USD}$.
+Both endpoints $(5, 0)$ and $(3, 4)$ tie for the maximum $Z^* = 200\text{ USD}$, so every point $\theta(5, 0) + (1 - \theta)(3, 4)$ for $\theta \in [0, 1]$ along the Carpentry edge is optimal! (Dual check: $y_1^* = 20, \; y_2^* = 0$ gives $b^T y^* = 10(20) + 11(0) = 200\text{ USD} = Z^*$.)
+
 </ExpandableSolution>
 </Exercise>

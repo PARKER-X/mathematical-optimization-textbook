@@ -65,34 +65,133 @@ Instead of continuous start times $s_j$ with Big-$M$, define $x_{jt} \in \{0, 1\
 <Exercise number="31.1" level="Beginner" title="Precedence Constraint">
 Job 4 (duration $6$) cannot start until BOTH Job 1 (duration $3$) and Job 2 (duration $5$) finish. Write the precedence inequalities.
 <ExpandableSolution>
-$s_4 \ge s_1 + 3$ and $s_4 \ge s_2 + 5$.
+
+**Intuition & Structural Insight:**
+Precedence ($j \prec k$) represents a fixed technological dependency, not an optional machine ordering, so no binary variables or Big-$M$ constants are needed. Conceptually, Job 4 must wait for the *later* of Job 1 and Job 2 to finish: $s_4 \ge \max(C_1, C_2)$. We linearize this $\max$ condition without binaries simply by writing one linear inequality per predecessor—requiring $s_4$ to exceed *both* $C_1$ and $C_2$ individually guarantees it exceeds their maximum. Moreover, each precedence row $s_k - s_j \ge p_j$ has exactly one $+1$ and one $-1$ (the transpose of a directed node-arc incidence matrix), so pure precedence networks are **Totally Unimodular** and solve at pure LP speed!
+
+**Sets, Variables & Units:**
+- Job set $J = \{1, 2, 4\}$.
+- Continuous start times $s_1, s_2, s_4 \ge 0$ (hours).
+- Fixed processing durations $p_1 = 3$, $p_2 = 5$, $p_4 = 6$ (hours), with completion times $C_j = s_j + p_j$ (hours).
+
+**Step-by-Step Derivation & Calculations:**
+1. Compute the completion times of the two predecessors:
+   $$C_1 = s_1 + p_1 = s_1 + 3, \qquad C_2 = s_2 + p_2 = s_2 + 5.$$
+2. Enforce $s_4 \ge \max(C_1, C_2)$ by splitting into two linear inequalities:
+   $$s_4 \ge s_1 + 3 \qquad \text{and} \qquad s_4 \ge s_2 + 5.$$
+3. Notice that Job 4's duration $p_4 = 6$ does not enter its start-time precedence inequalities; instead, $p_4$ enters Job 4's completion time $C_4 = s_4 + 6$ and makespan constraint $C_{\max} \ge s_4 + 6$.
+
+**Practical Takeaway & Sanity Check:**
+Every term has units of hours. As a quick check, if $s_1 = 0$ ($C_1 = 3$) and $s_2 = 0$ ($C_2 = 5$), the two inequalities require $s_4 \ge 3$ and $s_4 \ge 5$, so Job 4 starts no earlier than $s_4 = 5$ hours and finishes at $C_4 = 5 + 6 = 11$ hours. Pure precedence graphs (PERT/CPM) have zero integrality gap; binary variables only appear when jobs must share a limited machine.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="31.2" level="Intermediate" title="Tight Big-M for Scheduling">
 If all jobs finish by horizon $H = 100$, what is a tight Big-$M$ for $s_k \ge s_j + p_j - M(1 - z_{jk})$?
 <ExpandableSolution>
-$M = H = 100$ (or more tightly $s_j^{\max} + p_j - s_k^{\min}$).
+
+**Intuition & Structural Insight:**
+In disjunctive scheduling, the binary variable $z_{jk} \in \{0, 1\}$ switches between "$j$ before $k$" ($z_{jk} = 1$) and "$k$ before $j$" ($z_{jk} = 0$). When $z_{jk} = 0$, the constraint $s_k \ge s_j + p_j - M(1 - z_{jk})$ must deactivate completely. Why shouldn't we just set $M = 10^9$? Because in the continuous LP relaxation ($0 \le z_{jk} \le 1$), an oversized $M$ allows fractional $z_{jk}$ to make the constraint slack at almost zero cost, creating a weak LP lower bound (large relaxation gap) and numerical ill-conditioning. The **tightest valid $M$** is the smallest constant that still guarantees redundancy whenever $z_{jk} = 0$.
+
+**Sets, Variables & Units:**
+- Continuous start times $s_j, s_k \ge 0$ (hours) and durations $p_j, p_k > 0$ (hours).
+- Binary ordering variable $z_{jk} \in \{0, 1\}$ ($1$ if $j \prec k$, $0$ if $k \prec j$).
+- Scheduling horizon $H = 100$ (hours), with earliest possible start $s_k^{\min}$ and latest possible start $s_j^{\max}$ (hours).
+
+**Step-by-Step Derivation & Calculations:**
+Set $z_{jk} = 0$ and isolate $M$ in the constraint:
+$$s_k \ge s_j + p_j - M \quad \Longleftrightarrow \quad M \ge (s_j + p_j) - s_k.$$
+For this inequality to hold for *all* feasible schedules when $z_{jk} = 0$, $M$ must upper-bound the maximum possible value of $(s_j + p_j) - s_k$:
+1. **Horizon-level tight bound:** Since all jobs finish by $H = 100$, we have $s_j + p_j \le H = 100$, and $s_k \ge 0$. Therefore:
+   $$\max \big((s_j + p_j) - s_k\big) \le H - 0 = 100 \implies M = H = 100.$$
+2. **Job-window sharpened bound:** If job-specific release times $r_k \le s_k$ and latest start bounds $s_j^{\max} \le H - p_j$ are known, we can tighten even further to:
+   $$M_{jk} = s_j^{\max} + p_j - s_k^{\min} \le H - r_k.$$
+
+**Practical Takeaway & Sanity Check:**
+Units match (hours). Test the extreme case $z_{jk} = 0$ with $s_j + p_j = 100$ and $s_k = 0$: $0 \ge 100 - 100(1) = 0$ holds with equality, proving $M = 100$ is sharp and cannot be lowered without job-specific time windows. Using $M = 100$ instead of an arbitrary $10^6$ can shrink the Branch-and-Bound search tree dramatically.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="31.3" level="Intermediate" title="Parallel Machine Load Balancing">
 Two identical machines must process jobs of durations $[4, 5, 6, 3, 2]$. What is the minimum possible makespan $C_{\max}$?
 <ExpandableSolution>
-Total work $= 20$, so $C_{\max} \ge 20 / 2 = 10$. Partition $\{4, 6\}$ on Machine 1 ($10$) and $\{5, 3, 2\}$ on Machine 2 ($10$) achieves **$C_{\max}^* = 10$**!
+
+**Intuition & Structural Insight:**
+Rather than checking all $2^5 = 32$ machine assignments by brute force, we can prove optimality cleanly using **LP relaxation (dual lower bounding) + primal construction**. Relaxing discrete jobs into divisible fluid work shows that two identical machines cannot finish $W$ total hours of work faster than $W / 2$. Whenever we construct a valid discrete schedule whose makespan hits that fluid lower bound, the duality/integrality gap is zero and global optimality is guaranteed!
+
+**Sets, Variables & Units:**
+- Identical machines $M = \{1, 2\}$ and jobs $J = \{1, 2, 3, 4, 5\}$.
+- Job durations $p = (4, 5, 6, 3, 2)$ (hours).
+- Binary assignment variables $x_{jm} \in \{0, 1\}$ ($1$ if job $j$ runs on machine $m$) and makespan $C_{\max} \ge 0$ (hours).
+
+**Step-by-Step Derivation & Calculations:**
+1. **MILP load constraints:** Every job runs on one machine ($\sum_{m=1}^2 x_{jm} = 1$), and each machine's total load is bounded by $C_{\max}$:
+   $$\sum_{j=1}^{5} p_j x_{j1} \le C_{\max}, \qquad \sum_{j=1}^{5} p_j x_{j2} \le C_{\max}.$$
+2. **Fluid lower bound:** Sum both machine load inequalities and use $\sum_{m=1}^2 x_{jm} = 1$:
+   $$2 C_{\max} \ge \sum_{j=1}^{5} p_j (x_{j1} + x_{j2}) = \sum_{j=1}^{5} p_j = 4 + 5 + 6 + 3 + 2 = 20 \text{ hours}.$$
+   Combining with the single-job lower bound $\max_j p_j = 6$:
+   $$C_{\max}^* \ge \max\left\{\max_{j \in J} p_j,\; \frac{1}{2} \sum_{j=1}^{5} p_j\right\} = \max\left\{6,\; \frac{20}{2}\right\} = 10 \text{ hours}.$$
+3. **Primal optimal partition:** Assign $\{4, 6\}$ to Machine 1 and $\{5, 3, 2\}$ to Machine 2:
+   $$L_1 = 4 + 6 = 10 \text{ hours}, \qquad L_2 = 5 + 3 + 2 = 10 \text{ hours} \implies C_{\max}^* = \max(10, 10) = 10 \text{ hours}.$$
+
+**Practical Takeaway & Sanity Check:**
+Total scheduled work is $10 + 10 = 20$ hours, every job is scheduled once, and $\text{Primal UB} = 10 = \text{LP LB}$ (zero gap). In general, parallel machine makespan minimization ($P2 \parallel C_{\max}$) is NP-hard (equivalent to Partition), so when total load doesn't split evenly, MILP solvers rely on this exact load-averaging LP relaxation to prune branches.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="31.4" level="Intermediate" title="Sequence-Dependent Setup Time">
 If switching from job $j$ to job $k$ requires $S_{jk}$ extra setup hours, how does $s_k \ge s_j + p_j - M(1 - z_{jk})$ change?
 <ExpandableSolution>
-$s_k \ge s_j + p_j + S_{jk} - M(1 - z_{jk})$.
+
+**Intuition & Structural Insight:**
+In real production lines (paint booths, chemical reactors, stamping presses), cleaning or retooling depends on the *ordered pair* $(j, k)$—for example, switching light to dark paint takes less flushing than dark to light ($S_{jk} \neq S_{kj}$). The Big-$M$ disjunctive constraint accommodates setup $S_{jk}$ by adding it to the completion time $s_j + p_j$ whenever $z_{jk} = 1$ ($j \prec k$). Crucially, $M$ must also expand by at least $S_{jk}$ so the deactivated constraint remains redundant when $z_{jk} = 0$.
+
+**Sets, Variables & Units:**
+- Continuous start times $s_j, s_k \ge 0$ (hours) and processing durations $p_j, p_k > 0$ (hours).
+- Sequence-dependent changeover times $S_{jk}, S_{kj} \ge 0$ (hours).
+- Binary precedence variable $z_{jk} \in \{0, 1\}$ ($1$ if $j \prec k$, $0$ if $k \prec j$), with Big-$M$ constants $M_{jk}, M_{kj}$ (hours).
+
+**Step-by-Step Derivation & Calculations:**
+Add the setup term $S_{jk}$ inside the active $j \prec k$ inequality (and symmetrically $S_{kj}$ inside $k \prec j$):
+$$s_k \ge s_j + p_j + S_{jk} - M_{jk}(1 - z_{jk}),$$
+$$s_j \ge s_k + p_k + S_{kj} - M_{kj} z_{jk}.$$
+Check both binary states:
+- When $z_{jk} = 1$ ($j \prec k$): $(1 - z_{jk}) = 0$, enforcing $s_k \ge s_j + p_j + S_{jk}$, while the second inequality relaxes to $s_j \ge s_k + p_k + S_{kj} - M_{kj}$.
+- When $z_{jk} = 0$ ($k \prec j$): the first inequality relaxes by $-M_{jk}$ (valid provided $M_{jk} \ge s_j^{\max} + p_j + S_{jk} - s_k^{\min}$, e.g., $H + S_{jk}$), and the second enforces $s_j \ge s_k + p_k + S_{kj}$.
+
+*Modeling subtlety:* With all-pairs precedence variables $z_{jk}$, if $j \to l \to k$ occurs, both $z_{jl} = 1$ and $z_{jk} = 1$ are active, so this formulation is exact whenever setups obey the triangle inequality $S_{jk} \le S_{jl} + p_l + S_{lk}$; otherwise, immediate-adjacency TSP-style binaries are required.
+
+**Practical Takeaway & Sanity Check:**
+Every term has units of hours. Always remember to update $M_{jk} \ge H + S_{jk}$ when adding setup times—leaving $M = H$ can accidentally cut off feasible schedules where Job $j$ finishes near $H$!
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="31.5" level="Advanced" title="Modeling Tardiness Linearly">
 If job $j$ finishes at $C_j = s_j + p_j$ and has due date $d_j$, formulate minimizing total tardiness $\sum_j \max(0, C_j - d_j)$.
 <ExpandableSolution>
-Introduce $T_j \ge 0$ with $T_j \ge (s_j + p_j) - d_j$ for all $j$, and minimize $\sum_j T_j$.
+
+**Intuition & Structural Insight:**
+The tardiness function $T_j = \max(0, C_j - d_j)$ is **convex and piecewise linear** (flat at $0$ when early, slope $+1$ when late). Because we are **minimizing** a sum of convex maxima, we can linearize it **without any binary variables** using an **epigraph reformulation**: place a continuous floor variable $T_j$ above both $0$ and $C_j - d_j$. Minimizing $\sum_j T_j$ pulls each $T_j$ downward like gravity until it rests tightly on $\max(0, C_j - d_j)$!
+
+**Sets, Variables & Units:**
+- Job set $J$ with start times $s_j \ge 0$, durations $p_j > 0$, completion times $C_j = s_j + p_j$, and due dates $d_j \ge 0$ (all in hours).
+- Continuous nonnegative tardiness variables $T_j \ge 0$ (hours) for each $j \in J$.
+
+**Step-by-Step Derivation & Calculations:**
+Introduce $T_j \ge 0$ for each $j \in J$ and replace $\sum_{j \in J} \max(0, C_j - d_j)$ with:
+$$\min \sum_{j \in J} T_j$$
+subject to:
+$$T_j \ge (s_j + p_j) - d_j \qquad \text{and} \qquad T_j \ge 0 \qquad \forall j \in J.$$
+**Proof of exactness:** Feasibility guarantees $T_j \ge \max(0, s_j + p_j - d_j)$ for every $j \in J$. Because $T_j$ appears in the minimization objective with weight $+1 > 0$ and in no upper-bounding constraint, any feasible point with $T_j > \max(0, s_j + p_j - d_j)$ can be strictly improved by lowering $T_j$ to $\max(0, s_j + p_j - d_j)$. Hence at optimality, $T_j^* = \max(0, C_j^* - d_j)$ holds with equality.
+
+*Sanity check on Worked Example 31.1:* For Job 2 ($p_2 = 3, d_2 = 5$) finishing at $C_2 = 7$, the constraints give $T_2 \ge 7 - 5 = 2$ and $T_2 \ge 0$, yielding $T_2^* = 2$ hours; if $C_2 = 5$, $T_2 \ge 5 - 5 = 0$ gives $T_2^* = 0$ hours.
+
+**Practical Takeaway & Sanity Check:**
+Units are consistent (hours). Linearizing tardiness adds only $|J|$ continuous variables and $|J|$ linear inequalities—zero extra binaries and zero Big-$M$ weakening. (Note: this trick works only when *minimizing* nonnegative weights on $\max$; *maximizing* tardiness is nonconvex and would require binary variables.)
+
 </ExpandableSolution>
 </Exercise>

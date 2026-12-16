@@ -97,34 +97,137 @@ $$x_1 + 0.4 s_1 + 0.7 s_2 = 3.6.$$
 <Exercise number="20.1" level="Beginner" title="Chvátal-Gomory Rounding">
 If $2x_1 + 2x_2 \le 5$ and $x_1, x_2 \in \mathbb{Z}$, what valid inequality follows?
 <ExpandableSolution>
-$x_1 + x_2 \le 2.5 \implies x_1 + x_2 \le 2$.
+
+**1. Intuition & First-Principles Motivation:**
+When $x_1$ and $x_2$ are integers, $2x_1 + 2x_2 = 2(x_1 + x_2)$ is always an *even* integer—it can never equal the odd number $5$. Dividing by $2$ exposes this parity obstruction as a fractional right-hand side ($2.5$). Rounding down to $2$ slices off the empty strip $(2, 2.5]$ where only fractional LP vertices live, moving the boundary inward without removing any integer solution.
+
+**2. Variables & Domain:**
+- $x_1, x_2 \in \mathbb{Z}$ (integer variables; note non-negativity is not even needed here because the divided LHS coefficients are already exact integers!).
+
+**3. Step-by-Step Chvátal-Gomory Derivation:**
+1. **Scale by positive multiplier $u = 1/2$:**
+   $$\frac{1}{2}(2x_1 + 2x_2) \le \frac{5}{2} \implies x_1 + x_2 \le 2.5.$$
+2. **Verify LHS integrality:** Since $x_1, x_2 \in \mathbb{Z}$ and both coefficients equal $1 \in \mathbb{Z}$, the sum $x_1 + x_2$ must be an integer ($\lfloor 1 \rfloor = 1$).
+3. **Round down the RHS:** An integer less than or equal to $2.5$ cannot exceed $\lfloor 2.5 \rfloor = 2$, yielding the valid inequality:
+   $$x_1 + x_2 \le 2.$$
+
+**4. Feasibility & Cut-Strength Verification:**
+- **Integer validity:** Every $(x_1, x_2) \in \mathbb{Z}^2$ with $2x_1 + 2x_2 \le 5$ satisfies $x_1 + x_2 \le 2$ (equivalently $2x_1 + 2x_2 \le 4$).
+- **Fractional slicing:** Fractional points on the original boundary such as $(2.5, 0)$ or $(1.2, 1.3)$ satisfy $2x_1 + 2x_2 = 5$, yet violate $x_1 + x_2 \le 2$ ($2.5 > 2$), strictly tightening the LP relaxation toward the integer hull.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="20.2" level="Beginner" title="Minimal Cover Identification">
 For $5z_1 + 4z_2 + 3z_3 \le 6$ ($z_i \in \{0,1\}$), list all minimal cover inequalities.
 <ExpandableSolution>
-Pairs exceeding $6$: $\{1, 2\}$ ($5+4=9>6 \implies z_1 + z_2 \le 1$) and $\{1, 3\}$ ($5+3=8>6 \implies z_1 + z_3 \le 1$) and $\{2, 3\}$ ($4+3=7>6 \implies z_2 + z_3 \le 1$).
+
+**1. Intuition & First-Principles Motivation:**
+A knapsack **cover** $C$ is a subset of items whose combined weight exceeds the capacity $W$, meaning not all items in $C$ can be packed together ($\sum_{i \in C} z_i \le |C| - 1$). A cover is **minimal** if removing *any* single item from $C$ drops its weight back to $\le W$. Non-minimal covers yield weaker cuts that are strictly implied by minimal cover cuts plus $z_j \le 1$, so we want all minimal covers.
+
+**2. Variables & Parameters:**
+- $z_1, z_2, z_3 \in \{0, 1\}$, weights $(w_1, w_2, w_3) = (5, 4, 3)$, capacity $W = 6$.
+
+**3. Exhaustive Subset Enumeration (All $2^3 = 8$ Subsets):**
+- **Size $0$ and $1$:** $\emptyset$ ($0 \le 6$), $\{1\}$ ($5 \le 6$), $\{2\}$ ($4 \le 6$), $\{3\}$ ($3 \le 6$) — none exceed $6$, so none are covers.
+- **Size $2$ pairs:**
+  1. $C = \{1, 2\}$: weight $5 + 4 = 9 > 6$ (**cover**). Removing $1$ leaves $4 \le 6$; removing $2$ leaves $5 \le 6$. **Minimal cover!** Inequality:
+     $$z_1 + z_2 \le 1.$$
+  2. $C = \{1, 3\}$: weight $5 + 3 = 8 > 6$ (**cover**). Removing $1$ leaves $3 \le 6$; removing $3$ leaves $5 \le 6$. **Minimal cover!** Inequality:
+     $$z_1 + z_3 \le 1.$$
+  3. $C = \{2, 3\}$: weight $4 + 3 = 7 > 6$ (**cover**). Removing $2$ leaves $3 \le 6$; removing $3$ leaves $4 \le 6$. **Minimal cover!** Inequality:
+     $$z_2 + z_3 \le 1.$$
+- **Size $3$:**
+  4. $C = \{1, 2, 3\}$: weight $5 + 4 + 3 = 12 > 6$ (cover), but removing item $3$ leaves $\{1, 2\}$ with weight $9 > 6$, so $\{1, 2, 3\}$ is **not minimal** (its cut $z_1 + z_2 + z_3 \le 2$ is redundant given $z_1 + z_2 \le 1$ and $z_3 \le 1$).
+
+**4. Tightness & LP Cut Verification:**
+Notice that in the LP relaxation at $(z_1, z_2, z_3) = (1, 0.25, 0)$ (weight $5 + 1 = 6$), $z_1 + z_2 = 1.25 > 1$ is sliced off by the first minimal cover cut. Even better, summing all three minimal cover inequalities gives $2(z_1 + z_2 + z_3) \le 3 \implies z_1 + z_2 + z_3 \le 1.5 \implies z_1 + z_2 + z_3 \le 1$, matching the exact integer hull (only $(0,0,0), (1,0,0), (0,1,0), (0,0,1)$ are feasible)!
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="20.3" level="Intermediate" title="Lifted Cover Cut">
 In $7z_1 + 5z_2 + 4z_3 + 3z_4 \le 11$ ($z_i \in \{0, 1\}$), $\{1, 2\}$ is a minimal cover ($z_1 + z_2 \le 1$). Can this cover inequality be lifted to include $z_3$ with a positive integer coefficient ($z_1 + z_2 + \alpha_3 z_3 \le 1, \; \alpha_3 \ge 1$)?
 <ExpandableSolution>
-Set $z_3 = 1$: remaining capacity is $11 - 4 = 7$. Both $\{1, 3\}$ ($7+4=11 \le 11$) and $\{2, 3\}$ ($5+4=9 \le 11$) are **feasible**, so $z_1 + z_2$ can still equal $1$ when $z_3 = 1$. Thus the lifting coefficient is $\alpha_3 = 1 - \max(z_1 + z_2 \mid 7z_1 + 5z_2 \le 7) = 1 - 1 = 0$, and $z_1 + z_2 \le 1$ cannot be lifted to include $z_3$.
+
+**1. Intuition & First-Principles Motivation:**
+Sequential lifting strengthens a cover inequality $z_1 + z_2 \le 1$ by asking: "If we force an outside item $z_3 = 1$ into the knapsack, how much capacity remains for $\{1, 2\}$?" If packing item $3$ leaves room for *zero* items from $\{1, 2\}$, we can raise the coefficient $\alpha_3$ to $1$. If at least one item from $\{1, 2\}$ still fits alongside item $3$, then $\alpha_3$ must stay $0$—otherwise the lifted cut would illegally delete valid integer packings!
+
+**2. Variables & Parameters:**
+- $z_1, z_2, z_3, z_4 \in \{0, 1\}$, weights $(7, 5, 4, 3)$, capacity $W = 11$.
+- Base minimal cover: $C = \{1, 2\}$ ($7 + 5 = 12 > 11$), giving $z_1 + z_2 \le 1$.
+- Candidate lifted inequality (with $z_4 = 0$): $z_1 + z_2 + \alpha_3 z_3 \le 1$.
+
+**3. Step-by-Step Lifting Calculation:**
+1. **Check $z_3 = 0$:** The inequality reduces to $z_1 + z_2 \le 1$, which holds for every $\alpha_3$.
+2. **Check $z_3 = 1$:** Requiring $z_1 + z_2 + \alpha_3(1) \le 1$ for all valid packings with $z_3 = 1$ (leaving remaining capacity $11 - w_3 = 11 - 4 = 7$) imposes:
+   $$\alpha_3 \le 1 - \zeta_3, \qquad \text{where } \zeta_3 = \max \{ z_1 + z_2 : 7z_1 + 5z_2 \le 7, \; z_1, z_2 \in \{0, 1\} \}.$$
+3. **Enumerate all $4$ binary pairs $(z_1, z_2)$ in the lifting subproblem:**
+   - $(0, 0)$: weight $0 \le 7$, sum $0$.
+   - $(1, 0)$: weight $7 \le 7$, sum $1$ (corresponds to packing $\{1, 3\}$ with total weight $7 + 4 = 11 \le 11$).
+   - $(0, 1)$: weight $5 \le 7$, sum $1$ (corresponds to packing $\{2, 3\}$ with total weight $5 + 4 = 9 \le 11$).
+   - $(1, 1)$: weight $7 + 5 = 12 > 7$ (infeasible).
+   Thus $\zeta_3 = 1$.
+4. **Compute the tightest valid lifting coefficient:**
+   $$\alpha_3 = 1 - \zeta_3 = 1 - 1 = 0.$$
+
+**4. Validity & Counterexample Verification:**
+**No, $z_1 + z_2 \le 1$ cannot be lifted to include $z_3$ with $\alpha_3 \ge 1$.** If we attempted $\alpha_3 = 1$ ($z_1 + z_2 + z_3 \le 1$), the valid binary solution $(z_1, z_2, z_3, z_4) = (1, 0, 1, 0)$ (weight $7 + 4 = 11 \le 11$) would evaluate to $1 + 0 + 1 = 2 > 1$, wrongly cutting off a feasible integer point!
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="20.4" level="Intermediate" title="Gomory Cut Construction">
 Derive the Gomory cut from the optimal Simplex row $x_2 + 0.25 s_1 + 0.5 s_2 = 2.75$ ($x_2 \in \mathbb{Z}$).
 <ExpandableSolution>
-$x_2 - 2 = 0.75 - 0.25 s_1 - 0.5 s_2 \le 0 \implies 0.25 s_1 + 0.5 s_2 \ge 0.75$.
+
+**1. Intuition & First-Principles Motivation:**
+At the optimal Simplex tableau vertex, non-basic variables sit at $s_1 = s_2 = 0$, pinning $x_2$ to the fractional value $2.75$. Any feasible move away from this vertex forces $s_1, s_2 \ge 0$, which pulls $x_2$ downward. Because $x_2$ must be an integer and cannot exceed $2.75$ while moving inward along positive non-basic weights, $x_2$ must drop at least down to $2$—forcing $0.25 s_1 + 0.5 s_2$ to absorb at least the fractional gap $0.75$.
+
+**2. Variables & Tableau Properties:**
+- $x_2 \in \mathbb{Z}$: basic integer variable.
+- $s_1, s_2 \in \mathbb{R}_{\ge 0}$: non-negative non-basic slack variables.
+
+**3. Step-by-Step Gomory Fractional Cut Derivation:**
+1. **Split the RHS into integer and fractional parts:** $2.75 = \lfloor 2.75 \rfloor + 0.75 = 2 + 0.75$.
+2. **Isolate integer terms on the left and non-basic terms on the right:**
+   $$x_2 - 2 = 0.75 - 0.25 s_1 - 0.5 s_2.$$
+3. **Apply integrality of the LHS:** Since $x_2 \in \mathbb{Z}$ and $2 \in \mathbb{Z}$, $x_2 - 2$ must be an integer.
+4. **Apply non-negativity of the RHS:** Because $s_1 \ge 0$ and $s_2 \ge 0$, we have $0.25 s_1 + 0.5 s_2 \ge 0$, so:
+   $$x_2 - 2 = 0.75 - (0.25 s_1 + 0.5 s_2) \le 0.75.$$
+5. **Round down to the nearest integer:** An integer at most $0.75$ must be $\le \lfloor 0.75 \rfloor = 0$:
+   $$x_2 - 2 \le 0 \implies 0.75 - 0.25 s_1 - 0.5 s_2 \le 0 \implies 0.25 s_1 + 0.5 s_2 \ge 0.75.$$
+   (Equivalently, clearing fractions by multiplying by $4$ gives $s_1 + 2s_2 \ge 3$.)
+
+**4. Cut Validity & Violation Verification:**
+- **Violated at the fractional LP optimum:** At $s_1 = s_2 = 0$, $0.25(0) + 0.5(0) = 0 < 0.75$, slicing off $(x_2 = 2.75)$ cleanly.
+- **Valid for every integer point:** In any feasible solution with $x_2 \in \mathbb{Z}$ and $s_1, s_2 \ge 0$, we cannot have $x_2 \ge 3$ (since $x_2 = 2.75 - 0.25s_1 - 0.5s_2 \le 2.75$), so $x_2 \le 2$, which implies $0.25s_1 + 0.5s_2 = 2.75 - x_2 \ge 2.75 - 2 = 0.75$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="20.5" level="Advanced" title="Separation Problem Meaning">
 Why do solvers not add *all* $2^n$ cover inequalities upfront?
 <ExpandableSolution>
-There are exponentially many valid cuts! Instead, solvers solve a fast **separation subproblem** at each node to generate only cuts violated by the current fractional $x_{\text{LP}}^*$.
+
+**1. Intuition & First-Principles Motivation:**
+An LP solver gets its speed from keeping the constraint matrix compact. With $n$ binary variables, there can be up to $\approx 2^n$ cover inequalities: for $n = 100$, $2^{100} \approx 1.27 \times 10^{30}$ rows would overflow all storage on Earth, and nearly every single one of those rows would remain slack (unused) at the LP optimum anyway! Instead, solvers generate only the handful of cuts violated by the current fractional LP vertex via a **separation subproblem**.
+
+**2. Variables & Separation Setup:**
+- Given knapsack constraint $\sum_{i=1}^n w_i z_i \le W$ ($z \in \{0, 1\}^n$) and current fractional LP solution $z^* \in [0, 1]^n$.
+- Cover cut for subset $C \subseteq \{1, \dots, n\}$ with $\sum_{i \in C} w_i > W$:
+  $$\sum_{i \in C} z_i \le |C| - 1 \iff \sum_{i \in C} (1 - z_i) \ge 1.$$
+
+**3. Step-by-Step Algorithmic Reasoning:**
+1. **Exponential memory & Simplex slowdown:** Each Simplex iteration inverts an $m \times m$ basis and scans $m$ rows; adding $O(2^n)$ rows upfront makes both memory and per-pivot algebra intractable.
+2. **Sparsity of active cuts:** At any optimal LP vertex, at most $n$ constraints are binding—the vast majority of the $2^n$ cover cuts sit far away from $z^*$ and contribute nothing.
+3. **Exact separation via a single small knapsack subproblem:** To find the *most violated* cover cut at $z^*$, introduce binary selector $u_i \in \{0, 1\}$ ($1$ if $i \in C$) and solve:
+   $$\min \sum_{i=1}^n (1 - z_i^*) u_i \quad \text{s.t.} \quad \sum_{i=1}^n w_i u_i \ge W + 1, \qquad u_i \in \{0, 1\}.$$
+   - If the minimum objective is $< 1$, then $C = \{i : u_i = 1\}$ satisfies $\sum_{i \in C} z_i^* > |C| - 1$—we found a **violated cover cut** and add only that inequality!
+   - If the minimum objective is $\ge 1$, *all* $2^n$ cover cuts are already satisfied by $z^*$ without adding a single one of them!
+
+**4. Bound Verification:**
+By the equivalence of separation and optimization, generating violated cuts dynamically on demand achieves the **exact same tightened LP bound** as adding all $2^n$ cuts upfront, while keeping the LP matrix small and fast at every node.
+
 </ExpandableSolution>
 </Exercise>

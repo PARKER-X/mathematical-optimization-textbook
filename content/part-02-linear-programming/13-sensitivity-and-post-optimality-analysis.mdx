@@ -73,36 +73,144 @@ Since $P_3$ earns $35$ USD/unit against an opportunity cost of $30$ USD/unit, it
 <Exercise number="13.1" level="Beginner" title="Evaluating a New Product">
 A product has profit $c_{\text{new}} = 25$ USD and uses $2$ machining hours ($y_1^* = 10$) and $1$ assembly hour ($y_2^* = 20$). Should we produce it?
 <ExpandableSolution>
-Imputed resource cost $= 2(10) + 1(20) = 40 > 25$. Reduced cost is $25 - 40 = -15 < 0$, so **do not produce it**—its profit would need to exceed $40$ USD.
+
+#### 1. Intuition & Economic Meaning
+Before launching a new product, it must "pay rent" for the scarce workshop hours it steals from existing profitable products! The shadow prices $y_1^* = 10\text{ USD/hr}$ and $y_2^* = 20\text{ USD/hr}$ measure the **marginal opportunity cost** of each machining and assembly hour. If the new product's direct profit $c_{\text{new}}$ cannot even cover the imputed value of the resources it consumes, producing $1$ unit destroys total profit.
+
+#### 2. Symbols & Units
+- Candidate variable $x_{\text{new}} \ge 0$ (units of new product); unit profit $c_{\text{new}} = 25\text{ USD/unit}$.
+- Resource requirement vector $a_{\text{new}} = [2, 1]^T$ ($2\text{ machining hr/unit}$, $1\text{ assembly hr/unit}$).
+- Optimal dual shadow prices $y^* = [10, 20]^T$ ($\text{USD/machining hr}$, $\text{USD/assembly hr}$); reduced cost $\bar{c}_{\text{new}}$ ($\text{USD/unit}$).
+
+#### 3. Step-by-Step Reduced Cost Calculation
+1. **Compute the imputed resource (opportunity) cost per unit:**
+   $$y^{*T} a_{\text{new}} = 2(10) + 1(20) = 20 + 20 = 40\text{ USD/unit}.$$
+2. **Compute the reduced cost $\bar{c}_{\text{new}}$ for maximization:**
+   $$\bar{c}_{\text{new}} = c_{\text{new}} - y^{*T} a_{\text{new}} = 25 - 40 = -15\text{ USD/unit}.$$
+3. **Production decision:** Because $\bar{c}_{\text{new}} = -15 < 0$, every unit of the new product *reduces* net profit by $15\text{ USD}$. **Do not produce it** ($x_{\text{new}}^* = 0$). Its unit profit would have to exceed $40\text{ USD}$ (an improvement of more than $+15\text{ USD/unit}$) before entering the basis.
+
+#### 4. Verification via Dual Feasibility
+Introducing column $x_{\text{new}}$ adds the dual constraint $2y_1 + 1y_2 \ge c_{\text{new}} = 25$. Evaluating at the existing dual optimum $y^* = (10, 20)$ gives $2(10) + 1(20) = 40 \ge 25$. Because $y^*$ remains dual feasible and $x_{\text{new}}^* = 0$ satisfies Complementary Slackness ($0 \cdot (40 - 25) = 0$), the current solution stays globally optimal without re-solving!
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="13.2" level="Beginner" title="Non-Binding Resource Value">
 If Warehouse Space has slack $= 200\text{ sq ft}$ at optimality, how much should the company pay to rent $1$ extra sq ft?
 <ExpandableSolution>
-**$0$ USD.** Positive slack guarantees $y^* = 0$.
+
+#### 1. Intuition & Economic Meaning
+At the current optimal production plan, $200\text{ sq ft}$ of Warehouse Space sits completely empty and unused. Renting $1$ additional square foot cannot enable a single extra unit of output or earn a single extra dollar—it merely turns $200\text{ sq ft}$ of idle space into $201\text{ sq ft}$ of idle space! A non-binding constraint has zero marginal economic value.
+
+#### 2. Symbols & Units
+- $s_{\text{wh}} = 200\text{ sq ft}$ (optimal slack on the Warehouse Space constraint $a_{\text{wh}}^T x + s_{\text{wh}} = b_{\text{wh}}$).
+- $y_{\text{wh}}^*$ (shadow price of Warehouse Space, in $\text{USD/sq ft}$).
+
+#### 3. Step-by-Step Complementary Slackness Proof
+1. **Apply Complementary Slackness (Theorem 12.1):**
+   At optimality, every constraint satisfies:
+   $$y_{\text{wh}}^* \cdot s_{\text{wh}} = 0.$$
+2. **Substitute $s_{\text{wh}} = 200 > 0$:**
+   $$y_{\text{wh}}^* \cdot 200 = 0 \implies y_{\text{wh}}^* = 0\text{ USD/sq ft}.$$
+3. **Check sensitivity range:** Since slack $s_{\text{wh}} = 200 > 0$ is basic, increasing $b_{\text{wh}}$ by any $\Delta b_{\text{wh}} > 0$ preserves $B^{-1}(b + \Delta b) \ge 0$ (allowable increase $= +\infty$). Thus the exact profit change for $1$ extra $\text{sq ft}$ is $\Delta Z^* = y_{\text{wh}}^* \cdot 1 = 0\text{ USD}$, so the company should pay **$0\text{ USD}$**.
+
+#### 4. Verification
+With $b_{\text{wh}}' = b_{\text{wh}} + 1$, the original primal optimum $x^*$ remains feasible ($a_{\text{wh}}^T x^* = b_{\text{wh}} - 200 < b_{\text{wh}} + 1$), and the original dual optimum $y^*$ (with $y_{\text{wh}}^* = 0$) remains dual feasible with identical objective $b'^T y^* = b^T y^* + 1(0) = c^T x^*$, proving $Z^*$ does not change.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="13.3" level="Intermediate" title="Computing Allowable b1 Range">
 In Worked Example 13.1, hold $b_2 = 11$ fixed and find the allowable range for $b_1 = 10 + \Delta b_1$ where $B = \{x_1, x_2\}$ stays feasible.
 <ExpandableSolution>
-$x_1 = \frac{2b_1 - 11}{3} \ge 0 \implies b_1 \ge 5.5$.
-$x_2 = \frac{22 - b_1}{3} \ge 0 \implies b_1 \le 22$.
-Allowable range: $b_1 \in [5.5, 22]$.
+
+#### 1. Intuition & Geometric Meaning
+Holding $b_2 = 11$ fixed while varying $b_1$ slides the Carpentry line $2x_1 + x_2 = b_1$ parallel to itself, moving the corner $(x_1, x_2)$ along the Finishing line $x_1 + 2x_2 = 11$. As $b_1$ shrinks, the corner slides up-left until hitting the vertical axis ($x_1 = 0$); as $b_1$ grows, the corner slides down-right until hitting the horizontal axis ($x_2 = 0$). Outside that interval, keeping both Carpentry and Finishing binding forces a negative product quantity, breaking basis feasibility!
+
+#### 2. Symbols & Units
+- $b_1 = 10 + \Delta b_1$ (Carpentry capacity, in $\text{hr}$); $b_2 = 11$ (fixed Finishing capacity, in $\text{hr}$).
+- Optimal basis $B = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ ($\text{hr/unit}$), inverse $B^{-1} = \frac{1}{3} \begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}$, basic variables $x_B = [x_1, x_2]^T$ (desks, tables).
+
+#### 3. Step-by-Step $B^{-1}b \ge 0$ Computation
+1. **Compute $x_B = B^{-1} b$ for $b = [b_1, 11]^T$:**
+   $$\begin{bmatrix} x_1 \\ x_2 \end{bmatrix} = \frac{1}{3} \begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix} \begin{bmatrix} b_1 \\ 11 \end{bmatrix} = \frac{1}{3} \begin{bmatrix} 2b_1 - 11 \\ -b_1 + 22 \end{bmatrix}.$$
+   (Equivalently, with $b_1 = 10 + \Delta b_1$: $x_1 = 3 + \frac{2}{3}\Delta b_1$ and $x_2 = 4 - \frac{1}{3}\Delta b_1$.)
+2. **Enforce non-negativity ($x_1 \ge 0$ and $x_2 \ge 0$):**
+   - From $x_1 \ge 0$:
+     $$\frac{2b_1 - 11}{3} \ge 0 \implies 2b_1 \ge 11 \implies b_1 \ge 5.5\text{ hr} \quad (\Delta b_1 \ge -4.5\text{ hr}).$$
+   - From $x_2 \ge 0$:
+     $$\frac{22 - b_1}{3} \ge 0 \implies b_1 \le 22\text{ hr} \quad (\Delta b_1 \le +12\text{ hr}).$$
+3. **Combine both bounds:**
+   $$b_1 \in [5.5, \, 22]\text{ hr} \quad \left(\text{allowable decrease } 4.5\text{ hr}, \text{ allowable increase } 12\text{ hr}\right).$$
+
+#### 4. Verification at Endpoints & Nominal Value
+- At $b_1 = 5.5$: $x_1 = (11 - 11)/3 = 0$, $x_2 = (22 - 5.5)/3 = 5.5$; check $2(0) + 5.5 = 5.5$ and $0 + 2(5.5) = 11$.
+- At $b_1 = 10$: $x_1 = (20 - 11)/3 = 3$, $x_2 = (22 - 10)/3 = 4$; check $2(3) + 4 = 10$ and $3 + 2(4) = 11$.
+- At $b_1 = 22$: $x_1 = (44 - 11)/3 = 11$, $x_2 = (22 - 22)/3 = 0$; check $2(11) + 0 = 22$ and $11 + 2(0) = 11$.
+Throughout $b_1 \in [5.5, 22]$, the dual prices $y_1^* = 50/3\text{ USD/hr}$ and $y_2^* = 20/3\text{ USD/hr}$ stay exact!
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="13.4" level="Intermediate" title="100% Rule Intuition">
 If both $b_1$ increases by half of its allowable increase AND $b_2$ increases by half of its allowable increase simultaneously, does the basis $B$ stay feasible?
 <ExpandableSolution>
-**Yes!** By linearity of $B^{-1} b$ (the **100% Rule**), since $\sum |\Delta b_i / \Delta b_i^{\max}| = 0.5 + 0.5 \le 1$, the convex combination of feasible shifts stays $\ge 0$.
+
+#### 1. Intuition & Geometric Meaning
+The set of all right-hand-side vectors $b$ for which basis $B$ stays feasible is $\{b : B^{-1}b \ge 0\}$—a **convex cone**! Saying that shifting $b_1$ alone by $\Delta b_1^{\max}$ keeps $B$ feasible means $b^0 + \Delta b_1^{\max} e_1$ lies inside the cone; shifting $b_2$ alone by $\Delta b_2^{\max}$ means $b^0 + \Delta b_2^{\max} e_2$ also lies inside the cone. Shifting both by half simultaneously is the **midpoint** of those two feasible RHS points—and by convexity, the midpoint of two points in a convex set must stay inside the set!
+
+#### 2. Symbols & Units
+- $b^0$ (nominal RHS vector); $e_1 = [1, 0, \dots]^T$, $e_2 = [0, 1, \dots]^T$ (standard coordinate vectors).
+- $\Delta b_1^{\max} > 0$, $\Delta b_2^{\max} > 0$ (individual allowable increases for $b_1$ and $b_2$).
+- Simultaneous shift $\Delta b = \frac{1}{2} \Delta b_1^{\max} e_1 + \frac{1}{2} \Delta b_2^{\max} e_2$.
+
+#### 3. Step-by-Step Linearity Proof
+1. **Individual feasibility guarantees:**
+   $$x_B^{(1)} = B^{-1}\!\left(b^0 + \Delta b_1^{\max} e_1\right) \ge 0, \qquad x_B^{(2)} = B^{-1}\!\left(b^0 + \Delta b_2^{\max} e_2\right) \ge 0.$$
+2. **Apply linearity of $B^{-1}$ to the simultaneous shift:**
+   $$\begin{aligned} B^{-1}(b^0 + \Delta b) &= B^{-1}\!\left(\frac{1}{2}\bigl(b^0 + \Delta b_1^{\max} e_1\bigr) + \frac{1}{2}\bigl(b^0 + \Delta b_2^{\max} e_2\bigr)\right) \\ &= \frac{1}{2} B^{-1}\!\left(b^0 + \Delta b_1^{\max} e_1\right) + \frac{1}{2} B^{-1}\!\left(b^0 + \Delta b_2^{\max} e_2\right) \\ &= \frac{1}{2} x_B^{(1)} + \frac{1}{2} x_B^{(2)} \ge 0. \end{aligned}$$
+3. **Connection to the $100\%$ Rule:** In general, any combination with $\sum_i \frac{|\Delta b_i|}{\Delta b_i^{\text{allow}}} \le 1$ is a convex combination of single-parameter shifts (plus $b^0$), guaranteeing $B^{-1}(b^0 + \Delta b) \ge 0$. Here $0.5 + 0.5 = 1.0 \le 1$, so **yes**, $B$ stays feasible (and optimal, since $\bar{c}$ does not depend on $b$)!
+
+#### 4. Numeric Verification on Worked Example 13.1 & Exercise 13.3
+Using $\Delta b_1^{\max} = 12$ ($b_1: 10 \to 22$) and $\Delta b_2^{\max} = 9$ ($b_2: 11 \to 20$), take half of each: $\Delta b_1 = 6$ ($b_1 = 16$) and $\Delta b_2 = 4.5$ ($b_2 = 15.5$):
+$$x_B = B^{-1} \begin{bmatrix} 16 \\ 15.5 \end{bmatrix} = \frac{1}{3} \begin{bmatrix} 2(16) - 15.5 \\ -16 + 2(15.5) \end{bmatrix} = \frac{1}{3} \begin{bmatrix} 16.5 \\ 15 \end{bmatrix} = \begin{bmatrix} 5.5 \\ 5 \end{bmatrix} \ge 0.$$
+Both $x_1 = 5.5 \ge 0$ and $x_2 = 5 \ge 0$ stay feasible, and profit increases by $y_1^*(6) + y_2^*(4.5) = \frac{50}{3}(6) + \frac{20}{3}(4.5) = 100 + 30 = 130\text{ USD}$ (checking directly: $40(5.5) + 30(5) = 220 + 150 = 370 = 240 + 130\text{ USD}$).
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="13.5" level="Advanced" title="Degenerate Shadow Prices">
 At a degenerate vertex where a binding constraint has $0$ slack *and* a basic variable equals $0$, can the left-hand and right-hand shadow prices differ?
 <ExpandableSolution>
-**Yes!** At a degenerate primal optimum, the dual LP has **multiple optimal solutions** ($y_{\text{left}}^* \neq y_{\text{right}}^*$). One dual vertex gives the marginal value of increasing $b_i$, while another gives the cost of decreasing $b_i$.
+
+#### 1. Intuition & Geometric / Economic Meaning
+Primal degeneracy occurs when *more than $n$ constraints* meet at the same optimal corner $x^*$, so multiple distinct bases $B_1, B_2$ represent the exact same point $x^*$. By duality, primal degeneracy maps to **multiple optimal solutions in the Dual**! As a result, the optimal profit curve $Z^*(b_i)$ has a **sharp kink** at $b_i$: adding capacity follows one dual optimal vertex $y_{\text{right}}^*$, while cutting capacity hits a different bottleneck governed by another dual optimal vertex $y_{\text{left}}^*$. Thus **yes**, the left-hand and right-hand shadow prices can differ!
+
+#### 2. Symbols & Units
+- Optimal profit function $Z^*(b_i)$ as a function of RHS $b_i$.
+- Right-hand shadow price: $y_i^+ = \lim_{\delta \to 0^+} \frac{Z^*(b_i + \delta) - Z^*(b_i)}{\delta}$ (marginal gain per unit added).
+- Left-hand shadow price: $y_i^- = \lim_{\delta \to 0^+} \frac{Z^*(b_i) - Z^*(b_i - \delta)}{\delta}$ (marginal loss per unit removed).
+
+#### 3. Step-by-Step Worked Counterexample
+Consider the $2$-variable LP:
+$$\max_{x_1, x_2 \ge 0} \; Z = 3x_1 + 2x_2 \quad \text{s.t.} \quad x_1 \le 4, \quad x_1 + x_2 \le 4 + \Delta b_2.$$
+At $\Delta b_2 = 0$: the unique primal optimum is $(x_1^*, x_2^*) = (4, 0)$ with $Z^* = 12$ and both slacks $s_1 = 0, s_2 = 0$. Three boundaries ($x_1 = 4$, $x_1 + x_2 = 4$, $x_2 = 0$) intersect at $(4, 0)$, so the basis is degenerate ($x_2^* = 0$ in $B_1 = \{x_1, x_2\}$, or $s_1 = 0$ in $B_2 = \{x_1, s_1\}$).
+
+Now perturb $b_2 = 4 + \Delta b_2$ in each direction:
+1. **Right-hand shadow price ($\Delta b_2 = +\delta > 0$):**
+   Constraint 1 still caps $x_1 \le 4$, so the extra $\delta$ units in Constraint 2 allow $x_2$ to rise from $0$ to $\delta$ while $x_1 = 4$:
+   $$Z^*(4 + \delta) = 3(4) + 2(\delta) = 12 + 2\delta \implies y_2^+ = \mathbf{2}.$$
+   (Governed by basis $B_1 = \{x_1, x_2\}$ with dual $y^{(1)} = [1, 2]^T$.)
+2. **Left-hand shadow price ($\Delta b_2 = -\delta < 0$, $\delta > 0$):**
+   Constraint 2 becomes $x_1 + x_2 \le 4 - \delta$, which forces $x_1$ down to $4 - \delta$ ($x_2 = 0$, $s_1 = \delta > 0$):
+   $$Z^*(4 - \delta) = 3(4 - \delta) + 2(0) = 12 - 3\delta \implies y_2^- = \mathbf{3}.$$
+   (Governed by basis $B_2 = \{x_1, s_1\}$ with dual $y^{(2)} = [0, 3]^T$.)
+
+Indeed, **$y_2^+ = 2 \neq 3 = y_2^-$**!
+
+#### 4. Verification via the Dual LP
+At $\Delta b_2 = 0$, the Dual LP is $\min \; 4y_1 + 4y_2$ s.t. $y_1 + y_2 \ge 3$, $y_2 \ge 2$, $y_1, y_2 \ge 0$.
+Both $y^{(1)} = (1, 2)$ and $y^{(2)} = (0, 3)$ are dual feasible ($1+2=3, \; 2 \ge 2$ and $0+3=3, \; 3 \ge 2$) and attain the exact same optimal dual objective $W^* = 4(1) + 4(2) = 12 = 4(0) + 4(3) = Z^*$. Any dual optimum on the segment connecting $(1, 2)$ and $(0, 3)$ has $y_2 \in [2, 3]$, explaining why the left slope ($3$) and right slope ($2$) bracket the subgradient!
+
 </ExpandableSolution>
 </Exercise>

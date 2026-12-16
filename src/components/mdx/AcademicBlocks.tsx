@@ -203,7 +203,7 @@ export function ExpandableSolution({ children }: { children: React.ReactNode }) 
       <div
         className={`${
           open ? "block" : "hidden"
-        } print-expand mt-3 rounded-md border border-hairline bg-[var(--bg-subtle)]/70 px-4 py-3.5 text-[0.92em] leading-[1.72] [&>p]:mb-2 [&>p:last-child]:mb-0`}
+        } print-expand mt-3 space-y-2.5 rounded-md border border-hairline bg-[var(--bg-subtle)]/70 px-4 py-4 text-[0.93em] leading-[1.75] [&>p]:mb-2 [&>p:last-child]:mb-0 [&>ol]:my-2 [&>ol]:list-decimal [&>ol]:pl-5 [&>ol>li]:mb-1.5 [&>ul]:my-2 [&>ul]:list-disc [&>ul]:pl-5 [&>ul>li]:mb-1.5`}
       >
         {children}
       </div>

@@ -97,34 +97,137 @@ Because $x_1, x_2 \ge 0$, the worst-case (largest) LHS $a_1 x_1 + a_2 x_2$ occur
 <Exercise number="32.1" level="Beginner" title="Recourse Variables">
 In capacity planning under uncertain demand, which variable is first-stage and which is second-stage?
 <ExpandableSolution>
-Building factory capacity is **first-stage** (here-and-now); overtime production after demand arrives is **second-stage** (recourse).
+
+**Intuition & Structural Insight:**
+Two-stage stochastic programming enforces **non-anticipativity** (the arrow of time): decisions made before uncertainty resolves cannot peek into the future, so every scenario $\omega$ shares the exact same first-stage variable $x$. Once demand $D_\omega$ is observed, you adjust operationally using scenario-indexed **recourse** variables $y_\omega$. Notice the resulting block-angular matrix: $x$ is a complicating column coupling all scenarios, while each $y_\omega$ lives inside its own independent scenario block! Optimizing $x$ jointly across scenarios captures asymmetric costs (expensive overtime vs. idle capacity) and beats the deterministic average-demand plan by the **Value of the Stochastic Solution ($VSS \ge 0$)**.
+
+**Sets, Variables & Units:**
+- Scenario set $\Omega$ with probabilities $p_\omega \ge 0$ satisfying $\sum_{\omega \in \Omega} p_\omega = 1$, and realized demands $D_\omega$ (units).
+- **First-stage ("here-and-now") variable:** factory capacity $x \ge 0$ (units of capacity), built at unit cost $c$ (USD/unit).
+- **Second-stage ("recourse") variable:** overtime production $y_\omega \ge 0$ (units produced in scenario $\omega \in \Omega$), at overtime cost $q > c$ (USD/unit), plus any unmet-demand penalty $r$ on shortfall $u_\omega \ge 0$ (USD/unit).
+
+**Step-by-Step Derivation & Calculations:**
+Write the extensive-form Two-Stage Stochastic LP:
+$$\min_{x \ge 0,\; y_\omega \ge 0,\; u_\omega \ge 0} \quad c x + \sum_{\omega \in \Omega} p_\omega (q y_\omega + r u_\omega)$$
+subject to, for every scenario $\omega \in \Omega$:
+$$x + y_\omega + u_\omega \ge D_\omega, \qquad y_\omega \le \overline{y}.$$
+- **Why capacity $x$ is first-stage:** Building a factory takes months before demand arrives, so $x$ has **no $\omega$ subscript**.
+- **Why overtime $y_\omega$ is second-stage:** Scheduling overtime shifts happens *after* orders $D_\omega$ arrive, so $y_\omega$ carries an $\omega$ subscript and adapts separately to each realization.
+
+**Practical Takeaway & Sanity Check:**
+Check probability conservation ($\sum_{\omega \in \Omega} p_\omega = 1$) and units (USD = (USD/unit)$\times$units). With $|\Omega|$ scenarios, there is $1$ copy of $x$ and $|\Omega|$ copies of $(y_\omega, u_\omega)$, so problem size grows linearly in $|\Omega|$ and decomposes naturally via Benders (L-shaped) cuts when $|\Omega|$ is large.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="32.2" level="Beginner" title="Robust Box Counterpart">
 Write the worst-case robust counterpart of $a_1 x_1 + a_2 x_2 \le 50$ ($x_1, x_2 \ge 0$) when $a_1 \in [3, 5]$ and $a_2 \in [2, 4]$.
 <ExpandableSolution>
-$5x_1 + 4x_2 \le 50$.
+
+**Intuition & Structural Insight:**
+Robust optimization seeks a solution $(x_1, x_2)$ that remains feasible for **every** realization $(a_1, a_2)$ inside the uncertainty box $\mathcal{U} = [3, 5] \times [2, 4]$, without requiring any probability distribution. Geometrically, this replaces infinitely many linear inequalities with a single **worst-case** hyperplane: $\max_{(a_1, a_2) \in \mathcal{U}} (a_1 x_1 + a_2 x_2) \le 50$. Because the box $\mathcal{U}$ is separable across coordinates and $x_1, x_2 \ge 0$, the inner maximization is solved componentwise at the upper corner of the box!
+
+**Sets, Variables & Units:**
+- Nonnegative decision variables $x_1, x_2 \ge 0$ (production units).
+- Uncertain technology coefficients $a_1 \in [3, 5]$ and $a_2 \in [2, 4]$ (e.g., hours/unit), forming box set $\mathcal{U} = [3, 5] \times [2, 4]$.
+- Resource capacity limit $50$ (hours).
+
+**Step-by-Step Derivation & Calculations:**
+Write each uncertain coefficient in nominal-plus-perturbation form $a_j = \bar{a}_j + \hat{a}_j \zeta_j$ with $\zeta_j \in [-1, 1]$:
+- $a_1 = 4 + 1 \cdot \zeta_1$ ($\bar{a}_1 = 4, \hat{a}_1 = 1$),
+- $a_2 = 3 + 1 \cdot \zeta_2$ ($\bar{a}_2 = 3, \hat{a}_2 = 1$).
+
+Take the worst case over the $\ell_\infty$ unit box $\|\zeta\|_\infty \le 1$:
+$$\max_{\zeta_1, \zeta_2 \in [-1, 1]} \big( (4 x_1 + 3 x_2) + \zeta_1 x_1 + \zeta_2 x_2 \big) = 4 x_1 + 3 x_2 + |x_1| + |x_2| \le 50.$$
+Because $x_1, x_2 \ge 0$, we have $|x_1| = x_1$ and $|x_2| = x_2$, which simplifies directly to:
+$$(4 + 1) x_1 + (3 + 1) x_2 = 5 x_1 + 4 x_2 \le 50.$$
+(Equivalently, since $x_1, x_2 \ge 0$, maximizing $a_1 x_1 + a_2 x_2$ over $a_1 \le 5, a_2 \le 4$ sets $a_1^* = 5$ and $a_2^* = 4$.)
+
+**Practical Takeaway & Sanity Check:**
+Units match (hours $\le$ hours). Notice the dual-norm symmetry: an $\ell_\infty$ (box) uncertainty set on $a$ produces an $\ell_1$ penalty on $x$, keeping the robust counterpart a fast **LP** of the exact same size! In practice, box uncertainty can be overly conservative because it assumes both parameters hit their worst case simultaneously; Bertsimas-Sim budgeted uncertainty ($\sum_j |\zeta_j| \le \Gamma$) scales conservatism smoothly while staying an LP.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="32.3" level="Intermediate" title="Chance Constraint via Binary Scenarios">
 Suppose we want $\Pr(\text{demand}_w \le x) \ge 0.90$ across $10$ equiprobable scenarios. Formulate using binary indicators $z_w \in \{0, 1\}$.
 <ExpandableSolution>
-$d_w \le x + M(1 - z_w)$ and $\sum_{w=1}^{10} z_w \ge 9$, where $z_w = 1$ means scenario $w$ is satisfied.
+
+**Intuition & Structural Insight:**
+A chance constraint trades $100\%$ worst-case immunization for a probabilistic **service level** ($90\%$ reliability), allowing the optimizer to discard rare, extreme demand spikes. For a finite set of scenarios, $\Pr(D_\omega \le x) \ge 0.90$ becomes a **binary Big-$M$ indicator** problem: each scenario gets a switch $z_\omega \in \{0, 1\}$ that turns the demand inequality ON when $z_\omega = 1$ and OFF when $z_\omega = 0$, while a knapsack inequality forces the total probability of ON scenarios to be at least $0.90$.
+
+**Sets, Variables & Units:**
+- Scenario set $\Omega = \{1, 2, \dots, 10\}$ with equal probabilities $p_\omega = \frac{1}{10} = 0.10$ ($\sum_{\omega=1}^{10} p_\omega = 1$).
+- Realized scenario demands $d_\omega \ge 0$ (units) and continuous stock/capacity decision $x \ge 0$ (units).
+- Binary compliance indicators $z_\omega \in \{0, 1\}$ ($1$ if scenario $\omega$ is satisfied, $0$ if waived), with scenario Big-$M$ constants $M_\omega$ (units).
+
+**Step-by-Step Derivation & Calculations:**
+1. **Link $x$ to $z_\omega$ for each scenario $\omega \in \{1, \dots, 10\}$:**
+   $$d_\omega \le x + M_\omega(1 - z_\omega).$$
+   - If $z_\omega = 1$: $1 - z_\omega = 0 \implies d_\omega \le x$ (demand is met).
+   - If $z_\omega = 0$: $d_\omega \le x + M_\omega$ (inactive provided $M_\omega \ge d_\omega$ since $x \ge 0$).
+2. **Enforce the $90\%$ probability threshold:**
+   $$\sum_{\omega=1}^{10} p_\omega z_\omega \ge 0.90 \iff \sum_{\omega=1}^{10} 0.10 z_\omega \ge 0.90 \iff \sum_{\omega=1}^{10} z_\omega \ge 9.$$
+   Equivalently, at most $10 - 9 = 1$ scenario out of $10$ may be violated ($\sum_{\omega=1}^{10} (1 - z_\omega) \le 1$).
+
+**Practical Takeaway & Sanity Check:**
+Check probability conservation: $\sum_{\omega=1}^{10} 0.10 = 1.00$, and $9 \times 0.10 = 0.90$. Notice the solver impact: chance constraints turn a continuous LP into a **nonconvex MILP** with $|\Omega|$ binary variables! Choosing tight scenario-specific $M_\omega = d_\omega$ (or $d_\omega - \min_{\omega'} d_{\omega'}$ once $z$ ensures at least $9$ scenarios are covered) avoids weak LP relaxations.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="32.4" level="Intermediate" title="Critical Fractile Formula">
 For continuous Newsvendor with unit purchase cost $c = 2$ and selling price $p = 5$ (salvage $0$), what quantile of demand is optimal?
 <ExpandableSolution>
-Critical fractile $= \frac{p - c}{p} = \frac{5 - 2}{5} = 0.60$ ($60\text{th}$ percentile of demand).
+
+**Intuition & Structural Insight:**
+Why should the optimal order $x^*$ sit *above* the median demand? Think at the margin: one extra unit costs $c = 2$ USD upfront. If demand turns out higher than $x$ (probability $1 - F(x)$), that unit sells for $p = 5$ USD, earning a net profit of $c_u = p - c = 3$ USD (the **underage cost**). If demand is lower than $x$ (probability $F(x)$), the unit goes unsold and loses $c_o = c = 2$ USD (the **overage cost**). At optimality, the expected marginal gain equals the expected marginal loss—balancing asymmetric risks!
+
+**Sets, Variables & Units:**
+- Order quantity $x \ge 0$ (units).
+- Continuous random demand $D \ge 0$ with CDF $F(x) = \Pr(D \le x)$ and density $f(x)$.
+- Unit cost $c = 2$ USD/unit, selling price $p = 5$ USD/unit, salvage value $v = 0$ USD/unit.
+- Underage cost $c_u = p - c = 3$ USD/unit and overage cost $c_o = c - v = 2$ USD/unit.
+
+**Step-by-Step Derivation & Calculations:**
+Write expected profit $\Pi(x)$ as a function of $x$:
+$$\Pi(x) = p\,\mathbb{E}[\min(x, D)] - c x = p \left( \int_0^x t f(t)\,dt + x \int_x^\infty f(t)\,dt \right) - c x.$$
+Differentiate using the Leibniz rule (the boundary terms $p x f(x) - p x f(x)$ cancel):
+$$\frac{d\Pi}{dx} = p \int_x^\infty f(t)\,dt - c = p\big(1 - F(x)\big) - c.$$
+Since $\frac{d^2\Pi}{dx^2} = -p f(x) \le 0$, $\Pi(x)$ is concave. Setting $\frac{d\Pi}{dx} = 0$ yields the **Critical Fractile**:
+$$p\big(1 - F(x^*)\big) = c \implies F(x^*) = \frac{p - c}{p} = \frac{c_u}{c_u + c_o}.$$
+Substitute $c = 2$ USD and $p = 5$ USD:
+$$F(x^*) = \frac{5 - 2}{5} = \frac{3}{5} = 0.60.$$
+Thus the optimal order quantity is $x^* = F^{-1}(0.60)$, the **$60\text{th}$ percentile** of demand. (Notice this also explains Worked Example 32.1: on $50/50$ demand $\{100, 200\}$, $F(100) = 0.50 < 0.60 \le 1.00 = F(200)$, making $x^* = 200$ optimal!)
+
+**Practical Takeaway & Sanity Check:**
+Units cancel cleanly: $(5 - 2)/5$ is dimensionless in $[0, 1]$. Check boundary cases: as $c \to 0$ (free inventory), $F(x^*) \to 1$; as $c \to p$ (zero margin), $F(x^*) \to 0$. Ordering the average/median ($0.50$ quantile) is optimal *only* when underage and overage penalties are equal ($c_u = c_o$).
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="32.5" level="Advanced" title="CVaR Convexity Advantage">
 Why do financial and supply-chain optimizers prefer **CVaR (Conditional Value at Risk)** over **VaR (Value at Risk)** inside optimization models?
 <ExpandableSolution>
-VaR (a quantile) is nonconvex and requires binary scenario indicators, whereas **CVaR** (the average of the worst $\alpha\%$ tail losses) is **convex and linearizable** via Rockafellar-Uryasev's LP formulation!
+
+**Intuition & Structural Insight:**
+Value at Risk ($\text{VaR}_\beta$) at confidence $\beta$ (say $95\%$) is a *quantile*: the loss threshold exceeded only $(1-\beta) = 5\%$ of the time. Optimizing VaR fails for two structural reasons: (1) it is **blind to tail severity** (it cannot distinguish a $5\%$ tail loss of $100$ USD from $100$ million USD), and (2) as a function of decisions $x$, a quantile is **nonconvex**, forcing MILP binary indicators and Big-$M$ cuts as in Exercise 32.3. By contrast, **Conditional Value at Risk ($\text{CVaR}_\beta$)** measures the **expected loss inside the worst $(1-\beta)$ tail**. Averaging tail excesses makes CVaR a **coherent risk measure** (respecting diversification) and—via Rockafellar-Uryasev's theorem—**convex and purely linearizable**!
+
+**Sets, Variables & Units:**
+- Decision vector $x \in \mathcal{X}$ and scenarios $\omega \in \Omega$ with probabilities $p_\omega \ge 0$ ($\sum_{\omega \in \Omega} p_\omega = 1$).
+- Linear scenario loss $L(x, \omega)$ (USD), confidence level $\beta \in (0, 1)$ (tail fraction $\alpha = 1 - \beta$).
+- Auxiliary threshold variable $\zeta \in \mathbb{R}$ (USD, equals $\text{VaR}_\beta$ at optimality) and tail-excess variables $u_\omega \ge 0$ (USD).
+
+**Step-by-Step Derivation & Calculations:**
+Rockafellar and Uryasev (2000) proved that $\text{CVaR}_\beta$ equals the minimum of a convex 1D function in $\zeta$:
+$$\text{CVaR}_\beta\big(L(x)\big) = \min_{\zeta \in \mathbb{R}} \left\{ \zeta + \frac{1}{1 - \beta} \sum_{\omega \in \Omega} p_\omega \max\big(0,\, L(x, \omega) - \zeta\big) \right\}.$$
+Using the exact epigraph linearization from Exercise 31.5 ($u_\omega \ge L(x, \omega) - \zeta$, $u_\omega \ge 0$), minimizing $\text{CVaR}_\beta$ over $x \in \mathcal{X}$ becomes a **single LP** (when $L$ and $\mathcal{X}$ are linear):
+$$\min_{x \in \mathcal{X},\; \zeta \in \mathbb{R},\; u_\omega \ge 0} \quad \zeta + \frac{1}{1 - \beta} \sum_{\omega \in \Omega} p_\omega u_\omega$$
+$$\text{s.t.} \quad u_\omega \ge L(x, \omega) - \zeta \qquad \forall \omega \in \Omega.$$
+Check the tail weighting: if $100$ scenarios each have $p_\omega = 0.01$ and $\beta = 0.95$ ($1 - \beta = 0.05$), the $5$ worst scenarios receive effective weights $\frac{p_\omega}{1 - \beta} = \frac{0.01}{0.05} = 0.20$, summing to $5 \times 0.20 = 1.00$ (a true conditional average!).
+
+**Practical Takeaway & Sanity Check:**
+Every term has units of USD, and conditional tail weights sum to $1$. Computationally, adding $\text{CVaR}$ over $10,000$ scenarios adds only $10,001$ continuous variables and $10,000$ linear rows—solving cleanly as an LP in milliseconds, whereas constraining $\text{VaR}$ requires $10,000$ binary variables and Big-$M$ constraints!
+
 </ExpandableSolution>
 </Exercise>

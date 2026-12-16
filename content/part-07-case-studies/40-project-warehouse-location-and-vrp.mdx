@@ -189,27 +189,128 @@ Once warehouses open, trucks of capacity $Q$ deliver orders $q_j$ starting from 
 <Exercise number="40.1" level="Beginner" title="Capacity Linking Check">
 Why is $\sum_{j} x_{ij} \le K_i y_i$ invalid if $y_i$ is continuous instead of binary?
 <ExpandableSolution>
-A continuous $y_i = 0.2$ would let the warehouse open at $20\%$ fixed cost while still shipping $20\%$ of $K_i$—unrealistic for leasing a physical building!
+
+**1. Operational & Engineering Context**
+Leasing and staffing a physical warehouse is an indivisible ("all-or-nothing") commitment: you cannot rent $20\%$ of a regional distribution center, pay $20\%$ of its fixed lease $f_i$, and operate $20\%$ of its dock doors. If $y_i$ is treated as a final continuous decision rather than a binary indicator, the model understates fixed infrastructure costs and recommends physically impossible "fractional warehouses."
+
+**2. Symbols, Sets & Units**
+- $i \in I$: Candidate warehouse index; $j \in J$: customer zone index.
+- $y_i$: Warehouse activation variable—must be binary ($y_i \in \{0, 1\}$), erroneously relaxed to $y_i \in [0, 1]$.
+- $x_{ij} \ge 0$: Freight shipped from warehouse $i$ to customer $j$ (units).
+- $K_i > 0$: Outbound throughput capacity of warehouse $i$ (units).
+- $f_i > 0$: Fixed lease and staffing cost of warehouse $i$ (USD/period).
+- $d_j > 0$: Demand at customer $j$ (units).
+
+**3. Step-by-Step Mathematical & Numerical Analysis**
+1. **How a Minimizing Solver Exploits Continuous $y_i$:** Because $f_i > 0$ is minimized in $\sum_i f_i y_i + \sum_{i,j} c_{ij} x_{ij}$, the solver drives each $y_i$ down to the exact lower bound permitted by the capacity and disaggregate constraints:
+   $$y_i^* = \max\left( \frac{\sum_{j \in J} x_{ij}}{K_i}, \; \max_{j \in J} \frac{x_{ij}}{d_j} \right).$$
+2. **Concrete Numerical Distortion:** Take warehouse `North` from `project_b_facility_location.py` ($f_{\text{North}} = 50{,}000$ USD, $K_{\text{North}} = 1{,}200$ units) shipping only $240$ units ($20\%$ of capacity) to `C1` ($d_{\text{C1}} = 400$).
+   - **Under continuous $y_{\text{North}} \in [0,1]$:** Without disaggregate cuts, $y_{\text{North}} = 240 / 1200 = 0.20$, incurring $0.20 \times 50{,}000 = 10{,}000$ USD in lease cost (even with the disaggregate cut $x_{ij} \le d_j y_i$, $y_{\text{North}} = \max(0.20, 240/400) = 0.60$, paying $30{,}000$ USD).
+   - **True physical cost ($y_{\text{North}} \in \{0,1\}$):** Shipping even $1$ unit forces $y_{\text{North}} = 1$, incurring the full $50{,}000$ USD lease!
+3. **Important Distinction (Invalid as Final Decision, Essential as LP Relaxation):** While continuous $y_i \in [0, 1]$ is invalid as an *executable business plan*, Branch-and-Bound relies on solving that LP relaxation at every node to obtain a valid lower bound on total cost—which is why strong cuts like $x_{ij} \le d_j y_i$ are added to keep fractional $y_i$ as close to $1$ as possible.
+
+**4. Dimensional & Boundary Sanity Check**
+In $\sum_j x_{ij} \le K_i y_i$, both sides are measured in $\text{units}$. At the true integer boundaries, $y_i = 0 \implies \sum_j x_{ij} \le 0 \implies x_{ij} = 0$, and $y_i = 1 \implies \sum_j x_{ij} \le K_i$. Continuous $y_i \in (0, 1)$ violates the physical indivisibility of $f_i$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="40.2" level="Intermediate" title="Single-Sourcing Constraint">
 Suppose business policy requires each customer $j$ to be served by **exactly one** warehouse (no split deliveries). How do you modify Eq. (40.1)?
 <ExpandableSolution>
-Replace continuous $x_{ij}$ with binary assignment $z_{ij} \in \{0, 1\}$ (meaning $100\%$ of $j$'s demand comes from $i$), set $\sum_i z_{ij} = 1$, and $\sum_j d_j z_{ij} \le K_i y_i$.
+
+**1. Operational & Engineering Context**
+Split deliveries force a customer's receiving dock to coordinate multiple inbound trucks, reconcile separate invoices, and lose full-truckload consolidation rates. Enforcing single-sourcing guarantees one dedicated depot per customer zone, turning continuous freight allocation into a discrete assignment decision.
+
+**2. Symbols, Sets & Units**
+- $i \in I$: Candidate warehouses; $j \in J$: customer zones.
+- $z_{ij} \in \{0, 1\}$: Binary assignment variable ($1$ if warehouse $i$ supplies $100\%$ of customer $j$'s demand, $0$ otherwise; unitless).
+- $y_i \in \{0, 1\}$: Binary warehouse opening indicator (unitless).
+- $d_j > 0$ (units), $K_i > 0$ (units), $f_i > 0$ (USD), $c_{ij} \ge 0$ (USD/unit): parameters from Eq. (40.1).
+
+**3. Step-by-Step Formulation**
+1. **Substitute Flow via Binary Assignment:** Because customer $j$ receives either $0\%$ or $100\%$ of $d_j$ from warehouse $i$, replace continuous flow $x_{ij}$ with:
+   $$x_{ij} = d_j z_{ij}, \qquad z_{ij} \in \{0, 1\}.$$
+2. **Update Objective Function:** Multiply unit shipping cost $c_{ij}$ by full customer demand $d_j$:
+   $$\min_{y, z} \sum_{i \in I} f_i y_i + \sum_{i \in I} \sum_{j \in J} \left( c_{ij} d_j \right) z_{ij}.$$
+3. **Enforce Single-Sourcing Demand Satisfaction:** Replace $\sum_i x_{ij} = d_j$ with the unit-sum assignment constraint:
+   $$\sum_{i \in I} z_{ij} = 1 \quad \forall j \in J.$$
+   Since $z_{ij} \in \{0, 1\}$, exactly one warehouse $i$ has $z_{ij} = 1$, forbidding split deliveries.
+4. **Update Capacity & Disaggregate Linking Constraints:**
+   $$\sum_{j \in J} d_j z_{ij} \le K_i y_i \quad \forall i \in I, \qquad z_{ij} \le y_i \quad \forall i \in I, \; j \in J.$$
+   Notice that dividing Eq. (40.1)'s disaggregate cut $x_{ij} \le d_j y_i$ by $d_j > 0$ yields $z_{ij} \le y_i$ directly!
+
+**4. Dimensional & Boundary Sanity Check**
+- **Units:** $c_{ij} d_j$ has units $(\text{USD/unit}) \cdot \text{units} = \text{USD}$; capacity row $\sum_j d_j z_{ij} \le K_i y_i$ is in $\text{units}$.
+- **Feasibility & Cost Impact:** Single-sourcing restricts the feasible region (every integer $z$ produces a valid $x = d_j z$, not vice versa), so optimal cost can only stay equal or increase. In Worked Example 40.1, the optimal plan ($C_1 \leftarrow W_1$; $C_2, C_3 \leftarrow W_2$, cost $1400$ USD) already happened to be single-sourced, whereas if $d_2$ grew to $60$ ($W_2$ only has $80 - 30 = 50$ capacity left after $C_3$), single-sourcing would force all $60$ units of $C_2$ onto $W_1$ ($40 + 60 = 100 = K_1$), whereas split delivery could split $50$ from $W_2$ and $10$ from $W_1$. Also check a necessary feasibility condition: every customer must fit inside at least one depot ($d_j \le \max_{i \in I} K_i$).
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="40.3" level="Intermediate" title="MTZ Subtour Elimination Check">
 In Eq. (40.2), verify why $u_{jk} \ge u_{ik} + q_j - Q(1 - x_{ijk})$ forbids a disconnected subtour $1 \to 2 \to 1$ ($q_1, q_2 > 0$).
 <ExpandableSolution>
-If $x_{12k} = x_{21k} = 1$, the inequalities force $u_{2k} \ge u_{1k} + q_2$ AND $u_{1k} \ge u_{2k} + q_1$. Adding them gives $0 \ge q_1 + q_2 > 0$, impossible!
+
+**1. Operational & Engineering Context**
+In a Vehicle Routing Problem (CVRP), degree constraints alone allow a solver to "cheat" by creating disconnected loops among nearby customers (such as $1 \to 2 \to 1$) that never touch the depot $0$. The Miller-Tucker-Zemlin (MTZ) constraints attach a monotonically increasing "odometer of delivered load" $u_{ik}$ along each truck's path so that returning to an already-visited customer forces a mathematical contradiction.
+
+**2. Symbols, Sets & Units**
+- $V \setminus \{0\}$: Set of non-depot customer stops; $k$: vehicle index.
+- $x_{ijk} \in \{0, 1\}$: Binary routing arc ($1$ if vehicle $k$ drives directly from stop $i$ to stop $j$, $0$ otherwise).
+- $u_{ik} \in [q_i, Q]$: Continuous cumulative cargo delivered by vehicle $k$ along its route up to and including stop $i$ (units).
+- $q_i > 0$: Positive delivery demand at customer $i$ (units); $Q > 0$: vehicle payload capacity (units).
+
+**3. Step-by-Step Algebraic Proof**
+1. **Check Active vs. Inactive Arc Behavior:**
+   - When arc $(i, j)$ is **not traversed** ($x_{ijk} = 0$), the Big-$M$ term activates: $u_{jk} \ge u_{ik} + q_j - Q$. Since $u_{ik} \le Q$ and $q_j \le u_{jk}$, we have $u_{ik} + q_j - Q \le Q + q_j - Q = q_j \le u_{jk}$, so the inequality is automatically non-binding and $Q$ is a valid Big-$M$.
+   - When arc $(i, j)$ **is traversed** ($x_{ijk} = 1$), $Q(1 - x_{ijk}) = 0$, tightening the constraint to:
+     $$u_{jk} \ge u_{ik} + q_j.$$
+2. **Evaluate on the Disconnected Subtour $1 \to 2 \to 1$:** Suppose vehicle $k$ forms the 2-cycle $1 \to 2 \to 1$, meaning $x_{12k} = 1$ and $x_{21k} = 1$. Writing the active MTZ inequality for both arcs gives:
+   - Arc $(1, 2)$: $\quad u_{2k} \ge u_{1k} + q_2$
+   - Arc $(2, 1)$: $\quad u_{1k} \ge u_{2k} + q_1$
+3. **Add the Two Inequalities:** Summing left-hand sides and right-hand sides cancels the load variables $u_{1k}$ and $u_{2k}$:
+   $$u_{2k} + u_{1k} \ge u_{1k} + u_{2k} + q_1 + q_2 \implies 0 \ge q_1 + q_2.$$
+   Because $q_1 > 0$ and $q_2 > 0$, we have $q_1 + q_2 > 0$, producing the contradiction $0 \ge q_1 + q_2 > 0$. No finite real values of $(u_{1k}, u_{2k})$ can satisfy both inequalities, so the subtour $1 \to 2 \to 1$ is strictly infeasible.
+4. **Generalization to Any $m$-Cycle:** Along any disconnected cycle $i_1 \to i_2 \to \dots \to i_m \to i_1$ inside $V \setminus \{0\}$, summing all $m$ inequalities telescopes all $u_{i_r k}$ terms to $0 \ge \sum_{r=1}^m q_{i_r} > 0$, ruling out every subtour of any size.
+
+**4. Dimensional & Boundary Sanity Check**
+- **Units:** Every term ($u_{ik}, q_j, Q$) is in cargo $\text{units}$.
+- **Why depot $0$ is excluded from Eq. (40.2):** Valid routes must start and end at depot $0$ ($0 \to \dots \to 0$). Restricting $i, j \in V \setminus \{0\}$ ensures the strict load-increase chain stops before returning to $0$, permitting depot-anchored tours while killing all customer-only cycles. Also note that if $q_j = 0$ (a zero-demand pass-through node), $0 \ge 0$ would not trigger a contradiction—requiring $q_j > 0$ (or a tiny $\epsilon > 0$) for every customer in $V \setminus \{0\}$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="40.4" level="Advanced" title="Two-Echelon Network Design">
 How would you extend Eq. (40.1) if factories $p \in P$ must first ship products to warehouses $i \in I$ before warehouses ship to customers $j \in J$?
 <ExpandableSolution>
-Add continuous flow variables $w_{pi} \ge 0$ (factory $p \to$ warehouse $i$), warehouse flow conservation $\sum_p w_{pi} = \sum_j x_{ij}$, and factory capacity limits $\sum_i w_{pi} \le C_p$.
+
+**1. Operational & Engineering Context**
+Real supply chains operate in multiple echelons: upstream factories manufacture goods and ship bulk truckloads inbound to regional warehouses, which break bulk and dispatch outbound deliveries to customer zones. Optimizing only outbound legs ($i \to j$) ignores factory production ceilings and inbound linehaul freight costs $t_{pi}$, often placing warehouses far from plants or exceeding plant capacity.
+
+**2. Symbols, Sets & Units**
+- $p \in P$: Factories; $i \in I$: candidate warehouses; $j \in J$: customer zones.
+- $y_i \in \{0, 1\}$: Binary open indicator for warehouse $i$ (unitless).
+- $w_{pi} \ge 0$: Inbound freight volume shipped from factory $p$ to warehouse $i$ (units).
+- $x_{ij} \ge 0$: Outbound freight volume shipped from warehouse $i$ to customer $j$ (units).
+- $C_p > 0$: Production/supply capacity of factory $p$ (units); $K_i > 0$: throughput capacity of warehouse $i$ (units); $d_j \ge 0$: customer $j$ demand (units).
+- $f_i \ge 0$ (USD): warehouse fixed lease; $t_{pi} \ge 0$ (USD/unit): inbound linehaul cost $p \to i$; $c_{ij} \ge 0$ (USD/unit): outbound delivery cost $i \to j$.
+
+**3. Step-by-Step Two-Echelon MILP Formulation**
+1. **Minimize Total Fixed + Inbound + Outbound Cost:**
+   $$\min_{y, w, x} \sum_{i \in I} f_i y_i + \sum_{p \in P} \sum_{i \in I} t_{pi} w_{pi} + \sum_{i \in I} \sum_{j \in J} c_{ij} x_{ij}.$$
+2. **Factory Supply Capacity ($\forall p \in P$):** Total outbound volume from each plant cannot exceed its production cap:
+   $$\sum_{i \in I} w_{pi} \le C_p \quad \forall p \in P.$$
+3. **Warehouse Flow Conservation ($\forall i \in I$):** Every unit entering warehouse $i$ from factories must leave to customers (steady-state transshipment balance):
+   $$\sum_{p \in P} w_{pi} = \sum_{j \in J} x_{ij} \quad \forall i \in I.$$
+4. **Warehouse Capacity & Disaggregate Linking ($\forall i \in I, \; j \in J$):**
+   $$\sum_{j \in J} x_{ij} \le K_i y_i, \qquad x_{ij} \le d_j y_i.$$
+   Notice that because $\sum_p w_{pi} = \sum_j x_{ij} \le K_i y_i$, closing warehouse $i$ ($y_i = 0$) automatically forces both outbound flows $x_{ij} = 0$ and inbound flows $w_{pi} = 0$. (Optionally, adding disaggregate inbound cuts $w_{pi} \le \min(C_p, K_i) y_i$ further tightens the LP relaxation.)
+5. **Customer Demand Satisfaction ($\forall j \in J$):**
+   $$\sum_{i \in I} x_{ij} = d_j \quad \forall j \in J.$$
+
+**4. Dimensional & Boundary Sanity Check**
+- **Global conservation identity:** Summing warehouse balance over $i \in I$ and customer demand over $j \in J$ gives $\sum_{p,i} w_{pi} = \sum_{i,j} x_{ij} = \sum_{j \in J} d_j$, proving no units are created or lost in transit.
+- **Necessary feasibility bounds:** Both echelons must have enough aggregate capacity to cover total demand: $\sum_{p \in P} C_p \ge \sum_{j \in J} d_j$ and $\sum_{i \in I} K_i \ge \sum_{j \in J} d_j$. Every cost term evaluates in $\text{USD}$ and every flow constraint in $\text{units}$.
+
 </ExpandableSolution>
 </Exercise>

@@ -214,28 +214,129 @@ for p in products:
 <Exercise number="39.1" level="Beginner" title="Setup Linking Logic">
 Why does $x_p \le D_p^{\max} y_p$ enforce $x_p = 0$ when $y_p = 0$?
 <ExpandableSolution>
-When $y_p = 0$, the constraint becomes $x_p \le 0$, which together with $x_p \ge 0$ forces $x_p = 0$.
+
+**1. Operational & Engineering Context**
+In discrete manufacturing, activating a production line $p$ incurs an indivisible weekly changeover cost $F_p$ (USD/week) and consumes tooling setup hours $s_{mp}$ (hr/setup) before the first unit can be produced. If the model did not mathematically couple the continuous/integer batch size $x_p$ to the binary activation switch $y_p$, the solver could set $y_p = 0$ to evade $F_p$ and $s_{mp}$ while still producing $x_p > 0$—a physically impossible "free setup."
+
+**2. Symbols, Sets & Units**
+- $p \in P$: Product family index (Valves, Pumps, Manifolds).
+- $x_p \in \mathbb{Z}_{\ge 0}$: Weekly production quantity for product $p$ (units/week).
+- $y_p \in \{0, 1\}$: Binary line-activation indicator ($1$ if product $p$ is set up, $0$ otherwise; dimensionless).
+- $D_p^{\min}, D_p^{\max} \ge 0$: Contractual minimum and maximum weekly batch bounds when active (units/week).
+- $F_p \ge 0$: Fixed weekly setup cost for product $p$ (USD/week).
+
+**3. Step-by-Step Mathematical Proof & Tight Big-$M$ Reasoning**
+Start from the semi-continuous linking constraint in Eq. (39.2) together with non-negativity $x_p \ge 0$:
+
+$$D_p^{\min} y_p \le x_p \le D_p^{\max} y_p, \qquad x_p \in \mathbb{Z}_{\ge 0}.$$
+
+- **Case 1 (Line inactive, $y_p = 0$):** Substituting $y_p = 0$ collapses both bounds to zero:
+  $$D_p^{\min}(0) \le x_p \le D_p^{\max}(0) \implies 0 \le x_p \le 0 \implies x_p = 0.$$
+  By the squeeze property on inequalities, the only integer (or real) number simultaneously $\ge 0$ and $\le 0$ is $x_p = 0$.
+- **Case 2 (Line active, $y_p = 1$):** Substituting $y_p = 1$ restores the full contractual production window:
+  $$D_p^{\min} \le x_p \le D_p^{\max}.$$
+- **Why $D_p^{\max}$ is the tightest valid Big-$M$ (LP Relaxation Geometry):** Inside Branch-and-Cut, the solver first relaxes $y_p \in [0, 1]$. Rearranging $x_p \le M y_p$ gives $y_p \ge x_p / M$. If an arbitrary oversized constant $M = 10^9$ were used instead of $D_p^{\max} = 45$ (Valves), producing $x_p = 40$ units would require only $y_p \ge 40 / 10^9 = 4 \times 10^{-8}$—allowing the LP relaxation to dodge $99.999996\%$ of $F_p$. Using the tightest physical upper bound $M = D_p^{\max} = 45$ forces $y_p \ge 40 / 45 \approx 0.889$, charging nearly $89\%$ of the fixed setup cost even before branching.
+
+**4. Dimensional & Boundary Sanity Check**
+Every term in $D_p^{\min} y_p \le x_p \le D_p^{\max} y_p$ has units of $\text{units/week}$ (since $y_p$ is dimensionless). Notice also that setting $D_p^{\max} < D_p^{\min}$ makes $y_p = 1$ infeasible, correctly forcing $y_p = x_p = 0$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="39.2" level="Intermediate" title="Adding Overtime Capacity">
 Modify Eq. (39.2) so machine $m$ can buy up to $O_m^{\max}$ hours of overtime $o_m \ge 0$ at cost $w_m$ USD/hr.
 <ExpandableSolution>
-Add decision variable $0 \le o_m \le O_m^{\max}$, subtract $\sum_m w_m o_m$ from the objective, and change the machine capacity constraint to:
-$$\sum_{p \in P} (a_{mp} x_p + s_{mp} y_p) \le C_m + o_m.$$
+
+**1. Operational & Engineering Context**
+A rigid regular-shift limit $C_m$ can force the factory to reject profitable orders or drop below contractual minimums when a single work center (such as CNC machining) bottlenecks. Allowing bounded overtime models the real shop-floor trade-off: paying an overtime wage and utility premium $w_m$ to unlock extra machine hours whenever the marginal contribution of additional units exceeds $w_m$.
+
+**2. Symbols, Sets & Units**
+- $m \in M$: Machine work center index (CNC, HeatTreat, Assembly); $p \in P$: product family index.
+- $x_p \in \mathbb{Z}_{\ge 0}$ (units/week), $y_p \in \{0, 1\}$ (unitless): existing batch and setup variables.
+- $o_m \in \mathbb{R}_{\ge 0}$: Overtime hours purchased on machine $m$ (hr/week).
+- $O_m^{\max} \ge 0$: Maximum allowable weekly overtime on machine $m$ (hr/week).
+- $w_m > 0$: Marginal cost of one overtime hour on machine $m$ (USD/hr).
+- $C_m$ (hr/week), $a_{mp}$ (hr/unit), $s_{mp}$ (hr/setup), $r_p$ (USD/unit), $F_p$ (USD/week): parameters from Eq. (39.1)–(39.2).
+
+**3. Step-by-Step Formulation & Economic Interpretation**
+1. **Update the Objective Function (Eq. 39.1):** Subtract total overtime expenditure across all machines from weekly net profit:
+   $$\max_{x, y, o} \sum_{p \in P} \left( r_p x_p - F_p y_p \right) - \sum_{m \in M} w_m o_m.$$
+   Because $w_m > 0$ enters with a negative sign in a maximization objective, the solver never purchases "phantom" overtime when regular capacity $C_m$ still has slack.
+2. **Relax the Machine Capacity Constraint (Eq. 39.2):** Add $o_m$ to the right-hand side of machine $m$'s available hours and enforce the overtime cap:
+   $$\sum_{p \in P} \left( a_{mp} x_p + s_{mp} y_p \right) \le C_m + o_m, \qquad 0 \le o_m \le O_m^{\max} \quad \forall m \in M.$$
+   The semi-continuous linking constraints $D_p^{\min} y_p \le x_p \le D_p^{\max} y_p$ remain unchanged.
+3. **Shadow-Price Optimality Condition (Why Overtime Triggers):** Fix the discrete setups $y_p^*$ and let $\lambda_m \ge 0$ (USD/hr) be the dual shadow price on machine $m$'s capacity row. Purchasing an additional overtime hour earns $\lambda_m$ in extra contribution margin while costing $w_m$. Hence, by LP complementarity, $o_m^* > 0$ only if $\lambda_m \ge w_m$; whenever $\lambda_m < w_m$, overtime stays at $o_m^* = 0$.
+
+**4. Dimensional & Boundary Sanity Check**
+- **Units:** In the capacity row, both sides have units of $\text{hr/week}$. In the objective, $w_m o_m$ has units $(\text{USD/hr}) \cdot (\text{hr/week}) = \text{USD/week}$, matching $r_p x_p$ and $F_p y_p$.
+- **Boundary behavior:** If $O_m^{\max} = 0$, then $o_m = 0$ and the model collapses identically to Eq. (39.2). Conversely, omitting $O_m^{\max}$ or setting $w_m = 0$ would imply infinite free overtime, breaking physical and financial realism.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="39.3" level="Intermediate" title="Setup-Time Opportunity Cost">
 In `project_a_production_milp.py` (`cap["CNC"] = 120`, `setup_hrs["CNC"] = {4, 3, 6}`), how many CNC hours remain for unit production if all three lines are activated?
 <ExpandableSolution>
-$120 - (4 + 3 + 6) = 107$ CNC hours remain for unit production.
+
+**1. Operational & Engineering Context**
+Changeovers do not just cost money ($F_p$); they physically tie up spindle and operator time ($s_{mp}$) during which zero salable parts are cut. Every hour spent re-tooling the CNC center shrinks the remaining production budget and carries an opportunity cost equal to the contribution margin that hour could have generated.
+
+**2. Symbols, Sets & Units**
+- $m = \text{CNC}$: Bottleneck machining center with capacity $C_{\text{CNC}} = 120\text{ hr/week}$.
+- $P = \{\text{Valves}, \text{Pumps}, \text{Manifolds}\}$: Product families, all activated ($y_{\text{Valves}} = y_{\text{Pumps}} = y_{\text{Manifolds}} = 1$).
+- Setup times: $s_{\text{CNC}, \text{Valves}} = 4.0\text{ hr}$, $s_{\text{CNC}, \text{Pumps}} = 3.0\text{ hr}$, $s_{\text{CNC}, \text{Manifolds}} = 6.0\text{ hr}$.
+- Unit CNC machining times: $a_{\text{CNC}, \text{Valves}} = 2.0\text{ hr/unit}$, $a_{\text{CNC}, \text{Pumps}} = 1.0\text{ hr/unit}$, $a_{\text{CNC}, \text{Manifolds}} = 3.0\text{ hr/unit}$.
+
+**3. Step-by-Step Numerical Walkthrough**
+1. **Write the CNC Capacity Inequality from Eq. (39.2):**
+   $$\sum_{p \in P} a_{\text{CNC}, p} x_p + \sum_{p \in P} s_{\text{CNC}, p} y_p \le C_{\text{CNC}}.$$
+2. **Compute Total Changeover Hours Consumed:** Since all three lines are active ($y_p = 1$ for all $p \in P$), total setup time on CNC is:
+   $$\sum_{p \in P} s_{\text{CNC}, p} y_p = 4.0(1) + 3.0(1) + 6.0(1) = 13.0\text{ hr/week}.$$
+3. **Subtract from Total Shift Capacity:** Moving setup hours to the right-hand side isolates the net CNC time available for cutting parts:
+   $$\sum_{p \in P} a_{\text{CNC}, p} x_p \le 120 - 13 = 107\text{ hr/week}.$$
+   Explicitly, the remaining CNC budget constrains batch volumes via:
+   $$2.0\, x_{\text{Valves}} + 1.0\, x_{\text{Pumps}} + 3.0\, x_{\text{Manifolds}} \le 107.$$
+4. **Opportunity Cost & Contractual Minimum Check:** In `project_a_production_milp.py`, active minimums are `d_min = {10, 10, 5}`, which immediately lock in $2.0(10) + 1.0(10) + 3.0(5) = 20 + 10 + 15 = 45\text{ hr}$ of CNC production, leaving $107 - 45 = 62\text{ hr}$ of discretionary CNC capacity. Furthermore, if the post-solve CNC shadow price is $\lambda_{\text{CNC}}$ (USD/hr), those $13$ setup hours carry an implicit opportunity cost of $13\lambda_{\text{CNC}}$ USD in foregone throughput on top of the $200 + 150 + 450 = 800$ USD direct setup fees.
+
+**4. Dimensional & Boundary Sanity Check**
+All terms are measured in $\text{hr/week}$. Exactly $13 / 120 \approx 10.83\%$ of weekly CNC capacity is consumed by setups, leaving $107 / 120 \approx 89.17\%$ ($107\text{ hr}$) for unit production. Even with all three lines active, $107\text{ hr} \ge 45\text{ hr}$, so contractual minimums remain feasible on CNC.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="39.4" level="Advanced" title="Multi-Period Inventory Extension">
 Extend Eq. (39.2) to a $T$-week horizon where weekly demand $d_{pt}$ can be met from current production $x_{pt}$ or prior inventory $I_{p, t-1}$ (holding cost $h_p$).
 <ExpandableSolution>
-Add flow balance $I_{pt} = I_{p,t-1} + x_{pt} - d_{pt}$ ($I_{pt} \ge 0$), subtract $\sum_{p,t} h_p I_{pt}$ from the objective, and enforce machine capacities per week $t$.
+
+**1. Operational & Engineering Context**
+A single-week model forces production and sales to match in every period, preventing the plant from pre-building inventory during quiet weeks to absorb demand spikes or consolidate batches and avoid paying weekly setup fees $F_p$ every single week. Extending to $T$ weeks couples periods via an inventory balance while keeping each week's machine capacity distinct.
+
+**2. Symbols, Sets & Units**
+- $t \in \{1, \dots, T\}$: Planning weeks; $p \in P$: product families; $m \in M$: machines.
+- $x_{pt} \in \mathbb{Z}_{\ge 0}$: Units of product $p$ produced in week $t$ (units/week).
+- $y_{pt} \in \{0, 1\}$: Binary setup activation for product $p$ in week $t$ (unitless).
+- $I_{pt} \ge 0$: Ending inventory of product $p$ at the close of week $t$ (units), with initial stock $I_{p,0} \ge 0$ given.
+- $d_{pt} \ge 0$: Weekly demand of product $p$ in week $t$ (units/week).
+- $h_p \ge 0$: Weekly holding cost per unit stored (USD/unit/week).
+- $C_{mt}$: Machine $m$ capacity in week $t$ (hr/week); $r_p$ (USD/unit), $F_p$ (USD/setup), $a_{mp}$ (hr/unit), $s_{mp}$ (hr/setup), $D_p^{\min}, D_p^{\max}$ (units/week).
+
+**3. Step-by-Step Multi-Period Formulation**
+1. **Multi-Period Objective Function:** Maximize cumulative weekly contribution minus setup fees and end-of-week inventory holding costs:
+   $$\max_{x, y, I} \sum_{t=1}^T \sum_{p \in P} \left( r_p x_{pt} - F_p y_{pt} - h_p I_{pt} \right).$$
+   Here $-h_p I_{pt}$ penalizes carrying stock across weeks, trading off holding expense against the fixed changeover fee $F_p$ saved by batching two weeks of demand into one setup. (In an exact-fulfillment model with $I_{p,T} = 0$, total production satisfies $\sum_t x_{pt} = \sum_t d_{pt} - I_{p,0}$, so revenue is fixed and the solver minimizes setup plus holding cost.)
+2. **Inventory Flow-Balance (Conservation Equation) for $\forall p \in P, \; t \in \{1, \dots, T\}$:**
+   $$I_{pt} = I_{p, t-1} + x_{pt} - d_{pt}, \qquad I_{pt} \ge 0.$$
+   Physically, **ending inventory = starting inventory + production - demand**. Enforcing $I_{pt} \ge 0$ guarantees all demand is met on time without backorders.
+3. **Per-Week Machine Capacity for $\forall m \in M, \; t \in \{1, \dots, T\}$:**
+   $$\sum_{p \in P} \left( a_{mp} x_{pt} + s_{mp} y_{pt} \right) \le C_{mt}.$$
+   Capacity cannot be banked across weeks, so each week $t$ gets its own machine-hour constraint.
+4. **Per-Week Setup Linking for $\forall p \in P, \; t \in \{1, \dots, T\}$:**
+   $$D_p^{\min} y_{pt} \le x_{pt} \le M_{pt} y_{pt},$$
+   where a tight Big-$M_{pt}$ accounts for multi-week pre-building (since a single week's run may cover future weeks' demand): $M_{pt} = \min\left( \min_m \left\lfloor \frac{C_{mt} - s_{mp}}{a_{mp}} \right\rfloor, \; \sum_{\tau=t}^T d_{p\tau} \right)$ when $I_{p,T}=0$ (or $D_p^{\max}$ if $D_p^{\max}$ is a hard weekly line cap).
+
+**4. Dimensional & Boundary Sanity Check**
+- **Telescoping conservation check:** Summing $I_{pt} - I_{p, t-1} = x_{pt} - d_{pt}$ from $t=1$ to $T$ yields $I_{p,T} - I_{p,0} = \sum_{t=1}^T x_{pt} - \sum_{t=1}^T d_{pt}$, verifying zero phantom inventory creation.
+- **Boundary behavior:** If $y_{pt} = 0$ in week $t$, then $x_{pt} = 0$ and $I_{pt} = I_{p,t-1} - d_{pt}$, which remains feasible if and only if prior stock covers week $t$'s demand ($I_{p,t-1} \ge d_{pt}$).
+
 </ExpandableSolution>
 </Exercise>

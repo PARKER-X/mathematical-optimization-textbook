@@ -99,34 +99,126 @@ Maximize $Z = 5x_1 + 4x_2$ subject to $x_1 + x_2 \le 4.5$, $2x_1 + x_2 \le 7.2$,
 <Exercise number="19.1" level="Beginner" title="MIP Gap">
 In a minimization MILP, best incumbent is $250$ and global best lower bound is $245$. What is the relative MIP gap?
 <ExpandableSolution>
-$|250 - 245| / 250 = 2.0\%$.
+
+**1. Intuition & First-Principles Motivation:**
+During Branch and Bound on a minimization MILP, two quantities bracket the unknown global optimum $Z_{\text{MILP}}^*$: the best integer solution found so far ($Z_{\text{best}}$, an upper bound) and the lowest LP relaxation value across all unexplored open tree nodes ($Z_{\text{bound}}$, a lower bound). The true optimum is trapped inside $[245, 250]$, and the relative MIP gap measures the maximum possible percentage improvement remaining.
+
+**2. Variables & Parameters:**
+- $Z_{\text{best}} = 250$: best integer-feasible incumbent cost (upper bound).
+- $Z_{\text{bound}} = 245$: global best LP lower bound across all open nodes.
+- Bracket guarantee: $245 \le Z_{\text{MILP}}^* \le 250$.
+
+**3. Step-by-Step Gap Calculation:**
+1. **Absolute MIP gap:**
+   $$\text{Gap}_{\text{abs}} = Z_{\text{best}} - Z_{\text{bound}} = 250 - 245 = 5.$$
+2. **Relative MIP gap (solver standard normalized by $|Z_{\text{best}}|$):**
+   $$\text{Gap}_{\text{rel}} = \frac{|Z_{\text{best}} - Z_{\text{bound}}|}{|Z_{\text{best}}|} = \frac{|250 - 245|}{250} = \frac{5}{250} = 0.02 = 2.0\%.$$
+
+**4. Bound Verification:**
+We have a mathematical certificate that $Z_{\text{best}} = 250$ is within $2.0\%$ of true optimality (since $Z_{\text{MILP}}^* \ge 245$). Any solver stopping tolerance of $2.0\%$ or higher terminates immediately; a tighter tolerance such as $0.5\%$ continues branching to close the remaining $5$ units of gap.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="19.2" level="Beginner" title="Branching Rules">
 If $x_3 = 4.65$ in an LP relaxation, what two branching constraints are created?
 <ExpandableSolution>
-Left child: $x_3 \le 4$. Right child: $x_3 \ge 5$.
+
+**1. Intuition & First-Principles Motivation:**
+When an LP relaxation assigns $x_3 = 4.65$, that value lies strictly inside the open interval $(4, 5)$, which contains zero integers. Branching slices out the forbidden strip $(4, 5)$ by dividing the feasible polyhedron into two non-overlapping subtrees—forcing $x_3$ onto the integer side $\le 4$ or $\ge 5$ without losing any integer solution.
+
+**2. Variables & Parameters:**
+- Integer decision variable $x_3 \in \mathbb{Z}$.
+- Current fractional LP value: $v = 4.65 \notin \mathbb{Z}$.
+
+**3. Step-by-Step Branch Construction:**
+1. Compute floor and ceiling of $4.65$:
+   $$\lfloor 4.65 \rfloor = 4, \qquad \lceil 4.65 \rceil = 5.$$
+2. Create two child subproblems from the parent node's constraints:
+   - **Left child (down branch):** add $x_3 \le 4$.
+   - **Right child (up branch):** add $x_3 \ge 5$.
+
+**4. Feasibility & Partition Verification:**
+- **Eliminates current fractional point:** $x_3 = 4.65$ violates $x_3 \le 4$ ($4.65 > 4$) and violates $x_3 \ge 5$ ($4.65 < 5$), so both child LPs must move away from the parent LP optimum.
+- **Preserves all integers:** Every integer $k \in \mathbb{Z}$ satisfies either $k \le 4$ or $k \ge 5$ (never both), partitioning the integer set cleanly.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="19.3" level="Intermediate" title="Minimization Pruning">
 Suppose we are **minimizing** cost with incumbent $Z_{\text{best}} = 420$. A node yields $Z_{\text{LP}} = 435$ with fractional variables. Should we branch further?
 <ExpandableSolution>
-**No — prune by bound!** $435$ is a lower bound for that entire subtree, so no descendant can beat $420$.
+
+**1. Intuition & First-Principles Motivation:**
+Adding branching constraints strictly shrinks the feasible region of every descendant node. In a minimization problem, shrinking a feasible set can only make the minimum objective *increase or stay equal*—never decrease! Since the parent LP already costs at least $435$, every integer descendant inside that subtree must cost at least $435$, which can never beat our $420$ solution already in hand.
+
+**2. Variables & Parameters:**
+- Minimization objective $c^T x$.
+- Existing feasible integer incumbent: $Z_{\text{best}} = 420$.
+- Current node LP relaxation value: $Z_{\text{LP}}(\text{node}) = 435$.
+
+**3. Algebraic Proof of Pruning by Bound:**
+1. Let $P(\text{node})$ be the current node's LP polyhedron and $F(\text{node}) \subseteq P(\text{node})$ be all integer-feasible points inside its subtree.
+2. Any descendant node $d$ adds extra branching inequalities, so $F(d) \subseteq F(\text{node}) \subseteq P(\text{node})$.
+3. Minimizing $c^T x$ over a subset cannot drop below the minimum over the superset:
+   $$\forall x \in F(\text{node}), \qquad c^T x \ge \min_{y \in P(\text{node})} c^T y = Z_{\text{LP}}(\text{node}) = 435.$$
+4. Compare against the incumbent:
+   $$435 > 420 = Z_{\text{best}}.$$
+
+**4. Decision & Verification:**
+**No — do not branch further; prune (fathom) the node immediately by bound (Rule 2)!** Because $Z_{\text{LP}}(\text{node}) \ge Z_{\text{best}}$, no integer descendant in this subtree can improve upon $420$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="19.4" level="Intermediate" title="Best-First vs Depth-First Search">
 Why does **Depth-First Search (DFS)** find a first integer incumbent quickly, whereas **Best-Bound First** minimizes total nodes explored to prove optimality?
 <ExpandableSolution>
-DFS dives quickly to leaf nodes (getting a valid incumbent early for pruning), while Best-Bound First always expands the node with the tightest global bound—shrinking the global MIP gap fastest.
+
+**1. Intuition & First-Principles Motivation:**
+Branch and Bound must accomplish two distinct goals: (1) find a strong integer incumbent $Z_{\text{best}}$ to enable bound pruning, and (2) tighten the global LP bound $Z_{\text{bound}}$ across all open nodes until it meets $Z_{\text{best}}$. Depth-First Search (DFS) acts like a fast diver going straight to the bottom of one branch, whereas Best-Bound First acts like a careful auditor always expanding the globally most promising open node.
+
+**2. Definitions & Tree State:**
+- Let $Z^*$ be the true MILP optimum (say, minimization), $Z_{\text{best}}$ the current incumbent, and $\mathcal{Q}$ the queue of unexplored open nodes with global lower bound $Z_{\text{bound}} = \min_{q \in \mathcal{Q}} Z_{\text{LP}}(q)$.
+- **DFS:** LIFO stack—always expands the deepest most recently generated child node.
+- **Best-Bound First:** Priority queue—always expands $q^* = \arg\min_{q \in \mathcal{Q}} Z_{\text{LP}}(q)$.
+
+**3. Step-by-Step Algorithmic Comparison:**
+1. **Why DFS finds an incumbent quickly:** Each step downward locks one more fractional variable toward an integer bound, reaching an integer leaf (or infeasibility) in $O(p)$ dives instead of expanding exponentially many nodes across upper tree levels. It also keeps memory at $O(\text{depth})$ and reuses warm dual-Simplex factorizations cleanly. However, DFS can waste time diving into subtrees whose LP bound is worse than $Z^*$.
+2. **Why Best-Bound First minimizes total nodes to prove optimality:** To certify $Z_{\text{best}} = Z^*$, *every* search strategy must branch or resolve all open nodes with $Z_{\text{LP}}(q) < Z^*$ (otherwise $Z_{\text{bound}} < Z^*$ leaves a nonzero gap). Because Best-Bound First always selects the node with smallest $Z_{\text{LP}}(q)$, once $Z^*$ is found it immediately prunes every remaining node with $Z_{\text{LP}}(q) \ge Z^*$—meaning **it never branches on any node strictly worse than $Z^*$** (i.e., $Z_{\text{LP}}(q) > Z^*$).
+
+**4. Practical Solver Verification:**
+Modern MILP engines combine both: they perform brief DFS-style dives early to grab a valid $Z_{\text{best}}$ and enable Rule 2 pruning, then prioritize Best-Bound nodes (best-estimate plunging) to prove global optimality in the fewest total nodes.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="19.5" level="Advanced" title="Why Branching Never Loses Integer Solutions">
 Prove that for any $x_k \in \mathbb{Z}$ and fractional $v \notin \mathbb{Z}$, $\{x_k \le \lfloor v \rfloor\} \cup \{x_k \ge \lceil v \rceil\}$ contains all integers.
 <ExpandableSolution>
-Because there are strictly zero integers in the open interval $(\lfloor v \rfloor, \lceil v \rceil)$! Every integer is either $\le \lfloor v \rfloor$ or $\ge \lfloor v \rfloor + 1 = \lceil v \rceil$.
+
+**1. Intuition & First-Principles Motivation:**
+Between any two consecutive integers $m$ and $m+1$, the real line contains *zero* integers. When an LP variable takes a fractional value $v$ inside $(m, m+1)$, cutting out the open interval $(m, m+1)$ slices away $v$ without touching a single point of $\mathbb{Z}$.
+
+**2. Definitions & Notation:**
+- Let $v \in \mathbb{R} \setminus \mathbb{Z}$ be any non-integer real number.
+- Recall the definitions of floor and ceiling:
+  $$\lfloor v \rfloor = \max \{m \in \mathbb{Z} : m \le v\}, \qquad \lceil v \rceil = \min \{m \in \mathbb{Z} : m \ge v\}.$$
+
+**3. Rigorous Algebraic Proof:**
+1. Since $v \notin \mathbb{Z}$, neither floor nor ceiling can equal $v$, so $\lfloor v \rfloor < v < \lceil v \rceil$.
+2. **Prove $\lceil v \rceil = \lfloor v \rfloor + 1$:**
+   - Because $\lfloor v \rfloor$ is the *largest* integer $\le v$, the next integer $\lfloor v \rfloor + 1$ must satisfy $\lfloor v \rfloor + 1 > v$, hence $\lceil v \rceil \le \lfloor v \rfloor + 1$.
+   - Conversely, $\lceil v \rceil$ is an integer strictly greater than $\lfloor v \rfloor$, so $\lceil v \rceil \ge \lfloor v \rfloor + 1$.
+   - Combining both inequalities yields $\lceil v \rceil = \lfloor v \rfloor + 1$.
+3. Now let $x_k \in \mathbb{Z}$ be *any* integer. By trichotomy against $\lfloor v \rfloor$, either $x_k \le \lfloor v \rfloor$ or $x_k > \lfloor v \rfloor$.
+4. If $x_k > \lfloor v \rfloor$, then $x_k - \lfloor v \rfloor$ is a strictly positive integer, so $x_k - \lfloor v \rfloor \ge 1$, which implies:
+   $$x_k \ge \lfloor v \rfloor + 1 = \lceil v \rceil.$$
+5. Therefore every integer $x_k \in \mathbb{Z}$ belongs to $\{x_k \le \lfloor v \rfloor\} \cup \{x_k \ge \lceil v \rceil\}$.
+
+**4. Disjointness & Elimination Verification:**
+- **Zero overlap:** Since $\lfloor v \rfloor < \lceil v \rceil$, no integer satisfies both $x_k \le \lfloor v \rfloor$ and $x_k \ge \lceil v \rceil$, so the split is a **disjoint partition** of $\mathbb{Z}$.
+- **Fractional removal:** The fractional value $v$ satisfies neither branch ($v > \lfloor v \rfloor$ and $v < \lceil v \rceil$), guaranteeing progress toward integrality without losing any feasible integer solution.
+
 </ExpandableSolution>
 </Exercise>

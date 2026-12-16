@@ -86,34 +86,119 @@ Because Complementary Slackness says $\mu^* (x_1^* + x_2^* - 3) = 0$, either $\m
 <Exercise number="25.1" level="Beginner" title="KKT Inequality">
 Minimize $(x - 4)^2$ subject to $x \le 2$. Find $x^*$ and $\mu^*$.
 <ExpandableSolution>
-Stationarity: $2(x - 4) + \mu = 0$. Since $x = 4$ is infeasible, $x^* = 2$ (active), giving $2(2 - 4) + \mu^* = 0 \implies \mu^* = 4 \ge 0$.
+
+**Intuition & Geometry:** The objective $f(x) = (x - 4)^2$ is a parabola whose unconstrained bottom lies at $x = 4$. The constraint $x \le 2$ erects a rigid wall to the left of $4$. Rolling down the parabola from the left stops against the wall at $x^* = 2$, where the downward force $-f'(2) = +4$ presses into the barrier and is balanced by the positive multiplier $\mu^* = 4$.
+
+**Symbols & Conditions:** Objective $f(x) = (x - 4)^2$, standard inequality constraint $g(x) = x - 2 \le 0$ with multiplier $\mu \ge 0$. Lagrangian $\mathcal{L}(x, \mu) = (x - 4)^2 + \mu(x - 2)$, with derivatives $f'(x) = 2(x - 4)$, $f''(x) = 2 > 0$, and $g'(x) = 1$.
+
+**Step-by-Step Calculus & KKT Case Analysis:** Stationarity $\frac{\partial \mathcal{L}}{\partial x} = 0$ gives $2(x - 4) + \mu = 0$. By Complementary Slackness $\mu(x - 2) = 0$, test both cases:
+1. *Case 1 (Constraint inactive, $\mu = 0$):* $2(x - 4) = 0 \implies x = 4$. Check primal feasibility: $g(4) = 4 - 2 = +2 > 0$. **Infeasible; reject.**
+2. *Case 2 (Constraint active, $g(x) = 0 \implies x^* = 2$):* Substitute $x^* = 2$ into stationarity:
+   $$2(2 - 4) + \mu^* = 0 \implies -4 + \mu^* = 0 \implies \mu^* = 4.$$
+
+**Complete 4-Part KKT Verification at $(x^*, \mu^*) = (2, 4)$:**
+- *Stationarity:* $2(2 - 4) + 4 = 0$.
+- *Primal Feasibility:* $g(2) = 2 - 2 = 0 \le 0$.
+- *Dual Feasibility:* $\mu^* = 4 \ge 0$.
+- *Complementary Slackness:* $\mu^* g(2) = 4(0) = 0$.
+
+**Sanity & Second-Order Verification:** Because $f''(x) = 2 > 0$ (strictly convex) and the interval $(-\infty, 2]$ is convex with Slater point $x = 0$ ($g(0) = -2 < 0$), **$x^* = 2, \; \mu^* = 4$** is the unique strict global minimum ($f^* = 4$). Note that if the wall moves right to $x \le 2 + \epsilon$, $f^*(\epsilon) = (2 + \epsilon - 4)^2 = 4 - 4\epsilon + \epsilon^2$, matching $\frac{df^*}{d\epsilon}\big|_0 = -\mu^* = -4$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="25.2" level="Beginner" title="Sign of Inequality Multiplier">
 For $\min f(x)$ s.t. $g(x) \le 0$, why must $\mu^* \ge 0$?
 <ExpandableSolution>
-Stationarity gives $-\nabla f(x^*) = \mu^* \nabla g(x^*)$. The steepest descent direction $-\nabla f$ must point outward (along $+\nabla g$) so no feasible inward step improves $f$.
+
+**Intuition & Geometry:** At an active boundary $g(x^*) = 0$, the gradient $\nabla g(x^*)$ points **outward** into the infeasible region $g(x) > 0$, while $-\nabla f(x^*)$ is the steepest descent direction that reduces $f$. Think of $g(x) \le 0$ as a wall holding a ball inside a bowl: at equilibrium, gravity $-\nabla f(x^*)$ must push the ball *against* the wall (outward, along $+\nabla g(x^*)$) so the wall's normal force holds it back. If $-\nabla f(x^*)$ pointed *inward* away from the wall ($\mu^* < 0$), the ball would simply roll away from the boundary into the feasible interior and achieve a strictly lower objective!
+
+**Symbols & Conditions:** Consider $\min f(x)$ s.t. $g(x) \le 0$ with $f, g \in C^1$, Lagrangian $\mathcal{L}(x, \mu) = f(x) + \mu g(x)$, and KKT stationarity $\nabla f(x^*) + \mu^* \nabla g(x^*) = \mathbf{0}$, i.e., $-\nabla f(x^*) = \mu^* \nabla g(x^*)$. Assume LICQ ($\nabla g(x^*) \neq \mathbf{0}$ if $g(x^*) = 0$).
+
+**Step-by-Step First-Order Variational Proof:**
+1. *Inactive Case ($g(x^*) < 0$):* Complementary Slackness $\mu^* g(x^*) = 0$ immediately forces $\mu^* = 0 \ge 0$.
+2. *Active Case ($g(x^*) = 0, \; \nabla g(x^*) \neq \mathbf{0}$):* Consider any feasible first-order inward step $d$ satisfying $\nabla g(x^*)^T d < 0$ (for example, $d = -\nabla g(x^*)$). For small $\alpha > 0$, $g(x^* + \alpha d) = 0 + \alpha \nabla g(x^*)^T d + o(\alpha) < 0$, so $x^* + \alpha d$ is strictly feasible.
+3. Local optimality requires that no such feasible direction lowers $f$ to first order: $\nabla f(x^*)^T d \ge 0$. Substituting $\nabla f(x^*) = -\mu^* \nabla g(x^*)$ gives:
+   $$\nabla f(x^*)^T d = -\mu^* \left(\nabla g(x^*)^T d\right) \ge 0.$$
+   Because $\nabla g(x^*)^T d < 0$, dividing both sides by $\nabla g(x^*)^T d$ flips the inequality:
+   $$-\mu^* \le 0 \iff \mu^* \ge 0.$$
+   If $\mu^* < 0$, then $d = -\nabla g(x^*)$ gives both $\nabla g(x^*)^T d = -\|\nabla g(x^*)\|^2 < 0$ (feasible) and $\nabla f(x^*)^T d = \mu^* \|\nabla g(x^*)\|^2 < 0$ (strictly improves $f$), contradicting optimality!
+
+**Sanity & Sensitivity Verification:** Under the Envelope Theorem for $\min f(x)$ s.t. $g(x) \le \epsilon$, the marginal value is $\frac{df^*}{d\epsilon}\big|_0 = -\mu^*$. Relaxing the constraint ($\epsilon > 0$) enlarges the feasible set, which can only decrease or preserve the minimum objective ($f^*(\epsilon) \le f^*(0)$), forcing $\frac{df^*}{d\epsilon} \le 0$ and hence $\mu^* \ge 0$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="25.3" level="Intermediate" title="Lagrange Multiplier Sensitivity">
 In Worked Example 25.1 ($x_1 + 2x_2 = 10$, $f^* = 20$, $\lambda^* = -4$), if RHS increases to $10.1$, approximate the new $f^*$.
 <ExpandableSolution>
-By the Envelope Theorem, $\frac{df^*}{db} = -\lambda^* = +4$, so $f^* \approx 20 + 4(0.1) = 20.4$ (exact: $10.1^2/5 = 20.402$).
+
+**Intuition & Geometry:** Pushing the constraint line $x_1 + 2x_2 = b$ outward from $b = 10$ to $b = 10.1$ moves the feasible set slightly farther from the origin. Consequently, the smallest circle $x_1^2 + x_2^2 = r^2$ kissing that line must expand. The Lagrange multiplier $\lambda^*$ encodes the exact first-order growth rate (shadow price) of $f^*$ with respect to $b$.
+
+**Symbols & Conditions:** Objective $f(x_1, x_2) = x_1^2 + x_2^2$ and parameterized equality constraint $h(x_1, x_2; b) = x_1 + 2x_2 - b = 0$. Lagrangian:
+$$\mathcal{L}(x_1, x_2, \lambda; b) = x_1^2 + x_2^2 + \lambda(x_1 + 2x_2 - b).$$
+From Worked Example 25.1 at $b = 10$: $x^*(10) = (2, 4)$, $f^*(10) = 20$, and $\lambda^*(10) = -4$.
+
+**Step-by-Step Envelope Theorem & Exact Comparison:**
+1. **Derive Sensitivity via Envelope Theorem:** Along the smooth optimal solution $x^*(b)$, constraint feasibility $h(x^*(b); b) = 0$ holds identically, so $f^*(b) = \mathcal{L}(x^*(b), \lambda^*(b); b)$. Differentiating with respect to $b$:
+   $$\frac{df^*}{db} = \underbrace{\nabla_x \mathcal{L}^T}_{=\mathbf{0} \text{ (stationarity)}} \frac{dx^*}{db} + \underbrace{h(x^*; b)}_{=0 \text{ (feasibility)}} \frac{d\lambda^*}{db} + \frac{\partial \mathcal{L}}{\partial b} = \frac{\partial \mathcal{L}}{\partial b} = -\lambda^*(b).$$
+2. **First-Order Approximation for $\Delta b = 10.1 - 10 = 0.1$:**
+   $$\frac{df^*}{db}\bigg|_{b=10} = -\lambda^*(10) = -(-4) = +4 \implies f^*(10.1) \approx f^*(10) + 4(0.1) = 20 + 0.4 = 20.4.$$
+3. **Exact Closed-Form Verification:** Solving stationarity $2x_1 + \lambda = 0$ and $2x_2 + 2\lambda = 0$ with $x_1 + 2x_2 = b$ yields $x_1^*(b) = \frac{b}{5}$, $x_2^*(b) = \frac{2b}{5}$, and:
+   $$f^*(b) = \left(\frac{b}{5}\right)^2 + \left(\frac{2b}{5}\right)^2 = \frac{b^2}{5} \implies f^*(10.1) = \frac{10.1^2}{5} = \frac{102.01}{5} = 20.402.$$
+
+**Sanity & Second-Order Verification:** Notice $\nabla^2 f = 2I \succ 0$ (strictly convex) and the linear constraint satisfies LICQ ($\nabla h = [1, 2]^T \neq \mathbf{0}$), so $x^*(b)$ is unique and smooth. The discrepancy between linear approximation $20.4$ and exact $20.402$ is $0.002 = \frac{1}{2}\frac{d^2 f^*}{db^2}(\Delta b)^2 = \frac{1}{2}\left(\frac{2}{5}\right)(0.1)^2$, confirming second-order accuracy!
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="25.4" level="Intermediate" title="Two-Variable KKT System">
 Minimize $x_1^2 + x_2^2$ subject to $x_1 + x_2 \ge 6$. Find $x^*$ and $\mu^*$.
 <ExpandableSolution>
-Rewrite as $6 - x_1 - x_2 \le 0$. Active boundary $x_1 + x_2 = 6$: $2x_1 - \mu = 0, \; 2x_2 - \mu = 0 \implies x_1 = x_2 = 3$, $\mu^* = 6 \ge 0$.
+
+**Intuition & Geometry:** The level curves of $f(x_1, x_2) = x_1^2 + x_2^2$ are circles centered at $(0, 0)$, while $x_1 + x_2 \ge 6$ is the closed half-plane lying Northeast of the $45^\circ$ line $x_1 + x_2 = 6$. Expanding a circle from the origin until it first touches the line achieves tangency along the perpendicular $45^\circ$ symmetry ray $x_1 = x_2$, where the radial gradient $\nabla f$ aligns perpendicularly with the line.
+
+**Symbols & Conditions:** Let $f(x) = x_1^2 + x_2^2$ and rewrite the constraint in standard $\le 0$ form as $g(x) = 6 - x_1 - x_2 \le 0$ with multiplier $\mu \ge 0$. Gradients and Hessians are:
+$$\nabla f(x) = \begin{bmatrix} 2x_1 \\ 2x_2 \end{bmatrix}, \qquad \nabla^2 f(x) = \begin{bmatrix} 2 & 0 \\ 0 & 2 \end{bmatrix} \succ 0, \qquad \nabla g(x) = \begin{bmatrix} -1 \\ -1 \end{bmatrix}.$$
+
+**Step-by-Step Calculus & KKT Case Analysis:** Form $\mathcal{L}(x, \mu) = x_1^2 + x_2^2 + \mu(6 - x_1 - x_2)$. Stationarity $\nabla_x \mathcal{L} = \mathbf{0}$ yields:
+$$2x_1 - \mu = 0, \qquad 2x_2 - \mu = 0.$$
+By Complementary Slackness $\mu(6 - x_1 - x_2) = 0$:
+1. *Case 1 (Inactive, $\mu = 0$):* $x_1 = x_2 = 0$. Check primal feasibility: $g(0, 0) = 6 - 0 - 0 = 6 > 0$. **Infeasible; reject.**
+2. *Case 2 (Active, $6 - x_1 - x_2 = 0$):* Stationarity gives $x_1 = \frac{\mu}{2}$ and $x_2 = \frac{\mu}{2}$. Substituting into $x_1 + x_2 = 6$:
+   $$\frac{\mu}{2} + \frac{\mu}{2} = 6 \implies \mu^* = 6 \implies x_1^* = 3, \quad x_2^* = 3.$$
+
+**Complete 4-Part KKT Verification at $(x^*, \mu^*) = ([3, 3]^T, 6)$:**
+- *Stationarity:* $[2(3), 2(3)]^T + 6[-1, -1]^T = [0, 0]^T$ (LICQ holds since $\nabla g = [-1, -1]^T \neq \mathbf{0}$).
+- *Primal Feasibility:* $3 + 3 = 6 \ge 6$ ($g(3, 3) = 0 \le 0$).
+- *Dual Feasibility:* $\mu^* = 6 \ge 0$.
+- *Complementary Slackness:* $\mu^* g(x^*) = 6(0) = 0$.
+
+**Sanity & Second-Order Verification:** Since $\nabla^2 f = 2I \succ 0$ everywhere and the affine constraint satisfies Slater's condition (e.g., $g(4, 4) = -2 < 0$), **$x^* = (3, 3), \; \mu^* = 6$** is the unique strict global minimum with $f^* = 3^2 + 3^2 = 18$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="25.5" level="Advanced" title="Failure of LICQ Counterexample">
 Minimize $x$ subject to $x^2 \le 0$ ($g(x) = x^2$). Clearly $x^* = 0$ is optimal, yet show that the KKT stationarity condition fails at $x^* = 0$!
 <ExpandableSolution>
-At $x^* = 0$, $\nabla f(0) = 1$ and $\nabla g(0) = 2(0) = 0$. Stationarity requires $1 + \mu(0) = 0 \implies 1 = 0$, impossible! Here LICQ fails because $\nabla g(0) = 0$ is linearly dependent.
+
+**Intuition & Geometry:** For any real $x$, $x^2 \ge 0$, so the inequality $x^2 \le 0$ squashes the feasible set down to the single isolated point $\{0\}$. Visually, the parabola $g(x) = x^2$ sits tangentially on the horizontal axis at $x = 0$ with a *flat* slope ($g'(0) = 0$). KKT stationarity tries to cancel the non-zero downhill push $f'(0) = 1$ using a finite multiple of $g'(0) = 0$—which is impossible because $0$ times anything is still $0$!
+
+**Symbols & Conditions:** Objective $f(x) = x$, constraint $g(x) = x^2 \le 0$, Lagrangian $\mathcal{L}(x, \mu) = x + \mu x^2$. Derivatives:
+$$f'(x) = 1, \qquad f''(x) = 0, \qquad g'(x) = 2x, \qquad g''(x) = 2 > 0.$$
+
+**Step-by-Step Proof of KKT Failure:**
+1. **True Global Optimum:** Because $x^2 \ge 0$ for all $x \in \mathbb{R}$, the feasible set is $\mathcal{F} = \{x : x^2 \le 0\} = \{0\}$. Thus **$x^* = 0$** is trivially the unique global minimum with $f^* = 0$.
+2. **Test KKT Stationarity at $x^* = 0$:** At $x^* = 0$, the constraint is active ($g(0) = 0$) and $\nabla f(0) = 1$, while $\nabla g(0) = 2(0) = 0$. Stationarity requires:
+   $$\frac{\partial \mathcal{L}}{\partial x}(0, \mu) = f'(0) + \mu g'(0) = 1 + \mu(0) = 1 = 0.$$
+   This yields $1 = 0$, which has **no solution** $\mu \in \mathbb{R}$!
+3. **Why Necessity Fails (Violation of Constraint Qualifications):**
+   - **LICQ fails:** At $x^* = 0$, the active constraint gradient set is $\{g'(0)\} = \{0\}$, which is **linearly dependent** (the zero vector is always linearly dependent).
+   - **Slater's condition fails:** There is no strictly feasible point satisfying $x^2 < 0$.
+   - Under the weaker **Fritz John** conditions ($\mu_0 f'(0) + \mu_1 g'(0) = 0$ with $(\mu_0, \mu_1) \neq (0, 0)$), the solution $\mu_0 = 0, \; \mu_1 = 1$ satisfies $0(1) + 1(0) = 0$—the classic hallmark of a degenerate constraint representation.
+
+**Sanity & Modeling Takeaway:** Even though both $f(x) = x$ and $g(x) = x^2$ are convex functions, KKT conditions are only *guaranteed necessary* when a constraint qualification (such as LICQ or Slater's condition) holds. Reformulating the identical feasible set $\{0\}$ cleanly as the linear equality $h(x) = x = 0$ gives $h'(0) = 1 \neq 0$, restoring LICQ and yielding $\lambda^* = -1$.
+
 </ExpandableSolution>
 </Exercise>

@@ -107,34 +107,179 @@ Because the line segment between $0$ and $1$ leaves the feasible set, discrete o
 <Exercise number="6.1" level="Beginner" title="Preserving Convexity">
 If $f_1(x)$ and $f_2(x)$ are convex, is $f(x) = 3f_1(x) + 5f_2(x)$ convex? What about $\max(f_1(x), f_2(x))$?
 <ExpandableSolution>
-**Yes to both!** Non-negative weighted sums and pointwise maxima of convex functions are always convex.
+
+**1. Intuition & What Is Happening**
+Think of $f_1$ and $f_2$ as two convex bowls. If you stretch each bowl vertically by positive numbers ($3$ and $5$) and stack them together, you get a steeper bowl. Likewise, if you weld them into an upper envelope $\max(f_1, f_2)$, any straight chord connecting two points on the graph stays above both bowls, so it automatically stays above their maximum!
+
+**2. Define Every Symbol & Unit**
+- $C \subseteq \mathbb{R}^n$: shared convex domain of $f_1, f_2 : C \to \mathbb{R}$.
+- $x, y \in C$: arbitrary pair of points in the domain; $\lambda \in [0, 1]$: convex combination weight.
+- By Definition 6.1 (Jensen's inequality), for $i \in \{1, 2\}$:
+  $$f_i\big(\lambda x + (1 - \lambda)y\big) \le \lambda f_i(x) + (1 - \lambda)f_i(y)$$
+
+**3. Full Step-by-Step Proof from First Principles**
+1. **Part A — Non-Negative Weighted Sum $f(x) = 3f_1(x) + 5f_2(x)$:**
+   Multiply $f_1$'s convexity inequality by $3 > 0$ and $f_2$'s convexity inequality by $5 > 0$ (multiplying by positive numbers preserves $\le$):
+   $$3f_1\big(\lambda x + (1 - \lambda)y\big) \le 3\lambda f_1(x) + 3(1 - \lambda)f_1(y)$$
+   $$5f_2\big(\lambda x + (1 - \lambda)y\big) \le 5\lambda f_2(x) + 5(1 - \lambda)f_2(y)$$
+   Add these two inequalities together and collect coefficients of $\lambda$ and $(1 - \lambda)$:
+   $$\begin{aligned}
+   f\big(\lambda x + (1 - \lambda)y\big) &= 3f_1\big(\lambda x + (1 - \lambda)y\big) + 5f_2\big(\lambda x + (1 - \lambda)y\big) \\
+   &\le \lambda\big(3f_1(x) + 5f_2(x)\big) + (1 - \lambda)\big(3f_1(y) + 5f_2(y)\big) \\
+   &= \lambda f(x) + (1 - \lambda)f(y)
+   \end{aligned}$$
+   Hence $f(x) = 3f_1(x) + 5f_2(x)$ is **convex**. *(Note: negative weights would flip $\le$ to $\ge$ and can destroy convexity.)*
+2. **Part B — Pointwise Maximum $g(x) = \max(f_1(x), f_2(x))$:**
+   By definition of $\max$, $f_1(z) \le g(z)$ and $f_2(z) \le g(z)$ for every $z \in C$. Using convexity of $f_1$ and $f_2$ at $z_\lambda = \lambda x + (1 - \lambda)y$:
+   $$f_1(z_\lambda) \le \lambda f_1(x) + (1 - \lambda)f_1(y) \le \lambda g(x) + (1 - \lambda)g(y)$$
+   $$f_2(z_\lambda) \le \lambda f_2(x) + (1 - \lambda)f_2(y) \le \lambda g(x) + (1 - \lambda)g(y)$$
+   Since **both** $f_1(z_\lambda)$ and $f_2(z_\lambda)$ are $\le \lambda g(x) + (1 - \lambda)g(y)$, the larger of the two satisfies the exact same bound:
+   $$g\big(\lambda x + (1 - \lambda)y\big) = \max\big(f_1(z_\lambda),\; f_2(z_\lambda)\big) \le \lambda g(x) + (1 - \lambda)g(y)$$
+   Hence $\max(f_1(x), f_2(x))$ is also **convex**! **Yes to both.**
+
+**4. Geometric Picture & Sanity Check**
+- **Epigraph view:** A function is convex if and only if its epigraph $\{(x, t) : f(x) \le t\}$ is a convex set. For $g = \max(f_1, f_2)$, we have $g(x) \le t \iff f_1(x) \le t \text{ and } f_2(x) \le t$, so $\text{epi}(g) = \text{epi}(f_1) \cap \text{epi}(f_2)$. Since the intersection of two convex sets is always convex, $g$ is automatically convex!
+- **Concrete example:** $f_1(x) = x - 5$ and $f_2(x) = 5 - x$ are both convex, and $\max(x - 5, 5 - x) = |x - 5|$ is the familiar convex V-shape.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="6.2" level="Beginner" title="Sublevel Set Test">
 What is the $4$-sublevel set $\{x \in \mathbb{R}^2 : x_1^2 + x_2^2 \le 4\}$, and is it convex?
 <ExpandableSolution>
-It is the closed disk of radius $2$ centered at the origin, which is a **convex set** (every sublevel set of a convex function is convex).
+
+**1. Intuition & What Is Happening**
+Picture the 3-D paraboloid bowl $f(x_1, x_2) = x_1^2 + x_2^2$ sliced horizontally at height $\alpha = 4$. Everything on or beneath that water level projects down onto the $(x_1, x_2)$-plane as a solid filled circle (a closed disk)—a round shape with no dents or holes, so any straight line segment between two points inside stays inside.
+
+**2. Define Every Symbol & Unit**
+- $x = (x_1, x_2)^T \in \mathbb{R}^2$: vector in the plane (dimensionless).
+- $f(x) = x_1^2 + x_2^2 = \|x\|_2^2$: squared Euclidean norm of $x$.
+- $S_4 = \{x \in \mathbb{R}^2 : f(x) \le 4\}$: the $4$-sublevel set of $f$.
+- $\lambda \in [0, 1]$: interpolation weight for checking set convexity.
+
+**3. Full Step-by-Step Geometric & Algebraic Proof**
+1. **Identify the Exact Geometric Set:**
+   Take square roots of both non-negative sides of $x_1^2 + x_2^2 \le 4$:
+   $$\sqrt{x_1^2 + x_2^2} \le \sqrt{4} \iff \|x - (0, 0)\|_2 \le 2$$
+   This is the **closed disk of radius $R = 2$ centered at the origin $(0, 0)$**.
+2. **Prove Convexity Directly Using the Triangle Inequality:**
+   Take any two points $x, y \in S_4$ (so $\|x\|_2 \le 2$ and $\|y\|_2 \le 2$) and any $\lambda \in [0, 1]$. Set $z = \lambda x + (1 - \lambda)y$:
+   $$\|z\|_2 = \|\lambda x + (1 - \lambda)y\|_2 \le \|\lambda x\|_2 + \|(1 - \lambda)y\|_2 = \lambda \|x\|_2 + (1 - \lambda)\|y\|_2$$
+   Using $\|x\|_2 \le 2$, $\|y\|_2 \le 2$, and $\lambda, 1 - \lambda \ge 0$:
+   $$\|z\|_2 \le 2\lambda + 2(1 - \lambda) = 2\lambda + 2 - 2\lambda = 2$$
+   Squaring both sides gives $z_1^2 + z_2^2 = \|z\|_2^2 \le 4$, so $z \in S_4$. Thus $S_4$ is a **convex set**.
+3. **General Principle (Sublevel Sets of Convex Functions):**
+   Because $\nabla^2 f(x) = \begin{bmatrix} 2 & 0 \\ 0 & 2 \end{bmatrix} \succ 0$, $f$ is convex; for *any* convex function $f$, every sublevel set $\{x : f(x) \le \alpha\}$ is convex because $f(x) \le \alpha$ and $f(y) \le \alpha$ imply $f(\lambda x + (1 - \lambda)y) \le \lambda f(x) + (1 - \lambda)f(y) \le \alpha$.
+
+**4. Geometric Picture & Sanity Check**
+- **Midpoint test:** Take two boundary points $x = (2, 0) \in S_4$ ($4 + 0 = 4$) and $y = (0, 2) \in S_4$ ($0 + 4 = 4$). Their midpoint is $z = (1, 1)$, where $1^2 + 1^2 = 2 \le 4$ (strictly inside!).
+- **Contrast with superlevel sets:** Flipping the inequality to $x_1^2 + x_2^2 \ge 4$ carves out the exterior of the disk, which is *nonconvex* because the midpoint $(0, 0)$ between $(-2, 0)$ and $(2, 0)$ drops inside the hole ($0 < 4$).
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="6.3" level="Intermediate" title="Checking Strong Convexity">
 Find the strong convexity parameter $m > 0$ (such that $f''(x) \ge m$) for $f(x) = 2x^2 + e^x$ on $x \ge 0$.
 <ExpandableSolution>
-$f''(x) = 4 + e^x$. Since $e^x \ge 1$ for $x \ge 0$, $f''(x) \ge 5$, so $f$ is $5$-strongly convex on $x \ge 0$.
+
+**1. Intuition & What Is Happening**
+Ordinary convexity only asks that $f''(x) \ge 0$, which allows completely flat segments. **Strong convexity** with parameter $m > 0$ guarantees that $f$ curves upward *at least as sharply as the quadratic* $\frac{m}{2} x^2$ everywhere on its domain—eliminating flat plateaus and ensuring rapid convergence of gradient methods. Finding the best $m$ means finding the tightest lower bound (floor) on $f''(x)$ over $x \ge 0$.
+
+**2. Define Every Symbol & Unit**
+- $x \in [0, +\infty)$: scalar decision variable restricted to $x \ge 0$.
+- $f(x) = 2x^2 + e^x$: smooth scalar function on $[0, +\infty)$.
+- $m > 0$: strong convexity parameter, defined as the largest constant satisfying $f''(x) \ge m$ for all $x \ge 0$.
+
+**3. Full Step-by-Step Derivation**
+1. **Compute the First and Second Derivatives:**
+   $$f'(x) = \frac{d}{dx}(2x^2 + e^x) = 4x + e^x$$
+   $$f''(x) = \frac{d}{dx}(4x + e^x) = 4 + e^x$$
+2. **Bound $f''(x)$ from Below on the Domain $x \ge 0$:**
+   Since the exponential function $e^x$ is strictly increasing on $\mathbb{R}$, for every $x \ge 0$:
+   $$x \ge 0 \implies e^x \ge e^0 = 1$$
+   Adding $4$ to both sides yields:
+   $$f''(x) = 4 + e^x \ge 4 + 1 = 5 \quad \text{for all } x \ge 0$$
+3. **Check Tightness at the Boundary $x = 0$:**
+   At $x = 0$, $f''(0) = 4 + e^0 = 4 + 1 = 5$, so the lower bound $5$ is actually achieved and cannot be raised any higher. Hence $f$ is **$5$-strongly convex** on $x \ge 0$ with parameter $m = 5$.
+
+**4. Geometric Picture & Sanity Check**
+- **Why the domain $x \ge 0$ matters:** If $x$ were allowed to go negative ($x \to -\infty$), $e^x \to 0^+$ and $f''(x) = 4 + e^x$ would drop toward $4$, making $m = 4$ on all of $\mathbb{R}$. Restricting to $x \ge 0$ raises the curvature floor from $4$ to $5$.
+- **Equivalent quadratic-subtraction check:** $f$ is $m$-strongly convex iff $g(x) = f(x) - \frac{m}{2} x^2$ is convex ($g''(x) \ge 0$). With $m = 5$:
+  $$g(x) = 2x^2 + e^x - \frac{5}{2} x^2 = e^x - \frac{1}{2} x^2 \implies g''(x) = e^x - 1 \ge 0 \quad \forall x \ge 0$$
+  Confirmed!
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="6.4" level="Intermediate" title="First-Order Convexity Tangent">
 Verify $f(y) \ge f(x) + f'(x)(y - x)$ for $f(x) = x^2$ at $x = 1, y = 3$.
 <ExpandableSolution>
-$f(3) = 9$. Tangent value: $f(1) + f'(1)(3 - 1) = 1 + 2(2) = 5$. Indeed $9 \ge 5$!
+
+**1. Intuition & What Is Happening**
+A differentiable convex function always lies **on or above every tangent line** (its first-order Taylor approximation). Anchoring the tangent line to the parabola $z^2$ at $x = 1$ gives a straight-line lower bound; walking forward to $y = 3$, the true parabola bends upward away from that line, so $f(3)$ must strictly exceed the tangent prediction.
+
+**2. Define Every Symbol & Unit**
+- $f(z) = z^2$: convex quadratic function on $\mathbb{R}$, with derivative $f'(z) = 2z$.
+- $x = 1$: base anchor point for the tangent line.
+- $y = 3$: evaluation point.
+- $L(y) = f(x) + f'(x)(y - x)$: linear tangent-line value at $y$.
+
+**3. Full Step-by-Step Verification**
+1. **Evaluate the Left-Hand Side (True Function at $y = 3$):**
+   $$f(3) = 3^2 = 9$$
+2. **Compute Function Value and Slope at Anchor $x = 1$:**
+   $$f(1) = 1^2 = 1, \qquad f'(1) = 2(1) = 2$$
+3. **Evaluate the Right-Hand Side (Tangent Line at $y = 3$):**
+   $$f(1) + f'(1)(3 - 1) = 1 + 2(2) = 1 + 4 = 5$$
+4. **Verify the Inequality and Measure the Curvature Gap:**
+   $$f(3) = 9 \ge 5 = f(1) + f'(1)(3 - 1)$$
+   The first-order convexity inequality holds with a positive gap of $9 - 5 = 4$.
+
+**4. Geometric Picture & Sanity Check**
+- **Exact Taylor explanation for the gap $4$:** Because $f''(z) = 2$ everywhere, the exact second-order Taylor identity is $f(y) = f(x) + f'(x)(y - x) + \frac{1}{2} f''(x)(y - x)^2$. The extra curvature term is $\frac{1}{2}(2)(3 - 1)^2 = 1 \cdot 4 = 4$!
+- Geometrically, the tangent line at $x = 1$ is $t(z) = 1 + 2(z - 1) = 2z - 1$, and $z^2 - (2z - 1) = (z - 1)^2 \ge 0$ for every $z \in \mathbb{R}$, touching only at $z = 1$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="6.5" level="Advanced" title="Positive Semidefiniteness of Gram Matrix">
 Prove that $f(x) = \|Ax - b\|_2^2$ is always convex for **any** matrix $A \in \mathbb{R}^{m \times n}$, even if $A$ has fewer rows than columns.
 <ExpandableSolution>
-$\nabla^2 f(x) = 2 A^T A$. For any vector $d \in \mathbb{R}^n$, $d^T (2 A^T A) d = 2 \|A d\|_2^2 \ge 0$. Hence $\nabla^2 f(x) \succeq 0$ everywhere!
+
+**1. Intuition & What Is Happening**
+Least-squares error $f(x) = \|Ax - b\|_2^2$ sits at the heart of linear regression and data fitting. When $A$ has fewer rows than columns ($m < n$, fewer equations than unknowns), $A^T A$ has zero eigenvalues—creating flat bottom valleys along the null space of $A$ where infinitely many $x$ give the same error. Even with flat valleys, a flat valley never bends *downward*, so $f(x)$ remains completely convex!
+
+**2. Define Every Symbol & Unit**
+- $A \in \mathbb{R}^{m \times n}$: arbitrary real matrix with $m$ rows and $n$ columns (any $m, n \ge 1$, including $m < n$).
+- $b \in \mathbb{R}^m$: target observation vector; $x \in \mathbb{R}^n$: decision vector.
+- $f(x) = \|Ax - b\|_2^2 = (Ax - b)^T(Ax - b)$: squared Euclidean residual norm.
+- $G = A^T A \in \mathbb{R}^{n \times n}$: symmetric Gram matrix.
+- $d \in \mathbb{R}^n$: arbitrary direction vector for testing positive semidefiniteness.
+
+**3. Full Step-by-Step Proof**
+1. **Expand $f(x)$ into Matrix-Quadratic Form:**
+   Using $(Ax - b)^T = x^T A^T - b^T$ and noting that the scalar $x^T A^T b$ equals its transpose $b^T A x$:
+   $$\begin{aligned}
+   f(x) &= (Ax - b)^T (Ax - b) \\
+   &= (x^T A^T - b^T)(Ax - b) \\
+   &= x^T A^T A x - x^T A^T b - b^T A x + b^T b \\
+   &= x^T (A^T A) x - 2(A^T b)^T x + b^T b
+   \end{aligned}$$
+2. **Compute the Gradient $\nabla f(x)$ and Hessian $\nabla^2 f(x)$:**
+   Because $A^T A$ is symmetric ($(A^T A)^T = A^T (A^T)^T = A^T A$), differentiating with respect to $x$ gives:
+   $$\nabla f(x) = 2 A^T A x - 2 A^T b = 2 A^T (Ax - b)$$
+   Differentiating a second time with respect to $x$ yields the constant $n \times n$ Hessian:
+   $$\nabla^2 f(x) = 2 A^T A$$
+3. **Prove $\nabla^2 f(x) \succeq 0$ for Any Direction $d \in \mathbb{R}^n$:**
+   Evaluate the quadratic form $d^T \nabla^2 f(x) d$ by regrouping parentheses around $Ad$:
+   $$d^T \nabla^2 f(x) d = d^T (2 A^T A) d = 2 (d^T A^T)(A d) = 2 (Ad)^T (Ad) = 2 \|Ad\|_2^2$$
+   Since the squared Euclidean norm $\|Ad\|_2^2 = \sum_{i=1}^m (Ad)_i^2$ is a sum of squares, it is non-negative for **every** $d \in \mathbb{R}^n$:
+   $$d^T \nabla^2 f(x) d = 2 \|Ad\|_2^2 \ge 0 \quad \forall d \in \mathbb{R}^n$$
+   Therefore $\nabla^2 f(x) = 2 A^T A \succeq 0$ (**positive semidefinite**) everywhere on $\mathbb{R}^n$, which proves $f(x)$ is **convex** for any $A \in \mathbb{R}^{m \times n}$.
+
+**4. Geometric Picture & Sanity Check**
+- **What happens when $m < n$?** By rank-nullity, $\text{rank}(A) \le m < n$, so there exists a non-zero vector $d \in \mathcal{N}(A)$ with $Ad = 0$. Along that direction, $d^T (2A^T A) d = 2\|0\|_2^2 = 0$: the Hessian has zero eigenvalue (flat curvature), meaning $A^T A$ is positive *semidefinite* rather than strictly positive definite.
+- **Concrete $1 \times 2$ check ($m < n$):** Take $A = [1, 1]$ and $b = [2]$, so $f(x_1, x_2) = (x_1 + x_2 - 2)^2$. Here $2 A^T A = \begin{bmatrix} 2 & 2 \\ 2 & 2 \end{bmatrix}$ has eigenvalues $4$ and $0$ (both $\ge 0$), forming a convex parabolic trough along the line $x_1 + x_2 = 2$!
+
 </ExpandableSolution>
 </Exercise>

@@ -71,34 +71,130 @@ Explore how LP optima sit outside the discrete integer lattice below:
 <Exercise number="15.1" level="Beginner" title="ILP vs MILP Classification">
 In a warehouse model where $y_i \in \{0, 1\}$ opens warehouse $i$ and $x_{ij} \ge 0$ is tons shipped, is this an ILP or MILP?
 <ExpandableSolution>
-It is an **MILP**, because $y_i$ are discrete (binary) while $x_{ij}$ are continuous.
+
+**1. Intuition & First-Principles Motivation:**
+In linear optimization, a pure Linear Program (LP) optimizes over a continuous polyhedron $P = \{v \in \mathbb{R}^N : A v \le b\}$. Requiring *every* variable to lie on the discrete integer lattice $\mathbb{Z}^N$ yields a Pure Integer Linear Program (ILP), whereas mixing indivisible structural switches with divisible continuous flows creates a **Mixed-Integer Linear Program (MILP)**. Geometrically, each binary vector $y$ selects one continuous slice (sub-polyhedron) for the flows $x_{ij}$, so the overall feasible set is a finite union of polyhedra rather than a single convex set or a pure discrete lattice.
+
+**2. Variables & Units:**
+- $y_i \in \{0, 1\}$ (dimensionless binary): $1$ if warehouse $i$ is opened, $0$ otherwise.
+- $x_{ij} \in \mathbb{R}_{\ge 0}$ (continuous, in tons): flow shipped from warehouse $i$ to customer $j$.
+- Linear model parameters: fixed warehouse costs $f_i$, unit shipping costs $c_{ij}$, capacities $K_i$, and customer demands $d_j$.
+
+**3. Algebraic Classification Check:**
+- **Pure ILP** requires $v \in \mathbb{Z}^N$ for *all* variables; violated here because $x_{ij} \in \mathbb{R}_{\ge 0}$ can take fractional tonnages (such as $12.4$ tons).
+- **Binary IP** requires all variables in $\{0, 1\}$; likewise violated by $x_{ij} \in \mathbb{R}_{\ge 0}$.
+- **MILP** requires linear objective and linear constraints with both integer/binary variables ($y_i \in \{0, 1\}$) and continuous variables ($x_{ij} \in \mathbb{R}_{\ge 0}$).
+
+**4. Structural Verification:**
+Once the discrete decisions $y \in \{0, 1\}^m$ are fixed, the remaining problem in $x_{ij}$ reduces to a continuous transportation LP. Therefore, the model is an **MILP**.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="15.2" level="Beginner" title="Testing Rounded Points">
 For $\max \; x_1 + 5x_2$ s.t. $x_1 + 10x_2 \le 15$, $x_1 \le 4$, $x_1, x_2 \in \mathbb{Z}_{\ge 0}$, find the LP optimum and check all four integer points surrounding it.
 <ExpandableSolution>
-LP optimum: $(4, 1.1)$ ($Z = 9.5$). Checking the four nearest integer grid points: $(3, 2)$ ($3 + 20 = 23 > 15$, infeasible); $(4, 2)$ ($4 + 20 = 24 > 15$, infeasible); $(3, 1)$ ($3 + 10 = 13 \le 15 \implies Z = 8$); and **$(4, 1)$** ($4 + 10 = 14 \le 15 \implies Z = 9$, optimal).
+
+**1. Intuition & First-Principles Motivation:**
+The continuous LP relaxation optimizes over the full polygon $P = \{x \in \mathbb{R}_{\ge 0}^2 : x_1 + 10x_2 \le 15, \; x_1 \le 4\}$, whose optimal corner sits at the intersection of two boundary lines. Because the constraint $x_1 + 10x_2 \le 15$ has a shallow slope ($-1/10$), that corner lands at a non-integer coordinate $x_2 = 1.1$. Rounding fractional coordinates explores the nearest integer box around $x_{\text{LP}}^*$, where rounding up breaks the capacity boundary and rounding down sacrifices objective value.
+
+**2. Variables & Units:**
+- $x_1, x_2 \in \mathbb{Z}_{\ge 0}$ (non-negative integer decision quantities).
+- LP relaxation replaces $\mathbb{Z}_{\ge 0}$ with continuous $x_1, x_2 \in \mathbb{R}_{\ge 0}$.
+
+**3. Step-by-Step LP Solve & Candidate Enumeration:**
+1. **Solve the LP Relaxation:** Compare the objective-to-capacity ratios on $x_1 + 10x_2 \le 15$: $x_1$ earns $1 / 1 = 1$ per unit of capacity, whereas $x_2$ earns $5 / 10 = 0.5$ per unit of capacity. The LP therefore pushes $x_1$ all the way to its upper bound $x_1 = 4$, then spends the remaining $15 - 4 = 11$ capacity on $x_2$:
+   $$x_1^* = 4, \qquad 10x_2^* = 15 - 4 = 11 \implies x_2^* = 1.1.$$
+   Checking all four corners of $P$: $(0, 0) \to Z = 0$, $(4, 0) \to Z = 4$, $(0, 1.5) \to Z = 7.5$, and $(4, 1.1) \to Z = 4 + 5(1.1) = 9.5$. Thus $x_{\text{LP}}^* = (4, 1.1)$ with $Z_{\text{LP}}^* = 9.5$.
+2. **Test the Four Surrounding Integer Grid Points** ($x_1 \in \{3, 4\}$, $x_2 \in \{1, 2\}$):
+   - $(3, 2)$: $3 \le 4$, but $3 + 10(2) = 23 > 15$ (**infeasible**).
+   - $(4, 2)$: $4 \le 4$, but $4 + 10(2) = 24 > 15$ (**infeasible**).
+   - $(3, 1)$: $3 \le 4$ and $3 + 10(1) = 13 \le 15$ (**feasible**), giving $Z = 3 + 5(1) = 8$.
+   - $(4, 1)$: $4 \le 4$ and $4 + 10(1) = 14 \le 15$ (**feasible**), giving $Z = 4 + 5(1) = 9$.
+
+**4. Global Optimality & Bound Verification:**
+Every integer point with $x_2 \ge 2$ violates $x_1 + 10x_2 \le 15$ (since $x_1 \ge 0 \implies x_1 + 10x_2 \ge 20 > 15$), and $x_2 = 0$ caps $Z = x_1 \le 4 < 9$. Hence **$(4, 1)$ with $Z_{\text{ILP}}^* = 9$** is the unique global integer optimum. The integrality gap is $Z_{\text{LP}}^* - Z_{\text{ILP}}^* = 9.5 - 9 = 0.5$ (a $5.26\%$ relative gap).
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="15.3" level="Intermediate" title="Extreme Rounding Failure">
 Consider $\max \; x_1 + 25x_2$ s.t. $x_1 + 20x_2 \le 19$, $x_1, x_2 \in \mathbb{Z}_{\ge 0}$. Compare the LP optimum and its rounded-down point with the true integer optimum.
 <ExpandableSolution>
-LP puts all weight on $x_2$, reaching **$(0, 0.95)$** with $Z_{\text{LP}} = 23.75$. Naive rounding down produces $(0, 0)$ with $Z = 0$. Yet moving along the $x_1$-axis reaches the true integer optimum **$(19, 0)$** with $Z_{\text{ILP}}^* = 19$ ($x_2 = 0$, demonstrating why rounding fails completely when coefficients are skewed).
+
+**1. Intuition & First-Principles Motivation:**
+When one constraint coefficient is slightly larger than the right-hand side ($20 > 19$), the continuous triangle forms a narrow wedge stretching along the $x_1$-axis while peaking just below $x_2 = 1$. The LP relaxation happily exploits the fractional spike at $x_2 = 0.95$ because $25/20 = 1.25 > 1$. Yet on the integer lattice $\mathbb{Z}_{\ge 0}^2$, that entire spike vanishes because $x_2$ cannot reach $1$, trapping naive rounding at the origin $(0, 0)$ while the true optimum sits far away at $(19, 0)$.
+
+**2. Variables & Units:**
+- $x_1, x_2 \in \mathbb{Z}_{\ge 0}$ (integer decision variables).
+- LP relaxation: $x_1, x_2 \in \mathbb{R}_{\ge 0}$ subject to $x_1 + 20x_2 \le 19$.
+
+**3. Step-by-Step LP Solve, Rounding Check, and Integer Enumeration:**
+1. **Continuous LP Optimum:** Evaluate the three extreme points of the triangle $\{x_1 + 20x_2 \le 19, \; x_1 \ge 0, \; x_2 \ge 0\}$:
+   - $(0, 0) \implies Z = 0$.
+   - $(19, 0) \implies Z = 19$.
+   - $(0, 19/20) = (0, 0.95) \implies Z = 0 + 25(0.95) = 23.75$.
+   Thus $x_{\text{LP}}^* = (0, 0.95)$ with $Z_{\text{LP}}^* = 23.75$.
+2. **Naive Rounding of $x_{\text{LP}}^*$:**
+   - Rounding up $(0, 1)$: $0 + 20(1) = 20 > 19$ (**infeasible**).
+   - Rounding down $(0, 0)$: $0 + 20(0) = 0 \le 19$ (**feasible**), yielding $Z = 0$.
+3. **Complete Enumeration of Feasible Integer Points:** Because $x_1 \ge 0$ and $x_2 \in \mathbb{Z}_{\ge 0}$, the constraint forces $20x_2 \le 19 \implies x_2 \le 0.95$, so **$x_2 = 0$ for every feasible integer point**. Substituting $x_2 = 0$ leaves $0 \le x_1 \le 19$, giving the $20$ feasible lattice points $\{(0, 0), (1, 0), \dots, (19, 0)\}$ with $Z = x_1$. Maximizing over this set gives **$x_{\text{ILP}}^* = (19, 0)$** with $Z_{\text{ILP}}^* = 19$.
+
+**4. Optimality & Bound Verification:**
+Naive rounding down gives $Z = 0$, losing $100\%$ of the achievable integer objective $Z_{\text{ILP}}^* = 19$ and landing $19$ lattice steps away from the true solution. The integrality gap is $Z_{\text{LP}}^* - Z_{\text{ILP}}^* = 23.75 - 19 = 4.75$ ($20\%$ of $Z_{\text{LP}}^*$).
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="15.4" level="Intermediate" title="0-1 Knapsack Enumeration">
 Solve by checking all feasible binary combinations: $\max \; 12z_1 + 9z_2 + 7z_3$ s.t. $5z_1 + 4z_2 + 3z_3 \le 8$, $z_i \in \{0, 1\}$.
 <ExpandableSolution>
-Feasible subsets: $\{1, 3\}$ weight $5+3=8 \le 8$, value $12+7=19$; $\{2, 3\}$ weight $4+3=7$, value $16$; $\{1, 2\}$ weight $9 > 8$ (infeasible). Optimum is **$(1, 0, 1)$** with $Z^* = 19$.
+
+**1. Intuition & First-Principles Motivation:**
+A $0$-$1$ knapsack problem restricts candidate solutions to the $2^n$ vertices of the unit hypercube $\{0, 1\}^n$ that lie on or below the capacity hyperplane $5z_1 + 4z_2 + 3z_3 = 8$. Continuous relaxation fills the fractional interior of the cube, whereas binary optimization seeks the highest-value feasible corner. With $n = 3$, there are only $2^3 = 8$ corners, allowing complete verification.
+
+**2. Variables & Parameters:**
+- $z_i \in \{0, 1\}$ for $i \in \{1, 2, 3\}$: $1$ if item $i$ is packed, $0$ otherwise.
+- Weights $(w_1, w_2, w_3) = (5, 4, 3)$, values $(v_1, v_2, v_3) = (12, 9, 7)$, capacity $W = 8$.
+
+**3. Complete Enumeration of All $2^3 = 8$ Binary Vectors $(z_1, z_2, z_3)$:**
+1. $(0, 0, 0)$: weight $0 \le 8$ (feasible), value $Z = 0$.
+2. $(0, 0, 1)$: weight $3 \le 8$ (feasible), value $Z = 7$.
+3. $(0, 1, 0)$: weight $4 \le 8$ (feasible), value $Z = 9$.
+4. $(1, 0, 0)$: weight $5 \le 8$ (feasible), value $Z = 12$.
+5. $(0, 1, 1)$: weight $4 + 3 = 7 \le 8$ (feasible), value $Z = 9 + 7 = 16$.
+6. $(1, 0, 1)$: weight $5 + 3 = 8 \le 8$ (feasible), value $Z = 12 + 7 = 19$.
+7. $(1, 1, 0)$: weight $5 + 4 = 9 > 8$ (**infeasible**).
+8. $(1, 1, 1)$: weight $5 + 4 + 3 = 12 > 8$ (**infeasible**).
+
+**4. Optimality & Bound Verification:**
+Among all $6$ feasible binary combinations, the unique maximum is **$z^* = (1, 0, 1)$** (items $1$ and $3$) with **$Z_{\text{ILP}}^* = 19$** and exact capacity usage $8 \le 8$. Checking the LP relaxation ($0 \le z_i \le 1$) via value-to-weight ratios—$v_1/w_1 = 2.40$, $v_3/w_3 = 2.333$, $v_2/w_2 = 2.25$—greedily takes $z_1 = 1$ (weight $5$) and $z_3 = 1$ (weight $3$), hitting capacity $8$ cleanly with $Z_{\text{LP}}^* = 19$ and an integrality gap of $0$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="15.5" level="Advanced" title="Why Total Unimodularity Avoids ILP">
 If $Ax = b$ has a Totally Unimodular matrix $A$ and integer $b$, do we need Branch and Bound?
 <ExpandableSolution>
-**No.** Every Basic Feasible Solution of the continuous LP relaxation is guaranteed to be integer automatically.
+
+**1. Intuition & First-Principles Motivation:**
+Normally, solving $B x_B = b$ at an LP corner divides by $\det(B)$, producing fractions whenever $|\det(B)| \ge 2$. Total Unimodularity (TUM) eliminates that denominator completely: every invertible submatrix has determinant $\pm 1$. Geometrically, every single extreme point of the continuous LP polyhedron already sits on the integer lattice $\mathbb{Z}^n$, meaning the LP relaxation coincides with the integer convex hull.
+
+**2. Variables & Definitions:**
+- $A \in \mathbb{Z}^{m \times n}$ (assuming full row rank $m$ after dropping redundant rows), $b \in \mathbb{Z}^m$, and decision vector $x \in \mathbb{R}_{\ge 0}^n$ (constrained to $x \in \mathbb{Z}_{\ge 0}^n$ in the ILP).
+- A matrix $A$ is **Totally Unimodular (TUM)** if the determinant of every square submatrix of $A$ lies in $\{-1, 0, +1\}$. (In particular, every $1 \times 1$ entry of $A$ is in $\{-1, 0, +1\}$.)
+
+**3. Algebraic Proof via Cramer's Rule:**
+1. Consider any Basic Feasible Solution (BFS) of the LP relaxation $\{x \ge 0 : Ax = b\}$. By Simplex theory, a BFS partitions variables into an invertible $m \times m$ basis matrix $B$ and non-basic columns $N$, setting $x_N = 0$ and solving $B x_B = b$.
+2. By Cramer's Rule, each basic component $x_{B_i}$ equals
+   $$x_{B_i} = \frac{\det(B^{(i)})}{\det(B)},$$
+   where $B^{(i)}$ replaces the $i$-th column of $B$ with $b$.
+3. Since $A$ is TUM and $B$ is an invertible $m \times m$ submatrix of $A$, we have $\det(B) \neq 0$, forcing $\det(B) \in \{-1, +1\}$.
+4. Since $B$ and $b$ have all-integer entries, the determinant $\det(B^{(i)})$ is an integer.
+5. Dividing an integer by $\pm 1$ yields an integer: $x_{B_i} = \pm \det(B^{(i)}) \in \mathbb{Z}$. Combined with $x_N = 0 \in \mathbb{Z}^{n-m}$ and $x \ge 0$, **every BFS is automatically integer** ($x \in \mathbb{Z}_{\ge 0}^n$).
+
+**4. Optimality & Bound Verification:**
+**No, Branch and Bound is not required.** Whenever the LP relaxation has a finite optimum, the Simplex algorithm terminates at an optimal BFS, which is guaranteed to be integer-feasible with $Z_{\text{LP}}^* = Z_{\text{ILP}}^*$ (zero integrality gap). (For inequality constraints $Ax \le b, \; x \ge 0$, appending the slack identity $I$ preserves Total Unimodularity, so the same guarantee holds for network flow, shortest path, and bipartite assignment models.)
+
 </ExpandableSolution>
 </Exercise>

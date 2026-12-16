@@ -168,30 +168,113 @@ Adjust capacities and profit weights on the left, toggle **Enforce Integer Varia
 <Exercise number="44.1" level="Beginner" title="Asynchronous Job Flow">
 Why does `POST /v1/jobs` return HTTP `202 Accepted` with a `job_id` instead of waiting for the MILP solver to finish?
 <ExpandableSolution>
-MILP solves can run for seconds or minutes; returning `202 Accepted` prevents HTTP gateway timeouts and keeps FastAPI responsive for other tenants.
+
+**1. Operational & Engineering Context**
+Web API servers (such as FastAPI running on Uvicorn) are designed for millisecond-scale non-blocking I/O, whereas MILP solvers execute CPU-bound Branch-and-Cut searches that can saturate multiple cores and gigabytes of RAM for seconds or minutes. Blocking an HTTP handler until `solve()` finishes stalls the web worker pool, starves unrelated health-check and polling routes, and causes client or load-balancer timeouts.
+
+**2. System Components, Status Codes & Contracts**
+- `POST /v1/jobs` (`submit_job(req: ProductionRequest, bg: BackgroundTasks)`): HTTP ingress endpoint returning `JobResponse(job_id, status, result)` with HTTP `202 Accepted` (or `422 Unprocessable Entity` on invalid input).
+- `GET /v1/jobs/{job_id}` (`get_job(job_id: str)`): Non-blocking status and result polling endpoint (HTTP `200 OK` or `404 Not Found`).
+- `Redis Queue` / `BackgroundTasks`: Asynchronous work buffer decoupling web threads from isolated solver containers.
+- `run_optimization_job(job_id, req)` $\to$ `execute_pipeline(req)`: Background worker lifecycle (`QUEUED` $\to$ `RUNNING` $\to$ `COMPLETED` / `FAILED`).
+
+**3. Step-by-Step Asynchronous Execution Flow**
+1. **Fast Ingress Validation ($< 5\text{ ms}$):** FastAPI parses the JSON payload into `ProductionRequest` (checking `machining_hours > 0`, `assembly_hours > 0`, `profit_valve >= 0`, `profit_pump >= 0`). Invalid payloads fail immediately with HTTP `422` before allocating solver memory.
+2. **Persist & Enqueue ($< 10\text{ ms}$):** The handler generates a UUID `job_id`, inserts `status = "QUEUED"` into PostgreSQL (or `JOBS` under `JOBS_LOCK`), pushes `job_id` onto the Redis job queue, and immediately returns HTTP `202 Accepted` with `{ "job_id": ..., "status": "QUEUED", "result": null }`.
+3. **Out-of-Band Solver Execution (Seconds–Minutes):** An isolated worker container dequeues `job_id`, transitions status to `RUNNING`, runs `execute_pipeline(req)` (matrix build $\to$ HiGHS/CBC solve $\to$ `verify_solution` $\to$ `compute_shadow_prices`), and persists `COMPLETED` plus `result_summary` to PostgreSQL.
+4. **Client Polling / Streaming:** The Next.js frontend polls `GET /v1/jobs/{job_id}` (or subscribes via Server-Sent Events) until `status` becomes `COMPLETED` or `FAILED`.
+
+**4. Production Operational Sanity Check**
+Suppose an API deployment runs $4$ Uvicorn workers behind a standard $30\text{ s}$ reverse-proxy timeout. If $4$ tenants synchronously invoke $60\text{ s}$ MILPs, $100\%$ of web workers lock up (`0` req/s capacity for every other user and `/health` probe), and at $t = 30\text{ s}$ all $4$ clients receive `504 Gateway Timeout` while the solver keeps burning CPU in the background for a disconnected caller. Returning `202 Accepted` keeps web latency flat ($< 20\text{ ms}$) regardless of MILP difficulty.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="44.2" level="Intermediate" title="Multi-Tenant Quota Enforcement">
 A SaaS platform offers **Starter** (max $30\text{s}$ solve, $1$ concurrent job) and **Enterprise** (max $900\text{s}$ solve, $10$ concurrent jobs) tiers. Where and how should quotas be enforced?
 <ExpandableSolution>
-1. **API Gateway (`POST /v1/jobs`):** Query `COUNT(*) FROM optimization_jobs WHERE org_id = $1 AND status IN ('QUEUED', 'RUNNING')`; return `429 Too Many Requests` if at tier limit.
-2. **Queue Routing:** Route Enterprise jobs to a dedicated high-priority Redis queue so Starter jobs never block Enterprise SLAs.
-3. **Worker Guardrail:** Pass `time_limit = tier_max_sec` directly to HiGHS/SCIP and enforce a hard container/process kill timeout at `tier_max_sec + 10s`.
+
+**1. Operational & Engineering Context**
+In a multi-tenant Optimization SaaS, solver compute is an expensive shared bottleneck ("noisy neighbor" problem): a single Starter tenant firing $50$ hard MILPs in parallel can clog Redis queues and starve worker CPUs, breaching Enterprise SLAs. Enforcing tier limits reliably requires **defense-in-depth across three layers**—API admission, queue isolation, and worker kernel guardrails—because no single layer protects against both concurrency floods and runaway Branch-and-Bound trees.
+
+**2. Schema Entities, Tier Parameters & Quotas**
+- `organizations` (`id`, `plan_tier`, `max_concurrent_jobs`): Tenant metadata table (`max_concurrent_jobs = 1` for Starter, `10` for Enterprise).
+- `optimization_jobs` (`id`, `org_id`, `status`, `solver_config`, `solve_seconds`): Job ledger tracking active states `status IN ('QUEUED', 'RUNNING')`.
+- Tier execution caps: Starter ($T_{\max} = 30\text{ s}$, $K_{\max} = 1$); Enterprise ($T_{\max} = 900\text{ s}$, $K_{\max} = 10$).
+- Isolated Redis queues: `queue:starter` and `queue:enterprise`; HTTP `429 Too Many Requests`.
+
+**3. Step-by-Step Three-Layer Enforcement Flow**
+1. **Layer 1 — Atomic Concurrency Admission at `POST /v1/jobs`:** Inside a PostgreSQL transaction, acquire a row lock on the tenant (`SELECT max_concurrent_jobs FROM organizations WHERE id = :org_id FOR UPDATE`) so simultaneous requests cannot race past the cap, then count active jobs:
+   ```sql
+   SELECT COUNT(*) FROM optimization_jobs
+   WHERE org_id = :org_id AND status IN ('QUEUED', 'RUNNING');
+   ```
+   If `active_count >= max_concurrent_jobs`, reject the request before queuing with HTTP `429 Too Many Requests` (including a `Retry-After` header).
+2. **Layer 2 — Tier-Isolated Queue Routing:** Enqueue Starter jobs onto `queue:starter` and Enterprise jobs onto `queue:enterprise` with dedicated worker pools (or strict priority scheduling). Even if $100$ distinct Starter organizations fill their $1$-job quotas simultaneously, Enterprise jobs never sit behind a Starter backlog.
+3. **Layer 3 — Soft Solver Time Limit + Hard Process Watchdog:** Inject `time_limit = tier_max_sec` (`30` or `900`) into `solver_config` and pass it directly to HiGHS (`time_limit`) or CBC (`maxSeconds`) so the solver halts cleanly and returns the best integer incumbent found before the deadline. Pair this with a hard OS/container timeout at `tier_max_sec + 10s` (`40s` / `910s`) plus cgroup RAM limits (`peak_memory_mb`) in case matrix construction or presolve hangs outside the solver's internal clock.
+
+**4. Production Operational Sanity Check**
+- **Race-condition check:** Without `SELECT ... FOR UPDATE` (or an atomic Redis semaphore), two parallel `POST /v1/jobs` calls from a Starter org at $t = 0$ both read `COUNT(*) = 0` and slip $2$ concurrent jobs into execution.
+- **Billing & audit check:** Always record actual elapsed `solve_seconds` on `optimization_jobs` upon worker completion so tier overages and compute unit economics remain auditable.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="44.3" level="Intermediate" title="Reproducible Audit Schema">
 In `opt_saas/schema.sql`, why do we link `optimization_jobs` to an immutable `dataset_versions` row instead of reading live mutable tables?
 <ExpandableSolution>
-If a user edits input data tomorrow, immutable `dataset_versions` + `solver_config` snapshots ensure last week's optimal plan remains 100% reproducible and auditable.
+
+**1. Operational & Engineering Context**
+Optimization outputs drive expensive physical commitments—factory shift schedules, warehouse leases, and capital trades. When an auditor or plant manager asks weeks later *"Why did the solver build 40 Valves instead of 45 on Monday?"*, pointing `optimization_jobs` at live, editable ERP tables guarantees failure: the moment a user updates capacities or margins on Tuesday, Monday's decision becomes irreproducible.
+
+**2. Database Entities & Immutability Contracts (`opt_saas/schema.sql`)**
+- `dataset_versions` (`id`, `org_id`, `checksum`, `s3_uri`, `created_at`): Append-only snapshot table storing the SHA-256 `checksum` and immutable object-storage URI (`s3_uri`) of exact input data.
+- `optimization_jobs` (`id`, `org_id`, `dataset_version_id`, `model_version`, `status`, `solver_config`, `result_summary`, `solve_seconds`, `created_at`): Execution ledger binding every solve to its exact inputs, code version, and solver settings.
+
+**3. Step-by-Step Reproducibility & Race-Safety Analysis**
+1. **Preventing Live-Mutation Drift (Time-Travel Failure):** Suppose at `Monday 08:00`, `machining_hours = 100` and `profit_valve = 40`, producing $(40, 20)$ for $2,600$ USD. At `Tuesday 14:00`, a planner edits live capacity to `machining_hours = 80`. If `optimization_jobs` read live tables, re-running Monday's `job_id` would yield a completely different plan—and worse, an edit made during the milliseconds between `POST /v1/jobs` and worker pickup would silently solve against mixed inputs!
+2. **Content-Addressed `dataset_versions` Snapshots:** At submission time, the API freezes the input payload/CSV into immutable object storage (`s3_uri`), computes its SHA-256 `checksum`, and inserts an immutable `dataset_versions` row (`dataset_version_id`). Any subsequent user edit creates a *new* `dataset_versions` UUID rather than overwriting the old row.
+3. **The Complete Reproducibility Triad:** Linking `optimization_jobs` to `dataset_version_id` combines with two companion columns in `opt_saas/schema.sql` to guarantee bit-for-bit or mathematically identical reproducibility months later:
+   - `dataset_version_id` (+ `checksum` verification on worker load to detect corrupted/tampered S3 artifacts);
+   - `model_version` (e.g., Git commit SHA or `"prod-milp-v1.4.2"`, ensuring future constraint updates do not alter historical reruns);
+   - `solver_config` JSONB (e.g., `{"solver": "highs", "gap_rel": 0.01, "seed": 42, "threads": 4}`, preventing tie-breaking drift across parallel runs).
+
+**4. Production Operational Sanity Check**
+Enforce immutability at the infrastructure layer by revoking `UPDATE`/`DELETE` privileges on `dataset_versions` for the application DB role and enabling S3 Object Lock/versioning on `s3_uri`. As a bonus, indexing `(org_id, checksum)` lets `POST /v1/datasets` deduplicate identical uploads instead of duplicating storage.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="44.4" level="Advanced" title="Extending opt_saas/ with Scenario Comparison">
 Design a `POST /v1/scenarios/compare` endpoint that takes a `base_job_id` and a list of `overrides` (e.g., `+10 assembly_hours`, `integer_only=True`) and returns the exact profit delta and bottleneck shift.
 <ExpandableSolution>
-Fetch the base `ProductionRequest` from `optimization_jobs`, apply each override dict via `req.model_copy(update=override)`, execute `execute_pipeline()` for each scenario, and return `delta_objective = scenario.objective - base.objective` alongside the new binding constraints (`slack == 0`).
+
+**1. Operational & Engineering Context**
+Planners rarely execute a single point solution without testing operational trade-offs—such as *"What is the exact net profit gain from 10 hours of Assembly overtime, and what happens if we enforce whole-unit integer batches?"* A dedicated `POST /v1/scenarios/compare` endpoint automates what-if sensitivity analysis against a pinned baseline job, returning exact objective deltas and bottleneck shifts instead of raw solver logs.
+
+**2. API Contracts, Schemas & Pipeline Functions**
+- `POST /v1/scenarios/compare`: Accepts `base_job_id: str` and `overrides: List[Dict[str, Any]]` (each optionally overriding `machining_hours`, `assembly_hours`, `profit_valve`, `profit_pump`, `integer_only`).
+- `ProductionRequest` (`schemas.py`): Base Pydantic model enforcing `gt=0` on capacities and `ge=0` on profits.
+- `execute_pipeline(req)` (`engine.py`): Runs `solve_production_model(...)` $\to$ `verify_solution(x, req)` $\to$ `compute_shadow_prices(raw)` (returns `None` when `integer_only=True`).
+- Output metrics per scenario: `objective` (USD), `delta_objective` (USD), `x` (units), `delta_x` (units), `slacks` (hr), `binding_constraints`, `bottleneck_shift`, and `shadow_prices` (USD/hr or `None`).
+
+**3. Step-by-Step Endpoint Design & Numerical Walkthrough (Eq. 44.1)**
+1. **Load Baseline & Safely Re-Validate Overrides:**
+   - Look up `base_job_id` in `optimization_jobs` (return `404` if unknown, `409 Conflict` if `status != "COMPLETED"`). Retrieve the pinned `req_base: ProductionRequest` and `base_res`.
+   - For each `override` dict, construct `candidate = req_base.model_copy(update=override)` and **explicitly re-validate** via `req_scen = ProductionRequest.model_validate(candidate.model_dump())` (because Pydantic's `model_copy(update=...)` skips validators by default!). Invalid overrides (e.g., `assembly_hours = -5`) immediately fail with HTTP `422`.
+2. **Execute Pipeline & Compute Deltas:** Call `scen_res = execute_pipeline(req_scen)` and compute:
+   - `delta_objective = scen_res["objective"] - base_res["objective"]`
+   - `delta_x = {k: scen_res["x"][k] - base_res["x"][k] for k in base_res["x"]}`
+   - `binding(res) = {c for c, s in res["slack"].items() if abs(s) <= 1e-6}`
+   - `bottleneck_shift = {"added": binding(scen_res) - binding(base_res), "released": binding(base_res) - binding(scen_res)}`
+3. **Exact Numerical Walkthrough on Eq. (44.1) (`c1 = 40`, `c2 = 50`, `b1 = 100`, `b2 = 80`):**
+   - **Baseline (`integer_only = False`):** Solving $2x_1 + x_2 \le 100$ and $x_1 + 2x_2 \le 80$ gives $(x_1^*, x_2^*) = (40, 20)$, `objective = 40(40) + 50(20) = 2600` USD. Both constraints bind (`slack = {machining: 0, assembly: 0}`), with duals `machining = 10` USD/hr and `assembly = 20` USD/hr.
+   - **Scenario A (`assembly_hours: 90`, i.e., `+10 hr`):** Solving $2x_1 + x_2 = 100$ and $x_1 + 2x_2 = 90$ gives $x_1 + 2(100 - 2x_1) = 90 \implies 3x_1 = 110 \implies x_1^* = 110/3 \approx 36.667$, $x_2^* = 80/3 \approx 26.667$. Objective $= 40(110/3) + 50(80/3) = 8400/3 = 2800$ USD, so `delta_objective = 2800 - 2600 = +200` USD (exactly $10\text{ hr} \times 20\text{ USD/hr}$, since both constraints remain binding and the basis is unchanged).
+   - **Scenario B (`assembly_hours: 90`, `integer_only: True`):** Testing integer points near $(36.667, 26.667)$: $(36, 27)$ satisfies $2(36) + 27 = 99 \le 100$ and $36 + 2(27) = 90 \le 90$ for profit $40(36) + 50(27) = 1440 + 1350 = 2790$ USD (beating $(37, 26)$ at $1480 + 1300 = 2780$ USD and $(34, 28)$ at $1360 + 1400 = 2760$ USD). Thus `delta_objective = 2790 - 2600 = +190` USD, `delta_x = {valves: -4, pumps: +7}`, `shadow_prices = None`, and **bottleneck shift occurs**: `machining` leaves `binding_constraints` (`slack = 100 - 99 = 1 hr > 0`), leaving only `assembly` binding!
+
+**4. Production Operational Sanity Check**
+To honor Exercise 44.1's non-blocking rule on large models, cap the synchronous scenario list (e.g., `max_scenarios <= 10` with fast LP/small-MILP timeouts) or enqueue the scenario batch asynchronously via `202 Accepted` when `integer_only=True` on large enterprise datasets. Also validate field names strictly (`extra="forbid"`) so typos like `{"asembly_hours": 90}` never fail silently inside `model_copy`.
+
 </ExpandableSolution>
 </Exercise>
 

@@ -94,35 +94,141 @@ In the Big-M method ($\min \; c^T x + M a_1$), engineers often set $M = 10^{12}$
 <Exercise number="11.1" level="Beginner" title="Phase I Interpretation">
 Suppose Phase I terminates with $W^* = 2.5$ and $a_1 = 2.5$. What do you conclude about the original LP?
 <ExpandableSolution>
-The original LP is **infeasible**; no $x \ge 0$ satisfies all constraints simultaneously.
+
+#### 1. Intuition & Geometric Meaning
+Artificial variables $a_i \ge 0$ act as temporary "violation slack" allowing Simplex to start even when $(0, 0)$ violates $\ge$ or $=$ constraints. Geometrically, Phase I asks: *What is the minimum total distance $W = \sum_i a_i$ needed to pull our constraints together until they overlap?* If the polytope is non-empty, that minimum distance shrinks all the way to $W^* = 0$. Terminating with $W^* = 2.5 > 0$ means even the closest possible non-negative point still leaves a $2.5$-unit violation gap!
+
+#### 2. Symbols & Units
+- $a_1 \ge 0$ (artificial violation variable on Constraint 1, in constraint units); $W = \sum_i a_i \ge 0$ (total artificial violation).
+- $W^* = 2.5$ (global minimum of the Phase I auxiliary LP).
+
+#### 3. Step-by-Step Logical Deduction
+1. Every feasible point $x \ge 0$ of the original LP satisfies all constraints with zero artificial assistance ($a_i = 0$ for all $i$), so its Phase I objective equals $W = 0$.
+2. Because Phase I minimized $W = \sum_i a_i$ globally over $x \ge 0, a \ge 0$ and terminated with optimal value $W^* = 2.5 > 0$, we have:
+   $$\sum_i a_i \ge W^* = 2.5 > 0 \quad \text{for every } x \ge 0.$$
+3. In particular, $a_1 = 2.5 > 0$ cannot be driven to $0$ without violating another constraint or non-negativity. Therefore, **no $x \ge 0$ satisfies all original constraints simultaneously: the original LP is infeasible**, and Phase II is not run.
+
+#### 4. Verification
+By Strong Duality on the Phase I LP, $W^* = 2.5 > 0$ guarantees the existence of Phase I dual weights $y^*$ giving a strict Farkas infeasibility certificate ($y^{*T} b \neq 0$ separating the contradictory constraints).
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="11.2" level="Beginner" title="Counting Artificial Variables">
 How many artificial variables are needed for constraints: (1) $x_1 + x_2 \le 10$, (2) $2x_1 - x_2 = 5$, (3) $x_1 + 3x_2 \ge 8$?
 <ExpandableSolution>
-**Two** artificial variables: row (1) gets slack $s_1$ (no artificial needed); row (2) ($=$) and row (3) ($\ge$) each need an artificial variable.
+
+#### 1. Intuition & Algebraic Meaning
+To start Simplex without solving a linear system first, we need an $m \times m$ identity matrix $I_m$ embedded inside $A$ so that setting all other variables to $0$ gives $x_B = b \ge 0$ directly. When $b_i \ge 0$:
+- A $\le$ constraint gives $+s_i$—an identity column **for free**!
+- An $=$ constraint has no slack variable at all, so it lacks an identity column.
+- A $\ge$ constraint has $-e_i$ (coefficient $-1$, not $+1$), which at $x = 0$ would force $e_i = -b_i < 0$ (infeasible!).
+Hence every $=$ and $\ge$ row with $b_i \ge 0$ needs one artificial variable $+a_i$.
+
+#### 2. Symbols & Units
+- $x_1, x_2 \ge 0$ (decision variables); $s_1 \ge 0$ (slack for Row 1); $e_3 \ge 0$ (surplus for Row 3).
+- $a_2, a_3 \ge 0$ (artificial variables for Rows 2 and 3).
+
+#### 3. Step-by-Step Row Standardization
+Check RHS signs first: $10 \ge 0$, $5 \ge 0$, $8 \ge 0$ (all non-negative). Now convert each row:
+1. **Row (1):** $x_1 + x_2 \le 10 \implies x_1 + x_2 + s_1 = 10$ ($s_1 \ge 0$). Column of $s_1$ is $[1, 0, 0]^T$: **0 artificials needed**.
+2. **Row (2):** $2x_1 - x_2 = 5 \implies 2x_1 - x_2 + a_2 = 5$ ($a_2 \ge 0$). Column of $a_2$ is $[0, 1, 0]^T$: **1 artificial ($a_2$) needed**.
+3. **Row (3):** $x_1 + 3x_2 \ge 8 \implies x_1 + 3x_2 - e_3 + a_3 = 8$ ($e_3, a_3 \ge 0$). Column of $a_3$ is $[0, 0, 1]^T$: **1 artificial ($a_3$) needed**.
+
+Total count: **$2$ artificial variables** ($a_2$ and $a_3$).
+
+#### 4. Verification
+The columns of $B = \{s_1, a_2, a_3\}$ form the exact $3 \times 3$ identity matrix:
+$$B = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \end{bmatrix} = I_3 \implies x_B = \begin{bmatrix} s_1 \\ a_2 \\ a_3 \end{bmatrix} = \begin{bmatrix} 10 \\ 5 \\ 8 \end{bmatrix} \ge 0,$$
+confirming a valid starting Phase I BFS at $(x_1, x_2, e_3) = (0, 0, 0)$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="11.3" level="Intermediate" title="Writing the Phase I Objective">
 Write the Phase I problem in terms of $x_1, x_2, e_1, s_2$ for: $x_1 + x_2 \ge 5$, $2x_1 + x_2 = 8$, $x_1, x_2 \ge 0$.
 <ExpandableSolution>
-Add $a_1, a_2 \ge 0$: $x_1 + x_2 - e_1 + a_1 = 5$ and $2x_1 + x_2 + a_2 = 8$.
-Phase I objective: $\min \; W = a_1 + a_2 = (5 - x_1 - x_2 + e_1) + (8 - 2x_1 - x_2) = 13 - 3x_1 - 2x_2 + e_1$.
+
+#### 1. Intuition & Algebraic Meaning
+In Phase I, we want to minimize total violation $W = a_1 + a_2$ starting from the initial basis $B = \{a_1, a_2\}$. Before Simplex can read reduced costs $\bar{c}_j$, we must **price out** the basic variables $a_1, a_2$ from $W$ so that the objective is expressed purely in terms of the non-basic variables! (Note: Constraint 2 is an exact equality $=$, so it has no slack variable $s_2$—only surplus $e_1$ appears from Constraint 1.)
+
+#### 2. Symbols & Units
+- $x_1, x_2 \ge 0$ (decision variables); $e_1 \ge 0$ (surplus for Row 1); $a_1, a_2 \ge 0$ (artificial variables for Rows 1 and 2).
+- Phase I objective $W = a_1 + a_2 \ge 0$ (total artificial violation).
+
+#### 3. Step-by-Step Phase I Construction
+1. **Standardize both rows and add artificials $a_1, a_2 \ge 0$:**
+   $$x_1 + x_2 - e_1 + a_1 = 5 \qquad (1)$$
+   $$2x_1 + x_2 + a_2 = 8 \qquad (2)$$
+2. **Solve for basic variables $a_1, a_2$ in terms of non-basics $(x_1, x_2, e_1)$:**
+   $$a_1 = 5 - x_1 - x_2 + e_1, \qquad a_2 = 8 - 2x_1 - x_2.$$
+3. **Substitute into $W = a_1 + a_2$:**
+   $$W = (5 - x_1 - x_2 + e_1) + (8 - 2x_1 - x_2) = 13 - 3x_1 - 2x_2 + e_1.$$
+4. **Complete Phase I LP:**
+   $$\min \; W = 13 - 3x_1 - 2x_2 + e_1 \quad \text{s.t.} \quad x_1 + x_2 - e_1 + a_1 = 5, \;\; 2x_1 + x_2 + a_2 = 8, \;\; x_1, x_2, e_1, a_1, a_2 \ge 0.$$
+   For minimization, the initial non-basic reduced costs are $\bar{c}_{x_1} = -3 < 0$, $\bar{c}_{x_2} = -2 < 0$, and $\bar{c}_{e_1} = +1 > 0$, so $x_1$ enters first.
+
+#### 4. Verification
+At the initial Phase I BFS $(x_1, x_2, e_1, a_1, a_2) = (0, 0, 0, 5, 8)$, the formula gives $W = 13 - 0 - 0 + 0 = 13$, matching $a_1 + a_2 = 5 + 8 = 13$. Furthermore, $(x_1, x_2) = (3, 2)$ satisfies $3 + 2 = 5$ and $2(3) + 2 = 8$ with $e_1 = a_1 = a_2 = 0$, confirming $W^* = 0$ (feasible).
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="11.4" level="Intermediate" title="Big-M Formulation">
 Formulate the Big-M objective for $\min \; 4x_1 + 7x_2$ subject to $x_1 + x_2 = 10$ using artificial $a_1 \ge 0$.
 <ExpandableSolution>
-$\min \; 4x_1 + 7x_2 + M a_1$ subject to $x_1 + x_2 + a_1 = 10$ ($M \gg 7$).
+
+#### 1. Intuition & Economic Meaning
+Instead of running two separate optimization phases, the **Big-M method** attaches a massive penalty price $M \gg 7$ to every unit of artificial violation $a_1$ directly inside the cost function. Because $M$ dwarfs the real unit costs ($4$ and $7$), any optimizer minimizing total cost will squeeze $a_1$ down to $0$ before worrying about trading $x_1$ against $x_2$—leaving $a_1 > 0$ only if the problem is infeasible.
+
+#### 2. Symbols & Units
+- $x_1, x_2 \ge 0$ (decision quantities, in units); unit costs $c_1 = 4, \; c_2 = 7$ ($\text{USD/unit}$).
+- $a_1 \ge 0$ (artificial variable for the equality constraint); $M \gg 7$ (penalty parameter, in $\text{USD/unit}$).
+- $Z_M$ (penalized objective, in $\text{USD}$).
+
+#### 3. Step-by-Step Formulation & Pricing Out
+1. **Constraint with artificial $a_1 \ge 0$:**
+   $$x_1 + x_2 + a_1 = 10, \qquad x_1, x_2, a_1 \ge 0.$$
+2. **Big-M minimization objective** (add $+M a_1$ when minimizing; subtract $-M a_1$ when maximizing):
+   $$\min \; Z_M = 4x_1 + 7x_2 + M a_1.$$
+3. **Price out basic $a_1 = 10 - x_1 - x_2$ to inspect reduced costs at initial BFS $(0, 0, a_1=10)$:**
+   $$Z_M = 4x_1 + 7x_2 + M(10 - x_1 - x_2) = 10M + (4 - M)x_1 + (7 - M)x_2.$$
+   Since $M \gg 7$, both $(4 - M) < 0$ and $(7 - M) < 0$, and $4 - M < 7 - M$ (most negative), so $x_1$ enters immediately!
+
+#### 4. Verification
+Pivoting $x_1$ in replaces $a_1$ ($10/1 = 10$) to give $x_1 = 10 - x_2 - a_1$. Substituting into $Z_M$ yields:
+$$Z_M = 4(10 - x_2 - a_1) + 7x_2 + M a_1 = 40 + 3x_2 + (M - 4)a_1.$$
+Since $3 > 0$ and $M - 4 > 0$, $(x_1^*, x_2^*, a_1^*) = (10, 0, 0)$ is certified optimal with $Z^* = 40\text{ USD}$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="11.5" level="Advanced" title="Farkas Certificate from Phase I">
 When Phase I ends with $W^* > 0$, the dual variables $y^*$ of Phase I satisfy $y^T A \ge 0$ and $y^T b < 0$. Verify this certificate for $x_1 \ge 5, \; x_1 \le 3$.
 <ExpandableSolution>
-Write $-x_1 \le -5$ and $x_1 \le 3$. Dual weights $y = [1, 1]^T \ge 0$ yield $(-1 + 1)x_1 = 0 \ge 0$ on the LHS, while $-5 + 3 = -2 < 0$ on the RHS: $0 \cdot x_1 \le -2$ proves infeasibility!
+
+#### 1. Intuition & Geometric Meaning
+Farkas' Lemma gives a concrete algebraic "proof by contradiction" whenever $Ax \le b$ is empty: we find non-negative weights $y \ge 0$ on the rows such that combining the inequalities cancels out all variables $x$ (or yields $y^T A \ge 0$) while forcing a strictly negative right-hand side ($y^T b < 0$). Geometrically, $y$ combines opposing half-spaces $x_1 \ge 5$ and $x_1 \le 3$ to expose their empty overlap: $0 \le -2$.
+
+#### 2. Symbols & Units
+- $x_1 \ge 0$ (decision variable); constraint matrix $A \in \mathbb{R}^{2 \times 1}$ and RHS $b \in \mathbb{R}^2$ in $Ax \le b$ form.
+- Farkas dual certificate vector $y = [y_1, y_2]^T \ge 0$.
+
+#### 3. Step-by-Step Verification
+1. **Rewrite both inequalities in $Ax \le b$ form:**
+   $$(-1)x_1 \le -5 \quad (\text{from } x_1 \ge 5), \qquad (+1)x_1 \le 3 \quad (\text{from } x_1 \le 3).$$
+   Thus $A = \begin{bmatrix} -1 \\ 1 \end{bmatrix}$ and $b = \begin{bmatrix} -5 \\ 3 \end{bmatrix}$.
+2. **Choose non-negative weights $y = \begin{bmatrix} 1 \\ 1 \end{bmatrix} \ge 0$ and test both Farkas inequalities:**
+   - Check $y^T A \ge 0$:
+     $$y^T A = \begin{bmatrix} 1 & 1 \end{bmatrix} \begin{bmatrix} -1 \\ 1 \end{bmatrix} = (-1) + (1) = 0 \ge 0.$$
+   - Check $y^T b < 0$:
+     $$y^T b = \begin{bmatrix} 1 & 1 \end{bmatrix} \begin{bmatrix} -5 \\ 3 \end{bmatrix} = -5 + 3 = -2 < 0.$$
+3. **Contradiction for any $x_1 \ge 0$:** Multiplying $Ax \le b$ on the left by $y^T \ge 0$ preserves $\le$:
+   $$0 = (y^T A) x_1 \le y^T b = -2 \implies 0 \le -2,$$
+   which is impossible!
+
+#### 4. Verification via Phase I Simplex
+Standardizing the original pair with surplus $e_1 \ge 0$, slack $s_2 \ge 0$, and artificial $a_1 \ge 0$ gives $x_1 - e_1 + a_1 = 5$ and $x_1 + s_2 = 3$. Subtracting row 2 from row 1 gives $a_1 = 2 + e_1 + s_2 \ge 2$, so Phase I terminates at $W^* = 2 > 0$, matching $|y^T b| = 2$!
+
 </ExpandableSolution>
 </Exercise>

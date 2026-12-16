@@ -114,34 +114,180 @@ A procurement team must buy $D = 500$ units across candidate suppliers $s \in S$
 <Exercise number="36.1" level="Beginner" title="Binary vs Integer in PuLP">
 How do you declare an integer variable bounded between $0$ and $10$ vs. a binary variable in PuLP?
 <ExpandableSolution>
-Integer: `pulp.LpVariable("x", lowBound=0, upBound=10, cat="Integer")`. Binary: `cat="Binary"`.
+
+Use `cat="Integer"` with explicit bounds for $\{0, 1, \dots, 10\}$, and `cat="Binary"` for $\{0, 1\}$:
+
+```python
+x_int = pulp.LpVariable("x", lowBound=0, upBound=10, cat="Integer")
+y_bin = pulp.LpVariable("y", cat="Binary")
+```
+
+**1. Core Principle: General Integer Branching vs. Specialized Binary Cuts**
+
+Mathematically, `cat="Binary"` is equivalent to $y \in \mathbb{Z}$ with $0 \le y \le 1$, yet declaring `cat="Binary"` unlocks far stronger solver algorithms inside `CBC` and `HiGHS`:
+- **General integer (`cat="Integer"`):** In Branch-and-Bound, if the LP relaxation returns $x^* = 3.4$, the solver branches on $x \le 3$ vs. $x \ge 4$, and uses Gomory or MIR cuts.
+- **Binary (`cat="Binary"`):** Every fractional node branches cleanly to $y = 0$ or $y = 1$ (fixing the variable permanently in each subtree), and the solver activates **binary probing**, **clique cuts**, **knapsack cover cuts**, and **logical implications** ($y_1 + y_2 \le 1$).
+
+**2. Code & Bound Walkthrough**
+
+Notice how `PuLP` sets default bounds differently by category:
+- `LpVariable("y", cat="Binary")` automatically sets `lowBound=0, upBound=1, cat="Integer"` internally (forcing $y \in \{0, 1\}$).
+- `LpVariable("x", cat="Integer")` without `lowBound=0` defaults `lowBound=None` ($-\infty$) and `upBound=None` ($+\infty$), meaning $x \in \mathbb{Z}$ can become negative! Setting `lowBound=0, upBound=10` restricts the domain to $\{0, 1, \dots, 10\}$.
+
+**3. Common Pitfall & Sanity Verification**
+
+- **Pitfall:** Passing `cat="Continuous"` (the default) or forgetting `cat="Binary"` on facility-opening indicators—then `y_N = 0.4` stays fractional and gives an invalid partial-warehouse solution!
+- **Sanity check:** Print `x_int.cat, x_int.lowBound, x_int.upBound` and `y_bin.cat, y_bin.lowBound, y_bin.upBound` to confirm exact domains before solving.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="36.2" level="Intermediate" title="Adding Disaggregate Cuts">
 How can you tighten the Facility Location LP relaxation in `ch36_facility_milp.py`?
 <ExpandableSolution>
-Add valid disaggregate inequalities $x_{ij} \le d_j y_i$ for every $(i, j)$ pair.
+
+Add the **disaggregate linking inequalities** $x_{ij} \le d_j y_i$ for every warehouse-customer pair $(i, j)$:
+
+```python
+for i in warehouses:
+    m += pulp.lpSum(x[i, j] for j in customers) <= cap[i] * y[i]
+    for j in customers:
+        m += x[i, j] <= demand[j] * y[i]
+```
+
+**1. Core Principle: Polytope Tightening & Big-$M$ Strength**
+
+In `ch36_facility_milp.py`, the aggregate capacity constraint $\sum_j x_{ij} \le K_i y_i$ is *valid* for integer $y_i \in \{0, 1\}$, because if $y_i = 0$ then all $x_{ij} = 0$, and if $y_i = 1$ then total flow cannot exceed $K_i$.
+
+However, in the **LP relaxation** ($0 \le y_i \le 1$), the aggregate constraint allows the solver to pay for only a *fraction* of the fixed cost: $y_i \ge \frac{1}{K_i} \sum_j x_{ij}$. When a single customer's demand $d_j$ is smaller than capacity $K_i$, the disaggregate cut $x_{ij} \le d_j y_i$ enforces a strictly tighter lower bound $y_i \ge \frac{x_{ij}}{d_j}$! Geometrically, these extra half-spaces slice off fractional corners of the LP polytope without removing any integer-feasible point (since for $y_i = 1$, $x_{ij} \le d_j$ already holds by demand conservation).
+
+**2. Explicit Numerical Proof on `ch36_facility_milp.py`**
+
+Check the numbers from `ch36_facility_milp.py` (`North`: fixed $500$, cap $100$; `South`: fixed $400$, cap $80$; demands $d = [40, 50, 30]$; shipping costs North $[4, 6, 9]$, South $[7, 5, 3]$):
+
+1. **Integer optimum:** Total demand is $120 > 100$ and $120 > 80$, so both warehouses must open ($y_N = y_S = 1$), giving total cost $500 + 400 + 4(40) + 5(50) + 3(30) = 1400$ USD.
+2. **Weak Aggregate LP Relaxation (without $x_{ij} \le d_j y_i$):** The LP relaxation ships `C1` ($40$) from North and `C2, C3` ($50 + 30 = 80$) from South, setting $y_N = \frac{40}{100} = 0.4$ and $y_S = \frac{80}{80} = 1.0$. Total LP relaxation cost drops to $0.4(500) + 1.0(400) + 160 + 250 + 90 = 1100$ USD—a massive $300$ USD integrality gap!
+3. **Tight Disaggregate LP Relaxation (with $x_{ij} \le d_j y_i$):** With $x_{N,1} = 40$, the disaggregate cut $x_{N,1} \le 40 y_N$ forces $y_N \ge \frac{40}{40} = 1.0$! (Even if the LP splits `C1` as $x_{N,1} = 20, x_{S,1} = 20$, South's $80$-unit cap forces $20$ units of `C2` onto North at $x_{N,2} = 20$, so $y_N \ge \max(\frac{20}{40}, \frac{20}{50}) = 0.5$ while raising shipping cost.) Across large multi-facility networks, disaggregate cuts routinely shrink the root-node integrality gap by $50$–$90\%$ and eliminate thousands of Branch-and-Bound nodes.
+
+**3. Common Pitfall & Sanity Verification**
+
+- **Pitfall:** *Replacing* the aggregate capacity constraint $\sum_j x_{ij} \le K_i y_i$ with the disaggregate cuts $x_{ij} \le d_j y_i$. You must keep **both**: disaggregate cuts alone do not cap total outflow at $K_i$!
+- **Sanity check:** Solve the LP relaxation (set `cat="Continuous", upBound=1` on $y$) before and after adding $x_{ij} \le d_j y_i$ and verify the root LP lower bound increases toward $1400$ USD.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="36.3" level="Intermediate" title="Maximum Open Warehouses Cap">
 Suppose management limits total open warehouses to at most $2$ out of $5$. Add the PuLP line.
 <ExpandableSolution>
-`m += pulp.lpSum(y[i] for i in warehouses) <= 2`.
+
+Add a single linear cardinality constraint summing the binary opening indicators:
+
+```python
+m += pulp.lpSum(y[i] for i in warehouses) <= 2, "Max_Open_Warehouses"
+```
+
+**1. Core Principle: Cardinality Cuts & `pulp.lpSum` Internals**
+
+Because each $y_i \in \{0, 1\}$ equals $1$ if warehouse $i$ is open and $0$ otherwise, $\sum_{i \in W} y_i$ counts the exact number of open facilities. Enforcing $\sum_{i \in W} y_i \le 2$ adds one linear row $[1, 1, 1, 1, 1]$ over the $y$ columns with right-hand side $2$—a **knapsack / cardinality constraint** that MILP presolve uses to generate clique and cover cuts.
+
+Why use `pulp.lpSum(...)` instead of Python's built-in `sum(...)`? Python's `sum()` performs pairwise `LpAffineExpression + LpAffineExpression` additions in $O(|W|^2)$ time due to repeated dictionary copying, whereas `pulp.lpSum()` accumulates terms in-place in $O(|W|)$ time.
+
+**2. Feasibility Check on Capacity**
+
+Suppose the $5$ candidate warehouses have capacities $[60, 70, 50, 80, 40]$ and total customer demand is $D = 120$. The $2$ largest warehouses give combined capacity $80 + 70 = 150 \ge 120$, so the cap of $2$ is feasible. If instead $D = 160$, then *every* subset of $2$ warehouses violates $\sum_{i \in S} K_i \ge 160$, making the MILP immediately infeasible.
+
+**3. Common Pitfall & Sanity Verification**
+
+- **Pitfall:** Leaving `<= 2` active on a $2$-warehouse dataset (`warehouses = ["North", "South"]`) and thinking it changed the model—when $|W| = 2$, $y_1 + y_2 \le 2$ holds automatically since $y_i \le 1$.
+- **Sanity check:** After solving with `status == Optimal`, assert `sum(round(y[i].varValue) for i in warehouses) <= 2` and verify total selected capacity $\sum_i K_i y_i^* \ge \sum_j d_j$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="36.4" level="Intermediate" title="SciPy milp Integrality Array">
 In `scipy.optimize.milp`, if variables `[x1, x2, y1]` have `x1, x2` continuous and `y1` integer, what should `integrality` be?
 <ExpandableSolution>
-`integrality=[0, 0, 1]` (`0` = continuous, `1` = integer).
+
+Set `integrality = np.array([0, 0, 1])` (where `0` means continuous and `1` means integer).
+
+**1. Core Principle: Vectorized Column Attributes in `scipy.optimize.milp`**
+
+Unlike algebraic modeling languages (`PuLP`, `Pyomo`) that attach variable types to individual Python objects, `scipy.optimize.milp` wraps `HiGHS` directly via contiguous 1D NumPy arrays indexed identically from $0$ to $n - 1$:
+
+| Index | Variable | `c` | `integrality` | `Bounds(lb, ub)` |
+| :--- | :--- | :--- | :--- | :--- |
+| `0` | `x1` | $c_0$ | `0` (Continuous) | $[l_0, u_0]$ |
+| `1` | `x2` | $c_1$ | `0` (Continuous) | $[l_1, u_1]$ |
+| `2` | `y1` | $c_2$ | `1` (Integer) | $[l_2, u_2]$ |
+
+SciPy's `integrality` parameter accepts four integer codes per variable:
+- `0`: Continuous variable ($x_j \in [l_j, u_j]$).
+- `1`: Integer variable ($x_j \in \mathbb{Z} \cap [l_j, u_j]$).
+- `2`: Semi-continuous ($x_j = 0$ or $x_j \in [l_j, u_j]$).
+- `3`: Semi-integer ($x_j = 0$ or $x_j \in \mathbb{Z} \cap [l_j, u_j]$).
+
+**2. Code Walkthrough (`ch36_facility_scipy_milp.py` Pattern)**
+
+```python
+import numpy as np
+from scipy.optimize import milp, Bounds, LinearConstraint
+
+# Variables: [x1, x2, y1]
+c = np.array([10.0, 15.0, 200.0])
+integrality = np.array([0, 0, 1])
+bounds = Bounds(lb=[0.0, 0.0, 0.0], ub=[np.inf, np.inf, 1.0])  # y1 binary!
+```
+
+Notice that `scipy.optimize.milp` has **no separate "Binary" integrality code**: to make `y1` binary ($\{0, 1\}$), you must combine `integrality[2] = 1` *with* `lb[2] = 0, ub[2] = 1`.
+
+**3. Common Pitfall & Sanity Verification**
+
+- **Pitfall:** Passing `integrality=[0, 0, 1]` while leaving `bounds` at its default (`Bounds(0, np.inf)`), which turns `y1` into an unbounded non-negative integer $\{0, 1, 2, \dots\}$ rather than a binary indicator $\{0, 1\}$! Also verify `len(integrality) == len(c) == A.shape[1]`.
+- **Sanity check:** Assert `np.isclose(res.x[2], np.round(res.x[2]))` when `res.success` is `True`.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="36.5" level="Advanced" title="Reading Best Bound on Timeout">
 If an MILP hits `timeLimit=30` before reaching `0%` gap, how do you know how good the returned incumbent is?
 <ExpandableSolution>
-Compare the incumbent objective against the solver's **Best Dual Bound** (`gap = |incumbent - best_bound| / |incumbent|`). Even if timed out, a `1.2%` gap proves the solution is within `1.2%` of global optimality!
+
+Compare the **Incumbent objective** ($Z_{\text{UB}}$ for minimization) against the solver's **Best Dual Bound** ($Z_{\text{LB}}$) using the relative MIP gap:
+
+$$
+\text{MIP Gap} = \frac{|Z_{\text{UB}} - Z_{\text{LB}}|}{|Z_{\text{UB}}| + \epsilon}.
+$$
+
+**1. Core Principle: Branch-and-Bound Bounds Sandwich the True Optimum**
+
+At every step of Branch-and-Bound, the solver tracks two numbers:
+- **Incumbent ($Z_{\text{UB}}$):** The best integer-feasible solution found so far. Since it is feasible, the true global optimum $Z^*$ can be no worse: $Z^* \le Z_{\text{UB}}$.
+- **Best Dual Bound ($Z_{\text{LB}}$):** The minimum LP-relaxation (plus cutting-plane) bound across all unexplored open nodes in the search tree:
+  $$
+  Z_{\text{LB}} = \min_{k \in \text{Open Nodes}} Z_{\text{LP}}^{(k)}.
+  $$
+  Because relaxing integrality can only lower (improve) a minimization objective, no unexplored subtree can beat $Z_{\text{LB}}$, proving mathematically that $Z_{\text{LB}} \le Z^*$.
+
+Together, they bracket the unknown global optimum: $Z_{\text{LB}} \le Z^* \le Z_{\text{UB}}$.
+
+**2. Explicit Numerical Example & Code Check**
+
+Suppose a Facility Location MILP times out at `timeLimit=30` with `Incumbent = 1417` USD and `BestBound = 1400` USD:
+
+1. Compute the absolute gap: $1417 - 1400 = 17$ USD.
+2. Compute the relative gap:
+   $$
+   \text{Gap} = \frac{1417 - 1400}{1417} \approx 0.0120 = 1.20\%.
+   $$
+3. **Operational conclusion:** Even though the solver timed out before proving $0\%$ optimality, the math *guarantees* that no solution anywhere in the universe costs less than $1400$ USD—so your $1417$ USD schedule is proven within $1.20\%$ of global optimality!
+
+In `scipy.optimize.milp`, read these directly from `res.fun` (incumbent), `res.mip_dual_bound` (best dual bound), and `res.mip_gap` (relative gap). In `PuLP` (`CBC` or `HiGHS`), inspect the solver log (`msg=True`) or solver-specific API attributes.
+
+**3. Common Pitfall & Sanity Verification**
+
+- **Pitfall:** Treating a timeout with **no incumbent found** (`Z_UB = +inf`, `status = Not Solved` or `LpStatusNotSolved`) as a valid solution, or assuming a `timeLimit=30` return without checking `mip_gap` is near optimal (the gap could still be $45\%$!).
+- **Sanity check:** Log `(res.fun, res.mip_dual_bound, res.mip_gap)` in production and reject/alert only when `res.mip_gap` exceeds your business SLA threshold (e.g., `0.02` for $2\%$) or when no feasible incumbent exists.
+
 </ExpandableSolution>
 </Exercise>

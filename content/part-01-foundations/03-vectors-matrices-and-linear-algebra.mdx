@@ -128,34 +128,157 @@ print("Rank:", np.linalg.matrix_rank(B), "| x_B:", x_B)`}
 <Exercise number="3.1" level="Beginner" title="Dot Product Calculation">
 Compute $c^T x$ for $c = [12, -5, 8]^T$ and $x = [3, 4, 2]^T$.
 <ExpandableSolution>
-$12(3) + (-5)(4) + 8(2) = 36 - 20 + 16 = 32$.
+
+**1. Intuition & What Is Happening**
+Think of $x = [3, 4, 2]^T$ as a bundle of three activity levels and $c = [12, -5, 8]^T$ as the per-unit payoff or cost of each activity (where $-5$ represents a credit or cost). The dot product $c^T x$ multiplies matching entries and adds them up into one single scalar total.
+
+**2. Define Every Symbol & Unit**
+- $c = \begin{bmatrix} 12 \\ -5 \\ 8 \end{bmatrix} \in \mathbb{R}^3$: column weight vector (its transpose $c^T = \begin{bmatrix} 12 & -5 & 8 \end{bmatrix}$ is a $1 \times 3$ row vector).
+- $x = \begin{bmatrix} 3 \\ 4 \\ 2 \end{bmatrix} \in \mathbb{R}^3$: $3 \times 1$ column decision vector.
+- $c^T x = \sum_{j=1}^3 c_j x_j \in \mathbb{R}$: scalar dot (inner) product.
+
+**3. Full Step-by-Step Calculation**
+1. **Set Up the Row-Times-Column Product:**
+   $$c^T x = \begin{bmatrix} 12 & -5 & 8 \end{bmatrix} \begin{bmatrix} 3 \\ 4 \\ 2 \end{bmatrix} = c_1 x_1 + c_2 x_2 + c_3 x_3$$
+2. **Compute Each Component Product:**
+   - First pair: $c_1 x_1 = (12)(3) = 36$
+   - Second pair: $c_2 x_2 = (-5)(4) = -20$
+   - Third pair: $c_3 x_3 = (8)(2) = 16$
+3. **Sum the Terms:**
+   $$c^T x = 36 + (-20) + 16 = (36 - 20) + 16 = 16 + 16 = 32$$
+
+**4. Geometric Picture & Sanity Check**
+- **Dimension check:** $(1 \times 3)$ multiplied by $(3 \times 1)$ produces a $(1 \times 1)$ scalar.
+- **Geometric angle check:** Because $c^T x = \|c\|_2 \|x\|_2 \cos\theta = 32 > 0$ (with $\|c\|_2 = \sqrt{144 + 25 + 64} = \sqrt{233}$ and $\|x\|_2 = \sqrt{9 + 16 + 4} = \sqrt{29}$), $\cos\theta = 32 / \sqrt{6757} \approx 0.389 > 0$, meaning $c$ and $x$ point within an acute angle ($\theta \approx 67^\circ$) of one another.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="3.2" level="Intermediate" title="Rank and Invertibility">
 If $A = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$, what is $\text{rank}(A)$ and does $A^{-1}$ exist?
 <ExpandableSolution>
-Row 2 is $2 \times$ Row 1, so $\det(A) = 4 - 4 = 0$. Thus $\text{rank}(A) = 1 < 2$, and $A^{-1}$ does **not** exist.
+
+**1. Intuition & What Is Happening**
+Look closely at the rows and columns of $A$: Row $2$ is literally $2 \times$ Row $1$, and Column $2$ is literally $2 \times$ Column $1$. The second row contributes **zero new independent information**—the matrix squashes the entire $2$-D plane onto a single $1$-D line, which cannot be undone.
+
+**2. Define Every Symbol & Unit**
+- $A = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix} \in \mathbb{R}^{2 \times 2}$: square $2 \times 2$ matrix with rows $r_1 = [1, 2]$, $r_2 = [2, 4]$ and columns $a_{\cdot 1} = [1, 2]^T$, $a_{\cdot 2} = [2, 4]^T$.
+- $\text{rank}(A) \in \{0, 1, 2\}$: number of linearly independent columns (equivalently, rows) of $A$.
+- $\det(A)$: determinant of $A$; $A^{-1}$ exists if and only if $\det(A) \neq 0$ (equivalently, $\text{rank}(A) = 2$).
+
+**3. Full Step-by-Step Derivation**
+1. **Find the Rank via Elimination (Row Reduction):**
+   Subtract $2 \times$ Row $1$ from Row $2$ ($R_2 \leftarrow R_2 - 2 R_1$):
+   $$\begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix} \xrightarrow{R_2 - 2R_1} \begin{bmatrix} 1 & 2 \\ 0 & 0 \end{bmatrix}$$
+   Only **one** non-zero pivot remains (the $1$ in position $(1, 1)$), while the second row zeroes out completely because $r_2 = 2 r_1$. Therefore:
+   $$\text{rank}(A) = 1$$
+2. **Verify Linear Dependence of Columns:**
+   Notice $2 a_{\cdot 1} - 1 a_{\cdot 2} = 2\begin{bmatrix} 1 \\ 2 \end{bmatrix} - \begin{bmatrix} 2 \\ 4 \end{bmatrix} = \begin{bmatrix} 0 \\ 0 \end{bmatrix}$ with non-zero weights $(2, -1)$, confirming the columns are linearly dependent and span only a $1$-D line.
+3. **Check Invertibility via the Determinant:**
+   $$\det(A) = (1)(4) - (2)(2) = 4 - 4 = 0$$
+   Because $\det(A) = 0$ (and $\text{rank}(A) = 1 < 2$), $A$ is **singular**, so $A^{-1}$ **does not exist**.
+
+**4. Geometric Picture & Sanity Check**
+- Every linear combination $Ax = x_1 \begin{bmatrix} 1 \\ 2 \end{bmatrix} + x_2 \begin{bmatrix} 2 \\ 4 \end{bmatrix} = (x_1 + 2x_2)\begin{bmatrix} 1 \\ 2 \end{bmatrix}$ lands on the single line through $\begin{bmatrix} 1 \\ 2 \end{bmatrix}$.
+- Thus $Ax = \begin{bmatrix} 1 \\ 0 \end{bmatrix}$ has **zero solutions** while $Ax = \begin{bmatrix} 0 \\ 0 \end{bmatrix}$ has **infinitely many solutions** (such as $x = [-2, 1]^T \neq 0$ in the null space). Whenever $Ax = 0$ has a non-zero solution, $A$ cannot have an inverse!
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="3.3" level="Intermediate" title="Solving a 2x2 Basis Inverse">
 Compute $B^{-1} b$ for $B = \begin{bmatrix} 3 & 1 \\ 1 & 2 \end{bmatrix}$ and $b = \begin{bmatrix} 11 \\ 7 \end{bmatrix}$.
 <ExpandableSolution>
-$\det(B) = 6 - 1 = 5$. $x_B = \frac{1}{5} \begin{bmatrix} 2 & -1 \\ -1 & 3 \end{bmatrix} \begin{bmatrix} 11 \\ 7 \end{bmatrix} = \frac{1}{5} \begin{bmatrix} 15 \\ 10 \end{bmatrix} = \begin{bmatrix} 3 \\ 2 \end{bmatrix}$.
+
+**1. Intuition & What Is Happening**
+In Simplex, solving $B x_B = b$ means asking: *"What exact combination $x_B = [x_1, x_2]^T$ of the two basis columns $[3, 1]^T$ and $[1, 2]^T$ builds the target right-hand side $b = [11, 7]^T$?"* Computing $B^{-1} b$ gives us that unique basic solution directly.
+
+**2. Define Every Symbol & Unit**
+- $B = \begin{bmatrix} 3 & 1 \\ 1 & 2 \end{bmatrix} \in \mathbb{R}^{2 \times 2}$: candidate basis matrix with columns $B_{\cdot 1} = [3, 1]^T$ and $B_{\cdot 2} = [1, 2]^T$.
+- $b = \begin{bmatrix} 11 \\ 7 \end{bmatrix} \in \mathbb{R}^2$: right-hand side vector.
+- $x_B = B^{-1} b = \begin{bmatrix} x_1 \\ x_2 \end{bmatrix} \in \mathbb{R}^2$: basic solution vector.
+
+**3. Full Step-by-Step Calculation**
+1. **Compute the Determinant and Check Invertibility:**
+   $$\det(B) = (3)(2) - (1)(1) = 6 - 1 = 5 \neq 0$$
+   Because $\det(B) = 5 \neq 0$, the columns are linearly independent ($\text{rank}(B) = 2$) and $B^{-1}$ exists.
+2. **Form the $2 \times 2$ Inverse Matrix $B^{-1}$:**
+   Swap the diagonal entries ($3 \leftrightarrow 2$), negate the off-diagonal entries ($1 \to -1$), and divide by $\det(B) = 5$:
+   $$B^{-1} = \frac{1}{5} \begin{bmatrix} 2 & -1 \\ -1 & 3 \end{bmatrix}$$
+3. **Multiply $B^{-1} B$ to Verify the Inverse:**
+   $$\frac{1}{5} \begin{bmatrix} 2 & -1 \\ -1 & 3 \end{bmatrix} \begin{bmatrix} 3 & 1 \\ 1 & 2 \end{bmatrix} = \frac{1}{5} \begin{bmatrix} 2(3) + (-1)(1) & 2(1) + (-1)(2) \\ (-1)(3) + 3(1) & (-1)(1) + 3(2) \end{bmatrix} = \frac{1}{5} \begin{bmatrix} 5 & 0 \\ 0 & 5 \end{bmatrix} = \begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix}$$
+4. **Multiply $x_B = B^{-1} b$:**
+   $$x_B = \frac{1}{5} \begin{bmatrix} 2 & -1 \\ -1 & 3 \end{bmatrix} \begin{bmatrix} 11 \\ 7 \end{bmatrix} = \frac{1}{5} \begin{bmatrix} (2)(11) + (-1)(7) \\ (-1)(11) + (3)(7) \end{bmatrix} = \frac{1}{5} \begin{bmatrix} 22 - 7 \\ -11 + 21 \end{bmatrix} = \frac{1}{5} \begin{bmatrix} 15 \\ 10 \end{bmatrix} = \begin{bmatrix} 3 \\ 2 \end{bmatrix}$$
+
+**4. Geometric Picture & Sanity Check**
+- **Column-combination check:** Substitute $x_1 = 3$ and $x_2 = 2$ back into $B x_B$:
+  $$3 \begin{bmatrix} 3 \\ 1 \end{bmatrix} + 2 \begin{bmatrix} 1 \\ 2 \end{bmatrix} = \begin{bmatrix} 9 \\ 3 \end{bmatrix} + \begin{bmatrix} 2 \\ 4 \end{bmatrix} = \begin{bmatrix} 11 \\ 7 \end{bmatrix} = b$$
+- Geometrically, the two lines $3x_1 + x_2 = 11$ and $x_1 + 2x_2 = 7$ intersect at $(3, 2)$. Since $x_1 = 3 \ge 0$ and $x_2 = 2 \ge 0$, $(3, 2)$ is also a valid **Basic Feasible Solution**.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="3.4" level="Intermediate" title="Null Space Verification">
 Find a non-zero vector $d$ in the null space of $A = \begin{bmatrix} 2 & -4 & 1 \end{bmatrix}$.
 <ExpandableSolution>
-Set $x_2 = 1, x_3 = 0 \implies 2x_1 - 4 = 0 \implies x_1 = 2$. So $d = [2, 1, 0]^T$ satisfies $Ad = 0$.
+
+**1. Intuition & What Is Happening**
+The **null space** $\mathcal{N}(A) = \{d \in \mathbb{R}^3 : Ad = 0\}$ consists of all direction vectors $d$ along which you can move without changing the equality $Ax = b$ (since $A(x + \theta d) = Ax + \theta Ad = b$). Here $A$ has $1$ row and $3$ columns: one linear equation cannot pin down three variables, leaving $3 - 1 = 2$ free dimensions of movement!
+
+**2. Define Every Symbol & Unit**
+- $A = \begin{bmatrix} 2 & -4 & 1 \end{bmatrix} \in \mathbb{R}^{1 \times 3}$: $1 \times 3$ row matrix of rank $1$.
+- $d = \begin{bmatrix} d_1 \\ d_2 \\ d_3 \end{bmatrix} \in \mathbb{R}^3$: candidate direction vector in $\mathcal{N}(A)$.
+
+**3. Full Step-by-Step Derivation**
+1. **Write Out the Linear Homogeneous Equation $Ad = 0$:**
+   $$Ad = \begin{bmatrix} 2 & -4 & 1 \end{bmatrix} \begin{bmatrix} d_1 \\ d_2 \\ d_3 \end{bmatrix} = 2d_1 - 4d_2 + d_3 = 0$$
+2. **Separate Pivot and Free Variables:**
+   The first entry $2 \neq 0$ is our pivot, so $d_1$ is the **pivot variable**, while $d_2$ and $d_3$ are **free variables** ($\dim \mathcal{N}(A) = n - r = 3 - 1 = 2$). Solve for $d_1$:
+   $$2d_1 = 4d_2 - d_3 \implies d_1 = 2d_2 - \frac{1}{2} d_3$$
+3. **Assign Free Variables to Generate a Non-Zero Null Vector:**
+   Set $d_2 = 1$ and $d_3 = 0$:
+   $$d_1 = 2(1) - \frac{1}{2}(0) = 2 \implies d = \begin{bmatrix} 2 \\ 1 \\ 0 \end{bmatrix}$$
+   *(Notice a second independent basis vector for $\mathcal{N}(A)$ comes from setting $d_2 = 0, d_3 = 2 \implies d^{(2)} = [-1, 0, 2]^T$. Every vector in $\mathcal{N}(A)$ is a combination $c_1 d + c_2 d^{(2)}$.)*
+4. **Verify $Ad = 0$ Explicitly:**
+   $$Ad = \begin{bmatrix} 2 & -4 & 1 \end{bmatrix} \begin{bmatrix} 2 \\ 1 \\ 0 \end{bmatrix} = 2(2) + (-4)(1) + 1(0) = 4 - 4 + 0 = 0$$
+   Since $d = [2, 1, 0]^T \neq 0$ and $Ad = 0$, $d$ is a valid non-zero vector in $\mathcal{N}(A)$.
+
+**4. Geometric Picture & Sanity Check**
+- Geometrically, the null space $\mathcal{N}(A)$ is the $2$-dimensional **plane through the origin** $2d_1 - 4d_2 + d_3 = 0$ in $\mathbb{R}^3$.
+- By orthogonality of row space and null space, $d = [2, 1, 0]^T$ is perpendicular ($90^\circ$) to the row vector $[2, -4, 1]^T$. If $Ax = b$ holds at any point $x$, moving to $x + \theta[2, 1, 0]^T$ keeps $Ax$ unchanged for every $\theta \in \mathbb{R}$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="3.5" level="Advanced" title="Maximum Number of Bases">
 In an LP in standard form $Ax = b$ with $m = 4$ rows and $n = 10$ variables, what is the upper bound on the number of possible basic solutions?
 <ExpandableSolution>
-At most $\binom{10}{4} = \frac{10 \times 9 \times 8 \times 7}{4 \times 3 \times 2 \times 1} = 210$ candidate bases (some may be singular or infeasible).
+
+**1. Intuition & What Is Happening**
+A basic solution of $Ax = b$ comes from picking $m = 4$ columns of $A$ to build an invertible $4 \times 4$ basis matrix $B$ and setting all remaining $n - m = 6$ non-basic variables to zero. So the maximum possible number of candidate basic solutions is simply the number of ways to choose a subset of $4$ columns out of $10$!
+
+**2. Define Every Symbol & Unit**
+- $m = 4$: number of equality constraints (rows of $A$, dimensionless).
+- $n = 10$: number of decision variables (columns of $A$, dimensionless).
+- $A \in \mathbb{R}^{4 \times 10}$: constraint matrix; $b \in \mathbb{R}^4$: right-hand side vector.
+- $\binom{n}{m} = \frac{n!}{m!\,(n - m)!}$: binomial coefficient counting $m$-element subsets from $n$ elements.
+
+**3. Full Step-by-Step Combinatorial Derivation**
+1. **Apply the Combination Formula for $n = 10, m = 4$:**
+   $$\binom{10}{4} = \frac{10!}{4!\,(10 - 4)!} = \frac{10!}{4!\,6!} = \frac{10 \times 9 \times 8 \times 7}{4 \times 3 \times 2 \times 1}$$
+2. **Compute Numerator and Denominator Explicitly:**
+   - Numerator: $10 \times 9 = 90$, $90 \times 8 = 720$, $720 \times 7 = 5040$.
+   - Denominator: $4 \times 3 \times 2 \times 1 = 24$.
+   - Quotient: $\frac{5040}{24} = 210$.
+   *(Quick cancellation check: $4 \times 2 = 8$ cancels the $8$ on top, and $9 / 3 = 3$, leaving $10 \times 3 \times 7 = 30 \times 7 = 210$.)*
+3. **Why $210$ Is Only an Upper Bound:**
+   The true count of distinct Basic Feasible Solutions (BFS) is typically strictly smaller than $210$ for three reasons:
+   - **Singular submatrices:** Some $4$-column choices yield $\det(B) = 0$ (no unique solution).
+   - **Infeasible basic solutions:** Some invertible bases yield $x_B = B^{-1}b$ with negative entries ($x_B \not\ge 0$).
+   - **Degeneracy:** Two different bases can evaluate to the same point $x$ when a basic variable equals $0$.
+
+**4. Geometric Picture & Sanity Check**
+- Geometrically, each basic solution sits at the intersection of the $4$ equality hyperplanes $Ax = b$ and $6$ coordinate hyperplanes $x_j = 0$.
+- **Why Simplex is needed:** Even a tiny $4 \times 10$ problem has up to $210$ corners. At industrial scale ($m = 50, n = 100$), $\binom{100}{50} \approx 1.0 \times 10^{29}$—making brute-force enumeration of all bases completely impossible, which is why Simplex walks smartly from corner to adjacent improving corner.
+
 </ExpandableSolution>
 </Exercise>

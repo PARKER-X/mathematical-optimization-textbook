@@ -77,34 +77,135 @@ A paper mill cuts $100\text{ cm}$ master rolls into widths $w = [45, 36, 31]\tex
 <Exercise number="33.1" level="Beginner" title="Pricing Subproblem Termination">
 In Column Generation for a minimization Master Problem, when can we stop generating new columns?
 <ExpandableSolution>
-When the Pricing Subproblem proves that **no column has negative reduced cost** ($\min \bar{c}_j \ge 0$).
+
+**Intuition & Structural Insight:**
+Column Generation is simply the **Simplex Method** with lazy column generation! In a minimization LP, a current basic feasible solution is globally optimal when every variable has **nonnegative reduced cost** ($\bar{c}_j \ge 0$): no entering column can lower the objective. Because there may be millions of patterns, we cannot inspect all columns explicitly. Instead, we ask the **Pricing Subproblem**—guided by the Restricted Master Problem's (RMP) dual prices $\pi$—to hunt for the column with the *most negative* reduced cost. Once the Pricing Subproblem proves that even the best unseen column has $\bar{c}^* \ge 0$, every column in the entire universe satisfies dual feasibility, certifying **global LP optimality**!
+
+**Sets, Variables & Units:**
+- Complete set of all feasible columns $P$, current RMP subset $P' \subset P$.
+- Column decision variables $x_p \ge 0$, column costs $c_p$ (e.g., $c_p = 1$ roll in Cutting Stock), column vectors $a_p \in \mathbb{R}^m$, demand right-hand side $d \in \mathbb{R}^m$.
+- Dual multipliers $\pi \in \mathbb{R}_{\ge 0}^m$ on the Master demand constraints $\sum_{p \in P'} a_{ip} x_p \ge d_i$.
+
+**Step-by-Step Derivation & Calculations:**
+1. **RMP Dual Feasibility condition:** For any column $p \in P$, the dual constraint of the Full Master Problem is $\pi^T a_p \le c_p$.
+2. **Reduced cost definition:**
+   $$\bar{c}_p = c_p - \pi^T a_p = c_p - \sum_{i=1}^{m} \pi_i a_{ip}.$$
+3. **Pricing Subproblem objective:**
+   $$\bar{c}^* = \min_{a \in \mathcal{A}} \big( c(a) - \pi^T a \big).$$
+   (For Cutting Stock with $c_p = 1$, $\bar{c}^* = 1 - \max\{\pi^T a : w^T a \le W,\, a \in \mathbb{Z}_{\ge 0}^m\}$.)
+4. **Termination rule:** Stop when $\bar{c}^* \ge 0$ (in floating-point arithmetic, $\bar{c}^* \ge -\epsilon$ such as $-10^{-6}$). At that point, $\bar{c}_p \ge 0 \implies \pi^T a_p \le c_p$ holds for **every** $p \in P$, so $\pi$ is dual feasible for the Full Master Problem and $\sum_{i} \pi_i d_i = \sum_{p \in P'} c_p x_p^*$ proves global LP optimality by Strong Duality!
+
+**Practical Takeaway & Sanity Check:**
+Check units: $\pi_i$ has units of (objective / demand unit $i$), so $\pi^T a_p$ matches $c_p$ in objective units. Remember that $\bar{c}^* \ge 0$ proves optimality of the **LP relaxation**; if fractional $x_p^*$ remain, Branch-and-Price is needed for integer optimality.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="33.2" level="Beginner" title="Columns vs Rows">
 Which method adds variables dynamically, and which adds constraints dynamically?
 <ExpandableSolution>
-**Column Generation** adds variables dynamically; **Benders Decomposition** adds constraints (cuts) dynamically.
+
+**Intuition & Structural Insight:**
+Large-scale block-angular matrices $A$ split in two **dual** ways—think of $A$ versus its transpose $A^T$:
+- **Coupling constraints (linking rows)** across independent variable blocks ($x^{(k)}$): Dantzig-Wolfe reformulation represents each block as a convex combination of its extreme points, generating exponentially many **columns** ($\lambda_p$). We omit almost all columns and generate profitable ones lazily via **Column Generation** (inner approximation in primal space).
+- **Coupling variables (linking columns)** such as first-stage $x$ across scenarios ($y_\omega$): Fixing $x$ decouples the subproblems, and projecting out $y_\omega$ generates exponentially many **rows** (feasibility and optimality cuts on $x, \theta$). We omit almost all rows and generate violated ones lazily via **Benders Decomposition** (outer approximation in dual space).
+In fact, Dantzig-Wolfe on a primal LP is mathematically **dual** to Benders Decomposition on its dual LP!
+
+**Sets, Variables & Units:**
+- **Column Generation:** Restricted Master variables $\lambda_p \ge 0$, dual prices $\pi$ on coupling rows.
+- **Benders Decomposition:** First-stage variables $x$, epigraph variable $\theta$ approximating recourse cost $Q(x)$, dual multipliers/rays $u_\omega, r_\omega$ from subproblems.
+
+**Step-by-Step Derivation & Calculations:**
+- **Column Generation (Dantzig-Wolfe) adds variables (columns) dynamically:**
+  1. Solve Restricted Master Problem (subset of columns) $\to$ obtain dual vector $\pi$.
+  2. Solve Pricing Subproblem $\min_p (c_p - \pi^T a_p)$ $\to$ if $\bar{c}_p < 0$, append a new **column** $a_p$ to the Master.
+- **Benders Decomposition adds constraints (rows) dynamically:**
+  1. Solve Relaxed Master Problem (subset of cuts) $\to$ obtain candidate $(\hat{x}, \hat{\theta})$.
+  2. Solve Subproblem(s) at fixed $\hat{x}$ $\to$ if infeasible, add a **Feasibility Cut** row from a dual ray; if feasible with $Q(\hat{x}) > \hat{\theta}$, add an **Optimality Cut** row $\theta \ge (u^*)^T(h - T x)$ to the Master.
+
+**Practical Takeaway & Sanity Check:**
+Every Column Generation step lowers a **primal upper bound** (adding variables enlarges the feasible set), while every Benders step raises a **relaxation lower bound** (adding cuts shrinks the outer approximation). Use Column Generation when variables explode (cutting stock, vehicle routing, crew pairing) and Benders when scenarios or second-stage constraints explode (stochastic capacity planning, network design).
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="33.3" level="Intermediate" title="Checking Pattern Feasibility">
 In Worked Example 33.1 ($W = 100\text{ cm}$, widths $[45, 36, 31]$), is pattern $[1, 1, 1]$ valid, and what is its trim waste?
 <ExpandableSolution>
-$45 + 36 + 31 = 112 > 100\text{ cm}$—**infeasible!**
+
+**Intuition & Structural Insight:**
+In Cutting Stock Column Generation, the Master Problem trusts that every column $a_p$ it receives is physically cuttable from a single master roll of width $W$. That feasibility requirement—the **knapsack constraint** $w^T a \le W$—lives strictly *inside* the Pricing Subproblem! Even if a pattern looks wonderfully profitable against dual prices $\pi$, it must be rejected by the subproblem whenever total cut width exceeds $W$.
+
+**Sets, Variables & Units:**
+- Master roll width $W = 100\text{ cm}$ and ordered width vector $w = (45, 36, 31)^T\text{ cm}$.
+- Candidate pattern vector $a = (a_1, a_2, a_3)^T = (1, 1, 1)^T \in \mathbb{Z}_{\ge 0}^3$ (integer cuts per roll).
+- Trim waste $T(a) = W - w^T a$ ($\text{cm}$).
+
+**Step-by-Step Derivation & Calculations:**
+1. **Compute total width consumed by pattern $[1, 1, 1]$:**
+   $$w^T a = 45(1) + 36(1) + 31(1) = 45 + 36 + 31 = 112\text{ cm}.$$
+2. **Test knapsack feasibility ($w^T a \le W$):**
+   $$112\text{ cm} > 100\text{ cm} \implies \text{Infeasible (invalid pattern)!}$$
+3. **Compute trim waste (capacity slack):**
+   $$T(a) = W - w^T a = 100 - 112 = -12\text{ cm}.$$
+   A negative trim waste of $-12\text{ cm}$ means the cuts overshoot the $100\text{ cm}$ master roll by $12\text{ cm}$, which is physically impossible. (By contrast, pattern $[0, 1, 2]$ uses $36 + 2(31) = 98\text{ cm} \le 100\text{ cm}$ and leaves a valid trim waste of $100 - 98 = 2\text{ cm}$.)
+
+**Practical Takeaway & Sanity Check:**
+Units match ($\text{cm}$). Notice why checking dual profitability alone is dangerous: with $\pi = [0.50, 0.40, 0.35]$, pattern $[1, 1, 1]$ would give $\pi^T a = 1.25 > 1$, yet it is excluded from $\mathcal{A} = \{a \in \mathbb{Z}_{\ge 0}^3 : 45a_1 + 36a_2 + 31a_3 \le 100\}$ because $T(a) < 0$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="33.4" level="Intermediate" title="Benders Optimality Cut Form">
 For two-stage problem $\min c^T x + \theta$ where subproblem dual objective is $u^T(h - T x)$, what is the Benders optimality cut?
 <ExpandableSolution>
-$\theta \ge (u^*)^T (h - T x)$.
+
+**Intuition & Structural Insight:**
+Why does solving the subproblem at *one* point $\hat{x}$ yield a valid cut for *all* $x$? Look at the subproblem's dual: in $Q(x) = \min_{y \ge 0} \{ q^T y : W y \ge h - T x \}$, the variable $x$ appears **only in the primal right-hand side** $(h - T x)$, which becomes the **dual objective** $u^T (h - T x)$. Meanwhile, the dual feasible region $\mathcal{D} = \{ u \ge 0 : W^T u \le q \}$ is **completely independent of $x$**! Therefore, any dual vertex $u^* \in \mathcal{D}$ gives a global linear lower bound $u^{*T}(h - T x) \le Q(x)$ by Weak Duality, touching $Q(\hat{x})$ tightly at $\hat{x}$ by Strong Duality. Geometrically, $Q(x)$ is the pointwise maximum of linear functions, and Benders builds its supporting hyperplanes on demand!
+
+**Sets, Variables & Units:**
+- First-stage vector $x \in \mathcal{X}$ and scalar epigraph variable $\theta \in \mathbb{R}$ approximating second-stage cost $Q(x)$ (USD).
+- Subproblem parameters $(q, W, h, T)$ and dual multipliers $u$ for constraints $W y \ge h - T x$.
+- Optimal dual solution $u^*$ obtained at the current Master iterate $\hat{x}$.
+
+**Step-by-Step Derivation & Calculations:**
+1. At fixed $\hat{x}$, Strong Duality gives:
+   $$Q(\hat{x}) = \max_{u \in \mathcal{D}} u^T (h - T \hat{x}) = (u^*)^T (h - T \hat{x}).$$
+2. Because $u^* \in \mathcal{D}$ remains dual-feasible for **every** $x$, Weak Duality guarantees:
+   $$Q(x) = \max_{u \in \mathcal{D}} u^T (h - T x) \ge (u^*)^T (h - T x) \qquad \forall x.$$
+3. Since the Master Problem enforces $\theta \ge Q(x)$ while minimizing $c^T x + \theta$, whenever $\hat{\theta} < (u^*)^T(h - T \hat{x})$, we append the **Benders Optimality Cut**:
+   $$\theta \ge (u^*)^T (h - T x) \qquad \big(\text{or equivalently } (u^*)^T T x + \theta \ge (u^*)^T h\big).$$
+*(Note: If the subproblem is infeasible at $\hat{x}$, the dual is unbounded along an extreme ray $r^* \ge 0$ with $W^T r^* \le 0$ and $(r^*)^T(h - T \hat{x}) > 0$, yielding a **Benders Feasibility Cut** $(r^*)^T(h - T x) \le 0$ by Farkas' Lemma.)*
+
+**Practical Takeaway & Sanity Check:**
+Check units: $u^*$ has units of (USD / unit of $h$), and $(h - T x)$ has units of $h$, so $(u^*)^T(h - T x)$ is in USD, matching $\theta$. Evaluating the cut at $x = \hat{x}$ forces $\theta \ge Q(\hat{x})$, eliminating the underestimate $\hat{\theta}$ without ever cutting off the true global optimum $(x^*, Q(x^*))$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="33.5" level="Advanced" title="Branch-and-Price">
 If Column Generation solves the **LP relaxation** of an integer cutting-stock model and yields fractional $x_p$, why can't you just branch on $x_p$ using standard MILP?
 <ExpandableSolution>
-Fixing $x_p = 0$ doesn't stop the pricing subproblem from re-generating the exact same pattern column! You must branch on original structure decisions (**Branch-and-Price**).
+
+**Intuition & Structural Insight:**
+Standard MILP branching ($x_p = 0$ vs. $x_p \ge 1$) assumes the entire matrix is fixed in memory. In Column Generation, columns live implicitly inside the Pricing Subproblem! If you branch $x_{\hat{p}} = 0$ by deleting column $\hat{p}$ from the Restricted Master Problem, nothing prevents the Pricing Subproblem from noticing that pattern $a_{\hat{p}}$ still has negative reduced cost $\bar{c}_{\hat{p}} = 1 - \pi^T a_{\hat{p}} < 0$ and **regenerating the exact same pattern column** at the next iteration! Trying to forbid $a_{\hat{p}}$ with "no-good" constraints inside the subproblem destroys its clean knapsack/shortest-path structure as depth grows.
+
+**Sets, Variables & Units:**
+- Integer pattern usage variables $x_p \in \mathbb{Z}_{\ge 0}$ (rolls cut using pattern $p \in P$).
+- Pattern cut-count vectors $a_p = (a_{1p}, \dots, a_{mp})^T \in \mathbb{Z}_{\ge 0}^m$ and Master dual prices $\pi_i \ge 0$ (rolls/item).
+
+**Step-by-Step Derivation & Calculations:**
+Trace the failure of naive variable branching on a fractional column $x_{\hat{p}}^* = 0.5$ (say $a_{\hat{p}} = (0, 1, 2)^T$):
+1. **Left branch ($x_{\hat{p}} = 0$):** Removing column $\hat{p}$ yields new RMP duals $\pi'$. When we solve the knapsack pricing problem $\min \{ 1 - (\pi')^T a : w^T a \le W, a \in \mathbb{Z}_{\ge 0}^m \}$, if $1 - (\pi')^T a_{\hat{p}} < 0$, the subproblem outputs $a = (0, 1, 2)^T$ all over again—creating an infinite loop!
+2. **Asymmetric tree:** Even if blocked, fixing one single pattern $x_{\hat{p}} = 0$ out of millions barely restricts the LP bound, whereas $x_{\hat{p}} \ge 1$ strongly changes demand.
+3. **The Branch-and-Price fix:** Branch on **structural decisions of the original formulation** that modify the Pricing Subproblem cleanly without breaking its algorithm:
+   - In **Cutting Stock**, branch on total rolls $\sum_p x_p \le \lfloor z^* \rfloor$ vs. $\ge \lceil z^* \rceil$, or enforce upper/lower bounds on item combinations inside the knapsack subproblem.
+   - In **Binary Set Partitioning** (vehicle routing / crew pairing), use **Ryan-Foster branching**: find two items $i, j$ paired fractionally ($0 < \sum_{p:\, a_{ip} = a_{jp} = 1} x_p < 1$) and split into:
+     - **Together:** $a_i = a_j$ in the Pricing Subproblem (merge items $i$ and $j$ into one composite task).
+     - **Apart:** $a_i + a_j \le 1$ in the Pricing Subproblem (ban pairing $i$ and $j$ in any column).
+
+**Practical Takeaway & Sanity Check:**
+Check tree soundness: the two Ryan-Foster branches partition every valid integer solution cleanly ($i, j$ are either in the same column or in different columns) and completely forbid the fractional solution without ever regenerating banned columns. While Cutting Stock's root LP bound is famously within $1$ roll of integer optimality, general routing and scheduling models require **Branch-and-Price** (re-running Column Generation at every Branch-and-Bound node) to prove exact integer optimality.
+
 </ExpandableSolution>
 </Exercise>

@@ -76,34 +76,130 @@ Compare convex vs. nonconvex landscapes below:
 <Exercise number="22.1" level="Beginner" title="Recognizing NLP">
 Classify: $\min \; x_1^2 + 3x_2$ subject to $x_1 + x_2 \ge 4$.
 <ExpandableSolution>
-**Nonlinear Program (Convex Quadratic Program)** because $x_1^2$ is quadratic while the constraint is linear.
+
+**Intuition & Geometry:** Visualize the objective contours $x_1^2 + 3x_2 = c$ as a family of downward-opening parabolas $x_2 = \frac{c}{3} - \frac{1}{3}x_1^2$ (a parabolic trough that bends upward in $x_1$ and slopes linearly in $x_2$). The feasible set is the closed upper half-plane above the line $x_1 + x_2 = 4$. Because decreasing $x_2$ always lowers cost, the lowest contour sits tangent to the boundary line $x_1 + x_2 = 4$ where the parabola's slope matches the line's slope $-1$.
+
+**Symbols & Conditions:** Let $x = [x_1, x_2]^T \in \mathbb{R}^2$, objective $f(x) = x_1^2 + 3x_2$, and standard inequality constraint $g(x) = 4 - x_1 - x_2 \le 0$ with Lagrange multiplier $\mu \ge 0$. The gradients and Hessians are:
+$$\nabla f(x) = \begin{bmatrix} 2x_1 \\ 3 \end{bmatrix}, \qquad \nabla^2 f(x) = \begin{bmatrix} 2 & 0 \\ 0 & 0 \end{bmatrix}, \qquad \nabla g(x) = \begin{bmatrix} -1 \\ -1 \end{bmatrix}, \qquad \nabla^2 g(x) = \mathbf{0}.$$
+
+**Step-by-Step Classification & KKT Solution:**
+1. **Model Classification:** The objective $f(x) = x_1^2 + 3x_2$ is quadratic (nonlinear) while $g(x)$ is affine. The eigenvalues of $\nabla^2 f(x)$ are $\lambda_1 = 2 \ge 0$ and $\lambda_2 = 0 \ge 0$, so $\nabla^2 f(x) \succeq 0$ everywhere. Thus the problem is a **Convex Quadratic Program (QP)**, a special case of a Convex NLP.
+2. **Stationarity & Case Analysis:** Form the Lagrangian $\mathcal{L}(x, \mu) = x_1^2 + 3x_2 + \mu(4 - x_1 - x_2)$. Stationarity $\nabla_x \mathcal{L} = \mathbf{0}$ requires:
+   $$\frac{\partial \mathcal{L}}{\partial x_1} = 2x_1 - \mu = 0 \implies x_1 = \frac{\mu}{2}, \qquad \frac{\partial \mathcal{L}}{\partial x_2} = 3 - \mu = 0 \implies \mu^* = 3.$$
+   - *Case 1 (Constraint inactive, $\mu = 0$):* Impossible because $3 - 0 = 3 \neq 0$.
+   - *Case 2 (Constraint active, $4 - x_1 - x_2 = 0$):* Setting $\mu^* = 3$ gives $x_1^* = \frac{3}{2} = 1.5$, and $x_1^* + x_2^* = 4$ gives $x_2^* = 4 - 1.5 = \frac{5}{2} = 2.5$.
+3. **Complete 4-Part KKT Verification:**
+   - *Stationarity:* $\nabla f(1.5, 2.5) + 3 \nabla g(1.5, 2.5) = [3, 3]^T + 3[-1, -1]^T = [0, 0]^T$.
+   - *Primal Feasibility:* $x_1^* + x_2^* = 1.5 + 2.5 = 4 \ge 4$ (so $g(x^*) = 0 \le 0$).
+   - *Dual Feasibility:* $\mu^* = 3 \ge 0$.
+   - *Complementary Slackness:* $\mu^* g(x^*) = 3(0) = 0$.
+
+**Sanity & Second-Order Verification:** Since $f$ is convex ($\nabla^2 f \succeq 0$) and the feasible half-plane is convex (and affine constraints satisfy Slater's condition automatically), any KKT point is a **global minimum**, yielding $f^* = (1.5)^2 + 3(2.5) = 2.25 + 7.5 = 9.75$. Notice that even though $\nabla^2 f$ is only positive semidefinite (not strictly positive definite in $x_2$), uniqueness still holds because on the active line $x_2 = 4 - x_1$ the restricted objective $f(x_1, 4 - x_1) = x_1^2 - 3x_1 + 12$ has second derivative $2 > 0$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="22.2" level="Beginner" title="Interior vs. Boundary Optimum">
 Minimize $(x - 6)^2$ subject to $0 \le x \le 4$. Does the optimum lie in the interior or on the boundary?
 <ExpandableSolution>
-Unconstrained minimum $x = 6$ is outside $[0, 4]$, so the constrained minimum lies on the boundary at **$x^* = 4$**.
+
+**Intuition & Geometry:** The objective $f(x) = (x - 6)^2$ is an upward-opening parabola centered at $x = 6$. Moving away from $x = 6$ in either direction strictly increases the objective. Because the interval $[0, 4]$ lies completely to the left of the unconstrained trough at $6$, the ball rolls down the parabola until it hits the right-hand wall at $x = 4$, placing the optimum on the **boundary** rather than the interior.
+
+**Symbols & Conditions:** Define $f(x) = (x - 6)^2$ with two inequality constraints $g_1(x) = -x \le 0$ (multiplier $\mu_1 \ge 0$) and $g_2(x) = x - 4 \le 0$ (multiplier $\mu_2 \ge 0$). Their derivatives are:
+$$f'(x) = 2(x - 6), \qquad f''(x) = 2 > 0, \qquad g_1'(x) = -1, \qquad g_2'(x) = +1.$$
+
+**Step-by-Step Calculus & KKT Case Analysis:** Form the Lagrangian $\mathcal{L}(x, \mu_1, \mu_2) = (x - 6)^2 - \mu_1 x + \mu_2(x - 4)$. Stationarity $\frac{\partial \mathcal{L}}{\partial x} = 0$ reads:
+$$2(x - 6) - \mu_1 + \mu_2 = 0.$$
+By Complementary Slackness ($\mu_1(-x) = 0$ and $\mu_2(x - 4) = 0$), check all active/inactive combinations:
+1. *Case 1 (Both inactive, $\mu_1 = \mu_2 = 0$, interior):* $2(x - 6) = 0 \implies x = 6$. Check feasibility: $g_2(6) = 6 - 4 = 2 > 0$. **Infeasible; reject.**
+2. *Case 2 ($g_1$ active at $x = 0$, $\mu_2 = 0$):* $2(0 - 6) - \mu_1 = 0 \implies \mu_1 = -12 < 0$. **Violates dual feasibility ($\mu_1 \ge 0$); reject.**
+3. *Case 3 (Both active):* Requires $x = 0$ and $x = 4$ simultaneously. **Impossible.**
+4. *Case 4 ($g_2$ active at $x = 4$, $\mu_1 = 0$):* $2(4 - 6) + \mu_2 = 0 \implies \mu_2^* = 4$.
+
+**Complete 4-Part KKT Verification at $(x^*, \mu_1^*, \mu_2^*) = (4, 0, 4)$:**
+- *Stationarity:* $2(4 - 6) - 0 + 4 = 0$.
+- *Primal Feasibility:* $g_1(4) = -4 \le 0$ and $g_2(4) = 0 \le 0$.
+- *Dual Feasibility:* $\mu_1^* = 0 \ge 0$ and $\mu_2^* = 4 \ge 0$.
+- *Complementary Slackness:* $\mu_1^*(-4) = 0$ and $\mu_2^*(4 - 4) = 0$.
+
+**Sanity & Second-Order Verification:** Since $f''(x) = 2 > 0$ everywhere, $f$ is strictly convex on the convex interval $[0, 4]$. Therefore the boundary KKT point **$x^* = 4$** (with $f^* = (4 - 6)^2 = 4$) is the unique global minimum.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="22.3" level="Intermediate" title="Curved Feasible Region">
 Minimize $-x_1 - x_2$ subject to $x_1^2 + x_2^2 \le 2$. Solve by symmetry.
 <ExpandableSolution>
-By symmetry on the disk of radius $\sqrt{2}$, $x_1^* = x_2^* = 1$ (since $1^2 + 1^2 = 2$), giving minimum $-2$.
+
+**Intuition & Geometry:** The level curves of $f(x_1, x_2) = -x_1 - x_2$ are straight parallel lines $x_1 + x_2 = c$, and the steepest descent direction $-\nabla f = [1, 1]^T$ points Northeast at a $45^\circ$ angle. The feasible region is a closed circular disk of radius $\sqrt{2}$ centered at the origin. Pushing the level line as far Northeast as possible without leaving the disk makes the line tangent to the circle at the $45^\circ$ symmetry ray $x_1 = x_2 > 0$, where the objective gradient and the circle's outward normal align.
+
+**Symbols & Conditions:** Let $f(x) = -x_1 - x_2$ and $g(x) = x_1^2 + x_2^2 - 2 \le 0$ with multiplier $\mu \ge 0$. Gradients and Hessians are:
+$$\nabla f(x) = \begin{bmatrix} -1 \\ -1 \end{bmatrix}, \qquad \nabla^2 f(x) = \mathbf{0}, \qquad \nabla g(x) = \begin{bmatrix} 2x_1 \\ 2x_2 \end{bmatrix}, \qquad \nabla^2 g(x) = \begin{bmatrix} 2 & 0 \\ 0 & 2 \end{bmatrix} \succ 0.$$
+
+**Step-by-Step Calculus & KKT Case Analysis:** The Lagrangian is $\mathcal{L}(x, \mu) = -x_1 - x_2 + \mu(x_1^2 + x_2^2 - 2)$. Stationarity $\nabla_x \mathcal{L} = \mathbf{0}$ gives:
+$$-1 + 2\mu x_1 = 0, \qquad -1 + 2\mu x_2 = 0.$$
+1. *Case 1 (Constraint inactive, $\mu = 0$):* Stationarity yields $-1 = 0$, a contradiction. Thus the optimum cannot lie in the open interior.
+2. *Case 2 (Constraint active, $x_1^2 + x_2^2 = 2$):* Since $\mu \neq 0$, stationarity forces $x_1 = x_2 = \frac{1}{2\mu}$. Substituting into the active circle equation gives:
+   $$\left(\frac{1}{2\mu}\right)^2 + \left(\frac{1}{2\mu}\right)^2 = 2 \implies \frac{1}{2\mu^2} = 2 \implies \mu^2 = \frac{1}{4}.$$
+   Dual feasibility ($\mu \ge 0$) selects $\mu^* = +\frac{1}{2}$ (note $\mu = -\frac{1}{2}$ gives $(-1, -1)$, the global *maximum* of $f$). Hence $x_1^* = x_2^* = \frac{1}{2(1/2)} = 1$.
+
+**Complete 4-Part KKT Verification at $(x^*, \mu^*) = ([1, 1]^T, 1/2)$:**
+- *Stationarity:* $[-1, -1]^T + \frac{1}{2}[2(1), 2(1)]^T = [0, 0]^T$ (LICQ holds since $\nabla g(1, 1) = [2, 2]^T \neq \mathbf{0}$).
+- *Primal Feasibility:* $1^2 + 1^2 - 2 = 0 \le 0$.
+- *Dual Feasibility:* $\mu^* = \frac{1}{2} \ge 0$.
+- *Complementary Slackness:* $\mu^* g(x^*) = \frac{1}{2}(0) = 0$.
+
+**Sanity & Second-Order Verification:** Because $f$ is convex (linear) and $g$ is strictly convex ($\nabla^2 g = 2I \succ 0$, with Slater point $(0, 0)$ satisfying $g(0,0) = -2 < 0$), the KKT point $x^* = (1, 1)$ is the **unique global minimum** with $f^* = -1 - 1 = -2$. Moreover, $\nabla^2_{xx}\mathcal{L}(x^*, \mu^*) = 2\mu^* I = I \succ 0$, confirming strict positive curvature of the Lagrangian in every direction.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="22.4" level="Intermediate" title="Nonlinear Cost of Production">
 A factory's unit labor cost increases with overtime: $C(x) = 10x + 0.5x^2$. What is the marginal cost $C'(x)$ at $x = 20$?
 <ExpandableSolution>
-$C'(x) = 10 + x \implies C'(20) = 30$ USD/unit.
+
+**Intuition & Geometry:** A linear cost $10x$ has constant slope $10$ USD per unit: the thousandth unit costs the same as the first. Adding the quadratic overtime term $0.5x^2$ bends the cost graph upward into a strictly convex parabola. Every additional unit produced pushes the factory further up a steeper slope, so marginal cost rises linearly with volume rather than staying flat.
+
+**Symbols & Conditions:** Let $x \ge 0$ denote production units and $C(x) = 10x + 0.5x^2$ be the total cost (in USD). The first derivative $C'(x)$ is the marginal cost and the second derivative $C''(x)$ measures curvature (rate of increase of marginal cost):
+$$C'(x) = \frac{d}{dx}\left(10x + 0.5x^2\right), \qquad C''(x) = \frac{d^2 C}{dx^2}.$$
+
+**Step-by-Step Calculus & Algebra:**
+1. Differentiate term by term:
+   $$C'(x) = 10 + 0.5(2x) = 10 + x.$$
+2. Evaluate at $x = 20$:
+   $$C'(20) = 10 + 20 = 30 \text{ USD/unit}.$$
+3. Compute the exact Taylor expansion around $x = 20$ for an increment $\Delta x = 1$ unit:
+   $$C(20) = 10(20) + 0.5(20)^2 = 200 + 200 = 400 \text{ USD},$$
+   $$C(21) - C(20) = C'(20)(1) + \frac{1}{2}C''(20)(1)^2 = 30 + 0.5(1) = 30.5 \text{ USD}.$$
+   The tangent line at $x = 20$ has slope $30$ USD/unit, while the average cost is $C(20)/20 = 400/20 = 20$ USD/unit (marginal cost exceeds average cost because the curve is convex with $C(0) = 0$).
+
+**Sanity & Second-Order Verification:** Since $C''(x) = 1 > 0$ for all $x$, $C(x)$ is **strictly convex**. Whenever a firm maximizes profit $\pi(x) = p x - C(x)$ against a price $p > 10$, the concavity $\pi''(x) = -C''(x) = -1 < 0$ guarantees a unique global optimum where marginal revenue equals marginal cost ($p = C'(x) = 10 + x$).
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="22.5" level="Advanced" title="Nonconvex Circle Exclusion">
 Is minimizing $x_1 + x_2$ over $x_1^2 + x_2^2 \ge 4, \; x_1, x_2 \ge 0$ a convex NLP?
 <ExpandableSolution>
-**No.** Rewriting the constraint in $\le$ form gives $4 - x_1^2 - x_2^2 \le 0$, which is concave (not convex), carving a nonconvex hole out of the first quadrant.
+
+**Intuition & Geometry:** Visualize the first quadrant $x_1 \ge 0, x_2 \ge 0$ with an open circular disk of radius $2$ punched out around the origin. Moving between two feasible points on opposite sides of the excluded circle—say $(2, 0)$ on the horizontal axis and $(0, 2)$ on the vertical axis—forces the straight line segment joining them to cut straight through the punched-out hole. Because a line segment between two feasible points leaves the feasible set, the feasible region is **nonconvex**, creating two separated corners that trap local optimizers.
+
+**Symbols & Conditions:** Let $f(x) = x_1 + x_2$, and write all constraints in standard $\le 0$ form:
+$$g_1(x) = 4 - x_1^2 - x_2^2 \le 0, \qquad g_2(x) = -x_1 \le 0, \qquad g_3(x) = -x_2 \le 0.$$
+Their gradients and Hessians are:
+$$\nabla f(x) = \begin{bmatrix} 1 \\ 1 \end{bmatrix}, \quad \nabla g_1(x) = \begin{bmatrix} -2x_1 \\ -2x_2 \end{bmatrix}, \quad \nabla^2 g_1(x) = \begin{bmatrix} -2 & 0 \\ 0 & -2 \end{bmatrix} = -2I \prec 0.$$
+
+**Step-by-Step Convexity Test & KKT Analysis:**
+1. **Nonconvexity of $g_1$ and Feasible Set $\mathcal{F}$:** For a set $\{x : g_1(x) \le 0\}$ to be guaranteed convex by function structure, $g_1$ must be convex ($\nabla^2 g_1 \succeq 0$). Here $\nabla^2 g_1(x) = -2I$ has both eigenvalues equal to $-2 < 0$, so $g_1$ is **strictly concave**. Directly testing the definition of a convex set with $a = (2, 0) \in \mathcal{F}$ and $b = (0, 2) \in \mathcal{F}$, their midpoint $m = \frac{1}{2}a + \frac{1}{2}b = (1, 1)$ gives:
+   $$1^2 + 1^2 = 2 < 4 \implies g_1(1, 1) = 4 - 2 = +2 > 0 \implies m \notin \mathcal{F}.$$
+   Therefore the feasible region is **nonconvex**, so the answer is **No**.
+2. **KKT Point vs. Local Minima Trap:** Consider the point $x_{\text{mid}} = (\sqrt{2}, \sqrt{2})$ on the arc ($g_1 = 0$, $g_2 < 0$, $g_3 < 0 \implies \mu_2 = \mu_3 = 0$). Stationarity requires:
+   $$\begin{bmatrix} 1 \\ 1 \end{bmatrix} + \mu_1 \begin{bmatrix} -2\sqrt{2} \\ -2\sqrt{2} \end{bmatrix} = \begin{bmatrix} 0 \\ 0 \end{bmatrix} \implies \mu_1 = \frac{1}{2\sqrt{2}} > 0.$$
+   All four KKT conditions hold at $(\sqrt{2}, \sqrt{2})$ with objective $2\sqrt{2} \approx 2.828$! Yet $(2, 0)$ and $(0, 2)$ are also KKT points (at $(2, 0)$: $g_1 = g_3 = 0$, $[1, 1]^T + \mu_1[-4, 0]^T + \mu_3[0, -1]^T = 0 \implies \mu_1 = 1/4 \ge 0, \mu_3 = 1 \ge 0$) with strictly lower objective $f = 2$.
+
+**Sanity & Second-Order Verification:** Why did KKT fail to guarantee optimality at $(\sqrt{2}, \sqrt{2})$? Check the Hessian of the Lagrangian along the tangent direction $d = [1, -1]^T$ (orthogonal to $\nabla g_1(\sqrt{2}, \sqrt{2})$):
+$$d^T \nabla^2_{xx}\mathcal{L}(x_{\text{mid}}, \mu_1) d = d^T \left(\mu_1 \nabla^2 g_1\right) d = \frac{1}{2\sqrt{2}} [1, -1] \begin{bmatrix} -2 & 0 \\ 0 & -2 \end{bmatrix} \begin{bmatrix} 1 \\ -1 \end{bmatrix} = -\sqrt{2} < 0.$$
+Because the problem is nonconvex, $(\sqrt{2}, \sqrt{2})$ is actually a **local maximum along the circular boundary**, while $(2, 0)$ and $(0, 2)$ are two disconnected strict local (and global) minima with $f^* = 2$.
+
 </ExpandableSolution>
 </Exercise>

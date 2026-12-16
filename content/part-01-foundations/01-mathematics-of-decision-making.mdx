@@ -169,37 +169,176 @@ Never put a fixed input (like unit profit) in the decision-variable vector, and 
 <Exercise number="1.1" level="Beginner" title="Bakery Formulation">
 A bakery makes sourdough ($x_1$, $4$ USD profit, $0.5$ kg flour, $20$ min oven) and baguettes ($x_2$, $2.5$ USD profit, $0.25$ kg flour, $15$ min oven). Daily limits: $50$ kg flour, $480$ min oven. Write the model.
 <ExpandableSolution>
-$\max \; 4x_1 + 2.5x_2$ subject to $0.5x_1 + 0.25x_2 \le 50$, $20x_1 + 15x_2 \le 480$, $x_1, x_2 \ge 0$.
+
+**1. Intuition & What Is Happening**
+The baker wants to choose how many loaves of sourdough and how many baguettes to bake today to bring home the largest possible total daily profit. Because both breads draw from the same daily sack of flour and share the same oven clock, baking an extra sourdough loaf takes flour and oven minutes away from baguettes.
+
+**2. Define Every Symbol & Unit**
+- **Decision variables:**
+  - $x_1 \ge 0$: number of sourdough loaves baked per day (units: $\text{loaves/day}$).
+  - $x_2 \ge 0$: number of baguettes baked per day (units: $\text{baguettes/day}$).
+- **Objective parameters:**
+  - $c_1 = 4$ USD/loaf (unit profit per sourdough loaf).
+  - $c_2 = 2.5$ USD/baguette (unit profit per baguette).
+  - $Z(x_1, x_2)$: total daily profit (units: $\text{USD/day}$).
+- **Resource parameters:**
+  - Flour usage: $a_{11} = 0.5\;\text{kg/loaf}$, $a_{12} = 0.25\;\text{kg/baguette}$; daily flour limit $b_1 = 50\;\text{kg/day}$.
+  - Oven usage: $a_{21} = 20\;\text{min/loaf}$, $a_{22} = 15\;\text{min/baguette}$; daily oven limit $b_2 = 480\;\text{min/day}$.
+
+**3. Full Step-by-Step Model Derivation**
+1. **Build the Objective Function:** Multiply each quantity by its unit profit and sum:
+   $$\text{Sourdough profit} = (4\;\text{USD/loaf}) \cdot x_1\;\text{loaves/day} = 4x_1\;\text{USD/day}$$
+   $$\text{Baguette profit} = (2.5\;\text{USD/baguette}) \cdot x_2\;\text{baguettes/day} = 2.5x_2\;\text{USD/day}$$
+   $$\max_{x_1, x_2} \; Z(x_1, x_2) = 4x_1 + 2.5x_2$$
+2. **Build the Flour Constraint:** Total daily flour consumed cannot exceed $50\;\text{kg/day}$:
+   $$(0.5\;\text{kg/loaf}) x_1 + (0.25\;\text{kg/baguette}) x_2 \le 50\;\text{kg/day} \implies 0.5x_1 + 0.25x_2 \le 50$$
+3. **Build the Oven Constraint:** Total daily oven minutes used cannot exceed $480\;\text{min/day}$:
+   $$(20\;\text{min/loaf}) x_1 + (15\;\text{min/baguette}) x_2 \le 480\;\text{min/day} \implies 20x_1 + 15x_2 \le 480$$
+4. **Enforce Physical Non-Negativity:** You cannot bake a negative number of breads:
+   $$x_1 \ge 0, \qquad x_2 \ge 0$$
+5. **Complete Linear Program (Scalar and Matrix Form):**
+   $$\max_{x_1, x_2} \; 4x_1 + 2.5x_2 \quad \text{s.t.} \quad \begin{bmatrix} 0.5 & 0.25 \\ 20 & 15 \end{bmatrix} \begin{bmatrix} x_1 \\ x_2 \end{bmatrix} \le \begin{bmatrix} 50 \\ 480 \end{bmatrix}, \quad x_1, x_2 \ge 0$$
+
+**4. Geometric Picture & Sanity Check**
+- **Unit consistency:** Every term in the objective is in $\text{USD/day}$; every term in the flour inequality is in $\text{kg/day}$; every term in the oven inequality is in $\text{min/day}$.
+- **Intercept check:** The flour boundary $0.5x_1 + 0.25x_2 = 50$ hits the axes at $(100, 0)$ and $(0, 200)$, whereas the oven boundary $20x_1 + 15x_2 = 480$ hits the axes at $(24, 0)$ and $(0, 32)$. Because $24 < 100$ and $32 < 200$, the oven-feasible triangle sits entirely inside the flour-feasible triangle—so oven time is the sole active bottleneck, and $(24, 0)$ yields the top profit $4(24) = 96$ USD/day (beating $(0, 32)$ at $2.5(32) = 80$ USD/day).
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="1.2" level="Beginner" title="Variables vs. Parameters">
 A courier fleet delivers packages across $10$ neighborhoods. Which of these are **decision variables** and which are **parameters**: (a) fuel price per liter, (b) number of packages assigned to truck $k$, (c) truck capacity $Q$, (d) route departure time?
 <ExpandableSolution>
-- **Parameters (fixed inputs):** (a) fuel price per liter, (c) truck capacity $Q$.
-- **Decision variables (choices):** (b) packages assigned to truck $k$, (d) route departure time.
+
+**1. Intuition & What Is Happening**
+Think about what happens on the morning of dispatch. A **decision variable** is a knob that the optimization solver gets to turn to improve operations; a **parameter** is a fixed fact of the world (a price tag or a physical hardware limit) given to the model before it runs.
+
+**2. Define Every Symbol & Unit**
+- Index $k \in \{1, \dots, K\}$: truck identifier (dimensionless).
+- **(a) $p_{\text{fuel}}$:** fuel price per liter (units: $\text{USD/liter}$).
+- **(b) $n_k$ (or $x_{ik}$):** number of packages assigned to truck $k$ (units: $\text{packages}$).
+- **(c) $Q$:** truck cargo capacity (units: $\text{packages/truck}$ or $\text{kg/truck}$).
+- **(d) $t_k$:** route departure time for truck $k$ (units: $\text{hours}$ or $\text{minutes}$ from shift start).
+
+**3. Full Step-by-Step Classification**
+Apply the rule of thumb: *"Does the solver choose this number, or is it fixed input data?"*
+- **(a) Fuel price per liter ($p_{\text{fuel}}$) — Parameter:** Set by external fuel markets, not by the dispatcher. It appears as a fixed cost coefficient multiplying fuel consumed in the objective function.
+- **(b) Number of packages assigned to truck $k$ ($n_k$) — Decision Variable:** Choosing which and how many packages go onto truck $k$ across the $10$ neighborhoods is the core operational allocation choice.
+- **(c) Truck capacity $Q$ — Parameter:** Fixed by the physical cargo bay of the truck already sitting in the depot. It forms the fixed right-hand side of the capacity constraint $n_k \le Q$.
+- **(d) Route departure time ($t_k$) — Decision Variable:** Scheduling when each truck leaves the depot (for example, to meet delivery windows or avoid peak traffic) is an active scheduling choice made by the solver.
+
+**4. Geometric Picture & Sanity Check**
+- In the matrix model $Ax \le b$ with objective $c^T x$, **parameters** $(p_{\text{fuel}}, Q)$ fix the slope vector $c$ and the positions of the constraint walls $b$. **Decision variables** $(n_k, t_k)$ form the coordinates $x$ that move inside the feasible region to minimize cost.
+- **Sanity check:** If you mistakenly treated truck capacity $Q$ as a decision variable with no cost, the solver would simply set $Q = \infty$ to fit every package onto a single imaginary truck!
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="1.3" level="Intermediate" title="Feasibility & Slack Check">
 In Exercise 1.1 (bakery), evaluate candidate plan $(x_1, x_2) = (18, 8)$: is it feasible, what is the profit, and how much flour and oven slack remain?
 <ExpandableSolution>
-- Flour used: $0.5(18) + 0.25(8) = 9 + 2 = 11 \le 50$ kg (slack $= 39$ kg).
-- Oven used: $20(18) + 15(8) = 360 + 120 = 480 \le 480$ min (slack $= 0$ min, binding!).
-- Profit: $4(18) + 2.5(8) = 72 + 20 = 92$ USD.
+
+**1. Intuition & What Is Happening**
+Before calling any plan good or bad, we test two things: first, does $(18, 8)$ obey every physical limit (**feasibility**)? Second, how much unused capacity (**slack**) remains on each machine or resource? Wherever slack equals zero, that resource is completely maxed out (**binding**).
+
+**2. Define Every Symbol & Unit**
+- Candidate decision vector: $\hat{x} = (x_1, x_2) = (18, 8)$, where $x_1 = 18\;\text{loaves/day}$ and $x_2 = 8\;\text{baguettes/day}$.
+- Parameters from Exercise 1.1: profits $c_1 = 4$ USD/loaf, $c_2 = 2.5$ USD/baguette; flour limits $0.5\;\text{kg/loaf}$, $0.25\;\text{kg/baguette}$, $b_1 = 50\;\text{kg/day}$; oven limits $20\;\text{min/loaf}$, $15\;\text{min/baguette}$, $b_2 = 480\;\text{min/day}$.
+- Slack variables:
+  - $s_1 = b_1 - (0.5x_1 + 0.25x_2)$: remaining daily flour (units: $\text{kg/day}$).
+  - $s_2 = b_2 - (20x_1 + 15x_2)$: remaining daily oven time (units: $\text{min/day}$).
+
+**3. Full Step-by-Step Evaluation**
+1. **Check Non-Negativity:** $x_1 = 18 \ge 0$ and $x_2 = 8 \ge 0$. Satisfied.
+2. **Check Flour Usage & Flour Slack ($s_1$):**
+   $$\text{Flour used} = 0.5(18) + 0.25(8) = 9 + 2 = 11\;\text{kg/day}$$
+   Since $11\;\text{kg} \le 50\;\text{kg}$, the flour constraint is **satisfied**, with slack:
+   $$s_1 = 50 - 11 = 39\;\text{kg/day}$$
+3. **Check Oven Usage & Oven Slack ($s_2$):**
+   $$\text{Oven used} = 20(18) + 15(8) = 360 + 120 = 480\;\text{min/day}$$
+   Since $480\;\text{min} \le 480\;\text{min}$, the oven constraint is **satisfied with equality**, leaving slack:
+   $$s_2 = 480 - 480 = 0\;\text{min/day} \quad (\text{binding!})$$
+4. **Feasibility Verdict & Profit Calculation:**
+   Because $x_1, x_2 \ge 0$ and both resource inequalities hold ($11 \le 50$ and $480 \le 480$), $(18, 8)$ is **feasible**. Its daily profit is:
+   $$Z(18, 8) = 4(18) + 2.5(8) = 72 + 20 = 92\;\text{USD/day}$$
+
+**4. Geometric Picture & Sanity Check**
+- Geometrically, $(18, 8)$ sits strictly inside the flour half-space ($39\;\text{kg}$ away from the flour wall) and lands **directly on** the oven boundary line $20x_1 + 15x_2 = 480$.
+- **Optimality check:** Although the oven is $100\%$ utilized ($s_2 = 0$), $(18, 8)$ is an interior point along the oven edge rather than its best corner. Sourdough yields $4 / 20 = 0.20\;\text{USD/oven-min}$, while baguettes yield $2.5 / 15 \approx 0.167\;\text{USD/oven-min}$, so shifting all $480$ oven minutes to $(24, 0)$ raises profit from $92$ USD to $96$ USD.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="1.4" level="Intermediate" title="Adding a Demand Cap & Overtime">
 Modify Eq. (1.1) if marketing says at most $35$ Valves can be sold per week, and the workshop can rent up to $15$ extra Assembly hours at $18$ USD/hr.
 <ExpandableSolution>
-Add variable $0 \le o_{\text{asm}} \le 15$, objective $\max \; 40x_1 + 50x_2 - 18 o_{\text{asm}}$, and constraints $2x_1 + x_2 \le 100$, $x_1 + 2x_2 \le 80 + o_{\text{asm}}$, $0 \le x_1 \le 35$, $x_2 \ge 0$.
+
+**1. Intuition & What Is Happening**
+Two new operational realities enter the workshop: first, marketing caps Valve demand at $35$ units/week, which slices off the far-right part of our original feasible triangle. Second, instead of treating $80$ Assembly hours as a rigid wall, we can buy extra Assembly hours at $18$ USD/hr—creating a classic economic trade-off where the solver only buys overtime if the extra profit earned exceeds $18$ USD/hr.
+
+**2. Define Every Symbol & Unit**
+- **Decision variables:**
+  - $x_1$: Industrial Valves produced per week (units: $\text{valves/week}$).
+  - $x_2$: Hydraulic Pumps produced per week (units: $\text{pumps/week}$).
+  - $o_{\text{asm}}$: Assembly overtime hours rented per week (units: $\text{labor-hr/week}$).
+- **Existing parameters (Eq. 1.1):** profits $40$ USD/valve and $50$ USD/pump; Machining $2\;\text{hr/valve}$, $1\;\text{hr/pump}$, limit $100\;\text{hr/week}$; Assembly $1\;\text{hr/valve}$, $2\;\text{hr/pump}$, regular limit $80\;\text{hr/week}$.
+- **New parameters:** Valve demand cap $D_1 = 35\;\text{valves/week}$; overtime cap $O_{\max} = 15\;\text{labor-hr/week}$; overtime wage $c_{\text{ot}} = 18\;\text{USD/labor-hr}$.
+
+**3. Full Step-by-Step Model Derivation**
+1. **Update the Objective Function:** Subtract the weekly overtime rental bill ($18\,o_{\text{asm}}$ USD/week) from gross product profit:
+   $$\max_{x_1, x_2, o_{\text{asm}}} \; Z(x_1, x_2, o_{\text{asm}}) = 40x_1 + 50x_2 - 18\,o_{\text{asm}}$$
+2. **Keep the Machining Constraint Unchanged:** Assembly overtime does not add CNC machine capacity:
+   $$2x_1 + x_2 \le 100$$
+3. **Expand the Assembly Constraint with Overtime:** Total Assembly hours used cannot exceed regular hours ($80$) plus rented overtime ($o_{\text{asm}}$):
+   $$x_1 + 2x_2 \le 80 + o_{\text{asm}} \iff x_1 + 2x_2 - o_{\text{asm}} \le 80$$
+4. **Add Variable Bounds (Demand Cap & Overtime Limit):**
+   $$0 \le x_1 \le 35, \qquad x_2 \ge 0, \qquad 0 \le o_{\text{asm}} \le 15$$
+5. **Complete Updated Linear Program:**
+   $$\max_{x_1, x_2, o_{\text{asm}}} \; 40x_1 + 50x_2 - 18\,o_{\text{asm}} \quad \text{s.t.} \quad \begin{cases} 2x_1 + x_2 \le 100 \\ x_1 + 2x_2 - o_{\text{asm}} \le 80 \\ 0 \le x_1 \le 35, \quad x_2 \ge 0, \quad 0 \le o_{\text{asm}} \le 15 \end{cases}$$
+
+**4. Geometric Picture & Sanity Check**
+- **What happens to the old optimum?** The old Eq. (1.1) optimum $(40, 20)$ violates $x_1 \le 35$. With zero overtime, the best plan on $x_1 = 35$ hits Assembly at $35 + 2x_2 = 80 \implies x_2 = 22.5$, earning $40(35) + 50(22.5) = 1400 + 1125 = 2525$ USD (leaving $2(35) + 22.5 = 92.5 < 100$ Machining hours).
+- **Does renting overtime pay off?** Each extra Assembly hour allows $+0.5$ Pumps, earning $0.5(50) = 25$ USD against a cost of $18$ USD (net $+7$ USD/hr!). Renting all $o_{\text{asm}}^* = 15$ hours raises Assembly capacity to $80 + 15 = 95$ hr, allowing $(x_1^*, x_2^*) = (35, 30)$, which uses $2(35) + 30 = 100$ Machining hours and $35 + 2(30) = 95$ Assembly hours, lifting net profit to $40(35) + 50(30) - 18(15) = 1400 + 1500 - 270 = 2630$ USD!
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="1.5" level="Advanced" title="Comparing Prediction vs. Optimization">
 A retailer uses an ML model predicting weekly demand $\hat{d} = 200$ units. Why can simply ordering $200$ units be far from optimal when holding cost is $1$ USD/unit and stockout penalty is $15$ USD/unit?
 <ExpandableSolution>
-Because stockouts cost $15\times$ more than holding excess inventory! Optimization balances asymmetric costs (via Newsvendor/stochastic models) rather than blindly ordering the mean forecast $\hat{d}$.
+
+**1. Intuition & What Is Happening**
+A machine learning forecast $\hat{d} = 200$ tries to hit the **middle** of future demand (minimizing symmetric prediction error). An inventory decision, however, faces a lopsided economic penalty: ordering $1$ unit too many costs only $1$ USD in storage, while ordering $1$ unit too few loses $15$ USD in stockout penalties. Because stockouts hurt $15\times$ more than leftovers, optimal ordering deliberately aims *above* the mean forecast $\hat{d} = 200$.
+
+**2. Define Every Symbol & Unit**
+- $D$: random weekly customer demand (units: $\text{units/week}$), with predicted expected value $\hat{d} = \mathbb{E}[D] = 200\;\text{units/week}$.
+- $q \ge 0$: order quantity chosen before demand is observed (decision variable, units: $\text{units/week}$).
+- $h = 1$ USD/unit: overage (holding) cost per leftover unit when $q > D$.
+- $p = 15$ USD/unit: underage (stockout) penalty per missed unit when $D > q$.
+- $C(q, D)$: weekly mismatch cost (units: $\text{USD/week}$).
+
+**3. Full Step-by-Step Mathematical Analysis**
+1. **Write the Mismatch Cost Function:**
+   $$C(q, D) = h \max(q - D, 0) + p \max(D - q, 0) = 1 \cdot \max(q - D, 0) + 15 \cdot \max(D - q, 0)$$
+2. **Concrete Numerical Example Around $\hat{d} = 200$:**
+   Suppose actual demand $D$ is $180$ with probability $0.5$ or $220$ with probability $0.5$ (so the ML mean forecast is exact: $\mathbb{E}[D] = 0.5(180) + 0.5(220) = 200 = \hat{d}$).
+   - **If you blindly order the point forecast $q = 200$:**
+     - When $D = 180$: $20$ excess units cost $1 \times 20 = 20$ USD.
+     - When $D = 220$: $20$ missed units cost $15 \times 20 = 300$ USD.
+     - Expected cost: $\mathbb{E}[C(200, D)] = 0.5(20) + 0.5(300) = 10 + 150 = 160$ USD/week.
+   - **If you order $q = 220$ instead (carrying $20$ units of safety stock):**
+     - When $D = 180$: $40$ excess units cost $1 \times 40 = 40$ USD.
+     - When $D = 220$: $0$ stockouts cost $0$ USD.
+     - Expected cost: $\mathbb{E}[C(220, D)] = 0.5(40) + 0.5(0) = 20$ USD/week!
+   Ordering $220$ cuts expected cost from $160$ USD down to $20$ USD—an **$8\times$ savings**!
+3. **General Optimality Condition (Newsvendor Critical Fractile):**
+   Increasing $q$ by $1$ unit incurs holding cost $h$ when $D \le q$ (probability $F(q) = \mathbb{P}(D \le q)$) and avoids stockout penalty $p$ when $D > q$ (probability $1 - F(q)$). Setting expected marginal cost to zero gives:
+   $$h F(q^*) - p\big(1 - F(q^*)\big) = 0 \implies (h + p) F(q^*) = p \implies F(q^*) = \frac{p}{p + h} = \frac{15}{15 + 1} = \frac{15}{16} = 0.9375$$
+   The optimal order $q^*$ sits at the **$93.75$th percentile** of demand, far above the $50$th-percentile point forecast $\hat{d} = 200$.
+
+**4. Geometric Picture & Sanity Check**
+- For any fixed $D$, $C(q, D)$ is an asymmetric V-shaped curve centered at $q = D$: steep slope $-15$ on the left (stockout cliff) and gentle slope $+1$ on the right (holding ramp).
+- **Sanity check on limits:** If holding and stockout costs were equal ($h = p$), the critical fractile would be $\frac{p}{p + p} = 0.50$, and ordering the median forecast would be optimal. Only when costs are asymmetric ($p \gg h$) does "plugging in the ML forecast" fail badly.
+
 </ExpandableSolution>
 </Exercise>

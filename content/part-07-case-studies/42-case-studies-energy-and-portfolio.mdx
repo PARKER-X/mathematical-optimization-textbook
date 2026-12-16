@@ -146,27 +146,133 @@ for r in [0.08, 0.11, 0.14, 0.16]:
 <Exercise number="42.1" level="Beginner" title="Battery Energy Balance">
 Write the battery state-of-charge equation linking $E_t$ to $E_{t-1}$, charge $c_t$ (efficiency $\eta_c = 0.95$), and discharge $d_t$ (efficiency $\eta_d = 0.95$).
 <ExpandableSolution>
-$E_t = E_{t-1} + 0.95 c_t - \frac{1}{0.95} d_t$, with $0 \le E_t \le E_{\max}$.
+
+**1. Operational & Engineering Context**
+Electrochemical batteries and AC/DC inverters lose energy as heat in both directions. Modeling ideal $100\%$ efficiency tricks the dispatch optimizer into over-cycling the battery for zero-margin tariff arbitrage; accounting for $\eta_c$ and $\eta_d$ ensures the plant only charges during cheap off-peak hours when the price spread exceeds round-trip energy losses.
+
+**2. Symbols, Sets & Units**
+- $t \in \{1, \dots, T\}$: Hourly dispatch intervals ($\Delta t = 1\text{ hr}$).
+- $E_t \in [0, E_{\max}]$: Stored battery energy at the end of hour $t$ (MWh), with initial charge $E_0$ given.
+- $E_{\max} > 0$: Usable battery energy capacity (MWh).
+- $c_t \ge 0$: Charging energy drawn from the plant AC bus during hour $t$ (MWh; equal to MW $\times 1\text{ hr}$).
+- $d_t \ge 0$: Discharging energy delivered to the plant AC bus during hour $t$ (MWh).
+- $\eta_c = 0.95$, $\eta_d = 0.95$: Charging and discharging efficiencies (dimensionless).
+
+**3. Step-by-Step Derivation & Round-Trip Analysis**
+1. **Track Losses on the AC-to-Cell and Cell-to-AC Paths:**
+   - **Charging:** Pulling $c_t$ MWh from the grid/plant bus in Eq. (42.1)'s load balance ($g_t + d_t - c_t = L_t$) stores only $\eta_c c_t = 0.95\, c_t$ MWh inside the battery cells ($5\%$ lost in conversion).
+   - **Discharging:** Delivering $d_t$ MWh back to the plant bus requires draining *more* than $d_t$ from chemical storage—specifically $d_t / \eta_d = d_t / 0.95 \approx 1.0526\, d_t$ MWh—so that $95\%$ of the drained energy reaches the bus.
+2. **State-of-Charge (SoC) Conservation Equation ($\forall t = 1, \dots, T$):**
+   $$E_t = E_{t-1} + \eta_c c_t - \frac{1}{\eta_d} d_t = E_{t-1} + 0.95\, c_t - \frac{1}{0.95}\, d_t, \qquad 0 \le E_t \le E_{\max}.$$
+   In a full operational model, pair this with inverter power limits ($0 \le c_t \le P_{\text{chg}}^{\max}$, $0 \le d_t \le P_{\text{dis}}^{\max}$) and a terminal energy constraint ($E_T \ge E_0$) so the optimizer does not liquidate initial stored energy at the end of the day.
+3. **Round-Trip Efficiency & Arbitrage Threshold:** To recover $1\text{ MWh}$ on the bus ($d_t = 1$), stored energy must drop by $1/0.95\text{ MWh}$, requiring an earlier grid charge of $c = (1/0.95)/0.95 = 1/0.9025 \approx 1.1080\text{ MWh}$. Thus, round-trip efficiency is $\eta_c \eta_d = 0.9025$ ($90.25\%$), meaning energy arbitrage is profitable only when peak tariffs exceed off-peak tariffs by at least $1 / 0.9025 \approx 10.8\%$ (plus any peak-demand charge savings).
+
+**4. Dimensional & Boundary Sanity Check**
+- **Units:** Every term in the SoC equation is in $\text{MWh}$ (since $\eta_c, \eta_d$ are dimensionless).
+- **Simultaneous charge/discharge check:** Whenever electricity prices $p_t > 0$, simultaneous $c_t, d_t > 0$ wastes $(1 - \eta_c \eta_d)$ energy at positive cost, so LP optimality naturally enforces $c_t \cdot d_t = 0$. However, if wholesale prices can turn *negative* ($p_t < 0$), the LP would deliberately charge and discharge simultaneously to burn energy and collect subsidies—requiring a binary indicator $u_t \in \{0, 1\}$ ($c_t \le P_{\text{chg}}^{\max} u_t$, $d_t \le P_{\text{dis}}^{\max}(1 - u_t)$) to prevent non-physical simultaneous operation.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="42.2" level="Intermediate" title="Concentration Cap">
 How do you prevent any single asset from exceeding $35\%$ of the portfolio in Eq. (42.2)?
 <ExpandableSolution>
-Add the linear bound $w_i \le 0.35$ for all $i = 1, \dots, n$.
+
+**1. Operational & Engineering Context**
+Unconstrained Markowitz optimization is notorious for "error maximization": slight overestimates in an asset's expected return $\mu_i$ or underestimates in its variance push weights toward extreme, concentrated corner portfolios ($80\%$–$100\%$ in one asset). Enforcing a single-asset ceiling guarantees diversification across multiple holdings and limits idiosyncratic drawdown risk.
+
+**2. Symbols, Sets & Units**
+- $i \in \{1, \dots, n\}$: Candidate asset index ($n = 4$ in `case_study_efficient_frontier.py`: Bonds, Value, Growth, Tech).
+- $w = (w_1, \dots, w_n)^T \in \mathbb{R}^n$: Portfolio capital allocation weights (dimensionless fraction of wealth).
+- $w_{\max} = 0.35$: Maximum allowable weight per asset ($35\%$, dimensionless).
+- $\mu \in \mathbb{R}^n$, $\Sigma \succeq 0$, $R_{\min}$: Expected return vector, covariance matrix, and target return from Eq. (42.2).
+
+**3. Step-by-Step Formulation & Feasibility Analysis**
+1. **Add Linear Box Upper Bounds:** Append $n$ linear inequalities to Eq. (42.2):
+   $$w_i \le 0.35 \quad \forall i \in \{1, \dots, n\} \qquad (\text{compactly: } 0 \le w \le 0.35\,\mathbf{1}).$$
+2. **Update CVXPY Constraints (`case_study_efficient_frontier.py`, L16–19):**
+   ```python
+   prob = cp.Problem(
+       cp.Minimize(risk),
+       [mu @ w >= target, cp.sum(w) == 1, w >= 0, w <= 0.35],
+   )
+   ```
+   Because each $w_i \le 0.35$ is a linear half-space, the feasible set remains a convex polytope and the problem stays a **Convex Quadratic Program (QP)** with a guaranteed global optimum.
+3. **Impact on Maximum Achievable Return (Numerical Check):** With `mu = [0.07, 0.11, 0.14, 0.18]` and $w_i \le 0.35$, the highest-return feasible portfolio puts the maximum $35\%$ in Tech ($0.18$), $35\%$ in Growth ($0.14$), and the remaining $30\%$ in Value ($0.11$):
+   $$R_{\max}^{\text{cap}} = 0.35(0.18) + 0.35(0.14) + 0.30(0.11) = 0.063 + 0.049 + 0.033 = 0.145 \; (14.5\%).$$
+   Notice that adding the $35\%$ cap cuts the maximum reachable return from $18.0\%$ down to $14.5\%$—so the loop's final point `target = 0.16` in `case_study_efficient_frontier.py` becomes infeasible!
+
+**4. Dimensional & Boundary Sanity Check**
+- **Units:** Weights $w_i$ and the bound $0.35$ are both dimensionless capital fractions.
+- **Minimum asset count invariant:** Because $\sum_{i=1}^n w_i = 1$ and each $w_i \le 0.35$, feasibility requires $0.35\, n \ge 1 \implies n \ge \lceil 1 / 0.35 \rceil = 3$ assets. With $n = 2$ assets, the cap would make $\sum w_i = 1$ impossible ($\max \sum w_i = 0.70 < 1$).
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="42.3" level="Intermediate" title="Transaction Turnover Penalty">
 If current portfolio weights are $w^{\text{prev}}$, how do you penalize portfolio turnover $\gamma \sum_i |w_i - w_i^{\text{prev}}|$ inside CVXPY?
 <ExpandableSolution>
-Add `+ gamma * cp.norm1(w - w_prev)` to `cp.Minimize(...)`—the $\ell_1$-norm is convex and DCP-compliant!
+
+**1. Operational & Engineering Context**
+Rebalancing an institutional portfolio solely on updated return forecasts triggers brokerage fees, bid-ask spread slippage, and short-term capital gains taxes proportional to the dollar fraction traded $\sum_i |w_i - w_i^{\text{prev}}|$. Adding an $\ell_1$ turnover penalty creates a disciplined "no-trade zone" around $w^{\text{prev}}$ so small forecast fluctuations do not churn the portfolio.
+
+**2. Symbols, Sets & Units**
+- $w \in \mathbb{R}^n$: Post-rebalance target portfolio weights (dimensionless).
+- $w^{\text{prev}} \in \mathbb{R}^n$: Current holdings prior to rebalance ($\mathbf{1}^T w^{\text{prev}} = 1$, $w^{\text{prev}} \ge 0$).
+- $\gamma \ge 0$: Turnover penalty parameter converting two-way weight traded into variance-equivalent cost units.
+- $\Sigma \succeq 0$: Positive semidefinite asset covariance matrix.
+
+**3. Step-by-Step Convex Reformulation & CVXPY Implementation**
+1. **Augment the Markowitz Objective:** Add the $\ell_1$-norm of the weight change vector $(w - w^{\text{prev}})$ directly to Eq. (42.2):
+   $$\min_{w \ge 0} \; w^T \Sigma w + \gamma \|w - w^{\text{prev}}\|_1 = w^T \Sigma w + \gamma \sum_{i=1}^n |w_i - w_i^{\text{prev}}|, \quad \text{s.t.} \quad \mu^T w \ge R_{\min}, \; \mathbf{1}^T w = 1.$$
+2. **CVXPY DCP Syntax:** In `case_study_efficient_frontier.py`, supply `w_prev` as a NumPy vector (or `cp.Parameter(4)`) and write:
+   ```python
+   turnover = cp.norm1(w - w_prev)
+   prob = cp.Problem(
+       cp.Minimize(risk + gamma * turnover),
+       [mu @ w >= target, cp.sum(w) == 1, w >= 0],
+   )
+   ```
+   Under Disciplined Convex Programming (DCP), `w - w_prev` is affine, `cp.norm1(...)` is convex and non-decreasing in absolute values, and `gamma >= 0` preserves convexity—so `risk + gamma * cp.norm1(w - w_prev)` is certified convex.
+3. **First-Principles Linearization (Why No Smoothness Is Lost):** Although $|w_i - w_i^{\text{prev}}|$ has a kink at $w_i = w_i^{\text{prev}}$, CVXPY automatically eliminates the absolute value by splitting trades into non-negative buys $b_i \ge 0$ and sells $s_i \ge 0$:
+   $$w_i - w_i^{\text{prev}} = b_i - s_i, \qquad b_i, s_i \ge 0, \qquad |w_i - w_i^{\text{prev}}| \equiv b_i + s_i.$$
+   Because $\gamma > 0$ penalizes $b_i + s_i$, optimality forces $b_i \cdot s_i = 0$ (never buying and selling the same asset simultaneously), converting the problem back into a smooth **Convex QP**!
+
+**4. Dimensional & Boundary Sanity Check**
+- **Two-way vs. one-way turnover:** Because $\sum_i (w_i - w_i^{\text{prev}}) = 1 - 1 = 0$, total buys equal total sells ($\sum b_i = \sum s_i$). Hence $\|w - w^{\text{prev}}\|_1 = \sum (b_i + s_i)$ measures **two-way turnover** (ranging from $0$ to $2$); use $0.5 \gamma \|w - w^{\text{prev}}\|_1$ if $\gamma$ is quoted on one-way turnover.
+- **Boundary behavior:** At $\gamma = 0$, the solution matches unconstrained Markowitz QP; as $\gamma \to \infty$, the optimizer freezes at $w^* = w^{\text{prev}}$ (provided $\mu^T w^{\text{prev}} \ge R_{\min}$).
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="42.4" level="Advanced" title="Cardinality-Constrained Portfolio (MIQP)">
 If an investor wants at most $K = 10$ active stocks out of $500$ ($w_i > 0$ for at most $10$ stocks), how does the model class change?
 <ExpandableSolution>
-Introduce $z_i \in \{0, 1\}$, add $0 \le w_i \le z_i$ and $\sum z_i \le 10$, converting the convex QP into a **Mixed-Integer Quadratic Program (MIQP)**.
+
+**1. Operational & Engineering Context**
+Running a $500$-stock Markowitz QP often produces tiny $0.03\%$ "dust" weights across hundreds of tickers—creating operational overhead, minimum lot-size violations, and tracking friction. Enforcing a hard cardinality cap ($K = 10$ active positions) creates a clean, concentrated portfolio, but fundamentally alters the geometry and computational complexity of the optimization problem.
+
+**2. Symbols, Sets & Units**
+- $i \in \{1, \dots, 500\}$: Universe of candidate stocks; $K = 10$: maximum number of active holdings (count).
+- $w_i \in [0, 1]$: Portfolio weight allocated to stock $i$ (dimensionless).
+- $z_i \in \{0, 1\}$: Binary selection variable ($1$ if stock $i$ is included in the portfolio, $0$ otherwise).
+- Optional operational bounds when active: minimum position size $\ell_i \ge 0$ (e.g., $0.02$) and maximum position cap $u_i \le 1$ (e.g., $0.35$).
+
+**3. Step-by-Step Mathematical Formulation & Model Class Shift**
+1. **Introduce Binary Indicators and Semi-Continuous Linking Constraints:** Couple each weight $w_i$ to its binary switch $z_i$ and cap the total count of active positions:
+   $$0 \le w_i \le z_i \quad \forall i \in \{1, \dots, 500\}, \qquad \sum_{i=1}^{500} z_i \le 10, \qquad z_i \in \{0, 1\}.$$
+   - If $z_i = 0$, then $0 \le w_i \le 0$ forces $w_i = 0$ (stock excluded).
+   - If $z_i = 1$, stock $i$ can receive positive capital weight and consumes $1$ unit of the $10$-stock budget.
+   - *(Tighter practical form)*: If a diversification ceiling $u_i < 1$ and minimum ticket size $\ell_i > 0$ exist, replace $0 \le w_i \le z_i$ with $\ell_i z_i \le w_i \le u_i z_i$ so the LP relaxation cannot support $w_i = 0.25$ with $z_i = 0.25$.
+2. **How the Model Class Changes (Convex QP $\to$ MIQP):**
+   - The variance objective $w^T \Sigma w$ remains **quadratic** and convex ($\Sigma \succeq 0$).
+   - All inequality and equality constraints remain **linear**, *except* for the integrality restriction $z_i \in \{0, 1\}$.
+   - Adding binary variables to a Convex QP transforms the problem from a polynomial-time **Convex Quadratic Program (QP)** into an NP-hard **Mixed-Integer Quadratic Program (MIQP)**.
+3. **Algorithmic Consequence:** Standard continuous QP/conic solvers (such as OSQP or SCS) can no longer solve the problem directly. A solver must run **Branch-and-Bound** (e.g., Gurobi, CPLEX, SCIP, or Mosek), solving a convex QP relaxation at each tree node to search across up to $\binom{500}{10} \approx 2.46 \times 10^{20}$ possible 10-stock subsets.
+
+**4. Dimensional & Boundary Sanity Check**
+- **Feasibility check with upper bounds:** If every stock also has a concentration cap $u_i$, feasibility of $\sum_{i=1}^{500} w_i = 1$ requires $K \cdot u_{\max} \ge 1$ (e.g., $K = 10$ with $u_i = 0.08$ would cap total invested weight at $10 \times 0.08 = 0.80 < 1$, making the portfolio infeasible!).
+- **Boundary check:** Setting $K \ge 500$ renders $\sum z_i \le K$ redundant ($z_i = 1$ is feasible for all $i$), recovering the original Convex QP optimum.
+
 </ExpandableSolution>
 </Exercise>

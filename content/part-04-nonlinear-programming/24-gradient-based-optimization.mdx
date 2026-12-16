@@ -89,35 +89,112 @@ print("BFGS nit:", res.nit, "x*:", res.x, "f(x*):", res.fun)`}
 <Exercise number="24.1" level="Beginner" title="Step-Size Limit">
 For $f(x) = \frac{1}{2} L x^2$, for what learning rates $\eta$ does $x_{k+1} = x_k - \eta L x_k = (1 - \eta L) x_k$ converge?
 <ExpandableSolution>
-We need $|1 - \eta L| < 1 \iff 0 < \eta < \frac{2}{L}$.
+
+**Intuition & Geometry:** Visualize $f(x) = \frac{1}{2}Lx^2$ as a symmetric parabolic bowl of stiffness (curvature) $L > 0$ centered at $x^* = 0$. At any $x_k > 0$, the negative gradient $-Lx_k$ points left toward $0$ with magnitude proportional to $L$:
+- If $\eta < 1/L$, the step undershoots $0$ and glides monotonically down the right wall.
+- If $\eta = 1/L$, the step lands directly on $x^* = 0$ in one shot.
+- If $1/L < \eta < 2/L$, the step overshoots $0$ onto the left wall at a *lower* elevation ($|x_{k+1}| < |x_k|$) and zig-zags inward.
+- If $\eta \ge 2/L$, each overshoot lands at the same height ($\eta = 2/L$, oscillating forever) or higher ($\eta > 2/L$, exploding to $\pm\infty$).
+
+**Symbols & Conditions:** Objective $f(x) = \frac{1}{2} L x^2$ with $L > 0$, gradient $f'(x) = Lx$, and Hessian $f''(x) = L > 0$. Gradient descent with constant step size $\eta > 0$ generates $x_{k+1} = x_k - \eta f'(x_k)$.
+
+**Step-by-Step Algebra & Convergence Proof:**
+1. Substitute $f'(x_k) = L x_k$ into the update rule:
+   $$x_{k+1} = x_k - \eta L x_k = (1 - \eta L) x_k.$$
+2. Unroll the recurrence from any $x_0 \neq 0$:
+   $$x_k = (1 - \eta L)^k x_0, \qquad f(x_k) = (1 - \eta L)^{2k} f(x_0).$$
+3. For $\lim_{k \to \infty} x_k = 0$ from any $x_0 \neq 0$, the amplification factor $\rho = 1 - \eta L$ must satisfy $|\rho| < 1$:
+   $$-1 < 1 - \eta L < 1 \iff -2 < -\eta L < 0 \iff 0 < \eta < \frac{2}{L}.$$
+
+**Sanity & Second-Order Verification:** Since $f''(x) = L > 0$, $f$ is $L$-smooth and $L$-strongly convex, with unique global minimum $x^* = 0$. In $n$ dimensions for $f(\mathbf{x}) = \frac{1}{2}\mathbf{x}^T H \mathbf{x}$ with $H \succ 0$, decomposing along eigenvectors $H q_i = \lambda_i q_i$ gives scalar modes $(1 - \eta \lambda_i)^k$, so stability is governed by the steepest curvature eigenvalue: $0 < \eta < \frac{2}{\lambda_{\max}(H)}$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="24.2" level="Beginner" title="Exact Line Search Step">
 For $f(x) = (x - 3)^2$, starting at $x_0 = 7$, what step size $\eta$ reaches $x^* = 3$ in 1 gradient step?
 <ExpandableSolution>
-$f'(7) = 2(7 - 3) = 8$. We want $7 - 8\eta = 3 \implies \eta = 0.5$ ($= 1 / f''(x)$).
+
+**Intuition & Geometry:** The function $f(x) = (x - 3)^2$ is a parabola shifted to $x^* = 3$ with constant curvature $f''(x) = 2$. Exact line search minimizes $f$ along the ray $x_0 - \eta f'(x_0)$ starting at $x_0 = 7$. Because the steepest descent ray in 1D passes straight through the vertex of the parabola, exact line search jumps directly to the global minimum in a single iteration.
+
+**Symbols & Conditions:** Let $f(x) = (x - 3)^2$, $f'(x) = 2(x - 3)$, $f''(x) = 2 > 0$, and initial point $x_0 = 7$. Define the line-search objective $\phi(\eta) = f(x_0 - \eta f'(x_0))$.
+
+**Step-by-Step Calculus & Algebra:**
+1. Compute the gradient at $x_0 = 7$:
+   $$f'(7) = 2(7 - 3) = 8 \implies x_1(\eta) = x_0 - \eta f'(x_0) = 7 - 8\eta.$$
+2. **Method 1 (Direct Target):** Setting $x_1(\eta) = x^* = 3$ gives:
+   $$7 - 8\eta = 3 \implies 8\eta = 4 \implies \eta^* = \frac{1}{2} = 0.5.$$
+3. **Method 2 (Exact Line Search Calculus):** Express $\phi(\eta) = f(7 - 8\eta) = ((7 - 8\eta) - 3)^2 = (4 - 8\eta)^2$. Differentiate with respect to $\eta$:
+   $$\phi'(\eta) = 2(4 - 8\eta)(-8) = -16(4 - 8\eta) = 0 \implies \eta^* = \frac{4}{8} = 0.5.$$
+   Since $\phi''(\eta) = 128 > 0$, $\eta^* = 0.5$ uniquely minimizes $\phi(\eta)$.
+
+**Sanity & Second-Order Verification:** Notice $\eta^* = 0.5 = \frac{1}{2} = \frac{1}{f''(7)}$: for a quadratic function, exact line search in 1D automatically matches the inverse Hessian step! Because $f''(x) = 2 > 0$ everywhere, $x_1 = 3$ ($f(3) = 0$) is the unique global minimum.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="24.3" level="Intermediate" title="Newton Step in 2D">
 Minimize $f(x_1, x_2) = 2x_1^2 + 8x_2^2$ starting at $(4, 2)$. Compute the Newton step $d = -H^{-1}\nabla f(4, 2)$.
 <ExpandableSolution>
-$\nabla f(4, 2) = [4(4), 16(2)]^T = [16, 32]^T$. $H = \text{diag}(4, 16) \implies H^{-1} = \text{diag}(1/4, 1/16)$.
-$d = -[16/4, 32/16]^T = [-4, -2]^T$, landing directly at $(0, 0)$ in 1 step!
+
+**Intuition & Geometry:** The contours $2x_1^2 + 8x_2^2 = c$ are ellipses four times stiffer along $x_2$ than along $x_1$ (condition number $\kappa = 16/4 = 4$). The negative gradient $-\nabla f(4, 2) = [-16, -32]^T$ is skewed toward the steep $x_2$ wall and misses the origin. Newton's method multiplies by $H^{-1}$, rescaling coordinates by the curvature so the elliptical contours turn into round circles—sending the step $d$ straight to the center $(0, 0)$ in one jump.
+
+**Symbols & Conditions:** Objective $f(x_1, x_2) = 2x_1^2 + 8x_2^2$, starting point $\mathbf{x}_0 = [4, 2]^T$. Gradient and Hessian are:
+$$\nabla f(\mathbf{x}) = \begin{bmatrix} \frac{\partial f}{\partial x_1} \\ \frac{\partial f}{\partial x_2} \end{bmatrix} = \begin{bmatrix} 4x_1 \\ 16x_2 \end{bmatrix}, \qquad H = \nabla^2 f(\mathbf{x}) = \begin{bmatrix} 4 & 0 \\ 0 & 16 \end{bmatrix}.$$
+
+**Step-by-Step Linear Algebra & Update:**
+1. **Evaluate Gradient at $\mathbf{x}_0 = [4, 2]^T$:**
+   $$\nabla f(4, 2) = \begin{bmatrix} 4(4) \\ 16(2) \end{bmatrix} = \begin{bmatrix} 16 \\ 32 \end{bmatrix}.$$
+2. **Invert the Diagonal Hessian:**
+   $$H^{-1} = \begin{bmatrix} 1/4 & 0 \\ 0 & 1/16 \end{bmatrix}.$$
+3. **Compute Newton Step and Next Iterate ($\alpha = 1$):**
+   $$d = -H^{-1}\nabla f(4, 2) = -\begin{bmatrix} 1/4 & 0 \\ 0 & 1/16 \end{bmatrix}\begin{bmatrix} 16 \\ 32 \end{bmatrix} = \begin{bmatrix} -4 \\ -2 \end{bmatrix},$$
+   $$\mathbf{x}_1 = \mathbf{x}_0 + d = \begin{bmatrix} 4 \\ 2 \end{bmatrix} + \begin{bmatrix} -4 \\ -2 \end{bmatrix} = \begin{bmatrix} 0 \\ 0 \end{bmatrix}.$$
+
+**Sanity & Second-Order Verification:** Check $\nabla f(0, 0) = [0, 0]^T$ and $f(0, 0) = 0$. The Hessian eigenvalues are $\lambda_1 = 4 > 0$ and $\lambda_2 = 16 > 0$ ($H \succ 0$), so $f$ is strictly convex and $(0, 0)$ is the unique strict global minimum. Also verify $d$ is a descent direction: $\nabla f(4, 2)^T d = 16(-4) + 32(-2) = -128 < 0$. Because $f$ is purely quadratic, Newton's second-order Taylor model has zero remainder, guaranteeing 1-step exact convergence.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="24.4" level="Intermediate" title="Armijo Backtracking Condition">
 At $x = 2$ with $f(2) = 10$, $f'(2) = -4$, descent direction $d = +1$, and $c_1 = 0.1$, does trial step $\eta = 1$ with $f(3) = 9.8$ pass Armijo sufficient decrease $f(x + \eta d) \le f(x) + c_1 \eta f'(x) d$?
 <ExpandableSolution>
-Required RHS: $10 + 0.1(1)(-4)(1) = 9.6$. Actual $f(3) = 9.8 > 9.6$, so **fails**—halve $\eta$ to $0.5$ and re-test!
+
+**Intuition & Geometry:** At $x = 2$, the tangent line drops at rate $f'(2)d = -4$, predicting $f(3) \approx 10 - 4 = 6$. Because smooth convex bowls curve upward, we relax our expectation to only $c_1 = 10\%$ of the tangent drop—defining the shallow Armijo acceptance line $L(\eta) = 10 - 0.4\eta$. If the actual curve $f(2 + \eta d)$ sits *above* this gentle line, the step overshot the valley floor and climbed too far up the opposite side, so backtracking cuts $\eta$ in half.
+
+**Symbols & Conditions:** Current iterate $x = 2$, $f(2) = 10$, $f'(2) = -4$, descent direction $d = +1$ (so directional derivative $f'(2)d = -4 < 0$), and Armijo parameter $c_1 = 0.1$. The Armijo sufficient-decrease condition is:
+$$f(x + \eta d) \le f(x) + c_1 \eta f'(x) d.$$
+
+**Step-by-Step Arithmetic Check:**
+1. **Left-Hand Side (Actual Value at Trial $\eta = 1$):**
+   $$x_{\text{trial}} = 2 + (1)(1) = 3 \implies \text{LHS} = f(3) = 9.8.$$
+2. **Right-Hand Side (Armijo Upper Bound):**
+   $$\text{RHS} = 10 + (0.1)(1)(-4)(1) = 10 - 0.4 = 9.6.$$
+3. **Decision:** Since $9.8 > 9.6$, the condition **fails** (the actual reduction $10 - 9.8 = 0.2$ is less than the required $0.4$). Reject $\eta = 1$, halve the step size to $\eta = 0.5$, and test $f(2.5)$ against $10 + 0.1(0.5)(-4)(1) = 9.8$.
+
+**Sanity & Convergence Guarantee:** Why does halving $\eta$ eventually pass? By Taylor's theorem, $f(2 + \eta) = 10 - 4\eta + o(\eta)$. Since $c_1 = 0.1 < 1$, for sufficiently small $\eta > 0$ the linear drop $-4\eta$ beats $-0.4\eta$, so $f(2 + \eta) \le 10 - 0.4\eta$ must hold in finitely many halvings whenever $f'(x)d < 0$ and $f$ is continuously differentiable.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="24.5" level="Advanced" title="Newton on Nonconvex Saddle">
 If $\nabla^2 f(x_k)$ has a negative eigenvalue, what goes wrong with pure Newton $x_{k+1} = x_k - H^{-1}\nabla f$?
 <ExpandableSolution>
-$-H^{-1}\nabla f$ can become an **ascent** direction toward a local maximum or saddle point! Modified Newton / Trust-Region methods add $\lambda I$ to $H$ until $H + \lambda I \succ 0$.
+
+**Intuition & Geometry:** Pure Newton approximates $f$ locally by the quadratic surface $m_k(d) = f(x_k) + \nabla f(x_k)^T d + \frac{1}{2} d^T H_k d$ and jumps to the point where $\nabla m_k(d) = \mathbf{0}$. When $H_k \succ 0$, that stationary point is the bottom of a bowl. When $H_k$ has a negative eigenvalue $\lambda_i < 0$, the quadratic model bends *downward* like an upside-down arch or saddle along eigenvector $q_i$, so its stationary point is a **peak or saddle**, causing Newton to step *uphill* toward a maximum or saddle point!
+
+**Symbols & Eigen-Decomposition:** Let $g = \nabla f(x_k)$ and $H = \nabla^2 f(x_k) = Q \Lambda Q^T$ with orthonormal eigenvectors $q_1, \dots, q_n$ and eigenvalues $\lambda_1, \dots, \lambda_n$ (assuming $\lambda_i \neq 0$).
+
+**Step-by-Step Linear Algebra Proof:**
+1. Expand $g$ in the eigenbasis of $H$: $g = \sum_{i=1}^n (q_i^T g) q_i$. Then the pure Newton step is:
+   $$d_N = -H^{-1} g = -\sum_{i=1}^n \frac{q_i^T g}{\lambda_i} q_i.$$
+2. Compute the directional derivative of $f$ along $d_N$:
+   $$g^T d_N = -g^T H^{-1} g = -\sum_{i=1}^n \frac{(q_i^T g)^2}{\lambda_i}.$$
+3. **Sign Failure:** Along any eigenvector with $\lambda_i < 0$, the term $-\frac{(q_i^T g)^2}{\lambda_i} = +\frac{(q_i^T g)^2}{|\lambda_i|} > 0$ is **strictly positive**!
+   - If $H \prec 0$ (all $\lambda_i < 0$), then $g^T d_N > 0$ for every $g \neq \mathbf{0}$: $d_N$ is strictly an **ascent direction** pointing uphill to a local maximum!
+   - If $H$ is indefinite (saddle region), $d_N$ can be an ascent direction ($g^T d_N > 0$) or get attracted to the saddle point; worse, if any $\lambda_i \approx 0$, $\|d_N\|$ explodes wildly.
+
+**Sanity & Practical Remedy:** To guarantee descent ($g^T d < 0$), **Modified Newton / Levenberg–Marquardt** or **Trust-Region** methods replace $H$ with $H_{\text{mod}} = H + \tau I$, choosing $\tau > \max(0, -\lambda_{\min}(H))$ (or using modified Cholesky). Then every shifted eigenvalue satisfies $\lambda_i + \tau > 0 \implies H_{\text{mod}} \succ 0$, restoring strict descent $g^T d_{\text{mod}} = -g^T(H + \tau I)^{-1}g < 0$.
+
 </ExpandableSolution>
 </Exercise>

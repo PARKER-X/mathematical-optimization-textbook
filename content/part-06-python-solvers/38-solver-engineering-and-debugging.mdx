@@ -95,34 +95,194 @@ print("x:", x.varValue, "| cap_violation:", s1.varValue, "| demand_shortfall:", 
 <Exercise number="38.1" level="Beginner" title="Scaling Hazard">
 A model mixes facility costs in dollars ($10^7$) with chemical concentrations in parts-per-million ($10^{-6}$). What happens?
 <ExpandableSolution>
-The matrix condition number explodes ($\sim 10^{13}$), causing false infeasibility or numerical drift. Rescale dollars to millions ($10$) and concentrations to percent ($10^{-4}$).
+
+The constraint/basis **condition number explodes** ($\kappa(B) \sim 10^{13}$), wiping out floating-point precision and causing false `Infeasible` statuses, slow pivoting, or severe numerical drift.
+
+**1. Core Principle: Condition Number $\kappa(B)$ vs. IEEE-754 Machine Epsilon**
+
+Inside every Simplex step, the solver solves linear systems $B x_B = b$ and $B^T y = c_B$ using LU factorization in IEEE-754 `float64` arithmetic, where machine epsilon is $\epsilon_{\text{mach}} \approx 2.22 \times 10^{-16}$ (roughly $16$ decimal digits of precision).
+
+By backward error analysis, the relative error in solving $B x = b$ scales with the **condition number** $\kappa(B) = \|B\|_2 \|B^{-1}\|_2 = \frac{\sigma_{\max}(B)}{\sigma_{\min}(B)}$:
+
+$$
+\frac{\|\Delta x\|}{\|x\|} \lesssim \kappa(B) \cdot \epsilon_{\text{mach}}.
+$$
+
+When one column or row has entries around $10^7$ and another has entries around $10^{-6}$, $\kappa(B)$ reaches $\sim \frac{10^7}{10^{-6}} = 10^{13}$. Multiplying out:
+
+$$
+10^{13} \times 2.22 \times 10^{-16} \approx 2.2 \times 10^{-3}.
+$$
+
+Only $16 - 13 = 3$ significant digits remain! Because Simplex checks primal feasibility ($|Ax - b| \le 10^{-7}$) against tolerances ten thousand times tighter than that $2.2 \times 10^{-3}$ rounding noise, valid bases get rejected as infeasible or numerically singular.
+
+**2. Step-by-Step Rescaling Fix**
+
+Bring all matrix coefficients, costs, and right-hand sides roughly inside $[10^{-3}, 10^{4}]$ by changing variable units and multiplying rows by positive constants (which never changes the optimal solution!):
+1. **Rescale cost/currency variables:** Measure facility costs in **millions of USD** ($\times 10^{-6}$), turning $10^7$ USD into $10.0$ MUSD.
+2. **Rescale concentration rows/variables:** Measure concentrations in **percent** or **grams per liter** ($\times 10^{4}$), turning $10^{-6}$ into $10^{-2}$.
+3. **Check the new ratio:** $\frac{10^1}{10^{-2}} = 10^3 \implies \kappa(B) \sim 10^3$, restoring $\approx 13$ accurate digits ($10^3 \times 2.2 \times 10^{-16} \approx 2 \times 10^{-13} \ll 10^{-7}$).
+
+**3. Common Pitfall & Sanity Verification**
+
+- **Pitfall:** Turning off solver presolve scaling or cranking feasibility tolerances up to `1e-2` to "make the warning go away"—that masks a broken matrix and accepts constraints violated by large physical amounts. Always fix the **units** first.
+- **Sanity check:** Compute `np.max(np.abs(A.data)) / np.min(np.abs(A.data))` on your nonzero matrix coefficients and aim for a dynamic range below $10^6$.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="38.2" level="Beginner" title="Reading a Solver Log">
 In an MILP log, `BestBound = 1200`, `Incumbent = 1212`, `Gap = 0.99%`. Should you wait 2 more hours if business data itself has $\pm 5\%$ demand noise?
 <ExpandableSolution>
-**No!** A `0.99%` gap is already far tighter than the $\pm 5\%$ uncertainty in the input data; stop and return the solution.
+
+**No!** Stop the solver and ship the `1212` incumbent immediately.
+
+**1. Core Principle: Algorithmic Optimality Gap vs. Model Data Uncertainty**
+
+Assuming a minimization problem, the solver's log reports two mathematically rigorous bounds on the true global optimum $Z^*$:
+
+$$
+1200 = Z_{\text{LB}} \le Z^* \le Z_{\text{UB}} = 1212.
+$$
+
+Verify the logged relative gap directly:
+
+$$
+\text{Gap} = \frac{Z_{\text{UB}} - Z_{\text{LB}}}{Z_{\text{UB}}} = \frac{1212 - 1200}{1212} = \frac{12}{1212} \approx 0.009901 = 0.99\%.
+$$
+
+Thus, even in the worst possible case, your current integer solution (`1212`) is at most $12$ units ($0.99\%$) above the theoretical global minimum. Meanwhile, demand forecasts $d_j$ carry $\pm 5\%$ uncertainty—which induces cost swings roughly $5\times$ larger than the entire $0.99\%$ Branch-and-Bound gap! Spending $2$ extra hours proving optimality on noisy inputs optimizes mathematical dust.
+
+**2. Software Behavior: Why "The Last 1%" Takes Hours**
+
+Branch-and-Bound typically finds near-optimal solutions quickly via primal heuristics, then spends $90\%$ of its runtime closing the final $1\%$ gap by proving that thousands of symmetric or near-tied subtrees cannot beat $1200$. Setting `gapRel=0.01` ($1\%$) and a production `timeLimit` instructs `CBC` / `HiGHS` to terminate cleanly as soon as $\text{Gap} \le 0.01$.
+
+**3. Common Pitfall & Sanity Verification**
+
+- **Pitfall:** Hardcoding `gapRel=0.0` (exact optimality) in synchronous web APIs, causing worker timeouts whenever a slightly harder customer instance triggers exponential Branch-and-Bound branching.
+- **Sanity check:** Match `gapRel` to input noise (typically `0.005`–`0.02`), and check `BestBound` alongside `Incumbent` to verify the gap matches your SLA.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="38.3" level="Intermediate" title="Diagnosing Unboundedness">
 A maximization LP returns `Unbounded`. How do you quickly locate which variable is shooting to $+\infty$?
 <ExpandableSolution>
-Temporarily add a large box bound $x_j \le 10^6$ to all variables and re-solve—any variable hitting $10^6$ reveals the exact missing constraint!
+
+Temporarily place a large finite upper bound $x_j \le M$ (e.g., `upBound=1e6`) on every decision variable and re-solve—any variable hitting $10^6$ pinpoints the exact unconstrained **recession ray**!
+
+**1. Core Principle: Recession Cones ($Ad \le 0, \; c^T d > 0$)**
+
+By the Fundamental Theorem of Linear Programming, a maximization LP $\max c^T x \text{ s.t. } Ax \le b, \; x \ge 0$ is unbounded if and only if there exists a feasible point $x_0$ and a nonzero **recession direction** $d \ge 0$ such that:
+
+$$
+A d \le 0 \quad \text{and} \quad c^T d > 0.
+$$
+
+Moving along the ray $x(t) = x_0 + t d$ for $t \to +\infty$ preserves feasibility ($A(x_0 + t d) = A x_0 + t(Ad) \le b$) while driving the objective $c^T x_0 + t(c^T d) \to +\infty$. When you cap every variable with $x_j \le 10^6$, the feasible region becomes a bounded polytope, forcing the ray to stop at a corner where the offending components of $d$ saturate at $x_j^* = 10^6$.
+
+**2. Step-by-Step Diagnostic Walkthrough**
+
+Suppose in `ch35_lp_pulp.py` you forget to include `x3` ("Regulators", profit $+45$) in the Machining and Assembly capacity constraints (`2*x1 + x2 <= 100` instead of `2*x1 + x2 + 3*x3 <= 100`).
+1. Solving returns `LpStatusUnbounded`.
+2. Wrap all variables with a temporary ceiling:
+   ```python
+   for v in m.variables():
+       if v.upBound is None:
+           v.upBound = 1e6
+   m.solve(pulp.PULP_CBC_CMD(msg=False))
+   print([v.name for v in m.variables() if v.varValue is not None and v.varValue >= 1e5])
+   ```
+3. The diagnostic immediately prints `['Regulators']` with `x3.varValue = 1e6`, revealing that `x3` was omitted from the resource rows (or had a reversed inequality sign).
+
+**3. Common Pitfall & Sanity Verification**
+
+- **Pitfall:** Choosing a ridiculously huge diagnostic bound like `1e15` (which triggers the scaling ill-conditioning from Exercise 38.1) or leaving the temporary `1e6` bound in production code! Also check objective sense: accidentally calling `LpMaximize` on a cost-minimization problem (`min -> max`) also shoots unboundedly if demand is $\ge$.
+- **Sanity check:** Once you find the missing constraint or wrong sign, **remove** the temporary `1e6` cap and verify the original model now returns `Optimal` with realistic values.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="38.4" level="Intermediate" title="Reproducibility Across Runs">
 Why can two runs of the same MILP on different machines return different optimal solutions with the same objective?
 <ExpandableSolution>
-Multiple optimal solutions (ties) or parallel thread timing can pick different branches unless a fixed `randomSeed` and deterministic thread count (`threads=1`) are configured.
+
+Two distinct phenomena cause identical optimal objectives with different decision vectors $x^*$: **(1) multiple optimal solutions (geometric ties)** and **(2) non-deterministic parallel Branch-and-Bound scheduling and floating-point arithmetic**.
+
+**1. Core Principle: Alternative Optima & Parallel Search Order**
+
+1. **Geometric alternative optima:** Whenever the objective vector $c$ is orthogonal to an entire face (edge or facet) of the feasible polytope, *every* point along that optimal face achieves the exact same $Z^*$. For example, if two identical warehouses have the same fixed cost ($500$) and shipping cost ($4$), opening North vs. opening South yields the identical minimum cost $Z^*$. Any tiny change in Simplex pivot tie-breaking flips which optimal vertex is returned.
+2. **Algorithmic & hardware non-determinism:** In multi-threaded MILP solvers (`threads > 1`), worker threads explore different Branch-and-Bound nodes concurrently. Depending on OS CPU scheduling, one run finds an incumbent slightly earlier, triggering different bound pruning, cut-pool ordering, and presolve reductions. Across different CPU architectures, differing SIMD/AVX reduction orders even alter floating-point rounding (`(a + b) + c != a + (b + c)`).
+
+**2. Code Fix for Deterministic Production Runs**
+
+Pin both the thread count and random seed in the solver options:
+
+```python
+# PuLP + CBC deterministic settings
+solver = pulp.PULP_CBC_CMD(msg=False, threads=1, options=["RandomS 42"])
+m.solve(solver)
+
+# SciPy milp (HiGHS) deterministic settings
+res = milp(c=c, integrality=integrality, bounds=bounds, constraints=cons,
+           options={"threads": 1, "random_seed": 42})
+```
+
+If business rules require a unique canonical tie-breaker among equally optimal plans (e.g., always prefer Warehouse North over South), add a tiny secondary lexicographic term like $10^{-6} y_{\text{South}}$ to the objective (keeping it well above solver tolerance and well below primary cost units).
+
+**3. Common Pitfall & Sanity Verification**
+
+- **Pitfall:** Writing unit tests that assert `np.allclose(res.x, expected_x)` on models with symmetric options, causing flaky CI failures when upgraded across machines—instead assert `np.isclose(res.fun, expected_obj)` plus all feasibility invariants!
+- **Sanity check:** Run the solver twice with `threads=1` and fixed `random_seed` on the target container image to confirm bit-identical `res.x` and `res.fun`.
+
 </ExpandableSolution>
 </Exercise>
 
 <Exercise number="38.5" level="Advanced" title="Independent Validator Precision">
 After solving an MILP with `integrality` tolerance $10^{-5}$, a solver returns `y_1 = 0.999998` and `x_1 = 500`. Your validator checks `if y_1 == 1:`. What goes wrong, and how do you fix it?
 <ExpandableSolution>
-Exact equality `== 1` fails on `0.999998`! Round integer/binary outputs only after verifying `abs(y_1 - round(y_1)) <= 1e-5`, and re-verify `Ax <= b` using the rounded integers.
+
+Exact equality `y_1 == 1` evaluates to **`False`** on `0.999998`—causing your validator to treat an open facility as closed (or silently drop `x_1 = 500`!). You must verify integrality within tolerance, **round** integer variables, and **re-check all constraints** using the rounded values.
+
+**1. Core Principle: Floating-Point Relaxation Tolerances & Big-$M$ Ghost Leakage**
+
+MILP solvers solve continuous LP relaxations in `float64` at every node. Because floating-point arithmetic rarely lands on exact `1.0000000000000000`, solvers define an **integrality tolerance** (typically $\epsilon_{\text{int}} = 10^{-5}$ or $10^{-6}$) and accept any value satisfying $|y_i - \text{round}(y_i)| \le \epsilon_{\text{int}}$ as integer! Here $|0.999998 - 1| = 2 \times 10^{-6} \le 10^{-5}$, so the solver legitimately reports `Optimal`.
+
+Even worse, consider the opposite edge case (`y_1 = 2e-6`, almost zero) coupled with a huge Big-$M = 10^7$ in $x_1 \le M y_1$:
+
+$$
+x_1 \le 10^7 \times (2 \times 10^{-6}) = 20 \text{ units!}
+$$
+
+When you round `y_1` down to `0`, $x_1 = 20 > 0$ **violates** the true integer constraint $x_1 \le 10^7 (0) = 0$ ("Big-$M$ ghost flow")! That is why you can *never* skip post-rounding constraint validation.
+
+**2. Step-by-Step Production Validator Pattern**
+
+```python
+INT_TOL = 1e-5
+FEAS_TOL = 1e-4
+
+# 1. Verify solver returned an integer-valid value within tolerance
+assert abs(y1_raw - round(y1_raw)) <= INT_TOL, f"Non-integer y1={y1_raw}"
+
+# 2. Clean/snap integer variables
+y1 = int(round(y1_raw))
+
+# 3. Re-verify EVERY model constraint using the rounded integers (catching Big-M leakage!)
+assert x1_raw <= 500 * y1 + FEAS_TOL, (
+    f"Constraint violated after rounding: x1={x1_raw}, y1={y1}"
+)
+```
+
+Applying this to `y1_raw = 0.999998` and `x1_raw = 500`:
+1. $|0.999998 - 1| = 2 \times 10^{-6} \le 10^{-5}$ passes.
+2. `y1 = int(round(0.999998))` cleanly gives `1`.
+3. `500 <= 500 * 1 + 1e-4` passes (`500 <= 500.0001`).
+
+**3. Common Pitfall & Sanity Verification**
+
+- **Pitfall:** Either using bare `== 1` (breaks on `0.999998`), or blindly calling `round(y_i)` *without* re-checking $A x_{\text{clean}} \le b$ afterward (which misses Big-$M$ ghost leakage when `y_i = 2e-6` rounds to `0`!).
+- **Sanity check:** Recompute the objective $c^T x_{\text{clean}}$ and maximum constraint residual $\max(0, A x_{\text{clean}} - b)$ in pure NumPy after rounding all integer variables.
+
 </ExpandableSolution>
 </Exercise>
