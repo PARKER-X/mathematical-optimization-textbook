@@ -16,6 +16,8 @@ readingTime: "24 min"
 
 ## 1. Convex Portfolio QP in CVXPY
 
+Whenever a nonlinear objective and constraint set satisfy Disciplined Convex Programming (DCP) rules, CVXPY compiles the model to a conic/QP solver and guarantees global optimality—provided you verify `prob.status` before reading `w.value`:
+
 <PythonCode
   filename="ch37_cvxpy_portfolio.py"
   code={`import cvxpy as cp
@@ -30,12 +32,15 @@ prob = cp.Problem(
     [mu @ w >= 0.11, cp.sum(w) == 1, w >= 0],
 )
 prob.solve()
+if prob.status not in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE):
+    raise RuntimeError(f"CVXPY solve failed with status: {prob.status}")
+
 print("Weights:", np.round(w.value, 4), "Min Std:", np.sqrt(prob.value).round(4))`}
 />
 
 ## 2. Analytical Gradients & Multi-Start for Nonconvex NLP
 
-Providing an exact analytical gradient (`jac=...`) avoids finite-difference numerical noise and speeds up `BFGS` / `SLSQP` by $n\times$. For nonconvex objectives, loop over multiple `x0` seeds and keep the lowest objective value, or use Pyomo with IPOPT for sparse large-scale NLPs via automatic differentiation:
+Providing an exact analytical gradient (`jac=...`) avoids finite-difference numerical noise and speeds up `BFGS` / `SLSQP` by $n\times$. For nonconvex objectives, loop over multiple `x0` seeds and keep the lowest objective value, or use Pyomo with IPOPT for sparse large-scale NLPs via automatic differentiation. Because local interior-point solvers like IPOPT leave the final trial iterate in `m.x` even after restoration failure or iteration limits, always capture `results` and verify `results.solver.termination_condition == pyo.TerminationCondition.optimal` before reading `pyo.value(...)` or `m.dual[...]`:
 
 <PythonCode
   filename="ch37_nonconvex_pyomo_ipopt.py"
@@ -47,7 +52,13 @@ m.obj = pyo.Objective(
     expr=0.12 * m.x**2 + 1.1 * pyo.cos(1.6 * m.x) + 0.15 * m.x + 1.5,
     sense=pyo.minimize,
 )
-pyo.SolverFactory("ipopt").solve(m)
+
+results = pyo.SolverFactory("ipopt").solve(m)
+if results.solver.termination_condition != pyo.TerminationCondition.optimal:
+    raise RuntimeError(
+        f"IPOPT terminated without optimality: {results.solver.termination_condition}"
+    )
+
 print("Local optimum x*:", round(pyo.value(m.x), 4), "f*:", round(pyo.value(m.obj), 4))`}
 />
 

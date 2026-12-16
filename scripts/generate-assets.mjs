@@ -46,11 +46,72 @@ function collectChapters() {
   return chapters.sort((a, b) => a.chapterNumber - b.chapterNumber);
 }
 
+function stripTex(tex) {
+  return tex
+    .replace(/\\mathbb\{([A-Z])\}/g, "$1")
+    .replace(/\\mathcal\{([A-Z])\}/g, "$1")
+    .replace(/\\text\{([^}]*)\}/g, "$1")
+    .replace(/\\(?:hat|bar|tilde|vec|mathbf|boldsymbol)\{([^}]*)\}/g, "$1")
+    .replace(/\\begin\{bmatrix\}([\s\S]*?)\\end\{bmatrix\}/g, (_, inner) =>
+      "[" + inner.replace(/\\\\/g, "; ").replace(/&/g, ", ").trim() + "]"
+    )
+    .replace(/\\begin\{cases\}([\s\S]*?)\\end\{cases\}/g, (_, inner) =>
+      "{ " + inner.replace(/\\\\/g, "; ").replace(/&/g, " ").trim() + " }"
+    )
+    .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)")
+    .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)")
+    .replace(/\\sqrt\{([^}]*)\}/g, "sqrt($1)")
+    .replace(/\\times\b/g, "x")
+    .replace(/\\cdot\b/g, "*")
+    .replace(/\\leq?\b/g, "<=")
+    .replace(/\\geq?\b/g, ">=")
+    .replace(/\\neq\b/g, "!=")
+    .replace(/\\approx\b/g, "~=")
+    .replace(/\\implies\b/g, "=>")
+    .replace(/\\iff\b/g, "<=>")
+    .replace(/\\to\b|\\rightarrow\b/g, "->")
+    .replace(/\\forall\b/g, "for all")
+    .replace(/\\exists\b/g, "exists")
+    .replace(/\\in\b/g, "in")
+    .replace(/\\notin\b/g, "not in")
+    .replace(/\\setminus\b/g, "\\")
+    .replace(/\\succ\b/g, "> 0 (PD)")
+    .replace(/\\succeq\b/g, ">= 0 (PSD)")
+    .replace(/\\nabla\b/g, "grad")
+    .replace(/\\partial\b/g, "d")
+    .replace(/\\sum\b/g, "sum")
+    .replace(/\\prod\b/g, "prod")
+    .replace(/\\infty\b/g, "inf")
+    .replace(/\\alpha\b/g, "alpha")
+    .replace(/\\beta\b/g, "beta")
+    .replace(/\\gamma\b/g, "gamma")
+    .replace(/\\delta\b/g, "delta")
+    .replace(/\\theta\b/g, "theta")
+    .replace(/\\lambda\b/g, "lambda")
+    .replace(/\\mu\b/g, "mu")
+    .replace(/\\pi\b/g, "pi")
+    .replace(/\\sigma\b/g, "sigma")
+    .replace(/\\Sigma\b/g, "Sigma")
+    .replace(/\\Delta\b/g, "Delta")
+    .replace(/\\omega\b/g, "omega")
+    .replace(/\\Omega\b/g, "Omega")
+    .replace(/\\ell\b/g, "l")
+    .replace(/\\lfloor\s*([^\\]*?)\s*\\rfloor/g, "floor($1)")
+    .replace(/\\lceil\s*([^\\]*?)\s*\\rceil/g, "ceil($1)")
+    .replace(/\\left|\\right|\\quad|\\qquad|\\;|\\,|\\!/g, " ")
+    .replace(/\\([a-zA-Z]+)/g, "$1")
+    .replace(/[{}]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function cleanMdxForText(mdx) {
   return mdx
-    .replace(/<EquationBlock[\s\S]*?tex="([^"]+)"[\s\S]*?\/>/g, " ")
-    .replace(/<PythonCode[\s\S]*?code=\{`([\s\S]*?)`\}[\s\S]*?\/>/g, "\n$1\n")
-    .replace(/<AnnotatedCodeExplorer[\s\S]*?filename="([^"]+)"[\s\S]*?\/>/g, " $1 ")
+    .replace(/<EquationBlock[\s\S]*?tex="([^"]+)"[\s\S]*?\/>/g, (_, t) => ` ${stripTex(t)} `)
+    .replace(/<(?:PythonCode|AnnotatedCodeExplorer)[\s\S]*?filename="([^"]+)"[\s\S]*?code=\{`([\s\S]*?)`\}[\s\S]*?\/>/g, " $1 $2 ")
+    .replace(/<StepDerivation[\s\S]*?title="([^"]+)"[\s\S]*?steps=\{(\[[\s\S]*?\])\}[\s\S]*?\/>/g, " $1 $2 ")
+    .replace(/<QuickCheck[\s\S]*?question="([^"]+)"[\s\S]*?explanation="([^"]*)"[\s\S]*?\/>/g, " $1 $2 ")
+    .replace(/<NumericCheck[\s\S]*?prompt="([^"]+)"[\s\S]*?explanation="([^"]*)"[\s\S]*?\/>/g, " $1 $2 ")
     .replace(/<MermaidDiagram[\s\S]*?caption="([^"]+)"[\s\S]*?\/>/g, " $1 ")
     .replace(/<[^>]+>/g, " ")
     .replace(/```[\s\S]*?```/g, " ")
@@ -62,22 +123,106 @@ function cleanMdxForText(mdx) {
     .trim();
 }
 
-function stripTex(tex) {
-  return tex
-    .replace(/\\mathbb\{([A-Z])\}/g, "$1")
-    .replace(/\\text\{([^}]*)\}/g, "$1")
-    .replace(/\\(?:hat|bar|tilde|vec|mathbf)\{([^}]*)\}/g, "$1")
-    .replace(/\\times\b/g, "x")
-    .replace(/\\leq?/g, "<=")
-    .replace(/\\geq?/g, ">=")
-    .replace(/\\neq\b/g, "!=")
-    .replace(/\\in\b/g, "in")
-    .replace(/\\sum\b/g, "sum")
-    .replace(/\\min\b/g, "min")
-    .replace(/\\max\b/g, "max")
-    .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, "$1/$2")
-    .replace(/\\[a-zA-Z]+/g, " ")
-    .replace(/[{}^_]/g, " ");
+function extractAttr(tagText, attrName) {
+  const m = new RegExp(`${attrName}="([^"]*)"`, "s").exec(tagText);
+  return m ? m[1] : "";
+}
+
+function formatMdxToPdfBlocks(mdx) {
+  let s = mdx.replace(/\r\n/g, "\n");
+
+  // 1. Multi-line EquationBlock
+  s = s.replace(/<EquationBlock\b[\s\S]*?\/>/g, (tag) => {
+    const tex = stripTex(extractAttr(tag, "tex"));
+    const num = extractAttr(tag, "number");
+    const cap = extractAttr(tag, "caption");
+    const label = num ? `Eq. (${num}): ` : "Equation: ";
+    return `\n\n:::EQ:::${label}${tex}${cap ? `  [${cap}]` : ""}\n\n`;
+  });
+
+  // 2. PythonCode / AnnotatedCodeExplorer
+  s = s.replace(/<(?:PythonCode|AnnotatedCodeExplorer)\b[\s\S]*?\/>/g, (tag) => {
+    const fn = extractAttr(tag, "filename") || "snippet.py";
+    const codeMatch = /code=\{`([\s\S]*?)`\}/.exec(tag);
+    const codeText = codeMatch ? codeMatch[1].trim() : "";
+    return `\n\n:::SUB:::[Code: ${fn}]\n\`\`\`\n${codeText}\n\`\`\`\n\n`;
+  });
+
+  // 3. StepDerivation
+  s = s.replace(/<StepDerivation\b[\s\S]*?\/>/g, (tag) => {
+    const title = extractAttr(tag, "title") || "Step-by-Step Derivation";
+    const steps = [...tag.matchAll(/title:\s*"([^"]*)"[\s\S]*?body:\s*"([^"]*)"(?:[\s\S]*?formula:\s*"([^"]*)")?/g)];
+    const lines = [`\n\n:::CALLOUT:::${title.toUpperCase()}`];
+    steps.forEach((st, i) => {
+      lines.push(`${i + 1}. ${st[1]}: ${stripTex(st[2])}${st[3] ? `  [${stripTex(st[3])}]` : ""}`);
+    });
+    return lines.join("\n") + "\n\n";
+  });
+
+  // 4. QuickCheck & NumericCheck
+  s = s.replace(/<QuickCheck\b[\s\S]*?\/>/g, (tag) => {
+    const q = extractAttr(tag, "question");
+    const exp = extractAttr(tag, "explanation");
+    return `\n\n:::CALLOUT:::CONCEPT CHECK: ${q}\n${exp ? `Explanation: ${stripTex(exp)}` : ""}\n\n`;
+  });
+  s = s.replace(/<NumericCheck\b[\s\S]*?\/>/g, (tag) => {
+    const p = extractAttr(tag, "prompt");
+    const ansMatch = /answer=\{([^}]+)\}/.exec(tag);
+    const unit = extractAttr(tag, "unit");
+    const exp = extractAttr(tag, "explanation");
+    const ans = ansMatch ? `${ansMatch[1]}${unit ? " " + unit : ""}` : "";
+    return `\n\n:::CALLOUT:::COMPUTE & VERIFY: ${p}\nAnswer: ${ans}${exp ? ` — ${stripTex(exp)}` : ""}\n\n`;
+  });
+
+  // 5. MermaidDiagram & Interactive visualizers
+  s = s.replace(/<MermaidDiagram\b[\s\S]*?\/>/g, (tag) => {
+    const cap = extractAttr(tag, "caption") || "Architecture / Search Tree Diagram";
+    return `\n\n:::NOTE:::[Diagram: ${stripTex(cap)}]\n\n`;
+  });
+  s = s.replace(/<(?:LPFeasibleRegionViz|GradientDescentViz|ConvexVsNonconvexViz|LPRelaxationBranchBoundViz|SimplexVertexViz|KKTViz|ConstraintBuilderLab|BigMRelaxationGapViz|SensitivityRangeViz|NewtonVsGradient2D|NetworkMinCostFlowViz|CaseStudySandbox|ProjectExplorer|SolverGraphSection|FastApiConsoleSection|DataFlowMatrixSection|TwelveLessonCourse|LiveLabSimulator)\b[\s\S]*?\/>/g, (tag) => {
+    const nameMatch = /^<([A-Za-z0-9]+)/.exec(tag);
+    return `\n\n:::NOTE:::[Interactive Web Component: ${nameMatch ? nameMatch[1] : "Simulator"} — available in online textbook]\n\n`;
+  });
+
+  // 6. Academic container opening/closing tags
+  s = s
+    .replace(/<WorkedExample\b([^>]*)>/g, (_, attrs) => {
+      const num = extractAttr(attrs, "number");
+      const title = extractAttr(attrs, "title");
+      return `\n\n:::CALLOUT:::WORKED EXAMPLE ${num}${title ? ` — ${title}` : ""}\n`;
+    })
+    .replace(/<Definition\b([^>]*)>/g, (_, attrs) => {
+      const title = extractAttr(attrs, "title");
+      return `\n\n:::CALLOUT:::DEFINITION${title ? ` — ${title}` : ""}\n`;
+    })
+    .replace(/<Theorem\b([^>]*)>/g, (_, attrs) => {
+      const title = extractAttr(attrs, "title");
+      return `\n\n:::CALLOUT:::THEOREM${title ? ` — ${title}` : ""}\n`;
+    })
+    .replace(/<Proof\b[^>]*>/g, "\n\n:::SUB:::PROOF:\n")
+    .replace(/<ImportantNote\b([^>]*)>/g, (_, attrs) => {
+      const title = extractAttr(attrs, "title");
+      return `\n\n:::CALLOUT:::IMPORTANT NOTE${title ? ` — ${title}` : ""}\n`;
+    })
+    .replace(/<CommonMistake\b([^>]*)>/g, (_, attrs) => {
+      const title = extractAttr(attrs, "title");
+      return `\n\n:::CALLOUT:::COMMON PITFALL${title ? ` — ${title}` : ""}\n`;
+    })
+    .replace(/<ChapterSummary\b[^>]*>/g, "\n\n:::CALLOUT:::KEY TAKEAWAYS\n")
+    .replace(/<Exercise\b([^>]*)>/g, (_, attrs) => {
+      const num = extractAttr(attrs, "number");
+      const lvl = extractAttr(attrs, "level");
+      const title = extractAttr(attrs, "title");
+      return `\n\n:::CALLOUT:::EXERCISE ${num}${lvl ? ` [${lvl}]` : ""}${title ? ` — ${title}` : ""}\n`;
+    })
+    .replace(/<ExpandableSolution\b[^>]*>/g, "\n:::SUB:::STEP-BY-STEP SOLUTION:\n")
+    .replace(/<\/(?:WorkedExample|Definition|Theorem|Proof|ImportantNote|CommonMistake|ChapterSummary|Exercise|ExpandableSolution|NumericalSolution)>/g, "\n")
+    .replace(/<NumericalSolution\b([^>]*)>/g, (_, attrs) => {
+      const title = extractAttr(attrs, "title");
+      return `\n\n:::SUB:::${title || "NUMERICAL SOLUTION"}:\n`;
+    });
+
+  return s;
 }
 
 function generateSearchIndex(chapters) {
@@ -231,62 +376,100 @@ function generatePdf(chapters) {
         doc.moveDown(0.8);
       }
 
-      const lines = ch.content.split(/\r?\n/);
+      const formatted = formatMdxToPdfBlocks(ch.content);
+      const lines = formatted.split(/\r?\n/);
       let inCode = false;
       for (const rawLine of lines) {
-        const line = rawLine.trim();
-        if (!line) {
-          doc.moveDown(0.35);
+        const trimmed = rawLine.trim();
+        if (!trimmed) {
+          doc.moveDown(inCode ? 0.15 : 0.3);
           continue;
         }
-        if (line.startsWith("```")) {
+        if (trimmed.startsWith("```")) {
           inCode = !inCode;
+          doc.moveDown(0.2);
           continue;
         }
-        if (line.startsWith("<") && !line.startsWith("<EquationBlock")) {
+        if (!inCode && /^\|?[\s:-]+(?:\|[\s:-]+)+\|?$/.test(trimmed)) {
           continue;
         }
-        if (line.startsWith("<EquationBlock")) {
-          const m = /tex="([^"]+)"/.exec(line);
-          if (m) {
-            doc.moveDown(0.3);
-            doc
-              .font("Courier")
-              .fontSize(9.5)
-              .fillColor("#1E3A5F")
-              .text(m[1], { align: "center" });
-            doc.moveDown(0.3);
-          }
-          continue;
-        }
-        if (line.startsWith("## ")) {
+        if (!inCode && trimmed.startsWith(":::EQ:::")) {
+          doc.moveDown(0.3);
+          doc
+            .font("Courier-Bold")
+            .fontSize(9.5)
+            .fillColor("#1E3A5F")
+            .text(trimmed.slice(8), { indent: 10, lineGap: 2 });
+          doc.moveDown(0.3);
+        } else if (!inCode && trimmed.startsWith(":::CALLOUT:::")) {
+          doc.moveDown(0.45);
+          doc
+            .font("Helvetica-Bold")
+            .fontSize(10.5)
+            .fillColor("#0F766E")
+            .text(trimmed.slice(13));
+          doc.moveDown(0.15);
+        } else if (!inCode && trimmed.startsWith(":::SUB:::")) {
+          doc.moveDown(0.3);
+          doc
+            .font("Helvetica-Bold")
+            .fontSize(9.5)
+            .fillColor("#1E3A5F")
+            .text(trimmed.slice(9));
+          doc.moveDown(0.1);
+        } else if (!inCode && trimmed.startsWith(":::NOTE:::")) {
+          doc.moveDown(0.25);
+          doc
+            .font("Helvetica-Oblique")
+            .fontSize(9)
+            .fillColor("#52525B")
+            .text(trimmed.slice(10));
+          doc.moveDown(0.25);
+        } else if (!inCode && trimmed.startsWith("## ")) {
           doc.moveDown(0.5);
           doc
             .font("Helvetica-Bold")
             .fontSize(13)
             .fillColor("#18181B")
-            .text(line.replace(/^##\s+/, ""));
+            .text(stripTex(trimmed.replace(/^##\s+/, "").replace(/`/g, "")));
           doc.moveDown(0.25);
-        } else if (line.startsWith("### ")) {
+        } else if (!inCode && trimmed.startsWith("### ")) {
           doc.moveDown(0.35);
           doc
             .font("Helvetica-Bold")
             .fontSize(11)
             .fillColor("#27272A")
-            .text(line.replace(/^###\s+/, ""));
+            .text(stripTex(trimmed.replace(/^###\s+/, "").replace(/`/g, "")));
           doc.moveDown(0.2);
+        } else if (!inCode && trimmed.startsWith("#### ")) {
+          doc.moveDown(0.25);
+          doc
+            .font("Helvetica-Bold")
+            .fontSize(10)
+            .fillColor("#3F3F46")
+            .text(stripTex(trimmed.replace(/^####\s+/, "").replace(/`/g, "")));
+          doc.moveDown(0.15);
+        } else if (inCode) {
+          doc
+            .font("Courier")
+            .fontSize(8.2)
+            .fillColor("#18181B")
+            .text(rawLine.replace(/\t/g, "  "), { indent: 8, lineGap: 1.5 });
         } else {
-          const cleaned = line
-            .replace(/\$\$(.*?)\$\$/g, "$1")
-            .replace(/\$([^$]+)\$/g, "$1")
+          const tableClean = trimmed.startsWith("|")
+            ? trimmed.replace(/^\||\|$/g, "").replace(/\s*\|\s*/g, "  |  ")
+            : trimmed;
+          const cleaned = tableClean
+            .replace(/\$\$([\s\S]*?)\$\$/g, (_, m) => stripTex(m))
+            .replace(/\$([^$\n]+)\$/g, (_, m) => stripTex(m))
             .replace(/\*\*([^*]+)\*\*/g, "$1")
             .replace(/\*([^*]+)\*/g, "$1")
             .replace(/`([^`]+)`/g, "$1");
           doc
-            .font(inCode ? "Courier" : "Helvetica")
-            .fontSize(inCode ? 8.5 : 10)
+            .font("Helvetica")
+            .fontSize(9.8)
             .fillColor("#18181B")
-            .text(cleaned, { lineGap: 3 });
+            .text(cleaned, { lineGap: 2.5 });
         }
       }
     }

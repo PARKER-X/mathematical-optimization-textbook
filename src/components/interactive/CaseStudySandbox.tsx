@@ -585,12 +585,23 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
           </div>
           {portResult.feasible ? (
             <div className="grid gap-2.5 sm:grid-cols-4 font-mono text-xs">
-              {["Bonds (7%)", "Value (11%)", "Growth (14%)", "Tech (18%)"].map((name, i) => (
-                <div key={name} className="rounded border border-hairline bg-paper/70 p-2.5">
-                  <div className="text-[10px] text-muted">{name}</div>
-                  <div className="font-bold text-ink mt-0.5">{(portResult.weights[i] * 100).toFixed(0)}%</div>
-                </div>
-              ))}
+              {(() => {
+                const raw = portResult.weights.map((w) => w * 100);
+                const floors = raw.map((v) => Math.floor(v));
+                let rem = 100 - floors.reduce((a, b) => a + b, 0);
+                const order = raw
+                  .map((v, i) => ({ frac: v - floors[i], i }))
+                  .sort((a, b) => b.frac - a.frac);
+                for (let k = 0; k < rem && k < order.length; k++) {
+                  floors[order[k].i] += 1;
+                }
+                return ["Bonds (7%)", "Value (11%)", "Growth (14%)", "Tech (18%)"].map((name, i) => (
+                  <div key={name} className="rounded border border-hairline bg-paper/70 p-2.5">
+                    <div className="text-[10px] text-muted">{name}</div>
+                    <div className="font-bold text-ink mt-0.5">{floors[i]}%</div>
+                  </div>
+                ));
+              })()}
             </div>
           ) : (
             <div className="rounded border border-rose-700 bg-rose-200/50 p-3 font-mono text-xs text-ink">

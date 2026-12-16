@@ -118,6 +118,15 @@ const TAXONOMY_ROWS = [
   },
 ];
 
+const NOTATION_GLOSSARY = [
+  { sym: "x, y", name: "Decision Variables", desc: "Unknown quantities the solver chooses (continuous R, integer Z, or binary {0,1})." },
+  { sym: "c^T x", name: "Linear Objective", desc: "Weighted sum c_1 x_1 + c_2 x_2 + ... measuring total profit (max) or cost (min)." },
+  { sym: "Ax <= b", name: "Linear Constraints", desc: "Resource limits, demand balances, or capacity rules; s_i = b_i - a_i^T x is slack." },
+  { sym: "y* (duals)", name: "Shadow Prices", desc: "Extra profit gained per +1 unit of constraint resource b_i; equals 0 if constraint has slack." },
+  { sym: "nabla f(x)", name: "Gradient Vector", desc: "Vector of partial derivatives pointing steepest uphill; zero at unconstrained optima." },
+  { sym: "H >= 0 (PSD)", name: "Positive Semidefinite", desc: "Hessian matrix curves upward in every direction (w^T H w >= 0), guaranteeing global convexity." },
+];
+
 const PIPELINE_STAGES = [
   {
     stage: "STAGE 01",
@@ -128,7 +137,10 @@ const PIPELINE_STAGES = [
       { label: "07 Case Studies", color: "#fdba74" },
     ],
     detail: "Start with an operational bottleneck—never a bare formula. Separate controllable decisions from fixed parameters.",
-    chapters: ["ch01-decisions", "ch39-saas-value"],
+    chapters: [
+      { label: "Ch. 1: Decisions", slug: "mathematics-of-decision-making" },
+      { label: "Ch. 39: Production", slug: "project-production-and-manufacturing" },
+    ],
   },
   {
     stage: "STAGE 02",
@@ -140,7 +152,11 @@ const PIPELINE_STAGES = [
       { label: "04 NLP", color: "#93c5fd" },
     ],
     detail: "Translate business rules into tight equations. Check units, convexity, and Big-M bounds before touching code.",
-    chapters: ["ch07-lp", "ch16-binary", "ch29-choosing-model"],
+    chapters: [
+      { label: "Ch. 7: Intro to LP", slug: "introduction-to-linear-programming" },
+      { label: "Ch. 16: Binary Vars", slug: "binary-decision-variables" },
+      { label: "Ch. 29: Model Selection", slug: "choosing-the-right-optimization-model" },
+    ],
   },
   {
     stage: "STAGE 03",
@@ -151,7 +167,10 @@ const PIPELINE_STAGES = [
       { label: "05 Cuts", color: "#f9a8d4" },
     ],
     detail: "LP relaxations and valid inequalities (cutting planes) compute provable dual bounds without enumerating combinations.",
-    chapters: ["ch18-relaxation", "ch20-cutting-planes"],
+    chapters: [
+      { label: "Ch. 18: LP Relaxation", slug: "lp-relaxation" },
+      { label: "Ch. 20: Cutting Planes", slug: "cutting-plane-methods" },
+    ],
   },
   {
     stage: "STAGE 04",
@@ -162,7 +181,11 @@ const PIPELINE_STAGES = [
       { label: "06 IPOPT / CVXPY", color: "#93c5fd" },
     ],
     detail: "Presolve, basis pivots, tree search, or Newton-KKT steps execute inside isolated Python/C++ solver kernels.",
-    chapters: ["ch10-simplex", "ch19-branch-bound", "ch34-ecosystem"],
+    chapters: [
+      { label: "Ch. 10: Simplex", slug: "simplex-algorithm-first-principles" },
+      { label: "Ch. 19: Branch & Bound", slug: "branch-and-bound" },
+      { label: "Ch. 34: Python Ecosystem", slug: "the-python-optimization-ecosystem" },
+    ],
   },
   {
     stage: "STAGE 05",
@@ -173,7 +196,11 @@ const PIPELINE_STAGES = [
       { label: "06 Debugging", color: "#fdba74" },
     ],
     detail: "Extract shadow prices to value scarce resources, or compute an Irreducible Infeasible Subsystem (IIS) when rules clash.",
-    chapters: ["ch12-duality", "ch13-sensitivity", "ch38-debugging"],
+    chapters: [
+      { label: "Ch. 12: Duality", slug: "duality-theory" },
+      { label: "Ch. 13: Sensitivity", slug: "sensitivity-and-post-optimality-analysis" },
+      { label: "Ch. 38: Solver Debug", slug: "solver-engineering-and-debugging" },
+    ],
   },
   {
     stage: "STAGE 06",
@@ -184,7 +211,11 @@ const PIPELINE_STAGES = [
       { label: "08 Workers", color: "#fcd34d" },
     ],
     detail: "Wrap the reusable optimization engine in FastAPI, Redis queues, versioned Postgres datasets, and executive what-if dashboards.",
-    chapters: ["ch40-architecture", "ch42-apis", "ch45-commercial"],
+    chapters: [
+      { label: "Ch. 40: Facility & VRP", slug: "project-warehouse-location-and-vrp" },
+      { label: "Ch. 41: Inventory SaaS", slug: "project-inventory-and-workforce" },
+      { label: "Ch. 44: End-to-End SaaS", slug: "end-to-end-optimization-saas-project" },
+    ],
   },
 ];
 
@@ -375,6 +406,72 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
           </div>
         </section>
 
+        {/* BEGINNER TRACKS & NOTATION CHEAT SHEET */}
+        <section className="space-y-4">
+          <div className="grid gap-3 md:grid-cols-3">
+            <Link
+              href="/chapters/mathematics-of-decision-making"
+              className="brutal-card p-4 hover:bg-[#5eead4]/15 transition-colors space-y-1.5"
+            >
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-teal-800 dark:text-[#5eead4]">
+                Track A · Complete Beginner
+              </div>
+              <div className="font-serif text-lg font-bold text-ink">
+                Learn OR from Zero (Ch. 1–28) →
+              </div>
+              <p className="text-xs text-muted leading-relaxed">
+                Start with a two-product factory story, then derive LP Simplex, Duality, MILP Branch-and-Bound, and KKT conditions step by step.
+              </p>
+            </Link>
+
+            <Link
+              href="/chapters/project-production-and-manufacturing"
+              className="brutal-card p-4 hover:bg-[#fcd34d]/15 transition-colors space-y-1.5"
+            >
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                Track B · Industry Practitioner
+              </div>
+              <div className="font-serif text-lg font-bold text-ink">
+                Python Solvers &amp; Case Studies →
+              </div>
+              <p className="text-xs text-muted leading-relaxed">
+                Debug infeasible models with HiGHS, PuLP, and CVXPY across manufacturing, facility location, inventory, routing, and portfolios.
+              </p>
+            </Link>
+
+            <Link
+              href="/chapters/end-to-end-optimization-saas-project"
+              className="brutal-card p-4 hover:bg-[#93c5fd]/15 transition-colors space-y-1.5"
+            >
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-sky-800 dark:text-sky-300">
+                Track C · SaaS Builder
+              </div>
+              <div className="font-serif text-lg font-bold text-ink">
+                Build &amp; Ship opt_saas/ (Ch. 44) →
+              </div>
+              <p className="text-xs text-muted leading-relaxed">
+                Follow the 12-lesson interactive engineering course: Pydantic schemas, FastAPI 202 async queues, PostgreSQL schemas, and pytest verification.
+              </p>
+            </Link>
+          </div>
+
+          <details className="brutal-card px-4 py-3 text-xs">
+            <summary className="cursor-pointer font-mono font-bold text-ink select-none">
+              + First-Principles Math Notation Cheat Sheet (Click to expand before starting Ch. 1)
+            </summary>
+            <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 pt-2 border-t border-hairline">
+              {NOTATION_GLOSSARY.map((item) => (
+                <div key={item.sym} className="rounded border border-hairline bg-paper/60 p-2.5">
+                  <div className="font-mono text-xs font-bold text-ink">
+                    {item.sym} <span className="font-sans font-semibold text-muted">— {item.name}</span>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-muted">{item.desc}</p>
+                </div>
+              ))}
+            </div>
+          </details>
+        </section>
+
         {/* SECTION 01 / TAXONOMY */}
         <section id="taxonomy" className="space-y-5 scroll-mt-20">
           <div>
@@ -524,12 +621,13 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
             <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
               <span className="text-muted mr-1">Covered in:</span>
               {selectedStageObj.chapters.map((c) => (
-                <span
-                  key={c}
-                  className="rounded border border-[var(--border-color)] bg-[#5eead4] px-2 py-0.5 font-semibold text-slate-950"
+                <Link
+                  key={c.slug}
+                  href={`/chapters/${c.slug}`}
+                  className="rounded border border-[var(--border-color)] bg-[#5eead4] px-2 py-0.5 font-semibold text-slate-950 hover:opacity-85 transition-opacity"
                 >
-                  {c}
-                </span>
+                  {c.label} →
+                </Link>
               ))}
             </div>
           </div>

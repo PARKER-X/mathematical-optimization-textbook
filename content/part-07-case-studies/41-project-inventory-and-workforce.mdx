@@ -66,27 +66,36 @@ holding_cost = 1.5
 moq = 80
 max_order = 400
 
-m = pulp.LpProblem("Inventory_Replenishment", pulp.LpMinimize)
-q = pulp.LpVariable.dicts("order_qty", T, lowBound=0)
-z = pulp.LpVariable.dicts("place_order", T, cat="Binary")
-inv = pulp.LpVariable.dicts("inventory", T, lowBound=safety_stock)
 
-m += pulp.lpSum(
-    fixed_order_cost * z[t] + unit_cost * q[t] + holding_cost * inv[t]
-    for t in T
-)
+def solve_inventory_plan():
+    m = pulp.LpProblem("Inventory_Replenishment", pulp.LpMinimize)
+    q = pulp.LpVariable.dicts("order_qty", T, lowBound=0)
+    z = pulp.LpVariable.dicts("place_order", T, cat="Binary")
+    inv = pulp.LpVariable.dicts("inventory", T, lowBound=safety_stock)
 
-for t in T:
-    prev_inv = I0 if t == 1 else inv[t - 1]
-    arriving = q[t - lead_time] if t - lead_time >= 1 else 0
-    m += inv[t] == prev_inv + arriving - demand[t], f"Balance_{t}"
-    m += q[t] >= moq * z[t], f"MOQ_{t}"
-    m += q[t] <= max_order * z[t], f"MaxOrd_{t}"
+    m += pulp.lpSum(
+        fixed_order_cost * z[t] + unit_cost * q[t] + holding_cost * inv[t]
+        for t in T
+    )
 
-m.solve(pulp.PULP_CBC_CMD(msg=False))
-print("Status:", pulp.LpStatus[m.status], "| Total Cost:", pulp.value(m.objective))
-for t in T:
-    print(f"  Week {t}: order={q[t].varValue:.0f}, end_inv={inv[t].varValue:.0f}")`}
+    for t in T:
+        prev_inv = I0 if t == 1 else inv[t - 1]
+        arriving = q[t - lead_time] if t - lead_time >= 1 else 0
+        m += inv[t] == prev_inv + arriving - demand[t], f"Balance_{t}"
+        m += q[t] >= moq * z[t], f"MOQ_{t}"
+        m += q[t] <= max_order * z[t], f"MaxOrd_{t}"
+
+    m.solve(pulp.PULP_CBC_CMD(msg=False, timeLimit=30, gapRel=0.01))
+    if m.status != pulp.LpStatusOptimal:
+        return {"status": pulp.LpStatus[m.status]}
+
+    print("Status:", pulp.LpStatus[m.status], "| Total Cost:", pulp.value(m.objective))
+    for t in T:
+        print(f"  Week {t}: order={q[t].varValue:.0f}, end_inv={inv[t].varValue:.0f}")
+    return {"status": pulp.LpStatus[m.status], "cost": pulp.value(m.objective)}
+
+
+solve_inventory_plan()`}
   guides={[
     {
       lines: "L3-L12",
@@ -96,25 +105,32 @@ for t in T:
       explanation: "Sets 4-week planning horizon T, initial stock I0=160, safety stock floor 30, 1-week supplier lead time, order fee K=250, MOQ=80, and cap=400.",
     },
     {
-      lines: "L14-L17",
-      startLine: 14,
-      endLine: 17,
+      lines: "L15-L19",
+      startLine: 15,
+      endLine: 19,
       title: "Variables with Safety Stock Lower Bound",
       explanation: "q[t] is order size, z[t] in {0,1} triggers the fixed dispatch fee, and inv[t] enforces inv[t] >= safety_stock directly in its variable bound.",
     },
     {
-      lines: "L19-L22",
-      startLine: 19,
-      endLine: 22,
+      lines: "L21-L24",
+      startLine: 21,
+      endLine: 24,
       title: "Fixed + Purchasing + Holding Objective",
       explanation: "Minimizes total fixed order fees, unit purchase spend, and weekly warehouse holding cost across all periods.",
     },
     {
-      lines: "L24-L29",
-      startLine: 24,
-      endLine: 29,
+      lines: "L26-L31",
+      startLine: 26,
+      endLine: 31,
       title: "Lead-Time Flow Balance & MOQ Linking",
-      explanation: "L26 lags arrivals by lead_time (q[t - 1]), L27 preserves conservation I_t = I_{t-1} + arriving - d_t, and L28-29 enforce MOQ*z_t <= q_t <= max*z_t.",
+      explanation: "L28 lags arrivals by lead_time (q[t - 1]), L29 preserves conservation I_t = I_{t-1} + arriving - d_t, and L30-31 enforce MOQ*z_t <= q_t <= max*z_t.",
+    },
+    {
+      lines: "L33-L40",
+      startLine: 33,
+      endLine: 40,
+      title: "Bounded Solve (30s, 1% Gap) & Status Gate",
+      explanation: "Runs CBC with timeLimit=30 and gapRel=0.01, guards against non-optimal status before reading .varValue, and prints the weekly replenishment plan.",
     },
   ]}
 />

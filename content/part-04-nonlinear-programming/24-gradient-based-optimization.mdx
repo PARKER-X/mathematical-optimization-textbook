@@ -15,9 +15,23 @@ prerequisites:
 readingTime: "28 min"
 ---
 
-## 1. Steepest Descent & Step-Size Selection
+## 1. Steepest Descent & Armijo Backtracking Line Search
 
-Gradient descent updates $x_{k+1} = x_k - \eta_k \nabla f(x_k)$. Choosing $\eta_k$ via **backtracking line search** (Armijo rule) guarantees sufficient decrease at every step. Explore $\eta$ in 1D below:
+Given any descent direction $d_k$ satisfying $\nabla f(x_k)^T d_k < 0$ (for steepest descent, $d_k = -\nabla f(x_k)$ gives $\nabla f(x_k)^T d_k = -\|\nabla f(x_k)\|^2 < 0$), we update $x_{k+1} = x_k + \alpha_k d_k$. Choosing step size $\alpha_k > 0$ by **Armijo backtracking line search** prevents both divergence (steps that overshoot the valley) and stalling (infinitesimal steps).
+
+Consider the 1D slice $\phi(\alpha) = f(x_k + \alpha d_k)$. By Taylor's theorem for $f \in C^1$:
+$$f(x_k + \alpha d_k) = f(x_k) + \alpha \nabla f(x_k)^T d_k + o(\alpha).$$
+Merely requiring $f(x_k + \alpha d_k) < f(x_k)$ is too weak—tiny reductions can stall far from any minimum. Instead, the **Armijo sufficient-decrease condition** demands at least a fraction $c_1 \in (0, 1)$ (typically $c_1 = 10^{-4}$) of the tangent line's predicted linear drop:
+
+<EquationBlock
+  tex="f(x_k + \alpha d_k) \le f(x_k) + c_1 \alpha \nabla f(x_k)^T d_k"
+  number="24.1"
+  caption="Armijo sufficient-decrease condition for step size alpha > 0."
+/>
+
+**Backtracking algorithm:** Start from a trial step $\alpha = \alpha_0$ (typically $\alpha_0 = 1$ for Newton/BFGS) and repeatedly shrink $\alpha \leftarrow \rho \alpha$ ($\rho \in (0, 1)$, e.g., $\rho = 0.5$) until Equation (24.1) holds. Because $c_1 < 1$ and $\nabla f(x_k)^T d_k < 0$,
+$$\lim_{\alpha \to 0^+} \frac{f(x_k + \alpha d_k) - f(x_k)}{\alpha} = \nabla f(x_k)^T d_k < c_1 \nabla f(x_k)^T d_k,$$
+so the $o(\alpha)$ curvature error vanishes faster than the linear gap $(1 - c_1)\alpha |\nabla f(x_k)^T d_k|$, guaranteeing finite termination at every non-stationary point. Explore step size $\eta$ in 1D below:
 
 <GradientDescentViz />
 
@@ -27,7 +41,7 @@ In narrow elliptical valleys ($f(x, y) = 0.5x^2 + 5y^2$), the gradient points mo
 
 <EquationBlock
   tex="x_{k+1} = x_k - \left[\nabla^2 f(x_k)\right]^{-1} \nabla f(x_k)"
-  number="24.1"
+  number="24.2"
   caption="Newton's step using inverse Hessian curvature."
 />
 
@@ -35,7 +49,33 @@ Compare zig-zagging Gradient Descent against Newton's 1-step quadratic convergen
 
 <NewtonVsGradient2D />
 
-## 3. Worked Examples & Python BFGS
+## 3. Quasi-Newton Methods: The BFGS Secant Equation
+
+Exact Newton's method requires assembling and solving an $n \times n$ Hessian system at $O(n^3)$ cost per iteration—prohibitive when $n$ is large or second derivatives are unavailable. **Quasi-Newton methods** achieve superlinear convergence using only first-order gradients by maintaining a symmetric positive definite (SPD) curvature approximation $B_k \approx \nabla^2 f(x_k)$ (or its inverse $H_k = B_k^{-1}$).
+
+After stepping from $x_k$ to $x_{k+1}$, define the **step displacement** $s_k$ and **gradient difference** $y_k$:
+$$s_k = x_{k+1} - x_k, \qquad y_k = \nabla f(x_{k+1}) - \nabla f(x_k).$$
+By the Fundamental Theorem of Calculus along the segment $x_k + t s_k$ ($t \in [0, 1]$),
+$$y_k = \left(\int_0^1 \nabla^2 f(x_k + t s_k)\, dt\right) s_k.$$
+To build a local quadratic model $m_{k+1}(d) = f(x_{k+1}) + \nabla f(x_{k+1})^T d + \frac{1}{2} d^T B_{k+1} d$ whose gradient $\nabla m_{k+1}(d) = \nabla f(x_{k+1}) + B_{k+1} d$ matches $\nabla f(x_k)$ at $d = -s_k$, $B_{k+1}$ must satisfy the **Quasi-Newton Secant Equation**:
+
+<EquationBlock
+  tex="B_{k+1} s_k = y_k \qquad \Longleftrightarrow \qquad H_{k+1} y_k = s_k"
+  number="24.3"
+  caption="Quasi-Newton secant equation enforcing curvature consistency along step s_k."
+/>
+
+**The Curvature Condition ($s_k^T y_k > 0$):** For the next quasi-Newton direction $d_{k+1} = -B_{k+1}^{-1}\nabla f(x_{k+1})$ to be a guaranteed descent direction, we need $B_{k+1} \succ 0$. Left-multiplying the secant equation by $s_k^T$ shows that positive definiteness along $s_k$ requires:
+$$s_k^T y_k = s_k^T B_{k+1} s_k > 0.$$
+Enforcing the **Wolfe curvature condition** $\nabla f(x_{k+1})^T s_k \ge c_2 \nabla f(x_k)^T s_k$ (with $0 < c_1 < c_2 < 1$) during line search guarantees $s_k^T y_k \ge (c_2 - 1)\nabla f(x_k)^T s_k > 0$ whenever $s_k$ is a descent step.
+
+Given $B_k \succ 0$ and $s_k^T y_k > 0$, the **BFGS update** performs a symmetric rank-2 correction that preserves positive definiteness ($B_{k+1} \succ 0$) and satisfies $B_{k+1}s_k = y_k$:
+$$B_{k+1} = B_k - \frac{B_k s_k s_k^T B_k}{s_k^T B_k s_k} + \frac{y_k y_k^T}{y_k^T s_k}.$$
+Applying the Sherman–Morrison–Woodbury formula updates the inverse Hessian directly in $O(n^2)$ time without solving any linear system:
+$$H_{k+1} = \left(I - \rho_k s_k y_k^T\right) H_k \left(I - \rho_k y_k s_k^T\right) + \rho_k s_k s_k^T, \qquad \rho_k = \frac{1}{s_k^T y_k}.$$
+For very large $n$, **L-BFGS** drops the $O(n^2)$ matrix $H_k$ entirely and computes $H_k \nabla f(x_k)$ via a two-loop recursion over only the last $m \approx 10$ pairs $(s_i, y_i)$ in $O(mn)$ time and memory.
+
+## 4. Worked Examples & Python BFGS
 
 <WorkedExample number="24.1" title="Gradient Descent vs. Newton Step Side by Side">
 #### 1. Problem Setup

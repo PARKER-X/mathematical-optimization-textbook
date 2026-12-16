@@ -69,6 +69,72 @@ $$x_1 + 0.4 s_1 + 0.7 s_2 = 3.6.$$
 4. Therefore $0.6 - 0.4 s_1 - 0.7 s_2 \le 0 \implies 0.4 s_1 + 0.7 s_2 \ge 0.6$. At the current LP point ($s_1 = s_2 = 0$), $0 \ge 0.6$ is violated—eliminating the fractional optimum cleanly!
 </WorkedExample>
 
+## 3. Gomory Mixed-Integer (GMI) & Mixed-Integer Rounding (MIR) Cuts
+
+Pure-integer Gomory cuts (like Worked Example 20.2) fail on general MILPs for two reasons:
+1. **Continuous non-basic variables ($s_j \ge 0$):** Unlike integer variables, a continuous variable's integer part $\lfloor \bar{a}_j \rfloor s_j$ is *not* an integer, so it cannot be moved to the integer left-hand side.
+2. **Negative tableau coefficients ($\bar{a}_j < 0$):** If a row contains $-0.5 s_2$ on the LHS, moving it to the RHS adds $+0.5 s_2$, which prevents bounding the RHS above by $f_0 < 1$.
+
+Modern MILP solvers resolve both issues using **Mixed-Integer Rounding (MIR)** and **Gomory Mixed-Integer (GMI)** cuts.
+
+### Mixed-Integer Rounding (MIR) Cuts
+
+The building block of mixed-integer cutting planes is the **2-variable MIR lemma**: suppose $y \in \mathbb{Z}$ and continuous $s \ge 0$ satisfy $y - s \le b$, with fractional part $f_0 = b - \lfloor b \rfloor \in (0, 1)$. Then the following linear inequality is valid:
+$$y - \frac{s}{1 - f_0} \le \lfloor b \rfloor.$$
+
+*Proof:* Since $y \in \mathbb{Z}$, either $y \le \lfloor b \rfloor$ or $y \ge \lfloor b \rfloor + 1$:
+- If $y \le \lfloor b \rfloor$, then $y - \frac{s}{1 - f_0} \le y \le \lfloor b \rfloor$ because $s \ge 0$ and $1 - f_0 > 0$.
+- If $y \ge \lfloor b \rfloor + 1$, then $y - s \le \lfloor b \rfloor + f_0$ implies $s \ge (y - \lfloor b \rfloor - 1) + (1 - f_0) \ge (1 - f_0)(y - \lfloor b \rfloor - 1) + (1 - f_0) = (1 - f_0)(y - \lfloor b \rfloor)$, since $y - \lfloor b \rfloor - 1 \ge 0$ and $1 - f_0 \in (0, 1)$. Dividing by $1 - f_0$ gives $y - \frac{s}{1 - f_0} \le \lfloor b \rfloor$.
+
+For a general mixed-integer inequality $\sum_{j \in \mathcal{I}} a_j x_j + \sum_{j \in \mathcal{C}} c_j s_j \le b$ ($x_j \in \mathbb{Z}_{\ge 0}$, $s_j \ge 0$), define $f_j = a_j - \lfloor a_j \rfloor \in [0, 1)$. Partition the integer variables into $f_j \le f_0$ and $f_j > f_0$:
+- Set $y = \sum_{f_j \le f_0} \lfloor a_j \rfloor x_j + \sum_{f_j > f_0} \lceil a_j \rceil x_j \in \mathbb{Z}$, and
+- Set $s = \sum_{f_j > f_0} (1 - f_j) x_j - \sum_{j \in \mathcal{C}, \, c_j < 0} c_j s_j \ge 0$.
+
+Dropping the non-negative terms $\sum_{f_j \le f_0} f_j x_j \ge 0$ and $\sum_{c_j > 0} c_j s_j \ge 0$ yields $y - s \le b$. Applying the 2-variable MIR lemma and simplifying $\lceil a_j \rceil - \frac{1 - f_j}{1 - f_0} = \lfloor a_j \rfloor + \frac{f_j - f_0}{1 - f_0}$ gives the **multi-variable MIR cut**:
+$$\sum_{\substack{j \in \mathcal{I} \\ f_j \le f_0}} \lfloor a_j \rfloor x_j + \sum_{\substack{j \in \mathcal{I} \\ f_j > f_0}} \left( \lfloor a_j \rfloor + \frac{f_j - f_0}{1 - f_0} \right) x_j + \frac{1}{1 - f_0} \sum_{\substack{j \in \mathcal{C} \\ c_j < 0}} c_j s_j \le \lfloor b \rfloor.$$
+
+### Deriving the Gomory Mixed-Integer (GMI) Cut
+
+Consider an optimal Simplex tableau row for a fractional basic integer variable $x_0 \in \mathbb{Z}$:
+$$x_0 + \sum_{j \in N_{\mathcal{I}}} \bar{a}_j x_j + \sum_{j \in N_{\mathcal{C}}} \bar{a}_j s_j = \bar{b}_0,$$
+where $N_{\mathcal{I}}$ indexes non-basic integer variables ($x_j \in \mathbb{Z}_{\ge 0}$ with $f_j = \bar{a}_j - \lfloor \bar{a}_j \rfloor$), $N_{\mathcal{C}}$ indexes non-basic continuous variables ($s_j \ge 0$), and $f_0 = \bar{b}_0 - \lfloor \bar{b}_0 \rfloor \in (0, 1)$. Group all integer parts into a single integer variable
+$$\tilde{z} = x_0 - \lfloor \bar{b}_0 \rfloor + \sum_{\substack{j \in N_{\mathcal{I}} \\ f_j \le f_0}} \lfloor \bar{a}_j \rfloor x_j + \sum_{\substack{j \in N_{\mathcal{I}} \\ f_j > f_0}} \lceil \bar{a}_j \rceil x_j \in \mathbb{Z},$$
+leaving the fractional/continuous remainder equation:
+$$\sum_{\substack{j \in N_{\mathcal{I}} \\ f_j \le f_0}} f_j x_j + \sum_{\substack{j \in N_{\mathcal{I}} \\ f_j > f_0}} (f_j - 1) x_j + \sum_{\substack{j \in N_{\mathcal{C}} \\ \bar{a}_j \ge 0}} \bar{a}_j s_j + \sum_{\substack{j \in N_{\mathcal{C}} \\ \bar{a}_j < 0}} \bar{a}_j s_j = f_0 - \tilde{z}.$$
+
+Because $\tilde{z} \in \mathbb{Z}$, every MILP-feasible point satisfies the disjunction $\tilde{z} \le 0$ or $\tilde{z} \ge 1$:
+- **Case 1 ($\tilde{z} \le 0$):** Here $f_0 - \tilde{z} \ge f_0 > 0$. Since $(f_j - 1)x_j \le 0$ and $\bar{a}_j s_j \le 0$ (for $\bar{a}_j < 0$), dropping those non-positive terms and dividing by $f_0$ yields:
+  $$\sum_{\substack{j \in N_{\mathcal{I}} \\ f_j \le f_0}} \frac{f_j}{f_0} x_j + \sum_{\substack{j \in N_{\mathcal{C}} \\ \bar{a}_j \ge 0}} \frac{\bar{a}_j}{f_0} s_j \ge 1.$$
+- **Case 2 ($\tilde{z} \ge 1$):** Here $\tilde{z} - f_0 \ge 1 - f_0 > 0$. Negating the remainder equation, dropping the non-positive terms $-f_j x_j \le 0$ and $-\bar{a}_j s_j \le 0$ (for $\bar{a}_j \ge 0$), and dividing by $1 - f_0$ yields:
+  $$\sum_{\substack{j \in N_{\mathcal{I}} \\ f_j > f_0}} \frac{1 - f_j}{1 - f_0} x_j + \sum_{\substack{j \in N_{\mathcal{C}} \\ \bar{a}_j < 0}} \frac{-\bar{a}_j}{1 - f_0} s_j \ge 1.$$
+
+Because every term on both left-hand sides is non-negative and at least one of the two sums is $\ge 1$, their sum is valid for all MILP-feasible points—producing the **Gomory Mixed-Integer (GMI) cut**:
+$$\sum_{\substack{j \in N_{\mathcal{I}} \\ f_j \le f_0}} \frac{f_j}{f_0} x_j + \sum_{\substack{j \in N_{\mathcal{I}} \\ f_j > f_0}} \frac{1 - f_j}{1 - f_0} x_j + \sum_{\substack{j \in N_{\mathcal{C}} \\ \bar{a}_j \ge 0}} \frac{\bar{a}_j}{f_0} s_j + \sum_{\substack{j \in N_{\mathcal{C}} \\ \bar{a}_j < 0}} \frac{-\bar{a}_j}{1 - f_0} s_j \ge 1.$$
+At the current Simplex basis ($x_j = s_j = 0$ for all non-basics), the LHS equals $0 < 1$, slicing off the fractional vertex! Equivalently, applying the MIR inequality directly to the row as $\le \bar{b}_0$ and substituting out $x_0$ using the equality row reproduces the exact same GMI cut.
+
+<WorkedExample number="20.3" title="GMI & MIR Cut on a Mixed-Integer Tableau Row with Negative Coefficient">
+#### 1. Given Optimal Simplex Row
+Suppose basic variable $x_1 \in \mathbb{Z}_{\ge 0}$, non-basic integer variables $x_2, x_3 \in \mathbb{Z}_{\ge 0}$, and continuous non-basic slacks $s_1, s_2 \ge 0$ satisfy:
+$$x_1 + 0.2 x_2 + 1.8 x_3 + 0.6 s_1 - 0.5 s_2 = 2.4.$$
+At the LP optimum ($x_2 = x_3 = s_1 = s_2 = 0$), $x_1 = 2.4 \notin \mathbb{Z}$. Pure-integer Gomory cuts fail here because $s_1, s_2$ are continuous and $s_2$ has a negative coefficient $-0.5$.
+
+#### 2. Compute GMI Cut Coefficients ($f_0 = 0.4, \; 1 - f_0 = 0.6$)
+1. **$x_2$ (integer, $\bar{a}_2 = 0.2$):** $f_2 = 0.2 \le f_0 = 0.4 \implies$ coefficient $\dfrac{f_2}{f_0} = \dfrac{0.2}{0.4} = 0.5$.
+2. **$x_3$ (integer, $\bar{a}_3 = 1.8$):** $f_3 = 0.8 > f_0 = 0.4 \implies$ coefficient $\dfrac{1 - f_3}{1 - f_0} = \dfrac{1 - 0.8}{0.6} = \dfrac{1}{3}$.
+3. **$s_1$ (continuous, $\bar{a}_{s_1} = +0.6 \ge 0$):** coefficient $\dfrac{\bar{a}_{s_1}}{f_0} = \dfrac{0.6}{0.4} = 1.5$.
+4. **$s_2$ (continuous, $\bar{a}_{s_2} = -0.5 < 0$):** coefficient $\dfrac{-\bar{a}_{s_2}}{1 - f_0} = \dfrac{0.5}{0.6} = \dfrac{5}{6}$.
+
+Thus the **GMI cut** is:
+$$0.5 x_2 + \frac{1}{3} x_3 + 1.5 s_1 + \frac{5}{6} s_2 \ge 1.$$
+
+#### 3. Cross-Check via MIR & Integer Feasibility
+Applying the multi-variable MIR formula directly to $x_1 + 0.2 x_2 + 1.8 x_3 + 0.6 s_1 - 0.5 s_2 \le 2.4$ keeps $x_1$ ($f_1 = 0 \le 0.4$), lifts $x_3$ to $\left(1 + \frac{0.8 - 0.4}{0.6}\right) x_3 = \frac{5}{3} x_3$, drops $+0.6s_1$, and scales $-0.5 s_2$ by $\frac{1}{0.6}$ to give:
+$$x_1 + \frac{5}{3} x_3 - \frac{5}{6} s_2 \le 2.$$
+Substituting $x_1 = 2.4 - 0.2 x_2 - 1.8 x_3 - 0.6 s_1 + 0.5 s_2$ yields $0.2 x_2 + \frac{2}{15} x_3 + 0.6 s_1 + \frac{1}{3} s_2 \ge 0.4$, which after dividing by $f_0 = 0.4$ matches $0.5 x_2 + \frac{1}{3} x_3 + 1.5 s_1 + \frac{5}{6} s_2 \ge 1$ identically!
+- **Violated at LP vertex:** $0 < 1$ (cuts off $x_1 = 2.4$).
+- **Tight at valid integer points:** At $(x_1, x_2, x_3, s_1, s_2) = (3, 0, 0, 0, 1.2)$, $\frac{5}{6}(1.2) = 1$; at $(1, 0, 1, 0, 0.8)$, $\frac{1}{3}(1) + \frac{5}{6}(0.8) = 1$.
+</WorkedExample>
+
 <NumericCheck
   prompt="Suppose 4*z1 + 4*z2 + 4*z3 <= 9 with z_i in {0, 1}. What is the Chvatal-Gomory integer upper bound on z1 + z2 + z3?"
   answer={2}

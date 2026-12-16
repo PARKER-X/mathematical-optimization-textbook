@@ -172,6 +172,19 @@ export function FastApiConsoleSection() {
             2
           )
         );
+      } else if (selectedEp === "post-job") {
+        setResponseJson(
+          JSON.stringify(
+            {
+              job_id: "job-opt-1042",
+              status: "QUEUED",
+              poll_url: "/v1/jobs/job-opt-1042",
+              note: "HTTP 202 Accepted in 4 ms — switch to GET /v1/jobs/{job_id} and click Try it to fetch COMPLETED solution.",
+            },
+            null,
+            2
+          )
+        );
       } else {
         setResponseJson(
           JSON.stringify(
@@ -294,7 +307,7 @@ export function FastApiConsoleSection() {
 
           <div className="space-y-1.5">
             <div className="font-mono text-[10px] uppercase tracking-wider text-muted">
-              Response ({ep.id === "post_jobs" ? "202 Accepted → Poll Result" : ep.status})
+              Response ({ep.id === "post-job" ? "202 Accepted → Async Queue" : ep.status})
             </div>
             <pre className="max-h-56 overflow-auto rounded-md border border-hairline bg-[var(--bg-subtle)]/70 p-2.5 font-mono text-xs text-ink">
               {responseJson}

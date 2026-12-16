@@ -69,49 +69,75 @@ export const OPT_SAAS_FILES: ProjectFile[] = [
     calledBy: ["uvicorn / client"],
     calls: ["schemas.py", "queue_worker.py"],
     readsWrites: "Reads job status & duals from job store; writes new queued jobs.",
-    code: `from fastapi import FastAPI, BackgroundTasks, HTTPException
+    code: `from fastapi import FastAPI, BackgroundTasks, HTTPException, Header
+from fastapi.middleware.cors import CORSMiddleware
 import uuid
 from schemas import ProductionRequest, JobResponse
+from engine import execute_pipeline
 from queue_worker import JOBS, JOBS_LOCK, run_optimization_job
 
 app = FastAPI(title="OptSaaS Production Engine", version="1.0.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000", "http://127.0.0.1:8000"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
 
 @app.post("/v1/jobs", response_model=JobResponse, status_code=202)
-def submit_job(req: ProductionRequest, bg: BackgroundTasks):
+def submit_job(req: ProductionRequest, bg: BackgroundTasks, x_api_key: str = Header(default="demo-org")):
     job_id = str(uuid.uuid4())
     with JOBS_LOCK:
-        JOBS[job_id] = {"job_id": job_id, "status": "QUEUED", "result": None}
-        snapshot = dict(JOBS[job_id])
+        JOBS[job_id] = {"job_id": job_id, "org_id": x_api_key, "status": "QUEUED", "result": None}
+        snapshot = {k: v for k, v in JOBS[job_id].items() if k != "org_id"}
     bg.add_task(run_optimization_job, job_id, req)
     return snapshot
 
 @app.get("/v1/jobs/{job_id}", response_model=JobResponse)
-def get_job(job_id: str):
+def get_job(job_id: str, x_api_key: str = Header(default="demo-org")):
     with JOBS_LOCK:
-        if job_id not in JOBS:
+        job = JOBS.get(job_id)
+        if not job or job["org_id"] != x_api_key:
             raise HTTPException(status_code=404, detail="Job not found")
-        return dict(JOBS[job_id])`,
+        return {k: v for k, v in job.items() if k != "org_id"}
+
+@app.get("/v1/jobs/{job_id}/duals")
+def get_job_duals(job_id: str, x_api_key: str = Header(default="demo-org")):
+    job = get_job(job_id, x_api_key)
+    res = job.get("result") or {}
+    return {"job_id": job_id, "shadow_prices": res.get("shadow_prices"), "slack": res.get("slack")}
+
+@app.post("/v1/scenarios/compare")
+def compare_scenarios(req: ProductionRequest):
+    lp = execute_pipeline(req.model_copy(update={"integer_only": False}))
+    ilp = execute_pipeline(req.model_copy(update={"integer_only": True}))
+    gap = round(lp["objective"] - ilp["objective"], 2) if lp["x"] and ilp["x"] else None
+    return {"lp": lp, "ilp": ilp, "integrality_gap": gap}`,
     annotations: [
       {
-        lines: "L1-L6",
+        lines: "L1-L14",
         startLine: 1,
-        endLine: 6,
-        title: "FastAPI App & Imports",
-        desc: "Imports Pydantic request schemas and the background worker so HTTP handlers never block on solver CPU.",
+        endLine: 14,
+        title: "FastAPI App & CORS Middleware",
+        desc: "Enables browser CORS from localhost:3000 so a React/Next.js frontend can call FastAPI cleanly.",
       },
       {
-        lines: "L8-L15",
-        startLine: 8,
-        endLine: 15,
-        title: "202 Accepted Job Submission",
-        desc: "Generates a UUID, stores thread-safe QUEUED state under lock, and dispatches the solver task asynchronously.",
+        lines: "L19-L26",
+        startLine: 19,
+        endLine: 26,
+        title: "202 Accepted Tenant-Scoped Submission",
+        desc: "Tags each job with org_id from X-API-Key, stores QUEUED state under lock, and dispatches async worker.",
       },
       {
-        lines: "L17-L22",
-        startLine: 17,
-        endLine: 22,
-        title: "Status & Solution Polling",
-        desc: "Returns 404 for unknown IDs or a snapshot of the completed primal plan, shadow prices, and slack.",
+        lines: "L28-L46",
+        startLine: 28,
+        endLine: 46,
+        title: "Polling, Dual Export & Scenario Compare",
+        desc: "Enforces tenant isolation on GET /v1/jobs/{id}, exports /duals, and compares LP vs ILP integrality gap.",
       },
     ],
     quiz: [
@@ -206,10 +232,12 @@ class JobResponse(BaseModel):
     badgeColor: "#86efac",
     whyExists: "Orchestrates the 5-stage pipeline: validate -> build model -> solve -> verify feasibility -> extract duals.",
     calledBy: ["queue_worker.py", "tests/test_optimization.py"],
-    calls: ["models/production_lp.py", "solvers/validator.py", "solvers/sensitivity.py"],
-    readsWrites: "Produces verified primal solution, objective, slack, and shadow prices.",
+    calls: ["models/production_lp.py", "models/facility_milp.py", "models/portfolio_qp.py", "solvers/validator.py", "solvers/sensitivity.py"],
+    readsWrites: "Produces verified primal solution, objective, slack, and shadow prices across model types.",
     code: `from schemas import ProductionRequest
 from models.production_lp import solve_production_model
+from models.facility_milp import solve_facility_location
+from models.portfolio_qp import solve_portfolio
 from solvers.validator import verify_solution
 from solvers.sensitivity import compute_shadow_prices
 
@@ -228,21 +256,28 @@ def execute_pipeline(req: ProductionRequest) -> dict:
     verify_solution(raw["x"], req)
     # 3. Extract economic shadow prices (for LP)
     duals = compute_shadow_prices(raw) if not req.integer_only else None
-    return {**raw, "shadow_prices": duals}`,
+    return {**raw, "shadow_prices": duals}
+
+def dispatch_model(kind: str, payload: dict) -> dict:
+    if kind == "facility":
+        return solve_facility_location(**payload)
+    if kind == "portfolio":
+        return solve_portfolio(**payload)
+    return execute_pipeline(ProductionRequest(**payload))`,
     annotations: [
       {
-        lines: "L7-L16",
-        startLine: 7,
-        endLine: 16,
+        lines: "L8-L18",
+        startLine: 8,
+        endLine: 18,
         title: "Model Construction, Solve & Guard",
         desc: "Delegates matrix building and HiGHS execution to models/production_lp.py and returns early if infeasible.",
       },
       {
-        lines: "L17-L21",
-        startLine: 17,
-        endLine: 21,
-        title: "Independent Verification & Duals",
-        desc: "Double-checks constraints in Python and extracts dual shadow prices only when continuous (LP).",
+        lines: "L19-L29",
+        startLine: 19,
+        endLine: 29,
+        title: "Verification, Duals & Multi-Model Dispatch",
+        desc: "Verifies constraints in Python, extracts duals for LP, and dispatches facility MILP or portfolio QP models.",
       },
     ],
     quiz: [
@@ -353,14 +388,14 @@ def solve_production_model(
     b = np.array([b_mach, b_asm], dtype=float)
 
     if not integer_only:
-        res = linprog(c, A_ub=A, b_ub=b, bounds=[(0, None), (0, None)], method="highs")
+        res = linprog(c, A_ub=A, b_ub=b, bounds=[(0, None), (0, None)], method="highs", options={"time_limit": 30.0})
         if not res.success or res.x is None:
             return {"status": res.message, "x": None, "objective": None, "slack": None, "raw_duals": None}
         duals = (-res.ineqlin.marginals).tolist()
         slack = res.slack.tolist()
     else:
         constraints = LinearConstraint(A, -np.inf, b)
-        res = milp(c=c, integrality=[1, 1], bounds=Bounds(0, np.inf), constraints=constraints)
+        res = milp(c=c, integrality=[1, 1], bounds=Bounds(0, np.inf), constraints=constraints, options={"time_limit": 30.0, "mip_rel_gap": 0.01})
         if not res.success or res.x is None:
             return {"status": res.message, "x": None, "objective": None, "slack": None, "raw_duals": None}
         duals = None
@@ -385,15 +420,15 @@ def solve_production_model(
         lines: "L11-L16",
         startLine: 11,
         endLine: 16,
-        title: "Continuous LP via HiGHS",
-        desc: "Solves the LP, guards against non-optimal outcomes, and extracts dual shadow prices from res.ineqlin.marginals.",
+        title: "Continuous LP via HiGHS (With Time Limit)",
+        desc: "Solves LP with explicit 30s time limit, guards against failure, and extracts duals from res.ineqlin.marginals.",
       },
       {
-        lines: "L17-L22",
+        lines: "L17-L23",
         startLine: 17,
-        endLine: 22,
+        endLine: 23,
         title: "Pure Integer ILP via Branch & Cut",
-        desc: "Passes integrality=[1, 1] to scipy.optimize.milp (powered by HiGHS Branch-and-Cut).",
+        desc: "Passes integrality=[1, 1], 30s timeout, and 1% MIP gap to scipy.optimize.milp.",
       },
     ],
     quiz: [
@@ -446,9 +481,11 @@ def solve_facility_location(warehouses, customers, fixed_cost, cap, demand, ship
         for j in customers:
             m += x[i, j] <= min(cap[i], demand[j]) * y[i]
 
-    m.solve(pulp.PULP_CBC_CMD(msg=False))
+    m.solve(pulp.PULP_CBC_CMD(msg=False, timeLimit=30, gapRel=0.01, threads=2))
+    if m.status != pulp.LpStatusOptimal:
+        return {"status": pulp.LpStatus[m.status], "cost": None, "open": [], "shipments": {}}
     return {
-        "status": pulp.LpStatus[m.status],
+        "status": "Optimal",
         "cost": pulp.value(m.objective),
         "open": [i for i in warehouses if (pulp.value(y[i]) or 0) > 0.5],
         "shipments": {(i, j): pulp.value(x[i, j]) for i in warehouses for j in customers if (pulp.value(x[i, j]) or 0) > 1e-6},
@@ -558,22 +595,23 @@ def solve_portfolio(mu: np.ndarray, Sigma: np.ndarray, target_return: float) -> 
 
 def verify_solution(x: dict, req: ProductionRequest, tol: float = 1e-6) -> None:
     v, p = x["valves"], x["pumps"]
+    if req.integer_only:
+        if abs(v - round(v)) > tol or abs(p - round(p)) > tol:
+            raise ValueError("Integrality violated")
+        v, p = int(round(v)), int(round(p))
     if v < -tol or p < -tol:
         raise ValueError("Negative production quantity detected")
     if 2 * v + p > req.machining_hours + tol:
         raise ValueError("Machining capacity violated")
     if v + 2 * p > req.assembly_hours + tol:
-        raise ValueError("Assembly capacity violated")
-    if req.integer_only:
-        if abs(v - round(v)) > tol or abs(p - round(p)) > tol:
-            raise ValueError("Integrality violated")`,
+        raise ValueError("Assembly capacity violated")`,
     annotations: [
       {
-        lines: "L3-L13",
+        lines: "L3-L14",
         startLine: 3,
-        endLine: 13,
-        title: "Tolerance-Aware Constraint Verification",
-        desc: "Checks non-negativity, both resource inequalities, and integrality independently of the solver.",
+        endLine: 14,
+        title: "Integrality Snap & Tolerance Verification",
+        desc: "Snaps discrete variables to exact integers before verifying Ax <= b, preventing post-rounding violations.",
       },
     ],
     quiz: [
@@ -661,8 +699,10 @@ def verify_solution(x: dict, req: ProductionRequest, tol: float = 1e-6) -> None:
     calledBy: ["pytest / CI"],
     calls: ["engine.py", "schemas.py"],
     readsWrites: "Asserts exact theoretical benchmarks.",
-    code: `from schemas import ProductionRequest
+    code: `import pytest
+from schemas import ProductionRequest
 from engine import execute_pipeline
+from solvers.validator import verify_solution
 
 def test_workshop_lp_optimum():
     req = ProductionRequest(machining_hours=100, assembly_hours=80, profit_valve=40, profit_pump=50)
@@ -671,14 +711,32 @@ def test_workshop_lp_optimum():
     assert abs(res["x"]["pumps"] - 20.0) < 1e-6
     assert abs(res["objective"] - 2600.0) < 1e-6
     assert abs(res["shadow_prices"]["machining_usd_per_hr"] - 10.0) < 1e-6
-    assert abs(res["shadow_prices"]["assembly_usd_per_hr"] - 20.0) < 1e-6`,
+    assert abs(res["shadow_prices"]["assembly_usd_per_hr"] - 20.0) < 1e-6
+
+def test_workshop_ilp_lattice():
+    req = ProductionRequest(machining_hours=10.5, assembly_hours=11.0, profit_valve=40, profit_pump=30, integer_only=True)
+    res = execute_pipeline(req)
+    assert res["x"] == {"valves": 3.0, "pumps": 4.0}
+    assert res["shadow_prices"] is None
+
+def test_validator_rejects_over_capacity():
+    req = ProductionRequest(machining_hours=100, assembly_hours=80)
+    with pytest.raises(ValueError):
+        verify_solution({"valves": 60, "pumps": 0}, req)`,
     annotations: [
       {
-        lines: "L4-L11",
-        startLine: 4,
-        endLine: 11,
-        title: "Primal & Dual Regression Check",
-        desc: "Verifies x* = (40, 20), Z* = 2600, and Strong Duality (100*10 + 80*20 = 2600).",
+        lines: "L6-L18",
+        startLine: 6,
+        endLine: 18,
+        title: "LP Strong Duality & ILP Lattice Tests",
+        desc: "Locks in x*=(40,20), Strong Duality (100*10 + 80*20 = 2600), and discrete Branch-and-Cut.",
+      },
+      {
+        lines: "L20-L23",
+        startLine: 20,
+        endLine: 23,
+        title: "Safety Validator Negative Test",
+        desc: "Proves verify_solution rejects over-capacity plans with ValueError.",
       },
     ],
     quiz: [
@@ -712,8 +770,8 @@ export const TWELVE_LESSONS: LessonStep[] = [
     mathBridge: "NumPy stores decision vectors c, b and constraint matrix A in contiguous IEEE-754 float64 arrays. SciPy bundles the open-source MIT HiGHS Simplex + Branch-and-Cut engine; PuLP writes LP/MILP algebra cleanly; CVXPY verifies convexity via Disciplined Convex Programming.",
     saasPlaybook: "Start every commercial optimization SaaS with permissive-license engines (SciPy/HiGHS = MIT, OR-Tools = Apache 2.0, CVXPY = Apache 2.0) so you owe 0 USD per customer seat. Add Gurobi or CPLEX only when enterprise scale demands OEM licensing.",
     file: "requirements.txt",
-    command: "python -m venv .venv && pip install -r requirements.txt",
-    checkpoint: "python -c \"import scipy, pulp, cvxpy, fastapi; print('OK')\"",
+    command: "python -m venv .venv && source .venv/bin/activate  # Windows: .venv\\Scripts\\Activate.ps1 && pip install -r requirements.txt",
+    checkpoint: "Create models/__init__.py, solvers/__init__.py, tests/__init__.py and run: python -c \"import scipy, pulp, cvxpy, fastapi; print('OK')\"",
     simulatedOutput: `$ python -m venv .venv && pip install -r requirements.txt
 Successfully installed cvxpy-1.5.3 fastapi-0.115.0 numpy-2.1.2 pulp-2.9.0 pydantic-2.9.2 pytest-8.3.3 scipy-1.14.1 uvicorn-0.32.0
 $ python -c "import scipy, pulp, cvxpy, fastapi; print('OK')"
@@ -842,9 +900,9 @@ machining_hours: Input should be greater than 0`,
         explanation: "Calls HiGHS dual Simplex, checks res.success before reading arrays (preventing NoneType crashes on infeasibility), and flips dual marginals back to +profit.",
       },
       {
-        lines: "L24-L30",
+        lines: "L24-L31",
         startLine: 24,
-        endLine: 30,
+        endLine: 31,
         title: "Business-Readable JSON Output",
         explanation: "Negates -res.fun back into +2600.0 USD profit and labels slacks and duals with domain names.",
       },
@@ -922,24 +980,24 @@ machining_hours: Input should be greater than 0`,
 {'status': 'Optimal', 'x': {'valves': 3.0, 'pumps': 4.0}, 'objective': 240.0, 'slack': {'machining': 0.5, 'assembly': 0.0}, 'raw_duals': None}`,
     lineGuides: [
       {
-        lines: "L1-L4",
+        lines: "L1-L6",
         startLine: 1,
-        endLine: 4,
-        title: "Import MILP & Constraint Primitives",
-        explanation: "scipy.optimize.milp separates Bounds (0 <= x < inf) from LinearConstraint(-inf <= Ax <= b) cleanly.",
+        endLine: 6,
+        title: "Keep Same Module Signature (LP + ILP Toggle)",
+        explanation: "Never overwrite your LP file! Adding an `else:` branch inside solve_production_model lets the API toggle LP vs ILP with one boolean flag.",
       },
       {
-        lines: "L5-L10",
-        startLine: 5,
-        endLine: 10,
+        lines: "L17-L23",
+        startLine: 17,
+        endLine: 23,
         title: "Enforce Z_>=0 Lattice via integrality=[1, 1]",
-        explanation: "Setting integrality=1 on both columns activates HiGHS Branch-and-Cut; notice raw_duals becomes None because discrete problems do not yield continuous LP shadow prices.",
+        explanation: "Passing integrality=[1, 1], 30s time_limit, and 1% mip_rel_gap invokes HiGHS Branch-and-Cut; notice raw_duals stays None for integer models.",
       },
       {
-        lines: "L11",
-        startLine: 11,
-        endLine: 11,
-        title: "Verify Integer Output",
+        lines: "L25-L31",
+        startLine: 25,
+        endLine: 31,
+        title: "Verify Integer Output & Slack",
         explanation: "At b=[10.5, 11], the LP optimum (3.167, 4.167) yields 251.67 USD, while exact integer Branch-and-Cut finds (3, 4) for 240.0 USD (0.5 hr Machining slack).",
       },
     ],
@@ -953,17 +1011,7 @@ machining_hours: Input should be greater than 0`,
       correctIndex: 1,
       explanation: "Adding 0.1 hours to an integer constraint might change profit by 0 USD (still same integer lattice) or jump abruptly—hence shadow prices only apply to continuous LPs.",
     },
-    code: `from scipy.optimize import milp, LinearConstraint, Bounds
-import numpy as np
-
-# Enforce x1, x2 in Z_>=0
-res = milp(
-    c=np.array([-40.0, -30.0]),
-    integrality=[1, 1],
-    bounds=Bounds(0, np.inf),
-    constraints=LinearConstraint(np.array([[2.0, 1.0], [1.0, 2.0]]), -np.inf, np.array([10.5, 11.0])),
-)
-print("Integer optimum:", res.x, "Z*:", -res.fun)`,
+    code: OPT_SAAS_FILES[4].code,
   },
   {
     id: 6,
@@ -1079,25 +1127,18 @@ print("Integer optimum:", res.x, "Z*:", -res.fun)`,
 Verified!`,
     lineGuides: [
       {
-        lines: "L3-L5",
+        lines: "L3-L7",
         startLine: 3,
-        endLine: 5,
-        title: "Non-Negativity Guard (-1e-6 Tolerance)",
-        explanation: "Rejects meaningfully negative quantities while tolerating tiny solver roundoff like -1e-12.",
+        endLine: 7,
+        title: "Post-Rounding Integer Snap",
+        explanation: "Snaps integer variables to int(round(...)) before checking capacities so float roundoff never slips a hidden violation past Ax <= b.",
       },
       {
-        lines: "L6-L9",
-        startLine: 6,
-        endLine: 9,
-        title: "Original Resource Inequalities",
-        explanation: "Re-evaluates 2*v + p <= machining_hours and v + 2*p <= assembly_hours completely independently of SciPy matrices.",
-      },
-      {
-        lines: "L10-L12",
-        startLine: 10,
-        endLine: 12,
-        title: "Discrete Integrality Verification",
-        explanation: "When integer_only=True, checks every discrete variable sits within 1e-6 of an exact integer.",
+        lines: "L8-L13",
+        startLine: 8,
+        endLine: 13,
+        title: "Independent Resource & Non-Negativity Check",
+        explanation: "Re-evaluates 2*v + p <= machining_hours and v + 2*p <= assembly_hours within 1e-6 completely independently of SciPy matrices.",
       },
     ],
     quiz: {
@@ -1128,25 +1169,25 @@ Verified!`,
 {'status': 'Optimal', 'x': {'valves': 40.0, 'pumps': 20.0}, 'objective': 2600.0, 'slack': {'machining': 0.0, 'assembly': 0.0}, 'raw_duals': [10.0, 20.0], 'shadow_prices': {'machining_usd_per_hr': 10.0, 'assembly_usd_per_hr': 20.0}}`,
     lineGuides: [
       {
-        lines: "L1-L4",
+        lines: "L1-L6",
         startLine: 1,
-        endLine: 4,
+        endLine: 6,
         title: "Clean Modular Imports",
-        explanation: "Pulls schema, LP/ILP solver, validator, and economic dual interpreter into one orchestrator.",
+        explanation: "Imports schemas, production LP/ILP, facility MILP, portfolio QP, validator, and sensitivity analyzer.",
       },
       {
-        lines: "L6-L16",
-        startLine: 6,
-        endLine: 16,
+        lines: "L8-L18",
+        startLine: 8,
+        endLine: 18,
         title: "Solve & Infeasibility Early Exit",
         explanation: "Executes HiGHS and safely exits early with shadow_prices=None if the user's constraints are infeasible.",
       },
       {
-        lines: "L17-L21",
-        startLine: 17,
-        endLine: 21,
-        title: "Post-Solve Verification & Dual Merge",
-        explanation: "Verifies constraints within 1e-6, computes shadow prices only for continuous LPs, and returns one combined payload.",
+        lines: "L19-L29",
+        startLine: 19,
+        endLine: 29,
+        title: "Verify, Extract Duals & Dispatch Models",
+        explanation: "Checks constraints within 1e-6, extracts duals for LP, and dispatches facility MILP or portfolio QP via dispatch_model().",
       },
     ],
     quiz: {
@@ -1218,34 +1259,35 @@ Worker lock ready: True`,
     goal: "Expose clean HTTP 202 Accepted job submission and HTTP 200 OK status polling with automatic OpenAPI docs.",
     plainEnglish: "main.py is the thin front door connecting your Next.js / React frontend to the background solver worker. When the user clicks 'Optimize Plan', the browser sends JSON to POST /v1/jobs, gets back a tracking ticket (job_id) in under 10 milliseconds, and polls GET /v1/jobs/{job_id} until results appear.",
     mathBridge: "FastAPI validates incoming floats against ProductionRequest automatically, returns HTTP 422 on invalid bounds, assigns a UUID4 job ticket, dispatches run_optimization_job asynchronously, and hands out immutable shallow snapshots dict(JOBS[job_id]).",
-    saasPlaybook: "FastAPI generates interactive Swagger docs at /docs automatically! In production, add API-key / JWT org_id auth middleware and query PostgreSQL COUNT(*) active jobs per organization to enforce Starter vs. Enterprise concurrency quotas.",
+    saasPlaybook: "Connect any Next.js/React form directly using `fetch('http://localhost:8000/v1/jobs', { method: 'POST', headers: {'Content-Type':'application/json', 'X-API-Key': orgKey}, body: JSON.stringify(payload) })`, read `job_id` from the 202 response, and poll `GET /v1/jobs/{job_id}` every 500ms until status === 'COMPLETED'.",
     file: "main.py",
     command: "uvicorn main:app --reload --port 8000",
-    checkpoint: "Open http://localhost:8000/docs, submit POST /v1/jobs (202), then poll GET /v1/jobs/{job_id} (200).",
+    checkpoint: "Open http://localhost:8000/docs, test /health, POST /v1/jobs (202), GET /v1/jobs/{id}, /duals, and /v1/scenarios/compare.",
     simulatedOutput: `INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
 INFO:     127.0.0.1:54112 - "POST /v1/jobs HTTP/1.1" 202 Accepted
-INFO:     127.0.0.1:54114 - "GET /v1/jobs/8d2a... HTTP/1.1" 200 OK`,
+INFO:     127.0.0.1:54114 - "GET /v1/jobs/8d2a... HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54118 - "POST /v1/scenarios/compare HTTP/1.1" 200 OK`,
     lineGuides: [
       {
-        lines: "L1-L6",
+        lines: "L1-L14",
         startLine: 1,
-        endLine: 6,
-        title: "App Wiring & Imports",
-        explanation: "Connects FastAPI routes strictly to Pydantic schemas and the async job dispatcher—zero raw SciPy/NumPy math lives in HTTP handlers.",
+        endLine: 14,
+        title: "FastAPI App & CORS Middleware",
+        explanation: "Adds CORSMiddleware for localhost:3000 browsers so a React/Next.js frontend can POST optimization jobs cleanly.",
       },
       {
-        lines: "L8-L15",
-        startLine: 8,
-        endLine: 15,
-        title: "Non-Blocking 202 Accepted Submission",
-        explanation: "Creates UUID job_id, safely persists QUEUED snapshot under JOBS_LOCK, queues the background task, and returns immediately.",
+        lines: "L19-L26",
+        startLine: 19,
+        endLine: 26,
+        title: "Non-Blocking Tenant-Scoped 202 Submission",
+        explanation: "Extracts X-API-Key org_id, persists QUEUED state under JOBS_LOCK, queues worker execution, and returns 202 Accepted.",
       },
       {
-        lines: "L17-L22",
-        startLine: 17,
-        endLine: 22,
-        title: "Thread-Safe Polling & 404 Handling",
-        explanation: "Raises HTTP 404 for unknown IDs or returns a snapshot containing status plus primal/dual optimization results.",
+        lines: "L28-L46",
+        startLine: 28,
+        endLine: 46,
+        title: "Polling, Dual Export & Scenario Compare",
+        explanation: "Protects GET /v1/jobs/{id} per org_id, exports /duals, and computes exact LP vs ILP integrality gap on /v1/scenarios/compare.",
       },
     ],
     quiz: {
@@ -1266,36 +1308,38 @@ INFO:     127.0.0.1:54114 - "GET /v1/jobs/8d2a... HTTP/1.1" 200 OK`,
     mathBridge: "Checks primal optimum x* = (40, 20), optimal profit Z* = 2600.0, dual shadow prices y* = (10, 20), and indirectly locks in Strong Duality (100*10 + 80*20 = 2600 = c^T x*) within 1e-6.",
     saasPlaybook: "Before shipping ANY SaaS release, run pytest in GitHub Actions with test cases for: (1) known hand-solved optimum, (2) known infeasible input, (3) integer vs LP integrality gap, and (4) scaling stress tests (large vs tiny coefficients).",
     file: "tests/test_optimization.py",
-    command: "pytest -v",
-    checkpoint: "All assertions pass (x*=(40,20), Z*=2600, duals=(10,20)) within 1e-6.",
-    simulatedOutput: `$ pytest -v
+    command: "python -m pytest -v",
+    checkpoint: "All 3 regression tests pass (LP Strong Duality, ILP Lattice, Validator Rejection).",
+    simulatedOutput: `$ python -m pytest -v
 ============================= test session starts =============================
-collected 1 item
+collected 3 items
 
-tests/test_optimization.py::test_workshop_lp_optimum PASSED              [100%]
+tests/test_optimization.py::test_workshop_lp_optimum PASSED              [ 33%]
+tests/test_optimization.py::test_workshop_ilp_lattice PASSED             [ 66%]
+tests/test_optimization.py::test_validator_rejects_over_capacity PASSED  [100%]
 
-============================== 1 passed in 0.14s ==============================`,
+============================== 3 passed in 0.19s ==============================`,
     lineGuides: [
       {
-        lines: "L1-L2",
+        lines: "L1-L4",
         startLine: 1,
-        endLine: 2,
+        endLine: 4,
         title: "Test Pipeline Imports",
-        explanation: "Exercises the real schema + model + validator + dual pipeline end-to-end.",
+        explanation: "Exercises Pydantic schemas, HiGHS LP/ILP solver, and independent constraint validator end-to-end.",
       },
       {
-        lines: "L4-L6",
-        startLine: 4,
-        endLine: 6,
-        title: "Run Hand-Verified Benchmark",
-        explanation: "Submits the canonical workshop problem (b=[100, 80], c=[40, 50]) we already solved by hand.",
+        lines: "L6-L18",
+        startLine: 6,
+        endLine: 18,
+        title: "Assert LP Strong Duality & ILP Lattice",
+        explanation: "Verifies x*=(40,20), Z*=2600, duals=(10,20) within 1e-6, plus discrete Branch-and-Cut optimum (3, 4).",
       },
       {
-        lines: "L7-L11",
-        startLine: 7,
-        endLine: 11,
-        title: "Assert Primal, Objective & Duals (1e-6)",
-        explanation: "Verifies Valves=40, Pumps=20, Z*=2600, Machining dual=10, and Assembly dual=20 within floating-point precision.",
+        lines: "L20-L23",
+        startLine: 20,
+        endLine: 23,
+        title: "Assert Validator Catches Bad Solutions",
+        explanation: "Confirms verify_solution raises ValueError on an infeasible 60-valve plan so unsafe plans never ship.",
       },
     ],
     quiz: {
@@ -1324,8 +1368,8 @@ export function solveWorkshopExact(params: {
   profit_pump: number;
   integer_only?: boolean;
 }) {
-  const b1 = Math.max(0.1, params.machining_hours);
-  const b2 = Math.max(0.1, params.assembly_hours);
+  const b1 = Math.max(1e-6, params.machining_hours);
+  const b2 = Math.max(1e-6, params.assembly_hours);
   const c1 = Math.max(0, params.profit_valve);
   const c2 = Math.max(0, params.profit_pump);
   const eps = 1e-9;

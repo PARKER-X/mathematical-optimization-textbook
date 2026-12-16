@@ -17,8 +17,49 @@ readingTime: "26 min"
 ## 1. Divide and Conquer for Giant Models
 
 When an LP/MILP has $10$ million variables (cutting stock, crew pairing) or $1,000$ stochastic scenarios, loading the full matrix into memory crashes solvers. Decomposition splits the problem into a **Master Problem** and independent **Subproblems**:
-- **Column Generation (Dantzig-Wolfe):** Starts with a small subset of variables (columns) in a Restricted Master Problem; uses dual prices $\pi$ to solve a **Pricing Subproblem** that generates only profitable new columns ($\bar{c}_j < 0$).
+- **Column Generation (Dantzig-Wolfe):** Starts with a small subset of variables (columns) in a Restricted Master Problem; uses dual prices $(\pi, \sigma)$ to solve a **Pricing Subproblem** that generates only profitable new columns ($\bar{c}_p < 0$).
 - **Benders Decomposition:** Fixes complicating integer/first-stage variables $x$ in the Master; solves continuous subproblems $y$ to generate **feasibility and optimality cuts** back to the Master.
+- **Lagrangian Relaxation:** Moves complicating constraints into the objective with dual penalties $\lambda$, decoupling hard models into fast independent subproblems optimized via **Subgradient Ascent**.
+
+## 2. Dantzig-Wolfe Decomposition & Column Generation
+
+Consider a block-angular LP with coupling constraints $\sum_{k=1}^K A_k x_k = b$ (or $\ge b$) linking $K$ otherwise independent bounded polyhedra $\mathcal{P}_k = \{ x_k \ge 0 : D_k x_k = d_k \}$:
+
+$$
+\min \; \sum_{k=1}^K c_k^T x_k \quad \text{s.t.} \quad \sum_{k=1}^K A_k x_k = b, \qquad x_k \in \mathcal{P}_k \quad (k = 1, \dots, K).
+$$
+
+By the **Minkowski-Weyl Theorem**, every point in a bounded polytope $\mathcal{P}_k$ is a convex combination of its extreme points $\{x_{kp}\}_{p \in P_k}$:
+
+$$
+x_k = \sum_{p \in P_k} \lambda_{kp} x_{kp}, \qquad \sum_{p \in P_k} \lambda_{kp} = 1, \qquad \lambda_{kp} \ge 0.
+$$
+
+Substituting this representation into the coupling constraints yields the **Dantzig-Wolfe Master LP** (solved iteratively over a small subset $P_k' \subset P_k$ in the Restricted Master Problem, RMP):
+
+$$
+\begin{aligned}
+\min_{\lambda \ge 0} \quad & \sum_{k=1}^K \sum_{p \in P_k'} (c_k^T x_{kp}) \, \lambda_{kp} \\
+\text{s.t.} \quad & \sum_{k=1}^K \sum_{p \in P_k'} (A_k x_{kp}) \, \lambda_{kp} = b && \big(\text{dual } \pi\big) \\
+& \sum_{p \in P_k'} \lambda_{kp} = 1 \quad \forall k \in \{1, \dots, K\} && \big(\text{dual } \sigma_k\big)
+\end{aligned}
+$$
+
+Each column $p$ from block $k$ has objective cost $c^T x_p$ and constraint column $\begin{bmatrix} A x_p \\ e_k \end{bmatrix}$ (suppressing the block subscript on $c, A, x_p$ for readability). Pairing it with the Master duals $(\pi, \sigma_k)$ gives the **pricing reduced cost**:
+
+$$
+\bar{c}_p = c^T x_p - \pi^T (A x_p) - \sigma_k = (c - A^T \pi)^T x_p - \sigma_k.
+$$
+
+To check whether any unseen extreme point $x_p \in \mathcal{P}_k$ can improve the RMP, the **Pricing Subproblem** for block $k$ solves:
+
+$$
+\min_{x \in \mathcal{P}_k} \; (c - A^T \pi)^T x - \sigma_k.
+$$
+
+- If the minimum reduced cost is strictly negative ($\bar{c}_p < 0$), we append the column $(c^T x_p, A x_p, e_k)$ to the RMP and re-solve.
+- If $\bar{c}_p \ge 0$ for every block $k = 1, \dots, K$, dual feasibility holds across all exponentially many columns and the current RMP solution is **globally LP-optimal**.
+- *(Note: If $\mathcal{P}_k$ is unbounded, extreme rays $r_{kq}$ also enter the Master with $\lambda_{kq} \ge 0$ and a coefficient of $0$ in the convexity constraint $\sum_p \lambda_{kp} = 1$. Meanwhile, in symmetric problems like Cutting Stock below, identical blocks aggregate into non-negative pattern counts $x_p \ge 0$, absorbing the convexity constraints.)*
 
 <StepDerivation
   title="How Column Generation Works (Cutting Stock)"
@@ -41,7 +82,7 @@ When an LP/MILP has $10$ million variables (cutting stock, crew pairing) or $1,0
   ]}
 />
 
-## 2. Worked Example: Cutting Stock Pricing
+## 3. Worked Example: Cutting Stock Pricing
 
 <WorkedExample number="33.1" title="Pricing a New Paper Roll Pattern">
 A paper mill cuts $100\text{ cm}$ master rolls into widths $w = [45, 36, 31]\text{ cm}$. Current Master duals are $\pi = [0.50, 0.40, 0.35]$. Solving the knapsack pricing subproblem $\max \; 0.50 a_1 + 0.40 a_2 + 0.35 a_3$ s.t. $45a_1 + 36a_2 + 31a_3 \le 100$:
@@ -55,6 +96,73 @@ A paper mill cuts $100\text{ cm}$ master rolls into widths $w = [45, 36, 31]\tex
   hint="1 - (0.60 * 2)"
   explanation="1 - 1.20 = -0.20 < 0, so pattern [2, 0, 0] improves the objective!"
 />
+
+## 4. Benders Decomposition: Walkthrough & Modern Enhancements
+
+In a two-stage model $\min_{x \in \mathcal{X}} c^T x + Q(x)$ with continuous recourse $Q(x) = \min_{y \ge 0} \{ q^T y : W y \ge h - T x \}$, the Master Problem replaces $Q(x)$ with a scalar epigraph variable $\theta$ and builds an outer approximation from dual solutions $u^*$ (**optimality cuts** $\theta \ge (u^*)^T(h - T x)$) and dual rays $r^*$ (**feasibility cuts** $(r^*)^T(h - T x) \le 0$).
+
+<WorkedExample number="33.2" title="2-Iteration Numerical Benders Walkthrough">
+A plant chooses first-stage capacity $x \in [0, 6]$ at $2$ USD per unit to serve demand $d = 5$, using internal production $y_1 \le x$ ($1$ USD/unit) and emergency outsourcing $y_2 \ge 0$ ($6$ USD/unit):
+
+$$
+\min_{x \in [0, 6]} \; 2x + Q(x), \qquad Q(x) = \min_{y_1, y_2 \ge 0} \big\{ y_1 + 6 y_2 : y_1 + y_2 \ge 5, \; -y_1 \ge -x \big\}.
+$$
+
+The subproblem dual (with $u_1 \ge 0$ on demand and $u_2 \ge 0$ on capacity) is:
+
+$$
+Q(x) = \max_{u_1, u_2 \ge 0} \; 5 u_1 - x u_2 \quad \text{s.t.} \quad u_1 - u_2 \le 1, \quad u_1 \le 6.
+$$
+
+Start the Relaxed Master with $\theta \ge 0$ (valid because $y_1, y_2 \ge 0$ have positive costs).
+
+1. **Iteration 1:**
+   - **Master:** $\min \; 2x + \theta$ s.t. $0 \le x \le 6,\, \theta \ge 0$ yields $\hat{x}^{(1)} = 0$, $\hat{\theta}^{(1)} = 0$, giving lower bound $\text{LB}_1 = 0$ USD.
+   - **Subproblem at $\hat{x}^{(1)} = 0$:** Must outsource all $5$ units ($y_1 = 0, y_2 = 5$), so $Q(0) = 30$ USD and $\text{UB}_1 = 2(0) + 30 = 30$ USD. Optimal dual vertex is $u^{*(1)} = (6, 5)$ (since $5(6) - 0(5) = 30$).
+   - **Optimality Cut 1:** $\theta \ge 5(6) - 5x \implies \theta \ge 30 - 5x$.
+2. **Iteration 2:**
+   - **Master:** $\min \; 2x + \theta$ s.t. $0 \le x \le 6,\, \theta \ge 0,\, \theta \ge 30 - 5x$. Testing endpoints: $x=0$ gives $2(0)+30 = 30$; $x=6$ gives $2(6)+0 = 12$. Thus the Master jumps to $\hat{x}^{(2)} = 6$, $\hat{\theta}^{(2)} = 0$, raising $\text{LB}_2 = 12$ USD.
+   - **Subproblem at $\hat{x}^{(2)} = 6$:** Internal capacity covers demand ($y_1 = 5, y_2 = 0$), so $Q(6) = 5$ USD and $\text{UB}_2 = \min(30, 2(6) + 5) = 17$ USD. Evaluating dual vertices at $x = 6$ picks $u^{*(2)} = (1, 0)$ (objective $5(1) - 6(0) = 5$).
+   - **Optimality Cut 2:** $\theta \ge 5(1) - 0 x \implies \theta \ge 5$.
+3. **Convergence Check (Iteration 3 Master):**
+   - **Master:** With both cuts active ($\theta \ge 30 - 5x$ and $\theta \ge 5$), minimizing $2x + \theta$ puts the optimum at their intersection $30 - 5x = 5 \implies \hat{x}^{(3)} = 5$, $\hat{\theta}^{(3)} = 5$, with $\text{LB}_3 = 2(5) + 5 = 15$ USD.
+   - Since $Q(5) = 5$ gives $\text{UB}_3 = 2(5) + 5 = 15 = \text{LB}_3$, the gap is $0$ USD and **$x^* = 5$ ($Z^* = 15$ USD) is proven globally optimal!**
+</WorkedExample>
+
+In production large-scale MILPs, vanilla Benders is upgraded with three key techniques:
+- **Multi-Cut Benders:** In stochastic programming with scenarios $\omega \in \Omega$ (probabilities $p_\omega$), instead of one aggregated epigraph $\theta \ge \sum_\omega p_\omega Q_\omega(x)$, introduce one variable $\theta_\omega$ per scenario and minimize $c^T x + \sum_\omega p_\omega \theta_\omega$. Adding $|\Omega|$ disaggregated cuts $\theta_\omega \ge (u_\omega^*)^T(h_\omega - T_\omega x)$ per iteration preserves scenario-specific curvature and typically slashes Master iterations, trading slightly larger Master LPs for much faster convergence.
+- **Magnanti-Wong Pareto-Optimal Cuts:** When a subproblem is primal degenerate (common in network flows and assignment), multiple dual optima $u^*$ exist at $\hat{x}$—and naive simplex choices often produce weak cuts that are tight at $\hat{x}$ but loose elsewhere. Given a **core point** $x^0$ in the relative interior of $\text{conv}(\mathcal{X})$, solve a secondary dual LP that maximizes $(u)^T(h - T x^0)$ subject to $u \in \mathcal{D}$ and $u^T(h - T \hat{x}) = Q(\hat{x})$. The resulting cut is **Pareto-optimal** (undominated across $\mathcal{X}$), dramatically accelerating convergence.
+- **Single-Tree Branch-and-Benders-Cut:** Re-solving an MILP Master from scratch at every Benders iteration wastes work by discarding the entire Branch-and-Bound tree repeatedly. Instead, solve **one single Branch-and-Bound tree** on $(x, \theta)$ and register a **lazy constraint callback**. Whenever the solver discovers an integer candidate $(\hat{x}, \hat{\theta})$, the callback solves the subproblem(s) at $\hat{x}$ and injects violated feasibility or optimality cuts directly into the active tree—often cutting runtime by an order of magnitude.
+
+## 5. Lagrangian Relaxation & Subgradient Optimization
+
+When a problem has a clean, easy substructure $X$ (such as independent knapsacks, shortest paths, or unit-commitment blocks) coupled by complicating constraints $A x \ge b$, **Lagrangian Relaxation** dualizes those linking constraints into the objective with non-negative Lagrange multipliers $\lambda \ge 0$:
+
+$$
+Z^* = \min_{x \in X} \big\{ c^T x : A x \ge b \big\} \qquad \Longrightarrow \qquad Z_D(\lambda) = \min_{x \in X} \big\{ c^T x + \lambda^T (b - A x) \big\}.
+$$
+
+Rearranging $c^T x + \lambda^T (b - A x) = \lambda^T b + (c - A^T \lambda)^T x$ reveals why this scales: the coupling rows vanish from the constraints, so $Z_D(\lambda)$ decomposes into independent subproblems over $X$.
+
+- **Weak Duality ($Z_D(\lambda) \le Z^*$):** Let $x^*$ be any optimal feasible solution ($x^* \in X$ and $A x^* \ge b$). Because $b - A x^* \le 0$ and $\lambda \ge 0$, the penalty term satisfies $\lambda^T (b - A x^*) \le 0$. Taking the minimum over all $x \in X$ gives:
+  $$
+  Z_D(\lambda) = \min_{x \in X} \big\{ c^T x + \lambda^T (b - A x) \big\} \le c^T x^* + \lambda^T (b - A x^*) \le c^T x^* = Z^*.
+  $$
+  Thus **every $\lambda \ge 0$ yields a valid global lower bound** $Z_D(\lambda) \le Z^*$, and the tightest bound comes from solving the concave **Lagrangian Dual** $Z_{\text{LD}} = \max_{\lambda \ge 0} Z_D(\lambda)$. When $X$ lacks the integrality property (i.e., $\text{conv}(X)$ is strictly tighter than its LP relaxation), $Z_{\text{LD}}$ can strictly beat the LP relaxation bound ($Z_{\text{LP}} < Z_{\text{LD}} \le Z^*$). *(For $\le$ constraints $Ax \le b$, swap the residual to $Ax - b$ with $\lambda \ge 0$; for equalities $Ax = b$, leave $\lambda \in \mathbb{R}^m$ unconstrained in sign.)*
+
+- **Polyak Step-Size Subgradient Ascent:** Because $Z_D(\lambda)$ is a pointwise minimum of affine functions of $\lambda$, it is concave but non-differentiable at points where multiple $x \in X$ tie for the minimum. At iterate $\lambda^k$, let $x^k \in \arg\min_{x \in X} \{ c^T x + (\lambda^k)^T(b - A x) \}$. Then for every $\lambda$:
+  $$
+  Z_D(\lambda) \le c^T x^k + \lambda^T(b - A x^k) = Z_D(\lambda^k) + (b - A x^k)^T (\lambda - \lambda^k),
+  $$
+  proving that $g^k = b - A x^k$ is a valid subgradient (supergradient) of $Z_D$ at $\lambda^k$. To maximize $Z_D(\lambda)$ over $\lambda \ge 0$, **Projected Subgradient Ascent** updates:
+  $$
+  \lambda^{k+1} = \big[ \lambda^k + t_k (b - A x^k) \big]_+,
+  $$
+  where $[\cdot]_+ = \max(0, \cdot)$ applies componentwise. Using the **Polyak step size** with a scalar $\alpha_k \in (0, 2)$ and best known primal upper bound $\hat{Z} \ge Z^*$ (typically found by repairing $x^k$ into a feasible heuristic solution):
+  $$
+  t_k = \frac{\alpha_k \big( \hat{Z} - Z_D(\lambda^k) \big)}{\| b - A x^k \|_2^2},
+  $$
+  guarantees monotonic distance reduction toward an optimal dual multiplier $\lambda^*$ whenever $Z_D(\lambda^k) < Z^*$. In practice, initialize $\alpha_0 = 2.0$ and halve $\alpha_k$ whenever $Z_D$ fails to reach a new best bound over a fixed patience window (e.g., $15$–$20$ iterations).
 
 <ChapterSummary>
 - **Column Generation** adds profitable variables lazily via dual prices; **Benders** adds cuts (rows) lazily.

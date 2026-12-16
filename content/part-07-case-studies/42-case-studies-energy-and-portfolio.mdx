@@ -82,7 +82,11 @@ prob = cp.Problem(
 for r in [0.08, 0.11, 0.14, 0.16]:
     target.value = r
     prob.solve()
-    print(f"Target={r:.2f} -> Std={np.sqrt(prob.value):.4f}, Weights={np.round(w.value, 3)}")`}
+    if prob.status not in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE) or w.value is None:
+        print(f"Target={r:.2f} -> Solver failed: {prob.status}")
+        continue
+    std = np.sqrt(max(0.0, float(prob.value)))
+    print(f"Target={r:.2f} -> Std={std:.4f}, Weights={np.round(w.value, 3)}")`}
   guides={[
     {
       lines: "L4-L10",
@@ -106,11 +110,11 @@ for r in [0.08, 0.11, 0.14, 0.16]:
       explanation: "Minimizes variance subject to expected return >= target, full investment sum(w) == 1, and no short-selling w >= 0.",
     },
     {
-      lines: "L21-L24",
+      lines: "L21-L28",
       startLine: 21,
-      endLine: 24,
-      title: "Tracing the Efficient Frontier",
-      explanation: "Loops over target returns 8%..16%, solves globally in milliseconds, and prints portfolio standard deviation sqrt(w^T Sigma w).",
+      endLine: 28,
+      title: "Tracing the Efficient Frontier Safely",
+      explanation: "Sweeps target returns 8%..16%, verifies status in (OPTIMAL, OPTIMAL_INACCURATE) with non-None w.value, clamps variance >= 0 before sqrt, and prints portfolio volatility.",
     },
   ]}
 />

@@ -31,7 +31,53 @@ Explore KKT complementary slackness interactively by sliding $b$:
 
 <KKTViz />
 
-## 2. Worked Examples: Solving KKT by Hand
+## 2. Constraint Qualifications: LICQ, MFCQ, and Slater's Condition
+
+At a feasible point $x^*$, let $\mathcal{A}(x^*) = \{ i \in \{1, \dots, m\} : g_i(x^*) = 0 \}$ denote the **active inequality set**. Without a geometric regularity condition—called a **Constraint Qualification (CQ)**—the linearized constraint gradients can collapse or become degenerate (for example, $g(x) = x^2 \le 0$ at $x^* = 0$ gives $\nabla g(0) = 0$), breaking KKT necessity even at a global optimum. Three CQs appear throughout NLP theory and solvers:
+
+1. **LICQ (Linear Independence Constraint Qualification):** Holds at $x^*$ if the set of active inequality gradients and all equality gradients
+   $$\{\nabla g_i(x^*)\}_{i \in \mathcal{A}(x^*)} \cup \{\nabla h_j(x^*)\}_{j=1}^p$$
+   is **linearly independent**. When LICQ holds at a local minimum $x^*$, the KKT multiplier vector $(\mu^*, \lambda^*)$ is **unique**.
+2. **MFCQ (Mangasarian–Fromovitz Constraint Qualification):** Strictly weaker than LICQ (allowing linearly dependent active inequalities, yielding a nonempty bounded polytope of multipliers rather than a unique pair). MFCQ holds at $x^*$ if:
+   - the equality gradients $\{\nabla h_j(x^*)\}_{j=1}^p$ are linearly independent, and
+   - there exists a direction $d \in \mathbb{R}^n$ such that $\nabla h_j(x^*)^T d = 0$ for all $j = 1, \dots, p$ and $\nabla g_i(x^*)^T d < 0$ for all $i \in \mathcal{A}(x^*)$.
+   Notice that $\text{LICQ} \implies \text{MFCQ}$, because full row rank of the active Jacobian guarantees a solution to $\nabla h(x^*)^T d = \mathbf{0}, \; \nabla g_{\mathcal{A}}(x^*)^T d = -\mathbf{1}$.
+3. **Slater's Condition (Convex Programs):** When $f$ and every $g_i$ are convex and every $h_j(x) = a_j^T x - b_j$ is affine, Slater's condition holds if there exists a strictly feasible point $\bar{x}$ in the relative interior of the domain satisfying
+   $$g_i(\bar{x}) < 0 \quad \text{for all non-affine } g_i, \qquad h_j(\bar{x}) = 0 \quad \forall j = 1, \dots, p.$$
+   Unlike LICQ and MFCQ (which test derivatives at $x^*$), Slater's condition is a global property of the feasible set that guarantees both KKT necessity and zero duality gap.
+
+## 3. Second-Order Necessary & Sufficient KKT Conditions
+
+First-order KKT conditions cannot distinguish a constrained local minimum from a constrained saddle point or local maximum. When $f, g_i, h_j \in C^2$, curvature is governed by the **Lagrangian Hessian**:
+$$\nabla^2_{xx}\mathcal{L}(x^*, \mu^*, \lambda^*) = \nabla^2 f(x^*) + \sum_{i=1}^m \mu_i^* \nabla^2 g_i(x^*) + \sum_{j=1}^p \lambda_j^* \nabla^2 h_j(x^*),$$
+evaluated *not* over all of $\mathbb{R}^n$, but only over the **critical cone** $\mathcal{C}(x^*, \mu^*)$ of feasible first-order directions along which the linearized objective neither increases nor decreases:
+$$\mathcal{C}(x^*, \mu^*) = \left\{ d \in \mathbb{R}^n : \begin{aligned} &\nabla h_j(x^*)^T d = 0 && \forall j = 1, \dots, p, \\ &\nabla g_i(x^*)^T d = 0 && \forall i \in \mathcal{A}(x^*) \text{ with } \mu_i^* > 0, \\ &\nabla g_i(x^*)^T d \le 0 && \forall i \in \mathcal{A}(x^*) \text{ with } \mu_i^* = 0 \end{aligned} \right\}.$$
+When only equality constraints are present (or under strict complementarity $\mu_i^* > 0$ for all $i \in \mathcal{A}(x^*)$), $\mathcal{C}(x^*, \mu^*)$ reduces to the linear **tangent space** $\mathcal{T}(x^*) = \{d \in \mathbb{R}^n : \nabla h_j(x^*)^T d = 0, \; \nabla g_i(x^*)^T d = 0 \;\; \forall i \in \mathcal{A}(x^*)\}$.
+
+<Theorem number="25.2" title="Second-Order Necessary and Sufficient KKT Conditions">
+Suppose $f, g_i, h_j \in C^2$:
+1. **Second-Order Necessary Condition (SONC):** If $x^*$ is a local minimum and LICQ holds, then with the unique KKT multipliers $(\mu^*, \lambda^*)$,
+   $$d^T \nabla^2_{xx}\mathcal{L}(x^*, \mu^*, \lambda^*) d \ge 0 \qquad \forall d \in \mathcal{C}(x^*, \mu^*).$$
+2. **Second-Order Sufficient Condition (SOSC):** If $(x^*, \mu^*, \lambda^*)$ satisfies the first-order KKT conditions and
+   $$d^T \nabla^2_{xx}\mathcal{L}(x^*, \mu^*, \lambda^*) d > 0 \qquad \forall d \in \mathcal{C}(x^*, \mu^*) \setminus \{\mathbf{0}\},$$
+   then $x^*$ is a **strict local minimum** of the constrained problem (with no constraint qualification needed for sufficiency).
+</Theorem>
+
+<WorkedExample number="25.3" title="Strict Constrained Minimum When Objective Hessian Is Indefinite">
+#### 1. Problem Setup
+Minimize $f(x_1, x_2) = 2x_1^2 - x_2^2$ subject to $h(x_1, x_2) = x_1 - x_2 = 0$.
+
+#### 2. Why Unconstrained Curvature Fails Yet Constrained SOSC Holds
+1. **Indefinite $\nabla^2 f$:** Everywhere in $\mathbb{R}^2$,
+   $$\nabla^2 f(x) = \begin{bmatrix} 4 & 0 \\ 0 & -2 \end{bmatrix},$$
+   which has eigenvalues $+4$ and $-2$. Unconstrained, $x^* = (0, 0)$ is a saddle point!
+2. **First-Order KKT at $x^* = (0, 0)$:** $\nabla f(0, 0) = [0, 0]^T$ and $\nabla h(0, 0) = [1, -1]^T \neq \mathbf{0}$ (LICQ holds), so $\lambda^* = 0$ satisfies $\nabla_x \mathcal{L}(0, 0, 0) = \mathbf{0}$ and $h(0, 0) = 0$.
+3. **Restrict $\nabla^2_{xx}\mathcal{L}$ to the Tangent Plane $\nabla h(x^*)^T d = 0$:** The tangent space consists of directions $d$ satisfying $d_1 - d_2 = 0$, i.e., $d = [t, t]^T$ for $t \in \mathbb{R}$. For every $d \in \mathcal{C}(x^*) \setminus \{\mathbf{0}\}$ ($t \neq 0$):
+   $$d^T \nabla^2_{xx}\mathcal{L}(0, 0, 0)\, d = \begin{bmatrix} t & t \end{bmatrix} \begin{bmatrix} 4 & 0 \\ 0 & -2 \end{bmatrix} \begin{bmatrix} t \\ t \end{bmatrix} = 4t^2 - 2t^2 = 2t^2 > 0.$$
+4. **Conclusion:** By SOSC (Theorem 25.2), $x^* = (0, 0)$ is a **strict constrained local minimum**! Indeed, along the feasible line $x_1 = x_2$, $f(x_1, x_1) = 2x_1^2 - x_1^2 = x_1^2$ curves strictly upward because the equality constraint forbids moving along the negative-curvature axis $(0, 1)^T$.
+</WorkedExample>
+
+## 4. Worked Examples: Solving KKT by Hand
 
 <WorkedExample number="25.1" title="Equality-Constrained Lagrange Multiplier Step by Step">
 #### 1. Geometric Problem

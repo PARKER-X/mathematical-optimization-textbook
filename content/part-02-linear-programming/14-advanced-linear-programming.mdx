@@ -41,7 +41,53 @@ readingTime: "24 min"
   ]}
 />
 
-## 2. Presolve, Scaling, and Crossover
+## 2. Revised Simplex: The 5-Step Sparse Iteration
+
+Textbook Simplex draws a full $m \times n$ tableau and updates every entry on every pivot—costing $O(mn)$ work per step and destroying sparsity. Industrial solvers instead use **Revised Simplex** on standard minimization form $\min \; c^T x$ subject to $Ax = b, \; x \ge 0$, storing only a sparse $LU$ factorization of the $m \times m$ basis matrix $B$ and keeping $x_B = B^{-1}b \ge 0$.
+
+At each iteration, Revised Simplex performs **5 exact steps**:
+1. **BTRAN (Backward Transformation):** Solve the transpose basis system
+   $$B^T \pi = c_B$$
+   (using $U^T L^T \pi = c_B$) to obtain the dual simplex multipliers $\pi \in \mathbb{R}^m$.
+2. **Pricing (Reduced Costs):** Scan non-basic columns $j \in N$ and compute $\bar{c}_j = c_j - \pi^T a_j$. If $\bar{c}_j \ge 0$ for all $j \in N$ (within dual tolerance), **STOP—current BFS is optimal** (for maximization, flip the check to $\bar{c}_j \le 0$). Otherwise select an entering column $q$ with $\bar{c}_q < 0$.
+3. **FTRAN (Forward Transformation):** Solve the forward basis system
+   $$B d = a_q$$
+   (using $L U d = a_q$) to recover the displacement column $d = B^{-1} a_q$. If $d_i \le 0$ for every row $i$, **STOP—LP is unbounded**.
+4. **Minimum Ratio Test:** Compute $\theta^* = \min_{i : \, d_i > 0} \frac{(x_B)_i}{d_i}$ (or use Harris's two-pass test below), identify the leaving basic row $p$, and update $x_B \leftarrow x_B - \theta^* d$ with $(x_B)_p \leftarrow \theta^*$.
+5. **Basis Update (LU / Eta Update):** Column $p$ of $B$ is replaced by $a_q$. Rather than refactorizing $B_{\text{new}}$ from scratch at every pivot, solvers either apply a rank-1 **eta-matrix** update $B_{\text{new}}^{-1} = E_k B_{\text{old}}^{-1}$ (where $E_k$ equals the identity matrix $I$ except in column $p$, built directly from $d$) or apply a **Forrest–Tomlin sparse $LU$ update** on $U$. Every $50\text{--}100$ pivots (or when fill-in/numerical drift grows), the solver triggers a fresh sparse Markowitz $LU$ refactorization.
+
+## 3. Dual Simplex, Harris Ratio Test, and Steepest-Edge Pricing
+
+Modern solvers (HiGHS, Gurobi, CPLEX) default to **Dual Simplex** for most LPs and all MILP Branch-and-Bound nodes.
+
+### 3.1 Dual Simplex Pivot Mechanics
+Instead of keeping $x_B \ge 0$ and chasing $\bar{c} \ge 0$, Dual Simplex maintains **dual feasibility** ($\bar{c}_j \ge 0$ for all $j \in N$ in minimization) while repairing **primal infeasibility**:
+1. **Pick an infeasible basic row:** Select a basic row $r$ with $x_{B_r} < 0$ (or violating its lower/upper variable bound). If all basic variables are feasible, **STOP—optimal!**
+2. **Extract tableau row $r$ (BTRAN):** Solve $B^T \rho = e_r$, then compute row $r$ of $B^{-1} N$ via $\bar{a}_{rj} = \rho^T a_j$ for non-basic $j \in N$.
+3. **Dual Ratio Test:** To preserve $\bar{c}_j^{\text{new}} \ge 0$ after pivoting on row $r$, only columns with $\bar{a}_{rj} < 0$ are eligible. If $\bar{a}_{rj} \ge 0$ for all $j \in N$, **STOP—the primal LP is infeasible!** Otherwise choose the entering column $q$ minimizing the dual step:
+   $$\sigma^* = \min_{j \in N : \; \bar{a}_{rj} < 0} \left| \frac{\bar{c}_j}{\bar{a}_{rj}} \right|.$$
+   *(For boxed variables $l_j \le x_j \le u_j$, bounded-variable Dual Simplex can flip variables across bounds in a **long step**, taking far fewer pivots.)*
+4. **FTRAN & Basis Update:** Solve $B d = a_q$, update $x_B$, $\bar{c}$, and the $LU$ factors.
+
+### 3.2 Harris Two-Pass Ratio Test
+The textbook ratio test fails when degenerate ties occur or when a tiny near-zero pivot $d_i \approx 10^{-11}$ forces an unstable division. **Harris's Two-Pass Ratio Test** solves both issues:
+- **Pass 1 (Tolerance-Relaxed Limit):** Using primal feasibility tolerance $\epsilon_p$ (typically $10^{-7}$) and pivot-zero tolerance $\epsilon_d$, compute the maximum step allowed without exceeding tolerance:
+  $$\theta_{\max} = \min_{i : \; d_i > \epsilon_d} \frac{(x_B)_i + \epsilon_p}{d_i}.$$
+- **Pass 2 (Largest-Pivot Choice):** Among all candidate rows $i$ satisfying $\frac{(x_B)_i}{d_i} \le \theta_{\max}$ and $d_i > \epsilon_d$, pick the row with the **largest pivot $|d_i|$**. This prefers well-conditioned pivots and drastically reduces degenerate zero-step cycling. *(Dual Simplex uses the exact mirror two-pass test on $|\bar{c}_j / \bar{a}_{rj}|$ with dual tolerance $\epsilon_d$.)*
+
+### 3.3 Steepest-Edge Pricing
+Dantzig's rule ($\max |\bar{c}_j|$) is easily fooled by variable scaling: rescaling $x_j$ by $1000\times$ multiplies $\bar{c}_j$ by $1000\times$ without changing the polytope. **Steepest-Edge pricing** normalizes each candidate's reduced cost by the squared Euclidean length of its movement direction in basic coordinates:
+$$\text{Score}(j) = \frac{\bar{c}_j^2}{\|B^{-1} a_j\|_2^2}$$
+(or full-space edge norm $\|B^{-1} a_j\|_2^2 + 1$). Solvers maintain the edge weights $\gamma_j = \|B^{-1} a_j\|_2^2$ incrementally with one extra BTRAN per pivot (or approximate them via **Devex**), cutting total pivot counts by $2\text{--}10\times$ on hard industrial models.
+
+## 4. Presolve Reductions, Scaling, and Crossover
+
+Before a single Simplex pivot or Barrier Newton step runs, **presolve** shrinks the LP by $50\text{--}90\%$ using fast structural passes (and restores eliminated variables afterward in **postsolve**):
+- **Singleton Row & Singleton Column Elimination:** A **singleton row** ($a_{ij} x_j \le b_i$ or $= b_i$) immediately tightens a bound on $x_j$ (or fixes $x_j = b_i / a_{ij}$) and deletes the row. A **singleton column** (variable $x_j$ appearing in only one equality row $i$) can be solved algebraically in terms of the remaining variables, substituted out of the objective, and deleted along with row $i$; in inequality rows, **dual fixing** locks $x_j$ at its best bound whenever its objective sign dominates.
+- **Implied Bounds (Row Activity Propagation):** Given bounds $l_j \le x_j \le u_j$, compute minimum and maximum row activities $\underline{L}_i = \sum_{a_{ij} > 0} a_{ij} l_j + \sum_{a_{ij} < 0} a_{ij} u_j$ and $\overline{U}_i$. If $\underline{L}_i > b_i$ on a $\le$ constraint, presolve proves infeasibility in $0$ pivots; if $\overline{U}_i \le b_i$, the row is redundant and dropped; otherwise presolve tightens individual bounds ($x_k \le (b_i - \underline{L}_i + a_{ik} l_k)/a_{ik}$ for $a_{ik} > 0$).
+- **Probing:** On binary or tightly bounded variables, presolve tentatively tests $x_k = 0$ and $x_k = 1$ and propagates implied bounds. If one branch causes infeasibility, $x_k$ is permanently fixed to the opposite value; if $x_k = 1$ forces $x_j \le \alpha_1 < u_j$, presolve tightens the formulation via implication inequalities ($x_j \le u_j - (u_j - \alpha_1) x_k$).
+
+Finally, **equilibration scaling** rescales rows and columns near $O(1)$ to keep $LU$ condition numbers small, and **crossover** converts an Interior-Point optimum on an optimal face into an exact vertex basis when Simplex sensitivity or MILP warm-starting is required.
 
 <WorkedExample number="14.1" title="Presolve Shrinking a Model Before Solving">
 Suppose constraints include $x_1 + x_2 \le 10$, $x_1 \ge 4$, and $x_2 \ge 7$. Presolve immediately detects $x_1 + x_2 \ge 11 > 10$ (**infeasible in 0 pivots!**). Or if $x_3 = 5$ is fixed, presolve substitutes $5$ everywhere and deletes column $x_3$.

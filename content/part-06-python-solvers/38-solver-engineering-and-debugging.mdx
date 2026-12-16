@@ -74,6 +74,132 @@ print("x:", x.varValue, "| cap_violation:", s1.varValue, "| demand_shortfall:", 
   explanation="Total violation is 2 (compared to x=6 which gives 2(6) - s1 <= 8 => s1 = 4!)."
 />
 
+## 3. Computing an IIS: Gurobi Native & Solver-Agnostic Deletion Filter
+
+Elastic slacks show *how much* each constraint must relax, whereas an **Irreducible Infeasible Subsystem (IIS)** isolates a *minimal* set of constraints (and variable bounds) that cannot simultaneously hold. Removing any single member of an IIS restores feasibility.
+
+Commercial solvers such as Gurobi compute an IIS natively in C via dual Farkas ray analysis and export it to a readable `.ilp` file:
+
+<PythonCode
+  filename="ch38_iis_gurobi.py"
+  code={`import gurobipy as gp
+from gurobipy import GRB
+
+m = gp.Model("iis_demo")
+x = m.addVar(lb=0, name="x")
+y = m.addVar(lb=0, name="y")
+m.addConstr(x <= 4, name="Cap_X")
+m.addConstr(y <= 10, name="Cap_Y")
+m.addConstr(x >= 6, name="Min_X")
+m.addConstr(x + y <= 20, name="Sum_Bound")
+
+m.optimize()
+if m.Status == GRB.INFEASIBLE:
+    m.computeIIS()
+    m.write("conflict.ilp")  # Inspect minimal conflict in plain LP format
+    print("IIS constraints:", [c.ConstrName for c in m.getConstrs() if c.IISConstr])
+    for v in m.getVars():
+        if v.IISLB or v.IISUB:
+            print(f"IIS bound: {v.VarName} (LB={v.IISLB}, UB={v.IISUB})")`}
+/>
+
+Open-source solvers such as **HiGHS** and **CBC** do not ship a native LP/MILP IIS command inside PuLP, so you can wrap any solver in a **Deletion-Filter IIS** routine. Starting from all constraints $C$, it tests dropping one constraint $c_i$ at a time: if $C \setminus \{c_i\}$ remains infeasible, $c_i$ is redundant and discarded; if removing $c_i$ restores feasibility, $c_i$ is essential to the conflict and kept.
+
+<PythonCode
+  filename="ch38_iis_deletion_filter.py"
+  code={`import pulp
+
+
+def _default_solver():
+    if hasattr(pulp, "HiGHS"):
+        highs = pulp.HiGHS(msg=False)
+        if highs.available():
+            return highs
+    return pulp.PULP_CBC_CMD(msg=False)
+
+
+def _is_feasible(model: pulp.LpProblem, keep_names: set[str], solver) -> bool:
+    sub = pulp.LpProblem("IIS_Check", pulp.LpMinimize)
+    sub += pulp.LpAffineExpression(constant=0)  # Pure feasibility check
+    for name in keep_names:
+        sub += model.constraints[name]
+    return sub.solve(solver) == pulp.LpStatusOptimal
+
+
+def deletion_filter_iis(model: pulp.LpProblem, solver=None) -> list[str]:
+    """Isolate a minimal infeasible constraint subset using any PuLP solver."""
+    solver = solver or _default_solver()
+    if not _is_feasible(model, set(), solver):
+        raise ValueError("Variable bounds alone are infeasible (check lb > ub).")
+
+    candidate = list(model.constraints.keys())
+    if _is_feasible(model, set(candidate), solver):
+        return []  # Full model is already feasible
+
+    for cname in list(candidate):
+        trial = [c for c in candidate if c != cname]
+        if not _is_feasible(model, set(trial), solver):
+            candidate = trial  # Still infeasible without cname -> drop cname
+    return candidate
+
+
+# Demo: Cap_Y and Sum_Bound are irrelevant; only Cap_X and Min_X conflict
+m = pulp.LpProblem("Infeasible_Demo", pulp.LpMinimize)
+x = pulp.LpVariable("x", lowBound=0)
+y = pulp.LpVariable("y", lowBound=0)
+m += x <= 4, "Cap_X"
+m += y <= 10, "Cap_Y"
+m += x >= 6, "Min_X"
+m += x + y <= 20, "Sum_Bound"
+
+print("Minimal IIS:", deletion_filter_iis(m))  # -> ['Cap_X', 'Min_X']`}
+/>
+
+*(Tip: A single deletion pass uses $|C|$ fast feasibility solves; for models with thousands of rows, pair it with binary-splitting / QuickXplain or run Elastic Slack Relaxation first to shrink the suspect set before filtering.)*
+
+## 4. Reading an Annotated MILP Solver Log
+
+Before tuning solver parameters or blaming performance on hardware, read the solver log across its four lifecycle phases—**Presolve**, **Root LP**, **Cuts**, and **Branch-and-Bound**. Below is an annotated **HiGHS** MILP log (for minimization):
+
+<PythonCode
+  lang="text"
+  filename="highs_milp_annotated.log"
+  code={`# [1. PRESOLVE] Tighten bounds, drop redundant rows/cols, check matrix scaling
+Coefficient ranges:
+  Matrix [1e+00, 5e+02]   Cost [2e+00, 5e+02]   Bound [1e+00, 1e+00]   RHS [1e+01, 1e+03]
+Presolving model
+48 rows, 120 cols, 312 nonzeros  0s
+36 rows, 96 cols, 240 nonzeros   0s   # 12 rows & 24 vars eliminated before solving!
+
+# [2. ROOT LP & HEURISTICS] Solve continuous LP relaxation, run primal rounding
+Src: B => Branching; C => Central rounding; H => Heuristic; R => Root/Subproblem LP
+        Nodes      |    B&B Tree     |            Objective Bounds              |  Dynamic Constraints |       Work
+     Proc. InQueue |  Leaves   Expl. | BestBound       BestSol              Gap |   Cuts   InLp Confl. | LpIters     Time
+         0       0         0   0.00%   -inf            inf                  inf        0      0      0         0     0.0s
+ R       0       0         0   0.00%   1142.5000       inf                  inf        0      0      0        44     0.0s
+ C       0       0         0   0.00%   1142.5000       1310.0000         12.79%        0      0      0        44     0.0s
+
+# [3. CUTTING PLANES] Add valid inequalities at root (node 0) to tighten BestBound
+         0       0         0   0.00%   1188.0000       1245.0000          4.58%       38     19      2        89     0.1s
+ H       0       0         0   0.00%   1188.0000       1212.0000          1.98%       38     19      2        89     0.1s
+
+# [4. BRANCH-AND-BOUND] Split fractional binaries, prune subtrees, close Gap % to 0
+ B      18       7        10  18.75%   1196.0000       1212.0000          1.32%       52     24     14       412     0.4s
+ B      64      12        33  62.50%   1204.0000       1208.0000          0.33%       61     21     31      1180     0.9s
+        91       0        46 100.00%   1208.0000       1208.0000          0.00%       61     18     39      1540     1.2s
+
+Solving report: Status Optimal | Primal bound 1208 | Dual bound 1208 | Gap 0% | Timing 1.21s`}
+/>
+
+How every key column maps across **HiGHS** (and **CBC**'s compact `After N nodes, Q on tree, <Incumbent> best solution, best possible <BestBound> (<Time> seconds)` line):
+
+- **`Nodes` (`Proc.` / `InQueue`):** Total Branch-and-Bound nodes solved (`Proc.`) and open subproblems still waiting in the queue (`InQueue`). Rising `InQueue` means branching is outpacing pruning.
+- **`Current Node` (`Src` / `Expl.`):** `Src` identifies which engine generated the update (`R` = Root LP relaxation, `C`/`H` = primal rounding/heuristic, `B` = Branch-and-Bound node), while `Expl.` tracks the fraction of the search tree closed (`0.00%` at root up to `100.00%` when `InQueue` hits `0`).
+- **`Best Bound` (`BestBound`):** The tightest proven global **lower bound** (for minimization) across all open leaf relaxations. Watching `BestBound` jump from `1142.5` (Root LP) to `1188.0` after `38` cuts proves the cuts closed significant Big-$M$ / LP slack before branching even began.
+- **`Incumbent` (`BestSol`):** The best **integer-feasible** objective found so far (`inf` until the first feasible solution at `1310`, then improved by heuristics to `1212` and branching to `1208`).
+- **`Gap %` (`Gap`):** Relative optimality gap $\frac{|\text{Incumbent} - \text{Best Bound}|}{|\text{Incumbent}|} \times 100\%$ (e.g., $\frac{1212 - 1188}{1212} \approx 1.98\%$). Once `Gap` drops below your `mip_rel_gap` tolerance, the solver stops cleanly.
+- **`Time`:** Cumulative wall-clock seconds elapsed from presolve through the current log line.
+
 <ChapterSummary>
 - Never trust a solution without checking `status`, `mipGap`, and independently validating every constraint in Python.
 - **Elastic slack relaxation** diagnoses infeasibility cleanly in any open-source or commercial solver.

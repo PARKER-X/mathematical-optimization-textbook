@@ -29,7 +29,8 @@ With $100$ binary variables, there are $2^{100}$ combinations—impossible to en
     G --> G2["Node 2B (x2 >= 2): Infeasible"]
     G1 --> G1A["Node 2A1 (x1 <= 3): Int (3, 1), Z = 19*"]
     G1 --> G1B["Node 2A2 (x1 >= 4): Infeasible"]
-    L2 --> L2A["Branching subtree max Z <= 19 -> Pruned by Bound"]`}
+    L2 --> L2A["Node 1B1 (x1 <= 1): (1, 3.5), Z_LP = 19.0 -> Pruned by Bound"]
+    L2 --> L2B["Node 1B2 (x1 >= 2): Infeasible"]`}
   caption="Figure 19.1: Exact Branch-and-Bound search tree for max 5x_1 + 4x_2 showing fractional LP nodes, integer incumbents, and pruning."
 />
 
@@ -69,6 +70,33 @@ Maximize $Z = 5x_1 + 4x_2$ subject to $x_1 + x_2 \le 4.5$, $2x_1 + x_2 \le 7.2$,
      - $x_1 \ge 4 \implies 2(4) + x_2 \ge 8 > 7.2$ (**Infeasible — pruned**).
 4. **Termination:** Returning to Node 1B's open child $(1, 3.5)$ with $Z_{\text{LP}} = 19.0 \le Z_{\text{best}} = 19$, we **prune immediately by bound** (even expanding it yields $(1,3)\to 17$ and $(0,4)\to 16$). All nodes fathomed: **$(3, 1)$ with $Z^* = 19$** is globally optimal!
 </WorkedExample>
+
+## 3. Modern MILP Branching & Primal Heuristics
+
+Real MILP solvers (Gurobi, SCIP, HiGHS, CPLEX) do not branch on arbitrary fractional variables or wait passively for Depth-First Search to stumble upon an integer solution. Two algorithmic engines govern tree size: **smart branching selection** (tightening the dual bound fast) and **primal heuristics** (finding strong incumbents early to trigger Rule 2 bound pruning).
+
+### Strong Branching vs. Pseudocost & Reliability Branching
+
+Suppose a node's LP relaxation has value $Z_{\text{LP}}$ and fractional integer candidates $\mathcal{C} = \{j \in \mathcal{I} : \hat{x}_j \notin \mathbb{Z}\}$. For any candidate $j \in \mathcal{C}$, branching creates a down child ($x_j \le \lfloor \hat{x}_j \rfloor$) and an up child ($x_j \ge \lceil \hat{x}_j \rceil$) with LP bound improvements $\Delta_j^-, \Delta_j^+ \ge 0$ (e.g., $\Delta_j^\pm = |Z_{\text{LP}}^{\text{child}} - Z_{\text{LP}}|$).
+
+- **Full Strong Branching:** Explicitly solves (or runs a capped number of dual-Simplex pivots on) *both* child LPs for every $j \in \mathcal{C}$, then selects the variable maximizing a combined score such as the weighted or product rule:
+  $$\text{score}(j) = \max(\Delta_j^-, \epsilon)\cdot \max(\Delta_j^+, \epsilon) \qquad \text{or} \qquad (1 - \mu)\min(\Delta_j^-, \Delta_j^+) + \mu \max(\Delta_j^-, \Delta_j^+)$$
+  with $\mu \in (0, 0.5)$ and small $\epsilon > 0$. Strong branching produces tiny search trees because it avoids weak branches where one child produces zero bound progress, but solving $2|\mathcal{C}|$ LPs at every node is too slow for deep trees.
+- **Pseudocost Branching:** Instead of solving trial LPs, maintains running historical averages of the *per-unit* objective change observed whenever variable $j$ was branched on earlier in the tree:
+  $$\Psi_j^- = \text{avg}\!\left(\frac{\Delta_j^-}{f_j^-}\right), \qquad \Psi_j^+ = \text{avg}\!\left(\frac{\Delta_j^+}{f_j^+}\right),$$
+  where $f_j^- = \hat{x}_j - \lfloor \hat{x}_j \rfloor$ and $f_j^+ = \lceil \hat{x}_j \rceil - \hat{x}_j$ are the fractional distances to the nearest integers. At a new node, predicted degradations $\hat{\Delta}_j^- = \Psi_j^- f_j^-$ and $\hat{\Delta}_j^+ = \Psi_j^+ f_j^+$ cost $O(1)$ per variable.
+- **Reliability Branching:** Combines the accuracy of strong branching at the top of the tree with the speed of pseudocosts deeper down. Each candidate $j$ is evaluated via strong branching only while its branch observation count is below a reliability threshold $\eta_{\text{rel}}$ (typically $4$ to $8$ evaluations); once $\Psi_j^\pm$ are deemed reliable, the solver switches to fast pseudocost scoring.
+
+### Primal Heuristics: Feasibility Pump & RINS
+
+Rule 2 (pruning by bound) cannot fathom a single node until a feasible integer incumbent $Z_{\text{best}}$ is available. Solvers deploy dedicated primal heuristics alongside the LP relaxation:
+
+1. **Feasibility Pump (Finding an Initial Incumbent):** Starting from an LP-feasible point $\hat{x}^{(t)}$ (initially the root LP solution), the algorithm projects back and forth between the LP polyhedron $P_{\text{LP}}$ and the integer lattice:
+   - **Round:** Form an integer-valued target $\tilde{x}^{(t)}$ by rounding each fractional integer component $\tilde{x}_j^{(t)} = \lfloor \hat{x}_j^{(t)} + 0.5 \rfloor$ ($j \in \mathcal{I}$). If $\tilde{x}^{(t)} \in P_{\text{LP}}$, it is MILP-feasible and we stop!
+   - **Project onto $P_{\text{LP}}$:** Solve an LP minimizing the $L_1$-distance between $x \in P_{\text{LP}}$ and $\tilde{x}^{(t)}$ over the integer-indexed variables:
+     $$\hat{x}^{(t+1)} = \arg\min_{x \in P_{\text{LP}}} \sum_{j \in \mathcal{I}} |x_j - \tilde{x}_j^{(t)}|$$
+     (linearized cleanly—for binary variables $x_j \in [0, 1]$, this is simply $\sum_{\tilde{x}_j^{(t)}=0} x_j + \sum_{\tilde{x}_j^{(t)}=1} (1 - x_j)$). If $\hat{x}^{(t+1)} = \hat{x}^{(t)}$, a random flip perturbation breaks cycling.
+2. **RINS (Relaxation Induced Neighborhood Search):** Once at least one incumbent $x^*$ exists, RINS exploits the agreement between $x^*$ and the current node's LP relaxation solution $\hat{x}$. Any integer variable that already takes the same value in both ($\hat{x}_j = x_j^*$) is temporarily **fixed** at that value, and the solver runs a small, node-limited **sub-MILP** exclusively over the disagreeing variables $\{j \in \mathcal{I} : \hat{x}_j \neq x_j^*\}$. Because fixing agreeing variables shrinks the active problem dramatically, RINS rapidly discovers much better incumbents bridging $x^*$ and $\hat{x}$.
 
 <NumericCheck
   prompt="In a minimization MILP, our best integer incumbent is Z_best = 420 and the global best lower bound across all open nodes is Z_bound = 399. What is the relative MIP gap (in %) = (420 - 399)/420 * 100?"

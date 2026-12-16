@@ -25,7 +25,31 @@ In our workshop ($\max \; 40x_1 + 50x_2$ s.t. $2x_1 + x_2 \le 100$, $x_1 + 2x_2 
   caption="The Dual LP corresponding to Primal max c^T x s.t. Ax <= b, x >= 0."
 />
 
-## 2. Weak Duality, Strong Duality & Complementary Slackness
+## 2. General Primal–Dual Conversion Rules
+
+Real optimization models rarely arrive in pure $\le$ and $x \ge 0$ form—they mix $\le$, $\ge$, and $=$ constraints alongside non-negative ($\ge 0$), non-positive ($\le 0$), and unrestricted ($\text{free}$) variables. You never need to convert every constraint into standard form by hand before dualizing: apply the **Primal $\leftrightarrow$ Dual Conversion Table** directly.
+
+- **Global rules:** Swap objective sense ($\max \leftrightarrow \min$), swap objective coefficients $c$ and right-hand sides $b$, and transpose the constraint matrix ($A \leftrightarrow A^T$). Each primal row $i$ creates one dual variable $y_i$; each primal variable $x_j$ creates one dual constraint $(A^T y)_j$ against $c_j$.
+- **Why the table is symmetric (reading left-to-right OR right-to-left):** Because taking the dual of a dual returns the original primal, you can read the table **left-to-right** to dualize any $\max$ LP into $\min$, and **right-to-left** to dualize any $\min$ LP into $\max$!
+- **Intuition ("Natural" vs. "Flipped"):** In a $\max$ problem, $\le$ constraints ("resource ceilings") and $x_j \ge 0$ ("non-negative output") are the **natural** signs—they map to natural $\min$ counterparts ($y_i \ge 0$ and $\ge c_j$). Flipping a sign in the primal ($\ge$ constraint or $x_j \le 0$) flips its dual counterpart ($y_i \le 0$ or $\le c_j$), while an exact equality ($=$) removes the sign restriction on the opposite side ($\text{free} \in \mathbb{R}$).
+
+| Category | Maximization LP ($\max \; c^T x$) | $\longleftrightarrow$ | Minimization LP ($\min \; b^T y$) |
+| :--- | :--- | :---: | :--- |
+| **Objective** | $\max \; c^T x$ | $\longleftrightarrow$ | $\min \; b^T y$ |
+| **Row $i$ vs. Dual Var $y_i$** | $a_i^T x \le b_i$ | $\longleftrightarrow$ | $y_i \ge 0$ |
+| **Row $i$ vs. Dual Var $y_i$** | $a_i^T x \ge b_i$ | $\longleftrightarrow$ | $y_i \le 0$ |
+| **Row $i$ vs. Dual Var $y_i$** | $a_i^T x = b_i$ | $\longleftrightarrow$ | $y_i \in \mathbb{R}$ ($\text{free}$) |
+| **Var $x_j$ vs. Dual Row $j$** | $x_j \ge 0$ | $\longleftrightarrow$ | $(A^T y)_j \ge c_j$ |
+| **Var $x_j$ vs. Dual Row $j$** | $x_j \le 0$ | $\longleftrightarrow$ | $(A^T y)_j \le c_j$ |
+| **Var $x_j$ vs. Dual Row $j$** | $x_j \in \mathbb{R}$ ($\text{free}$) | $\longleftrightarrow$ | $(A^T y)_j = c_j$ |
+
+**Quick Mixed-Sense Example (Reading Right-to-Left for a $\min$ Primal):**
+Convert $\min \; 2x_1 + 3x_2$ subject to $x_1 + x_2 \ge 4$ ($y_1$), $2x_1 - x_2 = 1$ ($y_2$), with $x_1 \ge 0$ and $x_2 \text{ free}$:
+1. Primal $\min \implies$ Dual $\max \; 4y_1 + 1y_2$.
+2. Dual constraints (from primal variables $x_1 \ge 0$ and $x_2 \text{ free}$, reading the `Max` $\leftrightarrow$ `Min` variable/constraint pairs right-to-left): $y_1 + 2y_2 \le 2$ (since $x_1 \ge 0$ in $\min \leftrightarrow \le$ in $\max$) and $y_1 - y_2 = 3$ (since $x_2 \text{ free}$ in $\min \leftrightarrow =$ in $\max$).
+3. Dual variable domains (from primal constraints $\ge 4$ and $= 1$, reading right-to-left): $y_1 \ge 0$ (since $\ge$ in $\min \leftrightarrow y_1 \ge 0$ in $\max$) and $y_2 \in \mathbb{R}$ ($\text{free}$, since $=$ in $\min \leftrightarrow y_2 \text{ free}$ in $\max$).
+
+## 3. Weak Duality, Strong Duality & Complementary Slackness
 
 <Theorem number="12.1" title="Weak & Strong Duality">
 For any primal feasible $x$ and dual feasible $y$: $c^T x \le y^T A x \le b^T y$ (**Weak Duality**). At optimality, $c^T x^* = b^T y^*$ (**Strong Duality**), which implies **Complementary Slackness**:
@@ -53,7 +77,7 @@ $$y_i^* (b_i - a_i^T x^*) = 0 \quad \forall i, \qquad x_j^* (a_{\cdot j}^T y^* -
   ]}
 />
 
-## 3. Worked Examples
+## 4. Worked Examples
 
 <WorkedExample number="12.1" title="Recovering Shadow Prices via Complementary Slackness">
 #### 1. Given Primal Optimum

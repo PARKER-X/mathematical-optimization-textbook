@@ -80,28 +80,37 @@ ship_cost = {
     ("Central", "C1"): 5, ("Central", "C2"): 4, ("Central", "C3"): 5, ("Central", "C4"): 4,
 }
 
-m = pulp.LpProblem("Facility_Location_Strong", pulp.LpMinimize)
-y = pulp.LpVariable.dicts("open", warehouses, cat="Binary")
-x = pulp.LpVariable.dicts("ship", [(i, j) for i in warehouses for j in customers], lowBound=0)
 
-m += (
-    pulp.lpSum(fixed_cost[i] * y[i] for i in warehouses)
-    + pulp.lpSum(ship_cost[i, j] * x[i, j] for i in warehouses for j in customers)
-)
+def solve_facility_location():
+    m = pulp.LpProblem("Facility_Location_Strong", pulp.LpMinimize)
+    y = pulp.LpVariable.dicts("open", warehouses, cat="Binary")
+    x = pulp.LpVariable.dicts("ship", [(i, j) for i in warehouses for j in customers], lowBound=0)
 
-for j in customers:
-    m += pulp.lpSum(x[i, j] for i in warehouses) == demand[j], f"Demand_{j}"
+    m += (
+        pulp.lpSum(fixed_cost[i] * y[i] for i in warehouses)
+        + pulp.lpSum(ship_cost[i, j] * x[i, j] for i in warehouses for j in customers)
+    )
 
-for i in warehouses:
-    m += pulp.lpSum(x[i, j] for j in customers) <= cap[i] * y[i], f"Cap_{i}"
     for j in customers:
-        m += x[i, j] <= demand[j] * y[i], f"TightCut_{i}_{j}"
+        m += pulp.lpSum(x[i, j] for i in warehouses) == demand[j], f"Demand_{j}"
 
-m.solve(pulp.PULP_CBC_CMD(msg=False, gapRel=0.01))
-print("Optimal Network Cost:", pulp.value(m.objective))
-for i in warehouses:
-    if y[i].varValue > 0.5:
-        print(f"  OPEN {i}:", {j: x[i, j].varValue for j in customers if x[i, j].varValue > 0})`}
+    for i in warehouses:
+        m += pulp.lpSum(x[i, j] for j in customers) <= cap[i] * y[i], f"Cap_{i}"
+        for j in customers:
+            m += x[i, j] <= demand[j] * y[i], f"TightCut_{i}_{j}"
+
+    m.solve(pulp.PULP_CBC_CMD(msg=False, timeLimit=30, gapRel=0.01))
+    if m.status != pulp.LpStatusOptimal:
+        return {"status": pulp.LpStatus[m.status]}
+
+    print("Optimal Network Cost:", pulp.value(m.objective))
+    for i in warehouses:
+        if y[i].varValue > 0.5:
+            print(f"  OPEN {i}:", {j: x[i, j].varValue for j in customers if x[i, j].varValue > 0})
+    return {"status": pulp.LpStatus[m.status], "cost": pulp.value(m.objective)}
+
+
+solve_facility_location()`}
   guides={[
     {
       lines: "L3-L12",
@@ -111,39 +120,39 @@ for i in warehouses:
       explanation: "Defines candidate depots I, customer zones J, fixed lease costs f_i, warehouse capacities K_i, demands d_j, and unit freight costs c_{ij}.",
     },
     {
-      lines: "L14-L16",
-      startLine: 14,
-      endLine: 16,
+      lines: "L15-L18",
+      startLine: 15,
+      endLine: 18,
       title: "Mixed Binary & Continuous Variables",
       explanation: "y[i] in {0, 1} decides whether depot i opens; x[i, j] >= 0 decides how many units ship along arc (i, j).",
     },
     {
-      lines: "L18-L21",
-      startLine: 18,
-      endLine: 21,
+      lines: "L20-L23",
+      startLine: 20,
+      endLine: 23,
       title: "Fixed + Variable Cost Objective",
       explanation: "Minimizes total annual lease spend sum(f_i y_i) plus total outbound transportation cost sum(c_{ij} x_{ij}).",
     },
     {
-      lines: "L23-L24",
-      startLine: 23,
-      endLine: 24,
+      lines: "L25-L26",
+      startLine: 25,
+      endLine: 26,
       title: "Customer Demand Satisfaction",
       explanation: "Ensures every customer j receives 100% of its required demand d_j across all open warehouses.",
     },
     {
-      lines: "L26-L29",
-      startLine: 26,
-      endLine: 29,
+      lines: "L28-L31",
+      startLine: 28,
+      endLine: 31,
       title: "Capacity Linking + Disaggregate Cuts",
-      explanation: "L27 enforces total outbound flow <= K_i y_i; L29 adds the disaggregate valid cut x_{ij} <= d_j y_i that tightens the LP relaxation!",
+      explanation: "L29 enforces total outbound flow <= K_i y_i; L31 adds the disaggregate valid cut x_{ij} <= d_j y_i that tightens the LP relaxation!",
     },
     {
-      lines: "L31-L35",
-      startLine: 31,
-      endLine: 35,
-      title: "Solve with 1% MIP Gap & Interpret",
-      explanation: "Runs CBC Branch-and-Cut and prints only open warehouses (y_i > 0.5) along with their assigned customer flows.",
+      lines: "L33-L41",
+      startLine: 33,
+      endLine: 41,
+      title: "Bounded Solve (1% Gap, 30s) & Status Gate",
+      explanation: "Runs CBC with timeLimit=30 and gapRel=0.01, checks m.status != pulp.LpStatusOptimal before reading .varValue, and prints open warehouses with their flows.",
     },
   ]}
 />
@@ -157,6 +166,10 @@ Once warehouses open, trucks of capacity $Q$ deliver orders $q_j$ starting from 
   number="40.2"
   caption="MTZ capacity and subtour elimination constraints across non-depot customer nodes V \ {0}."
 />
+
+<ImportantNote title="MTZ vs. DFJ Capacity Cuts">
+The Miller-Tucker-Zemlin (MTZ) formulation above introduces $O(n^2 K)$ Big-$M$ linking constraints and produces a weak LP relaxation because fractional arc values $x_{ijk}$ allow $u_{ik}$ to drift loosely. Industrial CVRP solvers (such as Google OR-Tools and modern Branch-and-Cut engines) instead separate **Dantzig-Fulkerson-Johnson (DFJ) / Rounded Capacity Cuts** dynamically: $\sum_{i \in S,\, j \notin S} x_{ij} \ge \lceil \sum_{i \in S} q_i / Q \rceil$ for customer subsets $S \subseteq V \setminus \{0\}$, yielding dramatically tighter lower bounds.
+</ImportantNote>
 
 **Computational Reality:** Exact MILP handles $\sim 40\text{--}80$ stops; for $500+$ daily stops, production Logistics SaaS uses **Google OR-Tools** guided local search or **Column Generation**.
 

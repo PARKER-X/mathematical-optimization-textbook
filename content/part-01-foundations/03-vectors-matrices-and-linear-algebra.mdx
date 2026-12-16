@@ -60,7 +60,63 @@ Writing $2x_1 + x_2 \le 100$ works for two products. A real supply chain has $50
   ]}
 />
 
-## 4. Worked Examples & Python Verification
+## 4. Matrix Multiplication, Transpose, and Positive Semidefinite Preview
+
+Before moving to multivariable calculus and convexity in Chapters 5–6, you need three matrix operations that power every optimization derivation in this book: **matrix multiplication ($AB$)**, the **transpose reversal rule $(AB)^T = B^T A^T$**, and checking when a symmetric matrix is **positive semidefinite ($x^T H x \ge 0$)**.
+
+### 4.1 Step-by-Step Matrix Multiplication ($AB$)
+
+Suppose $A \in \mathbb{R}^{m \times k}$ has $m$ rows and $k$ columns, and $B \in \mathbb{R}^{k \times n}$ has $k$ rows and $n$ columns.
+- **Dimension rule:** The inner dimensions must match ($k = k$). The product $C = AB$ has size $m \times n$ (outer dimensions).
+- **Entry-by-entry rule:** Entry $C_{ij}$ in row $i$, column $j$ is the dot product of **row $i$ of $A$** with **column $j$ of $B$**:
+  $$C_{ij} = (AB)_{ij} = \sum_{r=1}^{k} A_{ir} B_{rj}.$$
+- **Column view (OR insight):** Multiplying $A$ by $B = [b_{\cdot 1} \mid \dots \mid b_{\cdot n}]$ simply applies matrix $A$ to each column of $B$ independently: $AB = [A b_{\cdot 1} \mid \dots \mid A b_{\cdot n}]$.
+- **Order matters:** Even when both $AB$ and $BA$ are defined, $AB \neq BA$ in general!
+
+**Numerical $2 \times 2$ Example:** Let
+$$A = \begin{bmatrix} 1 & 2 \\ 0 & 3 \end{bmatrix}, \qquad B = \begin{bmatrix} 2 & -1 \\ 4 & 1 \end{bmatrix}.$$
+Compute each entry of $AB$ by taking row-times-column dot products:
+1. Row 1 $\cdot$ Col 1: $(1)(2) + (2)(4) = 2 + 8 = 10$.
+2. Row 1 $\cdot$ Col 2: $(1)(-1) + (2)(1) = -1 + 2 = 1$.
+3. Row 2 $\cdot$ Col 1: $(0)(2) + (3)(4) = 0 + 12 = 12$.
+4. Row 2 $\cdot$ Col 2: $(0)(-1) + (3)(1) = 0 + 3 = 3$.
+
+So:
+$$AB = \begin{bmatrix} 10 & 1 \\ 12 & 3 \end{bmatrix}, \qquad \text{whereas} \qquad BA = \begin{bmatrix} 2 & 1 \\ 4 & 11 \end{bmatrix} \neq AB.$$
+
+### 4.2 Transpose and the Reversal Rule $(AB)^T = B^T A^T$
+
+The **transpose** $A^T \in \mathbb{R}^{k \times m}$ flips rows and columns: $(A^T)_{ij} = A_{ji}$. When you transpose a product $AB$, **the order reverses**:
+$$(AB)^T = B^T A^T.$$
+Why must the order reverse? First, check dimensions: $AB$ is $m \times n$, so $(AB)^T$ is $n \times m$. Meanwhile $B^T$ is $n \times k$ and $A^T$ is $k \times m$, so $B^T A^T$ is $(n \times k)(k \times m) = n \times m$—whereas $A^T B^T$ wouldn't even have matching inner dimensions when $m \neq n$! Second, entry $(i, j)$ of $(AB)^T$ is $(AB)_{ji} = \sum_{r=1}^k A_{jr} B_{ri} = \sum_{r=1}^k (B^T)_{ir} (A^T)_{rj} = (B^T A^T)_{ij}$.
+
+In **Chapter 12 (Duality)**, this single rule turns $(A^T y)^T x$ into $y^T (A^T)^T x = y^T A x$ in one line!
+
+**Numerical Check:** Using $A$, $B$, and $AB$ from above:
+$$(AB)^T = \begin{bmatrix} 10 & 1 \\ 12 & 3 \end{bmatrix}^T = \begin{bmatrix} 10 & 12 \\ 1 & 3 \end{bmatrix}.$$
+Now multiply $B^T A^T$:
+$$B^T A^T = \begin{bmatrix} 2 & 4 \\ -1 & 1 \end{bmatrix} \begin{bmatrix} 1 & 0 \\ 2 & 3 \end{bmatrix} = \begin{bmatrix} 2(1)+4(2) & 2(0)+4(3) \\ (-1)(1)+1(2) & (-1)(0)+1(3) \end{bmatrix} = \begin{bmatrix} 10 & 12 \\ 1 & 3 \end{bmatrix} = (AB)^T.$$
+
+### 4.3 $2 \times 2$ Eigenvalues & Positive Semidefinite ($x^T H x \ge 0$) Preview
+
+In **Chapters 5 and 6**, curvature is measured by a symmetric $n \times n$ **Hessian matrix** $H = H^T$. To tell whether a surface curves upward like a bowl (convex, safe minimum), downward like a dome, or both ways like a saddle, we examine **eigenvalues** and the **quadratic form** $x^T H x$.
+
+- **Eigenvalues ($\lambda$) and eigenvectors ($v \neq 0$):** A vector $v$ is an eigenvector of $H$ if $H v = \lambda v$—meaning $H$ only scales $v$ by $\lambda$ without rotating it. For any $2 \times 2$ matrix $H = \begin{bmatrix} a & b \\ c & d \end{bmatrix}$, solving $\det(H - \lambda I) = 0$ gives the quadratic characteristic equation:
+  $$\lambda^2 - \operatorname{tr}(H)\,\lambda + \det(H) = 0, \qquad \text{where } \operatorname{tr}(H) = a + d, \quad \det(H) = ad - bc.$$
+- **Positive Semidefinite (PSD) Matrices ($H \succeq 0$):** A symmetric matrix $H = H^T$ is **positive semidefinite** if:
+  $$x^T H x \ge 0 \quad \text{for every } x \in \mathbb{R}^n.$$
+  It is **positive definite ($H \succ 0$)** if $x^T H x > 0$ for every $x \neq 0$. Because every symmetric matrix has real orthogonal eigenvectors, **a symmetric matrix is PSD if and only if all of its eigenvalues satisfy $\lambda_i \ge 0$** (and PD if and only if all $\lambda_i > 0$). Geometrically, $x^T H x \ge 0$ guarantees the quadratic surface bends upward (or flat) in **every** direction—never downward!
+
+**Step-by-Step $2 \times 2$ Numerical Check:** Test $H = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ (symmetric, since $H = H^T$):
+1. **Find eigenvalues via trace and determinant:**
+   $$\operatorname{tr}(H) = 2 + 2 = 4, \qquad \det(H) = (2)(2) - (1)(1) = 3.$$
+   $$\lambda^2 - 4\lambda + 3 = (\lambda - 1)(\lambda - 3) = 0 \implies \lambda_1 = 3 > 0, \quad \lambda_2 = 1 > 0.$$
+   Because both eigenvalues are strictly positive ($\lambda_1, \lambda_2 > 0$), $H$ is **positive definite** ($H \succ 0$, hence also PSD $H \succeq 0$).
+2. **Verify $x^T H x \ge 0$ algebraically for all $x = [x_1, x_2]^T$:**
+   $$x^T H x = \begin{bmatrix} x_1 & x_2 \end{bmatrix} \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix} \begin{bmatrix} x_1 \\ x_2 \end{bmatrix} = 2x_1^2 + 2x_1 x_2 + 2x_2^2 = x_1^2 + x_2^2 + (x_1 + x_2)^2 \ge 0.$$
+   For example, along $x = [1, -1]^T$ (the eigenvector for $\lambda_2 = 1$), $x^T H x = 1 + 1 + 0 = 2 > 0$, whereas an indefinite matrix like $\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$ has eigenvalues $+1$ and $-1$ and gives $x^T H x = 2x_1 x_2$, which becomes negative ($-2 < 0$) at $x = [1, -1]^T$.
+
+## 5. Worked Examples & Python Verification
 
 <WorkedExample number="3.1" title="Solving a 2x2 Basis System Step by Step">
 #### 1. Given System
@@ -111,9 +167,10 @@ print("Rank:", np.linalg.matrix_rank(B), "| x_B:", x_B)`}
 />
 
 <ChapterSummary>
-- $Ax \le b$ packages thousands of constraints into one matrix inequality.
+- $Ax \le b$ packages thousands of constraints into one matrix inequality, and $(AB)^T = B^T A^T$ reverses product order under transpose.
 - **Null space** $\{d : Ad = 0\}$ describes directions you can move without violating equalities.
 - Invertible $m \times m$ **basis matrices** $B$ correspond algebraically to vertices of the feasible region.
+- A symmetric matrix $H = H^T$ is **positive semidefinite** ($x^T H x \ge 0$) if and only if all of its eigenvalues satisfy $\lambda_i \ge 0$.
 </ChapterSummary>
 
 <QuickCheck

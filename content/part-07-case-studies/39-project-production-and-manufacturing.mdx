@@ -104,26 +104,35 @@ setup_hrs = {
     ("Assembly", "Valves"): 1.0, ("Assembly", "Pumps"): 1.0, ("Assembly", "Manifolds"): 2.0,
 }
 
-model = pulp.LpProblem("Production_Mix_MILP", pulp.LpMaximize)
-x = pulp.LpVariable.dicts("qty", products, lowBound=0, cat="Integer")
-y = pulp.LpVariable.dicts("active", products, cat="Binary")
 
-model += pulp.lpSum(margin[p] * x[p] - fixed_setup[p] * y[p] for p in products)
+def solve_production_mix():
+    m = pulp.LpProblem("Production_Mix_MILP", pulp.LpMaximize)
+    x = pulp.LpVariable.dicts("qty", products, lowBound=0, cat="Integer")
+    y = pulp.LpVariable.dicts("active", products, cat="Binary")
 
-for m in machines:
-    model += (
-        pulp.lpSum(usage[m, p] * x[p] + setup_hrs[m, p] * y[p] for p in products) <= cap[m],
-        f"Cap_{m}",
-    )
+    m += pulp.lpSum(margin[p] * x[p] - fixed_setup[p] * y[p] for p in products)
 
-for p in products:
-    model += x[p] >= d_min[p] * y[p], f"Min_{p}"
-    model += x[p] <= d_max[p] * y[p], f"Max_{p}"
+    for mc in machines:
+        m += (
+            pulp.lpSum(usage[mc, p] * x[p] + setup_hrs[mc, p] * y[p] for p in products) <= cap[mc],
+            f"Cap_{mc}",
+        )
 
-model.solve(pulp.PULP_CBC_CMD(msg=False))
-print("Status:", pulp.LpStatus[model.status], "| Net Profit:", pulp.value(model.objective))
-for p in products:
-    print(f"  {p}: active={int(y[p].varValue)}, qty={int(x[p].varValue)}")`}
+    for p in products:
+        m += x[p] >= d_min[p] * y[p], f"Min_{p}"
+        m += x[p] <= d_max[p] * y[p], f"Max_{p}"
+
+    m.solve(pulp.PULP_CBC_CMD(msg=False, timeLimit=30, gapRel=0.01))
+    if m.status != pulp.LpStatusOptimal:
+        return {"status": pulp.LpStatus[m.status]}
+
+    print("Status:", pulp.LpStatus[m.status], "| Net Profit:", pulp.value(m.objective))
+    for p in products:
+        print(f"  {p}: active={int(y[p].varValue)}, qty={int(x[p].varValue)}")
+    return {"status": pulp.LpStatus[m.status], "profit": pulp.value(m.objective)}
+
+
+solve_production_mix()`}
   guides={[
     {
       lines: "L1-L10",
@@ -140,32 +149,32 @@ for p in products:
       explanation: "Stores unit processing times a_{mp} (hr/unit) and fixed changeover hours s_{mp} consumed whenever line p activates.",
     },
     {
-      lines: "L23-L27",
-      startLine: 23,
-      endLine: 27,
+      lines: "L24-L29",
+      startLine: 24,
+      endLine: 29,
       title: "Variables & Net-Profit Objective (Eq. 39.1)",
       explanation: "Creates integer batch quantities x[p] >= 0 and binary switches y[p] in {0,1}, then maximizes sum(r_p x_p - F_p y_p).",
     },
     {
-      lines: "L29-L33",
-      startLine: 29,
-      endLine: 33,
+      lines: "L31-L35",
+      startLine: 31,
+      endLine: 35,
       title: "Machine Capacity Constraints",
       explanation: "Ensures total unit processing time plus setup changeover hours on each work center m stays within C_m.",
     },
     {
-      lines: "L35-L37",
-      startLine: 35,
-      endLine: 37,
+      lines: "L37-L39",
+      startLine: 37,
+      endLine: 39,
       title: "Semi-Continuous Tight Linking (Eq. 39.2)",
       explanation: "Enforces D_min * y_p <= x_p <= D_max * y_p. If y_p = 0, x_p is forced to 0; if y_p = 1, x_p stays in contracted bounds.",
     },
     {
-      lines: "L39-L42",
-      startLine: 39,
-      endLine: 42,
-      title: "Branch-and-Cut Solve & Output",
-      explanation: "Invokes CBC Branch-and-Cut, verifies status == Optimal, and prints each product's activation and batch quantity.",
+      lines: "L41-L48",
+      startLine: 41,
+      endLine: 48,
+      title: "Bounded Branch-and-Cut Solve & Status Gate",
+      explanation: "Invokes CBC with timeLimit=30 and gapRel=0.01, guards against non-optimal outcomes via m.status != pulp.LpStatusOptimal before reading .varValue, and prints each product's batch.",
     },
   ]}
 />
