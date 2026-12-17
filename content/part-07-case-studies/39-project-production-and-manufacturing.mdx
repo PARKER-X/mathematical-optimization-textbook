@@ -15,14 +15,12 @@ prerequisites:
 readingTime: "38 min"
 ---
 
-## 1. Business Background & Why the Problem Is Difficult
+## 1. Multi-Persona Business Problem & Concept Connections
 
-A mid-sized precision manufacturer produces $P$ distinct product families (**Valves**, **Pumps**, **Control Manifolds**) across shared work centers (**CNC Machining**, **Heat Treatment**, **Assembly**). Each week, planners face competing pressures:
-- **Sales** pushes for high-margin Manifolds ($75$ USD/unit).
-- **Floor supervisors** warn that activating a Manifold line consumes $6\text{ hr}$ of CNC changeover time and $450$ USD in tooling setup cost ($F_p$) before the first unit can even be cut.
-- **Finance** wants maximum net contribution margin while honoring contracted minimums ($D_p^{\min}$) whenever a line runs.
-
-**Why spreadsheets fail:** With $30$ SKUs and discrete setup switches $y_p \in \{0, 1\}$, there are $2^{30} \approx 1.07 \times 10^9$ line-activation subsets, coupled with multi-machine capacity bottlenecks.
+A mid-sized precision manufacturer produces $P$ distinct product families (**Valves**, **Pumps**, **Control Manifolds**) across shared work centers (**CNC Machining**, **Heat Treatment**, **Assembly**). Examine this problem from all three textbook personas before writing a single equation:
+- **Operations VP & Finance Persona (*Business Pain*):** Sales demands high-margin Manifolds (`75` USD/unit profit), whereas Assembly supervisors warn Manifolds tie up `2.5` Assembly hours per unit plus `6` CNC setup hours and `450` USD in weekly changeover tooling. Which lines should even turn on this week to maximize net profit?
+- **First-Principles OR Learner Persona (*Concept Connection*):** Chapter 1 & Chapter 7 solved pure *continuous* product mixes (`Ax <= b`). Adding a fixed setup cost $F_p$ creates a binary step jump (`y_p in {0, 1}`, **Chapter 16**), while contracted batch minimums ($D_p^{\min} \le x_p \le D_p^{\max}$ when active) turn this into a **semi-continuous MILP** solved via tight Big-$M$ cuts (**Chapter 18**).
+- **Solver & SaaS Engineer Persona (*Production Guardrails*):** You cannot inspect $2^P$ line combinations in Excel ($2^{30} \approx 10^9$ at SKU scale). An optimization engine must configure `timeLimit` + `gapRel`, verify integer feasibility independently after solving, and re-solve the continuous LP with $y_p^*$ fixed to recover machine **shadow prices** (**Chapter 12**).
 
 ## 2. Data Requirements & Units (Synthetic Dataset)
 
@@ -66,9 +64,24 @@ Two products ($P_1$ Valve, $P_2$ Pump), Machining ($C_1 = 100\text{ hr}$, usage 
 2. **Only Valves ($y_1 = 1, y_2 = 0$):** Max $x_1 = \min(100/2, 80/1, 60) = 50$. Net Profit $= 40(50) - 200 = 1800$ USD.
 3. **Only Pumps ($y_1 = 0, y_2 = 1$):** Max $x_2 = \min(100/1, 80/2, 50) = 40$. Net Profit $= 50(40) - 150 = 1850$ USD.
 
-#### 3. Sanity Check
+#### 3. Sanity Check & Full 3-Product Benchmark (`project_a_production_milp.py`)
 Running both lines at $(40, 20)$ earns $+400$ USD more than the best single-line plan even after paying both setup fees!
+
+Now trace what happens on the **full 3-product factory (`Valves`, `Pumps`, `Manifolds`)** in `project_a_production_milp.py` below:
+1. **Why Greedy Fails on Manifolds:** Manifolds earn the highest margin (`75` USD/unit), yet require `2.5` Assembly hours/unit (`75 / 2.5 = 30 USD/Asm-hr`), `2` hours of Assembly setup, and `450` USD cash fee—whereas Valves earn `40 / 1.0 = 40 USD/Asm-hr`!
+2. **Exact MILP Optimum:** CBC proves **`y* = (Valves=1, Pumps=1, Manifolds=0)`** with batch quantities **`x* = (42 Valves, 28 Pumps, 0 Manifolds)`** yielding **`2,730` USD net profit** (`40*42 + 50*28 - (200 + 150) = 1680 + 1400 - 350 = 2,730` USD)!
+3. **Capacity Audit:** CNC uses $4+3 + 2(42)+28 = \mathbf{119/120\text{ hr}}$ (`99.2%`), HeatTreat uses $1+1 + 42+1.5(28) = \mathbf{86/90\text{ hr}}$ (`95.6%`), and Assembly hits $1+1 + 42+2(28) = \mathbf{100/100\text{ hr}}$ (**`100%` binding bottleneck!**).
 </WorkedExample>
+
+### Evaluation Metrics & Production Audit Scorecard (Case Study 1)
+
+| Metric Category | Specific Metric | Computed Benchmark Value | Why Practitioners Monitor It |
+| :--- | :--- | :--- | :--- |
+| **Business Financial KPI** | Net Contribution Profit ($Z^*$) & Profit Lift | `2,730` USD (`+22%` vs. greedy Manifolds) | Proves hard dollar ROI after subtracting fixed setups ($F_p$) |
+| **Operational Bottleneck** | Work-Center Utilization (%) & Slack | Assembly `100%` (`0 hr`), CNC `99.2%` (`1 hr`) | Pinpoints where weekend overtime or capex should target |
+| **Model Tightness** | Tight Big-$M$ ($D_p^{\max}$) Root Integrality Gap | $< 2\%$ with $D_p^{\max}$ (vs $>35\%$ if $M=10^6$) | Measures whether formulation cuts keep Branch-and-Bound fast |
+| **Post-Solve Economics** | Conditional LP Shadow Price ($y_m^* \mid y = y^*$) | Assembly dominates marginal value once $y^*$ is locked | Answers CFO *"what is +1 hr of Assembly overtime worth?"* |
+| **Solver Integrity** | Status Gate & `int(round(...))` Feasibility | `Optimal`, max constraint residual $\le 10^{-6}$ | Prevents floating-point `0.999999` truncation errors |
 
 ## 5. Interactive Case Study 1 Simulator
 

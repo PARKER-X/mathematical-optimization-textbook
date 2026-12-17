@@ -15,11 +15,12 @@ prerequisites:
 readingTime: "38 min"
 ---
 
-## 1. Business Background: Multi-Period Inventory & Lead Times
+## 1. Multi-Persona Supply Chain Problem & Concept Connections
 
-A retail chain manages SKUs $s \in S$ across $T$ weeks. Planners face two classic failures:
-- **Ordering too frequently:** Triggers excessive fixed supplier dispatch & customs fees ($K_s$ per order).
-- **Ordering too late:** Because suppliers take a $L_s$-week **lead time**, an order placed in Week 2 does not hit warehouse shelves until Week $2 + L_s$—causing stockouts if safety buffers are missed!
+A retail chain manages SKUs $s \in S$ across $T$ weeks under strict lead times $L_s$, fixed supplier dispatch fees $K_s$, and Minimum Order Quantities ($\text{MOQ}_s$). Look through all three lenses:
+- **Procurement & Inventory Lead Persona (*Operational Pain*):** Ordering tiny batches every week incurs excessive `250` USD dispatch/customs fees; ordering too late misses the $1$-week supplier transit delay (`lead_time = 1`), blowing through safety stock into costly emergency airfreight or lost sales.
+- **First-Principles OR Learner Persona (*Concept Connection*):** Flow balance $I_t = I_{t-1} + q_{t-L} - d_t$ generalizes shortest-path conservation (**Chapter 30**) across *time steps* rather than cities, while $\text{MOQ} \cdot z_t \le q_t \le M \cdot z_t$ applies the exact **semi-continuous binary switch** from **Chapter 16** (`50*z <= x <= 200*z`).
+- **SaaS Engineer Persona (*Pre-Solve Feasibility Checks*):** Before invoking CBC/HiGHS, validate $I_0 - \sum_{t=1}^L d_t \ge I^{\text{safety}}$ directly inside `schemas.py` so planners immediately get *"Raise starting stock by 10 units or soften safety stock"* instead of a cryptic `Infeasible` solver status (**Chapter 38**).
 
 ## 2. Mathematical Formulation (Project C)
 
@@ -42,6 +43,24 @@ Suppose starting inventory is $I_0 = 140$ units, Week 1 demand is $d_1 = 120$, s
 2. Compute Week 1 ending inventory: $I_1 = I_0 + 0 - d_1 = 140 - 120 = 20$ units.
 3. Compare against safety stock: $20 < 30$ (**Infeasible!**). No solver setting can fix this unless $I_0 \ge 150$ (e.g., $I_0 = 160$), an in-transit order $q_0 \ge 10$ exists, or backorders/lower safety stock are permitted!
 </WorkedExample>
+
+<WorkedExample number="41.2" title="Hand-Solving Feasible 4-Week Replenishment (I0 = 160 -> 7,160 USD)">
+Now raise starting stock to `I0 = 160` matching `project_c_inventory_milp.py` (`d = [120, 180, 150, 200]`, `safety = 30`, `lead = 1`, `K = 250`, `c = 12`, `h = 1.5`, `MOQ = 80`, `max = 400`):
+1. **Fixed Purchase Floor:** Cumulative demand minus usable initial stock requires $I_0 + \sum_{t=1}^3 q_t \ge \sum_{t=1}^4 d_t + 30 \implies \sum_{t=1}^3 q_t \ge (120+180+150+200+30) - 160 = \mathbf{520\text{ units}}$ ($q_4 = 0$ since Week 4 orders arrive in Week 5). Purchase cost $= 12 \times 520 = 6240$ USD under *any* minimal policy! Because `max_order = 400 < 520`, we need **at least 2 orders** ($2 \times 250 = 500$ USD minimum fixed fee).
+2. **Compare 3 Candidate Plans:**
+   - **Plan A (3-Order JIT `[170, 150, 200, 0]`):** Inventories $I = [40, 30, 30, 30]$ $\implies$ Holding $1.5(130) = 195$ + Fixed `750` + Purchase `6240` = **`7,185` USD**.
+   - **Plan B (Early Heavy `[170, 350, 0, 0]`):** Inventories $I = [40, 30, 230, 30]$ $\implies$ Holding $1.5(330) = 495$ + Fixed `500` + Purchase `6240` = **`7,235` USD**.
+   - **Plan C (Optimal Consolidated `[320, 0, 200, 0]`):** Order `320` in Week 1 (covering `d2 + d3`, landing at $I_3 = 30$) + `200` in Week 3 (covering `d4`, landing at $I_4 = 30$). Inventories $I = [40, 180, 30, 30]$ $\implies$ Holding $1.5(280) = 420$ + Fixed `500` + Purchase `6240` = **`7,160` USD OPTIMAL!** (Beats JIT by `25` USD and beats Early Heavy by `75` USD!)
+</WorkedExample>
+
+### Evaluation Metrics Scorecard (Case Studies 3 & 5)
+
+| Metric Category | Metric | Project C Optimal Value | Operational & SaaS Role |
+| :--- | :--- | :--- | :--- |
+| **Total Landed Cost** | Fixed + Unit + Holding (`7,160` USD) | `-75` USD vs Plan B (`-25` vs 3-order JIT) | Balances order dispatch overhead vs warehouse capital |
+| **Safety Margin (%)** | Ending Stock Buffer above `safety_stock` | `W1: +10u`, `W2: +150u`, `W3–W4: 0u (tight)` | Flags tightest weeks at risk of forecast surges |
+| **Freeze-Window Check** | Pre-Solve $I_0 - \sum_{t=1}^L d_t - I^{\text{safety}}$ | `+10` units ($\ge 0$ valid!) | Triggers instant plain-English UX alert if $< 0$ |
+| **Payroll & Compliance** | Case Study 5 Min Labor Cost & Coverage | `1,180` USD (`100%` block coverage) | Verifies legal rest rules ($x_{\text{night},d} + x_{\text{morn},d+1} \le 1$) |
 
 ## 4. Interactive Project C Simulator
 
@@ -152,7 +171,7 @@ A regional fulfillment center operates `16` hours daily across four 4-hour block
   caption="Workforce shift coverage ILP plus legal rest-period constraints."
 />
 
-<WorkedExample number="41.2" title="Hand-Solving the Fulfillment Shift Roster (1,180 USD)">
+<WorkedExample number="41.3" title="Hand-Solving the Fulfillment Shift Roster (1,180 USD)">
 1. **Boundary Locks:** Only `Morning` covers `B1` $\implies x_M \ge 2$; only `Afternoon` covers `B4` $\implies x_A \ge 2$.
 2. **Minimum Anchor Cost Check (`x_M = 2, x_A = 2`):** That supplies `2` staff in `B2` (`10–14`, short `5 - 2 = 3`) and `2` staff in `B3` (`14–18`, short `4 - 2 = 2`).
 3. **Compare Filling the Peak Deficit:**

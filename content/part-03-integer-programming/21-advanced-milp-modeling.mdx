@@ -15,15 +15,19 @@ prerequisites:
 readingTime: "24 min"
 ---
 
-## 1. Piecewise Linear Functions & SOS2
+## 1. Problem Statement, Piecewise Linear Freight & SOS2
 
-When a shipping or energy cost curve bends across breakpoints $(a_k, f(a_k))$, **Special Ordered Sets of Type 2 (SOS2)** allow at most two *adjacent* weights $\lambda_k, \lambda_{k+1}$ to be non-zero:
+Real supply contracts are rarely purely linear or cleanly binary: freight tariffs offer **volume discounts** (piecewise linear curves), identical delivery trucks create **combinatorial symmetry**, and $50$-city routing problems generate **$10^{15}$ subtour constraints**. Advanced MILP modeling resolves all three without leaving linear Branch-and-Cut:
+
+- **SOS2 for Piecewise Linear Curves:** When a shipping or energy cost curve bends across breakpoints $(a_k, f(a_k))$, **Special Ordered Sets of Type 2 (SOS2)** allow at most two *adjacent* weights $\lambda_k, \lambda_{k+1}$ to be non-zero:
 
 <EquationBlock
   tex="x = \sum_{k=1}^K \lambda_k a_k, \qquad \hat{f}(x) = \sum_{k=1}^K \lambda_k f(a_k), \qquad \sum_{k=1}^K \lambda_k = 1, \quad \lambda \in \text{SOS2}"
   number="21.1"
   caption="Piecewise linear approximation via SOS2 convex combinations."
 />
+
+> **Hand-Worked SOS2 Check (`x = 150` tons):** Suppose freight costs `5 USD/ton` for the first `100` tons (`f(0)=0, f(100)=500`) and `3 USD/ton` from `100` to `300` tons (`f(300) = 500 + 200*3 = 1100`). Setting $\lambda_1 = 0, \; \lambda_2 = 0.75, \; \lambda_3 = 0.25$ (adjacent pair!) gives $x = 0.75(100) + 0.25(300) = 150$ tons and exact tariff $\hat{f}(150) = 0.75(500) + 0.25(1100) = 375 + 275 = \mathbf{650\text{ USD}}$! (Without the SOS2 adjacency rule, mixing $\lambda_1$ and $\lambda_3$ would illegally interpolate along a chord skipping breakpoint $a_2 = 100$.)
 
 ## 2. Worked Examples: Symmetry Breaking & Lazy Constraints
 

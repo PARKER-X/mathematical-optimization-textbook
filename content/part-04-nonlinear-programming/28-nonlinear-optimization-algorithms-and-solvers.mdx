@@ -14,11 +14,25 @@ prerequisites:
 readingTime: "24 min"
 ---
 
-## 1. How NLP Solvers Work Under the Hood
+## 1. How Industrial NLP Solvers Work Under the Hood
 
-1. **Sequential Quadratic Programming (SQP):** Approximates the NLP at each step by a **Quadratic Program** of the Lagrangian and linearizes constraints. Ideal for small/medium, highly nonlinear problems (like SciPy `SLSQP`).
-2. **Interior-Point / Barrier Methods (IPOPT):** Replaces $g_i(x) \le 0$ with $-\mu \sum \ln(-g_i(x))$ and solves perturbed KKT systems via Newton's method as $\mu \to 0$. Scales to **hundreds of thousands** of variables.
-3. **Penalty vs. Augmented Lagrangian:** Pure quadratic penalties ($f(x) + \frac{\rho}{2} h(x)^2$) require $\rho \to \infty$, causing severe ill-conditioning. **Augmented Lagrangian** adds multiplier estimates $\lambda_k h(x)$ so exact feasibility is achieved with moderate finite $\rho$!
+Real-world constrained NLPs (power grids, chemical reactors, diminishing-return marketing curves) combine nonlinear objectives with thousands of constraints. Modern solvers replace constrained problems with sequences of easier subproblems—differing sharply in scaling and numerical conditioning:
+
+| Algorithm | Subproblem Solved per Step | Best Scale / Regime | Key Evaluation Metric |
+| :--- | :--- | :--- | :--- |
+| **SQP (`SLSQP`)** | Dense Convex QP of Lagrangian | Small/medium ($n \le 500$), tight tolerances | KKT residual norm & QP step counts |
+| **Interior-Point (`IPOPT`)** | Sparse Primal-Dual Barrier Newton | Large sparse ($n \sim 10^4\text{--}10^5$) | Barrier $\mu \to 0$, primal-dual residual |
+| **Augmented Lagrangian** | Unconstrained smooth minimization | Simple box/equality large problems | Constraint violation $\|h(x_k)\|_2$ at finite $\rho$ |
+| **Active-Set QP** | Equality-constrained linear KKT systems | Parametric small/medium warm-started QPs | Condition number & active-set flips |
+
+<WorkedExample number="28.1" title="Why Augmented Lagrangian Beats Pure Quadratic Penalties">
+Consider $\min_x \; f(x) = x^2$ subject to $h(x) = x - 3 = 0$ (exact optimum $x^* = 3, \; \lambda^* = -6$):
+1. **Pure Quadratic Penalty ($P_\rho(x) = x^2 + \frac{\rho}{2}(x - 3)^2$):** Differentiating $2x + \rho(x - 3) = 0 \implies x(\rho) = \frac{3\rho}{2 + \rho}$. At finite $\rho = 2$, $x(2) = 1.50$ (`50%` feasibility error!); reaching $x = 2.94$ forces $\rho = 100$ ($\rho \to \infty$ destroys Hessian conditioning!).
+2. **Augmented Lagrangian ($\mathcal{L}_\rho(x, \lambda) = x^2 + \lambda(x - 3) + \frac{\rho}{2}(x - 3)^2$, keeping $\rho = 2$ FIXED):** Update $\lambda_{k+1} = \lambda_k + \rho(x_k - 3)$ cleanly starting from $\lambda_0 = 0$:
+   - $k=1$: $x_1 = \frac{2(3) - 0}{2+2} = 1.5000 \implies \lambda_1 = 0 + 2(1.5 - 3) = -3.0000$.
+   - $k=2$: $x_2 = \frac{6 - (-3)}{4} = 2.2500 \implies \lambda_2 = -3 + 2(2.25 - 3) = -4.5000$.
+   - $k=3, 4$: $x_3 = 2.6250 \to x_4 = 2.8125$, $\lambda_4 = -5.6250 \to -6.0$—halving the error every iteration while $\rho = 2$ stays perfectly well-conditioned!
+</WorkedExample>
 
 <StepDerivation
   title="One Iteration of Sequential Quadratic Programming (SQP)"
