@@ -6,7 +6,7 @@ import { MDXRemote } from "next-mdx-remote/rsc";
 import remarkMath from "remark-math";
 import remarkGfm from "remark-gfm";
 import rehypeKatex from "rehype-katex";
-import { ArrowLeft, ArrowRight, Clock, Target } from "lucide-react";
+import { ArrowLeft, Clock, Target } from "lucide-react";
 import {
   getAdjacentChapters,
   getAllChaptersMeta,
@@ -14,6 +14,7 @@ import {
   getPartsGrouped,
 } from "@/lib/content";
 import { ReadingShell } from "@/components/layout/ReadingShell";
+import { CompleteAndNextButton } from "@/components/layout/CompleteAndNextButton";
 import { mdxComponents } from "@/components/mdx/MDXComponents";
 
 interface ChapterPageProps {
@@ -135,18 +136,12 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
         )}
 
         {next && (
-          <Link
-            href={`/chapters/${next.slug}`}
-            className="brutal-btn group flex flex-col items-end text-right rounded-lg bg-surface p-4"
-          >
-            <span className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-muted">
-              Next Chapter
-              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-            </span>
-            <span className="mt-1 font-serif font-bold text-sm text-ink">
-              {next.chapterNumber}. {next.title}
-            </span>
-          </Link>
+          <CompleteAndNextButton
+            currentSlug={chapter.slug}
+            nextSlug={next.slug}
+            nextNumber={next.chapterNumber}
+            nextTitle={next.title}
+          />
         )}
       </nav>
     </ReadingShell>

@@ -8,18 +8,21 @@ const SIMPLEX_STEPS = [
     vertex: { x: 0, y: 0 },
     z: 0,
     basis: "s₁, s₂ (Origin)",
+    ratioTest: "Enter x₁: min(θ₁ = 10/2 = 5, θ₂ = 11/1 = 11) ⇒ s₁ leaves",
     note: "Start at basic feasible solution (0, 0). Both decision variables are non-basic. Reduced cost for x₁ is +40 > 0, so x₁ enters.",
   },
   {
     vertex: { x: 5, y: 0 },
     z: 200,
     basis: "x₁, s₂ (Edge Pivot)",
+    ratioTest: "Enter x₂ (d_s2 = 3/2): θ₂ = 6 / (3/2) = 4 ⇒ s₂ leaves",
     note: "Move along the x₁-axis until Carpentry (2x₁ + x₂ ≤ 10) blocks further increase at (5, 0). Z improves from 0 to 200. Now x₂ has reduced cost +10 > 0.",
   },
   {
     vertex: { x: 3, y: 4 },
     z: 240,
     basis: "x₁, x₂ (Optimal Vertex)",
+    ratioTest: "Reduced costs: r_s1 = −16.67 ≤ 0, r_s2 = −6.67 ≤ 0 (Optimal!)",
     note: "Pivot along the Carpentry boundary to (3, 4) where Carpentry and Finishing constraints intersect. All reduced costs ≤ 0: optimality is proven!",
   },
 ];
@@ -171,6 +174,9 @@ export function SimplexVertexViz() {
             </div>
             <div className="text-teal-800 dark:text-[#5eead4] font-semibold mt-0.5">
               Basis: {current.basis}
+            </div>
+            <div className="text-muted mt-1 pt-1 border-t border-hairline">
+              {current.ratioTest}
             </div>
           </div>
           <p className="text-muted leading-relaxed">{current.note}</p>

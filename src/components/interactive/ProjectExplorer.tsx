@@ -1,14 +1,19 @@
 "use client";
 
-import React, { useState } from "react";
-import { BookOpen, Check, Copy, FileCode2, Folder, HelpCircle } from "lucide-react";
+import React, { useMemo, useRef, useState } from "react";
+import { BookOpen, Check, Copy, FileCode2, Folder, HelpCircle, TerminalSquare } from "lucide-react";
 import { OPT_SAAS_FILES } from "@/data/optSaasProject";
 
-const FOLDERS: ("CORE" | "MODELS" | "SOLVERS" | "TESTS")[] = [
+interface ProjectExplorerProps {
+  embedded?: boolean;
+}
+
+const FOLDERS: ("CORE" | "MODELS" | "SOLVERS" | "TESTS" | "INFRA")[] = [
   "CORE",
   "MODELS",
   "SOLVERS",
   "TESTS",
+  "INFRA",
 ];
 
 const READING_ORDER = [
@@ -18,13 +23,21 @@ const READING_ORDER = [
   "solvers/validator.py",
   "engine.py",
   "main.py",
+  "docker-compose.yml",
 ];
 
-export function ProjectExplorer() {
-  const [selectedPath, setSelectedPath] = useState("models/production_lp.py");
+export function ProjectExplorer({ embedded = false }: ProjectExplorerProps) {
+  const [selectedPath, setSelectedPath] = useState("schemas.py");
   const [activeAnnIdx, setActiveAnnIdx] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [copiedBundle, setCopiedBundle] = useState(false);
   const [answers, setAnswers] = useState<Record<string, number>>({});
+  const lineRefs = useRef<Record<number, HTMLDivElement | null>>({});
+
+  const filePathsSet = useMemo(
+    () => new Set(OPT_SAAS_FILES.map((f) => f.path)),
+    []
+  );
 
   const file =
     OPT_SAAS_FILES.find((f) => f.path === selectedPath) || OPT_SAAS_FILES[0];
@@ -34,6 +47,15 @@ export function ProjectExplorer() {
   const handleSelectFile = (path: string) => {
     setSelectedPath(path);
     setActiveAnnIdx(0);
+  };
+
+  const handleSelectAnn = (idx: number) => {
+    setActiveAnnIdx(idx);
+    const ann = file.annotations[idx];
+    if (ann) {
+      const target = lineRefs.current[ann.startLine];
+      target?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
   };
 
   const handleCopy = async () => {
@@ -46,18 +68,74 @@ export function ProjectExplorer() {
     }
   };
 
+  const handleCopyBundle = async () => {
+    const script = [
+      "mkdir -p opt_saas/models opt_saas/solvers opt_saas/tests",
+      "touch opt_saas/models/__init__.py opt_saas/solvers/__init__.py opt_saas/tests/__init__.py",
+      ...OPT_SAAS_FILES.map(
+        (f) =>
+          `cat << 'EOF' > opt_saas/${f.path}\n${f.code}\nEOF`
+      ),
+      'echo "Created complete opt_saas/ bundle. Run: cd opt_saas && python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt && python -m pytest -v"',
+    ].join("\n\n");
+    try {
+      await navigator.clipboard.writeText(script);
+      setCopiedBundle(true);
+      setTimeout(() => setCopiedBundle(false), 2000);
+    } catch {
+      // ignore
+    }
+  };
+
+  const renderDependencyChip = (dep: string) => {
+    const isClickable = filePathsSet.has(dep);
+    if (!isClickable) {
+      return (
+        <span
+          key={dep}
+          className="rounded border border-hairline bg-[var(--bg-subtle)] px-2 py-0.5 text-ink"
+        >
+          {dep}
+        </span>
+      );
+    }
+    return (
+      <button
+        key={dep}
+        type="button"
+        onClick={() => handleSelectFile(dep)}
+        className="rounded border border-[var(--border-color)] bg-surface px-2 py-0.5 text-ink underline underline-offset-2 hover:bg-[#5eead4] hover:text-slate-950 transition-colors"
+      >
+        {dep}
+      </button>
+    );
+  };
+
   return (
     <section id="explorer-project" className="not-prose space-y-6 scroll-mt-20">
-      <div>
-        <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
-          03 / PROJECT EXPLORER
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          {!embedded && (
+            <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
+              03 / PROJECT EXPLORER
+            </div>
+          )}
+          <h2 className="mt-1 font-serif text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
+            Every file in <code className="font-mono text-2xl sm:text-3xl">opt_saas/</code>, explained line by line
+          </h2>
+          <p className="mt-2 max-w-3xl text-sm sm:text-base text-muted">
+            Inspect all {OPT_SAAS_FILES.length} source, test, and deployment files. Click annotations or dependency chips to jump cleanly across modules, or copy the one-command scaffold script.
+          </p>
         </div>
-        <h2 className="mt-1 font-serif text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
-          Every file in <code className="font-mono text-2xl sm:text-3xl">opt_saas/</code>, explained line by line
-        </h2>
-        <p className="mt-2 max-w-3xl text-sm sm:text-base text-muted">
-          Pick any Python file in our Optimization SaaS repository, click an annotation to highlight the exact lines, inspect its dependencies, and test your understanding with the 3-question quiz.
-        </p>
+
+        <button
+          type="button"
+          onClick={handleCopyBundle}
+          className="brutal-btn inline-flex items-center gap-2 rounded-lg bg-[#5eead4] px-3.5 py-2 font-mono text-xs font-bold text-slate-950"
+        >
+          {copiedBundle ? <Check className="h-3.5 w-3.5" /> : <TerminalSquare className="h-3.5 w-3.5" />}
+          <span>{copiedBundle ? "Copied bash scaffold!" : `Copy full ${OPT_SAAS_FILES.length}-file scaffold`}</span>
+        </button>
       </div>
 
       {/* Suggested Reading Order Bar */}
@@ -81,13 +159,15 @@ export function ProjectExplorer() {
         ))}
       </div>
 
-      {/* 4-Column File Tree */}
+      {/* 5-Column File Tree */}
       <div className="brutal-card p-4 sm:p-5">
-        <div className="mb-3 flex items-center gap-2 font-mono text-xs font-bold text-ink">
-          <Folder className="h-4 w-4" />
-          <span>opt_saas/</span>
+        <div className="mb-3 flex items-center justify-between gap-2 font-mono text-xs font-bold text-ink">
+          <span className="flex items-center gap-2">
+            <Folder className="h-4 w-4" />
+            <span>opt_saas/ ({OPT_SAAS_FILES.length} files)</span>
+          </span>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {FOLDERS.map((folder) => {
             const folderFiles = OPT_SAAS_FILES.filter((f) => f.folder === folder);
             return (
@@ -157,7 +237,16 @@ export function ProjectExplorer() {
               return (
                 <div
                   key={lineNum}
-                  className={`flex gap-3 px-2 rounded ${
+                  ref={(el) => {
+                    lineRefs.current[lineNum] = el;
+                  }}
+                  onClick={() => {
+                    const idx = file.annotations.findIndex(
+                      (a) => lineNum >= a.startLine && lineNum <= a.endLine
+                    );
+                    if (idx !== -1) setActiveAnnIdx(idx);
+                  }}
+                  className={`flex gap-3 px-2 rounded cursor-pointer transition-colors ${
                     highlighted
                       ? "bg-[#fcd34d]/30 dark:bg-[#fcd34d]/15"
                       : "hover:bg-[var(--bg-subtle)]/50"
@@ -186,7 +275,7 @@ export function ProjectExplorer() {
                 <button
                   key={ann.lines}
                   type="button"
-                  onClick={() => setActiveAnnIdx(idx)}
+                  onClick={() => handleSelectAnn(idx)}
                   className={`w-full rounded-lg border p-3 text-left transition-colors ${
                     isActive
                       ? "border-[var(--border-color)] bg-[#fcd34d]/25"
@@ -228,14 +317,7 @@ export function ProjectExplorer() {
                 Called By
               </div>
               <div className="flex flex-wrap justify-center gap-1.5">
-                {file.calledBy.map((c) => (
-                  <span
-                    key={c}
-                    className="rounded border border-hairline bg-[var(--bg-subtle)] px-2 py-0.5 text-ink"
-                  >
-                    {c}
-                  </span>
-                ))}
+                {file.calledBy.map((c) => renderDependencyChip(c))}
               </div>
               <div className="text-muted">↓</div>
               <div
@@ -250,14 +332,7 @@ export function ProjectExplorer() {
               </div>
               <div className="flex flex-wrap justify-center gap-1.5">
                 {file.calls.length > 0 ? (
-                  file.calls.map((c) => (
-                    <span
-                      key={c}
-                      className="rounded border border-hairline bg-[var(--bg-subtle)] px-2 py-0.5 text-ink"
-                    >
-                      {c}
-                    </span>
-                  ))
+                  file.calls.map((c) => renderDependencyChip(c))
                 ) : (
                   <span className="text-muted">Pure Python</span>
                 )}
@@ -283,7 +358,7 @@ export function ProjectExplorer() {
         </div>
       </div>
 
-      {/* Quick Check 3-Question Quiz */}
+      {/* Quick Check Quiz */}
       <div className="brutal-card p-5 space-y-4">
         <div className="flex items-center gap-2 font-serif text-lg font-bold text-ink">
           <HelpCircle className="h-4 w-4 text-[#8b5cf6]" />
@@ -292,7 +367,7 @@ export function ProjectExplorer() {
           </span>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className={`grid gap-4 ${file.quiz.length > 1 ? "md:grid-cols-3" : ""}`}>
           {file.quiz.map((q, qIdx) => {
             const key = `${file.path}-${qIdx}`;
             const chosen = answers[key];
@@ -336,6 +411,12 @@ export function ProjectExplorer() {
                     );
                   })}
                 </div>
+                {chosen !== undefined && q.explanation && (
+                  <p className="rounded border border-hairline bg-[var(--bg-subtle)]/75 px-2.5 py-1.5 text-[11px] text-ink/90 leading-snug">
+                    <strong>{chosen === q.correctIndex ? "✓ " : "Why: "}</strong>
+                    {q.explanation}
+                  </p>
+                )}
               </div>
             );
           })}
@@ -344,4 +425,3 @@ export function ProjectExplorer() {
     </section>
   );
 }
-

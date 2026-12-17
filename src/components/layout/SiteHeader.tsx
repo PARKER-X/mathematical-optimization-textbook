@@ -29,10 +29,15 @@ export function SiteHeader({
   const { theme, toggleTheme, fontSize, setFontSize } = useTheme();
   const fontSizes: FontSizeOption[] = ["sm", "md", "lg"];
 
+  const cycleFontSize = () => {
+    const idx = fontSizes.indexOf(fontSize);
+    setFontSize(fontSizes[(idx + 1) % fontSizes.length]);
+  };
+
   return (
-    <header className="no-print sticky top-0 z-40 h-14 border-b-[1.5px] border-[var(--border-color)] bg-paper/95 backdrop-blur supports-[backdrop-filter]:bg-paper/85">
-      <div className="mx-auto flex h-full max-w-[1400px] items-center justify-between gap-2 px-4 sm:px-6">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
+    <header className="no-print sticky top-0 z-40 border-b-[1.5px] border-[var(--border-color)] bg-paper/95 backdrop-blur supports-[backdrop-filter]:bg-paper/85">
+      <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-1.5 sm:gap-2 px-3 sm:px-6">
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
           {showReadingControls && onOpenLeftDrawer && (
             <button
               type="button"
@@ -45,7 +50,7 @@ export function SiteHeader({
           )}
           <Link
             href="/"
-            className="font-serif text-base sm:text-lg font-bold tracking-tight text-ink hover:opacity-80 transition-opacity whitespace-nowrap"
+            className="font-serif text-sm sm:text-lg font-bold tracking-tight text-ink hover:opacity-80 transition-opacity truncate"
           >
             math<span className="text-muted font-normal mx-0.5">/</span>
             optimization
@@ -53,30 +58,21 @@ export function SiteHeader({
         </div>
 
         {!showReadingControls && (
-          <nav className="hidden lg:flex items-center gap-3.5 text-xs font-medium text-muted">
+          <nav className="hidden md:flex items-center gap-4 text-xs font-medium text-muted">
             <a href="#taxonomy" className="hover:text-ink transition-colors">
-              Seven families
+              Families
             </a>
             <a href="#pipeline" className="hover:text-ink transition-colors">
               Pipeline
             </a>
             <a href="#explorer" className="hover:text-ink transition-colors">
-              Geometry
+              Labs &amp; Case Studies
             </a>
             <a href="#curriculum" className="hover:text-ink transition-colors">
               Curriculum
             </a>
-            <a href="#explorer-project" className="hover:text-ink transition-colors">
-              SaaS Code
-            </a>
-            <a href="#fastapi-console" className="hover:text-ink transition-colors">
-              FastAPI
-            </a>
-            <a href="#tutorial-course" className="hover:text-ink transition-colors">
-              Course
-            </a>
-            <a href="#live-lab" className="hover:text-ink transition-colors">
-              Simulator
+            <a href="#saas-studio" className="hover:text-ink transition-colors">
+              SaaS Studio
             </a>
             <a href="#sponsors" className="hover:text-ink transition-colors">
               Sponsors
@@ -84,11 +80,12 @@ export function SiteHeader({
           </nav>
         )}
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenSearch}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border-[1.5px] border-[var(--border-color)] bg-surface px-2.5 text-xs font-medium text-muted hover:text-ink transition-colors"
+            aria-label="Search chapters"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border-[1.5px] border-[var(--border-color)] bg-surface px-2 sm:px-2.5 text-xs font-medium text-muted hover:text-ink transition-colors"
           >
             <Search className="h-3.5 w-3.5" />
             <span className="hidden md:inline">Search</span>
@@ -98,26 +95,36 @@ export function SiteHeader({
           </button>
 
           {showReadingControls && (
-            <div
-              role="group"
-              aria-label="Reading text size"
-              className="inline-flex h-8 overflow-hidden rounded-md border-[1.5px] border-[var(--border-color)] bg-surface font-mono text-[11px] font-bold"
-            >
-              {fontSizes.map((sz) => (
-                <button
-                  key={sz}
-                  type="button"
-                  onClick={() => setFontSize(sz)}
-                  className={`px-2 uppercase transition-colors ${
-                    fontSize === sz
-                      ? "bg-[#5eead4] text-slate-950"
-                      : "text-muted hover:text-ink hover:bg-[var(--bg-subtle)]"
-                  }`}
-                >
-                  {sz}
-                </button>
-              ))}
-            </div>
+            <>
+              <button
+                type="button"
+                onClick={cycleFontSize}
+                aria-label={`Cycle text size (current ${fontSize})`}
+                className="sm:hidden inline-flex h-8 items-center justify-center rounded-md border-[1.5px] border-[var(--border-color)] bg-surface px-2 font-mono text-[10px] font-bold uppercase text-ink"
+              >
+                {fontSize}
+              </button>
+              <div
+                role="group"
+                aria-label="Reading text size"
+                className="hidden sm:inline-flex h-8 overflow-hidden rounded-md border-[1.5px] border-[var(--border-color)] bg-surface font-mono text-[11px] font-bold"
+              >
+                {fontSizes.map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => setFontSize(sz)}
+                    className={`px-2 uppercase transition-colors ${
+                      fontSize === sz
+                        ? "bg-[#5eead4] text-slate-950"
+                        : "text-muted hover:text-ink hover:bg-[var(--bg-subtle)]"
+                    }`}
+                  >
+                    {sz}
+                  </button>
+                ))}
+              </div>
+            </>
           )}
 
           <a
@@ -135,7 +142,7 @@ export function SiteHeader({
             type="button"
             onClick={toggleTheme}
             aria-label="Toggle dark mode"
-            className="brutal-btn inline-flex h-8 items-center gap-1.5 rounded-md bg-surface px-2.5 text-xs font-semibold text-ink whitespace-nowrap"
+            className="brutal-btn inline-flex h-8 items-center gap-1.5 rounded-md bg-surface px-2 sm:px-2.5 text-xs font-semibold text-ink whitespace-nowrap"
           >
             {theme === "dark" ? (
               <>
@@ -162,6 +169,19 @@ export function SiteHeader({
           )}
         </div>
       </div>
+
+      {!showReadingControls && (
+        <div className="md:hidden border-t border-hairline bg-paper px-3 py-1.5 overflow-x-auto">
+          <div className="flex items-center gap-3 font-mono text-[11px] text-muted whitespace-nowrap">
+            <a href="#taxonomy" className="hover:text-ink">Families</a>
+            <a href="#pipeline" className="hover:text-ink">Pipeline</a>
+            <a href="#explorer" className="hover:text-ink">Labs</a>
+            <a href="#curriculum" className="hover:text-ink">Curriculum</a>
+            <a href="#saas-studio" className="hover:text-ink">SaaS Studio</a>
+            <a href="#sponsors" className="hover:text-ink">Sponsors</a>
+          </div>
+        </div>
+      )}
     </header>
   );
 }

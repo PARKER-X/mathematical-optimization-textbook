@@ -24,6 +24,7 @@ import {
 import { TWELVE_LESSONS } from "@/data/optSaasProject";
 
 const COURSE_STORAGE_KEY = "math-opt-12lesson-course-v1";
+const COURSE_DETAILS_KEY = "math-opt-12lesson-details-v1";
 
 function renderInlineCode(text: string): React.ReactNode {
   const parts = text.split(/(`[^`]+`)/g);
@@ -42,7 +43,11 @@ function renderInlineCode(text: string): React.ReactNode {
   });
 }
 
-export function TwelveLessonCourse() {
+interface TwelveLessonCourseProps {
+  embedded?: boolean;
+}
+
+export function TwelveLessonCourse({ embedded = false }: TwelveLessonCourseProps) {
   const [activeId, setActiveId] = useState(1);
   const [completedIds, setCompletedIds] = useState<number[]>([]);
   const [copied, setCopied] = useState(false);
@@ -50,7 +55,9 @@ export function TwelveLessonCourse() {
   const [simulatedLessonIds, setSimulatedLessonIds] = useState<Record<number, boolean>>({});
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number | null>>({});
   const [checkedWalkthrough, setCheckedWalkthrough] = useState<Record<string, boolean>>({});
+  const [panelTab, setPanelTab] = useState<"all" | "math" | "code" | "verify">("all");
 
+  const cardTopRef = useRef<HTMLDivElement | null>(null);
   const codeContainerRef = useRef<HTMLDivElement | null>(null);
   const lineRefs = useRef<Record<number, HTMLDivElement | null>>({});
 
@@ -61,10 +68,30 @@ export function TwelveLessonCourse() {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) setCompletedIds(parsed);
       }
+      const detRaw = window.localStorage.getItem(COURSE_DETAILS_KEY);
+      if (detRaw) {
+        const det = JSON.parse(detRaw);
+        if (det && typeof det === "object") {
+          if (det.simulatedLessonIds) setSimulatedLessonIds(det.simulatedLessonIds);
+          if (det.quizAnswers) setQuizAnswers(det.quizAnswers);
+          if (det.checkedWalkthrough) setCheckedWalkthrough(det.checkedWalkthrough);
+        }
+      }
     } catch {
       // ignore
     }
   }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        COURSE_DETAILS_KEY,
+        JSON.stringify({ simulatedLessonIds, quizAnswers, checkedWalkthrough })
+      );
+    } catch {
+      // ignore
+    }
+  }, [simulatedLessonIds, quizAnswers, checkedWalkthrough]);
 
   const lesson =
     TWELVE_LESSONS.find((l) => l.id === activeId) || TWELVE_LESSONS[0];
@@ -122,13 +149,20 @@ export function TwelveLessonCourse() {
     }
   };
 
+  const switchLesson = (nextId: number) => {
+    setActiveId(nextId);
+    cardTopRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
   return (
     <section id="tutorial-course" className="not-prose space-y-6 scroll-mt-20">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
-            07 / INTERACTIVE ZERO-TO-SAAS TUTORIAL
-          </div>
+          {!embedded && (
+            <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
+              07 / INTERACTIVE ZERO-TO-SAAS TUTORIAL
+            </div>
+          )}
           <h2 className="mt-1 font-serif text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
             The 12-lesson first-principles course
           </h2>
@@ -186,18 +220,31 @@ export function TwelveLessonCourse() {
         </div>
       </div>
 
-      {/* 6-Step Guided Build Flow Pills */}
-      <div className="flex flex-wrap gap-2 font-mono text-xs">
-        <span className="brutal-card px-3 py-1.5">1. Concrete Problem Statement</span>
-        <span className="brutal-card px-3 py-1.5">2. Intuition &amp; Math ↔ Code</span>
-        <span className="brutal-card px-3 py-1.5">3. Hand-Worked Trace</span>
-        <span className="brutal-card px-3 py-1.5">4. Build Checklist &amp; Line Guides</span>
-        <span className="brutal-card px-3 py-1.5">5. Simulate &amp; Problem Quiz</span>
-        <span className="brutal-card px-3 py-1.5">6. Scale into Production SaaS</span>
+      {/* Interactive Section Focus Filter */}
+      <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+        {(
+          [
+            { id: "all", label: "All Sections" },
+            { id: "math", label: "1. Problem & Hand Math" },
+            { id: "code", label: "2. Code & Step Guide" },
+            { id: "verify", label: "3. Simulate, Quiz & SaaS" },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setPanelTab(tab.id)}
+            className={`brutal-card px-3 py-1.5 font-semibold transition-colors ${
+              panelTab === tab.id ? "!bg-[#5eead4] text-slate-950" : "hover:bg-[var(--bg-subtle)]"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {/* 2-Column Lesson Selector + Interactive Studio */}
-      <div className="grid gap-5 lg:grid-cols-[0.78fr_1.42fr] items-start">
+      <div ref={cardTopRef} className="grid gap-5 lg:grid-cols-[0.78fr_1.42fr] items-start scroll-mt-24">
         <div className="min-w-0 space-y-2">
           {TWELVE_LESSONS.map((l) => {
             const active = l.id === activeId;
@@ -206,7 +253,7 @@ export function TwelveLessonCourse() {
               <button
                 key={l.id}
                 type="button"
-                onClick={() => setActiveId(l.id)}
+                onClick={() => switchLesson(l.id)}
                 className={`flex w-full items-center gap-2.5 rounded-lg border-[1.5px] px-3 py-2.5 text-left text-xs transition-colors ${
                   active
                     ? "border-[var(--border-color)] bg-[#141413] text-white font-semibold shadow-[2px_2px_0px_#141413]"
@@ -259,55 +306,61 @@ export function TwelveLessonCourse() {
             <p className="mt-1 text-sm text-muted">{renderInlineCode(lesson.goal)}</p>
           </div>
 
-          {/* 0. Lesson Problem Statement */}
-          <div className="rounded-lg border-[1.5px] border-[var(--border-color)] bg-paper/75 p-3.5 space-y-1">
-            <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-teal-800 dark:text-[#5eead4]">
-              <FileWarning className="h-3.5 w-3.5" />
-              <span>Problem Statement</span>
-            </div>
-            <p className="text-xs leading-relaxed text-ink">
-              {renderInlineCode(lesson.problemStatement)}
-            </p>
-          </div>
-
-          {/* 1. First-Principles Intuition & Math-to-Code Bridge */}
-          <div className="space-y-3">
-            <div className="grid gap-3 md:grid-cols-2">
-              <div className="rounded-lg border border-hairline bg-[#fcd34d]/15 p-3.5 space-y-1.5">
-                <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
-                  <Lightbulb className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                  <span>Operational Intuition</span>
+          {(panelTab === "all" || panelTab === "math") && (
+            <>
+              {/* 0. Lesson Problem Statement */}
+              <div className="rounded-lg border-[1.5px] border-[var(--border-color)] bg-paper/75 p-3.5 space-y-1">
+                <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-teal-800 dark:text-[#5eead4]">
+                  <FileWarning className="h-3.5 w-3.5" />
+                  <span>Problem Statement</span>
                 </div>
-                <p className="text-xs leading-relaxed text-ink/90">
-                  {renderInlineCode(lesson.plainEnglish)}
+                <p className="text-xs leading-relaxed text-ink">
+                  {renderInlineCode(lesson.problemStatement)}
                 </p>
               </div>
 
-              <div className="rounded-lg border border-hairline bg-[#93c5fd]/15 p-3.5 space-y-1.5">
-                <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
-                  <Sigma className="h-3.5 w-3.5 text-sky-700 dark:text-sky-300" />
-                  <span>First-Principles Math ↔ Code</span>
+              {/* 1. First-Principles Intuition & Math-to-Code Bridge */}
+              <div className="space-y-3">
+                <div className="grid gap-3 md:grid-cols-2">
+                  <div className="rounded-lg border border-hairline bg-[#fcd34d]/15 p-3.5 space-y-1.5">
+                    <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+                      <Lightbulb className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                      <span>Operational Intuition</span>
+                    </div>
+                    <p className="text-xs leading-relaxed text-ink/90">
+                      {renderInlineCode(lesson.plainEnglish)}
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border border-hairline bg-[#93c5fd]/15 p-3.5 space-y-1.5">
+                    <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+                      <Sigma className="h-3.5 w-3.5 text-sky-700 dark:text-sky-300" />
+                      <span>First-Principles Math ↔ Code</span>
+                    </div>
+                    <p className="text-xs leading-relaxed text-ink/90">
+                      {renderInlineCode(lesson.mathBridge)}
+                    </p>
+                  </div>
                 </div>
-                <p className="text-xs leading-relaxed text-ink/90">
-                  {renderInlineCode(lesson.mathBridge)}
-                </p>
-              </div>
-            </div>
 
-            {/* Hand-Worked Trace */}
-            <div className="rounded-lg border border-hairline bg-paper p-3.5 space-y-1.5">
-              <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
-                <Calculator className="h-3.5 w-3.5 text-teal-700 dark:text-[#5eead4]" />
-                <span>Hand-Worked Numerical Verification</span>
+                {/* Hand-Worked Trace */}
+                <div className="rounded-lg border border-hairline bg-paper p-3.5 space-y-1.5">
+                  <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+                    <Calculator className="h-3.5 w-3.5 text-teal-700 dark:text-[#5eead4]" />
+                    <span>Hand-Worked Numerical Verification</span>
+                  </div>
+                  <pre className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-ink/90 overflow-x-auto">
+                    {lesson.handWorkedTrace}
+                  </pre>
+                </div>
               </div>
-              <pre className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-ink/90 overflow-x-auto">
-                {lesson.handWorkedTrace}
-              </pre>
-            </div>
-          </div>
+            </>
+          )}
 
-          {/* Step-by-Step Build Checklist */}
-          <div className="rounded-lg border border-hairline bg-paper/60 p-3.5 space-y-2">
+          {(panelTab === "all" || panelTab === "code") && (
+            <>
+              {/* Step-by-Step Build Checklist */}
+              <div className="rounded-lg border border-hairline bg-paper/60 p-3.5 space-y-2">
             <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
               <ListChecks className="h-3.5 w-3.5 text-teal-700 dark:text-[#5eead4]" />
               <span>Step-by-Step Build Guide</span>
@@ -441,9 +494,13 @@ export function TwelveLessonCourse() {
               </div>
             </div>
           </div>
+            </>
+          )}
 
-          {/* 3. Interactive Command Runner & Expected Output */}
-          <div className="rounded-lg border border-[var(--border-color)] bg-paper/70 p-3.5 space-y-3">
+          {(panelTab === "all" || panelTab === "verify") && (
+            <>
+              {/* 3. Interactive Command Runner & Expected Output */}
+              <div className="rounded-lg border border-[var(--border-color)] bg-paper/70 p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
                 <Terminal className="h-3.5 w-3.5" />
@@ -559,13 +616,15 @@ export function TwelveLessonCourse() {
               </p>
             </div>
           </div>
+            </>
+          )}
 
           {/* 6. Linear Prev / Complete & Continue Footer */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-3">
             <button
               type="button"
               disabled={lesson.id === 1}
-              onClick={() => setActiveId((id) => Math.max(1, id - 1))}
+              onClick={() => switchLesson(Math.max(1, lesson.id - 1))}
               className="brutal-btn inline-flex items-center gap-1.5 rounded-md bg-surface px-3 py-1.5 font-mono text-xs font-semibold text-ink disabled:opacity-40"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
@@ -577,7 +636,7 @@ export function TwelveLessonCourse() {
                 type="button"
                 onClick={() => {
                   markComplete(lesson.id, true);
-                  setActiveId((id) => Math.min(TWELVE_LESSONS.length, id + 1));
+                  switchLesson(Math.min(TWELVE_LESSONS.length, lesson.id + 1));
                 }}
                 className="brutal-btn inline-flex items-center gap-1.5 rounded-md bg-[#5eead4] px-3.5 py-1.5 font-mono text-xs font-bold text-slate-950"
               >

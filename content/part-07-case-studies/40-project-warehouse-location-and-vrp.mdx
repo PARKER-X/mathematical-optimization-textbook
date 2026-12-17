@@ -32,12 +32,12 @@ A regional distributor serves $N$ customer zones ($j \in J$, demand $d_j$) and m
 | Unit shipping cost | $c_{ij}$ | USD / unit | Freight cost per unit from $i$ to $j$ |
 
 <EquationBlock
-  tex="\min_{y, x} \sum_{i \in I} f_i y_i + \sum_{i \in I}\sum_{j \in J} c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_{i \in I} x_{ij} = d_j \;\forall j, \quad \sum_{j \in J} x_{ij} \le K_i y_i \;\forall i, \quad x_{ij} \le d_j y_i"
+  tex="\min_{y, x, u} \sum_{i \in I} f_i y_i + \sum_{i \in I}\sum_{j \in J} c_{ij} x_{ij} + \sum_{j \in J} M_{\text{3PL}} u_j \quad \text{s.t.} \quad \sum_{i \in I} x_{ij} + u_j = d_j \;\forall j, \quad \sum_{j \in J} x_{ij} \le K_i y_i \;\forall i, \quad x_{ij} \le d_j y_i"
   number="40.1"
-  caption="Strong Capacitated Facility Location MILP with disaggregate cuts x_ij <= d_j y_i."
+  caption="Strong Capacitated Facility Location MILP with disaggregate cuts x_ij <= d_j y_i and optional 3PL overflow slack u_j >= 0."
 />
 
-**Why the extra cut $x_{ij} \le d_j y_i$ matters:** For integer $y_i \in \{0, 1\}$, $x_{ij} \le d_j y_i$ is redundant. Yet in the **LP relaxation** ($0 \le y_i \le 1$), without this cut a warehouse can serve $100\%$ of a small customer while setting $y_i = d_j / K_i \approx 0.05$, undercounting fixed costs by $95\%$!
+**Why the extra cut $x_{ij} \le d_j y_i$ and 3PL overflow $u_j$ matter:** For integer $y_i \in \{0, 1\}$, $x_{ij} \le d_j y_i$ is redundant. Yet in the **LP relaxation** ($0 \le y_i \le 1$), without this cut a warehouse can serve $100\%$ of a small customer while setting $y_i = d_j / K_i \approx 0.05$, undercounting fixed costs by $95\%$! Meanwhile, adding non-negative 3PL overflow variables $u_j \ge 0$ (penalized at third-party rate $M_{\text{3PL}} = 95\text{ USD/u}$, enabled via the toggle in the sandbox below) prevents hard infeasibility during demand spikes, while service-level transit caps drop forbidden lanes ($\text{dist}_{ij} > R_{\max} \implies x_{ij} = 0$).
 
 ## 3. Hand-Worked Synthetic Numerical Example
 
@@ -213,9 +213,9 @@ Let $V = \{0, 1, \dots, n\}$ be all nodes (`0` = depot), $C = V \setminus \{0\}$
 - **Load-odometer variables $u_{ik} \in [q_i, Q]$ ($i \in C$):** Continuous cumulative pallet load delivered by truck $k$ along its tour up through customer $i$.
 
 <EquationBlock
-  tex="\min \sum_{k \in K}\sum_{i \neq j} d_{ij} x_{ijk} \quad \text{s.t.} \quad \sum_{k \in K}\sum_{i \neq j} x_{ijk} = 1 \;\forall j \in C, \quad \sum_{j \in C} x_{0jk} \le 1 \;\forall k, \quad \sum_{i \neq h} x_{ihk} = \sum_{j \neq h} x_{hjk} \;\forall h, k, \quad u_{jk} \ge u_{ik} + q_j - Q(1 - x_{ijk}), \; q_i \le u_{ik} \le Q"
+  tex="\min \sum_{k \in K}\sum_{j \in C} F_{\text{veh}} x_{0jk} + \sum_{k \in K}\sum_{i \neq j} d_{ij} x_{ijk} \quad \text{s.t.} \quad \sum_{k \in K}\sum_{i \neq j} x_{ijk} = 1 \;\forall j \in C, \quad \sum_{j \in C} x_{0jk} \le 1 \;\forall k, \quad \sum_{i \neq h} x_{ihk} = \sum_{j \neq h} x_{hjk} \;\forall h, k, \quad u_{jk} \ge u_{ik} + q_j - Q(1 - x_{ijk}), \; q_i \le u_{ik} \le Q"
   number="40.2"
-  caption="Complete Capacitated Vehicle Routing Problem (CVRP) with customer assignment, depot fleet limits, flow conservation, and MTZ load/subtour elimination."
+  caption="Complete Capacitated Vehicle Routing Problem (CVRP) with fixed truck activation cost F_veh, distance minimization, flow conservation, and MTZ subtour elimination."
 />
 
 ### 6.3 Hand-Worked Exact CVRP Solve & MTZ Odometer Proof
@@ -267,7 +267,7 @@ arcs = [(i, j, k) for k in vehicles for i in nodes for j in nodes if i != j]
 x = pulp.LpVariable.dicts("arc", arcs, cat="Binary")
 u = pulp.LpVariable.dicts("load", [(i, k) for k in vehicles for i in customers], lowBound=0, upBound=Q)
 
-m += pulp.lpSum(dist[i][j] * x[i, j, k] for (i, j, k) in arcs)
+m += pulp.lpSum(100.0 * x[0, j, k] for k in vehicles for j in customers) + pulp.lpSum(dist[i][j] * x[i, j, k] for (i, j, k) in arcs)  # $100 fixed truck dispatch + distance
 
 for j in customers:
     m += pulp.lpSum(x[i, j, k] for k in vehicles for i in nodes if i != j) == 1
@@ -287,7 +287,8 @@ for k in vehicles:
 m.solve(pulp.PULP_CBC_CMD(msg=False, timeLimit=30))
 if m.status != pulp.LpStatusOptimal:
     raise RuntimeError(f"CVRP failed: {pulp.LpStatus[m.status]}")
-print("Optimal Total Miles:", pulp.value(m.objective))
+total_miles = sum(dist[i][j] * (x[i, j, k].varValue or 0) for (i, j, k) in arcs)
+print("Total Dispatch + Distance Cost:", pulp.value(m.objective), "| Optimal Miles:", total_miles)
 for k in vehicles:
     route = [(i, j) for i in nodes for j in nodes if i != j and (x[i, j, k].varValue or 0) > 0.5]
     print(f"  Truck {k}: {route}")`}
@@ -304,7 +305,7 @@ for k in vehicles:
       startLine: 16,
       endLine: 21,
       title: "Binary Arcs, MTZ Load Trackers & Objective",
-      explanation: "Declares binary routing arcs x[i,j,k], continuous MTZ load accumulators u[i,k] bounded by Q, and minimizes total miles.",
+      explanation: "Declares binary routing arcs x[i,j,k], continuous MTZ load accumulators u[i,k] bounded by Q, and minimizes $100 fixed truck dispatch plus distance.",
     },
     {
       lines: "L23-L31",
@@ -325,13 +326,13 @@ for k in vehicles:
       startLine: 38,
       endLine: 44,
       title: "CBC Solve, Status Gate & Dispatch Printout",
-      explanation: "Solves within 30s, verifies LpStatusOptimal, and prints exact active truck routes totaling 26.0 miles.",
+      explanation: "Solves within 30s, verifies LpStatusOptimal, and prints total dispatch + miles cost (226.0 USD) alongside exact 26.0 route miles.",
     },
   ]}
 />
 
-<ImportantNote title="MTZ vs. DFJ Cuts & Scaling to Commercial Routing SaaS">
-MTZ introduces $O(|V|^2 |K|)$ Big-$M$ constraints with a weak LP relaxation (handling roughly $\sim 20\text{--}50$ stops cleanly in open-source CBC). Research branch-and-cut engines separate **Dantzig-Fulkerson-Johnson (DFJ) Rounded Capacity Cuts** $\sum_{i \in S, j \notin S} x_{ij} \ge \lceil \sum_{i \in S} q_i / Q \rceil$ dynamically, while commercial **Logistics SaaS** platforms handling $500+$ daily stops with time windows call **Google OR-Tools (`pywrapcp.RoutingModel`)** inside asynchronous Redis workers after fetching road matrices from **OSRM** or **Mapbox Matrix API**.
+<ImportantNote title="MTZ vs. DFJ Cuts, Time Windows & Commercial Routing SaaS">
+MTZ introduces $O(|V|^2 |K|)$ Big-$M$ constraints with a weak LP relaxation (handling roughly $\sim 20\text{--}50$ stops cleanly in open-source CBC). Adding SLA delivery windows ($a_i \le t_{ik} \le b_i$ with $t_{jk} \ge t_{ik} + s_i + \tau_{ij} - M(1 - x_{ijk})$) or backhaul pickups turns academic CVRP into deployable dispatch engines. Research branch-and-cut engines separate **Dantzig-Fulkerson-Johnson (DFJ) Rounded Capacity Cuts** $\sum_{i \in S, j \notin S} x_{ij} \ge \lceil \sum_{i \in S} q_i / Q \rceil$ dynamically, while commercial **Logistics SaaS** platforms handling $500+$ daily stops use **Google OR-Tools (`pywrapcp.RoutingModel`)** inside asynchronous Redis workers over **OSRM** / **Mapbox Matrix API** travel-time tables.
 </ImportantNote>
 
 <NumericCheck

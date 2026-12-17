@@ -26,7 +26,7 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
     // Usage: CNC=(2,1,3), HT=(1,1.5,2), Asm=(1,2,2.5)
     // Setup hrs: CNC=(4,3,6), HT=(1,1,2), Asm=(1,1,2)
     // Bounds if active: V in [10, 45], P in [10, 40], M in [5, 25]
-    let best = { v: 0, p: 0, m: 0, yv: 0, yp: 0, ym: 0, net: 0, cncUsed: 0 };
+    let best = { v: 0, p: 0, m: 0, yv: 0, yp: 0, ym: 0, net: 0, cncUsed: 0, htUsed: 0, asmUsed: 0 };
     for (const yv of [0, 1]) {
       for (const yp of [0, 1]) {
         for (const ym of [0, 1]) {
@@ -65,6 +65,8 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
                   ym,
                   net,
                   cncUsed: 4 * yv + 3 * yp + 6 * ym + 2 * v + p + 3 * m,
+                  htUsed: 1 * yv + 1 * yp + 2 * ym + v + 1.5 * p + 2 * m,
+                  asmUsed: 1 * yv + 1 * yp + 2 * ym + v + 2 * p + 2.5 * m,
                 };
               }
             }
@@ -78,6 +80,7 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
   // --- MODE 2: Facility Location MILP (Exact Bipartite Min-Cost Flow Subproblem) ---
   const [demandScale, setDemandScale] = useState(1.0);
   const [northFixed, setNorthFixed] = useState(50000);
+  const [allowOverflow, setAllowOverflow] = useState(false);
 
   const facResult = useMemo(() => {
     const warehouses = [
@@ -88,7 +91,7 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
     const demands = [400, 550, 350, 450].map((d) => Math.round(d * demandScale));
     const totalDemand = demands.reduce((a, b) => a + b, 0);
 
-    const solveMinCostTransport = (openIdx: number[]): number => {
+    const solveMinCostTransport = (openIdx: number[]) => {
       const m = openIdx.length;
       const n = demands.length;
       const source = 0;
@@ -99,17 +102,21 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
         rev: number;
         cap: number;
         cost: number;
+        origCap: number;
       }
       const graph: Edge[][] = Array.from({ length: totalNodes }, () => []);
       const addEdge = (u: number, v: number, cap: number, cost: number) => {
-        graph[u].push({ to: v, rev: graph[v].length, cap, cost });
-        graph[v].push({ to: u, rev: graph[u].length - 1, cap: 0, cost: -cost });
+        graph[u].push({ to: v, rev: graph[v].length, cap, cost, origCap: cap });
+        graph[v].push({ to: u, rev: graph[u].length - 1, cap: 0, cost: -cost, origCap: 0 });
       };
 
+      const depotEdgeIdx: Array<{ id: string; cap: number; edgeIdx: number }> = [];
       for (let wi = 0; wi < m; wi++) {
         const wNode = 1 + wi;
         const wOrig = warehouses[openIdx[wi]];
+        const edgeIdx = graph[source].length;
         addEdge(source, wNode, wOrig.cap, 0);
+        depotEdgeIdx.push({ id: wOrig.id, cap: wOrig.cap, edgeIdx });
         for (let ci = 0; ci < n; ci++) {
           const cNode = 1 + m + ci;
           addEdge(wNode, cNode, demands[ci], wOrig.costs[ci]);
@@ -119,9 +126,10 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
         addEdge(1 + m + ci, sink, demands[ci], 0);
       }
 
+      const routedDemand = Math.min(totalDemand, openIdx.reduce((s, i) => s + warehouses[i].cap, 0));
       let flow = 0;
       let totalCost = 0;
-      while (flow < totalDemand) {
+      while (flow < routedDemand) {
         const dist = new Array(totalNodes).fill(Infinity);
         const parentNode = new Array(totalNodes).fill(-1);
         const parentEdge = new Array(totalNodes).fill(-1);
@@ -146,9 +154,9 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
             }
           }
         }
-        if (dist[sink] === Infinity) return Infinity;
+        if (dist[sink] === Infinity) break;
 
-        let push = totalDemand - flow;
+        let push = routedDemand - flow;
         for (let v = sink; v !== source; v = parentNode[v]) {
           const u = parentNode[v];
           push = Math.min(push, graph[u][parentEdge[v]].cap);
@@ -162,13 +170,21 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
         }
         flow += push;
       }
-      return totalCost;
+
+      const depotUsed = depotEdgeIdx.map((d) => {
+        const used = d.cap - graph[source][d.edgeIdx].cap;
+        return { id: d.id, used, cap: d.cap, pct: Math.round((used / d.cap) * 100) };
+      });
+      return { shipCost: totalCost, depotUsed, shortfall: totalDemand - flow };
     };
 
     let best = {
       open: [] as string[],
       fixedCost: 0,
       shipCost: 0,
+      overflowUnits: 0,
+      overflowCost: 0,
+      depotUsed: [] as Array<{ id: string; used: number; cap: number; pct: number }>,
       total: Infinity,
       feasible: false,
     };
@@ -176,23 +192,29 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
     for (let mask = 1; mask < 8; mask++) {
       const openIdx = [0, 1, 2].filter((i) => (mask & (1 << i)) !== 0);
       const totalCap = openIdx.reduce((s, i) => s + warehouses[i].cap, 0);
-      if (totalCap < totalDemand) continue;
+      if (totalCap < totalDemand && !allowOverflow) continue;
 
       const fixedCost = openIdx.reduce((s, i) => s + warehouses[i].fixed, 0);
-      const shipCost = solveMinCostTransport(openIdx);
-      const total = fixedCost + shipCost;
+      const { shipCost, depotUsed, shortfall } = solveMinCostTransport(openIdx);
+      const overflowCost = shortfall * 95;
+      const total = fixedCost + shipCost + overflowCost;
       if (total < best.total) {
         best = {
           open: openIdx.map((i) => warehouses[i].id),
           fixedCost,
           shipCost,
+          overflowUnits: shortfall,
+          overflowCost,
+          depotUsed,
           total,
-          feasible: true,
+          feasible: shortfall === 0 || allowOverflow,
         };
       }
     }
-    return { ...best, totalDemand };
-  }, [demandScale, northFixed]);
+    const openAll = solveMinCostTransport([0, 1, 2]);
+    const openAllCost = northFixed + 42000 + 48000 + openAll.shipCost + openAll.shortfall * 95;
+    return { ...best, totalDemand, openAllCost };
+  }, [demandScale, northFixed, allowOverflow]);
 
   // --- MODE 3: Multi-Period Inventory (Exact Lot-Sizing MILP) ---
   const [initInv, setInitInv] = useState(160);
@@ -451,9 +473,22 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
                 Adjust CNC capacity, Manifold setup fee, and Valve profit to watch discrete setups y ∈ &#123;0,1&#125;³ and batch quantities update live.
               </p>
             </div>
-            <span className="rounded border border-[var(--border-color)] bg-[#5eead4] px-2.5 py-1 font-mono text-xs font-bold text-slate-950">
-              Net Profit: ${prodResult.net}
-            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setCncCap(120);
+                  setManifoldSetup(450);
+                  setValveMargin(40);
+                }}
+                className="rounded border border-hairline bg-paper px-2 py-1 font-mono text-[10px] font-semibold text-ink hover:border-[var(--border-color)]"
+              >
+                Reset
+              </button>
+              <span className="rounded border border-[var(--border-color)] bg-[#5eead4] px-2.5 py-1 font-mono text-xs font-bold text-slate-950">
+                Net Profit: ${prodResult.net}
+              </span>
+            </div>
           </div>
           <div className="grid gap-4 md:grid-cols-3 text-xs font-mono">
             <label>
@@ -469,11 +504,15 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
               <input type="range" min={20} max={70} step={5} value={valveMargin} onChange={(e) => setValveMargin(Number(e.target.value))} className="w-full accent-accent mt-1" />
             </label>
           </div>
-          <div className="grid gap-3 sm:grid-cols-4 font-mono text-xs">
+          <div className="grid gap-3 sm:grid-cols-3 font-mono text-xs">
             <div className="rounded border border-hairline bg-paper/70 p-2.5">Valves: <strong>{prodResult.v}</strong> (active={prodResult.yv})</div>
             <div className="rounded border border-hairline bg-paper/70 p-2.5">Pumps: <strong>{prodResult.p}</strong> (active={prodResult.yp})</div>
             <div className="rounded border border-hairline bg-paper/70 p-2.5">Manifolds: <strong>{prodResult.m}</strong> (active={prodResult.ym})</div>
-            <div className="rounded border border-hairline bg-paper/70 p-2.5">CNC Used: <strong>{prodResult.cncUsed}/{cncCap}h</strong></div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3 font-mono text-[11px]">
+            <div className="rounded border border-hairline bg-[var(--bg-subtle)]/70 p-2">CNC Used: <strong>{prodResult.cncUsed}/{cncCap}h</strong> ({Math.round((prodResult.cncUsed / cncCap) * 100)}%)</div>
+            <div className="rounded border border-hairline bg-[var(--bg-subtle)]/70 p-2">Heat Treat Used: <strong>{prodResult.htUsed.toFixed(1)}/90h</strong> ({Math.round((prodResult.htUsed / 90) * 100)}%)</div>
+            <div className="rounded border border-hairline bg-[var(--bg-subtle)]/70 p-2">Assembly Used: <strong>{prodResult.asmUsed.toFixed(1)}/100h</strong> ({Math.round((prodResult.asmUsed / 100) * 100)}%)</div>
           </div>
         </>
       )}
@@ -486,28 +525,66 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
                 Interactive Case Study 2 Simulator: Facility Location MILP
               </h4>
               <p className="text-xs text-muted">
-                Scale customer demand or North warehouse lease cost to watch optimal depot selection flip.
+                Scale customer demand or North warehouse lease cost to watch depot selection, capacity utilization, and 3PL overflow shift.
               </p>
             </div>
-            <span className="rounded border border-[var(--border-color)] bg-[#86efac] px-2.5 py-1 font-mono text-xs font-bold text-slate-950">
-              {facResult.feasible ? `Min Cost: $${facResult.total.toLocaleString()}` : "Infeasible"}
-            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDemandScale(1.0);
+                  setNorthFixed(50000);
+                  setAllowOverflow(false);
+                }}
+                className="rounded border border-hairline bg-paper px-2 py-1 font-mono text-[10px] font-semibold text-ink hover:border-[var(--border-color)]"
+              >
+                Reset
+              </button>
+              <span className={`rounded border border-[var(--border-color)] px-2.5 py-1 font-mono text-xs font-bold text-slate-950 ${facResult.feasible ? "bg-[#86efac]" : "bg-[#fca5a5]"}`}>
+                {facResult.feasible ? `Min Cost: $${facResult.total.toLocaleString()}` : "Infeasible (>3,300u cap)"}
+              </span>
+            </div>
           </div>
           <div className="grid gap-4 md:grid-cols-2 text-xs font-mono">
             <label>
               <div>Demand Scale: {(demandScale * 100).toFixed(0)}% (Total: {facResult.totalDemand} units)</div>
-              <input type="range" min={0.5} max={1.7} step={0.1} value={demandScale} onChange={(e) => setDemandScale(Number(e.target.value))} className="w-full accent-accent mt-1" />
+              <input type="range" min={0.5} max={2.0} step={0.1} value={demandScale} onChange={(e) => setDemandScale(Number(e.target.value))} className="w-full accent-accent mt-1" />
             </label>
             <label>
               <div>North Fixed Lease: ${northFixed.toLocaleString()}</div>
               <input type="range" min={25000} max={85000} step={5000} value={northFixed} onChange={(e) => setNorthFixed(Number(e.target.value))} className="w-full accent-accent mt-1" />
             </label>
           </div>
+          <label className="flex items-center gap-2 font-mono text-[11px] text-ink cursor-pointer">
+            <input type="checkbox" checked={allowOverflow} onChange={(e) => setAllowOverflow(e.target.checked)} className="h-3.5 w-3.5 accent-accent" />
+            <span>Enable 3PL Expedited Overflow Slack ($95/unit penalty above warehouse capacity)</span>
+          </label>
           <div className="grid gap-3 sm:grid-cols-3 font-mono text-xs">
             <div className="rounded border border-hairline bg-paper/70 p-2.5">Open Depots: <strong>{facResult.open.join(", ") || "None"}</strong></div>
             <div className="rounded border border-hairline bg-paper/70 p-2.5">Fixed Lease: <strong>${facResult.fixedCost.toLocaleString()}</strong></div>
-            <div className="rounded border border-hairline bg-paper/70 p-2.5">Freight Cost: <strong>${facResult.shipCost.toLocaleString()}</strong></div>
+            <div className="rounded border border-hairline bg-paper/70 p-2.5">
+              Freight: <strong>${facResult.shipCost.toLocaleString()}</strong>
+              {facResult.feasible && facResult.openAllCost > facResult.total && (
+                <span className="block text-[10px] text-emerald-700 dark:text-emerald-400">
+                  Saves ${(facResult.openAllCost - facResult.total).toLocaleString()} vs. opening all 3
+                </span>
+              )}
+            </div>
           </div>
+          {facResult.depotUsed.length > 0 && (
+            <div className="flex flex-wrap gap-2 font-mono text-[11px]">
+              {facResult.depotUsed.map((d) => (
+                <span key={d.id} className="rounded border border-hairline bg-[var(--bg-subtle)] px-2.5 py-1">
+                  {d.id}: <strong>{d.used}/{d.cap}u</strong> ({d.pct}%)
+                </span>
+              ))}
+              {facResult.overflowUnits > 0 && (
+                <span className="rounded border border-amber-500 bg-[#fcd34d]/25 px-2.5 py-1">
+                  3PL Overflow: <strong>{facResult.overflowUnits}u</strong> (${facResult.overflowCost.toLocaleString()})
+                </span>
+              )}
+            </div>
+          )}
         </>
       )}
 
@@ -522,9 +599,22 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
                 Tune initial inventory I₀, safety stock, and fixed order fee (with lead_time = 1 week, MOQ = 80).
               </p>
             </div>
-            <span className={`rounded border border-[var(--border-color)] px-2.5 py-1 font-mono text-xs font-bold text-slate-950 ${invResult.feasible ? "bg-[#5eead4]" : "bg-[#fca5a5]"}`}>
-              {invResult.feasible ? `Total Cost: $${invResult.totalCost.toFixed(0)}` : "Infeasible"}
-            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setInitInv(160);
+                  setSafetyStock(30);
+                  setOrderFee(250);
+                }}
+                className="rounded border border-hairline bg-paper px-2 py-1 font-mono text-[10px] font-semibold text-ink hover:border-[var(--border-color)]"
+              >
+                Reset
+              </button>
+              <span className={`rounded border border-[var(--border-color)] px-2.5 py-1 font-mono text-xs font-bold text-slate-950 ${invResult.feasible ? "bg-[#5eead4]" : "bg-[#fca5a5]"}`}>
+                {invResult.feasible ? `Total Cost: $${invResult.totalCost.toFixed(0)}` : "Infeasible"}
+              </span>
+            </div>
           </div>
           <div className="grid gap-4 md:grid-cols-3 text-xs font-mono">
             <label>
@@ -569,9 +659,23 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
                 Adjust minimum target return and single-asset concentration cap across 4 assets (7%, 11%, 14%, 18% mean returns).
               </p>
             </div>
-            <span className="rounded border border-[var(--border-color)] bg-[#93c5fd] px-2.5 py-1 font-mono text-xs font-bold text-slate-950">
-              {portResult.feasible ? `Min Risk (Std): ${(portResult.std * 100).toFixed(2)}%` : "Infeasible"}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setTargetRet(0.115);
+                  setMaxWeight(0.6);
+                }}
+                className="rounded border border-hairline bg-paper px-2 py-1 font-mono text-[10px] font-semibold text-ink hover:border-[var(--border-color)]"
+              >
+                Reset
+              </button>
+              <span className="rounded border border-[var(--border-color)] bg-[#93c5fd] px-2.5 py-1 font-mono text-xs font-bold text-slate-950">
+                {portResult.feasible
+                  ? `Std Risk: ${(portResult.std * 100).toFixed(2)}% · Return: ${(portResult.ret * 100).toFixed(2)}%`
+                  : "Infeasible"}
+              </span>
+            </div>
           </div>
           <div className="grid gap-4 md:grid-cols-2 text-xs font-mono">
             <label>
@@ -584,24 +688,20 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
             </label>
           </div>
           {portResult.feasible ? (
-            <div className="grid gap-2.5 sm:grid-cols-4 font-mono text-xs">
-              {(() => {
-                const raw = portResult.weights.map((w) => w * 100);
-                const floors = raw.map((v) => Math.floor(v));
-                let rem = 100 - floors.reduce((a, b) => a + b, 0);
-                const order = raw
-                  .map((v, i) => ({ frac: v - floors[i], i }))
-                  .sort((a, b) => b.frac - a.frac);
-                for (let k = 0; k < rem && k < order.length; k++) {
-                  floors[order[k].i] += 1;
-                }
-                return ["Bonds (7%)", "Value (11%)", "Growth (14%)", "Tech (18%)"].map((name, i) => (
+            <div className="space-y-2">
+              <div className="grid gap-2.5 sm:grid-cols-4 font-mono text-xs">
+                {["Bonds (7%)", "Value (11%)", "Growth (14%)", "Tech (18%)"].map((name, i) => (
                   <div key={name} className="rounded border border-hairline bg-paper/70 p-2.5">
                     <div className="text-[10px] text-muted">{name}</div>
-                    <div className="font-bold text-ink mt-0.5">{floors[i]}%</div>
+                    <div className="font-bold text-ink mt-0.5">{(portResult.weights[i] * 100).toFixed(2)}%</div>
                   </div>
-                ));
-              })()}
+                ))}
+              </div>
+              {portResult.ret > targetRet + 0.001 && (
+                <div className="font-mono text-[11px] text-muted">
+                  Notice: achieved return ({(portResult.ret * 100).toFixed(2)}%) strictly exceeds R_min ({(targetRet * 100).toFixed(1)}%) — the Global Minimum Variance Portfolio is already safer!
+                </div>
+              )}
             </div>
           ) : (
             <div className="rounded border border-rose-700 bg-rose-200/50 p-3 font-mono text-xs text-ink">
@@ -619,17 +719,26 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
                 Interactive Case Study 9 Simulator: KKT Ad-Spend Water-Filling (NLP)
               </h4>
               <p className="text-xs text-muted">
-                Drag total marketing budget B ($k) to watch KKT water-filling equalize marginal conversions per dollar across 3 channels!
+                Drag marketing budget B ($k) to watch KKT water-filling equalize marginal ROI across channels!
               </p>
             </div>
-            <span className="rounded border border-[var(--border-color)] bg-[#f9a8d4] px-2.5 py-1 font-mono text-xs font-bold text-slate-950">
-              Conversions: {adResult.conv.toFixed(1)}
-            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAdBudget(200)}
+                className="rounded border border-hairline bg-paper px-2 py-1 font-mono text-[10px] font-semibold text-ink hover:border-[var(--border-color)]"
+              >
+                Reset
+              </button>
+              <span className="rounded border border-[var(--border-color)] bg-[#f9a8d4] px-2.5 py-1 font-mono text-xs font-bold text-slate-950">
+                Conversions: {adResult.conv.toFixed(1)}
+              </span>
+            </div>
           </div>
           <div className="space-y-1.5 text-xs font-mono">
-            <div className="flex justify-between text-ink font-semibold">
+            <div className="flex flex-wrap justify-between gap-2 text-ink font-semibold">
               <span>Marketing Budget B = ${adBudget}k</span>
-              <span>KKT Shadow Price μ* = {adResult.muStar.toFixed(3)} conv / $1k</span>
+              <span>Marginal Return μ* = {adResult.muStar.toFixed(3)} conv / $1k (equalized across active channels)</span>
             </div>
             <input type="range" min={20} max={400} step={10} value={adBudget} onChange={(e) => setAdBudget(Number(e.target.value))} className="w-full accent-accent" />
           </div>
