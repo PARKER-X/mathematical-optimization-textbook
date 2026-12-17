@@ -29,6 +29,12 @@ Never confuse the **modeling API** (which builds matrices) with the **solver eng
 | **IPOPT** | Open-Source NLP Kernel | Large-scale smooth NLP | EPL |
 | **Gurobi / CPLEX** | Commercial Solver Engines | Hardest industrial MILP/MIQP | Commercial |
 
+### Quick Decision Guide: How Beginners & SaaS Teams Pick the Right Stack
+1. **Continuous or Mixed-Integer Linear Models (`Ax <= b`):** Start with **`SciPy linprog/milp` (`HiGHS`)** for matrix speed inside APIs or **`PuLP`** for human-readable algebraic scripts (`MIT`/`BSD`, zero royalties).
+2. **Convex Portfolios, Energy Loss, or Diminishing Returns:** Use **`CVXPY`** (`Apache 2.0`), which mathematically proves convexity (DCP) before invoking Clarabel/OSQP.
+3. **Vehicle Routing (`VRPTW`) or Complex Shift Scheduling (`CP-SAT`):** Use **`Google OR-Tools`** (`Apache 2.0`), which replaces weak $O(N^2 K)$ Big-$M$ matrices with fast permutation/constraint propagation.
+4. **Never confuse API vs. Solver:** Switching `PuLP` $\to$ `Pyomo` while calling the exact same `CBC` solver will *not* solve your MILP faster; swap the **solver engine** (`HiGHS`, `OR-Tools`, or commercial `Gurobi`).
+
 ## 2. Worked Example: Same LP in SciPy vs. PuLP
 
 <PythonCode

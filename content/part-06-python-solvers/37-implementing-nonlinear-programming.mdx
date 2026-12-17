@@ -14,9 +14,12 @@ prerequisites:
 readingTime: "24 min"
 ---
 
-## 1. Convex Portfolio QP in CVXPY
+## 1. Convex Portfolio QP in CVXPY: From Financial Theory to Conic Code
 
-Whenever a nonlinear objective and constraint set satisfy Disciplined Convex Programming (DCP) rules, CVXPY compiles the model to a conic/QP solver and guarantees global optimality—provided you verify `prob.status` before reading `w.value`:
+Why can't we use linear programming (`PuLP`/`linprog`) to balance portfolio risk and return? Because expected return $\mu^T w$ is linear, so an LP always dumps $100\%$ of wealth into the single highest-yielding asset! Minimizing quadratic variance $w^T \Sigma w$ ($\Sigma \succeq 0$) creates a strictly convex bowl that forces diversification across correlated assets.
+
+- **Synthetic Problem Statement:** Allocate $100\%$ weight ($w \ge 0, \sum w_i = 1$) across $3$ assets with expected returns $\mu = [8\%, 12\%, 15\%]$ and covariance matrix $\Sigma$ (diagonal variances $[0.02, 0.04, 0.07]$ plus positive correlations), achieving **at least $11\%$ expected return** at minimum volatility $\sqrt{w^T \Sigma w}$.
+- **Golden Safety Rule:** Whenever a nonlinear objective and constraint set satisfy Disciplined Convex Programming (DCP) rules, CVXPY compiles the model to a conic/QP solver and guarantees global optimality—provided you verify `prob.status` before reading `w.value` (since unreachable targets like $25\%$ make `w.value == None`)!
 
 <PythonCode
   filename="ch37_cvxpy_portfolio.py"
@@ -60,6 +63,28 @@ if results.solver.termination_condition != pyo.TerminationCondition.optimal:
     )
 
 print("Local optimum x*:", round(pyo.value(m.x), 4), "f*:", round(pyo.value(m.obj), 4))`}
+/>
+
+For pure Python environments without an external `ipopt` binary installed, pair **`scipy.optimize.minimize(..., method="SLSQP")`** with analytical Jacobians (`jac=grad_f`) and deterministic multi-start sampling over `rng.uniform`:
+
+<PythonCode
+  filename="ch37_scipy_slsqp_multistart.py"
+  code={`import numpy as np
+from scipy.optimize import minimize, check_grad
+
+f = lambda x: 0.12 * x[0]**2 + 1.1 * np.cos(1.6 * x[0]) + 0.15 * x[0] + 1.5
+grad_f = lambda x: np.array([0.24 * x[0] - 1.76 * np.sin(1.6 * x[0]) + 0.15])
+assert check_grad(f, grad_f, np.array([-0.5])) < 1e-5
+
+rng = np.random.default_rng(42)
+best = None
+for seed_x0 in rng.uniform(-3.5, 3.5, size=(12, 1)):
+    res = minimize(f, seed_x0, jac=grad_f, method="L-BFGS-B", bounds=[(-3.5, 3.5)])
+    if res.success and (best is None or res.fun < best.fun):
+        best = res
+if best is None:
+    raise RuntimeError("No multi-start trajectory converged")
+print("Best local optimum:", np.round(best.x, 4), "f*:", round(best.fun, 4))`}
 />
 
 <NewtonVsGradient2D />

@@ -37,7 +37,28 @@ A bakery decides how many loaves $x$ to bake at $c = 2$ USD/loaf before knowing 
    - If $D = 200$: revenue $1000$, profit $= 600$ USD.
    - Expected profit $= 0.5(100) + 0.5(600) = 350$ USD!
 3. **Value of Stochastic Solution (VSS):** $350 - 325 = +25$ USD/day solely from accounting for asymmetric profit ($+3$ USD) vs. waste ($-2$ USD)!
+4. **Expected Value of Perfect Information (EVPI):** If a crystal ball revealed demand beforehand (**Wait-and-See**): we bake `100` on Low day (`+300` USD) and `200` on High day (`+600` USD), earning $0.5(300) + 0.5(600) = 450$ USD! Thus $\text{EVPI} = \text{WS} - \text{RP} = 450 - 350 = \mathbf{100\text{ USD/day}}$ (the strict upper limit on what forecasting software is worth!).
 </WorkedExample>
+
+<PythonCode
+  filename="ch32_two_stage_newsvendor.py"
+  code={`import pulp
+
+demands = {"Low": (0.5, 100), "High": (0.5, 200)}
+m = pulp.LpProblem("Two_Stage_Newsvendor", pulp.LpMaximize)
+x = pulp.LpVariable("bake_x", lowBound=0, upBound=250)
+y = {w: pulp.LpVariable(f"sold_{w}", lowBound=0) for w in demands}
+
+m += -2.0 * x + pulp.lpSum(prob * 5.0 * y[w] for w, (prob, _) in demands.items())
+for w, (_, D_w) in demands.items():
+    m += y[w] <= x, f"Cap_{w}"
+    m += y[w] <= D_w, f"Dem_{w}"
+
+m.solve(pulp.PULP_CBC_CMD(msg=False))
+if m.status != pulp.LpStatusOptimal:
+    raise RuntimeError(f"Stochastic LP failed: {pulp.LpStatus[m.status]}")
+print("Optimal x*:", x.varValue, "Expected Profit (USD):", pulp.value(m.objective))`}
+/>
 
 <WorkedExample number="32.2" title="Robust Linear Inequality Under Box Uncertainty">
 #### 1. Problem Setup

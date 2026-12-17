@@ -15,14 +15,51 @@ prerequisites:
 readingTime: "34 min"
 ---
 
-## 1. Case Study 8: Telecommunications Network Capacity Routing
+## 1. Case Study 8: Telecommunications Network Capacity Routing (LP)
 
-A telecom carrier routes $K$ origin-destination traffic commodities ($s_k \to t_k$, demand $d_k$ Gbps) across directed fiber links $(u, v) \in E$ with bandwidth $C_{uv}$. Let $f_{uv}^k \ge 0$ be commodity $k$'s flow on link $(u, v)$:
+### 1.1 Business Problem & 4-Router Fiber Graph Dataset
+A regional telecom carrier routes two origin-destination traffic commodities—Commodity 1 (`S -> T`, $d_1 = 8\text{ Gbps}$) and Commodity 2 (`A -> T`, $d_2 = 6\text{ Gbps}$)—across a shared fiber backbone with capacity limits $C_{uv}$ and latency/leasing costs $w_{uv}$ (USD per Gbps):
+- Fiber links `(u, v) -> (cap C_uv, cost w_uv)`: `S->A (8, 2)`, `S->B (8, 5)`, `A->T (9, 2)`, `A->B (3, 2)`, `B->T (8, 3)`.
 
 <EquationBlock
-  tex="\min \sum_{(u,v)\in E} \sum_{k=1}^K w_{uv} f_{uv}^k \quad \text{s.t.} \quad \sum_{k=1}^K f_{uv}^k \le C_{uv} \;\forall (u,v), \quad \text{flow conservation } \forall u, k"
+  tex="\min \sum_{(u,v)\in E} \sum_{k=1}^K w_{uv} f_{uv}^k \quad \text{s.t.} \quad \sum_{k=1}^K f_{uv}^k \le C_{uv} \;\forall (u,v), \quad \text{flow conservation } \forall u, k, \quad f_{uv}^k \ge 0"
   number="43.1"
   caption="Multi-commodity network flow LP for telecom routing."
+/>
+
+<WorkedExample number="43.1" title="Hand-Worked Multi-Commodity Spillover Proof (61 USD)">
+1. **Uncongested Paths:** Direct `A->T` costs `2` USD/Gbps (cheapest for both commodities: `S->A->T` costs `2 + 2 = 4` vs. `S->B->T` `5 + 3 = 8`; `A->T` costs `2` vs. `A->B->T` `2 + 3 = 5`). Yet `A->T` only holds `9` Gbps while combined demand is $8 + 6 = 14\text{ Gbps}$!
+2. **Economic Marginal Trade-off on Bottleneck `A->T`:**
+   - Moving 1 Gbps of `k1` (`S->T`) off `A->T` via `S->B->T` costs $8 - 4 = +4\text{ USD/Gbps}$ (or $+3\text{ USD/Gbps}$ via `A->B->T` capped at `3` Gbps!).
+   - Both `k2` direct fallback (`A->B->T`, $+3$) and `k1`'s `A->B->T` detour (`7 - 4 = +3`) tie on `+3 USD/Gbps`, whereas pushing `k1` onto `S->B->T` costs `+4`!
+3. **Optimal Allocation (`f^1` & `f^2`):** Put all $6\text{ Gbps}$ of `k2` direct on `A->T` (`6 * 2 = 12` USD), leaving `9 - 6 = 3` Gbps on `A->T` for `k1` (`3 * 4 = 12` USD). Send the remaining `5` Gbps of `k1` along `S->A->B->T` up to `A->B`'s `3` Gbps cap (`3 * 7 = 21` USD) and the last `2` Gbps along `S->B->T` (`2 * 8 = 16` USD). Total minimal network cost $= 12 + 12 + 21 + 16 = \mathbf{61\text{ USD}}$!
+</WorkedExample>
+
+<PythonCode
+  filename="case_study_telecom_mcf.py"
+  code={`import pulp
+
+nodes = ["S", "A", "B", "T"]
+edges = {("S", "A"): (8, 2), ("S", "B"): (8, 5), ("A", "T"): (9, 2), ("A", "B"): (3, 2), ("B", "T"): (8, 3)}
+demands = {"k1": ("S", "T", 8), "k2": ("A", "T", 6)}
+
+m = pulp.LpProblem("Telecom_MCF", pulp.LpMinimize)
+f = pulp.LpVariable.dicts("flow", [(k, u, v) for k in demands for (u, v) in edges], lowBound=0)
+m += pulp.lpSum(w * f[k, u, v] for k in demands for (u, v), (_, w) in edges.items())
+
+for (u, v), (cap, _) in edges.items():
+    m += pulp.lpSum(f[k, u, v] for k in demands) <= cap, f"Cap_{u}_{v}"
+for k, (src, snk, d_k) in demands.items():
+    for node in nodes:
+        rhs = d_k if node == src else (-d_k if node == snk else 0)
+        out_f = pulp.lpSum(f[k, node, v] for (u, v) in edges if u == node)
+        in_f = pulp.lpSum(f[k, u, node] for (u, v) in edges if v == node)
+        m += out_f - in_f == rhs, f"Bal_{k}_{node}"
+
+m.solve(pulp.PULP_CBC_CMD(msg=False))
+if m.status != pulp.LpStatusOptimal:
+    raise RuntimeError(f"Routing failed: {pulp.LpStatus[m.status]}")
+print("Min Network Cost:", pulp.value(m.objective))`}
 />
 
 Explore how capacity bottlenecks trigger spillover routing interactively:
@@ -33,7 +70,7 @@ Explore how capacity bottlenecks trigger spillover routing interactively:
 
 A growth team allocates budget $B$ across channels $k \in \{1,\dots,m\}$ where channel $k$'s conversions follow $R_k(x_k) = \alpha_k \ln(1 + \beta_k x_k)$ ($\alpha_k, \beta_k > 0$). Maximizing $\sum_k R_k(x_k)$ s.t. $\sum_k x_k \le B, \; x_k \ge 0$ is a **concave maximization (convex NLP)**!
 
-<WorkedExample number="43.1" title="Deriving the KKT Water-Filling Formula Step by Step">
+<WorkedExample number="43.2" title="Deriving the KKT Water-Filling Formula Step by Step">
 #### 1. Form the Lagrangian
 Let $\mu \ge 0$ be the shadow price on total marketing budget $\sum x_k \le B$ and $\nu_k \ge 0$ on $x_k \ge 0$:
 $$\mathcal{L}(x, \mu, \nu) = -\sum_{k=1}^m \alpha_k \ln(1 + \beta_k x_k) + \mu\left(\sum_{k=1}^m x_k - B\right) - \sum_{k=1}^m \nu_k x_k.$$
@@ -106,10 +143,42 @@ print("Budget Shadow Price mu*:", round(float(budget_constraint.dual_value), 4))
 
 ## 4. Case Study 10: Capital Budgeting & Project Selection (ILP)
 
-A CFO selects from candidate capex projects $p \in P$ (NPV $v_p$, cost $c_p$) under budget $B$:
-- **Budget:** $\sum_p c_p z_p \le B, \quad z_p \in \{0,1\}$.
-- **Prerequisite ($P_3$ requires $P_1$):** $z_3 \le z_1$.
-- **Mutual Exclusivity ($P_2, P_4$ cannot both run):** $z_2 + z_4 \le 1$.
+A CFO selects from $5$ candidate CapEx projects under a `100k USD` budget ($B = 100$):
+
+| Project | Cost $c_p$ (`$k`) | Expected NPV $v_p$ (`$k`) | Business Rules |
+| :--- | ---: | ---: | :--- |
+| **`P1` Core ERP** | `40` | `75` | Standalone |
+| **`P2` Automated Line A** | `35` | `65` | Mutually exclusive with `P4` ($z_2 + z_4 \le 1$) |
+| **`P3` ERP Analytics** | `30` | `60` | **Prerequisite:** requires `P1` ($z_3 \le z_1$) |
+| **`P4` Automated Line B** | `50` | `95` | Mutually exclusive with `P2` ($z_2 + z_4 \le 1$) |
+| **`P5` Rooftop Solar** | `25` | `45` | Standalone |
+
+<WorkedExample number="43.3" title="Hand-Solving Logical Capital Budgeting Dependencies (185k NPV)">
+Check the top combinations under $\sum c_p z_p \le 100, \; z_3 \le z_1, \; z_2 + z_4 \le 1$:
+- `{P4, P1}` costs $50 + 40 = 90\text{k} \implies \text{NPV} = 95 + 75 = 170\text{k}$ (misses `P5` since `90+25=115>100`).
+- `{P1, P3, P5}` satisfies $z_3 \le z_1$, costs $40 + 30 + 25 = 95\text{k} \implies \text{NPV} = 75 + 60 + 45 = 180\text{k}$.
+- **`{P1, P2, P5}`** costs $40 + 35 + 25 = 100\text{k} \le 100$, respects $z_2 + z_4 = 1$, and achieves **maximum NPV $= 75 + 65 + 45 = \mathbf{185\text{k}}$ USD**!
+</WorkedExample>
+
+<PythonCode
+  filename="case_study_capital_budgeting.py"
+  code={`import pulp
+
+cost = {"P1": 40, "P2": 35, "P3": 30, "P4": 50, "P5": 25}
+npv = {"P1": 75, "P2": 65, "P3": 60, "P4": 95, "P5": 45}
+m = pulp.LpProblem("Capex_ILP", pulp.LpMaximize)
+z = pulp.LpVariable.dicts("select", cost, cat="Binary")
+
+m += pulp.lpSum(npv[p] * z[p] for p in npv)
+m += pulp.lpSum(cost[p] * z[p] for p in cost) <= 100, "Budget"
+m += z["P3"] <= z["P1"], "Prereq_P3_requires_P1"
+m += z["P2"] + z["P4"] <= 1, "MutuallyExclusive_P2_P4"
+
+m.solve(pulp.PULP_CBC_CMD(msg=False))
+if m.status != pulp.LpStatusOptimal:
+    raise RuntimeError(f"Capital budgeting failed: {pulp.LpStatus[m.status]}")
+print("Max NPV ($k):", pulp.value(m.objective), "Selected:", [p for p in z if (z[p].varValue or 0) > 0.5])`}
+/>
 
 <NumericCheck
   prompt="In Case Study 9 water-filling (R_1(x1) = 120 ln(1 + 0.02 x1)), what is the marginal conversion rate R_1'(0) at x1 = 0?"

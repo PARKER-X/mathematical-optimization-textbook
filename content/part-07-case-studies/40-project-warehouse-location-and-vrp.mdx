@@ -157,21 +157,164 @@ solve_facility_location()`}
   ]}
 />
 
-## 6. Case Study 4: Vehicle Routing Problem (CVRP)
+## 6. Case Study 4: Capacitated Vehicle Routing Problem (CVRP)
 
-Once warehouses open, trucks of capacity $Q$ deliver orders $q_j$ starting from depot $0$. Let $x_{ijk} \in \{0,1\}$ equal $1$ if vehicle $k$ traverses arc $(i, j)$ (distance $d_{ij}$), and let continuous $u_{ik}$ track cumulative load delivered up to stop $i$ (Miller-Tucker-Zemlin subtour elimination):
+### 6.1 Concrete Business Problem & Why Greedy Routing Fails
+Once warehouses open, **Apex Courier Dispatch** must deliver pallets from a central depot (`0`) to `4` regional retail zones (`1, 2, 3, 4`) using delivery vans of uniform capacity $Q = 6$ pallets.
+- Customer pallet demands: $q_1 = 2$, $q_2 = 3$, $q_3 = 3$, and $q_4 = 4$ (total demand $= 12$ pallets, so at least $\lceil 12 / 6 \rceil = 2$ trucks are physically necessary).
+- Road distances $d_{ij}$ (symmetric metric miles satisfying the triangle inequality):
 
-<EquationBlock
-  tex="\min \sum_{k,i,j} d_{ij} x_{ijk} \quad \text{s.t.} \quad u_{jk} \ge u_{ik} + q_j - Q(1 - x_{ijk}), \; q_i \le u_{ik} \le Q \quad \forall i,j \in V \setminus \{0\}, \; i \neq j"
-  number="40.2"
-  caption="MTZ capacity and subtour elimination constraints across non-depot customer nodes V \ {0}."
+| From \ To | `0` Depot | `1` ($q_1=2$) | `2` ($q_2=3$) | `3` ($q_3=3$) | `4` ($q_4=4$) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **`0` Depot** | `0` | `3` | `5` | `6` | `4` |
+| **`1` Customer 1** | `3` | `0` | `2` | `6` | `4` |
+| **`2` Customer 2** | `5` | `2` | `0` | `4` | `6` |
+| **`3` Customer 3** | `6` | `6` | `4` | `0` | `8` |
+| **`4` Customer 4** | `4` | `4` | `6` | `8` | `0` |
+
+**Why Nearest-Neighbor Heuristics Fail Here:** Suppose a dispatcher greedily builds routes by always driving to the closest unvisited stop that fits:
+1. Truck 1 leaves Depot `0` $\to$ visits closest stop `1` (`3` mi, load `2/6`) $\to$ hops to nearest neighbor `2` (`2` mi, load `5/6`) $\to$ neither remaining customer (`3` or `4`) fits in `1` remaining pallet slot $\to$ returns to Depot `0` (`5` mi; route distance `10` mi).
+2. Remaining customers `3` ($q_3 = 3$) and `4` ($q_4 = 4$) sum to $3 + 4 = 7 > Q = 6$, so they **cannot share a truck**! Greedy dispatch is forced to send a **2nd truck** just for stop `3` (`0 -> 3 -> 0` = `12` mi) and a **3rd truck** just for stop `4` (`0 -> 4 -> 0` = `8` mi)—burning **3 trucks and $10 + 12 + 8 = 30$ miles**!
+
+<MermaidDiagram
+  chart={`flowchart LR
+    subgraph Greedy["Greedy Nearest-Neighbor (3 Trucks, 30 mi)"]
+      G0["Depot 0"] -->|"3 mi"| G1["Stop 1 (q=2)"] -->|"2 mi"| G2["Stop 2 (q=3)"] -->|"5 mi"| G0
+      G0 -->|"12 mi RT"| G3["Stop 3 (q=3)"]
+      G0 -->|"8 mi RT"| G4["Stop 4 (q=4)"]
+    end
+    subgraph Opt["Optimal Exact CVRP (2 Trucks, 26 mi)"]
+      O0["Depot 0"] -->|"3 mi"| O1["Stop 1 (q=2)"] -->|"4 mi"| O4["Stop 4 (q=4)"] -->|"4 mi"| O0
+      O0 -->|"5 mi"| O2["Stop 2 (q=3)"] -->|"4 mi"| O3["Stop 3 (q=3)"] -->|"6 mi"| O0
+    end`}
+  caption="Figure 40.1: Greedy routing strands incompatible loads and requires 3 trucks (30 mi), whereas exact CVRP finishes in 2 full trucks (26 mi)."
 />
 
-<ImportantNote title="MTZ vs. DFJ Capacity Cuts">
-The Miller-Tucker-Zemlin (MTZ) formulation above introduces $O(n^2 K)$ Big-$M$ linking constraints and produces a weak LP relaxation because fractional arc values $x_{ijk}$ allow $u_{ik}$ to drift loosely. Industrial CVRP solvers (such as Google OR-Tools and modern Branch-and-Cut engines) instead separate **Dantzig-Fulkerson-Johnson (DFJ) / Rounded Capacity Cuts** dynamically: $\sum_{i \in S,\, j \notin S} x_{ij} \ge \lceil \sum_{i \in S} q_i / Q \rceil$ for customer subsets $S \subseteq V \setminus \{0\}$, yielding dramatically tighter lower bounds.
+### 6.2 Complete Symbols & Full CVRP + MTZ Mathematical Formulation
+Let $V = \{0, 1, \dots, n\}$ be all nodes (`0` = depot), $C = V \setminus \{0\}$ be customers, and $K$ be candidate vehicles of payload $Q$:
+- **Routing binaries $x_{ijk} \in \{0, 1\}$ ($i \neq j$):** Equals $1$ if truck $k$ drives directly along arc $(i, j)$, $0$ otherwise.
+- **Load-odometer variables $u_{ik} \in [q_i, Q]$ ($i \in C$):** Continuous cumulative pallet load delivered by truck $k$ along its tour up through customer $i$.
+
+<EquationBlock
+  tex="\min \sum_{k \in K}\sum_{i \neq j} d_{ij} x_{ijk} \quad \text{s.t.} \quad \sum_{k \in K}\sum_{i \neq j} x_{ijk} = 1 \;\forall j \in C, \quad \sum_{j \in C} x_{0jk} \le 1 \;\forall k, \quad \sum_{i \neq h} x_{ihk} = \sum_{j \neq h} x_{hjk} \;\forall h, k, \quad u_{jk} \ge u_{ik} + q_j - Q(1 - x_{ijk}), \; q_i \le u_{ik} \le Q"
+  number="40.2"
+  caption="Complete Capacitated Vehicle Routing Problem (CVRP) with customer assignment, depot fleet limits, flow conservation, and MTZ load/subtour elimination."
+/>
+
+### 6.3 Hand-Worked Exact CVRP Solve & MTZ Odometer Proof
+
+<WorkedExample number="40.2" title="End-to-End 4-Customer CVRP & MTZ Subtour Trace">
+#### 1. Enumerating Feasible 2-Truck Load Pairs ($q_a + q_b \le 6$)
+Because demands are $[2, 3, 3, 4]$ and sum to $12$, every 2-truck split must load **exactly $6$ pallets onto each truck**. Which pairs fit inside $Q = 6$?
+- Customer `4` ($q_4 = 4$) can *only* pair with Customer `1` ($q_1 = 2 \implies 4 + 2 = 6 \le 6$), forcing the remaining truck to serve `{2, 3}` ($3 + 3 = 6 \le 6$)! Every other 2-truck partition (`{1,2}+{3,4}` or `{1,3}+{2,4}`) puts $7$ pallets on the second truck (**infeasible**)!
+- Notice route symmetry ($0 \to 1 \to 4 \to 0$ has identical distance to $0 \to 4 \to 1 \to 0$ when $d_{ij} = d_{ji}$):
+  1. **Truck 0 (`0 -> 1 -> 4 -> 0`):** $d_{01} + d_{14} + d_{40} = 3 + 4 + 4 = 11\text{ miles}$ (load $2 + 4 = 6 = Q$).
+  2. **Truck 1 (`0 -> 2 -> 3 -> 0`):** $d_{02} + d_{23} + d_{30} = 5 + 4 + 6 = 15\text{ miles}$ (load $3 + 3 = 6 = Q$).
+  3. **Optimal Total Distance:** $11 + 15 = \mathbf{26\text{ miles}}$—eliminating **1 full delivery truck** and cutting distance by $13.3\%$ vs. Greedy (`30` mi)!
+
+#### 2. Verifying MTZ Variables Along Both Optimal Tours & Blocking Subtours
+- **On Truck 0 (`0 -> 1 -> 4 -> 0`):** $u_{1,0} \ge q_1 = 2$, arc $(1, 4)$ active ($x_{1,4,0} = 1$) enforces $u_{4,0} \ge u_{1,0} + q_4 = 2 + 4 = 6 \le Q$ (feasible!).
+- **Why Subtour `1 -> 4 -> 1` Is Mathematically Impossible:** Adding arcs $x_{14k} = x_{41k} = 1$ triggers both $u_{4k} \ge u_{1k} + 4$ and $u_{1k} \ge u_{4k} + 2$; summing both yields $u_{4k} + u_{1k} \ge u_{1k} + u_{4k} + 6 \implies 0 \ge 6$ (**Contradiction!**).
+</WorkedExample>
+
+### 6.4 Complete Line-by-Line Python CVRP Implementation & SaaS Blueprint
+
+<AnnotatedCodeExplorer
+  filename="project_b_cvrp_routing.py"
+  code={`import pulp
+
+nodes = [0, 1, 2, 3, 4]  # 0 = Depot, 1..4 = Customers
+customers = [1, 2, 3, 4]
+vehicles = [0, 1]
+Q = 6
+q = {1: 2, 2: 3, 3: 3, 4: 4}
+dist = [
+    [0, 3, 5, 6, 4],
+    [3, 0, 2, 6, 4],
+    [5, 2, 0, 4, 6],
+    [6, 6, 4, 0, 8],
+    [4, 4, 6, 8, 0],
+]
+
+m = pulp.LpProblem("CVRP_MTZ", pulp.LpMinimize)
+arcs = [(i, j, k) for k in vehicles for i in nodes for j in nodes if i != j]
+x = pulp.LpVariable.dicts("arc", arcs, cat="Binary")
+u = pulp.LpVariable.dicts("load", [(i, k) for k in vehicles for i in customers], lowBound=0, upBound=Q)
+
+m += pulp.lpSum(dist[i][j] * x[i, j, k] for (i, j, k) in arcs)
+
+for j in customers:
+    m += pulp.lpSum(x[i, j, k] for k in vehicles for i in nodes if i != j) == 1
+for k in vehicles:
+    m += pulp.lpSum(x[0, j, k] for j in customers) <= 1
+    for h in nodes:
+        m += (
+            pulp.lpSum(x[i, h, k] for i in nodes if i != h)
+            == pulp.lpSum(x[h, j, k] for j in nodes if j != h)
+        )
+    for i in customers:
+        m += u[i, k] >= q[i]
+        for j in customers:
+            if i != j:
+                m += u[j, k] >= u[i, k] + q[j] - Q * (1 - x[i, j, k])
+
+m.solve(pulp.PULP_CBC_CMD(msg=False, timeLimit=30))
+if m.status != pulp.LpStatusOptimal:
+    raise RuntimeError(f"CVRP failed: {pulp.LpStatus[m.status]}")
+print("Optimal Total Miles:", pulp.value(m.objective))
+for k in vehicles:
+    route = [(i, j) for i in nodes for j in nodes if i != j and (x[i, j, k].varValue or 0) > 0.5]
+    print(f"  Truck {k}: {route}")`}
+  guides={[
+    {
+      lines: "L3-L14",
+      startLine: 3,
+      endLine: 14,
+      title: "Depot, Customers, Demands & Distance Matrix",
+      explanation: "Defines Depot 0, stops 1..4, fleet [0, 1], truck cap Q=6, pallet demands q, and the 5x5 symmetric distance matrix.",
+    },
+    {
+      lines: "L16-L21",
+      startLine: 16,
+      endLine: 21,
+      title: "Binary Arcs, MTZ Load Trackers & Objective",
+      explanation: "Declares binary routing arcs x[i,j,k], continuous MTZ load accumulators u[i,k] bounded by Q, and minimizes total miles.",
+    },
+    {
+      lines: "L23-L31",
+      startLine: 23,
+      endLine: 31,
+      title: "Single Visit, Fleet Limit & Flow Conservation",
+      explanation: "Forces every customer to be visited once globally, caps each truck at <= 1 depot departure, and balances entering == leaving arcs at every node.",
+    },
+    {
+      lines: "L32-L36",
+      startLine: 32,
+      endLine: 36,
+      title: "MTZ Capacity & Subtour Elimination Cuts",
+      explanation: "Enforces u >= q[i] and u[j,k] >= u[i,k] + q[j] - Q*(1 - x[i,j,k]), blocking disconnected customer loops automatically.",
+    },
+    {
+      lines: "L38-L44",
+      startLine: 38,
+      endLine: 44,
+      title: "CBC Solve, Status Gate & Dispatch Printout",
+      explanation: "Solves within 30s, verifies LpStatusOptimal, and prints exact active truck routes totaling 26.0 miles.",
+    },
+  ]}
+/>
+
+<ImportantNote title="MTZ vs. DFJ Cuts & Scaling to Commercial Routing SaaS">
+MTZ introduces $O(|V|^2 |K|)$ Big-$M$ constraints with a weak LP relaxation (handling roughly $\sim 20\text{--}50$ stops cleanly in open-source CBC). Research branch-and-cut engines separate **Dantzig-Fulkerson-Johnson (DFJ) Rounded Capacity Cuts** $\sum_{i \in S, j \notin S} x_{ij} \ge \lceil \sum_{i \in S} q_i / Q \rceil$ dynamically, while commercial **Logistics SaaS** platforms handling $500+$ daily stops with time windows call **Google OR-Tools (`pywrapcp.RoutingModel`)** inside asynchronous Redis workers after fetching road matrices from **OSRM** or **Mapbox Matrix API**.
 </ImportantNote>
 
-**Computational Reality:** Exact MILP handles $\sim 40\text{--}80$ stops; for $500+$ daily stops, production Logistics SaaS uses **Google OR-Tools** guided local search or **Column Generation**.
+<NumericCheck
+  prompt="In our CVRP Case Study 4 (Greedy Nearest-Neighbor = 30 miles across 3 trucks vs. Exact CVRP = 26 miles across 2 trucks), how many miles does exact MILP routing save per dispatch cycle?"
+  answer={4}
+  unit="miles"
+  hint="30 - 26"
+  explanation="30 - 26 = 4 miles saved per cycle while simultaneously eliminating 1 entire delivery vehicle!"
+/>
 
 <NumericCheck
   prompt="In Worked Example 40.1 (W1 fixed=500, W2 fixed=400, optimal freight = 160 + 250 + 90 = 500), what is the total cost?"
