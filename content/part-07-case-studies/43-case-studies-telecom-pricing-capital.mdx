@@ -17,10 +17,10 @@ readingTime: "34 min"
 
 ## 1. Case Study 8: Telecommunications Network Capacity Routing (LP)
 
-### Multi-Persona Framing & Concept Connections
-- **Network Ops Persona (*Congestion Pain*):** Traffic spikes saturate the shortest fiber backbone `A->T`, dropping packets unless routers spill excess flow smoothly across multi-hop backup trunks at minimal latency penalty.
-- **OR Learner Persona (*Concept Connection*):** Multi-commodity flow extends **Chapter 30** single-commodity conservation ($\text{outflow} - \text{inflow} = b_i$) by adding shared physical bundle caps $\sum_k f_{uv}^k \le C_{uv}$—coupling otherwise independent shortest-path LPs (**Chapter 33 Decomposition**).
-- **SaaS Engineer Persona:** Notice how pure multi-commodity LPs scale cleanly to tens of thousands of flows in HiGHS, whereas forcing single-path routing ($x_p \in \{0, 1\}$) switches complexity to NP-hard Column Generation (**Chapter 33**).
+### Congestion Spillover & Multi-Commodity Flow Structure
+- **Backbone Bottlenecks:** Traffic bursts saturate the shortest fiber trunk `A->T`, forcing carriers to route overflow seamlessly across multi-hop backup links at minimal added transit cost.
+- **Shared Bundle Capacities (`Ch. 30, 33`):** Multi-commodity flow builds directly on single-commodity node conservation by coupling origin-destination pairs through shared physical link limits $\sum_k f_{uv}^k \le C_{uv}$.
+- **LP Fractional Routing vs. Single-Path MILP:** Allowing fractional flow splits (`f_{uv}^k >= 0`) keeps the problem a fast LP solvable in milliseconds; forcing an entire traffic stream onto one indivisible path shifts the formulation into large-scale Column Generation (**Chapter 33**).
 
 ### 1.1 Business Problem & 4-Router Fiber Graph Dataset
 A regional telecom carrier routes two origin-destination traffic commodities—Commodity 1 (`S -> T`, $d_1 = 8\text{ Gbps}$) and Commodity 2 (`A -> T`, $d_2 = 6\text{ Gbps}$)—across a shared fiber backbone with capacity limits $C_{uv}$ and latency/leasing costs $w_{uv}$ (USD per Gbps):
@@ -192,7 +192,7 @@ if m.status != pulp.LpStatusOptimal:
 print("Max NPV ($k):", pulp.value(m.objective), "Selected:", [p for p in z if (z[p].varValue or 0) > 0.5])`}
 />
 
-### Unified Evaluation Metrics Scorecard (Case Studies 8, 9 & 10)
+### Unified Evaluation Metrics (Case Studies 8, 9 & 10)
 
 | Case Study | Evaluation Metric | Baseline / Greedy | Optimal Plan | Operational & SaaS Meaning |
 | :--- | :--- | :--- | :--- | :--- |

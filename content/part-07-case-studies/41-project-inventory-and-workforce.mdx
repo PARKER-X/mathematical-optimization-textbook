@@ -15,12 +15,12 @@ prerequisites:
 readingTime: "38 min"
 ---
 
-## 1. Multi-Persona Supply Chain Problem & Concept Connections
+## 1. Multi-Period Inventory Dynamics & Operational Constraints
 
-A retail chain manages SKUs $s \in S$ across $T$ weeks under strict lead times $L_s$, fixed supplier dispatch fees $K_s$, and Minimum Order Quantities ($\text{MOQ}_s$). Look through all three lenses:
-- **Procurement & Inventory Lead Persona (*Operational Pain*):** Ordering tiny batches every week incurs excessive `250` USD dispatch/customs fees; ordering too late misses the $1$-week supplier transit delay (`lead_time = 1`), blowing through safety stock into costly emergency airfreight or lost sales.
-- **First-Principles OR Learner Persona (*Concept Connection*):** Flow balance $I_t = I_{t-1} + q_{t-L} - d_t$ generalizes shortest-path conservation (**Chapter 30**) across *time steps* rather than cities, while $\text{MOQ} \cdot z_t \le q_t \le M \cdot z_t$ applies the exact **semi-continuous binary switch** from **Chapter 16** (`50*z <= x <= 200*z`).
-- **SaaS Engineer Persona (*Pre-Solve Feasibility Checks*):** Before invoking CBC/HiGHS, validate $I_0 - \sum_{t=1}^L d_t \ge I^{\text{safety}}$ directly inside `schemas.py` so planners immediately get *"Raise starting stock by 10 units or soften safety stock"* instead of a cryptic `Infeasible` solver status (**Chapter 38**).
+A retail chain manages SKUs $s \in S$ across $T$ weeks under supplier lead times $L_s$, fixed order dispatch fees $K_s$, and Minimum Order Quantities ($\text{MOQ}_s$):
+- **Consolidation vs. Lead-Time Stockouts:** Ordering tiny weekly batches triggers repeated `250` USD dispatch and customs fees, while ordering too late misses the $1$-week supplier transit delay (`lead_time = 1`) and breaches safety stock buffers.
+- **Temporal Flows & Semi-Continuous MOQs (`Ch. 16, 30`):** Multi-period flow balance $I_t = I_{t-1} + q_{t-L} - d_t$ tracks conservation across *time periods* rather than cities, while $\text{MOQ} \cdot z_t \le q_t \le M \cdot z_t$ enforces minimum order sizes using binary switches.
+- **Pre-Solve Freeze-Window Checks (`Ch. 38`):** Validating $I_0 - \sum_{t=1}^L d_t \ge I^{\text{safety}}$ upfront turns silent solver infeasibility into an immediate diagnostic message (*"Raise starting stock by 10 units or adjust safety stock"*).
 
 ## 2. Mathematical Formulation (Project C)
 
@@ -53,7 +53,7 @@ Now raise starting stock to `I0 = 160` matching `project_c_inventory_milp.py` (`
    - **Plan C (Optimal Consolidated `[320, 0, 200, 0]`):** Order `320` in Week 1 (covering `d2 + d3`, landing at $I_3 = 30$) + `200` in Week 3 (covering `d4`, landing at $I_4 = 30$). Inventories $I = [40, 180, 30, 30]$ $\implies$ Holding $1.5(280) = 420$ + Fixed `500` + Purchase `6240` = **`7,160` USD OPTIMAL!** (Beats JIT by `25` USD and beats Early Heavy by `75` USD!)
 </WorkedExample>
 
-### Evaluation Metrics Scorecard (Case Studies 3 & 5)
+### Evaluation Metrics & Replenishment Audit (Case Studies 3 & 5)
 
 | Metric Category | Metric | Project C Optimal Value | Operational & SaaS Role |
 | :--- | :--- | :--- | :--- |

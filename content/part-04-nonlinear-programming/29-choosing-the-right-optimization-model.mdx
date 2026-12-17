@@ -14,12 +14,12 @@ prerequisites:
 readingTime: "22 min"
 ---
 
-## 1. Multi-Persona Model Diagnostic & Selection Matrix
+## 1. How to Diagnose and Classify Any Optimization Model
 
-Choosing the wrong mathematical family can inflate solve times by $10{,}000\times$ or lose global optimality certificates. Before writing solver code, ask three diagnostic questions across Personas:
-1. **Business Question (*Decisions*):** Can you buy `2.7` trucks or turn on `0.4` factories? If *no*, add discrete variables (**ILP/MILP**); if bulk volumes (`50,000` liters), stay continuous (**LP**) for $100\times$ speed.
-2. **Mathematical Question (*Curvature*):** Does every objective and constraint have constant slopes, or do risk covariances ($w^T \Sigma w$), diminishing returns ($\ln(1+x)$), or bilinear products ($x_1 x_2$) appear? Always reformulate hidden linearizable expressions (`|x|`, `min max`, `y * x` binary $\times$ continuous) down into **LP/MILP** whenever exact!
-3. **SaaS Engineering Question (*Guarantees & SLA*):** Does your API require a **certified global optimum** (`LP`, `MILP`, `Convex QP/SOCP`) or accept fast multi-start local stationary solutions (`Nonconvex NLP`)?
+Choosing the wrong mathematical family can inflate solve times by $10{,}000\times$ or lose global optimality certificates. Before writing solver code, answer three foundational questions:
+1. **Nature of the Decisions:** Can you order `2.7` trucks or turn on `0.4` factories? If *no*, discrete variables (**ILP/MILP**) are mandatory; if decisions involve large bulk flows (`50,000` liters), keep variables continuous (**LP**) for $100\times$ speed.
+2. **Shape of Objective & Constraints:** Does every rule have constant slope, or do quadratic risk terms ($w^T \Sigma w$), diminishing returns ($\ln(1+x)$), or bilinear products ($x_1 x_2$) appear? Always reformulate hidden linearizable expressions (`|x|`, `min max`, `y * x` binary $\times$ continuous) down into **LP/MILP** whenever exact!
+3. **Optimality Guarantees Required:** Does the application require a **certified global optimum** (`LP`, `MILP`, `Convex QP/SOCP`) or accept fast multi-start local solutions (`Nonconvex NLP`)?
 
 | Family | Variables | Functions | Global Proof? | Typical Scale |
 | :--- | :--- | :--- | :--- | :--- |

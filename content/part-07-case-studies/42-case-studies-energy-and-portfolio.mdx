@@ -75,11 +75,11 @@ print("Total Bill (USD):", pulp.value(m.objective), "Peak MW:", P_max.varValue)`
 
 ## 2. Case Study 7: Markowitz Portfolio Optimization (Convex QP)
 
-### Multi-Persona Problem View & Concept Connections
+### Risk-Return Trade-Off, Convexity & Numerical Stability
 An investor allocates capital weights $w \in \mathbb{R}^n$ ($\sum w_i = 1, \; w \ge 0$) across assets with expected returns $\mu \in \mathbb{R}^n$ and positive semidefinite covariance matrix $\Sigma \succeq 0$:
-- **Chief Investment Officer Persona (*Risk-Return Pain*):** Targeting `11%` annual return by holding `100%` Value stocks suffers `18.71%` annualized volatility. How do we cut portfolio risk without sacrificing expected return?
-- **OR Learner Persona (*Concept Connection*):** Because variance $w^T \Sigma w$ is quadratic with $\Sigma \succeq 0$ (**Chapter 6** & **Chapter 26**), minimizing risk over linear budget constraints is a **Convex QP** whose KKT point (**Chapter 25**) is guaranteed globally optimal.
-- **WealthTech SaaS Engineer Persona (*Production Guard*):** Sample covariance matrices from noisy financial series can lose numerical positive semidefiniteness; wrapping `0.5*(Sigma + Sigma.T)` with `cp.psd_wrap()` prevents CVXPY `DCPError` crashes in production APIs (**Lesson 7**).
+- **Why Diversification Matters Financially:** Holding `100%` in Value stocks achieves `11%` expected return at a steep `18.71%` volatility. Spreading capital across imperfectly correlated assets shrinks overall portfolio risk without giving up expected return.
+- **Convexity & Global Optimality (`Ch. 6, 25, 26`):** Because covariance matrices are symmetric positive semidefinite ($\Sigma \succeq 0$), minimizing $w^T \Sigma w$ over linear budget constraints is a **Convex QP**, ensuring any KKT point is globally optimal.
+- **Production Numerical Guardrails (`Lesson 7`):** Empirical sample covariances often lose exact positive semidefiniteness from floating-point roundoff; symmetrizing `0.5*(Sigma + Sigma.T)` and wrapping with `cp.psd_wrap()` prevents solver rejections.
 
 <EquationBlock
   tex="\min_{w \ge 0} \; w^T \Sigma w \quad \text{subject to} \quad \mu^T w \ge R_{\min}, \quad \mathbf{1}^T w = 1"
@@ -99,7 +99,7 @@ For Bonds (`7%`), Value (`11%`), Growth (`14%`), and Tech (`18%`):
 - **Global Markowitz QP Optimum:** Solving KKT yields **`w* = [42.21% Bonds, 24.17% Value, 16.63% Growth, 16.99% Tech]`**, still earning **$11.00\%$ expected return** while cutting volatility to **$\mathbf{11.29\%}$** (`-39.7%` volatility reduction!) with $\text{HHI} = 0.293$ ($\approx 3.41$ effective holdings)!
 </WorkedExample>
 
-### Evaluation Metrics Scorecard (Case Studies 6 & 7)
+### Evaluation Metrics (Case Studies 6 & 7)
 
 | Domain | Evaluation Metric | Baseline / Naive | Optimal Solver Plan | SaaS Diagnostic Value |
 | :--- | :--- | :--- | :--- | :--- |

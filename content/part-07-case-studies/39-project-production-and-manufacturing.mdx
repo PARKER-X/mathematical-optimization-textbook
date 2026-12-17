@@ -15,12 +15,12 @@ prerequisites:
 readingTime: "38 min"
 ---
 
-## 1. Multi-Persona Business Problem & Concept Connections
+## 1. Business Background & Modeling Challenges
 
-A mid-sized precision manufacturer produces $P$ distinct product families (**Valves**, **Pumps**, **Control Manifolds**) across shared work centers (**CNC Machining**, **Heat Treatment**, **Assembly**). Examine this problem from all three textbook personas before writing a single equation:
-- **Operations VP & Finance Persona (*Business Pain*):** Sales demands high-margin Manifolds (`75` USD/unit profit), whereas Assembly supervisors warn Manifolds tie up `2.5` Assembly hours per unit plus `6` CNC setup hours and `450` USD in weekly changeover tooling. Which lines should even turn on this week to maximize net profit?
-- **First-Principles OR Learner Persona (*Concept Connection*):** Chapter 1 & Chapter 7 solved pure *continuous* product mixes (`Ax <= b`). Adding a fixed setup cost $F_p$ creates a binary step jump (`y_p in {0, 1}`, **Chapter 16**), while contracted batch minimums ($D_p^{\min} \le x_p \le D_p^{\max}$ when active) turn this into a **semi-continuous MILP** solved via tight Big-$M$ cuts (**Chapter 18**).
-- **Solver & SaaS Engineer Persona (*Production Guardrails*):** You cannot inspect $2^P$ line combinations in Excel ($2^{30} \approx 10^9$ at SKU scale). An optimization engine must configure `timeLimit` + `gapRel`, verify integer feasibility independently after solving, and re-solve the continuous LP with $y_p^*$ fixed to recover machine **shadow prices** (**Chapter 12**).
+A mid-sized precision manufacturer produces $P$ distinct product families (**Valves**, **Pumps**, **Control Manifolds**) across shared work centers (**CNC Machining**, **Heat Treatment**, **Assembly**). Understanding why this problem resists rules of thumb requires looking at both floor realities and mathematical structure:
+- **Competing Operational Pressures:** Sales prioritizes high-margin Manifolds (`75` USD/unit profit), whereas Assembly supervisors point out that Manifolds consume `2.5` Assembly hours per unit plus `6` CNC setup hours and `450` USD in weekly tooling changeover before the first unit can be cut. Meanwhile, Finance insists on maximizing net margin after honoring contracted batch minimums ($D_p^{\min}$).
+- **From LP to Semi-Continuous MILP (`Ch. 1, 7, 16, 18`):** Continuous product mixes solve directly as LPs. Here, fixed weekly setups $F_p$ introduce discrete binary switches ($y_p \in \{0, 1\}$) paired with minimum batch rules ($D_p^{\min} \le x_p \le D_p^{\max}$ whenever active), requiring tight Big-$M$ bounds.
+- **Scale & Post-Optimality Diagnostics (`Ch. 12`):** Across `30` SKUs there are $2^{30} \approx 1.07 \times 10^9$ activation combinations, making manual spreadsheet trial-and-error impossible. Production solvers enforce strict `timeLimit`/`gapRel` bounds, verify integer solutions independently, and re-solve continuously with $y^*$ fixed to recover machine **shadow prices**.
 
 ## 2. Data Requirements & Units (Synthetic Dataset)
 
@@ -73,7 +73,7 @@ Now trace what happens on the **full 3-product factory (`Valves`, `Pumps`, `Mani
 3. **Capacity Audit:** CNC uses $4+3 + 2(42)+28 = \mathbf{119/120\text{ hr}}$ (`99.2%`), HeatTreat uses $1+1 + 42+1.5(28) = \mathbf{86/90\text{ hr}}$ (`95.6%`), and Assembly hits $1+1 + 42+2(28) = \mathbf{100/100\text{ hr}}$ (**`100%` binding bottleneck!**).
 </WorkedExample>
 
-### Evaluation Metrics & Production Audit Scorecard (Case Study 1)
+### Evaluation Metrics & Production Audit (Case Study 1)
 
 | Metric Category | Specific Metric | Computed Benchmark Value | Why Practitioners Monitor It |
 | :--- | :--- | :--- | :--- |
