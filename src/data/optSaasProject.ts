@@ -35,14 +35,23 @@ export interface LessonLineGuide {
   explanation: string;
 }
 
+export interface WalkthroughStep {
+  step: string;
+  detail: string;
+}
+
 export interface LessonStep {
   id: number;
   title: string;
   badge: string;
   badgeColor: string;
   goal: string;
+  problemStatement: string;
   plainEnglish: string;
   mathBridge: string;
+  handWorkedTrace: string;
+  stepByStepWalkthrough: WalkthroughStep[];
+  productionEngineering: string;
   saasPlaybook: string;
   file: string;
   command: string;
@@ -792,8 +801,21 @@ export const TWELVE_LESSONS: LessonStep[] = [
     badge: "01 Setup",
     badgeColor: "#86efac",
     goal: "Create an isolated Python environment with the exact mathematical solvers and API packages your SaaS needs.",
+    problemStatement: "Apex Precision's analysts run optimization models in ad-hoc laptops where SciPy or Pydantic updates silently change solver tolerances or break JSON parsing. Before writing any optimization math or FastAPI code, both first-time OR learners and production SaaS teams need one reproducible sandbox with clear separation between web frameworks, modeling APIs, and C/C++ solver kernels.",
     plainEnglish: "Think of optimization software as two separate toolkits: (1) fast C/C++ mathematical engines (HiGHS inside SciPy, CBC inside PuLP, CLARABEL/OSQP inside CVXPY) that actually crunch numbers, and (2) web plumbing (FastAPI + Uvicorn + Pydantic) that turns user clicks into JSON requests. Pinning exact versions in requirements.txt ensures the solver never changes tolerances unexpectedly between your laptop and production.",
     mathBridge: "NumPy stores decision vectors c, b and constraint matrix A in contiguous IEEE-754 float64 arrays. SciPy bundles the open-source MIT HiGHS Simplex + Branch-and-Cut engine; PuLP writes LP/MILP algebra cleanly; CVXPY verifies convexity via Disciplined Convex Programming.",
+    handWorkedTrace: `Architecture Stack Check (3 Layers):
+1. HTTP Ingress Layer : FastAPI 0.115.0 + Uvicorn 0.32.0 + Pydantic 2.9.2  (latency < 5 ms)
+2. Modeling & Solvers : NumPy 2.1.2 -> SciPy/HiGHS 1.14.1 (LP/ILP), PuLP/CBC 2.9.0 (MILP), CVXPY 1.5.3 (QP)
+3. Verification Layer : pytest 8.3.3 + httpx 0.27.2 (drives FastAPI TestClient in CI)
+License Audit Result  : 100% permissive (MIT / BSD / Apache 2.0) -> 0 USD commercial royalty per tenant seat`,
+    stepByStepWalkthrough: [
+      { step: "1. Isolate Environment", detail: "Run `python -m venv .venv` and activate it so system Python stays clean across projects." },
+      { step: "2. Install Pinned Solvers & Web API", detail: "Install pinned versions via `pip install -r requirements.txt` (including `httpx` required by FastAPI TestClient)." },
+      { step: "3. Create Package Markers & Pytest Config", detail: "Add empty `__init__.py` inside `models/`, `solvers/`, `tests/` plus `pyproject.toml` with `[tool.pytest.ini_options] pythonpath = [\".\"]`." },
+      { step: "4. Verify C/C++ Solver Bindings", detail: "Import scipy, pulp, cvxpy, fastapi, httpx in one shell test before building models." },
+    ],
+    productionEngineering: "In Docker production, use multi-stage builds (`python:3.12-slim`), hash-pinned `requirements.lock` / `uv.lock`, and separate the lightweight API image (no heavy solvers if only queuing!) from CPU/RAM-tuned solver worker containers (Ch. 34 & Ch. 44).",
     saasPlaybook: "Start every commercial optimization SaaS with permissive-license engines (SciPy/HiGHS = MIT, OR-Tools = Apache 2.0, CVXPY = Apache 2.0) so you owe 0 USD per customer seat. Add Gurobi or CPLEX only when enterprise scale demands OEM licensing. Add `pyproject.toml` with `[tool.pytest.ini_options]\\npythonpath = [\".\"]` so `pytest` resolves local imports cleanly.",
     file: "requirements.txt",
     command: "python -m venv .venv && source .venv/bin/activate  # Windows: .venv\\Scripts\\Activate.ps1 && pip install -r requirements.txt",
@@ -851,8 +873,21 @@ httpx==0.27.2`,
     badge: "01 Foundations",
     badgeColor: "#5eead4",
     goal: "Protect your optimization solver from garbage inputs (negative factory hours or NaN values) using strict Pydantic data contracts.",
+    problemStatement: "Without strict validation, a user typing `-50` machine hours, `NaN`, or a misspelled JSON key (`assmbly_hours`) wastes expensive MILP worker RAM, triggers cryptic SciPy C++ warnings, or silently optimizes the wrong default capacity.",
     plainEnglish: "Imagine a user types -50 machine hours or leaves profit blank in your dashboard. Without strict validation at the front door, the solver wastes CPU trying to solve nonsense or crashes with cryptic linear algebra tracebacks. Pydantic schemas check every business input the millisecond JSON arrives and translate violations into friendly HTTP 422 messages.",
     mathBridge: "In our workshop LP max c^T x s.t. Ax <= b, the right-hand side resource vector b = [b_mach, b_asm] must satisfy b > 0 (Field(gt=0)), while profit coefficients c = [c_valve, c_pump] must satisfy c >= 0 (Field(ge=0)). integer_only switches the variable domain between continuous R^2 and discrete Z^2.",
+    handWorkedTrace: `Contract Boundary Checks on ProductionRequest:
+- Case 1 (Valid Default) : {machining_hours: 100, assembly_hours: 80, profit_valve: 40, profit_pump: 50, integer_only: False} -> PASS
+- Case 2 (b1 <= 0)       : machining_hours = -5   -> REJECTED at ingress (violates Field(gt=0)) -> HTTP 422
+- Case 3 (NaN / Inf)     : profit_valve = float('nan') -> REJECTED by allow_inf_nan=False -> avoids C++ matrix corruption
+- Case 4 (Typo Key)      : {"asmbly_hours": 90} -> REJECTED by extra="forbid" (never silently ignored!)`,
+    stepByStepWalkthrough: [
+      { step: "1. Lock Model Configuration", detail: "Set `ConfigDict(extra='forbid', allow_inf_nan=False)` so misspelled keys and NaN/Infinity never slip through." },
+      { step: "2. Encode Physical Bounds", detail: "Attach `Field(gt=0)` on machine hours (non-empty factory floor) and `Field(ge=0)` on unit profits." },
+      { step: "3. Expose Integrality Toggle", detail: "Add `integer_only: bool = False` so callers compare LP relaxation vs discrete integer schedules cleanly." },
+      { step: "4. Standardize JobResponse", detail: "Unify API polling shape (`job_id`, `status`, `result`) across QUEUED, RUNNING, COMPLETED, and FAILED states." },
+    ],
+    productionEngineering: "In multi-table enterprise SaaS (routing, scheduling, replenishment), add `@model_validator(mode='after')` cross-field checks (e.g. `sum(depot_caps) >= sum(demands)`, `max_horizon >= lead_time`) to surface actionable business errors in <1 ms instead of queuing doomed MILPs (Ch. 1 & Ch. 38).",
     saasPlaybook: "In your own SaaS (delivery routing, staff scheduling, inventory), put cross-field sanity validators here too—e.g. verifying sum(warehouse_capacities) >= sum(customer_demands) so you give users an instant actionable message before even spinning up a MILP container.",
     file: "schemas.py",
     command: "python -c \"from schemas import ProductionRequest; print(ProductionRequest())\"",
@@ -903,8 +938,27 @@ machining_hours: Input should be greater than 0`,
     badge: "02 Linear Prog",
     badgeColor: "#c4b5fd",
     goal: "Translate the real-world factory story into matrices (c, A, b), solve with HiGHS Simplex, and read profit + dual marginals.",
+    problemStatement: "Apex Precision earns 40 USD/Valve and 50 USD/Pump, sharing 100 CNC Machining hours (2 hr/Valve, 1 hr/Pump) and 80 Assembly hours (1 hr/Valve, 2 hr/Pump). Greedily building only 50-USD Pumps yields just 40 Pumps = 2000 USD while wasting 60 Machining hours! How do we formulate, solve, and prove the exact profit-maximizing mix mathematically and in Python?",
     plainEnglish: "Each Valve needs 2 hours on the CNC Lathe and 1 hour in Assembly for 40 USD profit. Each Pump needs 1 CNC hour and 2 Assembly hours for 50 USD profit. With 100 CNC hours and 80 Assembly hours available, we cannot just build only Pumps—doing so leaves 60 CNC hours completely idle! Linear Programming checks all corner mixes simultaneously to find the exact profit-maximizing plan.",
     mathBridge: "Because scipy.optimize.linprog ALWAYS minimizes c^T x, maximizing 40x_1 + 50x_2 requires minimizing -40x_1 - 50x_2 (hence c = [-c_valve, -c_pump]). Matrix A = [[2, 1], [1, 2]] encodes resource usage A x <= b. Negating res.ineqlin.marginals converts minimization duals back into positive profit shadow prices y* = [10, 20].",
+    handWorkedTrace: `Hand-Solved Workshop LP (c1 = 40, c2 = 50, b = [100, 80]):
+1. Candidate Corners of A = [[2, 1], [1, 2]] <= [100, 80], x >= 0:
+   - (0, 0)  : Z = 0 USD
+   - (50, 0) : 2(50) <= 100 (ok), 50 <= 80 (ok) -> Z = 40(50) = 2000 USD
+   - (0, 40) : 40 <= 100 (ok), 2(40) <= 80 (ok)   -> Z = 50(40) = 2000 USD (greedy Pump trap!)
+   - Intersection (2x1 + x2 = 100, x1 + 2x2 = 80):
+     Multiply Row 2 by 2 -> 2x1 + 4x2 = 160; subtract Row 1 -> 3x2 = 60 -> x2* = 20, x1* = 40
+     Profit Z* = 40(40) + 50(20) = 1600 + 1000 = 2600 USD! (Beats greedy by +600 USD/week)
+2. Dual Sanity Check (-res.ineqlin.marginals):
+   - Solve B^T y = c -> 2y1 + y2 = 40, y1 + 2y2 = 50 -> y* = [10, 20] USD/hr
+   - Strong Duality: 100(10) + 80(20) = 2600 == c^T x* (100% globally optimal!).`,
+    stepByStepWalkthrough: [
+      { step: "1. Negate Profit Objective", detail: "Set `c = np.array([-c_valve, -c_pump])` because HiGHS `linprog` minimizes by default." },
+      { step: "2. Pack Resource Matrix A & Limits b", detail: "Encode Machining row `[2, 1]` and Assembly row `[1, 2]` against `b = [b_mach, b_asm]` with non-negativity bounds `(0, None)`." },
+      { step: "3. Solve & Gate on Success", detail: "Pass `options={'time_limit': 30.0}` and immediately return diagnostics if `not res.success or res.x is None`." },
+      { step: "4. Flip Sign of Objective & Duals", detail: "Return `-res.fun` as positive USD profit and `-res.ineqlin.marginals` as positive USD/hr bottleneck shadow prices." },
+    ],
+    productionEngineering: "Keep optimization kernels 100% pure functions (`inputs -> dict`) with zero FastAPI/SQL imports. Always set `time_limit`, construct sparse CSC matrices (`scipy.sparse`) when variables exceed ~5,000, and map `res.status` cleanly so timeouts or scaling issues surface clear user diagnostics (Ch. 3, Ch. 7–10, Ch. 35).",
     saasPlaybook: "Notice how this function takes plain floats (no global state, no HTTP, no DB!). Keep EVERY optimization model in your SaaS as a pure function (inputs -> math -> solution dict) so you can unit-test, benchmark, and reuse it in CLI scripts or batch workers.",
     file: "models/production_lp.py",
     command: "python -c \"from models.production_lp import solve_production_model; print(solve_production_model(100,80,40,50))\"",
@@ -952,8 +1006,22 @@ machining_hours: Input should be greater than 0`,
     badge: "02 Duality",
     badgeColor: "#c4b5fd",
     goal: "Convert abstract dual variables y* into actionable executive recommendations ('Buy Assembly overtime first!').",
+    problemStatement: "Printing only `x* = (40, 20)` leaves plant managers asking: 'Should I authorize weekend overtime on CNC Machining or Assembly? How much extra profit does 1 overtime hour buy?' Translating raw dual multipliers into clean ROI guidance transforms a math output into an executive decision tool.",
     plainEnglish: "Business owners rarely want a vector of numbers like x* = (40, 20) alone—they immediately ask: 'Where is our bottleneck, and how much extra profit do we make if I approve 10 hours of overtime?' Shadow prices answer that exact dollar question automatically without solving the whole LP again.",
     mathBridge: "From Gilbert Strang's Duality Theorem, solving 2y_1 + y_2 = 40 and y_1 + 2y_2 = 50 yields y_1* = 10 USD/hr (Machining) and y_2* = 20 USD/hr (Assembly). Strong Duality guarantees 100(10) + 80(20) = 2600 == c^T x*. By Complementary Slackness, any machine with positive leftover slack MUST have shadow price 0.",
+    handWorkedTrace: `Deriving Shadow Prices by Hand (B^T y = c_B):
+- Marginal profit balance for Valve (2 hr Mach, 1 hr Asm -> 40 USD):  2*y_mach + 1*y_asm = 40
+- Marginal profit balance for Pump  (1 hr Mach, 2 hr Asm -> 50 USD):  1*y_mach + 2*y_asm = 50
+- Subtract 2x Row 2 from Row 1: -3*y_asm = -60 -> y_asm* = 20 USD/hr; y_mach* = 40 - 20 = 20/2 = 10 USD/hr!
+- Test +10 Assembly hr (b2: 80 -> 90, keeping same basis):
+  2x1 + x2 = 100, x1 + 2x2 = 90 -> x* = (110/3, 80/3) -> Z* = 8400/3 = 2800 USD (+200 USD = 10 * 20!).
+- Tie/Idle Case: If s_mach > 0, Complementary Slackness y_mach * s_mach = 0 guarantees y_mach* = 0.0 USD/hr.`,
+    stepByStepWalkthrough: [
+      { step: "1. Guard Missing Duals (ILP Case)", detail: "Safely fall back via `raw.get('raw_duals') or [0.0, 0.0]` when integer mode returns `raw_duals=None`." },
+      { step: "2. Classify Economic Regime", detail: "Distinguish zero binding bottlenecks (`<= 1e-6`), exact ties (`abs(y_asm - y_mach) <= 1e-6`), and strict bottleneck dominance." },
+      { step: "3. Clean Floating-Point Display", detail: "Round dollar-per-hour duals and add `+ 0.0` so IEEE-754 `-0.0` never leaks into customer dashboards." },
+    ],
+    productionEngineering: "Remember shadow prices only hold inside a bounded RHS allowable range (before a basis change alters which constraints bind — Ch. 13). In enterprise dashboards, pair shadow prices with an explicit `/v1/scenarios/compare` sensitivity check for large (+20%) shifts (Ch. 12 & Ch. 13).",
     saasPlaybook: "Shadow prices and bottleneck rankings are the #1 reason B2B customers pay monthly SaaS subscriptions: a 2600 USD schedule is nice, but knowing '1 hour of Assembly adds +20 USD profit' turns your SaaS into a strategic CFO tool.",
     file: "solvers/sensitivity.py",
     command: "python -c \"from solvers.sensitivity import compute_shadow_prices; print(compute_shadow_prices({'raw_duals':[10,20]}))\"",
@@ -997,8 +1065,23 @@ machining_hours: Input should be greater than 0`,
     badge: "03 Integer",
     badgeColor: "#fcd34d",
     goal: "Enforce whole-unit integer decisions (integrality=[1, 1]) via Branch-and-Cut when fractional builds are impossible.",
+    problemStatement: "When resource limits shift to `10.5` Machining hours and `11` Assembly hours with profits `(40, 30)`, continuous LP suggests `(3.167, 4.167)` units. Rounding up `(4, 4)` breaks constraints (`2*4 + 4 = 12 > 10.5`), while naive rounding down loses profit. We need exact Branch-and-Cut integer optimization.",
     plainEnglish: "With b_mach = 10.5 and b_asm = 11, continuous LP calmly tells a factory manager to ship 3.167 valves and 4.167 pumps—useless if pumps cannot be shipped in pieces! Naive rounding down to (3, 4) might work sometimes, or fail constraints/lose money on other problems. Pure Integer Linear Programming searches the whole-number grid systematically.",
     mathBridge: "scipy.optimize.milp solves the LP relaxation at the root node (giving an upper bound on profit), then branches on fractional variables (x_1 <= 3 vs x_1 >= 4) and adds Gomory/cover cutting planes until the best integer lattice point in Z_>=0^2 is proven globally optimal.",
+    handWorkedTrace: `Fractional LP vs Rounding vs Exact Branch-and-Cut (b = [10.5, 11], c = [40, 30]):
+1. Continuous LP Optimum : 2x1 + x2 = 10.5, x1 + 2x2 = 11 -> x_LP* = (10/3, 23/6) = (3.333, 3.833) -> Z_LP = 248.33 USD!
+   (Wait check: 2(3.333) + 3.833 = 10.5, 3.333 + 2(3.833) = 11.0; Z = 40*(10/3) + 30*(23/6) = 133.33 + 115 = 248.33 USD)
+2. Naive Round Nearest (3, 4) : 2(3)+4 = 10 <= 10.5, 3+2(4) = 11 <= 11 -> Z = 40(3)+30(4) = 240.0 USD (slack 0.5 hr).
+3. Test Neighbor (4, 2)        : 2(4)+2 = 10 <= 10.5, 4+2(2) = 8 <= 11  -> Z = 40(4)+30(2) = 220.0 USD < 240.
+4. Branch x1 >= 4 fails vs x2 <= 3 (x1 <= 4 -> (4,2)=220): Exact Branch-and-Cut certifies (3, 4), Z_ILP* = 240.0 USD!
+5. Exact Integrality Gap = 248.33 - 240.0 = 8.33 USD (and raw_duals = None because step boundaries lack derivatives).`,
+    stepByStepWalkthrough: [
+      { step: "1. Preserve Single Function Interface", detail: "Branch on `integer_only: bool` inside `solve_production_model` rather than duplicating model code." },
+      { step: "2. Invoke SciPy Branch-and-Cut", detail: "Pass `integrality=[1, 1]`, `Bounds(0, np.inf)`, `LinearConstraint(A, -np.inf, b)`, `time_limit=30`, and `mip_rel_gap=0.0`." },
+      { step: "3. Preserve Incumbent Check", detail: "Check `if res.x is None` so even a time-limited valid integer incumbent (`not res.success`) can be inspected cleanly." },
+      { step: "4. Clear Dual Field", detail: "Explicitly return `raw_duals = None` for discrete solves so downstream ROI calculators never misinterpret discrete boundaries." },
+    ],
+    productionEngineering: "In large production MILPs (thousands of variables), `mip_rel_gap=0.01` (1% tolerance) + `time_limit=60` prevents Branch-and-Bound from burning 20 minutes proving the last 0.2% optimality tail, while returning the true relative gap `abs(ub - best)/abs(best)` to users (Ch. 15, Ch. 18–20).",
     saasPlaybook: "Always expose an integer_only (or discrete_batches) flag cleanly and compute the Integrality Gap (Z_LP* - Z_ILP*): customers love seeing exact whole-unit plans plus the exact dollar cost of batch-size rules.",
     file: "models/production_lp.py",
     command: "python -c \"from models.production_lp import solve_production_model; print(solve_production_model(10.5,11,40,30,True))\"",
@@ -1046,8 +1129,21 @@ machining_hours: Input should be greater than 0`,
     badge: "03 MILP",
     badgeColor: "#86efac",
     goal: "Combine discrete Yes/No binary opening decisions y_i with continuous truckload flows x_ij in one unified MILP.",
+    problemStatement: "Apex Logistics must choose which regional warehouses (`N`, `S`) to lease (fixed fee 40 USD / 30 USD, capacities `100` each) and how much freight (`x_ij`) to ship to customers (`C1`: 40u, `C2`: 30u). Mixing yes/no fixed charges with continuous freight flows creates an MILP whose solve speed hinges entirely on formulation tightness.",
     plainEnglish: "Opening a warehouse costs fixed annual lease money (y_i in {0, 1}) even before you ship a single box. Once open, shipments x_ij >= 0 flow continuously to customers at unit freight cost. The linking rule x_ij <= min(cap_i, demand_j) * y_i acts like an electrical switch: if warehouse i stays closed (y_i = 0), every outbound truck route drops to zero!",
     mathBridge: "Objective minimizes sum(F_i y_i) + sum(c_ij x_ij). Adding BOTH the aggregate capacity link sum_j x_ij <= K_i y_i AND disaggregate variable upper bounds x_ij <= min(K_i, d_j) y_i shrinks the fractional LP relaxation gap dramatically—turning hour-long MILP searches into milliseconds.",
+    handWorkedTrace: `2-Hub Fixed-Charge Facility Location Verify (f={N:40, S:30}, K={N:100, S:100}, d={C1:40, C2:30}):
+- Option A (Open ONLY N): Fixed 40 + Ship N->C1 (40*2=80) + N->C2 (30*4=120) = 240 USD.
+- Option B (Open ONLY S): Fixed 30 + Ship S->C1 (40*5=200) + S->C2 (30*1=30) = 260 USD.
+- Option C (Open BOTH N & S): Fixed (40+30=70) + Freight (N->C1 40*2=80 + S->C2 30*1=30) = 180 USD OPTIMAL!
+- Tight Cut Effect: Without disaggregate cuts, LP can open y_N = 40/100 = 0.40 instead of 1.00; adding x[N,C1] <= min(100,40)*y_N forces y_N >= 40/40 = 1.00 at the root node!`,
+    stepByStepWalkthrough: [
+      { step: "1. Declare Binary & Continuous Dictionaries", detail: "Use `cat='Binary'` for warehouse openings `y[i]` and `lowBound=0` for continuous shipments `x[i, j]`." },
+      { step: "2. Encode Demand Conservation Equalities", detail: "Guarantee every customer receives `sum(x[i, j] for i) == demand[j]`." },
+      { step: "3. Attach Capacity + Disaggregate Tight Cuts", detail: "Pair `sum_j x[i, j] <= cap[i] * y[i]` with `x[i, j] <= min(cap[i], demand[j]) * y[i]`." },
+      { step: "4. Gate Status & Serialize String Keys", detail: "Verify `m.status == pulp.LpStatusOptimal` and return `'N->C1'` string keys (since JSON rejects tuple dict keys)." },
+    ],
+    productionEngineering: "In production Python services, tuple keys like `('N', 'C1')` crash `FastAPI`'s JSON serializer (`TypeError: keys must be str, int...`). Converting arc keys to `f'{i}->{j}'` and configuring `gapRel=0.01, timeLimit=60` keeps REST APIs fast and JSON-safe (Ch. 16–18, Ch. 36, Ch. 40).",
     saasPlaybook: "This exact Fixed-Charge MILP pattern powers 70% of real supply-chain & SaaS products: warehouse site selection, cloud server provisioning, supplier onboarding, and factory shift activation.",
     file: "models/facility_milp.py",
     command: "python -c \"from models.facility_milp import solve_facility_location; print(solve_facility_location(['N','S'], ['C1','C2'], {'N':40,'S':30}, {'N':100,'S':100}, {'C1':40,'C2':30}, {('N','C1'):2,('N','C2'):4,('S','C1'):5,('S','C2'):1}))\"",
@@ -1095,8 +1191,21 @@ machining_hours: Input should be greater than 0`,
     badge: "04 Convex NLP",
     badgeColor: "#93c5fd",
     goal: "Minimize quadratic portfolio risk w^T Sigma w globally using CVXPY Disciplined Convex Programming.",
+    problemStatement: "Treasury wants at least `11%` expected return from two reserve assets (yields `7%` and `14%`, variances `0.02` and `0.08`, zero correlation) with minimum risk. Linear models dump 100% into the risky asset or edge asset—we need Quadratic Programming to unlock diversification while protecting against non-PSD floating-point matrices and infeasible target returns.",
     plainEnglish: "Linear models cannot reward diversification because weighted averages of linear costs stay linear—they would just dump 100% of money into one stock! Variance w^T Sigma w is a quadratic bowl whose cross-terms Sigma_ij measure how two assets move together. Putting weights in uncorrelated assets bends total risk down below the risk of any single asset.",
     mathBridge: "Because covariance matrices Sigma = E[(r - mu)(r - mu)^T] are symmetric positive semidefinite (w^T Sigma w >= 0), minimizing w^T Sigma w over linear constraints sum(w) = 1, mu^T w >= R_min, w >= 0 is a strictly/convex QP: ANY local minimum found by KKT conditions is guaranteed to be the GLOBAL optimum.",
+    handWorkedTrace: `2-Asset Markowitz Hand Solve (mu = [0.07, 0.14], Sigma = diag(0.02, 0.08), R_min = 0.11):
+1. Set w2 = 1 - w1. Target return: 0.07*w1 + 0.14*(1 - w1) >= 0.11 -> 0.07*w1 <= 0.03 -> w1 <= 3/7 = 0.4286!
+2. Variance V(w1) = 0.02*w1^2 + 0.08*(1 - w1)^2. Derivative V'(w1) = 0.04*w1 - 0.16*(1 - w1) = 0 -> min variance at w1 = 0.80 (yields only 8.4% < 11%).
+3. Because R_min = 11% pulls right of 0.80, boundary w1* = 3/7 = 0.4286, w2* = 4/7 = 0.5714 binds!
+4. Minimum variance = 0.02*(3/7)^2 + 0.08*(4/7)^2 = (0.18 + 1.28)/49 = 1.46/49 = 0.02980 -> std_dev = sqrt(0.02980) = 0.1726 (17.26%)!`,
+    stepByStepWalkthrough: [
+      { step: "1. Coerce JSON Lists to Float64", detail: "Wrap `mu` and `Sigma` in `np.asarray(..., dtype=float)` so JSON arrays from FastAPI never break matrix multiplication." },
+      { step: "2. Symmetrize & PSD-Wrap Sigma", detail: "Compute `0.5 * (Sigma + Sigma.T)` and wrap with `cp.psd_wrap()` so tiny sample-matrix roundoff passes CVXPY's DCP check." },
+      { step: "3. Build Conic QP Constraints", detail: "Specify `cp.sum(w) == 1`, `mu @ w >= target_return`, `w >= 0`, and concentration cap `w <= max_weight`." },
+      { step: "4. Guard SolverError & Clamping", detail: "Catch `cp.SolverError`, verify `prob.status`, clamp `max(0.0, prob.value)` before `np.sqrt`, and round weights to 4 decimals." },
+    ],
+    productionEngineering: "In WealthTech or Energy SaaS, raw sample covariance matrices become ill-conditioned when assets > observations; pair `cp.psd_wrap` with **Ledoit-Wolf shrinkage** or small ridge regularization (`+ 1e-6 * I`) and always return structured errors if `target_return > max(mu)` makes the problem infeasible (Ch. 26 & Ch. 42).",
     saasPlaybook: "Any time a SaaS balances risk vs return, energy battery losses (I^2 R), or diminishing marketing returns (concave log/root curves), swap SciPy LP for CVXPY + cp.psd_wrap() to retain global optimality guarantees.",
     file: "models/portfolio_qp.py",
     command: "python -c \"import numpy as np; from models.portfolio_qp import solve_portfolio; print(solve_portfolio(np.array([0.07,0.14]), np.diag([0.02,0.08]), 0.11))\"",
@@ -1144,8 +1253,20 @@ machining_hours: Input should be greater than 0`,
     badge: "06 Verify",
     badgeColor: "#f9a8d4",
     goal: "Never blindly trust a black-box solver: independently verify every constraint and integrality rule within 1e-6.",
+    problemStatement: "In real SaaS codebases, the bugliest failures are silent: a refactored matrix sign, a unit mismatch (minutes vs hours), `0.9999999` truncated via `int()`, or `NaN` creeping past a custom heuristic can pass right back to a plant floor unless an independent arithmetic verifier gates every output.",
     plainEnglish: "Even top solvers run on finite-precision IEEE-754 floating-point math, where 40.0 sometimes comes back as 39.999999999999 or a poorly scaled Big-M hides a tiny violation. Worse, a team member might accidentally swap a sign in matrix A during a refactor. Running an independent 10-line validator guarantees no bad schedule ever reaches a paying customer.",
     mathBridge: "Given candidate solution x*, directly substitute into every original business constraint: x >= -tol, a_i^T x <= b_i + tol, and |x_j - round(x_j)| <= tol when integer_only=True. Using tol = 1e-6 absorbs normal floating-point roundoff while catching real modeling bugs.",
+    handWorkedTrace: `Safety Airbag Substitution Tests (b_mach = 100, b_asm = 80, tol = 1e-6):
+- Valid Candidate (40, 20)    : isfinite OK; 2(40)+20 = 100 <= 100 + 1e-6; 40+2(20) = 80 <= 80 + 1e-6 -> PASS
+- Bad Plan (60, 0)            : 2(60)+0 = 120 > 100 + 1e-6 -> ValueError("Machining capacity exceeded")
+- Float Integer (3.0000001)   : abs(3.0000001 - 3) = 1e-7 <= 1e-6 -> snaps cleanly to v = 3 via int(round(...))
+- Broken Integer (3.4, 4.0)   : abs(3.4 - 3) = 0.4 > 1e-6 -> ValueError("Integrality violation")`,
+    stepByStepWalkthrough: [
+      { step: "1. Enforce IEEE-754 Finiteness", detail: "Check `math.isfinite(v)` and `math.isfinite(p)` immediately so `NaN` can never slip silently past `>` comparisons." },
+      { step: "2. Verify & Snap Integer Mode", detail: "When `req.integer_only` is True, check fractional distance to `round(...)` within `1e-6`, then snap BEFORE capacity checks." },
+      { step: "3. Re-Evaluate Business Formulas Directly", detail: "Verify `2*v + p <= machining_hours + tol` and `v + 2*p <= assembly_hours + tol` completely independently of NumPy `A`." },
+    ],
+    productionEngineering: "Your independent validator should NEVER reuse helper functions from `models/` (avoiding correlated bugs!). Log validation failures as critical pager alerts (`Severity: Critical`), return job status `FAILED`, and store the offending artifact for post-mortem replay (Ch. 38).",
     saasPlaybook: "Treat solvers/validator.py as your SaaS's 'airbag'. Log every validation failure to Sentry/Datadog and mark the job FAILED rather than letting a factory run an infeasible plan.",
     file: "solvers/validator.py",
     command: "python -c \"from schemas import ProductionRequest; from solvers.validator import verify_solution; verify_solution({'valves':40,'pumps':20}, ProductionRequest()); print('Verified!')\"",
@@ -1186,8 +1307,22 @@ Verified!`,
     badge: "08 Engine",
     badgeColor: "#86efac",
     goal: "Wire validation -> model solve -> constraint verification -> dual extraction into one clean orchestrator.",
+    problemStatement: "If model building, constraint validation, dual interpretation, and dispatch logic sit mixed inside FastAPI routes, you cannot unit-test math without spinning up an HTTP server or reuse the same engine across Batch Workers and CLI tools.",
     plainEnglish: "Great SaaS engineering separates WHAT the business problem is (schemas), HOW the math solves it (models), and WHETHER the answer is trustworthy (validator + sensitivity). engine.py connects those bricks in a clean linear pipeline that works identically from pytest, CLI scripts, or background API workers.",
     mathBridge: "Flow: req in R^4 -> solve_production_model() -> early exit if infeasible -> verify_solution(x*) checks Ax* <= b -> compute_shadow_prices(raw) maps duals y* for LP (or None for ILP).",
+    handWorkedTrace: `End-to-End 5-Stage Trace on ProductionRequest():
+Stage 1 (Inputs)     : b=[100.0, 80.0], c=[40.0, 50.0], integer_only=False
+Stage 2 (Solve LP)   : HiGHS returns status='Optimal', x={valves:40.0, pumps:20.0}, objective=2600.0, raw_duals=[10.0, 20.0]
+Stage 3 (Guard)      : raw['x'] is not None -> proceed (if None, early return with shadow_prices=None!)
+Stage 4 (Verify)     : verify_solution({'valves':40.0, 'pumps':20.0}, req) passes cleanly within 1e-6
+Stage 5 (Interpret)  : compute_shadow_prices -> {'machining_usd_per_hr':10.0, 'assembly_usd_per_hr':20.0, 'recommendation':'Expand Assembly first'}`,
+    stepByStepWalkthrough: [
+      { step: "1. Solve Pure Math Kernel", detail: "Call `solve_production_model(...)` extracting primal plan, slacks, and raw duals." },
+      { step: "2. Exit Cleanly on Infeasibility", detail: "If `raw['x'] is None`, immediately return `{...raw, 'shadow_prices': None}` without calling `verify_solution`." },
+      { step: "3. Verify & Interpret ROI", detail: "Run `verify_solution` airbag and enrich LP results with plain-English `shadow_prices` recommendations." },
+      { step: "4. Unify Multi-Vertical Dispatch", detail: "Provide `dispatch_model(problem_type, payload)` routing `'production'`, `'facility'`, or `'portfolio'` cleanly." },
+    ],
+    productionEngineering: "Notice `engine.py` acts as the Application Service Layer (hexagonal architecture): HTTP handlers (`main.py`), Celery workers (`queue_worker.py`), and `pytest` (`test_optimization.py`) all call the exact same entry point while telemetry wraps `execute_pipeline` timing and status metrics (Ch. 41).",
     saasPlaybook: "Notice engine.py has zero knowledge of HTTP status codes, Redis queues, or SQL tables. That clean boundary lets you add new verticals (Warehouse Engine, Routing Engine) side-by-side without rewriting your API layer.",
     file: "engine.py",
     command: "python -c \"from engine import execute_pipeline; from schemas import ProductionRequest; print(execute_pipeline(ProductionRequest()))\"",
@@ -1235,8 +1370,21 @@ Verified!`,
     badge: "08 Worker",
     badgeColor: "#fcd34d",
     goal: "Isolate CPU-heavy optimization runs behind thread-safe QUEUED -> RUNNING -> COMPLETED/FAILED transitions.",
+    problemStatement: "If a SaaS runs Branch-and-Cut directly inside an HTTP handler, a single 45-second MILP stalls web workers, blocks `/health` probes, triggers 504 Gateway Timeouts behind Vercel/Nginx, and risks race conditions when status polls arrive concurrently.",
     plainEnglish: "A complex MILP can take 10 seconds to 15 minutes and use 100% of a CPU core. If you run it directly inside an HTTP web request, browsers time out at 30 seconds and other users cannot even load the homepage! Instead, a background worker picks up queued jobs safely while HTTP endpoints return in 5 milliseconds.",
     mathBridge: "Because optimization solvers mutate large branch-and-bound trees in memory, job state transitions (QUEUED -> RUNNING -> COMPLETED or FAILED) must be guarded by a lock (JOBS_LOCK locally; atomic PostgreSQL row updates + Redis/Celery queues in cloud production).",
+    handWorkedTrace: `Async State Machine Lifecycle Trace (job_id = "8d2a..."):
+- t = 0 ms   (HTTP Thread)   : Acquire JOBS_LOCK -> store JOBS[id] = {status: "QUEUED", org_id: "acme"} -> release lock -> return HTTP 202.
+- t = 2 ms   (Worker Start)  : Acquire JOBS_LOCK -> verify job exists -> set status = "RUNNING" -> RELEASE lock!
+- t = 2..150ms (Unlocked!)   : Execute CPU-bound execute_pipeline(req) OUTSIDE JOBS_LOCK so GET /v1/jobs/{id} never blocks!
+- t = 152 ms (Worker Finish) : Acquire JOBS_LOCK -> set status = "COMPLETED", result = {...} (or "FAILED", error = str(exc) on exception).`,
+    stepByStepWalkthrough: [
+      { step: "1. Initialize Shared Locks & Dedup Store", detail: "Keep `JOBS`, `IDEMPOTENCY`, and `JOBS_LOCK` cleanly encapsulated in the worker module." },
+      { step: "2. Guard Missing Job Tickets", detail: "Wait/return safely if a canceled or deleted `job_id` is no longer present inside `JOBS`." },
+      { step: "3. Never Hold Locks During Solves", detail: "Mark `RUNNING`, release `JOBS_LOCK`, run CPU math (`execute_pipeline`), then re-acquire lock only to commit the result." },
+      { step: "4. Capture Exceptions into FAILED State", detail: "Wrap `execute_pipeline` in `try/except Exception` so solver errors surface cleanly instead of zombie `RUNNING` jobs." },
+    ],
+    productionEngineering: "Replace the local `JOBS` dict + `BackgroundTasks` with PostgreSQL + Redis + Celery/ARQ worker pods (`docker-compose` / Kubernetes), cap worker memory via OS `cgroups`, enforce `soft_time_limit`, and run `SELECT ... FOR UPDATE` on `organizations` to prevent concurrent-job quota races (Ch. 40, Ch. 44 Ex. 44.2).",
     saasPlaybook: "Locally during development, Python's threading.Lock + FastAPI BackgroundTasks lets you run zero-Docker demos. For real paying customers, deploy Celery/RQ/Arq workers in separate Docker containers with memory limits and solver timeouts per pricing tier.",
     file: "queue_worker.py",
     command: "python -c \"import queue_worker; print('Worker lock ready:', hasattr(queue_worker, 'JOBS_LOCK'))\"",
@@ -1284,8 +1432,23 @@ Worker lock ready: True`,
     badge: "08 FastAPI",
     badgeColor: "#fdba74",
     goal: "Expose clean HTTP 202 Accepted job submission and HTTP 200 OK status polling with automatic OpenAPI docs.",
+    problemStatement: "Frontend browsers need non-blocking APIs that reject bad inputs immediately (`422`), avoid duplicate billing if mobile networks retry a `POST` (`Idempotency-Key`), protect tenant isolation across organizations (`X-API-Key`), enforce valid lifecycle guards (`409` on premature `/duals`), and compute LP vs ILP scenario comparisons.",
     plainEnglish: "main.py is the thin front door connecting your Next.js / React frontend to the background solver worker. When the user clicks 'Optimize Plan', the browser sends JSON to POST /v1/jobs, gets back a tracking ticket (job_id) in under 10 milliseconds, and polls GET /v1/jobs/{job_id} until results appear.",
     mathBridge: "FastAPI validates incoming floats against ProductionRequest automatically, returns HTTP 422 on invalid bounds, deduplicates retries via Idempotency-Key + org_id, dispatches run_optimization_job asynchronously, strips internal org_id metadata from responses, and enforces HTTP 409 if /duals is queried before completion or on ILP runs.",
+    handWorkedTrace: `HTTP Wire Protocol & Status Codes Check:
+1. POST /v1/jobs (Headers: X-API-Key=acme, Idempotency-Key=req-99)
+   -> 202 Accepted: {"job_id": "8d2a...", "status": "QUEUED", "result": null}
+   -> Re-POST same Idempotency-Key=req-99 -> returns existing "8d2a..." WITHOUT queuing a duplicate job!
+2. GET /v1/jobs/8d2a... (with wrong X-API-Key=rival) -> 404 Not Found (strict tenant isolation!)
+3. GET /v1/jobs/8d2a.../duals while QUEUED or integer_only=True -> 409 Conflict (clear HTTP state error)
+4. POST /v1/scenarios/compare -> runs both LP (integer_only=False, Z_LP) & ILP (integer_only=True, Z_ILP) -> computes exact integrality_gap = Z_LP - Z_ILP.`,
+    stepByStepWalkthrough: [
+      { step: "1. Configure Strict CORS & OpenAPI", detail: "Allow localhost frontend origins (`localhost:3000`, `127.0.0.1:3000`) and expose automatic Swagger UI at `/docs`." },
+      { step: "2. Implement Idempotent 202 Submission", detail: "Check `(x_api_key, idempotency_key)` inside `JOBS_LOCK` before generating a new `uuid4()` job ticket." },
+      { step: "3. Strip Internal Tenant Keys & Enforce 409", detail: "Exclude `org_id` from serialized responses and reject `/duals` with `409 Conflict` until `COMPLETED` with LP duals." },
+      { step: "4. Expose Scenario Integrality Compare", detail: "Add `/v1/scenarios/compare` reusing `execute_pipeline` to return `lp`, `ilp`, and exact dollar `integrality_gap`." },
+    ],
+    productionEngineering: "In cloud production, verify hashed API keys or JWT claims against Postgres (`organizations.api_key_hash`), support Server-Sent Events (`/v1/jobs/{id}/events`) alongside polling, and enqueue scenario sweeps asynchronously whenever batch count exceeds ~5–10 MILP runs (Ch. 42 & Ch. 44 Ex. 44.4).",
     saasPlaybook: "Connect any Next.js/React form directly using `fetch('http://localhost:8000/v1/jobs', { method: 'POST', headers: {'Content-Type':'application/json', 'X-API-Key': orgKey}, body: JSON.stringify(payload) })`, read `job_id` from the 202 response, and poll `GET /v1/jobs/{job_id}` every 500ms until status === 'COMPLETED'.",
     file: "main.py",
     command: "uvicorn main:app --reload --port 8000",
@@ -1331,8 +1494,22 @@ INFO:     127.0.0.1:54118 - "POST /v1/scenarios/compare HTTP/1.1" 200 OK`,
     badge: "06 Pytest",
     badgeColor: "#86efac",
     goal: "Lock in mathematical truth forever: automate primal, objective, and Strong Duality verification in CI.",
+    problemStatement: "Standard web tests check HTTP `200`, which still passes if someone flips `<=` to `>=` or drops a constraint term in `production_lp.py`. Only automated mathematical assertions checking hand-worked primal optima, integer lattice optima, Strong Duality ($c^T x^* = b^T y^*$), and validator rejection stop silent math regressions.",
     plainEnglish: "Ordinary software bugs crash noisily. Optimization bugs are sneakiest of all—a flipped <= sign or missing negation still prints numbers that 'look plausible' while silently losing customers thousands of dollars! Writing automated mathematical tests comparing solver output against hand-worked Strong Duality solutions protects your SaaS forever.",
     mathBridge: "Checks primal optimum x* = (40, 20), optimal profit Z* = 2600.0, dual shadow prices y* = (10, 20), and indirectly locks in Strong Duality (100*10 + 80*20 = 2600 = c^T x*) within 1e-6.",
+    handWorkedTrace: `CI Mathematical Proof Suite:
+1. Test 1 (test_workshop_lp_optimum)   : Assert x=(40,20), obj=2600, duals=(10,20) within 1e-6
+   -> Implicitly proves Strong Duality: 100*(10) + 80*(20) = 2600.00 == 40*(40) + 50*(20)!
+2. Test 2 (test_workshop_ilp_lattice)  : b=(10.5, 11), c=(40, 30), integer_only=True
+   -> Assert x=(3, 4), obj=240.0, shadow_prices=None (Branch-and-Cut matches hand enumeration!).
+3. Test 3 (test_validator_rejects_over_capacity): Feed invalid x=(60, 0) where 2*60 = 120 > 100
+   -> Assert verify_solution(...) raises ValueError!`,
+    stepByStepWalkthrough: [
+      { step: "1. Lock Hand-Solved LP + Strong Duality", detail: "Assert primal variables, objective value, and dual multipliers match our hand-derived Lesson 3 values within `1e-6`." },
+      { step: "2. Assert Exact Discrete Integer Lattice", detail: "Verify `integer_only=True` hits `(3, 4)` at `(10.5, 11)` rather than invalid rounded `(4, 4)` or `(3, 5)`." },
+      { step: "3. Test Negative Failure Boundaries", detail: "Confirm `verify_solution` raises `ValueError` on impossible capacities and add API tests using FastAPI `TestClient`." },
+    ],
+    productionEngineering: "Run `pytest` in GitHub Actions on every PR alongside FastAPI `TestClient` integration tests (`422` validation, `Idempotency-Key` deduplication, cross-tenant `404` isolation, and known infeasible datasets) before any deploy touches customers (Ch. 38, Ch. 44).",
     saasPlaybook: "Before shipping ANY SaaS release, run pytest in GitHub Actions with test cases for: (1) known hand-solved optimum, (2) known infeasible input, (3) integer vs LP integrality gap, and (4) scaling stress tests (large vs tiny coefficients).",
     file: "tests/test_optimization.py",
     command: "python -m pytest -v",

@@ -14,9 +14,14 @@ prerequisites:
 readingTime: "24 min"
 ---
 
-## 1. Implementing LP in PuLP & SciPy HiGHS
+## 1. Problem Setup & First-Principles API Mapping
 
-Every production solver call should gate on an explicit optimality check before reading primal decision variables or dual shadow prices—otherwise an infeasible or timed-out solve can return `None`, stale values, or uninitialized duals.
+Before writing solver syntax, write down the exact **Precision Workshop LP** we derived in Chapters 1 and 7:
+- **Decisions:** $x_1 \ge 0$ (`Valves`, profit `40` USD, uses `2` Machining + `1` Assembly hr) and $x_2 \ge 0$ (`Pumps`, profit `50` USD, uses `1` Machining + `2` Assembly hr).
+- **Resource Capacities:** `Machining <= 100` hr, `Assembly <= 80` hr.
+- **Golden Engineering Rule:** Every production solver call should gate on an explicit optimality check before reading primal decision variables or dual shadow prices—otherwise an infeasible or timed-out solve can return `None`, stale values, or uninitialized duals. And watch **sign conventions**: algebraic tools (`PuLP`, `Pyomo`) maximize directly (`pi = +10, +20`), whereas matrix tools (`SciPy linprog`) always minimize `-c^T x` (returning negative marginals `[-10, -20]`)!
+
+### Step-by-Step PuLP & SciPy HiGHS Implementation
 
 <PythonCode
   filename="ch35_lp_pulp.py"

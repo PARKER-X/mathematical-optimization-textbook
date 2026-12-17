@@ -135,17 +135,57 @@ solve_inventory_plan()`}
   ]}
 />
 
-## 6. Case Study 5: Workforce & Employee Shift Scheduling
+## 6. Case Study 5: Workforce & Employee Shift Scheduling (ILP)
 
-A fulfillment center covers hourly headcount $r_t$ ($t=1,\dots,24$) using employees $e \in E$ and shift templates $s \in S$ (cost $c_{es}$, coverage $a_{ts} \in \{0,1\}$):
+### 6.1 Concrete Business Scenario & Shift Coverage Data
+A regional fulfillment center operates `16` hours daily across four 4-hour blocks (`B1: 06–10`, `B2: 10–14`, `B3: 14–18`, `B4: 18–22`) with minimum required floor staff $r = [2, 5, 4, 2]$. Managers hire integer headcounts $x_s \in \mathbb{Z}_{\ge 0}$ across three overlapping 8-hour shift templates (or assign individual workers $e \in E$ to binary shifts $x_{es} \in \{0, 1\}$):
+
+| Shift Template | Hours Active | Covers Blocks (`a_{ts} = 1`) | Cost per Worker (USD/day) |
+| :--- | :--- | :--- | ---: |
+| **`M` Morning** | `06:00 – 14:00` | `B1` (`06–10`), `B2` (`10–14`) | `160` |
+| **`D` Midday** | `10:00 – 18:00` | `B2` (`10–14`), `B3` (`14–18`) | `170` |
+| **`A` Afternoon** | `14:00 – 22:00` | `B3` (`14–18`), `B4` (`18–22`) | `180` |
 
 <EquationBlock
-  tex="\min \sum_{e,s} c_{es} x_{es} \quad \text{s.t.} \quad \sum_{e,s} a_{ts} x_{es} \ge r_t \;\forall t, \quad \sum_{s} x_{es} \le 1 \;\forall e"
+  tex="\min_{x_s \in \mathbb{Z}_{\ge 0}} \; \sum_{s \in S} c_s x_s \quad \text{s.t.} \quad \sum_{s \in S} a_{ts} x_s \ge r_t \;\forall t \in T \qquad \Big(\text{Individual rosters: } \sum_{s} x_{es} \le 1, \;\; x_{e,\text{night},d} + x_{e,\text{morn},d+1} \le 1\Big)"
   number="41.2"
-  caption="Workforce scheduling MILP with coverage and single-shift-per-day rules."
+  caption="Workforce shift coverage ILP plus legal rest-period constraints."
 />
 
-Rest-period labor laws (no morning shift right after a night shift) map to $x_{e,\text{night},d} + x_{e,\text{morning},d+1} \le 1$.
+<WorkedExample number="41.2" title="Hand-Solving the Fulfillment Shift Roster (1,180 USD)">
+1. **Boundary Locks:** Only `Morning` covers `B1` $\implies x_M \ge 2$; only `Afternoon` covers `B4` $\implies x_A \ge 2$.
+2. **Minimum Anchor Cost Check (`x_M = 2, x_A = 2`):** That supplies `2` staff in `B2` (`10–14`, short `5 - 2 = 3`) and `2` staff in `B3` (`14–18`, short `4 - 2 = 2`).
+3. **Compare Filling the Peak Deficit:**
+   - **Option 1 (Fill deficit purely with Midday):** Set $x_D = \max(3, 2) = 3$ so `B2 = 2+3 = 5` and `B3 = 3+2 = 5 \ge 4`. Cost: $160(2) + 170(3) + 180(2) = 320 + 510 + 360 = 1190\text{ USD}$.
+   - **Option 2 (Trade 1 Midday for 1 cheaper Morning shift):** Set $x_M = 3, \; x_D = 2, \; x_A = 2$. Check every block: `B1 = 3 >= 2`, `B2 = 3 + 2 = 5 >= 5`, `B3 = 2 + 2 = 4 >= 4`, `B4 = 2 >= 2`. Total Cost: $160(3) + 170(2) + 180(2) = 480 + 340 + 360 = \mathbf{1180\text{ USD}}$ (strictly cheaper and exact!).
+</WorkedExample>
+
+<PythonCode
+  filename="case_study_workforce_ilp.py"
+  code={`import pulp
+
+shifts = {"Morning": 160, "Midday": 170, "Afternoon": 180}
+req = {"B1": 2, "B2": 5, "B3": 4, "B4": 2}
+cover = {
+    ("B1", "Morning"): 1, ("B1", "Midday"): 0, ("B1", "Afternoon"): 0,
+    ("B2", "Morning"): 1, ("B2", "Midday"): 1, ("B2", "Afternoon"): 0,
+    ("B3", "Morning"): 0, ("B3", "Midday"): 1, ("B3", "Afternoon"): 1,
+    ("B4", "Morning"): 0, ("B4", "Midday"): 0, ("B4", "Afternoon"): 1,
+}
+
+m = pulp.LpProblem("Workforce_Shifts", pulp.LpMinimize)
+x = pulp.LpVariable.dicts("staff", shifts, lowBound=0, cat="Integer")
+m += pulp.lpSum(shifts[s] * x[s] for s in shifts)
+for t, need in req.items():
+    m += pulp.lpSum(cover[t, s] * x[s] for s in shifts) >= need, f"Cover_{t}"
+
+m.solve(pulp.PULP_CBC_CMD(msg=False, timeLimit=30))
+if m.status != pulp.LpStatusOptimal:
+    raise RuntimeError(f"Shift scheduling failed: {pulp.LpStatus[m.status]}")
+print("Min Payroll:", pulp.value(m.objective), "Headcount:", {s: int(round(x[s].varValue)) for s in shifts})`}
+/>
+
+Rest-period labor laws in per-employee rosters (no morning shift right after a night shift) map to $x_{e,\text{night},d} + x_{e,\text{morning},d+1} \le 1$, which powers **HR & Workforce SaaS** compliance engines cleanly.
 
 <NumericCheck
   prompt="In Project C (starting inventory I0 = 160, Week 1 demand = 120, lead_time = 1 so no Week 1 arrivals), what is ending inventory I1 at the end of Week 1?"

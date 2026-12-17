@@ -14,7 +14,16 @@ prerequisites:
 readingTime: "26 min"
 ---
 
-## 1. Indexed MILP: Facility Location & SciPy `milp`
+## 1. 5-Step MILP Coding Recipe: Facility Location in PuLP & SciPy
+
+Before copying code, map each mathematical building block cleanly from **Formulation (Eq. 17.1) $\to$ Python**:
+1. **Sets & Parameter Dictionaries (`warehouses`, `demand`, `ship_cost`):** Keep input tables cleanly keyed so no matrix column shift bug can occur.
+2. **Typed Variables (`cat="Binary"` vs `lowBound=0`):** Explicitly mark integer/binary variables (forgetting `lowBound=0` in PuLP defaults to unbounded $-\infty$!).
+3. **Capacity + Disaggregate Valid Cuts (`x[i,j] <= demand[j]*y[i]`):** Keep LP relaxations tight so CBC/HiGHS solves in milliseconds instead of minutes.
+4. **Bounded Execution (`timeLimit=30, gapRel=0.01`):** Protect production API servers from exponential worst-case Branch-and-Bound runtimes.
+5. **Strict Optimality Gate (`m.status == LpStatusOptimal` / `res.success`):** Never index `.varValue` or `res.x` without confirming solver convergence.
+
+Below is the **exact same 2-warehouse, 3-customer Facility Location MILP** written in algebraic **PuLP** vs. vectorized **SciPy `milp`**:
 
 <PythonCode
   filename="ch36_facility_milp.py"

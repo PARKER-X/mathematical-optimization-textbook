@@ -17,15 +17,61 @@ readingTime: "34 min"
 
 ## 1. Case Study 6: Industrial Energy Dispatch & Peak Shaving
 
-An industrial plant operates across $T$ hours facing time-of-use electricity tariffs $p_t$ (USD/MWh), battery storage ($0 \le E_t \le E_{\max}$, charge/discharge $c_t, d_t \ge 0$), and a **monthly peak-demand charge** $\pi_{\text{peak}} \cdot P_{\max}$ proportional to the single highest 15-minute grid draw:
+### 1.1 Business Scenario & 4-Hour Plant Dataset
+An industrial plant faces hourly grid tariffs $p_t$ (USD/MWh), electrical loads $L_t$ (MWh), a `$100 USD/MW` monthly peak-demand ratchet fee $\pi_{\text{peak}} \cdot P_{\max}$, and a `$4\text{ MWh} / 4\text{ MW}$` on-site battery ($E_0 = 0$, zero energy loss $\eta = 1$ for first-principles transparency):
+- Hourly loads (`t = 1..4`): $L = [4, 8, 12, 4]\text{ MWh}$ (peak draw hits `12 MW` in Hour 3!).
+- Hourly tariffs: $p = [40, 60, 120, 50]\text{ USD/MWh}$; peak demand charge $\pi_{\text{peak}} = 100\text{ USD/MW}$.
 
 <EquationBlock
-  tex="\min \sum_{t=1}^T p_t g_t + \pi_{\text{peak}} P_{\max} \quad \text{s.t.} \quad g_t + d_t - c_t = L_t, \quad g_t \le P_{\max} \;\forall t"
+  tex="\min \sum_{t=1}^T p_t g_t + \pi_{\text{peak}} P_{\max} \quad \text{s.t.} \quad g_t + d_t - c_t = L_t, \quad E_t = E_{t-1} + c_t - d_t, \quad 0 \le g_t \le P_{\max}, \quad 0 \le E_t \le E_{\max}"
   number="42.1"
   caption="Linear-cost energy dispatch with peak-shaving battery storage."
 />
 
 **Why the epigraph trick $g_t \le P_{\max}$ works:** Minimizing $\pi_{\text{peak}} P_{\max}$ ($\pi_{\text{peak}} > 0$) pushes $P_{\max}$ down until it equals $\max_t g_t$ without introducing any non-differentiable `max()` function!
+
+<WorkedExample number="42.1" title="Battery Peak Shaving Cuts Plant Energy Bill by 720 USD (-20.7%)">
+#### 1. Baseline Without Battery ($c_t = d_t = 0$)
+Grid must serve raw load $g = [4, 8, 12, 4]$ with peak $P_{\max} = 12\text{ MW}$:
+- Energy cost: $40(4) + 60(8) + 120(12) + 50(4) = 160 + 480 + 1440 + 200 = 2280\text{ USD}$.
+- Peak charge: $100 \times 12 = 1200\text{ USD} \implies \text{Total} = \mathbf{3480\text{ USD}}$.
+
+#### 2. Optimal Battery Dispatch ($c_1 = 4\text{ MWh}$ at $t=1$, $d_3 = 4\text{ MWh}$ at $t=3$)
+Total load across hours $1\dots 3$ is $4 + 8 + 12 = 24\text{ MWh}$ with $E_0 = 0$, proving $\max(g_1, g_2, g_3) \ge 24/3 = 8\text{ MW}$! Because $p_1 = 40 < p_2 = 60 < p_3 = 120$:
+1. Charge `4 MWh` during cheap off-peak Hour 1 ($c_1 = 4, E_1 = 4, g_1 = 4 + 4 = 8\text{ MW}$).
+2. Coast during Hour 2 ($g_2 = 8\text{ MW}, E_2 = 4$) and discharge `4 MWh` at expensive peak Hour 3 ($d_3 = 4, E_3 = 0, g_3 = 12 - 4 = 8\text{ MW}$).
+3. Draw $g_4 = 4\text{ MW}$ in Hour 4. New peak drops from `12 MW` $\to$ `8 MW`!
+- Energy cost: $40(8) + 60(8) + 120(8) + 50(4) = 320 + 480 + 960 + 200 = 1960\text{ USD}$.
+- Peak charge: $100 \times 8 = 800\text{ USD} \implies \text{Optimal Total} = 1960 + 800 = \mathbf{2760\text{ USD}}$ (saving **$720\text{ USD}$**!).
+</WorkedExample>
+
+<PythonCode
+  filename="case_study_energy_dispatch.py"
+  code={`import pulp
+
+T = [1, 2, 3, 4]
+load = {1: 4, 2: 8, 3: 12, 4: 4}
+price = {1: 40, 2: 60, 3: 120, 4: 50}
+E_max, P_rate, pi_peak = 4.0, 4.0, 100.0
+
+m = pulp.LpProblem("Battery_Peak_Shave", pulp.LpMinimize)
+g = pulp.LpVariable.dicts("grid", T, lowBound=0)
+c = pulp.LpVariable.dicts("chg", T, lowBound=0, upBound=P_rate)
+d = pulp.LpVariable.dicts("dis", T, lowBound=0, upBound=P_rate)
+E = pulp.LpVariable.dicts("soc", T, lowBound=0, upBound=E_max)
+P_max = pulp.LpVariable("P_max", lowBound=0)
+
+m += pulp.lpSum(price[t] * g[t] for t in T) + pi_peak * P_max
+for t in T:
+    m += g[t] + d[t] - c[t] == load[t], f"Load_{t}"
+    m += g[t] <= P_max, f"Peak_{t}"
+    m += E[t] == (0 if t == 1 else E[t - 1]) + c[t] - d[t], f"SoC_{t}"
+
+m.solve(pulp.PULP_CBC_CMD(msg=False))
+if m.status != pulp.LpStatusOptimal:
+    raise RuntimeError(f"Dispatch failed: {pulp.LpStatus[m.status]}")
+print("Total Bill (USD):", pulp.value(m.objective), "Peak MW:", P_max.varValue)`}
+/>
 
 ## 2. Case Study 7: Markowitz Portfolio Optimization (Convex QP)
 
@@ -37,7 +83,7 @@ An investor allocates capital weights $w \in \mathbb{R}^n$ ($\sum w_i = 1, \; w 
   caption="Markowitz minimum-variance portfolio Quadratic Program."
 />
 
-<WorkedExample number="42.1" title="Why Diversification Cuts Variance (2-Asset Hand Proof)">
+<WorkedExample number="42.2" title="Why Diversification Cuts Variance (2-Asset Hand Proof)">
 #### 1. Synthetic Given Data
 Consider two uncorrelated assets ($\sigma_{12} = 0$) each with variance $\sigma_1^2 = \sigma_2^2 = 0.04$ (standard deviation $20\%$), both yielding $10\%$.
 
