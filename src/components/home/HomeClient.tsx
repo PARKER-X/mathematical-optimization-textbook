@@ -10,12 +10,15 @@ import {
   ChevronRight,
   Clock,
   Download,
+  ExternalLink,
   Play,
+  Sparkles,
 } from "lucide-react";
 import type { PartGroup } from "@/types/book";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SearchModal } from "@/components/search/SearchModal";
 import { loadProgress } from "@/lib/progress";
+import { SPONSORS, UPCOMING_SPONSOR_SLOTS } from "@/data/sponsors";
 import { LPFeasibleRegionViz } from "@/components/math-viz/LPFeasibleRegionViz";
 import { ProjectExplorer } from "@/components/interactive/ProjectExplorer";
 import { SolverGraphSection } from "@/components/interactive/SolverGraphSection";
@@ -329,6 +332,27 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                   style={{ width: `${pct}%` }}
                 />
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-1 font-mono text-[11px]">
+              <span className="rounded border border-[var(--border-color)] bg-surface px-2 py-0.5 text-muted">
+                SPONSORED BY
+              </span>
+              <a
+                href="https://www.gaganlabs.co.in/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded border border-[var(--border-color)] bg-[#5eead4] px-2.5 py-0.5 font-bold text-slate-950 hover:opacity-90 transition-opacity"
+              >
+                <span>Gagan Labs</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
+              <a
+                href="#sponsors"
+                className="text-muted underline underline-offset-4 hover:text-ink transition-colors"
+              >
+                More sponsors joining soon →
+              </a>
             </div>
           </div>
 
@@ -778,11 +802,116 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
           <TwelveLessonCourse />
           <LiveLabSimulator />
         </div>
+
+        {/* SECTION 05 / SPONSORS & PARTNERS */}
+        <section id="sponsors" className="space-y-5 scroll-mt-20 border-t-[1.5px] border-[var(--border-color)] pt-10">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
+                05 / SPONSORS &amp; SUPPORTING PARTNERS
+              </div>
+              <h2 className="mt-1 font-serif text-3xl font-extrabold tracking-tight text-ink">
+                Open Textbook Sponsors
+              </h2>
+              <p className="mt-1.5 text-sm text-muted max-w-2xl">
+                Kept free, interactive, and downloadable without login thanks to industry partners applying mathematical optimization in production. Many more sponsors are on the way.
+              </p>
+            </div>
+            <a
+              href="https://github.com/PARKER-X/mathematical-optimization-textbook"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="brutal-btn inline-flex items-center gap-1.5 rounded-md bg-surface px-3.5 py-2 font-mono text-xs font-semibold text-ink"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-teal-700 dark:text-[#5eead4]" />
+              <span>Sponsor / Partner on GitHub</span>
+            </a>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {SPONSORS.map((sponsor) => (
+              <a
+                key={sponsor.id}
+                href={sponsor.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="brutal-card group flex flex-col justify-between p-5 bg-surface hover:bg-[var(--bg-subtle)]/40 transition-colors"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="rounded px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-950"
+                      style={{ backgroundColor: sponsor.badgeColor }}
+                    >
+                      {sponsor.tier}
+                    </span>
+                    <ExternalLink className="h-4 w-4 text-muted group-hover:text-ink transition-colors" />
+                  </div>
+                  <div>
+                    <h3 className="font-serif text-xl font-extrabold text-ink group-hover:underline underline-offset-4">
+                      {sponsor.name}
+                    </h3>
+                    <div className="font-mono text-[11px] font-semibold text-teal-800 dark:text-[#5eead4] mt-0.5">
+                      {sponsor.tagline}
+                    </div>
+                  </div>
+                  <p className="text-xs leading-relaxed text-muted">
+                    {sponsor.description}
+                  </p>
+                </div>
+                <div className="mt-4 pt-3 border-t border-hairline flex flex-wrap gap-1.5">
+                  {sponsor.focusAreas.map((area) => (
+                    <span
+                      key={area}
+                      className="rounded border border-[var(--border-color)] bg-paper px-2 py-0.5 font-mono text-[10px] text-ink"
+                    >
+                      {area}
+                    </span>
+                  ))}
+                </div>
+              </a>
+            ))}
+
+            {UPCOMING_SPONSOR_SLOTS.map((slot) => (
+              <div
+                key={slot.slot}
+                className="flex flex-col justify-between rounded-xl border-[1.5px] border-dashed border-[var(--border-color)] bg-paper/50 p-5"
+              >
+                <div className="space-y-2">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted">
+                    {slot.slot}
+                  </div>
+                  <h3 className="font-serif text-lg font-bold text-ink">
+                    {slot.label}
+                  </h3>
+                  <p className="text-xs leading-relaxed text-muted">
+                    {slot.note}
+                  </p>
+                </div>
+                <div className="mt-4 pt-3 border-t border-hairline font-mono text-[11px] text-muted">
+                  Status: <span className="font-semibold text-ink">More sponsors on the way</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
       </main>
 
       <footer className="border-t-[1.5px] border-[var(--border-color)] py-8 text-center font-mono text-xs text-muted">
-        <div className="mx-auto max-w-6xl px-4">
-          Mathematical Optimization — First Principles Interactive Textbook
+        <div className="mx-auto max-w-6xl px-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          <span>Mathematical Optimization — First Principles Interactive Textbook</span>
+          <span>·</span>
+          <span>
+            Sponsored by{" "}
+            <a
+              href="https://www.gaganlabs.co.in/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-teal-800 dark:text-[#5eead4] underline underline-offset-4"
+            >
+              Gagan Labs
+            </a>
+          </span>
         </div>
       </footer>
 
