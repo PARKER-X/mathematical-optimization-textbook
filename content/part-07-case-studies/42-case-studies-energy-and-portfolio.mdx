@@ -75,7 +75,11 @@ print("Total Bill (USD):", pulp.value(m.objective), "Peak MW:", P_max.varValue)`
 
 ## 2. Case Study 7: Markowitz Portfolio Optimization (Convex QP)
 
+### Multi-Persona Problem View & Concept Connections
 An investor allocates capital weights $w \in \mathbb{R}^n$ ($\sum w_i = 1, \; w \ge 0$) across assets with expected returns $\mu \in \mathbb{R}^n$ and positive semidefinite covariance matrix $\Sigma \succeq 0$:
+- **Chief Investment Officer Persona (*Risk-Return Pain*):** Targeting `11%` annual return by holding `100%` Value stocks suffers `18.71%` annualized volatility. How do we cut portfolio risk without sacrificing expected return?
+- **OR Learner Persona (*Concept Connection*):** Because variance $w^T \Sigma w$ is quadratic with $\Sigma \succeq 0$ (**Chapter 6** & **Chapter 26**), minimizing risk over linear budget constraints is a **Convex QP** whose KKT point (**Chapter 25**) is guaranteed globally optimal.
+- **WealthTech SaaS Engineer Persona (*Production Guard*):** Sample covariance matrices from noisy financial series can lose numerical positive semidefiniteness; wrapping `0.5*(Sigma + Sigma.T)` with `cp.psd_wrap()` prevents CVXPY `DCPError` crashes in production APIs (**Lesson 7**).
 
 <EquationBlock
   tex="\min_{w \ge 0} \; w^T \Sigma w \quad \text{subject to} \quad \mu^T w \ge R_{\min}, \quad \mathbf{1}^T w = 1"
@@ -83,15 +87,26 @@ An investor allocates capital weights $w \in \mathbb{R}^n$ ($\sum w_i = 1, \; w 
   caption="Markowitz minimum-variance portfolio Quadratic Program."
 />
 
-<WorkedExample number="42.2" title="Why Diversification Cuts Variance (2-Asset Hand Proof)">
-#### 1. Synthetic Given Data
+<WorkedExample number="42.2" title="Diversification Proof & Exact 4-Asset Benchmark (18.71% -> 11.29% Volatility)">
+#### 1. 2-Asset Intuition Proof (Zero Correlation)
 Consider two uncorrelated assets ($\sigma_{12} = 0$) each with variance $\sigma_1^2 = \sigma_2^2 = 0.04$ (standard deviation $20\%$), both yielding $10\%$.
-
-#### 2. Comparing Concentrated vs. Diversified Risk
 - **100% in Asset 1 ($w = [1, 0]$):** Variance $= 1^2(0.04) = 0.04 \implies \text{Std} = 20.0\%$.
-- **50/50 Split ($w = [0.5, 0.5]$):** Variance $= 0.5^2(0.04) + 0.5^2(0.04) = 0.01 + 0.01 = 0.02 \implies \text{Std} = \sqrt{0.02} \approx 14.14\%$!
-Because variance scales **quadratically** ($w_i^2$), splitting weights cuts portfolio risk by nearly $30\%$ with zero loss in expected return!
+- **50/50 Split ($w = [0.5, 0.5]$):** Variance $= 0.5^2(0.04) + 0.5^2(0.04) = 0.02 \implies \text{Std} = \sqrt{0.02} \approx 14.14\%$ (`-29.3%` risk drop!).
+
+#### 2. Full 4-Asset Exact KKT Benchmark (`case_study_efficient_frontier.py`, Target $R_{\min} = 11\%$)
+For Bonds (`7%`), Value (`11%`), Growth (`14%`), and Tech (`18%`):
+- **Concentrated Baseline (`100% Value`):** Hits $11\%$ return with **volatility $= \sqrt{0.035} = 18.71\%$** and Herfindahl concentration $\text{HHI} = \sum w_i^2 = 1.000$.
+- **Global Markowitz QP Optimum:** Solving KKT yields **`w* = [42.21% Bonds, 24.17% Value, 16.63% Growth, 16.99% Tech]`**, still earning **$11.00\%$ expected return** while cutting volatility to **$\mathbf{11.29\%}$** (`-39.7%` volatility reduction!) with $\text{HHI} = 0.293$ ($\approx 3.41$ effective holdings)!
 </WorkedExample>
+
+### Evaluation Metrics Scorecard (Case Studies 6 & 7)
+
+| Domain | Evaluation Metric | Baseline / Naive | Optimal Solver Plan | SaaS Diagnostic Value |
+| :--- | :--- | :--- | :--- | :--- |
+| **Energy (Case 6)** | Total Electricity + Peak Bill | `3,480` USD | **`2,760` USD (`-20.7%`)** | Quantifies monthly utility tariff savings |
+| **Energy (Case 6)** | Grid Peak Draw ($P_{\max}$) | `12.0` MW | **`8.0` MW (`-33.3%`)** | Tracks demand-ratchet flattening |
+| **Portfolio (Case 7)** | Annualized Volatility ($\sqrt{w^T \Sigma w}$) | `18.71%` (`100% Value`) | **`11.29%` (`-39.7%`)** | Measures risk reduction at identical $11\%$ return |
+| **Portfolio (Case 7)** | Concentration ($\text{HHI} = \sum w_i^2$) | `1.000` (`1` asset) | **`0.293` (`3.41` eff. assets)** | Audits diversification & concentration limits |
 
 ## 3. Interactive Efficient Frontier Simulator
 

@@ -15,11 +15,12 @@ prerequisites:
 readingTime: "40 min"
 ---
 
-## 1. Business Background & Why Facility Location Is Difficult
+## 1. Multi-Persona Business Problem & Concept Connections
 
-A regional distributor serves $N$ customer zones ($j \in J$, demand $d_j$) and must decide **which candidate warehouses ($i \in I$)** to lease and **how much freight ($x_{ij}$)** to ship from each open warehouse to each customer.
-- Opening more warehouses cuts last-mile freight costs $c_{ij}$—but every warehouse incurs a massive annual fixed lease & staffing cost $f_i$.
-- With $40$ candidate cities, there are $2^{40} \approx 1.1 \times 10^{12}$ warehouse combinations, and weak formulations stall Branch-and-Bound for hours.
+A regional distributor serves $N$ customer zones ($j \in J$, demand $d_j$) and must decide **which candidate warehouses ($i \in I$)** to lease and **how much freight ($x_{ij}$)** to ship from each open warehouse to each customer:
+- **Supply Chain VP Persona (*Cost Trade-Off Pain*):** Closing warehouses cuts `40,000–50,000` USD per lease yet lengthens truck routes and risks running out of dock capacity; opening every hub minimizes freight yet balloons fixed overhead (`146,650` USD!).
+- **First-Principles OR Learner Persona (*Concept Connection*):** Facility Location unifies **Chapter 16** binary leases (`y_i in {0, 1}`), **Chapter 30** continuous minimum-cost transportation flows (`x_ij >= 0`), and **Chapter 18** valid inequalities (`x_ij <= d_j y_i`).
+- **SaaS Architect Persona (*Tightness vs. Speed*):** With $40$ candidate cities ($2^{40} \approx 1.1 \times 10^{12}$ hub combinations), omitting disaggregate cuts collapses the LP relaxation and causes Branch-and-Bound server timeouts; keeping strong cuts solves identical problems in milliseconds.
 
 ## 2. Data Requirements & Mathematical Formulation
 
@@ -53,7 +54,23 @@ A regional distributor serves $N$ customer zones ($j \in J$, demand $d_j$) and m
    - Customer 3 ($d_3 = 30$): $W_2$ is $6$/u cheaper ($3 < 9$) $\implies$ ship all $30$ from $W_2$ ($90$ USD).
    - Customer 2 ($d_2 = 50$): $W_2$ is $1$/u cheaper ($5 < 6$), and $W_2$ still has $80 - 30 = 50$ capacity left! Ship all $50$ from $W_2$ ($250$ USD).
 3. **Total Cost:** Fixed $900$ + Freight $(160 + 250 + 90 = 500) = 1400$ USD.
+
+#### 3. Full 3-Hub Network Audit (`project_b_facility_location.py` Benchmark)
+In the full Python network (`North`: `50k`, cap `1200`; `South`: `42k`, cap `1000`; `Central`: `48k`, cap `1100`; demands `[400, 550, 350, 450]`, total `1750`), compare all four capacity-feasible hub subsets:
+- **Open ALL 3 (`North + South + Central`):** Fixed `140,000` + minimum freight `6,650` = **`146,650` USD** (over-built fixed overhead!).
+- **Open `North + Central`:** Fixed `98,000` + Freight `7,850` = **`105,850` USD**.
+- **Open `North + South`:** Fixed `92,000` + Freight `8,450` = **`100,450` USD**.
+- **Open `South + Central` (GLOBAL OPTIMUM):** Fixed `42,000 + 48,000 = 90,000` + Freight `7,350` (`South->C3:350`, `South->C2:300`, `Central->C1:400`, `Central->C2:250`, `Central->C4:450`) = **`97,350` USD**—closing `North` saves **`49,300` USD (`-33.6%`)**, while splitting `C2` (`300 + 250 = 550`) respects `Central`'s `1100/1100` (`100%`) capacity cap!
 </WorkedExample>
+
+### Evaluation Metrics & Network Design Scorecard (Case Study 2)
+
+| Metric Category | Specific Metric | Computed Benchmark Value | Why Practitioners Monitor It |
+| :--- | :--- | :--- | :--- |
+| **Total Network Cost** | Fixed Lease + Variable Freight vs. Open-All | `97,350` USD (`-33.6%` vs `146,650` USD) | Prevents renting redundant distribution centers |
+| **Fixed vs. Variable Mix** | Lease Ratio ($f^T y / Z^*$) vs. Freight Ratio | `92.4%` Fixed / `7.6%` Freight | Reveals sensitivity to lease renegotiations vs. fuel spikes |
+| **Hub Utilization (%)** | Assigned Outbound Volume / Capacity $K_i$ | `Central 100.0%`, `South 65.0%` | Flags single-depot bottleneck (`Central`) if demand grows |
+| **Formulation Tightness** | Root LP Gap With vs. Without `x_ij <= d_j y_i` | Tight cut closes up to `50–90%` root gap | Predicts MILP Branch-and-Bound runtime at $100+$ cities |
 
 ## 4. Interactive Case Study 2 Simulator
 
@@ -217,7 +234,16 @@ Because demands are $[2, 3, 3, 4]$ and sum to $12$, every 2-truck split must loa
 - **Why Subtour `1 -> 4 -> 1` Is Mathematically Impossible:** Adding arcs $x_{14k} = x_{41k} = 1$ triggers both $u_{4k} \ge u_{1k} + 4$ and $u_{1k} \ge u_{4k} + 2$; summing both yields $u_{4k} + u_{1k} \ge u_{1k} + u_{4k} + 6 \implies 0 \ge 6$ (**Contradiction!**).
 </WorkedExample>
 
-### 6.4 Complete Line-by-Line Python CVRP Implementation & SaaS Blueprint
+### 6.4 Evaluation Metrics Scorecard & Complete Python CVRP Solver
+
+Before deploying any logistics router into an operations SaaS, evaluate solutions across **business, algorithm, and safety metrics**:
+
+| Metric Category | Specific Metric | Greedy Baseline | Exact CVRP (`project_b_cvrp`) | Target / Meaning |
+| :--- | :--- | :--- | :--- | :--- |
+| **Fleet Efficiency** | Active Vehicles Used ($K_{\text{used}}$) | `3` trucks | **`2` trucks (`-33%`)** | Eliminates fixed driver & truck capital cost |
+| **Routing Cost** | Total Distance (Miles) & % Lift | `30` miles | **`26` miles (`-13.3%`)** | Direct fuel, driver hours & emissions savings |
+| **Payload Utilization** | Average Route Fill Factor ($\sum q_i / (K_{\text{used}} Q)$) | $12 / (3 \cdot 6) = 66.7\%$ | **`100.0%` (`6/6`, `6/6`)** | Measures cube/weight consolidation quality |
+| **Subtour Integrity** | MTZ Odometer Monotonicity & Disconnected Cycles | Check required | **`0` subtours ($u_{4,0}=6, u_{3,1}=6$)** | Proves all customers connect back to Depot `0` |
 
 <AnnotatedCodeExplorer
   filename="project_b_cvrp_routing.py"

@@ -14,15 +14,25 @@ prerequisites:
 readingTime: "22 min"
 ---
 
-## 1. The Model Selection Matrix
+## 1. Multi-Persona Model Diagnostic & Selection Matrix
+
+Choosing the wrong mathematical family can inflate solve times by $10{,}000\times$ or lose global optimality certificates. Before writing solver code, ask three diagnostic questions across Personas:
+1. **Business Question (*Decisions*):** Can you buy `2.7` trucks or turn on `0.4` factories? If *no*, add discrete variables (**ILP/MILP**); if bulk volumes (`50,000` liters), stay continuous (**LP**) for $100\times$ speed.
+2. **Mathematical Question (*Curvature*):** Does every objective and constraint have constant slopes, or do risk covariances ($w^T \Sigma w$), diminishing returns ($\ln(1+x)$), or bilinear products ($x_1 x_2$) appear? Always reformulate hidden linearizable expressions (`|x|`, `min max`, `y * x` binary $\times$ continuous) down into **LP/MILP** whenever exact!
+3. **SaaS Engineering Question (*Guarantees & SLA*):** Does your API require a **certified global optimum** (`LP`, `MILP`, `Convex QP/SOCP`) or accept fast multi-start local stationary solutions (`Nonconvex NLP`)?
 
 | Family | Variables | Functions | Global Proof? | Typical Scale |
 | :--- | :--- | :--- | :--- | :--- |
 | **LP** | Continuous | Linear | Yes (polynomial/Simplex) | $10^6+$ vars |
 | **ILP / MILP** | Discrete + Cont. | Linear | Yes (Branch & Cut) | $10^3\text{--}10^5$ binaries |
-| **Convex QP/NLP** | Continuous | Convex | Yes (KKT / IPM) | $10^4\text{--}10^5$ vars |
+| **Convex QP/SOCP** | Continuous | Convex Quadratic / Cone | Yes (KKT / IPM) | $10^4\text{--}10^5$ vars |
 | **Nonconvex NLP** | Continuous | General Smooth | Local only (unless Spatial B&B) | $10^2\text{--}10^4$ vars |
 | **MINLP** | Discrete + Cont. | Nonlinear | Hardest class | $10^1\text{--}10^3$ vars |
+
+### Essential Reformulation Cheat-Sheet (Simplifying Up/Down)
+- **Minimax Peak Shaving ($\min \max_t g_t$):** Introduce scalar $P_{\max}$ with $g_t \le P_{\max}$ $\to$ pure **LP** (**Case Study 6, Ch. 42**).
+- **$\ell_1$ Turnover Penalty ($\min \sum |w_i - w_i^{\text{prev}}|$):** Split $w_i - w_i^{\text{prev}} = b_i - s_i$ with $b_i, s_i \ge 0$ $\to$ pure **LP/QP**.
+- **Binary $\times$ Bounded Continuous ($w = y \cdot x$):** Apply exact McCormick bounds (**Worked Example 29.1**) $\to$ **MILP**.
 
 ## 2. Worked Examples: Reformulating Up or Down
 

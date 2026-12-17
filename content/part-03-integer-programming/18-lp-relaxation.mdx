@@ -15,9 +15,11 @@ prerequisites:
 readingTime: "24 min"
 ---
 
-## 1. Dropping Integrality to Get a Bound
+## 1. Problem Statement: Why Relaxing Integrality Gives Speed AND Bounds
 
-Replacing $z_i \in \{0, 1\}$ with $0 \le z_i \le 1$ yields the **LP Relaxation**. Because the feasible set expands, for maximization $Z_{\text{LP}}^* \ge Z_{\text{MILP}}^*$ (and for minimization $Z_{\text{LP}}^* \le Z_{\text{MILP}}^*$). The difference $|Z_{\text{LP}}^* - Z_{\text{MILP}}^*|$ is the **integrality gap**.
+Discrete optimization problems cannot use Simplex directly because their feasible points sit isolated on the integer grid $\mathbb{Z}^n$ rather than forming a smooth polygon. If we temporarily delete the integer constraint ($z_i \in \{0, 1\} \to 0 \le z_i \le 1$), we obtain the **LP Relaxation**:
+- **Why Beginners Need It:** The LP relaxation solves in milliseconds and provides a **provable optimistic bound**—for maximization, the integer optimum can *never* exceed $Z_{\text{LP}}^*$ (and for minimization, can never drop below $Z_{\text{LP}}^*$).
+- **Why SaaS Engineers Care About Gap Tightness:** The difference $|Z_{\text{LP}}^* - Z_{\text{MILP}}^*|$ is the **integrality gap**. Weak Big-$M$ constants create huge gaps (`90%+`), forcing **Branch-and-Bound (Chapter 19)** and **Case Study 2 (Chapter 40)** to explore millions of nodes; tight formulations cut solve times from hours to milliseconds!
 
 <LPRelaxationBranchBoundViz />
 

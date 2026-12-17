@@ -14,12 +14,13 @@ prerequisites:
 readingTime: "24 min"
 ---
 
-## 1. The Hierarchy of Convex Optimization
+## 1. Problem Statement & The Hierarchy of Convex Optimization
 
-In convex NLP ($f, g_i$ convex, $h_j$ affine), **any KKT point is globally optimal**:
-- **LP $\subset$ QP $\subset$ QCQP $\subset$ SOCP $\subset$ SDP**.
-- **QP** powers Markowitz portfolio variance minimization and Model Predictive Control (MPC).
-- **SOCP** handles robust linear constraints with ellipsoidal uncertainty ($\|A_i x\|_2 \le b_i$).
+Why do quantitative funds, energy dispatchers, and robotics teams work hard to cast problems inside **Convex Optimization**? Because in general nonconvex NLP, gradient descent can stall in a poor local valley with zero proof of how far away the true optimum lies. In convex NLP ($f, g_i$ convex, $h_j$ affine), **Chapter 6** and **Chapter 25 (Slater's condition)** unite to guarantee **any KKT point is globally optimal**:
+- **Nested Hierarchy ($\text{LP} \subset \text{QP} \subset \text{QCQP} \subset \text{SOCP} \subset \text{SDP}$):** Every simpler family sits inside the next more expressive convex cone.
+- **QP (`w^T Sigma w`):** Powers Markowitz portfolio variance minimization (**Case Study 7, Ch. 42**) and Model Predictive Control.
+- **SOCP (`||A_i x||_2 <= b_i`):** Encodes Euclidean norm balls, geometric distance bounds, and **ellipsoidal uncertainty sets** (**Chapter 32**).
+- **Solver Guarantee Metric:** Always verify Disciplined Convex Programming (`prob.is_dcp()`) and `prob.status in (OPTIMAL, OPTIMAL_INACCURATE)` in `CVXPY` (`Clarabel`/`OSQP`/`SCS`).
 
 ## 2. Worked Examples & CVXPY
 
