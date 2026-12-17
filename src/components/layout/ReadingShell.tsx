@@ -17,6 +17,8 @@ interface ReadingShellProps {
   children: React.ReactNode;
 }
 
+const LEFT_COLLAPSED_KEY = "math-opt-left-collapsed-v1";
+
 export function ReadingShell({
   parts,
   currentSlug,
@@ -32,7 +34,23 @@ export function ReadingShell({
 
   useEffect(() => {
     setLastRead(currentSlug);
+    try {
+      if (window.localStorage.getItem(LEFT_COLLAPSED_KEY) === "true") {
+        setLeftCollapsed(true);
+      }
+    } catch {
+      // ignore
+    }
   }, [currentSlug]);
+
+  const updateLeftCollapsed = (next: boolean) => {
+    setLeftCollapsed(next);
+    try {
+      window.localStorage.setItem(LEFT_COLLAPSED_KEY, String(next));
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     const onScroll = () => {
@@ -94,7 +112,7 @@ export function ReadingShell({
           <div className="no-print hidden xl:block shrink-0">
             <button
               type="button"
-              onClick={() => setLeftCollapsed(false)}
+              onClick={() => updateLeftCollapsed(false)}
               title="Expand chapters sidebar"
               className="brutal-btn sticky top-20 inline-flex items-center gap-1.5 rounded-md bg-surface px-2.5 py-2 font-mono text-xs font-semibold text-ink"
             >
@@ -108,7 +126,7 @@ export function ReadingShell({
               <LeftSidebar
                 parts={parts}
                 currentSlug={currentSlug}
-                onCollapseSidebar={() => setLeftCollapsed(true)}
+                onCollapseSidebar={() => updateLeftCollapsed(true)}
               />
             </div>
           </aside>

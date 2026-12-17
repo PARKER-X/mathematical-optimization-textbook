@@ -11,6 +11,8 @@ export function SensitivityRangeViz() {
   let x2 = 0;
   let z = 0;
   let y2 = 0;
+  let y2Minus = 0;
+  let y2Plus = 0;
   let regime = "";
 
   if (b2 < 5) {
@@ -18,19 +20,41 @@ export function SensitivityRangeViz() {
     x2 = 0;
     z = 40 * b2;
     y2 = 40;
-    regime = "Below allowable range (b₂ < 5): Resource 1 has slack, Resource 2 (Finishing/Assembly) is sole bottleneck";
-  } else if (b2 <= 20) {
+    y2Minus = 40;
+    y2Plus = 40;
+    regime = "Below allowable range (b₂ < 5): Resource 1 has slack, Resource 2 (Finishing/Assembly) is sole bottleneck.";
+  } else if (b2 === 5) {
+    x1 = 5;
+    x2 = 0;
+    z = 200;
+    y2 = 20 / 3;
+    y2Minus = 40;
+    y2Plus = 20 / 3;
+    regime = "Degenerate Kink at b₂ = 5: reducing b₂ costs $40.00/hr (y₂⁻), whereas expanding b₂ adds +$6.67/hr (y₂⁺).";
+  } else if (b2 < 20) {
     x1 = (20 - b2) / 3;
     x2 = (2 * b2 - 10) / 3;
     z = (500 + 20 * b2) / 3;
     y2 = 20 / 3;
-    regime = "Inside allowable basis range [5, 20]: Shadow price y₂* = 6.67 USD/hr stays constant!";
+    y2Minus = 20 / 3;
+    y2Plus = 20 / 3;
+    regime = "Inside allowable basis range (5 < b₂ < 20): Shadow price y₂* = 6.67 USD/hr stays constant.";
+  } else if (b2 === 20) {
+    x1 = 0;
+    x2 = 10;
+    z = 300;
+    y2 = 0;
+    y2Minus = 20 / 3;
+    y2Plus = 0;
+    regime = "Degenerate Kink at b₂ = 20: expanding b₂ further adds $0.00/hr (y₂⁺ = 0), whereas losing b₂ costs $6.67/hr (y₂⁻).";
   } else {
     x1 = 0;
     x2 = 10;
     z = 300;
     y2 = 0;
-    regime = "Above allowable range (b₂ > 20): Resource 2 has excess slack, so y₂* = 0 USD/hr!";
+    y2Minus = 0;
+    y2Plus = 0;
+    regime = "Above allowable range (b₂ > 20): Resource 2 has excess slack, so y₂* = 0 USD/hr.";
   }
 
   // Piecewise-linear concave profit curve Z*(b2) for SVG
@@ -113,8 +137,10 @@ export function SensitivityRangeViz() {
           <div className="font-bold text-ink mt-0.5">{z.toFixed(2)} USD</div>
         </div>
         <div className="rounded border border-hairline bg-paper/70 p-2.5">
-          <div className="text-[10px] text-muted uppercase">Shadow Price y₂*</div>
-          <div className="font-bold text-ink mt-0.5">{y2.toFixed(2)} USD/hr</div>
+          <div className="text-[10px] text-muted uppercase">Shadow Price (Expand / Cut)</div>
+          <div className="font-bold text-ink mt-0.5">
+            {y2Plus.toFixed(2)} / {y2Minus.toFixed(2)} USD/hr
+          </div>
         </div>
       </div>
 

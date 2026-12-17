@@ -9,6 +9,7 @@ import {
   ChevronUp,
   Circle,
   Filter,
+  Home,
   PanelLeftClose,
 } from "lucide-react";
 import type { PartGroup } from "@/types/book";
@@ -31,6 +32,7 @@ export function LeftSidebar({
 }: LeftSidebarProps) {
   const [completedSlugs, setCompletedSlugs] = useState<string[]>([]);
   const [filterText, setFilterText] = useState("");
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const [progressCollapsed, setProgressCollapsed] = useState(false);
   const [expandedParts, setExpandedParts] = useState<Record<string, boolean>>(
     () => {
@@ -126,6 +128,28 @@ export function LeftSidebar({
         )}
       </div>
 
+      <div className="flex items-center justify-between gap-2">
+        <Link
+          href="/"
+          onClick={onNavigate}
+          className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-muted hover:text-ink transition-colors"
+        >
+          <Home className="h-3.5 w-3.5" />
+          <span>Overview &amp; Labs</span>
+        </Link>
+        <button
+          type="button"
+          onClick={() => setUnreadOnly((u) => !u)}
+          className={`rounded border px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors ${
+            unreadOnly
+              ? "border-[var(--border-color)] bg-[#5eead4] text-slate-950"
+              : "border-hairline bg-surface text-muted hover:text-ink"
+          }`}
+        >
+          {unreadOnly ? "Unread Only ✓" : "Filter Unread"}
+        </button>
+      </div>
+
       {/* Quick Chapter Filter */}
       <div className="relative">
         <Filter className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted" />
@@ -153,30 +177,42 @@ export function LeftSidebar({
 
       <div className="space-y-1.5">
         {parts.map((part) => {
-          const matchingChapters = q
-            ? part.chapters.filter(
-                (c) =>
-                  c.title.toLowerCase().includes(q) ||
-                  String(c.chapterNumber).includes(q)
-              )
-            : part.chapters;
+          const partDoneCount = part.chapters.filter((c) =>
+            completedSlugs.includes(c.slug)
+          ).length;
+          const matchingChapters = part.chapters.filter((c) => {
+            if (unreadOnly && completedSlugs.includes(c.slug) && c.slug !== currentSlug) {
+              return false;
+            }
+            if (!q) return true;
+            return (
+              c.title.toLowerCase().includes(q) ||
+              String(c.chapterNumber).includes(q) ||
+              part.partTitle.toLowerCase().includes(q)
+            );
+          });
 
-          if (q && matchingChapters.length === 0) return null;
-          const isOpen = q ? true : !!expandedParts[part.part];
+          if ((q || unreadOnly) && matchingChapters.length === 0) return null;
+          const isOpen = q || unreadOnly ? true : !!expandedParts[part.part];
 
           return (
             <div key={part.part}>
               <button
                 type="button"
                 onClick={() => togglePart(part.part)}
-                className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left font-mono text-[11px] font-bold uppercase tracking-wider text-muted hover:bg-[var(--bg-subtle)] hover:text-ink transition-colors"
+                className="flex w-full items-center justify-between gap-1.5 rounded-md px-2 py-1.5 text-left font-mono text-[11px] font-bold uppercase tracking-wider text-muted hover:bg-[var(--bg-subtle)] hover:text-ink transition-colors"
               >
                 <span className="truncate">{part.partTitle}</span>
-                {isOpen ? (
-                  <ChevronDown className="h-3.5 w-3.5 shrink-0" />
-                ) : (
-                  <ChevronRight className="h-3.5 w-3.5 shrink-0" />
-                )}
+                <span className="flex items-center gap-1 shrink-0">
+                  <span className="text-[10px] font-normal">
+                    {partDoneCount}/{part.chapters.length}
+                  </span>
+                  {isOpen ? (
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+                  ) : (
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                  )}
+                </span>
               </button>
 
               {isOpen && (

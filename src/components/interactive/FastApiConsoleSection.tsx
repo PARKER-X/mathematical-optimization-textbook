@@ -4,22 +4,26 @@ import React, { useState } from "react";
 import { Play } from "lucide-react";
 import { solveWorkshopExact } from "@/data/optSaasProject";
 
+interface FastApiConsoleSectionProps {
+  embedded?: boolean;
+}
+
 const API_CONCEPTS = [
   {
-    title: "Pydantic Models",
-    desc: "Rejects negative capacities or invalid profits automatically with 422 errors.",
+    title: "Pydantic v2 Guard",
+    desc: "ConfigDict(extra='forbid') rejects typos, negative hours, and >1M bounds with HTTP 422.",
   },
   {
     title: "Async Job Queue",
-    desc: "Dispatches CPU-bound solves to isolated worker processes via Redis/BackgroundTasks.",
+    desc: "POST /v1/jobs returns 202 QUEUED immediately while background workers crunch the math.",
   },
   {
-    title: "Solver Timeouts",
-    desc: "Enforces time_limit_sec and mip_gap so large MILPs never stall workers.",
+    title: "409 Dual Guard",
+    desc: "GET /duals returns 409 Conflict if requested while QUEUED or on discrete ILP solves.",
   },
   {
-    title: "202 & Dual Export",
-    desc: "Returns 202 Accepted on submission and exposes shadow prices & slacks on completion.",
+    title: "Idempotent Retries",
+    desc: "Re-sending the same Idempotency-Key returns the existing job_id without double billing.",
   },
 ];
 
@@ -29,208 +33,485 @@ const ENDPOINTS = [
     method: "POST",
     path: "/v1/jobs",
     status: "202 Accepted",
-    desc: "Validates ProductionRequest (Pydantic), enqueues solve, and returns job_id.",
+    hasBody: true,
+    desc: "Validates ProductionRequest, deduplicates via Idempotency-Key, and enqueues an async job.",
   },
   {
     id: "get-job",
     method: "GET",
     path: "/v1/jobs/{job_id}",
     status: "200 OK",
-    desc: "Returns primal x*, objective Z*, slack, and shadow prices once COMPLETED.",
+    hasBody: false,
+    desc: "Polls the queued ticket above and returns COMPLETED primal x*, Z*, slacks, and duals.",
+  },
+  {
+    id: "duals",
+    method: "GET",
+    path: "/v1/jobs/{job_id}/duals",
+    status: "200 OK / 409",
+    hasBody: false,
+    desc: "Extracts economic shadow prices; returns HTTP 409 Conflict if job is integer_only=True or QUEUED.",
   },
   {
     id: "compare",
     method: "POST",
     path: "/v1/scenarios/compare",
     status: "200 OK",
-    desc: "Compares LP continuous optimum against Integer-Only ILP to measure integrality gap.",
-  },
-  {
-    id: "duals",
-    method: "GET",
-    path: "/v1/jobs/{job_id}/duals",
-    status: "200 OK",
-    desc: "Extracts economic shadow prices and recommends which bottleneck to expand first.",
+    hasBody: true,
+    desc: "Compares LP vs. Integer ILP (integrality gap) plus a +10h Assembly what-if delta.",
   },
 ];
 
-export function FastApiConsoleSection() {
+const DEFAULT_HEALTHY_BODY = {
+  machining_hours: 100,
+  assembly_hours: 80,
+  profit_valve: 40,
+  profit_pump: 50,
+  integer_only: false,
+};
+
+const PAYLOAD_PRESETS: Array<{
+  label: string;
+  apiKey: string;
+  idemKey: string;
+  body: Record<string, unknown>;
+}> = [
+  {
+    label: "Healthy LP",
+    apiKey: "acme-mfg",
+    idemKey: "req-1042",
+    body: DEFAULT_HEALTHY_BODY,
+  },
+  {
+    label: "Integer ILP",
+    apiKey: "acme-mfg",
+    idemKey: "req-1043",
+    body: {
+      machining_hours: 10.5,
+      assembly_hours: 11,
+      profit_valve: 40,
+      profit_pump: 30,
+      integer_only: true,
+    },
+  },
+  {
+    label: "Degenerate (8, 16)",
+    apiKey: "acme-mfg",
+    idemKey: "req-1044",
+    body: {
+      machining_hours: 8,
+      assembly_hours: 16,
+      profit_valve: 40,
+      profit_pump: 50,
+      integer_only: false,
+    },
+  },
+  {
+    label: "Typo Key (422)",
+    apiKey: "acme-mfg",
+    idemKey: "req-1045",
+    body: {
+      machining_hours: 100,
+      asmbly_hours: 80,
+      profit_valve: 40,
+      profit_pump: 50,
+    },
+  },
+  {
+    label: "Blank Key (401)",
+    apiKey: "",
+    idemKey: "req-1046",
+    body: {
+      machining_hours: 100,
+      assembly_hours: 80,
+      profit_valve: 40,
+      profit_pump: 50,
+      integer_only: false,
+    },
+  },
+];
+
+const ALLOWED_KEYS = new Set([
+  "machining_hours",
+  "assembly_hours",
+  "profit_valve",
+  "profit_pump",
+  "integer_only",
+]);
+
+interface SimulatedJobTicket {
+  jobId: string;
+  orgId: string;
+  idemKey: string;
+  status: "QUEUED" | "COMPLETED";
+  integerOnly: boolean;
+  result: Record<string, unknown>;
+}
+
+export function FastApiConsoleSection({ embedded = false }: FastApiConsoleSectionProps) {
   const [selectedEp, setSelectedEp] = useState("post-job");
+  const [apiKey, setApiKey] = useState("acme-mfg");
+  const [idemKey, setIdemKey] = useState("req-1042");
   const [requestJson, setRequestJson] = useState(
-    JSON.stringify(
-      {
-        machining_hours: 100,
-        assembly_hours: 80,
-        profit_valve: 40,
-        profit_pump: 50,
-        integer_only: false,
-      },
-      null,
-      2
-    )
+    JSON.stringify(DEFAULT_HEALTHY_BODY, null, 2)
   );
+  const [activeJob, setActiveJob] = useState<SimulatedJobTicket>(() => {
+    const initialSolved = solveWorkshopExact(DEFAULT_HEALTHY_BODY);
+    return {
+      jobId: "job-opt-1042",
+      orgId: "acme-mfg",
+      idemKey: "req-1042",
+      status: "COMPLETED",
+      integerOnly: false,
+      result: {
+        status: "Optimal",
+        x: initialSolved.x,
+        objective: initialSolved.objective,
+        slack: initialSolved.slack,
+        raw_duals: [
+          initialSolved.shadow_prices!.machining_usd_per_hr,
+          initialSolved.shadow_prices!.assembly_usd_per_hr,
+        ],
+        shadow_prices: {
+          ...initialSolved.shadow_prices!,
+          recommendation: "Expand Assembly first",
+        },
+      },
+    };
+  });
+  const [httpStatusLabel, setHttpStatusLabel] = useState("202 Accepted → Async Queue");
   const [responseJson, setResponseJson] = useState(() =>
     JSON.stringify(
       {
         job_id: "job-opt-1042",
-        status: "COMPLETED",
-        result: solveWorkshopExact({
-          machining_hours: 100,
-          assembly_hours: 80,
-          profit_valve: 40,
-          profit_pump: 50,
-          integer_only: false,
-        }),
+        status: "QUEUED",
+        result: null,
       },
       null,
       2
     )
   );
 
-  const handleTryIt = () => {
-    try {
-      const parsed = JSON.parse(requestJson);
-      const b1 = Number(parsed.machining_hours ?? 100);
-      const b2 = Number(parsed.assembly_hours ?? 80);
-      const c1 = Number(parsed.profit_valve ?? 40);
-      const c2 = Number(parsed.profit_pump ?? 50);
-      if (parsed.integer_only !== undefined && typeof parsed.integer_only !== "boolean") {
+  const toPipelinePayload = (res: ReturnType<typeof solveWorkshopExact>, isInt: boolean) => {
+    const duals = res.shadow_prices;
+    const rec = !duals
+      ? null
+      : duals.machining_usd_per_hr <= 1e-6 && duals.assembly_usd_per_hr <= 1e-6
+        ? "Neither resource is binding (zero shadow prices)"
+        : Math.abs(duals.assembly_usd_per_hr - duals.machining_usd_per_hr) <= 1e-6
+          ? "Equal marginal value on both resources"
+          : duals.assembly_usd_per_hr > duals.machining_usd_per_hr
+            ? "Expand Assembly first"
+            : "Expand Machining first";
+    return {
+      status: "Optimal",
+      x: res.x,
+      objective: res.objective,
+      slack: res.slack,
+      degenerate: res.degenerate || undefined,
+      raw_duals: isInt || !duals ? null : [duals.machining_usd_per_hr, duals.assembly_usd_per_hr],
+      shadow_prices: isInt || !duals ? null : { ...duals, recommendation: rec },
+    };
+  };
+
+  const handleSelectEndpoint = (epId: string) => {
+    setSelectedEp(epId);
+    if (epId === "post-job") {
+      setHttpStatusLabel("202 Accepted → Async Queue");
+      setResponseJson(
+        JSON.stringify(
+          { job_id: activeJob.jobId, status: "QUEUED", result: null },
+          null,
+          2
+        )
+      );
+    } else if (epId === "get-job") {
+      setHttpStatusLabel("200 OK (Ready)");
+      setResponseJson(
+        JSON.stringify(
+          {
+            job_id: activeJob.jobId,
+            status: activeJob.status,
+            result: activeJob.status === "COMPLETED" ? activeJob.result : null,
+          },
+          null,
+          2
+        )
+      );
+    } else if (epId === "duals") {
+      if (activeJob.status !== "COMPLETED") {
+        setHttpStatusLabel("409 Conflict");
         setResponseJson(
           JSON.stringify(
-            { detail: [{ type: "bool_parsing", msg: "integer_only must be boolean true/false (HTTP 422)" }] },
+            { detail: `Job status is ${activeJob.status}, wait for COMPLETED` },
             null,
             2
           )
         );
-        return;
-      }
-      const intOnly = parsed.integer_only === true;
-
-      if (
-        !Number.isFinite(b1) ||
-        !Number.isFinite(b2) ||
-        !Number.isFinite(c1) ||
-        !Number.isFinite(c2) ||
-        b1 <= 0 ||
-        b2 <= 0 ||
-        c1 < 0 ||
-        c2 < 0
-      ) {
+      } else if (activeJob.integerOnly) {
+        setHttpStatusLabel("409 Conflict (ILP)");
         setResponseJson(
           JSON.stringify(
-            {
-              detail: [
-                {
-                  type: "value_error",
-                  msg: "machining_hours & assembly_hours must be > 0; profits >= 0 (HTTP 422)",
-                },
-              ],
-            },
-            null,
-            2
-          )
-        );
-        return;
-      }
-
-      const toPipelinePayload = (res: ReturnType<typeof solveWorkshopExact>, isInt: boolean) => {
-        const duals = res.shadow_prices;
-        const rec = !duals
-          ? null
-          : duals.machining_usd_per_hr <= 1e-6 && duals.assembly_usd_per_hr <= 1e-6
-            ? "Neither resource is binding (zero shadow prices)"
-            : Math.abs(duals.assembly_usd_per_hr - duals.machining_usd_per_hr) <= 1e-6
-              ? "Equal marginal value on both resources"
-              : duals.assembly_usd_per_hr > duals.machining_usd_per_hr
-                ? "Expand Assembly first"
-                : "Expand Machining first";
-        return {
-          status: "Optimal",
-          x: res.x,
-          objective: res.objective,
-          slack: res.slack,
-          raw_duals: isInt || !duals ? null : [duals.machining_usd_per_hr, duals.assembly_usd_per_hr],
-          shadow_prices: isInt || !duals ? null : { ...duals, recommendation: rec },
-        };
-      };
-
-      const solved = solveWorkshopExact({
-        machining_hours: b1,
-        assembly_hours: b2,
-        profit_valve: c1,
-        profit_pump: c2,
-        integer_only: intOnly,
-      });
-
-      if (selectedEp === "compare") {
-        const lp = solveWorkshopExact({
-          machining_hours: b1,
-          assembly_hours: b2,
-          profit_valve: c1,
-          profit_pump: c2,
-          integer_only: false,
-        });
-        const ilp = solveWorkshopExact({
-          machining_hours: b1,
-          assembly_hours: b2,
-          profit_valve: c1,
-          profit_pump: c2,
-          integer_only: true,
-        });
-        setResponseJson(
-          JSON.stringify(
-            {
-              lp: toPipelinePayload(lp, false),
-              ilp: toPipelinePayload(ilp, true),
-              integrality_gap: Number((lp.objective - ilp.objective).toFixed(2)),
-            },
-            null,
-            2
-          )
-        );
-      } else if (selectedEp === "duals") {
-        const payload = toPipelinePayload(solved, intOnly);
-        setResponseJson(
-          JSON.stringify(
-            {
-              job_id: "job-opt-1042",
-              shadow_prices: payload.shadow_prices,
-              slack: payload.slack,
-            },
-            null,
-            2
-          )
-        );
-      } else if (selectedEp === "post-job") {
-        setResponseJson(
-          JSON.stringify(
-            {
-              job_id: "job-opt-1042",
-              status: "QUEUED",
-              result: null,
-            },
+            { detail: "Shadow prices are unavailable for integer (ILP) solves" },
             null,
             2
           )
         );
       } else {
+        setHttpStatusLabel("200 OK");
         setResponseJson(
           JSON.stringify(
             {
-              job_id: "job-opt-1042",
-              status: "COMPLETED",
-              result: toPipelinePayload(solved, intOnly),
+              job_id: activeJob.jobId,
+              shadow_prices: activeJob.result.shadow_prices,
+              slack: activeJob.result.slack,
             },
             null,
             2
           )
         );
       }
+    } else {
+      setHttpStatusLabel("200 OK (Scenario Compare)");
+      setResponseJson(
+        JSON.stringify({ hint: "Click Try it to compare LP vs. ILP and +10h Assembly overtime." }, null, 2)
+      );
+    }
+  };
+
+  const handleTryIt = () => {
+    if (!apiKey.trim()) {
+      setHttpStatusLabel("401 Unauthorized");
+      setResponseJson(
+        JSON.stringify({ detail: "Missing X-API-Key header" }, null, 2)
+      );
+      return;
+    }
+
+    if (selectedEp === "get-job") {
+      if (activeJob.orgId !== apiKey.trim()) {
+        setHttpStatusLabel("404 Not Found (Tenant Isolated)");
+        setResponseJson(JSON.stringify({ detail: "Job not found" }, null, 2));
+        return;
+      }
+      const promoted = { ...activeJob, status: "COMPLETED" as const };
+      setActiveJob(promoted);
+      setHttpStatusLabel("200 OK");
+      setResponseJson(
+        JSON.stringify(
+          {
+            job_id: promoted.jobId,
+            status: "COMPLETED",
+            result: promoted.result,
+          },
+          null,
+          2
+        )
+      );
+      return;
+    }
+
+    if (selectedEp === "duals") {
+      if (activeJob.orgId !== apiKey.trim()) {
+        setHttpStatusLabel("404 Not Found (Tenant Isolated)");
+        setResponseJson(JSON.stringify({ detail: "Job not found" }, null, 2));
+        return;
+      }
+      if (activeJob.status !== "COMPLETED") {
+        setHttpStatusLabel("409 Conflict");
+        setResponseJson(
+          JSON.stringify(
+            { detail: `Job status is ${activeJob.status}, wait for COMPLETED` },
+            null,
+            2
+          )
+        );
+        return;
+      }
+      if (activeJob.integerOnly) {
+        setHttpStatusLabel("409 Conflict (ILP)");
+        setResponseJson(
+          JSON.stringify(
+            { detail: "Shadow prices are unavailable for integer (ILP) or infeasible solves" },
+            null,
+            2
+          )
+        );
+        return;
+      }
+      setHttpStatusLabel("200 OK");
+      setResponseJson(
+        JSON.stringify(
+          {
+            job_id: activeJob.jobId,
+            shadow_prices: activeJob.result.shadow_prices,
+            slack: activeJob.result.slack,
+          },
+          null,
+          2
+        )
+      );
+      return;
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(requestJson);
     } catch {
+      setHttpStatusLabel("422 Unprocessable Entity");
       setResponseJson(
         JSON.stringify({ error: "Invalid JSON in Request body" }, null, 2)
       );
+      return;
     }
+
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      setHttpStatusLabel("422 Unprocessable Entity");
+      setResponseJson(
+        JSON.stringify(
+          { detail: [{ type: "model_type", msg: "Input should be a valid JSON object" }] },
+          null,
+          2
+        )
+      );
+      return;
+    }
+
+    const obj = parsed as Record<string, unknown>;
+    const extraKeys = Object.keys(obj).filter((k) => !ALLOWED_KEYS.has(k));
+    if (extraKeys.length > 0) {
+      setHttpStatusLabel("422 Unprocessable Entity");
+      setResponseJson(
+        JSON.stringify(
+          {
+            detail: extraKeys.map((k) => ({
+              type: "extra_forbidden",
+              loc: ["body", k],
+              msg: "Extra inputs are not permitted",
+            })),
+          },
+          null,
+          2
+        )
+      );
+      return;
+    }
+
+    const checkNum = (key: string, def: number) => {
+      if (!(key in obj)) return def;
+      const v = obj[key];
+      if (typeof v !== "number" || !Number.isFinite(v)) return NaN;
+      return v;
+    };
+
+    const b1 = checkNum("machining_hours", 100);
+    const b2 = checkNum("assembly_hours", 80);
+    const c1 = checkNum("profit_valve", 40);
+    const c2 = checkNum("profit_pump", 50);
+
+    if (obj.integer_only !== undefined && typeof obj.integer_only !== "boolean") {
+      setHttpStatusLabel("422 Unprocessable Entity");
+      setResponseJson(
+        JSON.stringify(
+          { detail: [{ type: "bool_parsing", msg: "integer_only must be boolean true/false" }] },
+          null,
+          2
+        )
+      );
+      return;
+    }
+    const intOnly = obj.integer_only === true;
+
+    if (
+      !Number.isFinite(b1) ||
+      !Number.isFinite(b2) ||
+      !Number.isFinite(c1) ||
+      !Number.isFinite(c2) ||
+      b1 <= 0 ||
+      b1 > 1_000_000 ||
+      b2 <= 0 ||
+      b2 > 1_000_000 ||
+      c1 < 0 ||
+      c1 > 1_000_000 ||
+      c2 < 0 ||
+      c2 > 1_000_000
+    ) {
+      setHttpStatusLabel("422 Unprocessable Entity");
+      setResponseJson(
+        JSON.stringify(
+          {
+            detail: [
+              {
+                type: "value_error",
+                msg: "machining_hours & assembly_hours must satisfy 0 < b <= 1e6; profits 0 <= c <= 1e6",
+              },
+            ],
+          },
+          null,
+          2
+        )
+      );
+      return;
+    }
+
+    if (selectedEp === "compare") {
+      const lp = solveWorkshopExact({ machining_hours: b1, assembly_hours: b2, profit_valve: c1, profit_pump: c2, integer_only: false });
+      const ilp = solveWorkshopExact({ machining_hours: b1, assembly_hours: b2, profit_valve: c1, profit_pump: c2, integer_only: true });
+      const whatIf = solveWorkshopExact({ machining_hours: b1, assembly_hours: b2 + 10, profit_valve: c1, profit_pump: c2, integer_only: false });
+      setHttpStatusLabel("200 OK");
+      setResponseJson(
+        JSON.stringify(
+          {
+            lp: toPipelinePayload(lp, false),
+            ilp: toPipelinePayload(ilp, true),
+            integrality_gap: Number((lp.objective - ilp.objective).toFixed(2)),
+            what_if_assembly_plus_10h: {
+              objective: whatIf.objective,
+              delta_objective: Number((whatIf.objective - lp.objective).toFixed(2)),
+            },
+          },
+          null,
+          2
+        )
+      );
+      return;
+    }
+
+    // POST /v1/jobs with idempotency check
+    const solved = solveWorkshopExact({
+      machining_hours: b1,
+      assembly_hours: b2,
+      profit_valve: c1,
+      profit_pump: c2,
+      integer_only: intOnly,
+    });
+    const newId =
+      idemKey && idemKey === activeJob.idemKey && apiKey.trim() === activeJob.orgId
+        ? activeJob.jobId
+        : `job-opt-${Math.floor(1000 + Math.random() * 8999)}`;
+
+    const replayed = newId === activeJob.jobId && idemKey === activeJob.idemKey && idemKey.length > 0;
+    const nextJob: SimulatedJobTicket = {
+      jobId: newId,
+      orgId: apiKey.trim(),
+      idemKey,
+      status: replayed ? activeJob.status : "QUEUED",
+      integerOnly: intOnly,
+      result: toPipelinePayload(solved, intOnly),
+    };
+    setActiveJob(nextJob);
+    setHttpStatusLabel(replayed ? "202 Accepted (Idempotent Replay)" : "202 Accepted → Queued");
+    setResponseJson(
+      JSON.stringify(
+        {
+          job_id: nextJob.jobId,
+          status: nextJob.status,
+          result: nextJob.status === "COMPLETED" ? nextJob.result : null,
+        },
+        null,
+        2
+      )
+    );
   };
 
   const ep = ENDPOINTS.find((e) => e.id === selectedEp) || ENDPOINTS[0];
@@ -238,14 +519,16 @@ export function FastApiConsoleSection() {
   return (
     <section id="fastapi-console" className="not-prose space-y-6 scroll-mt-20">
       <div>
-        <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
-          05 / FASTAPI IN 10 MINUTES
-        </div>
+        {!embedded && (
+          <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
+            05 / FASTAPI IN 10 MINUTES
+          </div>
+        )}
         <h2 className="mt-1 font-serif text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
           The HTTP trigger, async worker &amp; Try-it console
         </h2>
         <p className="mt-2 max-w-3xl text-sm sm:text-base text-muted">
-          FastAPI is the front door of our Optimization SaaS—it validates inputs with Pydantic and dispatches solves to background workers. Edit the JSON payload below and click <strong className="text-ink">Try it</strong> to run the exact OR solver live in your browser!
+          Test the full API contract live: submit <code className="font-mono">POST /v1/jobs</code> to create a <code className="font-mono">QUEUED</code> job, poll <code className="font-mono">GET /v1/jobs/&#123;id&#125;</code> to complete it, or load error presets (<code className="font-mono">422</code>, <code className="font-mono">401</code>, <code className="font-mono">409</code>).
         </p>
       </div>
 
@@ -268,7 +551,7 @@ export function FastApiConsoleSection() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setSelectedEp(item.id)}
+                onClick={() => handleSelectEndpoint(item.id)}
                 className={`brutal-card w-full p-3.5 text-left transition-colors ${
                   active ? "!bg-[#141413] !text-white" : "hover:bg-[var(--bg-subtle)]/50"
                 }`}
@@ -307,7 +590,7 @@ export function FastApiConsoleSection() {
             </span>
             <div className="flex items-center gap-2">
               <span className="rounded border border-hairline bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-[10px] text-muted">
-                Live Exact OR Engine
+                Ticket: {activeJob.jobId} ({activeJob.status})
               </span>
               <button
                 type="button"
@@ -320,22 +603,63 @@ export function FastApiConsoleSection() {
             </div>
           </div>
 
-          <div className="space-y-2">
-            <div className="font-mono text-[10px] uppercase tracking-wider text-muted">
-              Request JSON (editable)
-            </div>
-            <textarea
-              value={requestJson}
-              onChange={(e) => setRequestJson(e.target.value)}
-              rows={7}
-              spellCheck={false}
-              className="w-full rounded-md border border-hairline bg-[var(--bg-subtle)]/70 p-2.5 font-mono text-xs text-ink focus:outline-none focus:border-[var(--border-color)]"
-            />
+          {/* Preset Bar + Auth/Idempotency Headers */}
+          <div className="flex flex-wrap gap-1.5">
+            {PAYLOAD_PRESETS.map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                onClick={() => {
+                  setApiKey(p.apiKey);
+                  setIdemKey(p.idemKey);
+                  setRequestJson(JSON.stringify(p.body, null, 2));
+                }}
+                className="rounded border border-hairline bg-paper px-2 py-0.5 font-mono text-[10px] font-semibold text-ink hover:border-[var(--border-color)]"
+              >
+                {p.label}
+              </button>
+            ))}
           </div>
+
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <label className="block">
+              <span className="font-mono text-[10px] text-muted">Header: X-API-Key</span>
+              <input
+                type="text"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                className="mt-0.5 w-full rounded border border-hairline bg-paper px-2 py-1 font-mono text-[11px] text-ink"
+              />
+            </label>
+            <label className="block">
+              <span className="font-mono text-[10px] text-muted">Header: Idempotency-Key</span>
+              <input
+                type="text"
+                value={idemKey}
+                onChange={(e) => setIdemKey(e.target.value)}
+                className="mt-0.5 w-full rounded border border-hairline bg-paper px-2 py-1 font-mono text-[11px] text-ink"
+              />
+            </label>
+          </div>
+
+          {ep.hasBody && (
+            <div className="space-y-1.5">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                Request JSON (editable, ConfigDict extra=&quot;forbid&quot;)
+              </div>
+              <textarea
+                value={requestJson}
+                onChange={(e) => setRequestJson(e.target.value)}
+                rows={7}
+                spellCheck={false}
+                className="w-full rounded-md border border-hairline bg-[var(--bg-subtle)]/70 p-2.5 font-mono text-xs text-ink focus:outline-none focus:border-[var(--border-color)]"
+              />
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <div className="font-mono text-[10px] uppercase tracking-wider text-muted">
-              Response ({ep.id === "post-job" ? "202 Accepted → Async Queue" : ep.status})
+              Response ({httpStatusLabel})
             </div>
             <pre className="max-h-56 overflow-auto rounded-md border border-hairline bg-[var(--bg-subtle)]/70 p-2.5 font-mono text-xs text-ink">
               {responseJson}
@@ -346,4 +670,3 @@ export function FastApiConsoleSection() {
     </section>
   );
 }
-

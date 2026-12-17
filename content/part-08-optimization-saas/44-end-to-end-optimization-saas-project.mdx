@@ -75,7 +75,7 @@ Every optimization job flows through seven deterministic stages: **ingest → bu
 
 Press **Play** on the matrix below to watch which stage reads (`R`) or writes (`W` / `RW`) each mathematical artifact (`Input`, `Matrix`, `Basis B`, `Primal x*`, `Cuts`, `Incumbent`, `Duals y*`, `Audit Log`):
 
-<DataFlowMatrixSection />
+<DataFlowMatrixSection embedded />
 
 ## 5. FastAPI Backend & Live Try-It Console
 
@@ -188,12 +188,12 @@ CREATE TABLE optimization_jobs (
 CREATE INDEX idx_jobs_org_status ON optimization_jobs(org_id, status);`}
 />
 
-## 7. Build It Yourself: Interactive Zero-to-SaaS Course
+## 7. Build It Yourself: 12-Lesson End-to-End Engineering Course
 
-Even if you have **zero prior background** in Operations Research or backend APIs, work through Lessons 01–12 in order:
-1. Read **Why This Matters (Zero Jargon)** and **First-Principles Math ↔ Code** first—understand *what decision* the code makes before looking at Python syntax.
-2. Click each **Line Guide** card to highlight and inspect the exact lines implementing that math or engineering rule.
-3. Click **Simulate Run in Browser** to see expected terminal/HTTP output, then pass the **Check Your Understanding** quiz before moving on.
+Work through Lessons 01–12 in sequence to connect every optimization formula to production backend engineering:
+1. Inspect the **Problem Statement**, **Operational Intuition**, **First-Principles Math ↔ Code**, and **Hand-Worked Numerical Verification** before editing code.
+2. Follow the **Step-by-Step Build Guide** and click **Click Line Guide** cards to highlight exact lines across `opt_saas/`.
+3. Click **Simulate Run in Browser**, answer the **Check Your Understanding** verification prompt, and review **SaaS Adaptation & Numerical Safeguards**.
 
 <TwelveLessonCourse />
 

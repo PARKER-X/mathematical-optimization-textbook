@@ -1,35 +1,50 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { solveWorkshopExact } from "@/data/optSaasProject";
 
 interface Point {
   x: number;
   y: number;
 }
 
-export function LPFeasibleRegionViz() {
-  // Model: max c1*x1 + c2*x2
-  // s.t. 2*x1 + x2 <= b1  (Labor)
-  //      x1 + 2*x2 <= b2  (Machine)
-  //      x1, x2 >= 0
-  const [b1, setB1] = useState(10);
-  const [b2, setB2] = useState(11);
-  const [c1, setC1] = useState(40);
-  const [c2, setC2] = useState(30);
+const LP_PRESETS = [
+  { label: "Workshop Baseline (100h, 80h)", b1: 100, b2: 80, c1: 40, c2: 50 },
+  { label: "Small Scale (10.5h, 11h)", b1: 10.5, b2: 11, c1: 40, c2: 30 },
+  { label: "Tied Edge (Alternative Optima)", b1: 100, b2: 80, c1: 40, c2: 20 },
+  { label: "Degenerate Corner (8h, 16h)", b1: 8, b2: 16, c1: 40, c2: 50 },
+];
 
-  const { vertices, optimal, maxZ } = useMemo(() => {
+export function LPFeasibleRegionViz() {
+  const [b1, setB1] = useState(100);
+  const [b2, setB2] = useState(80);
+  const [c1, setC1] = useState(40);
+  const [c2, setC2] = useState(50);
+
+  const solved = useMemo(
+    () =>
+      solveWorkshopExact({
+        machining_hours: b1,
+        assembly_hours: b2,
+        profit_valve: c1,
+        profit_pump: c2,
+        integer_only: false,
+      }),
+    [b1, b2, c1, c2]
+  );
+
+  const { vertices, optimalPoints, maxZ } = useMemo(() => {
     const candidates: Point[] = [
       { x: 0, y: 0 },
       { x: b1 / 2, y: 0 },
       { x: 0, y: b1 },
       { x: b2, y: 0 },
       { x: 0, y: b2 / 2 },
-      // Intersection of 2x + y = b1 and x + 2y = b2:
-      // x = (2*b1 - b2)/3, y = (2*b2 - b1)/3
       { x: (2 * b1 - b2) / 3, y: (2 * b2 - b1) / 3 },
     ];
 
-    const eps = 1e-9;
+    const scale = Math.max(1, b1, b2);
+    const eps = 1e-9 * scale;
     const feasible = candidates.filter(
       (p) =>
         p.x >= -eps &&
@@ -38,10 +53,9 @@ export function LPFeasibleRegionViz() {
         p.x + 2 * p.y <= b2 + eps
     );
 
-    // Deduplicate and sort counter-clockwise around centroid
     const unique: Point[] = [];
     for (const p of feasible) {
-      if (!unique.some((u) => Math.hypot(u.x - p.x, u.y - p.y) < 1e-5)) {
+      if (!unique.some((u) => Math.hypot(u.x - p.x, u.y - p.y) < 1e-5 * scale)) {
         unique.push({ x: Math.max(0, p.x), y: Math.max(0, p.y) });
       }
     }
@@ -52,20 +66,23 @@ export function LPFeasibleRegionViz() {
       (a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx)
     );
 
-    let best = unique[0] || { x: 0, y: 0 };
     let bestZ = -Infinity;
     for (const p of unique) {
       const z = c1 * p.x + c2 * p.y;
-      if (z > bestZ) {
-        bestZ = z;
-        best = p;
-      }
+      if (z > bestZ) bestZ = z;
     }
+    const tied = unique.filter(
+      (p) => Math.abs(c1 * p.x + c2 * p.y - bestZ) <= 1e-5 * Math.max(1, bestZ)
+    );
 
-    return { vertices: unique, optimal: best, maxZ: bestZ };
+    return { vertices: unique, optimalPoints: tied, maxZ: bestZ };
   }, [b1, b2, c1, c2]);
 
-  const maxCoord = 14;
+  const optimal = optimalPoints[0] || { x: 0, y: 0 };
+  const hasAltEdge = optimalPoints.length >= 2;
+  const maxCoord = Math.max(14, Math.ceil((Math.max(b1, b2) * 1.15) / 10) * 10);
+  const gridStep = maxCoord <= 20 ? 2 : 20;
+
   const width = 420;
   const height = 320;
   const pad = 42;
@@ -74,7 +91,6 @@ export function LPFeasibleRegionViz() {
 
   const polygonPoints = vertices.map((p) => `${sx(p.x)},${sy(p.y)}`).join(" ");
 
-  // Iso-profit line c1*x + c2*y = maxZ
   const isoLine = useMemo(() => {
     if (c1 === 0 && c2 === 0) return null;
     const pts: Point[] = [];
@@ -86,26 +102,50 @@ export function LPFeasibleRegionViz() {
       pts.push({ x: maxZ / c1, y: maxCoord });
     }
     return pts;
-  }, [c1, c2, maxZ]);
+  }, [c1, c2, maxZ, maxCoord]);
+
+  const ticks: number[] = [];
+  for (let v = 0; v <= maxCoord; v += gridStep) ticks.push(v);
+
+  const maxBound = maxCoord <= 20 ? 16 : 140;
+  const stepBound = maxCoord <= 20 ? 0.5 : 5;
 
   return (
-    <div className="my-7 rounded-xl border border-hairline bg-surface p-4 sm:p-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-2.5">
+    <div className="my-7 rounded-xl border border-hairline bg-surface p-4 sm:p-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-2.5">
         <div>
           <h4 className="text-sm font-semibold text-ink">
-            Interactive LP Feasible Region &amp; Iso-Profit Explorer
+            Workshop LP Geometry &amp; Shadow Price Explorer
           </h4>
           <p className="text-xs text-muted">
-            Adjust resource limits and profit weights to see how the feasible polytope and optimal vertex shift.
+            Choose a preset or drag Machining (<code className="font-mono">b₁</code>), Assembly (<code className="font-mono">b₂</code>), and unit profits to see feasible corners, iso-profit slope, and overtime ROI shift.
           </p>
         </div>
         <div className="rounded-md bg-[var(--bg-subtle)] px-3 py-1.5 font-mono text-xs text-ink">
-          x* = ({optimal.x.toFixed(2)}, {optimal.y.toFixed(2)}) · Z* ={" "}
-          {maxZ.toFixed(1)}
+          x* = ({optimal.x.toFixed(1)}, {optimal.y.toFixed(1)}) · Z* = ${maxZ.toFixed(1)}
         </div>
       </div>
 
-      <div className="grid gap-5 md:grid-cols-[1fr_220px] items-center">
+      {/* Presets */}
+      <div className="flex flex-wrap gap-1.5">
+        {LP_PRESETS.map((p) => (
+          <button
+            key={p.label}
+            type="button"
+            onClick={() => {
+              setB1(p.b1);
+              setB2(p.b2);
+              setC1(p.c1);
+              setC2(p.c2);
+            }}
+            className="rounded border border-hairline bg-paper px-2.5 py-1 font-mono text-[11px] font-semibold text-ink hover:border-[var(--border-color)] transition-colors"
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid gap-5 md:grid-cols-[1fr_240px] items-center">
         <div className="overflow-x-auto">
           <svg
             viewBox={`0 0 ${width} ${height}`}
@@ -121,8 +161,7 @@ export function LPFeasibleRegionViz() {
                 />
               </clipPath>
             </defs>
-            {/* Grid lines */}
-            {[0, 2, 4, 6, 8, 10, 12, 14].map((v) => (
+            {ticks.map((v) => (
               <g key={v}>
                 <line
                   x1={sx(v)}
@@ -149,7 +188,7 @@ export function LPFeasibleRegionViz() {
                   {v}
                 </text>
                 <text
-                  x={sx(0) - 10}
+                  x={sx(0) - 8}
                   y={sy(v) + 3}
                   textAnchor="end"
                   className="fill-muted text-[10px] font-mono"
@@ -159,7 +198,6 @@ export function LPFeasibleRegionViz() {
               </g>
             ))}
 
-            {/* Axes */}
             <line
               x1={sx(0)}
               y1={sy(0)}
@@ -179,23 +217,22 @@ export function LPFeasibleRegionViz() {
               strokeWidth={1.5}
             />
             <text
-              x={sx(maxCoord) - 4}
+              x={sx(maxCoord) - 2}
               y={sy(0) - 6}
               textAnchor="end"
-              className="fill-ink text-[11px] font-semibold"
+              className="fill-ink text-[10px] font-semibold"
             >
-              x₁
+              Valves (x₁)
             </text>
             <text
-              x={sx(0) + 8}
+              x={sx(0) + 6}
               y={sy(maxCoord) + 10}
-              className="fill-ink text-[11px] font-semibold"
+              className="fill-ink text-[10px] font-semibold"
             >
-              x₂
+              Pumps (x₂)
             </text>
 
             <g clipPath="url(#lp-plot-clip)">
-              {/* Feasible polygon */}
               {vertices.length >= 3 && (
                 <polygon
                   points={polygonPoints}
@@ -204,7 +241,6 @@ export function LPFeasibleRegionViz() {
                 />
               )}
 
-              {/* Constraint lines */}
               <line
                 x1={sx(0)}
                 y1={sy(b1)}
@@ -224,7 +260,6 @@ export function LPFeasibleRegionViz() {
                 strokeDasharray="4 3"
               />
 
-              {/* Iso-profit line */}
               {isoLine && (
                 <line
                   x1={sx(isoLine[0].x)}
@@ -235,9 +270,19 @@ export function LPFeasibleRegionViz() {
                   strokeWidth={2}
                 />
               )}
+
+              {hasAltEdge && (
+                <line
+                  x1={sx(optimalPoints[0].x)}
+                  y1={sy(optimalPoints[0].y)}
+                  x2={sx(optimalPoints[optimalPoints.length - 1].x)}
+                  y2={sy(optimalPoints[optimalPoints.length - 1].y)}
+                  stroke="#d97706"
+                  strokeWidth={4}
+                />
+              )}
             </g>
 
-            {/* Vertices */}
             {vertices.map((p, i) => (
               <circle
                 key={i}
@@ -249,28 +294,30 @@ export function LPFeasibleRegionViz() {
               />
             ))}
 
-            {/* Optimal Vertex */}
-            <circle
-              cx={sx(optimal.x)}
-              cy={sy(optimal.y)}
-              r={6}
-              fill="#15803d"
-              stroke="#ffffff"
-              strokeWidth={2}
-            />
+            {optimalPoints.map((pt, idx) => (
+              <circle
+                key={idx}
+                cx={sx(pt.x)}
+                cy={sy(pt.y)}
+                r={6}
+                fill={hasAltEdge ? "#d97706" : "#15803d"}
+                stroke="#ffffff"
+                strokeWidth={2}
+              />
+            ))}
           </svg>
         </div>
 
-        <div className="space-y-3.5 text-xs">
+        <div className="space-y-3 text-xs">
           <div>
             <div className="flex justify-between font-medium text-ink mb-1">
-              <span>Resource 1 RHS (b₁): 2x₁ + x₂ ≤ {b1}</span>
+              <span>CNC Machining (b₁): 2x₁ + x₂ ≤ {b1}h</span>
             </div>
             <input
               type="range"
-              min={4}
-              max={14}
-              step={1}
+              min={maxCoord <= 20 ? 4 : 20}
+              max={maxBound}
+              step={stepBound}
               value={b1}
               onChange={(e) => setB1(Number(e.target.value))}
               className="w-full accent-accent"
@@ -278,13 +325,13 @@ export function LPFeasibleRegionViz() {
           </div>
           <div>
             <div className="flex justify-between font-medium text-ink mb-1">
-              <span>Resource 2 RHS (b₂): x₁ + 2x₂ ≤ {b2}</span>
+              <span>Assembly Labor (b₂): x₁ + 2x₂ ≤ {b2}h</span>
             </div>
             <input
               type="range"
-              min={4}
-              max={14}
-              step={1}
+              min={maxCoord <= 20 ? 4 : 20}
+              max={maxBound}
+              step={stepBound}
               value={b2}
               onChange={(e) => setB2(Number(e.target.value))}
               className="w-full accent-accent"
@@ -292,7 +339,7 @@ export function LPFeasibleRegionViz() {
           </div>
           <div>
             <div className="flex justify-between font-medium text-ink mb-1">
-              <span>Profit c₁: ${c1}</span>
+              <span>Valve Profit c₁: ${c1}/unit</span>
             </div>
             <input
               type="range"
@@ -306,7 +353,7 @@ export function LPFeasibleRegionViz() {
           </div>
           <div>
             <div className="flex justify-between font-medium text-ink mb-1">
-              <span>Profit c₂: ${c2}</span>
+              <span>Pump Profit c₂: ${c2}/unit</span>
             </div>
             <input
               type="range"
@@ -318,14 +365,30 @@ export function LPFeasibleRegionViz() {
               className="w-full accent-accent"
             />
           </div>
-          <div className="rounded border border-hairline bg-[var(--bg-subtle)]/60 p-2.5 text-[11px] text-muted space-y-1">
-            <div><span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-700 mr-1.5 align-middle" />Optimal vertex &amp; iso-profit line</div>
-            <div><span className="inline-block w-2.5 h-0.5 bg-[#1e3a5f] mr-1.5 align-middle" />Resource 1 (2x₁ + x₂ ≤ b₁)</div>
-            <div><span className="inline-block w-2.5 h-0.5 bg-[#b45309] mr-1.5 align-middle" />Resource 2 (x₁ + 2x₂ ≤ b₂)</div>
+
+          <div className="rounded border border-hairline bg-[var(--bg-subtle)]/75 p-2.5 text-[11px] font-mono space-y-1">
+            <div className="text-ink font-semibold">
+              Shadow Prices (Marginal ROI):
+            </div>
+            <div className="text-muted">
+              Machining y₁⁺: <strong className="text-ink">${solved.shadow_prices?.machining_usd_per_hr.toFixed(1)}/hr</strong> · Slack {solved.slack.machining.toFixed(1)}h
+            </div>
+            <div className="text-muted">
+              Assembly y₂⁺: <strong className="text-ink">${solved.shadow_prices?.assembly_usd_per_hr.toFixed(1)}/hr</strong> · Slack {solved.slack.assembly.toFixed(1)}h
+            </div>
+            {hasAltEdge && (
+              <div className="text-amber-700 dark:text-amber-400 font-semibold pt-0.5">
+                Alternative Optima: whole highlighted edge yields ${maxZ.toFixed(1)}!
+              </div>
+            )}
+            {solved.degenerate && (
+              <div className="text-amber-700 dark:text-amber-400 font-semibold pt-0.5">
+                Degenerate Corner: expansion slope y₁⁺=${solved.directional_duals?.machining_plus} vs cut y₁⁻=${solved.directional_duals?.machining_minus}.
+              </div>
+            )}
           </div>
         </div>
       </div>
     </div>
   );
 }
-
