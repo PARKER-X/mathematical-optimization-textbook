@@ -11,8 +11,8 @@ import {
   Clock,
   Download,
   ExternalLink,
+  Mail,
   Play,
-  Sparkles,
 } from "lucide-react";
 import type { PartGroup } from "@/types/book";
 import { SiteHeader } from "@/components/layout/SiteHeader";
@@ -818,13 +818,11 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
               </p>
             </div>
             <a
-              href="https://github.com/PARKER-X/mathematical-optimization-textbook"
-              target="_blank"
-              rel="noopener noreferrer"
+              href="mailto:harshrawat096@gmail.com?subject=Sponsor%20%2F%20Partner%20Inquiry%20%E2%80%94%20Mathematical%20Optimization"
               className="brutal-btn inline-flex items-center gap-1.5 rounded-md bg-surface px-3.5 py-2 font-mono text-xs font-semibold text-ink"
             >
-              <Sparkles className="h-3.5 w-3.5 text-teal-700 dark:text-[#5eead4]" />
-              <span>Sponsor / Partner on GitHub</span>
+              <Mail className="h-3.5 w-3.5 text-teal-700 dark:text-[#5eead4]" />
+              <span>Sponsor / Partner: harshrawat096@gmail.com</span>
             </a>
           </div>
 
@@ -898,20 +896,8 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
       </main>
 
       <footer className="border-t-[1.5px] border-[var(--border-color)] py-8 text-center font-mono text-xs text-muted">
-        <div className="mx-auto max-w-6xl px-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-          <span>Mathematical Optimization — First Principles Interactive Textbook</span>
-          <span>·</span>
-          <span>
-            Sponsored by{" "}
-            <a
-              href="https://www.gaganlabs.co.in/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold text-teal-800 dark:text-[#5eead4] underline underline-offset-4"
-            >
-              Gagan Labs
-            </a>
-          </span>
+        <div className="mx-auto max-w-6xl px-4">
+          Mathematical Optimization — First Principles Interactive Textbook
         </div>
       </footer>
 
