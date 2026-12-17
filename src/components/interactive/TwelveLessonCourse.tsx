@@ -25,6 +25,23 @@ import { TWELVE_LESSONS } from "@/data/optSaasProject";
 
 const COURSE_STORAGE_KEY = "math-opt-12lesson-course-v1";
 
+function renderInlineCode(text: string): React.ReactNode {
+  const parts = text.split(/(`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("`") && part.endsWith("`") && part.length >= 2) {
+      return (
+        <code
+          key={idx}
+          className="rounded bg-[var(--bg-subtle)] px-1 py-0.5 font-mono text-[11px] font-medium text-ink"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return part;
+  });
+}
+
 export function TwelveLessonCourse() {
   const [activeId, setActiveId] = useState(1);
   const [completedIds, setCompletedIds] = useState<number[]>([]);
@@ -33,7 +50,6 @@ export function TwelveLessonCourse() {
   const [simulatedLessonIds, setSimulatedLessonIds] = useState<Record<number, boolean>>({});
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number | null>>({});
   const [checkedWalkthrough, setCheckedWalkthrough] = useState<Record<string, boolean>>({});
-  const [audienceTrack, setAudienceTrack] = useState<"all" | "beginner" | "saas">("all");
 
   const codeContainerRef = useRef<HTMLDivElement | null>(null);
   const lineRefs = useRef<Record<number, HTMLDivElement | null>>({});
@@ -117,7 +133,7 @@ export function TwelveLessonCourse() {
             The 12-lesson first-principles course
           </h2>
           <p className="mt-2 max-w-2xl text-sm text-muted">
-            Built for both <strong className="text-ink">first-time OR explorers</strong> (step-by-step stories, hand calculations, zero-jargon math bridges) and <strong className="text-ink">experienced software engineers</strong> (Pydantic contracts, async workers, status guards, Postgres audit trails, and production scaling).
+            Step-by-step engineering course from factory-floor bottleneck modeling and hand-worked calculations to verified Python optimization solvers, asynchronous FastAPI workers, and reproducible PostgreSQL audit trails.
           </p>
         </div>
 
@@ -137,51 +153,34 @@ export function TwelveLessonCourse() {
         </div>
       </div>
 
-      {/* Unified Problem Statement & Dual-Track Mission Brief */}
+      {/* Unified Problem Statement & Course Architecture Brief */}
       <div className="brutal-card bg-surface p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-2.5">
           <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-ink">
             <Target className="h-4 w-4 text-teal-700 dark:text-[#5eead4]" />
             <span>Master Problem Statement: Building the &ldquo;Apex Precision&rdquo; Optimization SaaS</span>
           </div>
-          <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
-            {(
-              [
-                { id: "all", label: "All Depth (Recommended)" },
-                { id: "beginner", label: "OR Explorer Track" },
-                { id: "saas", label: "SaaS Architect Track" },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setAudienceTrack(tab.id)}
-                className={`rounded border px-2.5 py-1 font-semibold transition-colors ${
-                  audienceTrack === tab.id
-                    ? "border-[var(--border-color)] bg-[#5eead4] text-slate-950"
-                    : "border-hairline bg-paper text-muted hover:text-ink"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+          <span className="font-mono text-[11px] font-semibold text-muted">
+            12 END-TO-END ENGINEERING MODULES
+          </span>
         </div>
         <div className="grid gap-3 md:grid-cols-2 text-xs leading-relaxed">
           <div className="rounded-lg border border-hairline bg-paper/60 p-3">
             <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-teal-800 dark:text-[#5eead4] mb-1">
-              For Zero-Background OR Explorers
+              Mathematical Formulation &amp; Hand Verification
             </div>
             <p className="text-ink/90">
-              Start with real factory bottlenecks (100 Machining hr, 80 Assembly hr; 40 USD Valves vs. 50 USD Pumps). Work every number by hand—finding corners, shadow prices, integer lattices, fixed warehouse leases, and risk diversification—before running a single line of solver code.
+              Start with concrete factory bottlenecks (100 Machining hr, 80 Assembly hr; 40 USD Valves vs. 50 USD Pumps). Work every calculation by hand—finding feasible corners, dual shadow prices, integer lattices, fixed warehouse leases, and risk covariance—before writing solver code.
             </p>
           </div>
           <div className="rounded-lg border border-hairline bg-paper/60 p-3">
             <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-sky-800 dark:text-sky-300 mb-1">
-              For Engineers Building Commercial SaaS
+              Decoupled Solver Architecture &amp; Production SaaS
             </div>
             <p className="text-ink/90">
-              Trace how pure mathematical kernels (`production_lp.py`, `facility_milp.py`, `portfolio_qp.py`) decouple cleanly behind Pydantic v2 validation, `1e-6` verification airbags, `202 Accepted` async job tickets, tenant isolation (`X-API-Key`), `Idempotency-Key`, and CI Strong Duality tests.
+              {renderInlineCode(
+                "Encapsulate pure optimization kernels (`production_lp.py`, `facility_milp.py`, `portfolio_qp.py`) behind Pydantic v2 validation, `1e-6` solution verification guards, `202 Accepted` async job queues, tenant scoping (`X-API-Key`), `Idempotency-Key`, and automated Strong Duality tests."
+              )}
             </p>
           </div>
         </div>
@@ -257,63 +256,61 @@ export function TwelveLessonCourse() {
             <h3 className="font-serif text-2xl font-bold text-ink">
               {lesson.title}
             </h3>
-            <p className="mt-1 text-sm text-muted">{lesson.goal}</p>
+            <p className="mt-1 text-sm text-muted">{renderInlineCode(lesson.goal)}</p>
           </div>
 
           {/* 0. Lesson Problem Statement */}
           <div className="rounded-lg border-[1.5px] border-[var(--border-color)] bg-paper/75 p-3.5 space-y-1">
             <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-teal-800 dark:text-[#5eead4]">
               <FileWarning className="h-3.5 w-3.5" />
-              <span>Why This Step Exists — Specific Problem Statement</span>
+              <span>Problem Statement</span>
             </div>
             <p className="text-xs leading-relaxed text-ink">
-              {lesson.problemStatement}
+              {renderInlineCode(lesson.problemStatement)}
             </p>
           </div>
 
           {/* 1. First-Principles Intuition & Math-to-Code Bridge */}
-          {(audienceTrack === "all" || audienceTrack === "beginner") && (
-            <div className="space-y-3">
-              <div className="grid gap-3 md:grid-cols-2">
-                <div className="rounded-lg border border-hairline bg-[#fcd34d]/15 p-3.5 space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
-                    <Lightbulb className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                    <span>Why This Matters (Zero Jargon)</span>
-                  </div>
-                  <p className="text-xs leading-relaxed text-ink/90">
-                    {lesson.plainEnglish}
-                  </p>
+          <div className="space-y-3">
+            <div className="grid gap-3 md:grid-cols-2">
+              <div className="rounded-lg border border-hairline bg-[#fcd34d]/15 p-3.5 space-y-1.5">
+                <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+                  <Lightbulb className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                  <span>Operational Intuition</span>
                 </div>
-
-                <div className="rounded-lg border border-hairline bg-[#93c5fd]/15 p-3.5 space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
-                    <Sigma className="h-3.5 w-3.5 text-sky-700 dark:text-sky-300" />
-                    <span>First-Principles Math ↔ Code</span>
-                  </div>
-                  <p className="text-xs leading-relaxed text-ink/90">
-                    {lesson.mathBridge}
-                  </p>
-                </div>
+                <p className="text-xs leading-relaxed text-ink/90">
+                  {renderInlineCode(lesson.plainEnglish)}
+                </p>
               </div>
 
-              {/* Hand-Worked Trace */}
-              <div className="rounded-lg border border-hairline bg-paper p-3.5 space-y-1.5">
+              <div className="rounded-lg border border-hairline bg-[#93c5fd]/15 p-3.5 space-y-1.5">
                 <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
-                  <Calculator className="h-3.5 w-3.5 text-teal-700 dark:text-[#5eead4]" />
-                  <span>Hand-Worked Numerical / Protocol Verification</span>
+                  <Sigma className="h-3.5 w-3.5 text-sky-700 dark:text-sky-300" />
+                  <span>First-Principles Math ↔ Code</span>
                 </div>
-                <pre className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-ink/90 overflow-x-auto">
-                  {lesson.handWorkedTrace}
-                </pre>
+                <p className="text-xs leading-relaxed text-ink/90">
+                  {renderInlineCode(lesson.mathBridge)}
+                </p>
               </div>
             </div>
-          )}
+
+            {/* Hand-Worked Trace */}
+            <div className="rounded-lg border border-hairline bg-paper p-3.5 space-y-1.5">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+                <Calculator className="h-3.5 w-3.5 text-teal-700 dark:text-[#5eead4]" />
+                <span>Hand-Worked Numerical Verification</span>
+              </div>
+              <pre className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-ink/90 overflow-x-auto">
+                {lesson.handWorkedTrace}
+              </pre>
+            </div>
+          </div>
 
           {/* Step-by-Step Build Checklist */}
           <div className="rounded-lg border border-hairline bg-paper/60 p-3.5 space-y-2">
             <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
               <ListChecks className="h-3.5 w-3.5 text-teal-700 dark:text-[#5eead4]" />
-              <span>Step-by-Step Build Guide (Click to Check Off)</span>
+              <span>Step-by-Step Build Guide</span>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               {lesson.stepByStepWalkthrough.map((w, idx) => {
@@ -342,10 +339,10 @@ export function TwelveLessonCourse() {
                     )}
                     <div>
                       <div className="font-mono text-[11px] font-bold text-ink">
-                        {w.step}
+                        {renderInlineCode(w.step)}
                       </div>
                       <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
-                        {w.detail}
+                        {renderInlineCode(w.detail)}
                       </p>
                     </div>
                   </button>
@@ -434,9 +431,9 @@ export function TwelveLessonCourse() {
                       <div className="font-mono text-[10px] font-bold text-muted">
                         {g.lines}
                       </div>
-                      <div className="text-xs font-bold text-ink">{g.title}</div>
+                      <div className="text-xs font-bold text-ink">{renderInlineCode(g.title)}</div>
                       <p className="mt-1 text-[11px] leading-relaxed text-ink/85">
-                        {g.explanation}
+                        {renderInlineCode(g.explanation)}
                       </p>
                     </button>
                   );
@@ -500,9 +497,9 @@ export function TwelveLessonCourse() {
           <div className="rounded-lg border border-hairline bg-paper/70 p-3.5 space-y-2.5">
             <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
               <HelpCircle className="h-3.5 w-3.5 text-[#8b5cf6]" />
-              <span>Check Your Understanding — Problem Statement</span>
+              <span>Check Your Understanding</span>
             </div>
-            <div className="text-xs font-bold text-ink">{lesson.quiz.question}</div>
+            <div className="text-xs font-bold text-ink">{renderInlineCode(lesson.quiz.question)}</div>
             <div className="space-y-1.5">
               {lesson.quiz.options.map((opt, idx) => {
                 const isChosen = chosenQuiz === idx;
@@ -525,7 +522,7 @@ export function TwelveLessonCourse() {
                     }
                     className={`w-full rounded border px-3 py-2 text-left text-xs transition-colors ${cls}`}
                   >
-                    {opt}
+                    {renderInlineCode(opt)}
                   </button>
                 );
               })}
@@ -535,35 +532,33 @@ export function TwelveLessonCourse() {
                 <strong>
                   {chosenQuiz === lesson.quiz.correctIndex ? "✓ Correct: " : "Explanation: "}
                 </strong>
-                {lesson.quiz.explanation}
+                {renderInlineCode(lesson.quiz.explanation)}
               </div>
             )}
           </div>
 
-          {/* 5. Build Your Own SaaS Playbook & Production Scaling */}
-          {(audienceTrack === "all" || audienceTrack === "saas") && (
-            <div className="grid gap-3 md:grid-cols-2">
-              <div className="rounded-lg border border-hairline bg-[#86efac]/15 p-3.5 space-y-1">
-                <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
-                  <Rocket className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
-                  <span>How to Adapt This Step for Your Own SaaS</span>
-                </div>
-                <p className="text-xs leading-relaxed text-ink/90">
-                  {lesson.saasPlaybook}
-                </p>
+          {/* 5. SaaS Adaptation & Production Scaling */}
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="rounded-lg border border-hairline bg-[#86efac]/15 p-3.5 space-y-1">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+                <Rocket className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+                <span>SaaS Adaptation &amp; Extensions</span>
               </div>
-
-              <div className="rounded-lg border border-hairline bg-[#c4b5fd]/15 p-3.5 space-y-1">
-                <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
-                  <ServerCog className="h-3.5 w-3.5 text-violet-700 dark:text-violet-300" />
-                  <span>Production Scaling &amp; Pitfalls (Experienced Devs)</span>
-                </div>
-                <p className="text-xs leading-relaxed text-ink/90">
-                  {lesson.productionEngineering}
-                </p>
-              </div>
+              <p className="text-xs leading-relaxed text-ink/90">
+                {renderInlineCode(lesson.saasPlaybook)}
+              </p>
             </div>
-          )}
+
+            <div className="rounded-lg border border-hairline bg-[#c4b5fd]/15 p-3.5 space-y-1">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
+                <ServerCog className="h-3.5 w-3.5 text-violet-700 dark:text-violet-300" />
+                <span>Production Scaling &amp; Numerical Safeguards</span>
+              </div>
+              <p className="text-xs leading-relaxed text-ink/90">
+                {renderInlineCode(lesson.productionEngineering)}
+              </p>
+            </div>
+          </div>
 
           {/* 6. Linear Prev / Complete & Continue Footer */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-3">
