@@ -20,7 +20,7 @@ readingTime: "30 min"
 For $\min f(x)$ s.t. $g_i(x) \le 0, \; h_j(x) = 0$, define $\mathcal{L}(x, \mu, \lambda) = f(x) + \sum_i \mu_i g_i(x) + \sum_j \lambda_j h_j(x)$.
 
 <Theorem number="25.1" title="KKT Necessary Conditions">
-Under a constraint qualification (such as LICQ or Slater's condition), any local minimum $x^*$ satisfies:
+Under a constraint qualification (such as LICQ or MFCQ in general NLPs, or Slater's condition for convex problems), any local minimum $x^*$ satisfies:
 1. **Stationarity:** $\nabla f(x^*) + \sum_i \mu_i^* \nabla g_i(x^*) + \sum_j \lambda_j^* \nabla h_j(x^*) = 0$
 2. **Primal Feasibility:** $g_i(x^*) \le 0, \quad h_j(x^*) = 0$
 3. **Dual Feasibility:** $\mu_i^* \ge 0 \quad \forall i$
@@ -63,7 +63,7 @@ Suppose $f, g_i, h_j \in C^2$:
    then $x^*$ is a **strict local minimum** of the constrained problem (with no constraint qualification needed for sufficiency).
 </Theorem>
 
-<WorkedExample number="25.3" title="Strict Constrained Minimum When Objective Hessian Is Indefinite">
+<WorkedExample number="25.1" title="Strict Constrained Minimum When Objective Hessian Is Indefinite">
 #### 1. Problem Setup
 Minimize $f(x_1, x_2) = 2x_1^2 - x_2^2$ subject to $h(x_1, x_2) = x_1 - x_2 = 0$.
 
@@ -79,7 +79,7 @@ Minimize $f(x_1, x_2) = 2x_1^2 - x_2^2$ subject to $h(x_1, x_2) = x_1 - x_2 = 0$
 
 ## 4. Worked Examples: Solving KKT by Hand
 
-<WorkedExample number="25.1" title="Equality-Constrained Lagrange Multiplier Step by Step">
+<WorkedExample number="25.2" title="Equality-Constrained Lagrange Multiplier Step by Step">
 #### 1. Geometric Problem
 Find the point $(x_1, x_2)$ on the line $x_1 + 2x_2 = 10$ that is closest to the origin—i.e., minimize $f(x_1, x_2) = x_1^2 + x_2^2$ subject to $h(x_1, x_2) = x_1 + 2x_2 - 10 = 0$.
 
@@ -92,7 +92,7 @@ Find the point $(x_1, x_2)$ on the line $x_1 + 2x_2 = 10$ that is closest to the
 4. **Recover $x^*$ and $f^*$:** $x_1^* = 2, \; x_2^* = 4$, and $f^* = 2^2 + 4^2 = 20$.
 </WorkedExample>
 
-<WorkedExample number="25.2" title="Active vs. Inactive KKT Case Analysis">
+<WorkedExample number="25.3" title="Active vs. Inactive KKT Case Analysis">
 #### 1. Problem Setup
 Minimize $f(x_1, x_2) = (x_1 - 3)^2 + (x_2 - 2)^2$ subject to $g(x_1, x_2) = x_1 + x_2 - 3 \le 0$.
 
@@ -105,7 +105,7 @@ Because Complementary Slackness says $\mu^* (x_1^* + x_2^* - 3) = 0$, either $\m
 </WorkedExample>
 
 <NumericCheck
-  prompt="In Worked Example 25.1 (min x1^2 + x2^2 s.t. x1 + 2x2 = 10), what is the minimum objective value x1*^2 + x2*^2?"
+  prompt="In Worked Example 25.2 (min x1^2 + x2^2 s.t. x1 + 2x2 = 10), what is the minimum objective value x1*^2 + x2*^2?"
   answer={20}
   hint="x* = (2, 4)"
   explanation="2^2 + 4^2 = 4 + 16 = 20."

@@ -71,9 +71,9 @@ Instead of keeping $x_B \ge 0$ and chasing $\bar{c} \ge 0$, Dual Simplex maintai
 
 ### 3.2 Harris Two-Pass Ratio Test
 The textbook ratio test fails when degenerate ties occur or when a tiny near-zero pivot $d_i \approx 10^{-11}$ forces an unstable division. **Harris's Two-Pass Ratio Test** solves both issues:
-- **Pass 1 (Tolerance-Relaxed Limit):** Using primal feasibility tolerance $\epsilon_p$ (typically $10^{-7}$) and pivot-zero tolerance $\epsilon_d$, compute the maximum step allowed without exceeding tolerance:
-  $$\theta_{\max} = \min_{i : \; d_i > \epsilon_d} \frac{(x_B)_i + \epsilon_p}{d_i}.$$
-- **Pass 2 (Largest-Pivot Choice):** Among all candidate rows $i$ satisfying $\frac{(x_B)_i}{d_i} \le \theta_{\max}$ and $d_i > \epsilon_d$, pick the row with the **largest pivot $|d_i|$**. This prefers well-conditioned pivots and drastically reduces degenerate zero-step cycling. *(Dual Simplex uses the exact mirror two-pass test on $|\bar{c}_j / \bar{a}_{rj}|$ with dual tolerance $\epsilon_d$.)*
+- **Pass 1 (Tolerance-Relaxed Limit):** Using primal feasibility tolerance $\epsilon_p$ (typically $10^{-7}$) and pivot-zero threshold $\epsilon_{\text{piv}}$ (distinct from dual tolerance $\epsilon_d$), compute the maximum step allowed without exceeding tolerance:
+  $$\theta_{\max} = \min_{i : \; d_i > \epsilon_{\text{piv}}} \frac{(x_B)_i + \epsilon_p}{d_i}.$$
+- **Pass 2 (Largest-Pivot Choice):** Among all candidate rows $i$ satisfying $\frac{(x_B)_i}{d_i} \le \theta_{\max}$ and $d_i > \epsilon_{\text{piv}}$, pick the row with the **largest pivot $|d_i|$**. This prefers well-conditioned pivots and drastically reduces degenerate zero-step cycling. *(Dual Simplex uses the exact mirror two-pass test on $|\bar{c}_j / \bar{a}_{rj}|$ with dual tolerance $\epsilon_d$ and pivot threshold $\epsilon_{\text{piv}}$.)*
 
 ### 3.3 Steepest-Edge Pricing
 Dantzig's rule ($\max |\bar{c}_j|$) is easily fooled by variable scaling: rescaling $x_j$ by $1000\times$ multiplies $\bar{c}_j$ by $1000\times$ without changing the polytope. **Steepest-Edge pricing** normalizes each candidate's reduced cost by the squared Euclidean length of its movement direction in basic coordinates:

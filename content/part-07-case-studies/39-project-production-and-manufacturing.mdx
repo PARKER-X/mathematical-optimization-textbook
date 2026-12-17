@@ -128,7 +128,7 @@ def solve_production_mix():
 
     print("Status:", pulp.LpStatus[m.status], "| Net Profit:", pulp.value(m.objective))
     for p in products:
-        print(f"  {p}: active={int(y[p].varValue)}, qty={int(x[p].varValue)}")
+        print(f"  {p}: active={int(round(y[p].varValue))}, qty={int(round(x[p].varValue))}")
     return {"status": pulp.LpStatus[m.status], "profit": pulp.value(m.objective)}
 
 

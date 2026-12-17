@@ -41,6 +41,10 @@ For smooth unconstrained $\min_{x \in \mathbb{R}^n} f(x)$:
   ]}
 />
 
+Specifically, when $Q = Q^T$ is symmetric, the matrix calculus rule
+$$\nabla_x \left(\frac{1}{2} x^T Q x - b^T x + c\right) = Q x - b$$
+generalizes $\frac{d}{dx}\left(\frac{1}{2} q x^2 - bx + c\right) = qx - b$ cleanly to $n$ dimensions—and the $\frac{1}{2}$ factor is placed there purposefully so it cancels the factor of $2$ from differentiating quadratic squares!
+
 ## 2. Worked Examples & Interactive Descent
 
 <WorkedExample number="23.1" title="Solving and Certifying a 2D Quadratic Bowl">

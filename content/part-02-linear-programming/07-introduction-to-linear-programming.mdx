@@ -29,6 +29,13 @@ A furniture maker produces **Desks ($x_1$)** and **Tables ($x_2$)** using Carpen
 
 For any $\le$ constraint $a_i^T x \le b_i$, **slack** is $s_i = b_i - a_i^T x \ge 0$. For a $\ge$ constraint $a_i^T x \ge b_i$, **surplus** is $e_i = a_i^T x - b_i \ge 0$. When $s_i = 0$ (or $e_i = 0$), the constraint is **binding**—it actively restricts the solution.
 
+### Four Core Assumptions of Linear Programming
+Before trusting an LP model, check that your problem satisfies four structural assumptions:
+1. **Proportionality:** Making $2\times$ as many desks consumes exactly $2\times$ the carpentry hours and earns $2\times$ the profit (no setup fees or diminishing returns).
+2. **Additivity:** Total resource use and total profit equal the exact sum across individual products (no cross-product synergy terms like $x_1 x_2$).
+3. **Divisibility:** Fractional outputs such as $3.5$ hours or $2.7$ liters are allowed; indivisible items need Integer Programming (Part III).
+4. **Certainty:** Parameters ($c, A, b$) are treated as known deterministic constants rather than uncertain random variables.
+
 ## 3. Worked Examples & Interactive Sandbox
 
 <WorkedExample number="7.1" title="Slack, Surplus & Binding Constraints in Action">

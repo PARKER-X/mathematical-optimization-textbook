@@ -23,6 +23,14 @@ Let $z_A, z_B \in \{0, 1\}$ represent yes/no decisions:
 - **At least one ($A \lor B$):** $z_A + z_B \ge 1$
 - **Fixed-charge activation ($x > 0 \implies z = 1$):** $0 \le x \le M z$
 
+| Logical Rule | Linear Encoding ($z \in \{0, 1\}$) | Meaning |
+| :--- | :--- | :--- |
+| **AND** ($z = z_A \land z_B$) | $z \le z_A, \; z \le z_B, \; z \ge z_A + z_B - 1$ | $z = 1$ iff both $A$ and $B$ hold |
+| **OR** ($A \lor B$) | $z_A + z_B \ge 1$ | At least one of $A, B$ is chosen |
+| **XOR** ($A \oplus B$) | $z_A + z_B = 1$ | Exactly one of $A, B$ is chosen |
+| **Implication** ($B \implies A$) | $z_B \le z_A$ | Selecting $B$ forces selecting $A$ |
+| **Indicator** ($z = 1 \implies a^T x \le b$) | $a^T x \le b + M(1 - z)$ | Activates linear rule only when $z = 1$ |
+
 ## 2. The Big-M Trap (Interactive Experiment)
 
 <CommonMistake title="The Big-M Trap">

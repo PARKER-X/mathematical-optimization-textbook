@@ -98,9 +98,9 @@ Evaluate the new objective $Z = 10x_1 + 30x_2$ at all four extreme points from W
 
 Comparing all four corner values ($0, 50, 150, 165$), the optimal vertex shifts from $(3, 4)$ to **$(x_1^*, x_2^*) = (0, 5.5)$** with $Z^* = 165\text{ USD}$.
 
-#### 4. Verification & Dual Check
-- **Primal feasibility at $(0, 5.5)$:** Carpentry $2(0) + 5.5 = 5.5 \le 10$ ($s_1 = 4.5\text{ hr} > 0$, non-binding); Finishing $0 + 2(5.5) = 11 \le 11$ ($s_2 = 0\text{ hr}$, binding).
-- **Dual & Reduced Cost check:** Since $s_1 > 0$, Complementary Slackness forces $y_1^* = 0\text{ USD/hr}$. Since $x_2^* = 5.5 > 0$, $y_1^* + 2y_2^* = 30 \implies y_2^* = 15\text{ USD/hr}$. Then Desk reduced cost is $\bar{c}_1 = 10 - (2y_1^* + y_2^*) = 10 - 15 = -5\text{ USD/desk} < 0$, and Dual value $b^T y^* = 10(0) + 11(15) = 165\text{ USD} = Z^*$!
+#### 4. Verification & Geometric Preview of Shadow Prices
+- **Primal feasibility at $(0, 5.5)$:** Only the Finishing line ($x_1 + 2x_2 = 11$) touches $(0, 5.5)$ ($s_2 = 0\text{ hr}$, binding), while Carpentry stops short at $5.5 \le 10$ ($s_1 = 4.5\text{ hr} > 0$, non-binding).
+- **Marginal value check (preview of Duality & Complementary Slackness in Chapter 12):** Because Carpentry still has $4.5$ idle hours, extra Carpentry time has zero marginal value ($y_1^* = 0\text{ USD/hr}$), whereas each extra Finishing hour adds $y_2^* = 15\text{ USD/hr}$ (so $10(0) + 11(15) = 165\text{ USD} = Z^*$, while each Desk has negative reduced cost $10 - 15 = -5\text{ USD}$).
 
 </ExpandableSolution>
 </Exercise>

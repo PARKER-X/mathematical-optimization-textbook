@@ -108,7 +108,8 @@ export async function runOptimizationJob(
   apiBase: string,
   apiKey: string,
   payload: ProductionPayload,
-  pollIntervalMs = 1000
+  pollIntervalMs = 1000,
+  maxPollAttempts = 60
 ): Promise<JobStatusResponse> {
   const submitRes = await fetch(\`\${apiBase}/v1/jobs\`, {
     method: "POST",
@@ -119,12 +120,12 @@ export async function runOptimizationJob(
     },
     body: JSON.stringify(payload),
   });
-  if (submitRes.status !== 202 && !submitRes.ok) {
+  if (!submitRes.ok) {
     throw new Error(\`Job submission failed (\${submitRes.status})\`);
   }
   const { job_id } = (await submitRes.json()) as JobStatusResponse;
 
-  while (true) {
+  for (let attempt = 0; attempt < maxPollAttempts; attempt++) {
     const pollRes = await fetch(\`\${apiBase}/v1/jobs/\${job_id}\`, {
       headers: { "X-API-Key": apiKey },
     });
@@ -137,6 +138,7 @@ export async function runOptimizationJob(
     }
     await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
   }
+  throw new Error(\`Polling timed out after \${maxPollAttempts} attempts for job \${job_id}\`);
 }`}
 />
 
@@ -146,7 +148,7 @@ In local single-process development, FastAPI's built-in `BackgroundTasks` works 
 
 ## 6. Immutable PostgreSQL Schema for Reproducibility
 
-Never overwrite input rows in place after a solve. Store an immutable `dataset_version_id`, `idempotency_key` (`UNIQUE (org_id, idempotency_key)` to prevent duplicate jobs on network retries), a composite tenant-safe foreign key `(org_id, dataset_version_id)`, `model_version`, and `solver_config` JSONB snapshot on every `optimization_jobs` record—alongside `idx_jobs_org_status` for fast tenant concurrency-quota checks:
+Never overwrite input rows in place after a solve. Store an immutable `dataset_version_id`, hashed tenant credentials (`api_key_hash` rather than plaintext keys), `idempotency_key` (`UNIQUE (org_id, idempotency_key)` to prevent duplicate jobs on network retries), a `CHECK` constraint enforcing valid lifecycle states (`QUEUED`, `RUNNING`, `COMPLETED`, `FAILED`), a composite tenant-safe foreign key `(org_id, dataset_version_id)`, `model_version`, and `solver_config` JSONB snapshot on every `optimization_jobs` record—alongside `idx_jobs_org_status` for fast tenant concurrency-quota checks:
 
 <PythonCode
   filename="opt_saas/schema.sql"
@@ -154,6 +156,7 @@ Never overwrite input rows in place after a solve. Store an immutable `dataset_v
   code={`CREATE TABLE organizations (
   id UUID PRIMARY KEY,
   name TEXT NOT NULL,
+  api_key_hash TEXT NOT NULL UNIQUE,
   plan_tier TEXT NOT NULL DEFAULT 'pro',
   max_concurrent_jobs INT NOT NULL DEFAULT 3
 );
@@ -173,7 +176,7 @@ CREATE TABLE optimization_jobs (
   dataset_version_id UUID NOT NULL,
   idempotency_key TEXT NOT NULL,
   model_version TEXT NOT NULL,
-  status TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('QUEUED', 'RUNNING', 'COMPLETED', 'FAILED')),
   solver_config JSONB NOT NULL,
   result_summary JSONB,
   solve_seconds NUMERIC,

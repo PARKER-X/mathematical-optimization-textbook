@@ -39,6 +39,10 @@ Writing $2x_1 + x_2 \le 100$ works for two products. A real supply chain has $50
 - A **basis** for $\mathbb{R}^m$ is any set of $m$ linearly independent vectors; stacking them into $B \in \mathbb{R}^{m \times m}$ guarantees $B^{-1}$ exists!
 </Definition>
 
+Before splitting columns abstractly, look at our $2$-machine workshop ($2x_1 + x_2 \le 100, \; x_1 + 2x_2 \le 80$) with non-negative slack hours $s_1, s_2 \ge 0$ added so every row becomes an exact equality:
+$$\begin{bmatrix} 2 & 1 & 1 & 0 \\ 1 & 2 & 0 & 1 \end{bmatrix} \begin{bmatrix} x_1 \\ x_2 \\ s_1 \\ s_2 \end{bmatrix} = \begin{bmatrix} 100 \\ 80 \end{bmatrix}.$$
+There are $m = 2$ equations and $n = 4$ unknowns. Picking $2$ active variables (e.g. $x_1, x_2$ or $s_1, s_2$) for the $2 \times 2$ invertible matrix $B$ and setting the remaining $n - m = 2$ non-basic variables in $N$ to zero yields a unique corner point!
+
 <StepDerivation
   title="From Ax = b to a Basic Feasible Solution"
   steps={[

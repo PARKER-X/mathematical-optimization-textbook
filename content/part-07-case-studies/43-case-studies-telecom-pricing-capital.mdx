@@ -66,6 +66,8 @@ budget_constraint = cp.sum(x) <= budget
 
 prob = cp.Problem(cp.Maximize(conversions), [budget_constraint])
 prob.solve()
+if prob.status not in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE) or x.value is None:
+    raise RuntimeError(f"Optimization failed: {prob.status}")
 
 print("Optimal Spend ($k):", np.round(x.value, 2))
 print("Expected Conversions:", round(prob.value, 2))
@@ -93,11 +95,11 @@ print("Budget Shadow Price mu*:", round(float(budget_constraint.dual_value), 4))
       explanation: "CVXPY converts log() into exponential-cone constraints and solves to certified global optimality.",
     },
     {
-      lines: "L15-L17",
+      lines: "L15-L19",
       startLine: 15,
-      endLine: 17,
-      title: "Reading Primal Spend & KKT Multiplier mu*",
-      explanation: "Prints optimal spend x* per channel and reads the exact KKT shadow price mu* directly from budget_constraint.dual_value!",
+      endLine: 19,
+      title: "Status Gate, Primal Spend & KKT Multiplier mu*",
+      explanation: "Guards against non-optimal/None returns, then prints optimal spend x* per channel and reads the exact KKT shadow price mu* from budget_constraint.dual_value!",
     },
   ]}
 />

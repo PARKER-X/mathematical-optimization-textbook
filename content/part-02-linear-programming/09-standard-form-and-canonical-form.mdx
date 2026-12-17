@@ -40,7 +40,7 @@ Real models have $\le$, $\ge$, $=$, $\max$, $\min$, and variables that can be ne
     },
     {
       title: "Add Slack (<=) or Subtract Surplus (>=)",
-      body: "Introduce non-negative variables s_i >= 0 or e_i >= 0 so every inequality becomes an exact equality.",
+      body: "Introduce non-negative variables s_i >= 0 (added to <= bounds) or e_i >= 0 (subtracted from >= bounds) so every inequality becomes an exact equality.",
       formula: "a^T x + s_i = b_i,   a^T x - e_i = b_i",
     },
     {
@@ -50,6 +50,8 @@ Real models have $\le$, $\ge$, $=$, $\max$, $\min$, and variables that can be ne
     },
   ]}
 />
+
+> **Why is surplus $e_i$ *subtracted* rather than added?** Whenever an inequality points $\ge$ (such as $-a^T x \ge 5$ after flipping a negative right-hand side), the left-hand side can *exceed* $b_i$ by an excess $e_i \ge 0$, so you **subtract** that excess ($a^T x - e_i = b_i$) to bring the equation cleanly back down to $b_i$.
 
 ## 2. Worked Examples
 

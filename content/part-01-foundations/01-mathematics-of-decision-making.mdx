@@ -56,7 +56,7 @@ If you only sold one product, no mathematics would be needed—you would simply 
 - **Constraints:** Hard physical or business limits on $x$.
 </Definition>
 
-Checking units on both sides of every inequality prevents 90% of modeling errors:
+Checking units on both sides of every inequality prevents 90% of modeling errors (below, `s.t.` stands for **"subject to"**):
 
 <EquationBlock
   tex="\max_{x_1, x_2} \; 40x_1 + 50x_2 \quad \text{s.t.} \quad 2x_1 + x_2 \le 100, \quad x_1 + 2x_2 \le 80, \quad x_1, x_2 \ge 0"
@@ -128,6 +128,8 @@ Experiment interactively by toggling constraints on and off below to see when a 
   hint="Multiply 40 * 40 + 50 * 20."
   explanation="40(40) + 50(20) = 1600 + 1000 = 2600 USD."
 />
+
+Notice in the Python call below why we pass negative profit weights `c=[-40, -50]`: `scipy.optimize.linprog` **always minimizes** $c^T x$, so maximizing profit $40x_1 + 50x_2$ is identical to minimizing $-40x_1 - 50x_2$ and negating `-res.fun` back to $+2600$:
 
 <PythonCode
   filename="ch01_workshop.py"

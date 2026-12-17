@@ -48,12 +48,12 @@ If $f$ is convex on a convex set $C$, any **local minimum** $x^* \in C$ is a **g
     },
     {
       title: "Walk slightly toward y using convexity",
-      body: "Because C is convex, x_lam = (1 - lam)x* + lam*y stays inside C for any tiny lam in (0, 1]. Apply Jensen's inequality.",
-      formula: "f(x_lam) <= (1 - lam)f(x*) + lam f(y) = f(x*) + lam(f(y) - f(x*)) < f(x*)",
+      body: "Because C is convex, the point x(λ) = (1 - λ)x* + λy stays inside C for any tiny step λ in (0, 1]. Apply Jensen's inequality.",
+      formula: "f((1 - λ)x* + λy) <= (1 - λ)f(x*) + λ f(y) = f(x*) + λ(f(y) - f(x*)) < f(x*)",
     },
     {
       title: "Contradiction!",
-      body: "For arbitrarily small lam > 0, x_lam is inside any tiny neighborhood around x* yet strictly beats f(x*), contradicting that x* was a local minimum.",
+      body: "For arbitrarily small λ > 0, x(λ) sits inside any tiny neighborhood around x* yet strictly beats f(x*), contradicting that x* was a local minimum.",
       formula: "Local Minimum ==> Global Minimum",
     },
   ]}
@@ -68,7 +68,7 @@ In advertising, response follows $R(x) = \alpha \ln(1 + x)$ for spend $x \ge 0$ 
 #### 2. Step-by-Step Second-Derivative Proof
 1. First derivative (marginal conversions per dollar): $R'(x) = \frac{\alpha}{1 + x} > 0$ (more spend always helps, but slows down).
 2. Second derivative: $R''(x) = -\frac{\alpha}{(1 + x)^2} < 0$ for all $x \ge 0$.
-3. Because $R''(x) < 0$, $R(x)$ is **strictly concave** (equivalently $-R(x)$ is strictly convex), so any KKT solution is the unique **global optimum**!
+3. Because $R''(x) < 0$, $R(x)$ is **strictly concave** (equivalently $-R(x)$ is strictly convex), so any stationary point or constrained boundary optimum (formalized in Chapter 25) is the unique **global optimum**!
 </WorkedExample>
 
 <WorkedExample number="6.2" title="Why Discrete Sets Break Convexity">

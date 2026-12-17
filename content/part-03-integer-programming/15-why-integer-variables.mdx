@@ -43,7 +43,7 @@ Maximize $Z = 5x_1 + 4x_2$ subject to $x_1 + x_2 \le 4.5$, $2x_1 + x_2 \le 7.2$,
 - **Cargo Ships / Warehouses ($y \approx 1.4$):** Rounding $1.4 \to 1$ cuts fleet capacity by $29\%$; rounding $1.4 \to 2$ blows up CapEx by $43\%$—integrality is mandatory!
 </WorkedExample>
 
-Explore how LP optima sit outside the discrete integer lattice below:
+Explore below how a continuous LP optimum can sit strictly outside the discrete integer lattice (note: the interactive explorer uses objective $5x_1 + 3x_2$ over $2x_1 + x_2 \le 7.8, \; x_1 + 2x_2 \le 6$ to highlight its fractional optimum $(3.2, 1.4)$ vs integer corner $(3, 1)$, whereas Worked Example 15.1 used $5x_1 + 4x_2$):
 
 <LPRelaxationBranchBoundViz />
 

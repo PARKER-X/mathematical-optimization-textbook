@@ -43,6 +43,8 @@ for i in warehouses:
         m += x[i, j] <= demand[j] * y[i]  # Disaggregate tightening cut
 
 m.solve(pulp.PULP_CBC_CMD(msg=False, gapRel=0.01, timeLimit=30))
+if m.status != pulp.LpStatusOptimal:
+    raise RuntimeError(f"Optimization failed: {pulp.LpStatus[m.status]}")
 print("Total Cost:", pulp.value(m.objective))`}
 />
 
@@ -68,6 +70,8 @@ bl = np.array([40, 50, 30, -np.inf, -np.inf])
 bu = np.array([40, 50, 30, 0, 0])
 
 res = milp(c=c, integrality=integrality, bounds=Bounds(lb, ub), constraints=LinearConstraint(A, bl, bu))
+if not res.success or res.x is None:
+    raise RuntimeError(f"MILP failed: {res.message}")
 print("Status:", res.message, "Total Cost:", res.fun, "Open:", res.x[:2])`}
 />
 

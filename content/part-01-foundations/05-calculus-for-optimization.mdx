@@ -19,7 +19,9 @@ readingTime: "24 min"
 
 When cost or error is a smooth curved surface $f(x_1, \dots, x_n)$, there are no sharp polytope corners. How do we know we are at the bottom of a valley—and which direction points downhill?
 
-## 2. Gradients and Directional Derivatives
+## 2. From 1D Slope to Gradients and Directional Derivatives
+
+Think first in one dimension: for a single-variable parabola $f(x) = (x - 3)^2$, the derivative $f'(x) = 2(x - 3)$ measures the slope. At the bottom of the curve, the slope vanishes ($f'(x^*) = 0 \implies x^* = 3$); away from the bottom, stepping opposite the slope ($x_{k+1} = x_k - \eta f'(x_k)$ with small step size $\eta > 0$) walks steadily downhill. Multivariable optimization generalizes slope to a vector—the **gradient**.
 
 <Definition number="5.1" title="Gradient and Directional Derivative">
 The **gradient** $\nabla f(x) = \left[\frac{\partial f}{\partial x_1}, \dots, \frac{\partial f}{\partial x_n}\right]^T$ collects all first partial derivatives. The **directional derivative** along unit vector $d$ is:

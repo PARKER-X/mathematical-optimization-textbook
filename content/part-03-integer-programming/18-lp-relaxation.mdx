@@ -34,6 +34,8 @@ Consider a single warehouse ($f_1 = 1000$ USD fixed opening cost, capacity $K_1 
    Now the LP relaxation forces $y_1 \ge \frac{20}{20} = 1.0$, recovering the exact $1000$ USD cost (**$0\%$ gap!**).
 </WorkedExample>
 
+> **What is a Valid Inequality?** A **valid inequality** is any linear inequality that is satisfied by *every* true integer-feasible solution, even though it cuts off fractional corners of a loose LP relaxation—shrinking the integrality gap without losing a single valid discrete plan.
+
 Experiment with how $M$ controls the relaxation gap below:
 
 <BigMRelaxationGapViz />

@@ -107,7 +107,8 @@ Open-source solvers such as **HiGHS** and **CBC** do not ship a native LP/MILP I
 
 <PythonCode
   filename="ch38_iis_deletion_filter.py"
-  code={`import pulp
+  code={`import math
+import pulp
 
 
 def _default_solver():
@@ -118,7 +119,21 @@ def _default_solver():
     return pulp.PULP_CBC_CMD(msg=False)
 
 
+def _check_variable_bounds(model: pulp.LpProblem) -> None:
+    for v in model.variables():
+        lb, ub = v.lowBound, v.upBound
+        if lb is not None and ub is not None and lb > ub + 1e-9:
+            raise ValueError(f"Infeasible bounds on {v.name}: [{lb}, {ub}]")
+        if v.cat in (pulp.LpInteger, pulp.LpBinary):
+            lo = math.ceil(lb - 1e-9) if lb is not None else None
+            hi = math.floor(ub + 1e-9) if ub is not None else None
+            if lo is not None and hi is not None and lo > hi:
+                raise ValueError(f"Empty integer interval on {v.name}: [{lb}, {ub}]")
+
+
 def _is_feasible(model: pulp.LpProblem, keep_names: set[str], solver) -> bool:
+    if not keep_names:
+        return True  # Variable bounds were already verified
     sub = pulp.LpProblem("IIS_Check", pulp.LpMinimize)
     sub += pulp.LpAffineExpression(constant=0)  # Pure feasibility check
     for name in keep_names:
@@ -128,9 +143,8 @@ def _is_feasible(model: pulp.LpProblem, keep_names: set[str], solver) -> bool:
 
 def deletion_filter_iis(model: pulp.LpProblem, solver=None) -> list[str]:
     """Isolate a minimal infeasible constraint subset using any PuLP solver."""
+    _check_variable_bounds(model)
     solver = solver or _default_solver()
-    if not _is_feasible(model, set(), solver):
-        raise ValueError("Variable bounds alone are infeasible (check lb > ub).")
 
     candidate = list(model.constraints.keys())
     if _is_feasible(model, set(candidate), solver):
