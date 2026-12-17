@@ -78,6 +78,9 @@ export function SiteHeader({
             <a href="#live-lab" className="hover:text-ink transition-colors">
               Simulator
             </a>
+            <a href="#sponsors" className="hover:text-ink transition-colors">
+              Sponsors
+            </a>
           </nav>
         )}
 
