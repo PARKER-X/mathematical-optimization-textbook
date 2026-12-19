@@ -528,15 +528,19 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
               <span className="rounded border border-[var(--border-color)] bg-surface px-2 py-0.5 text-muted">
                 SPONSORED BY
               </span>
-              <a
-                href="https://www.gaganlabs.co.in/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded border border-[var(--border-color)] bg-[#5eead4] px-2.5 py-0.5 font-bold text-slate-950 hover:opacity-90 transition-opacity"
-              >
-                <span>Gagan Labs</span>
-                <ExternalLink className="h-3 w-3" />
-              </a>
+              {SPONSORS.map((sponsor) => (
+                <a
+                  key={sponsor.id}
+                  href={sponsor.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ backgroundColor: sponsor.badgeColor }}
+                  className="inline-flex items-center gap-1 rounded border border-[var(--border-color)] px-2.5 py-0.5 font-bold text-slate-950 hover:opacity-90 transition-opacity"
+                >
+                  <span>{sponsor.name}</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              ))}
               <a
                 href="#sponsors"
                 className="text-muted underline underline-offset-4 hover:text-ink transition-colors"
