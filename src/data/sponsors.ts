@@ -25,18 +25,28 @@ export const SPONSORS: SponsorEntry[] = [
     ],
     badgeColor: "#5eead4",
   },
+  {
+    id: "eqwitty",
+    name: "Eqwitty",
+    url: "https://tryeqwitty.com/",
+    tier: "Supporting Partner",
+    tagline: "Business Evaluation & Investor Pitch Readiness",
+    description:
+      "Supporting open Mathematical Optimization and commercial SaaS education. Eqwitty helps startup founders and investors evaluate business readiness, unit economics, market evidence, and investor presentations.",
+    focusAreas: [
+      "Business Evaluation",
+      "Unit Economics",
+      "Pitch Readiness",
+    ],
+    badgeColor: "#fcd34d",
+  },
 ];
 
 export const UPCOMING_SPONSOR_SLOTS = [
   {
-    slot: "PARTNER SLOT 02",
-    label: "More Sponsors Joining Soon",
-    note: "Supporting open-access Linear, Integer, MILP & Nonlinear Optimization education.",
-  },
-  {
     slot: "PARTNER SLOT 03",
-    label: "Open Industry & Academic Cohort",
-    note: "Solver vendors, OR consultancies, and supply-chain engineering teams welcome.",
+    label: "More Sponsors Joining Soon",
+    note: "Solver vendors, OR consultancies, and supply-chain engineering teams supporting open technical textbooks.",
   },
 ];
 
