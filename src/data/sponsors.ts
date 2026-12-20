@@ -40,11 +40,26 @@ export const SPONSORS: SponsorEntry[] = [
     ],
     badgeColor: "#fcd34d",
   },
+  {
+    id: "cleer-vision",
+    name: "Cleer Vision",
+    url: "https://vision.cleersoftware.com/",
+    tier: "Supporting Partner",
+    tagline: "Warehouse Workflow Intelligence, Time Studies & Activity-Based Pricing",
+    description:
+      "Supporting open Operations Research and logistics education. Cleer Vision turns recorded warehouse work into mapped workflows, timed SOPs, 5S/Gemba audits, cross-site comparisons, and activity-based pricing.",
+    focusAreas: [
+      "Warehouse Workflows",
+      "Time & Motion Studies",
+      "Activity-Based Pricing",
+    ],
+    badgeColor: "#fdba74",
+  },
 ];
 
 export const UPCOMING_SPONSOR_SLOTS = [
   {
-    slot: "PARTNER SLOT 03",
+    slot: "PARTNER SLOT 04",
     label: "More Sponsors Joining Soon",
     note: "Solver vendors, OR consultancies, and supply-chain engineering teams supporting open technical textbooks.",
   },
