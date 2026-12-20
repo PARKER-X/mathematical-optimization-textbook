@@ -1187,7 +1187,11 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
             {UPCOMING_SPONSOR_SLOTS.map((slot) => (
               <div
                 key={slot.slot}
-                className="flex flex-col justify-between rounded-xl border-[1.5px] border-dashed border-[var(--border-color)] bg-paper/50 p-5"
+                className={`flex flex-col justify-between rounded-xl border-[1.5px] border-dashed border-[var(--border-color)] bg-paper/50 p-5 ${
+                  SPONSORS.length % 3 === 0
+                    ? "lg:col-span-3 lg:flex-row lg:items-center lg:gap-6"
+                    : ""
+                }`}
               >
                 <div className="space-y-2">
                   <div className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted">
@@ -1200,7 +1204,11 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                     {slot.note}
                   </p>
                 </div>
-                <div className="mt-4 pt-3 border-t border-hairline font-mono text-[11px] text-muted">
+                <div
+                  className={`mt-4 pt-3 border-t border-hairline font-mono text-[11px] text-muted shrink-0 ${
+                    SPONSORS.length % 3 === 0 ? "lg:mt-0 lg:pt-0 lg:border-t-0" : ""
+                  }`}
+                >
                   Status: <span className="font-semibold text-ink">More sponsors on the way</span>
                 </div>
               </div>
