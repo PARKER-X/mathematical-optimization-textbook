@@ -66,6 +66,129 @@ Suppose a scheduling rule demands $x_1 + x_2 \ge 6$ (at least 6 workers) while b
 In the Big-M method ($\min \; c^T x + M a_1$), engineers often set $M = 10^{12}$ "to be safe." When combined with real unit costs $c_j \approx 10^{-3}$, the ratio $M / c_j = 10^{15}$ approaches IEEE-754 double precision ($10^{16}$), erasing significant digits during $B^{-1}$ Gaussian elimination and falsely declaring feasible LPs infeasible! **Two-Phase Simplex** keeps Phase I coefficients near $1.0$ and avoids this trap.
 </WorkedExample>
 
+<WorkedExample number="11.4" title="Complete Two-Phase Simplex Tableau Trace (Two Artificials)">
+#### 1. Problem & Standard Form
+Minimize $Z = 5x_1 + 2x_2$ subject to $x_1 + x_2 \ge 4$, $2x_1 + x_2 = 6$, and $x_1, x_2 \ge 0$.
+Introduce surplus $e_1 \ge 0$ and two artificial variables $a_1, a_2 \ge 0$:
+$$x_1 + x_2 - e_1 + a_1 = 4 \quad (R_1), \qquad 2x_1 + x_2 + a_2 = 6 \quad (R_2).$$
+
+#### 2. Phase I — Minimize $W = a_1 + a_2$
+Start with basis $B = \{a_1, a_2\}$. Writing the minimization objective row as $W + \sum (-\bar{c}_j) x_j = W_0$ (so a **positive** entry in $R_0$ means $\bar{c}_j < 0$, which lowers $W$), substitute $a_1 = 4 - x_1 - x_2 + e_1$ and $a_2 = 6 - 2x_1 - x_2$ into $W = a_1 + a_2$:
+$$W = 10 - 3x_1 - 2x_2 + e_1 \iff W + 3x_1 + 2x_2 - e_1 = 10 \quad (R_0).$$
+
+**Phase I — Tableau 0 ($B = \{a_1, a_2\}$, $W = 10$):**
+
+| Basic | $x_1$ | $x_2$ | $e_1$ | $a_1$ | $a_2$ | RHS | Ratio |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| $W$ ($R_0$) | $3$ | $2$ | $-1$ | $0$ | $0$ | $10$ | — |
+| $a_1$ ($R_1$) | $1$ | $1$ | $-1$ | $1$ | $0$ | $4$ | $4 / 1 = 4$ |
+| $a_2$ ($R_2$) | **$2$** | $1$ | $0$ | $0$ | $1$ | $6$ | $6 / 2 = 3$ |
+
+- Pivot $x_1$ in ($+3$ most positive in $R_0$), $a_2$ leaves ($R_2$): divide $R_2$ by $2$, then $R_1 \leftarrow R_1 - R_2^{\text{new}}$ and $R_0 \leftarrow R_0 - 3R_2^{\text{new}}$.
+
+**Phase I — Tableau 1 ($B = \{a_1, x_1\}$, $W = 1$):**
+
+| Basic | $x_1$ | $x_2$ | $e_1$ | $a_1$ | $a_2$ | RHS | Ratio |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| $W$ ($R_0$) | $0$ | $1/2$ | $-1$ | $0$ | $-3/2$ | $1$ | — |
+| $a_1$ ($R_1$) | $0$ | **$1/2$** | $-1$ | $1$ | $-1/2$ | $1$ | $1 / (1/2) = 2$ |
+| $x_1$ ($R_2$) | $1$ | $1/2$ | $0$ | $0$ | $1/2$ | $3$ | $3 / (1/2) = 6$ |
+
+- Pivot $x_2$ in ($+1/2$ in $R_0$), $a_1$ leaves ($R_1$): multiply $R_1$ by $2$, then $R_2 \leftarrow R_2 - \frac{1}{2}R_1^{\text{new}}$ and $R_0 \leftarrow R_0 - \frac{1}{2}R_1^{\text{new}}$.
+
+**Phase I — Tableau 2 ($B = \{x_2, x_1\}$, $W^* = 0$):**
+
+| Basic | $x_1$ | $x_2$ | $e_1$ | $a_1$ | $a_2$ | RHS |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| $W$ ($R_0$) | $0$ | $0$ | $0$ | $-1$ | $-1$ | $0$ |
+| $x_2$ ($R_1$) | $0$ | $1$ | $-2$ | $2$ | $-1$ | $2$ |
+| $x_1$ ($R_2$) | $1$ | $0$ | $1$ | $-1$ | $1$ | $2$ |
+
+All $R_0$ entries are $\le 0$ and $W^* = 0$! We found a valid BFS $(x_1, x_2, e_1) = (2, 2, 0)$.
+
+#### 3. Phase II — Drop $a_1, a_2$ and Optimize $Z = 5x_1 + 2x_2$
+Price out basic $x_2 = 2 + 2e_1$ and $x_1 = 2 - e_1$ in $Z - 5x_1 - 2x_2 = 0$ (add $2R_1 + 5R_2$):
+$$Z + e_1 = 14 \quad (R_0).$$
+
+**Phase II — Tableau 0 $\to$ Tableau 1 (Pivot $e_1$ in, $x_1$ leaves):**
+
+| Stage | Basic | $x_1$ | $x_2$ | $e_1$ | RHS | Operation |
+| :--- | :--- | ---: | ---: | ---: | ---: | :--- |
+| Iter 0 | $Z$ ($R_0$) | $0$ | $0$ | $1$ | $14$ | $\bar{c}_{e_1} = -1 < 0 \implies e_1$ enters |
+| Iter 0 | $x_2$ ($R_1$) | $0$ | $1$ | $-2$ | $2$ | Negative pivot col ($-2 \le 0$) |
+| Iter 0 | $x_1$ ($R_2$) | $1$ | $0$ | **$1$** | $2$ | Ratio $2/1 = 2 \implies x_1$ leaves |
+| **Opt** | $Z$ ($R_0$) | $-1$ | $0$ | $0$ | **$12$** | $Z = 12 + x_1$ (all $R_0 \le 0$, **Optimal!**) |
+| **Opt** | $x_2$ ($R_1$) | $2$ | $1$ | $0$ | $6$ | $x_2^* = 6$ |
+| **Opt** | $e_1$ ($R_2$) | $1$ | $0$ | $1$ | $2$ | $e_1^* = 2$ ($x_1^* = 0$) |
+
+**Verified optimum:** $(x_1^*, x_2^*) = (0, 6)$ with $0 + 6 = 6 \ge 4$, $2(0) + 6 = 6$, and $Z^* = 5(0) + 2(6) = 12$.
+</WorkedExample>
+
+<WorkedExample number="11.5" title="Numerical Big-M Trace on the Same LP (M = 100)">
+Solve $\min \; Z_M = 5x_1 + 2x_2 + 100 a_1 + 100 a_2$ on the same constraints. Pricing out $a_1, a_2$ ($R_0 \leftarrow R_0 + 100R_1 + 100R_2$) gives:
+$$Z_M + 295 x_1 + 198 x_2 - 100 e_1 = 1000.$$
+
+| Step | Basis | $R_0$ ($x_1, x_2, e_1, a_1, a_2$) | RHS ($Z_M$) | Pivot Choice |
+| :--- | :--- | :--- | ---: | :--- |
+| Iter 0 | $\{a_1, a_2\}$ | $[295, \; 198, \; -100, \; 0, \; 0]$ | $1000$ | $x_1$ enters ($295$), $a_2$ leaves ($\min\{4, 3\}$) |
+| Iter 1 | $\{a_1, x_1\}$ | $[0, \; 101/2, \; -100, \; 0, \; -295/2]$ | $115$ | $x_2$ enters ($50.5$), $a_1$ leaves ($\min\{2, 6\}$) |
+| Iter 2 | $\{x_2, x_1\}$ | $[0, \; 0, \; 1, \; -101, \; -97]$ | $14$ | $e_1$ enters ($+1$), $x_1$ leaves (ratio $2$) |
+| **Iter 3** | $\{x_2, e_1\}$ | $[-1, \; 0, \; 0, \; -100, \; -98]$ | **$12$** | All $R_0 \le 0 \implies$ **Optimal $(0, 6)$**! |
+
+Notice how Big-M performs the exact same sequence of basis pivots as Phase I + Phase II combined, while carrying $M = 100$ inside every objective entry.
+</WorkedExample>
+
+<PythonCode
+  filename="ch11_two_phase_big_m.py"
+  code={`import numpy as np
+
+def simplex_min(c, A, b, basis):
+    """Minimal tableau Simplex for min c^T x s.t. Ax = b, x >= 0."""
+    m, n = A.shape
+    tab = np.zeros((m + 1, n + 1), dtype=float)
+    tab[1:, :n] = A
+    tab[1:, -1] = b
+    tab[0, :n] = -c  # R0: Z - c^T x = 0
+    for r, col in enumerate(basis):
+        tab[0] -= tab[0, col] * tab[r + 1]  # price out basic variables
+
+    while np.max(tab[0, :-1]) > 1e-9:
+        enter = int(np.argmax(tab[0, :-1]))
+        col = tab[1:, enter]
+        ratios = np.where(col > 1e-12, tab[1:, -1] / col, np.inf)
+        leave_row = int(np.argmin(ratios)) + 1
+        tab[leave_row] /= tab[leave_row, enter]
+        for r in range(m + 1):
+            if r != leave_row:
+                tab[r] -= tab[r, enter] * tab[leave_row]
+        basis[leave_row - 1] = enter
+
+    x = np.zeros(n)
+    for r, col in enumerate(basis):
+        x[col] = tab[r + 1, -1]
+    return x, float(tab[0, -1]), basis
+
+# Columns: [x1, x2, e1, a1, a2]
+A = np.array([[1.0, 1.0, -1.0, 1.0, 0.0],
+              [2.0, 1.0,  0.0, 0.0, 1.0]])
+b = np.array([4.0, 6.0])
+
+# --- Method 1: Two-Phase Simplex ---
+c_phase1 = np.array([0.0, 0.0, 0.0, 1.0, 1.0])
+x_p1, w_star, basis = simplex_min(c_phase1, A, b, basis=[3, 4])
+print(f"Phase I:  W*={w_star:.4f}, BFS(x1,x2,e1)={x_p1[:3]}")
+
+c_phase2 = np.array([5.0, 2.0, 0.0])
+x_p2, z_star, _ = simplex_min(c_phase2, A[:, :3], b, basis=basis)
+print(f"Phase II: Z*={z_star:.4f}, x*={x_p2[:2]}")
+
+# --- Method 2: Big-M (M = 100) ---
+M = 100.0
+c_bigm = np.array([5.0, 2.0, 0.0, M, M])
+x_bm, z_bm, _ = simplex_min(c_bigm, A, b, basis=[3, 4])
+print(f"Big-M:    Z*={z_bm:.4f}, x*={x_bm[:2]}, a={x_bm[3:]}")`}
+/>
+
 <NumericCheck
   prompt="In Worked Example 11.2 (x1 + x2 >= 6 and x1 + x2 <= 4), what is the minimum possible Phase I objective W* = a1?"
   answer={2}

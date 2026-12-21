@@ -30,7 +30,7 @@ Choosing the wrong mathematical family can inflate solve times by $10{,}000\time
 | **MINLP** | Discrete + Cont. | Nonlinear | Hardest class | $10^1\text{--}10^3$ vars |
 
 ### Essential Reformulation Cheat-Sheet (Simplifying Up/Down)
-- **Minimax Peak Shaving ($\min \max_t g_t$):** Introduce scalar $P_{\max}$ with $g_t \le P_{\max}$ $\to$ pure **LP** (**Case Study 6, Ch. 42**).
+- **Minimax Peak Shaving ($\min \max_t g_t$):** Introduce scalar $P_{\max}$ with $g_t \le P_{\max}$ $\to$ pure **LP** (**Case Study 6, Ch. 47**).
 - **$\ell_1$ Turnover Penalty ($\min \sum |w_i - w_i^{\text{prev}}|$):** Split $w_i - w_i^{\text{prev}} = b_i - s_i$ with $b_i, s_i \ge 0$ $\to$ pure **LP/QP**.
 - **Binary $\times$ Bounded Continuous ($w = y \cdot x$):** Apply exact McCormick bounds (**Worked Example 29.1**) $\to$ **MILP**.
 

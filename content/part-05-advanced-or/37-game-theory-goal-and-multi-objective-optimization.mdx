@@ -1,0 +1,310 @@
+---
+title: "Game Theory, Goal Programming, Multi-Objective & Decision Analysis"
+slug: "game-theory-goal-and-multi-objective-optimization"
+part: "part-05-advanced-or"
+partTitle: "Part V: Advanced Operations Research"
+partNumber: 5
+chapterNumber: 37
+description: "Two-player zero-sum games (saddle points vs. mixed-strategy Nash Equilibrium via Minimax LP Duality), Goal Programming (Archimedean vs. Preemptive Lexicographic), Multi-Objective Optimization (Pareto dominance, nonconvex Weighted-Sum failure, epsilon-constraint method), and Decision Analysis (Decision Trees, EMV, Bayes' posterior updating, EVPI)."
+learningObjectives:
+  - "Solve two-player zero-sum games for pure saddle points or mixed-strategy Nash Equilibria using Minimax LP Duality."
+  - "Formulate competing soft targets with deviational variables under Archimedean and Preemptive Lexicographic Goal Programming."
+  - "Explain why Weighted Sum fails on nonconvex Pareto fronts and recover every Pareto-optimal point via the epsilon-constraint method."
+  - "Fold back Decision Trees using EMV, update probabilities via Bayes' Theorem, and compute EVPI and EVSI."
+prerequisites:
+  - "Chapter 10: Linear Programming & Duality"
+  - "Chapter 33: Stochastic & Robust Optimization"
+readingTime: "42 min"
+---
+
+## 1. Two-Player Zero-Sum Games & Minimax LP Duality
+
+When two competitors—two ride-sharing platforms setting surge pricing, two cloud vendors bidding on enterprise RFPs, or an attacker vs. network defender—interact strategically, one player's gain $a_{ij}$ is the other player's exact loss ($-a_{ij}$).
+
+### Pure Saddle Points vs. Mixed-Strategy Nash Equilibrium
+In payoff matrix $A \in \mathbb{R}^{m \times n}$ (rows = Player 1's pure strategies, columns = Player 2's pure strategies):
+- **Player 1 (Maximin):** Guarantees at least $\underline{v} = \max_i \min_j a_{ij}$.
+- **Player 2 (Minimax):** Caps Player 1's gain at most $\overline{v} = \min_j \max_i a_{ij}$.
+- **Pure Saddle Point:** If $\underline{v} = \overline{v}$, a pure-strategy Nash Equilibrium exists at $(i^*, j^*)$—neither player wants to deviate unilaterally.
+- **No Saddle Point ($\underline{v} < \overline{v}$):** Players must **randomize** over mixed strategies $p \in \Delta_m$ and $q \in \Delta_n$ so the opponent cannot predict and exploit their choice!
+
+### Von Neumann's Minimax Theorem as LP Strong Duality
+Player 1 chooses probability vector $p \ge 0$ ($\sum_i p_i = 1$) to maximize worst-case expected payoff $v$:
+
+<EquationBlock
+  tex="\begin{aligned}
+  \text{(P1 Primal)}\quad \max_{p \ge 0,\, v} v \quad &\text{s.t.} \quad \sum_{i=1}^m p_i a_{ij} \ge v \;\;\forall j, \qquad \sum_{i=1}^m p_i = 1 \\
+  \text{(P2 Dual)}\quad \min_{q \ge 0,\, w} w \quad &\text{s.t.} \quad \sum_{j=1}^n a_{ij} q_j \le w \;\;\forall i, \qquad \sum_{j=1}^n q_j = 1
+  \end{aligned}"
+  number="37.1"
+  caption="Two-player zero-sum Minimax Theorem: Player 1's LP and Player 2's LP are exact LP duals (v* = w*)."
+/>
+
+By LP Strong Duality, $v^* = w^*$ always exists in finite games, guaranteeing a **Mixed-Strategy Nash Equilibrium $(p^*, q^*)$**!
+
+<WorkedExample number="37.1" title="Mixed-Strategy Pricing Game (Maximin = 2 < Minimax = 4)">
+Two competing SaaS platforms choose `Discount` vs. `Premium` pricing with monthly market-share gain matrix $A$ (for Player 1):
+$$
+A = \begin{bmatrix} 4 & 1 \\ 2 & 5 \end{bmatrix}.
+$$
+1. **Check Saddle Point:** Row mins are $[1, 2] \implies \underline{v} = 2$. Col maxes are $[4, 5] \implies \overline{v} = 4$. Since $2 < 4$, there is **no pure saddle point**!
+2. **Solve Primal & Dual LPs (Indifference Principle):**
+   - Player 1 picks $p = (p_1, 1 - p_1)$ making Player 2 indifferent between Col 1 and Col 2:
+     $$4 p_1 + 2(1 - p_1) = 1 p_1 + 5(1 - p_1) \implies 2 + 2 p_1 = 5 - 4 p_1 \implies 6 p_1 = 3 \implies p^* = (\mathbf{0.50},\; \mathbf{0.50}).$$
+   - Player 2 picks $q = (q_1, 1 - q_1)$ making Player 1 indifferent between Row 1 and Row 2:
+     $$4 q_1 + 1(1 - q_1) = 2 q_1 + 5(1 - q_1) \implies 1 + 3 q_1 = 5 - 3 q_1 \implies 6 q_1 = 4 \implies q^* = \left(\mathbf{\frac{2}{3}},\; \mathbf{\frac{1}{3}}\right).$$
+3. **Exact Game Value:** Both pure responses yield $v^* = 4(0.5) + 2(0.5) = \mathbf{3.0} = 4(2/3) + 1(1/3)$, strictly between $\underline{v} = 2$ and $\overline{v} = 4$.
+</WorkedExample>
+
+---
+
+## 2. Goal Programming: Soft Targets & Competing Priorities
+
+Real executives rarely have one rigid objective; instead they juggle **targets** ("hit `750k` USD profit, ship at least $15$ units of Product 1, keep Product 2 under $12$ units") that cannot all be satisfied simultaneously. **Goal Programming (GP)** converts rigid targets $f_i(x) = g_i$ into feasible **soft goals** using non-negative **deviational variables** $d_i^-, d_i^+ \ge 0$:
+
+<EquationBlock
+  tex="f_i(x) + d_i^- - d_i^+ = g_i, \qquad d_i^-, d_i^+ \ge 0, \qquad d_i^- \cdot d_i^+ = 0 \text{ at optimum}"
+  number="37.2"
+  caption="Goal constraint with underachievement (d_i^-) and overachievement (d_i^+) deviations."
+/>
+
+- Penalize **$d_i^-$** when you want $f_i(x) \ge g_i$ (avoid falling short).
+- Penalize **$d_i^+$** when you want $f_i(x) \le g_i$ (avoid overshooting).
+- Penalize **$d_i^- + d_i^+$** for two-sided targets $f_i(x) \approx g_i$.
+
+### Archimedean (Weighted) vs. Preemptive (Lexicographic) GP
+1. **Archimedean GP:** Minimize a single weighted sum $\min \sum_i (w_i^- d_i^- + w_i^+ d_i^+)$, allowing trade-offs across goals according to relative penalty weights $w_i$.
+2. **Preemptive (Lexicographic) GP:** Assign strict priority tiers $P_1 \gg P_2 \gg P_3$ and solve **sequentially**: first minimize $P_1$ deviations to optimal value $z_1^*$; then freeze $P_1$'s deviation $\le z_1^*$ as a hard constraint while minimizing $P_2$; then freeze $P_2$ while minimizing $P_3$.
+
+<WorkedExample number="37.2" title="Archimedean vs. Preemptive Goal Programming Contrast">
+Suppose a workshop faces hard machine limits $2x_1 + x_2 \le 40$ and $x_1 + 2x_2 \le 50$ ($x_1, x_2 \ge 0$), and three soft goals:
+- **Goal 1 (Profit $\ge 750$):** $30 x_1 + 20 x_2 + d_1^- - d_1^+ = 750$ (minimize $d_1^-$).
+- **Goal 2 ($x_1 \ge 15$):** $x_1 + d_2^- - d_2^+ = 15$ (minimize $d_2^-$).
+- **Goal 3 ($x_2 \le 12$):** $x_2 + d_3^- - d_3^+ = 12$ (minimize $d_3^+$).
+
+1. **Preemptive GP ($P_1 \gg P_2 \gg P_3$):**
+   - Solving $P_1$ ($\min d_1^-$) maximizes profit $30x_1 + 20x_2$ over the feasible polygon, hitting the unique corner **$(x_1, x_2) = (10, 20)$** with profit $700$ ($d_1^- = 50$).
+   - Because $(10, 20)$ is unique, locking $d_1^- \le 50$ leaves zero slack for $P_2$ and $P_3$, resulting in $d_2^- = 5$ and $d_3^+ = 8$.
+2. **Archimedean GP (Weights $w_1^- = 1,\; w_2^- = 15,\; w_3^+ = 10$):**
+   - At $(10, 20)$: penalty $= 1(50) + 15(5) + 10(8) = 205$.
+   - At **$(15, 10)$** (feasible: $2(15)+10=40$, $15+2(10)=35 \le 50$): profit $= 650$ ($d_1^- = 100$), $d_2^- = 0$, $d_3^+ = 0 \implies$ total penalty $= 1(100) + 0 + 0 = \mathbf{100} < 205$!
+   Archimedean GP happily sacrifices $50$ USD of profit to eliminate both $x_1$ shortfall and $x_2$ overrun, whereas Preemptive GP refuses any compromise on $P_1$.
+</WorkedExample>
+
+---
+
+## 3. Multi-Objective Optimization & Pareto Frontiers
+
+When two objectives $f_1(x)$ (e.g., API latency in ms) and $f_2(x)$ (cloud cost in USD/hr) cannot be reduced to a single dollar metric upfront, we seek the set of non-dominated trade-offs:
+
+- **Pareto Dominance:** Solution $x$ **dominates** $y$ ($x \succ y$) if $f_k(x) \le f_k(y)$ for all objectives $k$ and $f_j(x) < f_j(y)$ for at least one objective $j$.
+- **Pareto Frontier ($\mathcal{P}^*$):** The set of all feasible solutions not dominated by any other feasible solution.
+
+### Why Weighted Sum Misses Nonconvex Pareto Points (and How $\epsilon$-Constraint Fixes It)
+- **Weighted Sum ($\min \sum_k w_k f_k(x),\; w_k > 0$):** Minimizes a supporting hyperplane. This finds every Pareto point on a **convex** frontier, **but completely skips Pareto-optimal points inside nonconvex ("inward dent") regions** regardless of how finely you sweep $w$!
+- **$\epsilon$-Constraint Method:** Optimize one primary objective while bounding all others as parametric constraints:
+
+<EquationBlock
+  tex="\min_{x \in \mathcal{X}} f_1(x) \quad \text{s.t.} \quad f_k(x) \le \epsilon_k \quad \forall k \in \{2, \dots, K\}"
+  number="37.3"
+  caption="epsilon-Constraint formulation: sweeping epsilon recovers BOTH convex and nonconvex Pareto points."
+/>
+
+<WorkedExample number="37.3" title="Nonconvex Pareto Duality Gap: Weighted Sum vs. epsilon-Constraint">
+Consider four cloud architecture choices $(f_1\text{ latency ms},\; f_2\text{ cost USD/hr})$ to minimize:
+`A = (10, 100)`, `B = (18, 82)`, `C = (30, 40)`, `D = (22, 90)`.
+1. **Pareto Screening:** `D = (22, 90)` is **dominated** by `B = (18, 82)` ($18 < 22$ and $82 < 90$). Meanwhile, `A`, `B`, and `C` are **all Pareto-optimal** (no one beats another on both metrics).
+2. **Weighted-Sum Failure:** Evaluate $w f_1 + (1 - w) f_2$ for any $w \in [0, 1]$:
+   - `A` beats `C` when $10w + 100(1-w) < 30w + 40(1-w) \iff w > 0.75$.
+   - Even at the exact tie $w = 0.75$, `A` and `C` score $0.75(10)+0.25(100) = \mathbf{32.5}$, whereas `B` scores $0.75(18) + 0.25(82) = \mathbf{34.0} > 32.5$! Because `B` lies above the convex chord connecting `A` and `C`, **no linear weight $w \in [0, 1]$ can ever select `B`**!
+3. **$\epsilon$-Constraint Rescue:** Solving $\min f_2 \text{ s.t. } f_1 \le \epsilon$ with $\epsilon = 20\text{ ms}$ eliminates `C` ($30 > 20$) and immediately returns **`B = (18, 82)`**!
+</WorkedExample>
+
+---
+
+## 4. Decision Analysis: Trees, Bayes' Updating & EVPI
+
+When a single decision-maker faces uncertain future states of nature $S_1, \dots, S_m$ with prior probabilities $P(S_j)$ and can optionally purchase imperfect diagnostic tests (market research, seismic surveys, A/B pilots), **Decision Analysis** combines four tools:
+
+1. **Expected Monetary Value (EMV):** Fold back chance nodes by averaging $\text{EMV}(d) = \sum_j P(S_j)\, u(d, S_j)$, and at decision nodes pick $\max_d \text{EMV}(d)$.
+2. **Expected Value of Perfect Information (EVPI):** The absolute ceiling you would ever pay for a clairvoyant forecast:
+   $$\text{EVPI} = \text{EVwPI} - \max_d \text{EMV}(d), \qquad \text{EVwPI} = \sum_{j=1}^m P(S_j) \max_d u(d, S_j).$$
+3. **Bayes' Posterior Updating:** Given an imperfect test signal $T_k$ with likelihoods $P(T_k \mid S_j)$:
+
+<EquationBlock
+  tex="P(S_j \mid T_k) = \frac{P(T_k \mid S_j)\, P(S_j)}{P(T_k)}, \qquad P(T_k) = \sum_{r=1}^m P(T_k \mid S_r)\, P(S_r)"
+  number="37.4"
+  caption="Bayes' rule updating prior state probabilities after observing test signal T_k."
+/>
+
+4. **Expected Value of Sample Information (EVSI):** Fold back the post-test tree using posterior expectations $\text{EVwSI} = \sum_k P(T_k) \max_d \sum_j P(S_j \mid T_k) u(d, S_j)$, giving $\text{EVSI} = \text{EVwSI} - \max_d \text{EMV}(d) \le \text{EVPI}$.
+
+<WorkedExample number="37.4" title="Expansion Decision Tree, Bayes' Rule, EVPI & EVSI">
+A startup decides whether to `Expand (D1)` or stay `Status Quo (D2)` before demand turns out `Boom` ($P = 0.4$) or `Bust` ($P = 0.6$). Payoffs (thousand USD): `Expand` yields $+200$ (`Boom`) or $-80$ (`Bust`); `Status Quo` yields $+90$ (`Boom`) or $+30$ (`Bust`).
+1. **Prior EMV (No Test):**
+   - $\text{EMV}(D_1) = 0.4(200) + 0.6(-80) = 80 - 48 = 32$.
+   - $\text{EMV}(D_2) = 0.4(90) + 0.6(30) = 36 + 18 = \mathbf{54}$ $\implies$ choose **`Status Quo`** (`54k`).
+2. **EVPI (Clairvoyant Ceiling):**
+   - $\text{EVwPI} = 0.4(\max\{200, 90\}) + 0.6(\max\{-80, 30\}) = 0.4(200) + 0.6(30) = \mathbf{98}$.
+   - $\text{EVPI} = 98 - 54 = \mathbf{44\text{k USD}}$.
+3. **Imperfect Pilot Test ($P(\text{Fav} \mid \text{Boom}) = 0.80,\; P(\text{Fav} \mid \text{Bust}) = 0.25$):**
+   - Signal marginals: $P(\text{Fav}) = 0.80(0.4) + 0.25(0.6) = 0.32 + 0.15 = \mathbf{0.47}$, so $P(\text{Unfav}) = \mathbf{0.53}$.
+   - Posteriors given `Fav`: $P(\text{Boom} \mid \text{Fav}) = \frac{0.32}{0.47} \approx 68.09\%$, $P(\text{Bust} \mid \text{Fav}) = \frac{0.15}{0.47} \approx 31.91\%$.
+   - Given `Fav`: $\text{EMV}(D_1) = \frac{0.32(200) + 0.15(-80)}{0.47} = \frac{52}{0.47} \approx \mathbf{110.64} > \text{EMV}(D_2) = \frac{33.3}{0.47} \approx 70.85 \implies$ **`Expand`**!
+   - Given `Unfav`: $\text{EMV}(D_1) = \frac{0.08(200) + 0.45(-80)}{0.53} = \frac{-20}{0.53} \approx -37.74 < \text{EMV}(D_2) = \frac{20.7}{0.53} \approx \mathbf{39.06} \implies$ **`Status Quo`**!
+   - $\text{EVwSI} = 0.47\left(\frac{52}{0.47}\right) + 0.53\left(\frac{20.7}{0.53}\right) = 52 + 20.7 = \mathbf{72.7} \implies \text{EVSI} = 72.7 - 54 = \mathbf{18.7\text{k USD}}$.
+   Pay up to $18.7\text{k}$ USD for the pilot (and never more than $44\text{k}$ USD for any forecast!).
+</WorkedExample>
+
+<PythonCode
+  filename="ch37_games_goals_pareto.py"
+  code={`def solve_2x2_zero_sum(A):
+    """Exact 2x2 zero-sum game solver (saddle point check + mixed Nash equilibrium)."""
+    a11, a12 = A[0]
+    a21, a22 = A[1]
+    maximin = max(min(A[0]), min(A[1]))
+    minimax = min(max(a11, a21), max(a12, a22))
+    if maximin == minimax:
+        return "Pure Saddle Point", None, None, float(maximin)
+    denom = (a11 + a22) - (a12 + a21)
+    p1 = (a22 - a21) / denom
+    q1 = (a22 - a12) / denom
+    v = (a11 * a22 - a12 * a21) / denom
+    return "Mixed Nash Equilibrium", (p1, 1.0 - p1), (q1, 1.0 - q1), v
+
+def pareto_nonconvex_demo(options):
+    """Demonstrate Weighted-Sum missing nonconvex Pareto points vs. epsilon-constraint."""
+    ws_winners = set()
+    for step in range(101):
+        w = step / 100.0
+        best = min(options, key=lambda k: w * options[k][0] + (1.0 - w) * options[k][1])
+        ws_winners.add(best)
+
+    eps_winners = set()
+    for eps in [12, 20, 35]:
+        feasible = [k for k, (f1, _) in options.items() if f1 <= eps]
+        if feasible:
+            eps_winners.add(min(feasible, key=lambda k: options[k][1]))
+    return sorted(ws_winners), sorted(eps_winners)
+
+def decision_analysis_evpi_evsi(priors, payoffs, likelihoods):
+    """Compute prior EMV, EVPI, Bayesian posteriors, and EVSI."""
+    emv = {d: sum(priors[s] * payoffs[d][s] for s in priors) for d in payoffs}
+    best_d = max(emv, key=emv.get)
+    best_emv = emv[best_d]
+    evwpi = sum(priors[s] * max(payoffs[d][s] for d in payoffs) for s in priors)
+    evpi = evwpi - best_emv
+
+    evwsi = 0.0
+    posteriors = {}
+    for sig, lik in likelihoods.items():
+        p_sig = sum(priors[s] * lik[s] for s in priors)
+        post = {s: (priors[s] * lik[s]) / p_sig for s in priors}
+        posteriors[sig] = post
+        best_post_emv = max(sum(post[s] * payoffs[d][s] for s in priors) for d in payoffs)
+        evwsi += p_sig * best_post_emv
+    return best_d, best_emv, evpi, evwsi - best_emv, posteriors
+
+mode, p_star, q_star, val = solve_2x2_zero_sum([[4, 1], [2, 5]])
+print(f"Game: {mode} | p*={p_star} | q*={[round(x, 4) for x in q_star]} | v*={val}")
+
+opts = {"A": (10, 100), "B": (18, 82), "C": (30, 40), "D": (22, 90)}
+ws, eps = pareto_nonconvex_demo(opts)
+print("Weighted-Sum Winners:", ws, "| Epsilon-Constraint Winners:", eps)
+
+best_d, emv0, evpi, evsi, _ = decision_analysis_evpi_evsi(
+    priors={"Boom": 0.4, "Bust": 0.6},
+    payoffs={"Expand": {"Boom": 200, "Bust": -80}, "StatusQuo": {"Boom": 90, "Bust": 30}},
+    likelihoods={"Favorable": {"Boom": 0.80, "Bust": 0.25}, "Unfavorable": {"Boom": 0.20, "Bust": 0.75}}
+)
+print(f"Best Prior Action: {best_d} (EMV={emv0}) | EVPI={evpi:.2f} | EVSI={evsi:.2f}")`}
+/>
+
+<NumericCheck
+  prompt="In Worked Example 37.4 (Best prior EMV = 54k, EVwPI = 98k), suppose a new consulting survey yields EVwSI = 79k and costs 20k. What is the Expected Value of Sample Information (EVSI) before subtracting the fee?"
+  answer={25}
+  unit="k USD"
+  hint="EVSI = EVwSI - max prior EMV."
+  explanation="EVSI = 79 - 54 = 25k USD (which exceeds the 20k consulting fee, yielding +5k net value)."
+/>
+
+<ChapterSummary>
+- **Two-Player Zero-Sum Games** solve via saddle points or mixed-strategy Nash Equilibria powered by **Minimax LP Duality**.
+- **Goal Programming** manages conflicting targets with deviational pairs $(d_i^-, d_i^+)$ via **Archimedean** weighted penalties or **Preemptive Lexicographic** priority tiers.
+- **Pareto Optimization** relies on the **$\epsilon$-Constraint Method** to capture nonconvex Pareto points that Weighted Sum always skips.
+- **Decision Analysis** combines EMV folding, **Bayes' posterior updating**, **EVPI**, and **EVSI** to price imperfect information rigorously.
+</ChapterSummary>
+
+<QuickCheck
+  question="When is the Weighted-Sum method guaranteed to miss a valid Pareto-optimal solution?"
+  options={[
+    "Whenever two objectives have different units (e.g., milliseconds vs. dollars)",
+    "Whenever the Pareto point lies in a nonconvex region above the convex hull chord of neighboring Pareto points",
+    "Whenever there are more than 10 decision variables",
+  ]}
+  correctIndex={1}
+  explanation="A linear weighted sum minimizes a supporting hyperplane and can only touch points on the lower convex hull of the Pareto frontier; interior nonconvex points are strictly outperformed at every weight."
+/>
+
+## Exercises
+
+<Exercise number="37.1" level="Beginner" title="Saddle Point Identification">
+Does the zero-sum payoff matrix $A = \begin{bmatrix} 6 & 3 & 5 \\ 2 & 1 & 4 \\ 7 & 2 & 8 \end{bmatrix}$ have a pure-strategy saddle point? Find $\underline{v}$, $\overline{v}$, and the equilibrium if one exists.
+<ExpandableSolution>
+
+**Step-by-Step Derivation:**
+- **Row minimums (Player 1):** $\min\{6,3,5\} = \mathbf{3}$, $\min\{2,1,4\} = 1$, $\min\{7,2,8\} = 2 \implies \text{maximin } \underline{v} = \mathbf{3}$.
+- **Column maximums (Player 2):** $\max\{6,2,7\} = 7$, $\max\{3,1,2\} = \mathbf{3}$, $\max\{5,4,8\} = 8 \implies \text{minimax } \overline{v} = \mathbf{3}$.
+Since $\underline{v} = \overline{v} = 3$, cell **$(1, 2)$** (`3`) is a pure-strategy **saddle point** with game value $v^* = 3$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="37.2" level="Beginner" title="Deviational Variables Complementarity">
+Write the Goal Programming constraint for an SLA target requiring average response time $T(x) \le 200\text{ ms}$, and explain which deviational variable should be penalized in the objective.
+<ExpandableSolution>
+
+**Step-by-Step Formulation:**
+Add slack/surplus deviations $d^-, d^+ \ge 0$:
+$$T(x) + d^- - d^+ = 200.$$
+Because $T(x) \le 200$ is desired (any response time under $200\text{ ms}$ is acceptable, while exceeding $200\text{ ms}$ violates the SLA), **minimize $d^+$** (the overachievement deviation).
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="37.3" level="Intermediate" title="Mixed Nash Equilibrium via Dual Indifference">
+Find the mixed-strategy Nash Equilibrium $(p^*, q^*)$ and game value $v^*$ for $A = \begin{bmatrix} 3 & 0 \\ 1 & 4 \end{bmatrix}$.
+<ExpandableSolution>
+
+**Step-by-Step Derivation:**
+1. Check pure bounds: row mins $[0, 1] \implies \underline{v} = 1$; col maxes $[3, 4] \implies \overline{v} = 3$ (no saddle point).
+2. Indifference for Player 2: $3p_1 + 1(1 - p_1) = 0p_1 + 4(1 - p_1) \implies 1 + 2p_1 = 4 - 4p_1 \implies 6p_1 = 3 \implies p^* = (\mathbf{0.5,\; 0.5})$.
+3. Indifference for Player 1: $3q_1 + 0(1 - q_1) = 1q_1 + 4(1 - q_1) \implies 3q_1 = 4 - 3q_1 \implies 6q_1 = 4 \implies q^* = (\mathbf{2/3,\; 1/3})$.
+4. Game value: $v^* = 3(0.5) + 1(0.5) = \mathbf{2.0}$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="37.4" level="Intermediate" title="Pareto Dominance Screening">
+Screen the four supplier bids $(f_1\text{ cost},\; f_2\text{ lead-time days})$: $S_1=(100, 6),\; S_2=(115, 4),\; S_3=(120, 5),\; S_4=(110, 6)$. Which bids are Pareto-optimal, and which are dominated?
+<ExpandableSolution>
+
+**Step-by-Step Screening:**
+- $S_3 = (120, 5)$ is **dominated** by $S_2 = (115, 4)$ ($115 < 120$ and $4 < 5$).
+- $S_4 = (110, 6)$ is **dominated** by $S_1 = (100, 6)$ ($100 < 110$ and $6 \le 6$).
+- **$S_1 = (100, 6)$ and $S_2 = (115, 4)$** are non-dominated (**Pareto-optimal**).
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="37.5" level="Advanced" title="Why EVPI Bounds Every Possible Survey">
+Prove briefly why $\text{EVSI} \le \text{EVPI}$ holds for *every* statistical signal $T$ regardless of sample size or accuracy.
+<ExpandableSolution>
+
+**Step-by-Step Proof (Jensen's Inequality):**
+For any signal realization $T_k$, the best decision $d_k^*$ chosen under posterior $P(S_j \mid T_k)$ satisfies:
+$$\max_d \sum_j P(S_j \mid T_k) u(d, S_j) \le \sum_j P(S_j \mid T_k) \max_d u(d, S_j),$$
+because maximizing *after* seeing the true state $S_j$ dominates picking a single action $d$ before seeing $S_j$. Multiplying by $P(T_k)$ and summing over all $k$ uses $\sum_k P(T_k) P(S_j \mid T_k) = P(S_j)$, yielding $\text{EVwSI} \le \text{EVwPI}$, and subtracting $\max_d \text{EMV}(d)$ proves $\text{EVSI} \le \text{EVPI}$.
+
+</ExpandableSolution>
+</Exercise>

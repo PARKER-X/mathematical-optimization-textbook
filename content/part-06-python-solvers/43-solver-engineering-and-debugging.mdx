@@ -4,14 +4,14 @@ slug: "solver-engineering-and-debugging"
 part: "part-06-python-solvers"
 partTitle: "Part VI: Python and Optimization Solvers"
 partNumber: 6
-chapterNumber: 38
+chapterNumber: 43
 description: "Reading solver logs, diagnosing infeasibility with IIS, fixing numerical ill-conditioning, scaling matrices, and validating solutions independently."
 learningObjectives:
   - "Read presolve, root LP, cutting plane, and node gap columns in MILP logs."
   - "Diagnose infeasibility using IIS and elastic slack variables."
   - "Fix numerical scaling issues before blaming the solver."
 prerequisites:
-  - "Chapters 35–37"
+  - "Chapters 40–42"
 readingTime: "26 min"
 ---
 
@@ -232,7 +232,7 @@ How every key column maps across **HiGHS** (and **CBC**'s compact `After N nodes
 
 ## Exercises
 
-<Exercise number="38.1" level="Beginner" title="Scaling Hazard">
+<Exercise number="43.1" level="Beginner" title="Scaling Hazard">
 A model mixes facility costs in dollars ($10^7$) with chemical concentrations in parts-per-million ($10^{-6}$). What happens?
 <ExpandableSolution>
 
@@ -271,7 +271,7 @@ Bring all matrix coefficients, costs, and right-hand sides roughly inside $[10^{
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="38.2" level="Beginner" title="Reading a Solver Log">
+<Exercise number="43.2" level="Beginner" title="Reading a Solver Log">
 In an MILP log, `BestBound = 1200`, `Incumbent = 1212`, `Gap = 0.99%`. Should you wait 2 more hours if business data itself has $\pm 5\%$ demand noise?
 <ExpandableSolution>
 
@@ -305,7 +305,7 @@ Branch-and-Bound typically finds near-optimal solutions quickly via primal heuri
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="38.3" level="Intermediate" title="Diagnosing Unboundedness">
+<Exercise number="43.3" level="Intermediate" title="Diagnosing Unboundedness">
 A maximization LP returns `Unbounded`. How do you quickly locate which variable is shooting to $+\infty$?
 <ExpandableSolution>
 
@@ -343,7 +343,7 @@ Suppose in `ch35_lp_pulp.py` you forget to include `x3` ("Regulators", profit $+
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="38.4" level="Intermediate" title="Reproducibility Across Runs">
+<Exercise number="43.4" level="Intermediate" title="Reproducibility Across Runs">
 Why can two runs of the same MILP on different machines return different optimal solutions with the same objective?
 <ExpandableSolution>
 
@@ -378,7 +378,7 @@ If business rules require a unique canonical tie-breaker among equally optimal p
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="38.5" level="Advanced" title="Independent Validator Precision">
+<Exercise number="43.5" level="Advanced" title="Independent Validator Precision">
 After solving an MILP with `integrality` tolerance $10^{-5}$, a solver returns `y_1 = 0.999998` and `x_1 = 500`. Your validator checks `if y_1 == 1:`. What goes wrong, and how do you fix it?
 <ExpandableSolution>
 

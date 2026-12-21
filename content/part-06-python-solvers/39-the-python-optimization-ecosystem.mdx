@@ -4,7 +4,7 @@ slug: "the-python-optimization-ecosystem"
 part: "part-06-python-solvers"
 partTitle: "Part VI: Python and Optimization Solvers"
 partNumber: 6
-chapterNumber: 34
+chapterNumber: 39
 description: "Separating modeling languages (PuLP, Pyomo, CVXPY, OR-Tools) from solver kernels (HiGHS, CBC, SCIP, IPOPT, Gurobi, CPLEX) and licensing trade-offs."
 learningObjectives:
   - "Distinguish algebraic modeling libraries from mathematical solver engines."
@@ -81,7 +81,7 @@ print("PuLP CBC:", x1.varValue, x2.varValue, pulp.value(m.objective))`}
 
 ## Exercises
 
-<Exercise number="34.1" level="Beginner" title="API vs Solver">
+<Exercise number="39.1" level="Beginner" title="API vs Solver">
 Is `PuLP` a solver or a modeling library?
 <ExpandableSolution>
 
@@ -122,7 +122,7 @@ m.solve(pulp.PULP_CBC_CMD(msg=False))
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="34.2" level="Beginner" title="Choosing a Convex Library">
+<Exercise number="39.2" level="Beginner" title="Choosing a Convex Library">
 Which Python library verifies convexity automatically using Disciplined Convex Programming (DCP) rules?
 <ExpandableSolution>
 
@@ -154,7 +154,7 @@ Consider `cp.quad_form(w, Sigma)` subject to $\mu^T w \ge 0.11$, $\mathbf{1}^T w
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="34.3" level="Intermediate" title="Choosing an Engine for VRP">
+<Exercise number="39.3" level="Intermediate" title="Choosing an Engine for VRP">
 A logistics SaaS needs to route $300$ delivery trucks with time windows in under $10$ seconds per request. Which open-source library is best suited?
 <ExpandableSolution>
 
@@ -185,7 +185,7 @@ OR-Tools' `RoutingModel` avoids $O(N^2 K)$ matrices altogether and represents ea
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="34.4" level="Intermediate" title="HiGHS Licensing Advantage">
+<Exercise number="39.4" level="Intermediate" title="HiGHS Licensing Advantage">
 Why did `HiGHS` (integrated into `scipy.optimize`) transform commercial Python optimization startups?
 <ExpandableSolution>
 
@@ -214,7 +214,7 @@ Integrated natively as the default backend of `scipy.optimize.linprog` and `scip
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="34.5" level="Advanced" title="Matrix vs. Symbolic Build Time">
+<Exercise number="39.5" level="Advanced" title="Matrix vs. Symbolic Build Time">
 For a 500,000-variable LP, building constraints via Python `for` loops in PuLP/Pyomo can take $20$ seconds before the solver even starts. How do you speed up model construction by $20\times$?
 <ExpandableSolution>
 

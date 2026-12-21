@@ -24,6 +24,27 @@ Drag the Assembly capacity $b_2$ slider below to watch the shadow price stay con
 
 <SensitivityRangeViz />
 
+<StepDerivation
+  title="How Basis Inverse B^(-1) Drives All Post-Optimality Sensitivity"
+  steps={[
+    {
+      title: "Primal RHS Sensitivity (Feasibility Cone)",
+      body: "Changing RHS b -> b + Delta b leaves all reduced costs untouched, so the basis B stays optimal as long as basic variables stay non-negative.",
+      formula: "x_B(Delta b) = B^(-1)(b + Delta b) >= 0",
+    },
+    {
+      title: "Dual Shadow Prices from Basis Inverse",
+      body: "Multiplying basic objective costs c_B^T by B^(-1) immediately gives the optimal dual shadow price vector y*.",
+      formula: "y*^T = c_B^T B^(-1),   Z* = y*^T b",
+    },
+    {
+      title: "Objective Coefficient Sensitivity (Optimality Cone)",
+      body: "Changing c_B -> c_B + Delta c_B shifts y* and all non-basic reduced costs. For maximization, B stays optimal while every non-basic reduced cost stays <= 0.",
+      formula: "c_bar_j = c_j - (c_B + Delta c_B)^T B^(-1) a_j <= 0",
+    },
+  ]}
+/>
+
 ## 2. Worked Examples: RHS Range, Objective Range & New Products
 
 <WorkedExample number="13.1" title="Deriving the Exact Allowable RHS Range">
@@ -43,6 +64,56 @@ Compute the **opportunity cost** of the scarce resources $P_3$ steals from Desks
 $$\text{Imputed Resource Cost} = 1\left(\frac{50}{3}\right) + 2\left(\frac{20}{3}\right) = \frac{50 + 40}{3} = 30\text{ USD/unit}.$$
 Since $P_3$ earns $35$ USD/unit against an opportunity cost of $30$ USD/unit, its reduced cost is $\bar{c}_3 = 35 - 30 = +5 > 0$: **$P_3$ increases total profit by $+5$ USD per unit** and should enter production!
 </WorkedExample>
+
+<WorkedExample number="13.3" title="Deriving Allowable Objective-Coefficient (c_j) Ranges">
+#### 1. Problem Setup
+In the Furniture LP ($\max \; c_1 x_1 + c_2 x_2$ with nominal $c = [40, 30]^T$ and constraints $2x_1 + x_2 \le 10$, $x_1 + 2x_2 \le 11$), the optimal basis at $(3, 4)$ is $B = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ with $B^{-1} = \frac{1}{3}\begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}$, and non-basic columns are the two slacks $N = I_2$ ($c_N = [0, 0]^T$).
+
+#### 2. Basis Optimality Condition via $B^{-1}$
+For the current basis $B = \{x_1, x_2\}$ to remain optimal in maximization, the non-basic reduced costs $\bar{c}_{s_i} = 0 - y^T e_i = -y_i$ must remain $\le 0$, which is equivalent to keeping both dual shadow prices non-negative:
+$$y^T = c_B^T B^{-1} \ge 0.$$
+
+1. **Allowable Range for $c_1 = 40 + \Delta c_1$ (holding $c_2 = 30$ fixed):**
+   $$y^T = \begin{bmatrix} 40 + \Delta c_1 & 30 \end{bmatrix} \frac{1}{3}\begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix} = \begin{bmatrix} \dfrac{50 + 2\Delta c_1}{3}, & \dfrac{20 - \Delta c_1}{3} \end{bmatrix}.$$
+   - Require $y_1 \ge 0$: $50 + 2\Delta c_1 \ge 0 \implies \Delta c_1 \ge -25$ ($c_1 \ge 15$). At $c_1 = 15$, iso-profit ties with adjacent vertex $(0, 5.5)$ at $Z = 165$.
+   - Require $y_2 \ge 0$: $20 - \Delta c_1 \ge 0 \implies \Delta c_1 \le +20$ ($c_1 \le 60$). At $c_1 = 60$, iso-profit ties with adjacent vertex $(5, 0)$ at $Z = 300$.
+   - **Result:** $c_1 \in [15, 60]$ (allowable decrease $= 25$, allowable increase $= 20$).
+
+2. **Allowable Range for $c_2 = 30 + \Delta c_2$ (holding $c_1 = 40$ fixed):**
+   $$y^T = \begin{bmatrix} 40 & 30 + \Delta c_2 \end{bmatrix} \frac{1}{3}\begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix} = \begin{bmatrix} \dfrac{50 - \Delta c_2}{3}, & \dfrac{20 + 2\Delta c_2}{3} \end{bmatrix}.$$
+   - Require $y_1 \ge 0 \implies \Delta c_2 \le +50$ ($c_2 \le 80$); require $y_2 \ge 0 \implies \Delta c_2 \ge -10$ ($c_2 \ge 20$).
+   - **Result:** $c_2 \in [20, 80]$ (allowable decrease $= 10$, allowable increase $= 50$).
+</WorkedExample>
+
+<PythonCode
+  filename="ch13_sensitivity_ranges.py"
+  code={`import numpy as np
+from scipy.optimize import linprog
+
+# Furniture LP: max 40*x1 + 30*x2 s.t. 2*x1 + x2 <= 10, x1 + 2*x2 <= 11
+c = np.array([40.0, 30.0])
+B = np.array([[2.0, 1.0], [1.0, 2.0]])
+b = np.array([10.0, 11.0])
+
+res = linprog(-c, A_ub=B, b_ub=b, bounds=(0, None), method="highs")
+B_inv = np.linalg.inv(B)
+y_star = c @ B_inv
+print(f"x* = {res.x}, Z* = {-res.fun:.2f}, shadow prices y* = {np.round(y_star, 4)}")
+
+# Allowable RHS ranges: B_inv @ (b + delta * e_i) >= 0
+for i, name in enumerate(["b1 (Carpentry)", "b2 (Finishing)"]):
+    col = B_inv[:, i]
+    inc = min((-res.x[r] / col[r] for r in range(2) if col[r] < -1e-12), default=np.inf)
+    dec = min((res.x[r] / col[r] for r in range(2) if col[r] > 1e-12), default=np.inf)
+    print(f"{name}: [{b[i] - dec:.2f}, {b[i] + inc:.2f}] (dec={dec:.2f}, inc={inc:.2f})")
+
+# Allowable objective ranges: (c + delta * e_j) @ B_inv >= 0
+for j, name in enumerate(["c1 (Desk)", "c2 (Table)"]):
+    row = B_inv[j, :]
+    inc = min((-y_star[k] / row[k] for k in range(2) if row[k] < -1e-12), default=np.inf)
+    dec = min((y_star[k] / row[k] for k in range(2) if row[k] > 1e-12), default=np.inf)
+    print(f"{name}: [{c[j] - dec:.2f}, {c[j] + inc:.2f}] (dec={dec:.2f}, inc={inc:.2f})")`}
+/>
 
 <NumericCheck
   prompt="In Worked Example 13.1 (where y2* = 20/3 USD/hr on [5, 20]), if b2 increases from 11 to 17 (+6 hours, still inside [5, 20]), by how many USD does optimal profit Z* increase?"

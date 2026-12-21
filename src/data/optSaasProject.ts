@@ -82,6 +82,7 @@ export const OPT_SAAS_FILES: ProjectFile[] = [
     code: `import os
 from fastapi import FastAPI, BackgroundTasks, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import ValidationError
 from typing import Optional
 import uuid
 from schemas import ProductionRequest, ScenarioCompareRequest, JobResponse
@@ -148,38 +149,44 @@ def get_job_duals(job_id: str, x_api_key: Optional[str] = Header(default="demo-o
 @app.post("/v1/scenarios/compare")
 def compare_scenarios(req: ScenarioCompareRequest, x_api_key: Optional[str] = Header(default="demo-org")):
     _require_org(x_api_key)
-    base = req.base
-    lp = execute_pipeline(base.model_copy(update={"integer_only": False}))
-    ilp = execute_pipeline(base.model_copy(update={"integer_only": True}))
-    alt_req = base.model_copy(update={
-        "machining_hours": base.machining_hours + req.machining_delta,
-        "assembly_hours": base.assembly_hours + req.assembly_delta,
-    })
+    base_data = req.base.model_dump()
+    lp_req = ProductionRequest.model_validate({**base_data, "integer_only": False})
+    ilp_req = ProductionRequest.model_validate({**base_data, "integer_only": True})
+    try:
+        alt_req = ProductionRequest.model_validate({
+            **base_data,
+            "machining_hours": base_data["machining_hours"] + req.machining_delta,
+            "assembly_hours": base_data["assembly_hours"] + req.assembly_delta,
+        })
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=exc.errors())
+    lp = execute_pipeline(lp_req)
+    ilp = execute_pipeline(ilp_req)
     what_if = execute_pipeline(alt_req)
     gap = round(lp["objective"] - ilp["objective"], 2) if lp["x"] and ilp["x"] else None
     delta_obj = round(what_if["objective"] - lp["objective"], 2) if what_if["x"] and lp["x"] else None
     return {"lp": lp, "ilp": ilp, "integrality_gap": gap, "what_if": what_if, "delta_objective": delta_obj}`,
     annotations: [
       {
-        lines: "L1-L21",
+        lines: "L1-L22",
         startLine: 1,
-        endLine: 21,
+        endLine: 22,
         title: "CORS & API-Key Auth Guard",
         desc: "Configures env-driven CORS origins and enforces X-API-Key presence (HTTP 401 when blank/missing).",
       },
       {
-        lines: "L27-L44",
-        startLine: 27,
-        endLine: 44,
+        lines: "L28-L45",
+        startLine: 28,
+        endLine: 45,
         title: "202 Accepted Tenant-Scoped & Idempotent Submit",
         desc: "Deduplicates retries via (org_id, Idempotency-Key), stores QUEUED state under lock, and returns snapshot before background dispatch.",
       },
       {
-        lines: "L46-L77",
-        startLine: 46,
-        endLine: 77,
-        title: "Polling, 409 ILP/Pending Duals Guard & Compare",
-        desc: "Enforces tenant isolation on GET /v1/jobs/{id}, raises 409 on premature or ILP /duals calls, and computes integrality gap + overtime delta.",
+        lines: "L47-L87",
+        startLine: 47,
+        endLine: 87,
+        title: "Polling, 409 Duals Guard & Re-Validated Compare",
+        desc: "Enforces tenant isolation on GET /v1/jobs/{id}, raises 409 on premature or ILP /duals calls, and re-validates scenario deltas via ProductionRequest.model_validate().",
       },
     ],
     quiz: [
@@ -316,8 +323,18 @@ def execute_pipeline(req: ProductionRequest) -> dict:
         return {**raw, "shadow_prices": None, "diagnosis": diagnose_production_conflict(req)}
     # 2. Independently verify every constraint
     verify_solution(raw["x"], req)
-    # 3. Extract economic shadow prices (for LP)
-    duals = compute_shadow_prices(raw, req.overtime_cost_machining, req.overtime_cost_assembly) if not req.integer_only else None
+    # 3. Extract economic shadow prices & allowable RHS intervals (for LP)
+    duals = (
+        compute_shadow_prices(
+            raw,
+            req.overtime_cost_machining,
+            req.overtime_cost_assembly,
+            req.machining_hours,
+            req.assembly_hours,
+        )
+        if not req.integer_only
+        else None
+    )
     return {**raw, "shadow_prices": duals}
 
 def dispatch_model(kind: str, payload: dict) -> dict:
@@ -335,11 +352,11 @@ def dispatch_model(kind: str, payload: dict) -> dict:
         desc: "Delegates HiGHS solving to production_lp.py and routes failed solves to solvers/diagnostics.py.",
       },
       {
-        lines: "L20-L31",
+        lines: "L20-L41",
         startLine: 20,
-        endLine: 31,
+        endLine: 41,
         title: "Verification, Overtime-Adjusted Duals & Dispatch",
-        desc: "Verifies constraints within 1e-6, scores overtime net ROI via sensitivity.py, and routes facility/portfolio models.",
+        desc: "Verifies constraints within 1e-6, scores overtime net ROI + allowable RHS intervals via sensitivity.py, and routes facility/portfolio models.",
       },
     ],
     quiz: [
@@ -763,11 +780,24 @@ def verify_solution(x: dict, req: ProductionRequest, tol: float = 1e-6) -> None:
     dotColor: "#c4b5fd",
     badge: "02 Duality",
     badgeColor: "#c4b5fd",
-    whyExists: "Translates raw LP dual marginals into plain-English economic shadow prices and net overtime ROI.",
+    whyExists: "Translates raw LP dual marginals into plain-English economic shadow prices, allowable RHS intervals, and net overtime ROI.",
     calledBy: ["engine.py"],
     calls: [],
-    readsWrites: "Reads raw_duals from LP output.",
-    code: `def compute_shadow_prices(raw: dict, ot_mach: float = 0.0, ot_asm: float = 0.0) -> dict:
+    readsWrites: "Reads raw_duals and RHS capacities from LP output.",
+    code: `from typing import Optional
+
+def _allowable_interval(b_val: float, b_other: float) -> list:
+    low = 0.0 if b_val < b_other / 2.0 - 1e-7 else (b_other / 2.0 if b_val <= 2.0 * b_other + 1e-7 else 2.0 * b_other)
+    high = b_other / 2.0 if b_val < b_other / 2.0 - 1e-7 else (2.0 * b_other if b_val < 2.0 * b_other - 1e-7 else None)
+    return [round(low, 2) + 0.0, round(high, 2) + 0.0 if high is not None else None]
+
+def compute_shadow_prices(
+    raw: dict,
+    ot_mach: float = 0.0,
+    ot_asm: float = 0.0,
+    b_mach: Optional[float] = None,
+    b_asm: Optional[float] = None,
+) -> dict:
     duals = raw.get("raw_duals") or [0.0, 0.0]
     y_mach, y_asm = float(duals[0]), float(duals[1])
     net_mach, net_asm = round(y_mach - ot_mach, 2) + 0.0, round(y_asm - ot_asm, 2) + 0.0
@@ -781,26 +811,40 @@ def verify_solution(x: dict, req: ProductionRequest, tol: float = 1e-6) -> None:
         rec = f"Expand Assembly first (net +{net_asm} USD/hr after overtime)"
     else:
         rec = f"Expand Machining first (net +{net_mach} USD/hr after overtime)"
+    allowable_rhs = None
+    if b_mach is not None and b_asm is not None:
+        allowable_rhs = {
+            "machining": _allowable_interval(float(b_mach), float(b_asm)),
+            "assembly": _allowable_interval(float(b_asm), float(b_mach)),
+        }
     return {
         "machining_usd_per_hr": round(y_mach, 4) + 0.0,
         "assembly_usd_per_hr": round(y_asm, 4) + 0.0,
         "net_overtime_roi": {"machining": net_mach, "assembly": net_asm},
+        "allowable_rhs": allowable_rhs,
         "recommendation": rec,
     }`,
     annotations: [
       {
-        lines: "L1-L14",
-        startLine: 1,
-        endLine: 14,
+        lines: "L3-L6",
+        startLine: 3,
+        endLine: 6,
+        title: "Exact Geometric Allowable RHS Intervals",
+        desc: "Computes exact basis-stability breakpoints {0, b_other/2, 2*b_other} matching solveWorkshopExact() so planners know where shadow prices hold.",
+      },
+      {
+        lines: "L8-L27",
+        startLine: 8,
+        endLine: 27,
         title: "Economic Interpretation & Overtime Cost Hurdle",
         desc: "Compares marginal profit y_i against weekend overtime cost ot_i so managers never lose money buying expensive overtime.",
       },
       {
-        lines: "L15-L20",
-        startLine: 15,
-        endLine: 20,
-        title: "Rounded ROI Output",
-        desc: "Strips -0.0 and returns both gross shadow prices and net overtime ROI per bottleneck.",
+        lines: "L28-L40",
+        startLine: 28,
+        endLine: 40,
+        title: "Allowable RHS & Rounded ROI Output",
+        desc: "Strips -0.0 and returns gross shadow prices, net overtime ROI, and allowable RHS basis intervals.",
       },
     ],
     quiz: [
@@ -916,34 +960,75 @@ def test_facility_missing_lane_raises_keyerror():
     dotColor: "#f9a8d4",
     badge: "06 IIS Debug",
     badgeColor: "#f9a8d4",
-    whyExists: "Translates primal infeasibility into plain-English slack shortfalls instead of cryptic 'Status: Infeasible' dead-ends.",
+    whyExists: "Runs a Phase-I Elastic-Slack Relaxation LP with HiGHS to pinpoint exact constraint shortfalls and plain-English remediations.",
     calledBy: ["engine.py"],
-    calls: ["schemas.py"],
-    readsWrites: "Reads failed request parameters and emits structured conflict diagnostics.",
-    code: `from schemas import ProductionRequest
+    calls: ["schemas.py", "numpy", "scipy.optimize.linprog"],
+    readsWrites: "Solves Phase-I min sum(u_i) relaxation and emits structured conflict action cards.",
+    code: `import numpy as np
+from scipy.optimize import linprog
+from schemas import ProductionRequest
 
-def diagnose_production_conflict(req: ProductionRequest) -> dict:
-    # For general MILPs (Ch. 38), build elastic slack variables u_i >= 0
-    # and minimize sum(u_i) to isolate the Irreducible Infeasible Subsystem (IIS).
+def diagnose_production_conflict(
+    req: ProductionRequest, min_valves: float = 0.0, min_pumps: float = 0.0
+) -> dict:
+    # Phase-I Elastic-Slack LP (Ch. 43 & Ch. 50): minimize u_mach + u_asm
+    # subject to 2*x1 + x2 - u_mach <= b_mach, x1 + 2*x2 - u_asm <= b_asm, u >= 0.
+    c = np.array([0.0, 0.0, 1.0, 1.0], dtype=float)
+    A_ub = np.array([[2.0, 1.0, -1.0, 0.0], [1.0, 2.0, 0.0, -1.0]], dtype=float)
+    b_ub = np.array([req.machining_hours, req.assembly_hours], dtype=float)
+    bounds = [(min_valves, None), (min_pumps, None), (0.0, None), (0.0, None)]
+    res = linprog(c, A_ub=A_ub, b_ub=b_ub, bounds=bounds, method="highs")
+
     conflicts = []
-    if req.machining_hours <= 0:
-        conflicts.append("Machining capacity must exceed 0 hours.")
-    if req.assembly_hours <= 0:
-        conflicts.append("Assembly capacity must exceed 0 hours.")
+    total_shortfall = 0.0
+    if res.success and res.x is not None:
+        u_mach = float(max(0.0, res.x[2]))
+        u_asm = float(max(0.0, res.x[3]))
+        total_shortfall = round(u_mach + u_asm, 4) + 0.0
+        if u_mach > 1e-6:
+            conflicts.append({
+                "constraint": "machining_hours",
+                "shortfall": round(u_mach, 4) + 0.0,
+                "unit": "hours",
+                "remediation": f"Add at least {u_mach:.2f} hr of Machining capacity (or lower minimum valve/pump commitments).",
+            })
+        if u_asm > 1e-6:
+            conflicts.append({
+                "constraint": "assembly_hours",
+                "shortfall": round(u_asm, 4) + 0.0,
+                "unit": "hours",
+                "remediation": f"Add at least {u_asm:.2f} hr of Assembly capacity (or lower minimum valve/pump commitments).",
+            })
+
     if not conflicts:
-        conflicts.append("Integer domain too tight for sub-unit capacities; try expanding smallest integer bound or enabling overtime slack.")
+        conflicts.append({
+            "constraint": "integrality_lattice",
+            "shortfall": 0.0,
+            "unit": "units",
+            "remediation": "LP relaxation is feasible, but discrete integer bounds leave no valid integer mix. Relax integer_only or expand capacity.",
+        })
+
     return {
         "infeasible": True,
-        "iis_conflicts": conflicts,
-        "recommended_action": "Add overtime slack variables or inspect minimum integer thresholds.",
+        "method": "phase_1_elastic_slack",
+        "total_elastic_shortfall": total_shortfall,
+        "conflicts": conflicts,
+        "recommended_action": conflicts[0]["remediation"],
     }`,
     annotations: [
       {
-        lines: "L3-L16",
-        startLine: 3,
-        endLine: 16,
-        title: "Elastic Slack & IIS Diagnostic Contract",
-        desc: "Surfaces actionable capacity shortfalls for client dashboards instead of returning null results cleanly.",
+        lines: "L5-L14",
+        startLine: 5,
+        endLine: 14,
+        title: "Phase-I Elastic-Slack LP Formulation",
+        desc: "Augments Ax <= b with non-negative elastic slacks u_mach, u_asm >= 0 and minimizes u_mach + u_asm via HiGHS linprog.",
+      },
+      {
+        lines: "L16-L49",
+        startLine: 16,
+        endLine: 49,
+        title: "Exact Constraint Shortfalls & Plain-English IIS Cards",
+        desc: "Translates non-zero elastic slacks into exact hour shortfalls and actionable remediation messages (falling back to integrality diagnostics if LP is feasible).",
       },
     ],
     quiz: [
@@ -1182,6 +1267,99 @@ CREATE INDEX idx_jobs_org_status ON optimization_jobs (org_id, status, created_a
       },
     ],
   },
+  {
+    path: "Dockerfile",
+    folder: "INFRA",
+    dotColor: "#fdba74",
+    badge: "08 Container",
+    badgeColor: "#fdba74",
+    whyExists: "Builds a slim, reproducible Python 3.12 container image shared by the FastAPI web service and isolated solver workers.",
+    calledBy: ["docker-compose.yml"],
+    calls: ["requirements.txt", "main.py"],
+    readsWrites: "Installs pinned solvers into python:3.12-slim and exposes Uvicorn on port 8000.",
+    code: `FROM python:3.12-slim
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+EXPOSE 8000
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]`,
+    annotations: [
+      {
+        lines: "L1-L5",
+        startLine: 1,
+        endLine: 5,
+        title: "Cached Dependency Layer",
+        desc: "Copies requirements.txt before source files so Docker caches SciPy/HiGHS wheel installs across code edits.",
+      },
+      {
+        lines: "L6-L8",
+        startLine: 6,
+        endLine: 8,
+        title: "App Copy & ASGI Entrypoint",
+        desc: "Copies project modules and launches Uvicorn on 0.0.0.0:8000 (overridden by worker command in docker-compose.yml).",
+      },
+    ],
+    quiz: [
+      {
+        question: "Why copy requirements.txt and run pip install BEFORE COPY . . in Dockerfile?",
+        options: [
+          "To reuse Docker's layer cache for heavy solver wheels whenever only Python app code changes",
+          "Docker forbids copying Python files first",
+          "To disable PYTHONUNBUFFERED",
+        ],
+        correctIndex: 0,
+        explanation: "Separating dependency installation from app source code saves minutes on every CI/CD rebuild.",
+      },
+    ],
+  },
+  {
+    path: ".env.example",
+    folder: "INFRA",
+    dotColor: "#fdba74",
+    badge: "08 Config",
+    badgeColor: "#fdba74",
+    whyExists: "Documents required database, Redis, CORS, API key pepper, Stripe billing, and solver timeout environment variables.",
+    calledBy: ["docker-compose.yml", "main.py"],
+    calls: [],
+    readsWrites: "Template copied to .env in local/cloud deployments (never committed with live secrets).",
+    code: `POSTGRES_PASSWORD=changeme_dev_only
+DATABASE_URL=postgresql://optsaas:changeme_dev_only@db:5432/optsaas
+REDIS_URL=redis://redis:6379/0
+CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+API_KEY_PEPPER=replace_with_32_byte_random_hex
+STRIPE_SECRET_KEY=sk_test_replace_me
+SOLVER_TIME_LIMIT_SEC=30`,
+    annotations: [
+      {
+        lines: "L1-L4",
+        startLine: 1,
+        endLine: 4,
+        title: "Database, Redis & CORS Origins",
+        desc: "Configures Postgres/Redis connection strings and allowed browser origins without hardcoding secrets in code.",
+      },
+      {
+        lines: "L5-L7",
+        startLine: 5,
+        endLine: 7,
+        title: "Auth Pepper, Billing & Solver Guardrails",
+        desc: "Sets HMAC pepper for SHA-256 API key hashing, Stripe secret key placeholder, and default solver timeout.",
+      },
+    ],
+    quiz: [
+      {
+        question: "Why commit .env.example instead of .env to Git?",
+        options: [
+          "To document required config keys safely without leaking real database passwords or Stripe keys",
+          "FastAPI cannot read .env files",
+          "Docker ignores .env.example",
+        ],
+        correctIndex: 0,
+        explanation: "Secret keys belong in runtime secret managers or untracked .env files, never in version control.",
+      },
+    ],
+  },
 ];
 
 export const TWELVE_LESSONS: LessonStep[] = [
@@ -1205,7 +1383,7 @@ License Audit Result  : 100% permissive (MIT / BSD / Apache 2.0) -> 0 USD commer
       { step: "3. Create Package Markers & Pytest Config", detail: "Add empty `__init__.py` inside `models/`, `solvers/`, `tests/` plus `pyproject.toml` with `[tool.pytest.ini_options] pythonpath = [\".\"]`." },
       { step: "4. Verify C/C++ Solver Bindings", detail: "Import scipy, pulp, cvxpy, fastapi, httpx in one shell test before building models." },
     ],
-    productionEngineering: "In Docker production, use multi-stage builds (`python:3.12-slim`), hash-pinned `requirements.lock` / `uv.lock`, and separate the lightweight API image (no heavy solvers if only queuing!) from CPU/RAM-tuned solver worker containers (Ch. 34 & Ch. 44).",
+    productionEngineering: "In Docker production, use multi-stage builds (`python:3.12-slim`), hash-pinned `requirements.lock` / `uv.lock`, and separate the lightweight API image (no heavy solvers if only queuing!) from CPU/RAM-tuned solver worker containers (Ch. 39 & Ch. 49).",
     saasPlaybook: "Start every commercial optimization SaaS with permissive-license engines (SciPy/HiGHS = MIT, OR-Tools = Apache 2.0, CVXPY = Apache 2.0) so you owe 0 USD per customer seat. Add Gurobi or CPLEX only when enterprise scale demands OEM licensing. Add `pyproject.toml` with `[tool.pytest.ini_options]\\npythonpath = [\".\"]` so `pytest` resolves local imports cleanly.",
     file: "requirements.txt",
     command: "python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt  # Windows PowerShell: .\\.venv\\Scripts\\Activate.ps1; pip install -r requirements.txt",
@@ -1269,7 +1447,7 @@ OK`,
       { step: "3. Expose Integrality Toggle", detail: "Add `integer_only: bool = False` so callers compare LP relaxation vs discrete integer schedules cleanly." },
       { step: "4. Standardize JobResponse", detail: "Unify API polling shape (`job_id`, `status`, `result`) across QUEUED, RUNNING, COMPLETED, and FAILED states." },
     ],
-    productionEngineering: "In multi-table enterprise SaaS (routing, scheduling, replenishment), add `@model_validator(mode='after')` cross-field checks (e.g. `sum(depot_caps) >= sum(demands)`, `max_horizon >= lead_time`) to surface actionable business errors in <1 ms instead of queuing doomed MILPs (Ch. 1 & Ch. 38).",
+    productionEngineering: "In multi-table enterprise SaaS (routing, scheduling, replenishment), add `@model_validator(mode='after')` cross-field checks (e.g. `sum(depot_caps) >= sum(demands)`, `max_horizon >= lead_time`) to surface actionable business errors in <1 ms instead of queuing doomed MILPs (Ch. 1 & Ch. 43).",
     saasPlaybook: "In your own SaaS (delivery routing, staff scheduling, inventory), put cross-field sanity validators here too—e.g. verifying sum(warehouse_capacities) >= sum(customer_demands) so you give users an instant actionable message before even spinning up a MILP container.",
     file: "schemas.py",
     command: "python -c \"from schemas import ProductionRequest; print(ProductionRequest())\"",
@@ -1340,7 +1518,7 @@ machining_hours: Input should be greater than 0`,
       { step: "3. Solve & Gate on Success", detail: "Pass `options={'time_limit': 30.0}` and immediately return diagnostics if `not res.success or res.x is None`." },
       { step: "4. Flip Sign of Objective & Duals", detail: "Return `-res.fun` as positive USD profit and `-res.ineqlin.marginals` as positive USD/hr bottleneck shadow prices." },
     ],
-    productionEngineering: "Keep optimization kernels 100% pure functions (`inputs -> dict`) with zero FastAPI/SQL imports. Always set `time_limit`, construct sparse CSC matrices (`scipy.sparse`) when variables exceed ~5,000, and map `res.status` cleanly so timeouts or scaling issues surface clear user diagnostics (Ch. 3, Ch. 7–10, Ch. 35).",
+    productionEngineering: "Keep optimization kernels 100% pure functions (`inputs -> dict`) with zero FastAPI/SQL imports. Always set `time_limit`, construct sparse CSC matrices (`scipy.sparse`) when variables exceed ~5,000, and map `res.status` cleanly so timeouts or scaling issues surface clear user diagnostics (Ch. 3, Ch. 7–10, Ch. 40).",
     saasPlaybook: "Notice how this function takes plain floats (no global state, no HTTP, no DB!). Keep EVERY optimization model in your SaaS as a pure function (inputs -> math -> solution dict) so you can unit-test, benchmark, and reuse it in CLI scripts or batch workers.",
     file: "models/production_lp.py",
     command: "python -c \"from models.production_lp import solve_production_model; print(solve_production_model(100,80,40,50))\"",
@@ -1412,25 +1590,25 @@ machining_hours: Input should be greater than 0`,
 {'machining_usd_per_hr': 10.0, 'assembly_usd_per_hr': 20.0, 'recommendation': 'Expand Assembly first'}`,
     lineGuides: [
       {
-        lines: "L1-L4",
-        startLine: 1,
-        endLine: 4,
+        lines: "L3-L6",
+        startLine: 3,
+        endLine: 6,
+        title: "Allowable RHS Basis Range Helper",
+        explanation: "Computes exact basis-stability breakpoints {0, b_other/2, 2*b_other} matching solveWorkshopExact().",
+      },
+      {
+        lines: "L8-L27",
+        startLine: 8,
+        endLine: 27,
         title: "Safe Dual Unpacking & Overtime Net Margin",
-        explanation: "Falls back to [0.0, 0.0] if raw_duals is None and subtracts optional weekend overtime cost per hour to compute true net ROI.",
+        explanation: "Falls back to [0.0, 0.0] if raw_duals is None, subtracts optional weekend overtime cost per hour, and detects ties or zero-slack regimes.",
       },
       {
-        lines: "L5-L13",
-        startLine: 5,
-        endLine: 13,
-        title: "Bottleneck Tie, Hurdle & Zero-Slack Logic",
-        explanation: "Detects non-binding constraints, warns when overtime costs more than the shadow price, and identifies the top net bottleneck.",
-      },
-      {
-        lines: "L14-L20",
-        startLine: 14,
-        endLine: 20,
-        title: "Executive ROI Payload",
-        explanation: "Formats rounded dollar-per-hour shadow prices alongside net overtime ROI and plain-English guidance.",
+        lines: "L28-L40",
+        startLine: 28,
+        endLine: 40,
+        title: "Executive ROI & Allowable RHS Payload",
+        explanation: "Formats rounded dollar-per-hour shadow prices alongside net overtime ROI, allowable RHS ranges, and plain-English guidance.",
       },
     ],
     quiz: {
@@ -1525,7 +1703,7 @@ machining_hours: Input should be greater than 0`,
       { step: "3. Attach Capacity + Disaggregate Tight Cuts", detail: "Pair `sum_j x[i, j] <= cap[i] * y[i]` with `x[i, j] <= min(cap[i], demand[j]) * y[i]`." },
       { step: "4. Gate Status & Serialize String Keys", detail: "Verify `m.status == pulp.LpStatusOptimal` and return `'N->C1'` string keys (since JSON rejects tuple dict keys)." },
     ],
-    productionEngineering: "In production Python services, tuple keys like `('N', 'C1')` crash `FastAPI`'s JSON serializer (`TypeError: keys must be str, int...`). Converting arc keys to `f'{i}->{j}'` and configuring `gapRel=0.01, timeLimit=60` keeps REST APIs fast and JSON-safe (Ch. 16–18, Ch. 36, Ch. 40).",
+    productionEngineering: "In production Python services, tuple keys like `('N', 'C1')` crash `FastAPI`'s JSON serializer (`TypeError: keys must be str, int...`). Converting arc keys to `f'{i}->{j}'` and configuring `gapRel=0.01, timeLimit=60` keeps REST APIs fast and JSON-safe (Ch. 16–18, Ch. 41, Ch. 45).",
     saasPlaybook: "This exact Fixed-Charge MILP pattern powers 70% of real supply-chain & SaaS products: warehouse site selection, cloud server provisioning, supplier onboarding, and factory shift activation.",
     file: "models/facility_milp.py",
     command: "python -c \"from models.facility_milp import solve_facility_location; print(solve_facility_location(['N','S'], ['C1','C2'], {'N':40,'S':30}, {'N':100,'S':100}, {'C1':40,'C2':30}, {('N','C1'):2,('N','C2'):4,('S','C1'):5,('S','C2'):1}))\"",
@@ -1587,7 +1765,7 @@ machining_hours: Input should be greater than 0`,
       { step: "3. Build Conic QP Constraints", detail: "Specify `cp.sum(w) == 1`, `mu @ w >= target_return`, `w >= 0`, and concentration cap `w <= max_weight`." },
       { step: "4. Guard SolverError & Clamping", detail: "Catch `cp.SolverError`, verify `prob.status`, clamp `max(0.0, prob.value)` before `np.sqrt`, and round weights to 4 decimals." },
     ],
-    productionEngineering: "In WealthTech or Energy SaaS, raw sample covariance matrices become ill-conditioned when assets > observations; pair `cp.psd_wrap` with **Ledoit-Wolf shrinkage** or small ridge regularization (`+ 1e-6 * I`) and always return structured errors if `target_return > max(mu)` makes the problem infeasible (Ch. 26 & Ch. 42).",
+    productionEngineering: "In WealthTech or Energy SaaS, raw sample covariance matrices become ill-conditioned when assets > observations; pair `cp.psd_wrap` with **Ledoit-Wolf shrinkage** or small ridge regularization (`+ 1e-6 * I`) and always return structured errors if `target_return > max(mu)` makes the problem infeasible (Ch. 26 & Ch. 47).",
     saasPlaybook: "Any time a SaaS balances risk vs return, energy battery losses (I^2 R), or diminishing marketing returns (concave log/root curves), swap SciPy LP for CVXPY + cp.psd_wrap() to retain global optimality guarantees.",
     file: "models/portfolio_qp.py",
     command: "python -c \"import numpy as np; from models.portfolio_qp import solve_portfolio; print(solve_portfolio(np.array([0.07,0.14]), np.diag([0.02,0.08]), 0.11))\"",
@@ -1648,7 +1826,7 @@ machining_hours: Input should be greater than 0`,
       { step: "2. Verify & Snap Integer Mode", detail: "When `req.integer_only` is True, check fractional distance to `round(...)` within `1e-6`, then snap BEFORE capacity checks." },
       { step: "3. Re-Evaluate Business Formulas Directly", detail: "Verify `2*v + p <= machining_hours + tol` and `v + 2*p <= assembly_hours + tol` completely independently of NumPy `A`." },
     ],
-    productionEngineering: "Your independent validator should NEVER reuse helper functions from `models/` (avoiding correlated bugs!). Log validation failures as critical pager alerts (`Severity: Critical`), return job status `FAILED`, and store the offending artifact for post-mortem replay (Ch. 38).",
+    productionEngineering: "Your independent validator should NEVER reuse helper functions from `models/` (avoiding correlated bugs!). Log validation failures as critical pager alerts (`Severity: Critical`), return job status `FAILED`, and store the offending artifact for post-mortem replay (Ch. 43).",
     saasPlaybook: "Treat solvers/validator.py as your SaaS's 'airbag'. Log every validation failure to Sentry/Datadog and mark the job FAILED rather than letting a factory run an infeasible plan.",
     file: "solvers/validator.py",
     command: "python -c \"from schemas import ProductionRequest; from solvers.validator import verify_solution; verify_solution({'valves':40,'pumps':20}, ProductionRequest()); print('Verified!')\"",
@@ -1704,7 +1882,7 @@ Stage 5 (Interpret)  : compute_shadow_prices -> {'machining_usd_per_hr':10.0, 'a
       { step: "3. Verify & Interpret ROI", detail: "Run `verify_solution` airbag and enrich LP results with plain-English `shadow_prices` recommendations." },
       { step: "4. Unify Multi-Vertical Dispatch", detail: "Provide `dispatch_model(problem_type, payload)` routing `'production'`, `'facility'`, or `'portfolio'` cleanly." },
     ],
-    productionEngineering: "Notice `engine.py` acts as the Application Service Layer (hexagonal architecture): HTTP handlers (`main.py`), Celery workers (`queue_worker.py`), and `pytest` (`test_optimization.py`) all call the exact same entry point while telemetry wraps `execute_pipeline` timing and status metrics (Ch. 41).",
+    productionEngineering: "Notice `engine.py` acts as the Application Service Layer (hexagonal architecture): HTTP handlers (`main.py`), Celery workers (`queue_worker.py`), and `pytest` (`test_optimization.py`) all call the exact same entry point while telemetry wraps `execute_pipeline` timing and status metrics (Ch. 43 & Ch. 49).",
     saasPlaybook: "Notice engine.py has zero knowledge of HTTP status codes, Redis queues, or SQL tables. That clean boundary lets you add new verticals (Warehouse Engine, Routing Engine) side-by-side without rewriting your API layer.",
     file: "engine.py",
     command: "python -c \"from engine import execute_pipeline; from schemas import ProductionRequest; print(execute_pipeline(ProductionRequest()))\"",
@@ -1727,11 +1905,11 @@ Stage 5 (Interpret)  : compute_shadow_prices -> {'machining_usd_per_hr':10.0, 'a
         explanation: "Executes HiGHS and safely routes failed/infeasible runs through solvers/diagnostics.py.",
       },
       {
-        lines: "L20-L31",
+        lines: "L20-L41",
         startLine: 20,
-        endLine: 31,
+        endLine: 41,
         title: "Verify, Extract Overtime-Adjusted Duals & Dispatch",
-        explanation: "Checks constraints within 1e-6, extracts net overtime duals for LP, and dispatches facility MILP or portfolio QP via dispatch_model().",
+        explanation: "Checks constraints within 1e-6, extracts net overtime duals + allowable RHS intervals for LP, and dispatches facility MILP or portfolio QP via dispatch_model().",
       },
     ],
     quiz: {
@@ -1766,7 +1944,7 @@ Stage 5 (Interpret)  : compute_shadow_prices -> {'machining_usd_per_hr':10.0, 'a
       { step: "3. Never Hold Locks During Solves", detail: "Mark `RUNNING`, release `JOBS_LOCK`, run CPU math (`execute_pipeline`), then re-acquire lock only to commit the result." },
       { step: "4. Capture Exceptions into FAILED State", detail: "Wrap `execute_pipeline` in `try/except Exception` so solver errors surface cleanly instead of zombie `RUNNING` jobs." },
     ],
-    productionEngineering: "Replace the local `JOBS` dict + `BackgroundTasks` with PostgreSQL + Redis + Celery/ARQ worker pods (`docker-compose` / Kubernetes), cap worker memory via OS `cgroups`, enforce `soft_time_limit`, and run `SELECT ... FOR UPDATE` on `organizations` to prevent concurrent-job quota races (Ch. 40, Ch. 44 Ex. 44.2).",
+    productionEngineering: "Replace the local `JOBS` dict + `BackgroundTasks` with PostgreSQL + Redis + Celery/ARQ worker pods (`docker-compose` / Kubernetes), cap worker memory via OS `cgroups`, enforce `soft_time_limit`, and run `SELECT ... FOR UPDATE` on `organizations` to prevent concurrent-job quota races (Ch. 49 Ex. 49.2 & Ch. 50).",
     saasPlaybook: "Locally during development, Python's threading.Lock + FastAPI BackgroundTasks lets you run zero-Docker demos. For real paying customers, deploy Celery/RQ/Arq workers in separate Docker containers with memory limits and solver timeouts per pricing tier.",
     file: "queue_worker.py",
     command: "python -c \"import queue_worker; print('Worker lock ready:', hasattr(queue_worker, 'JOBS_LOCK'))\"",
@@ -1830,7 +2008,7 @@ Worker lock ready: True`,
       { step: "3. Strip Internal Tenant Keys & Enforce 409", detail: "Exclude `org_id` from serialized responses and reject `/duals` with `409 Conflict` until `COMPLETED` with LP duals." },
       { step: "4. Expose Scenario Integrality Compare", detail: "Add `/v1/scenarios/compare` reusing `execute_pipeline` to return `lp`, `ilp`, and exact dollar `integrality_gap`." },
     ],
-    productionEngineering: "In cloud production, verify hashed API keys or JWT claims against Postgres (`organizations.api_key_hash`), support Server-Sent Events (`/v1/jobs/{id}/events`) alongside polling, and enqueue scenario sweeps asynchronously whenever batch count exceeds ~5–10 MILP runs (Ch. 42 & Ch. 44 Ex. 44.4).",
+    productionEngineering: "In cloud production, verify hashed API keys or JWT claims against Postgres (`organizations.api_key_hash`), support Server-Sent Events (`/v1/jobs/{id}/events`) alongside polling, and enqueue scenario sweeps asynchronously whenever batch count exceeds ~5–10 MILP runs (Ch. 49 Ex. 49.4 & Ch. 50).",
     saasPlaybook: "Connect any Next.js/React form directly using `fetch('http://localhost:8000/v1/jobs', { method: 'POST', headers: {'Content-Type':'application/json', 'X-API-Key': orgKey}, body: JSON.stringify(payload) })`, read `job_id` from the 202 response, and poll `GET /v1/jobs/{job_id}` every 500ms until status === 'COMPLETED'.",
     file: "main.py",
     command: "uvicorn main:app --reload --port 8000",
@@ -1841,25 +2019,25 @@ INFO:     127.0.0.1:54114 - "GET /v1/jobs/8d2a... HTTP/1.1" 200 OK
 INFO:     127.0.0.1:54118 - "POST /v1/scenarios/compare HTTP/1.1" 200 OK`,
     lineGuides: [
       {
-        lines: "L1-L21",
+        lines: "L1-L22",
         startLine: 1,
-        endLine: 21,
+        endLine: 22,
         title: "CORS Middleware & X-API-Key Auth Guard",
         explanation: "Loads env-driven CORS origins and enforces X-API-Key validation before executing any tenant-scoped route.",
       },
       {
-        lines: "L27-L44",
-        startLine: 27,
-        endLine: 44,
+        lines: "L28-L45",
+        startLine: 28,
+        endLine: 45,
         title: "Non-Blocking Tenant-Scoped & Idempotent 202 Submission",
         explanation: "Deduplicates (org_id, idempotency_key) under JOBS_LOCK, persists QUEUED state, dispatches worker execution, and returns 202 Accepted.",
       },
       {
-        lines: "L46-L77",
-        startLine: 46,
-        endLine: 77,
-        title: "Tenant Polling, 409 Duals Guard & What-If Scenario Compare",
-        explanation: "Strips internal org_id from GET /v1/jobs/{id}, enforces HTTP 409 on premature or ILP /duals requests, and computes integrality gap + overtime delta.",
+        lines: "L47-L87",
+        startLine: 47,
+        endLine: 87,
+        title: "Tenant Polling, 409 Duals Guard & Re-Validated Scenario Compare",
+        explanation: "Strips internal org_id from GET /v1/jobs/{id}, enforces HTTP 409 on premature or ILP /duals requests, and re-validates scenario deltas via ProductionRequest.model_validate().",
       },
     ],
     quiz: {
@@ -1891,7 +2069,7 @@ INFO:     127.0.0.1:54118 - "POST /v1/scenarios/compare HTTP/1.1" 200 OK`,
       { step: "2. Assert Exact Discrete Integer Lattice", detail: "Verify `integer_only=True` hits `(3, 4)` at `(10.5, 11)` rather than invalid rounded `(4, 4)` or `(3, 5)`." },
       { step: "3. Test Negative Failure Boundaries", detail: "Confirm `verify_solution` raises `ValueError` on impossible capacities and add API tests using FastAPI `TestClient`." },
     ],
-    productionEngineering: "Run `pytest` in GitHub Actions on every PR alongside FastAPI `TestClient` integration tests (`422` validation, `Idempotency-Key` deduplication, cross-tenant `404` isolation, and known infeasible datasets) before any deploy touches customers (Ch. 38, Ch. 44).",
+    productionEngineering: "Run `pytest` in GitHub Actions on every PR alongside FastAPI `TestClient` integration tests (`422` validation, `Idempotency-Key` deduplication, cross-tenant `404` isolation, and known infeasible datasets) before any deploy touches customers (Ch. 43 & Ch. 49).",
     saasPlaybook: "Before shipping ANY SaaS release, run pytest in GitHub Actions with test cases for: (1) known hand-solved optimum, (2) known infeasible input, (3) integer vs LP integrality gap, and (4) scaling stress tests (large vs tiny coefficients).",
     file: "tests/test_optimization.py",
     command: "python -m pytest -v",

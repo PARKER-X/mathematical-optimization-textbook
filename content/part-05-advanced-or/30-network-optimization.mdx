@@ -5,44 +5,429 @@ part: "part-05-advanced-or"
 partTitle: "Part V: Advanced Operations Research"
 partNumber: 5
 chapterNumber: 30
-description: "Graph theory, Shortest Path, Max-Flow, Min-Cost Flow, Transportation, Assignment, Minimum Spanning Trees, and Total Unimodularity."
+description: "Graph theory, Total Unimodularity, Shortest Path (Dijkstra, Bellman-Ford, Floyd-Warshall), Max-Flow & Min-Cut, Minimum Spanning Trees (Kruskal & Prim), Transportation (Vogel & UV), Assignment & the Hungarian Algorithm, Min-Cost Flow, and Multi-Commodity Flow."
 learningObjectives:
-  - "Formulate Minimum-Cost Network Flow, Shortest Path, and Max-Flow."
-  - "Explain Total Unimodularity and why network LPs yield integer flows automatically."
+  - "Recognize how Shortest Path, Max-Flow, MST, Transportation, and Assignment unify under Network Optimization."
+  - "Apply Dijkstra, Bellman-Ford, Edmonds-Karp, Kruskal/Prim, and the Hungarian (Kuhn-Munkres) algorithm step by step."
+  - "Explain Total Unimodularity (TUM) and identify when side constraints or multiple commodities break integrality."
 prerequisites:
   - "Part III: Integer and Mixed-Integer Programming"
-readingTime: "26 min"
+readingTime: "42 min"
 ---
 
-## 1. Minimum-Cost Network Flow
+## 1. Graph Theory, Incidence Matrices & Total Unimodularity (TUM)
 
-Given a directed graph $G = (V, E)$ with node net-supplies $b_i$ ($\sum_i b_i = 0$) and arc capacities $u_{ij}$:
+Nearly half of all industrial Operations Research models—freight routing, electrical grids, telecom routing, crew pairing, and supply-chain distribution—live on a **graph** $G = (V, E)$ with node (vertex) set $V$ and arc (edge) set $E$.
+
+- **Directed vs. Undirected Graphs:** Directed arcs $(i, j) \in E$ enforce one-way flow from tail $i$ to head $j$ (shipping lanes, pipelines, precedence). Undirected edges $\{i, j\}$ allow symmetric traversal (fiber cables, road grids).
+- **Bipartite Graphs:** $V$ splits into two disjoint sets $I$ (origins/workers) and $J$ (destinations/tasks) where every edge connects $I$ to $J$—the exact backbone of **Transportation** and **Assignment** problems.
+- **Node-Arc Incidence Matrix $A \in \{-1, 0, +1\}^{|V| \times |E|}$:** Each column corresponds to arc $e = (i, j)$ and contains **only two nonzeros**: $+1$ in row $i$ (outflow) and $-1$ in row $j$ (inflow).
 
 <EquationBlock
-  tex="\min \sum_{(i,j)\in E} c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_{j} x_{ij} - \sum_{k} x_{ki} = b_i \;\forall i, \quad 0 \le x_{ij} \le u_{ij}"
+  tex="(A x)_i = \sum_{j:\,(i,j)\in E} x_{ij} - \sum_{k:\,(k,i)\in E} x_{ki} = b_i \qquad \forall i \in V"
   number="30.1"
-  caption="Minimum-Cost Network Flow LP."
+  caption="Flow conservation across every node i in V, where b_i > 0 is supply, b_i < 0 is demand, and b_i = 0 is a transshipment hub."
 />
 
-Because the node-arc incidence matrix is **Totally Unimodular (TUM)** (every square submatrix has determinant $0, +1$, or $-1$), every vertex of this LP with integer $b, u$ is **automatically integer**—no Branch and Bound required!
+### Why Network LPs Automatically Yield Integer Solutions
+By the **Ghouila-Houri Theorem**, a matrix $A \in \{-1, 0, +1\}^{m \times n}$ is **Totally Unimodular (TUM)** (every square submatrix has determinant $0, +1$, or $-1$) whenever every column has at most two nonzeros and rows can be partitioned into two sets $R_1, R_2$ such that:
+- entries of the **same sign** in a column lie in **different** sets, and
+- entries of **opposite sign** in a column lie in the **same** set.
+
+For a directed node-arc incidence matrix, set $R_1 = V$ and $R_2 = \emptyset$: every column has one $+1$ and one $-1$ in $R_1$, proving $A$ is **TUM**. For a bipartite undirected graph ($V = I \cup J$), set $R_1 = I$ and $R_2 = J$: every column has two $+1$ entries across $R_1$ and $R_2$, also proving $A$ is **TUM**!
+
+By Cramer's rule, every invertible LP basis $B$ satisfies $\det(B) = \pm 1$, so $x_B = B^{-1} b$ is **purely integer** whenever $b$ and arc capacities $u$ are integers—solving NP-hard-looking discrete routing problems at continuous **LP speed**!
+
+---
+
+## 2. Shortest Path Problems
+
+Finding the minimum-cost (or fastest) path from source $s$ to sink $t$ with arc weights $c_{ij}$ appears inside navigation engines, network routing, and Column Generation subproblems.
+
+### Three Classical Shortest Path Algorithms
+
+| Algorithm | Weight Assumption | Scope | Time Complexity | SaaS / OR Use Case |
+| :--- | :--- | :--- | :--- | :--- |
+| **Dijkstra** | $c_{ij} \ge 0$ (non-negative) | Single-source ($s \to$ all $v$) | $O((|V| + |E|)\log |V|)$ | GPS routing, dispatch latency |
+| **Bellman-Ford** | Negative weights allowed (detects negative cycles) | Single-source ($s \to$ all $v$) | $O(|V|\cdot|E|)$ | FX currency arbitrage, pricing subproblems with duals |
+| **Floyd-Warshall** | Negative weights allowed (no neg. cycles) | All-pairs ($u \to v \;\forall u, v$) | $O(|V|^3)$ | Precomputing all-pairs VRP distance matrices |
+
+### Shortest Path as a Unit-Flow LP
+
+Send **exactly $1$ unit of flow** into $s$ ($b_s = +1$), extract $1$ unit at $t$ ($b_t = -1$), and keep $b_v = 0$ at all intermediate nodes:
+
+$$
+\min_{x \ge 0} \sum_{(i,j)\in E} c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_j x_{ij} - \sum_k x_{ki} = \begin{cases} +1 & i = s \\ -1 & i = t \\ 0 & \text{otherwise.} \end{cases}
+$$
+
+Because $A$ is TUM, every extreme point satisfies $x_{ij}^* \in \{0, 1\}$, tracing an exact simple path!
+
+<WorkedExample number="30.1" title="Dijkstra Trace vs. Bellman-Ford Negative-Weight Rescue">
+#### 1. Dijkstra on Non-Negative Road Network
+Nodes $\{S, A, B, C, T\}$ with directed distances: `S->A (4)`, `S->B (2)`, `B->A (1)`, `B->C (5)`, `A->C (3)`, `A->T (8)`, `C->T (2)`.
+1. Initialize $d = \{S:0, A:\infty, B:\infty, C:\infty, T:\infty\}$. Pop `S (0)`: update `A=4`, `B=2`.
+2. Pop min unvisited `B (2)`: relax `B->A` ($2+1=3 < 4 \implies A=3$), `B->C` ($2+5=7$).
+3. Pop `A (3)`: relax `A->C` ($3+3=6 < 7 \implies C=6$), `A->T` ($3+8=11$).
+4. Pop `C (6)`: relax `C->T` ($6+2=8 < 11 \implies T=8$). Optimal path: **`S -> B -> A -> C -> T` (`8` units)**.
+
+#### 2. Why Dijkstra Breaks on Negative Arcs (and Bellman-Ford Fixes It)
+Suppose `S->A (5)`, `S->B (6)`, `B->A (-3)`. Dijkstra pops `A (5)` first and locks `d[A] = 5` forever, missing `S -> B -> A` (`6 - 3 = 3`)! **Bellman-Ford** relaxes all $|E|$ arcs for $|V| - 1$ passes so late negative shortcuts propagate cleanly—and if a $|V|$-th pass still improves any distance, it certifies a **negative-cost cycle**.
+</WorkedExample>
+
+---
+
+## 3. Maximum Flow & Min-Cut Duality
+
+Given pipe capacities $u_{ij} \ge 0$, how much total flow $F$ can travel from source $s$ to sink $t$?
+
+- **Residual Graph $G_f$:** For current flow $f_{ij}$, each forward arc has remaining push capacity $u_{ij} - f_{ij}$, and each backward arc $(j, i)$ gains **undo capacity** $f_{ij}$ so the algorithm can reroute earlier suboptimal pushes!
+- **Ford-Fulkerson / Edmonds-Karp:** Repeatedly find an augmenting $s \to t$ path in $G_f$ and push bottleneck capacity $\Delta = \min_{(i,j)\in P} r_{ij}$. Choosing the **fewest-hops BFS path** (Edmonds-Karp) guarantees $O(|V|\cdot|E|^2)$ polynomial runtime.
+- **Max-Flow Min-Cut Theorem (LP Strong Duality):** Partitioning nodes into $(W, \overline{W})$ with $s \in W, t \in \overline{W}$ defines an $s$-$t$ cut with capacity $C(W, \overline{W}) = \sum_{i \in W, j \in \overline{W}} u_{ij}$. At termination, the nodes reachable from $s$ in $G_f$ form the **exact minimum cut**, and:
+  $$\max F = \min_{(W, \overline{W})} C(W, \overline{W}).$$
+
+<WorkedExample number="30.2" title="Max-Flow & Min-Cut via Residual Backtracking">
+#### 1. Network Setup
+Pipes from $S$ to $T$: `S->A (10)`, `S->B (8)`, `A->B (4)`, `A->T (6)`, `B->T (9)`.
+
+#### 2. Augmenting Paths & Cut Verification
+1. Push `6` along `S -> A -> T` (saturates `A->T`). Remaining: `S->A` has `4`, `A->T` has `0`.
+2. Push `8` along `S -> B -> T` (saturates `S->B`). Remaining: `B->T` has `1`.
+3. Can we push more? Look at `S -> A (4) -> B (4) -> T (1)`! Push **`1`** unit along `S -> A -> B -> T` (saturates `B->T`). Total flow $= 6 + 8 + 1 = \mathbf{15}$.
+4. **Saturated Min-Cut Check:** From $S$, residual edges reach `A` (`4` left) and `B` (`3` left via `A->B`), so $W = \{S, A, B\}$, $\overline{W} = \{T\}$. Forward capacity crossing $(W, \overline{W})$ is $u_{AT} + u_{BT} = 6 + 9 = \mathbf{15} = F^*$, certifying global optimality!
+</WorkedExample>
+
+---
+
+## 4. Minimum Spanning Trees (MST): Kruskal & Prim
+
+Unlike Shortest Path (which minimizes distance from *one* source to each node independently), a **Minimum Spanning Tree (MST)** connects **all $|V|$ nodes** in an undirected weighted graph using exactly $|V| - 1$ edges with **minimum total construction cost** and zero cycles.
+
+- **Kruskal's Algorithm ($O(|E|\log|E|)$):** Sort all edges by ascending weight $c_e$; greedily add edge $e = \{u, v\}$ if $u$ and $v$ lie in different components (checked in near-$O(1)$ via **Disjoint-Set / Union-Find**), stopping at $|V| - 1$ edges.
+- **Prim's Algorithm ($O((|V|+|E|)\log|V|)$):** Grow a single connected tree $T$ from a root node; repeatedly add the minimum-weight edge crossing the cut $(T, V \setminus T)$ using a min-heap.
+- **Cut Property (Optimality Proof):** For any subset $S \subset V$, the lightest edge crossing $(S, V \setminus S)$ always belongs to some MST.
+- **SaaS Design Distinction (MST vs. Shortest Path Tree):** Laying fiber-optic cable between $4$ offices minimizes total cable trenching cost (**MST**), whereas routing live packets minimizes latency from HQ (**Shortest Path Tree**)—they often choose completely different edges!
+
+---
+
+## 5. The Transportation Problem (Balanced & Unbalanced)
+
+A classical Operations Research staple: ship goods from $m$ factories (supplies $s_i$) to $n$ warehouses (demands $d_j$) along bipartite lanes at unit freight cost $c_{ij}$:
+
+<EquationBlock
+  tex="\min_{x \ge 0} \sum_{i=1}^m \sum_{j=1}^n c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_{j=1}^n x_{ij} = s_i \;\; \forall i, \qquad \sum_{i=1}^m x_{ij} = d_j \;\; \forall j"
+  number="30.2"
+  caption="Balanced Transportation LP (TUM: integer supplies and demands always yield integer shipments)."
+/>
+
+- **Handling Unbalanced Supply/Demand:**
+  - If $\sum s_i > \sum d_j$ (excess factory capacity), add a **Dummy Destination** with demand $\sum s_i - \sum d_j$ and $c_{i,\text{dummy}} = 0$ (representing unshipped idle inventory).
+  - If $\sum s_i < \sum d_j$ (supply shortfall), add a **Dummy Source** with supply $\sum d_j - \sum s_i$ and unmet-demand penalty costs $c_{\text{dummy},j}$.
+- **Classical Transportation Simplex (Vogel + UV/MODI):**
+  1. **Vogel's Approximation Method (VAM):** Build a high-quality starting basis of $m + n - 1$ cells by prioritizing rows/columns with the largest cost penalty between their cheapest and second-cheapest active cells. (Because $\sum_i s_i = \sum_j d_j$ introduces one redundant balance equation, a non-degenerate basic feasible solution contains exactly $m + n - 1$ basic cells forming a spanning tree of the bipartite graph; if a row and column hit zero simultaneously, keep one zero-valued cell in the basis to maintain $m + n - 1$ cells.)
+  2. **UV (MODI) Dual Pricing:** Assign dual potentials $u_i + v_j = c_{ij}$ on all $m + n - 1$ basic cells (fixing $u_1 = 0$), compute reduced costs $\bar{c}_{ij} = c_{ij} - u_i - v_j$ on every nonbasic cell, and terminate with a **globally optimal** schedule if every $\bar{c}_{ij} \ge 0$.
+  3. **Stepping-Stone Cycle Pivot:** If some nonbasic cell has $\bar{c}_{pq} < 0$, trace the unique alternating horizontal/vertical closed loop starting at $(p, q)^+$ through basic cells $(-, +, -, \dots)$. Push $\theta = \min_{(i,j)\in\text{minus}} x_{ij}$ around the loop, lowering total cost by $|\bar{c}_{pq}| \cdot \theta$, and update the basis.
+
+<WorkedExample number="30.2b" title="Complete VAM + MODI (u_i + v_j = c_ij) & Stepping-Stone Trace">
+#### 1. Cost Matrix, Supplies, and Demands ($3 \times 4$ Balanced Network)
+Three factories ($S_1, S_2, S_3$) with supplies $s = [7, 9, 18]$ serve four warehouses ($D_1, D_2, D_3, D_4$) with demands $d = [5, 8, 7, 14]$ ($\sum s_i = \sum d_j = 34$). Unit freight costs $c_{ij}$ (USD/unit) are:
+
+| Factory $\setminus$ Warehouse | $D_1$ (`5`) | $D_2$ (`8`) | $D_3$ (`7`) | $D_4$ (`14`) | Supply |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **$S_1$** | `19` | `30` | `50` | `10` | **7** |
+| **$S_2$** | `70` | `30` | `40` | `60` | **9** |
+| **$S_3$** | `40` | `8` | `70` | `20` | **18** |
+| **Demand** | **5** | **8** | **7** | **14** | **34** |
+
+#### 2. Step-by-Step Vogel's Approximation Method (VAM)
+At each step, compute the penalty (second-smallest minus smallest active cost) for every active row and column, pick the highest penalty, and allocate as much as possible to its cheapest active cell:
+1. **Pass 1:** Row penalties $[19-10=9,\; 40-30=10,\; 20-8=12]$; Col penalties $[40-19=21,\; 30-8=\mathbf{22},\; 50-40=10,\; 20-10=10]$. Max is **$D_2$ (`22`)** $\implies$ allocate **$\min(18, 8) = 8$** to cheapest cell **$(S_3, D_2)$** ($c = 8$). Cross out $D_2$; $S_3$ has `10` left.
+2. **Pass 2:** Row penalties $[9,\; 20,\; 20]$; Col penalties $[21,\; \text{--},\; 10,\; 10]$. Max is **$D_1$ (`21`)** $\implies$ allocate **$\min(7, 5) = 5$** to **$(S_1, D_1)$** ($c = 19$). Cross out $D_1$; $S_1$ has `2` left.
+3. **Pass 3:** Row penalties $[50-10=40,\; 60-40=20,\; 70-20=\mathbf{50}]$; Col penalties $[\text{--},\; \text{--},\; 10,\; 10]$. Max is **$S_3$ (`50`)** $\implies$ allocate **$\min(10, 14) = 10$** to **$(S_3, D_4)$** ($c = 20$). Cross out $S_3$; $D_4$ has `4` left.
+4. **Pass 4:** Row penalties $[40,\; 20,\; \text{--}]$; Col penalties $[\text{--},\; \text{--},\; 10,\; 60-10=\mathbf{50}]$. Max is **$D_4$ (`50`)** $\implies$ allocate **$\min(2, 4) = 2$** to **$(S_1, D_4)$** ($c = 10$). Cross out $S_1$; $D_4$ has `2` left.
+5. **Passes 5–6:** Only $S_2$ (`9`) remains across $D_3$ (`7`) and $D_4$ (`2`), assigning **$(S_2, D_4) = 2$** ($c = 60$) and **$(S_2, D_3) = 7$** ($c = 40$).
+
+VAM yields $m + n - 1 = 6$ basic cells: $x_{11}=5,\; x_{14}=2,\; x_{23}=7,\; x_{24}=2,\; x_{32}=8,\; x_{34}=10$.
+$$\text{VAM Cost} = 5(19) + 2(10) + 7(40) + 2(60) + 8(8) + 10(20) = 95 + 20 + 280 + 120 + 64 + 200 = \mathbf{779\text{ USD}}.$$
+
+#### 3. MODI ($u_i + v_j = c_{ij}$) Pricing & Stepping-Stone Pivot
+Fix $u_1 = 0$ and solve $u_i + v_j = c_{ij}$ across the 6 basic cells:
+- $(1,1): 0 + v_1 = 19 \implies v_1 = 19$; $(1,4): 0 + v_4 = 10 \implies v_4 = 10$.
+- $(2,4): u_2 + 10 = 60 \implies u_2 = 50$; $(2,3): 50 + v_3 = 40 \implies v_3 = -10$.
+- $(3,4): u_3 + 10 = 20 \implies u_3 = 10$; $(3,2): 10 + v_2 = 8 \implies v_2 = -2$.
+
+Now compute reduced costs $\bar{c}_{ij} = c_{ij} - u_i - v_j$ on all 6 nonbasic cells:
+- $\bar{c}_{12} = 30 - 0 - (-2) = +32$, $\bar{c}_{13} = 50 - 0 - (-10) = +60$
+- $\bar{c}_{21} = 70 - 50 - 19 = +1$, **$\bar{c}_{22} = 30 - 50 - (-2) = \mathbf{-18 < 0}$** (entering cell!)
+- $\bar{c}_{31} = 40 - 10 - 19 = +11$, $\bar{c}_{33} = 70 - 10 - (-10) = +70$
+
+Trace the **Stepping-Stone Cycle** starting at $(S_2, D_2)^+$:
+$$(S_2, D_2)^+ \;\to\; (S_2, D_4)^- \;\to\; (S_3, D_4)^+ \;\to\; (S_3, D_2)^- \;\to\; (S_2, D_2).$$
+The bottleneck on the minus cells is $\theta = \min\{x_{24}, x_{32}\} = \min\{2, 8\} = \mathbf{2}$. Updating along the cycle sets $x_{22} = 2$, $x_{24} = 0$ (leaves the basis), $x_{34} = 10 + 2 = 12$, and $x_{32} = 8 - 2 = 6$, reducing cost by $18 \times 2 = 36$ to **$779 - 36 = \mathbf{743\text{ USD}}$**!
+
+#### 4. Second MODI Optimality Certificate
+With the updated basis $\{(1,1), (1,4), (2,2), (2,3), (3,2), (3,4)\}$ and $u_1 = 0$:
+- $u = [0,\; 32,\; 10]$ and $v = [19,\; -2,\; 8,\; 10]$ (since $u_2 + (-2) = 30 \implies u_2 = 32$ and $32 + v_3 = 40 \implies v_3 = 8$).
+- Nonbasic reduced costs: $\bar{c}_{12} = 32,\; \bar{c}_{13} = 42,\; \bar{c}_{21} = 19,\; \bar{c}_{24} = 18,\; \bar{c}_{31} = 11,\; \bar{c}_{33} = 52$.
+Every reduced cost is strictly positive, proving **$743$ USD** ($x_{11}=5, x_{14}=2, x_{22}=2, x_{23}=7, x_{32}=6, x_{34}=12$) is the **unique global optimum**!
+</WorkedExample>
+
+<PythonCode
+  filename="ch30_transportation_lp.py"
+  code={`def solve_transportation_vam_modi(costs, supply, demand):
+    """Exact pure-Python Transportation solver using VAM + MODI + Stepping-Stone."""
+    m, n = len(supply), len(demand)
+    if sum(supply) != sum(demand):
+        raise ValueError("Balance supply and demand with a dummy row/col first.")
+    s, d = supply[:], demand[:]
+    alloc = [[0] * n for _ in range(m)]
+    active_r, active_c = [True] * m, [True] * n
+    basis = []
+
+    # 1. Vogel's Approximation Method (VAM)
+    while any(active_r) and any(active_c):
+        r_pen = {}
+        for i in range(m):
+            if active_r[i]:
+                vals = sorted(costs[i][j] for j in range(n) if active_c[j])
+                r_pen[i] = (vals[1] - vals[0]) if len(vals) >= 2 else vals[0]
+        c_pen = {}
+        for j in range(n):
+            if active_c[j]:
+                vals = sorted(costs[i][j] for i in range(m) if active_r[i])
+                c_pen[j] = (vals[1] - vals[0]) if len(vals) >= 2 else vals[0]
+
+        best_r = max(r_pen.items(), key=lambda x: x[1])
+        best_c = max(c_pen.items(), key=lambda x: x[1])
+        if best_r[1] >= best_c[1]:
+            i = best_r[0]
+            j = min((jj for jj in range(n) if active_c[jj]), key=lambda jj: costs[i][jj])
+        else:
+            j = best_c[0]
+            i = min((ii for ii in range(m) if active_r[ii]), key=lambda ii: costs[ii][j])
+
+        qty = min(s[i], d[j])
+        alloc[i][j] = qty
+        basis.append((i, j))
+        s[i] -= qty
+        d[j] -= qty
+        if s[i] == 0 and d[j] == 0:
+            if sum(active_r) > 1:
+                active_r[i] = False
+            else:
+                active_c[j] = False
+        elif s[i] == 0:
+            active_r[i] = False
+        else:
+            active_c[j] = False
+
+    def total_cost():
+        return sum(alloc[i][j] * costs[i][j] for i in range(m) for j in range(n))
+
+    def find_cycle(start):
+        bset = set(basis)
+        def dfs(curr, path, horiz):
+            r, c = curr
+            if len(path) >= 4 and ((horiz and r == start[0]) or (not horiz and c == start[1])):
+                return path
+            candidates = (
+                [(r, nc) for nc in range(n) if nc != c and (r, nc) in bset]
+                if horiz else
+                [(nr, c) for nr in range(m) if nr != r and (nr, c) in bset]
+            )
+            for nxt in candidates:
+                if nxt not in path:
+                    res = dfs(nxt, path + [nxt], not horiz)
+                    if res is not None:
+                        return res
+            return None
+        return dfs(start, [start], True) or dfs(start, [start], False)
+
+    vam_cost = total_cost()
+
+    # 2. MODI dual pricing & Stepping-Stone pivots
+    pivots = 0
+    while True:
+        u, v = [None] * m, [None] * n
+        u[0] = 0
+        while None in u or None in v:
+            for i, j in basis:
+                if u[i] is not None and v[j] is None:
+                    v[j] = costs[i][j] - u[i]
+                elif v[j] is not None and u[i] is None:
+                    u[i] = costs[i][j] - v[j]
+
+        entering, best_rc = None, 0
+        for i in range(m):
+            for j in range(n):
+                if (i, j) not in basis:
+                    rc = costs[i][j] - u[i] - v[j]
+                    if rc < best_rc:
+                        best_rc = rc
+                        entering = (i, j)
+        if entering is None:
+            break
+
+        cycle = find_cycle(entering)
+        minus_cells = [cycle[k] for k in range(1, len(cycle), 2)]
+        theta = min(alloc[i][j] for i, j in minus_cells)
+        leaving = min(minus_cells, key=lambda cell: alloc[cell[0]][cell[1]])
+        for k, (i, j) in enumerate(cycle):
+            alloc[i][j] += theta if k % 2 == 0 else -theta
+        basis.append(entering)
+        basis.remove(leaving)
+        pivots += 1
+
+    return vam_cost, total_cost(), pivots, alloc
+
+costs = [[19, 30, 50, 10], [70, 30, 40, 60], [40, 8, 70, 20]]
+vam_c, opt_c, pivs, plan = solve_transportation_vam_modi(costs, [7, 9, 18], [5, 8, 7, 14])
+print(f"VAM Cost: {vam_c} -> Optimal Cost after {pivs} MODI pivot(s): {opt_c}")
+for row in plan:
+    print(" ", row)`}
+/>
+
+---
+
+## 6. The Assignment Problem & the Hungarian Algorithm (Kuhn-Munkres)
+
+When $n$ workers/trucks must be matched **1-to-1** to $n$ jobs/routes at minimum total cost $c_{ij}$, the Transportation problem specializes to $s_i = 1$ and $d_j = 1$:
+
+$$
+\min_{x_{ij} \ge 0} \sum_{i=1}^n \sum_{j=1}^n c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_{j=1}^n x_{ij} = 1 \;\; \forall i, \qquad \sum_{i=1}^n x_{ij} = 1 \;\; \forall j.
+$$
+
+Its LP feasible set is the **Birkhoff polytope** of doubly stochastic matrices, whose extreme points are strictly the $n!$ permutation matrices ($x_{ij} \in \{0, 1\}$). While general LP solvers solve this easily, the **Hungarian Algorithm** (Kuhn 1955 / Munkres 1957) solves $n \times n$ matching directly in **$O(n^3)$** arithmetic using pure matrix duality!
+
+### Why Row & Column Subtraction Preserves the Optimal Matching
+Subtracting a constant $u_i$ from every entry of row $i$ shifts the cost of *every* valid permutation by exactly $-u_i$ (since every permutation picks one entry per row!). Likewise, subtracting $v_j$ from column $j$ shifts every permutation by $-v_j$. Therefore, the reduced cost matrix $c'_{ij} = c_{ij} - u_i - v_j \ge 0$ has the **exact same optimal assignment** as $c_{ij}$—and if we find $n$ independent zeros ($c'_{ij} = 0$, one per row and column), those zeros achieve zero reduced cost and are **guaranteed globally optimal**!
+
+<StepDerivation
+  title="The 4-Step Hungarian Algorithm (O(n^3) Primal-Dual Method)"
+  steps={[
+    {
+      title: "1. Row Reduction",
+      body: "Subtract the minimum value of each row i from every element in row i so every row contains at least one 0.",
+      formula: "c'_{ij} = c_{ij} - min_k c_{ik}",
+    },
+    {
+      title: "2. Column Reduction",
+      body: "Subtract the minimum value of each column j from every element in column j so every column also has at least one 0.",
+      formula: "c''_{ij} = c'_{ij} - min_r c'_{rj}",
+    },
+    {
+      title: "3. Minimum Line Covering (Konig's Theorem)",
+      body: "Cover all zeros using the minimum number k of horizontal/vertical lines. If k == n, a valid 0-cost matching of n cells exists—DONE!",
+      formula: "k == n  ==>  Optimal 1-to-1 assignment found!",
+    },
+    {
+      title: "4. Dual Shift (Epsilon Update) when k < n",
+      body: "Find the smallest uncovered entry eps > 0. Subtract eps from every uncovered cell, add eps to doubly-covered intersections, and return to Step 3.",
+      formula: "uncovered -= eps,   doubly-covered += eps",
+    },
+  ]}
+/>
+
+<WorkedExample number="30.3" title="Step-by-Step 4x4 Hungarian Algorithm Trace (Cost = 7)">
+#### 1. Cost Matrix (4 Technicians -> 4 Service Calls, USD)
+$$
+C = \begin{bmatrix}
+8 & 4 & 2 & 6 \\
+0 & 9 & 5 & 5 \\
+3 & 8 & 9 & 2 \\
+4 & 3 & 1 & 0
+\end{bmatrix}
+$$
+
+#### 2. Step-by-Step Reduction
+1. **Row reduction:** Row mins are $[2, 0, 2, 0]$. Subtracting gives:
+   $$
+   \begin{bmatrix}
+   6 & 2 & 0 & 4 \\
+   0 & 9 & 5 & 5 \\
+   1 & 6 & 7 & 0 \\
+   4 & 3 & 1 & 0
+   \end{bmatrix}
+   $$
+2. **Column reduction:** Column mins are $[0, \mathbf{2}, 0, 0]$. Subtract `2` from Col 2:
+   $$
+   \begin{bmatrix}
+   6 & 0 & 0 & 4 \\
+   0 & 7 & 5 & 5 \\
+   1 & 4 & 7 & 0 \\
+   4 & 1 & 1 & 0
+   \end{bmatrix}
+   $$
+3. **Line cover check (`k < 4`):** Cover Row 1 (`[6, 0, 0, 4]`), Col 1 (`0` in Row 2), and Col 4 (`0` in Rows 3–4). Only **$k = 3 < 4$** lines cover all zeros!
+4. **$\epsilon$-shift:** Uncovered entries are `{7, 5}` (Row 2), `{4, 7}` (Row 3), `{1, 1}` (Row 4). Smallest uncovered entry is **$\epsilon = 1$**.
+   - Subtract `1` from uncovered entries; add `1` at intersections `(Row 1, Col 1)` and `(Row 1, Col 4)`:
+   $$
+   \begin{bmatrix}
+   7 & 0 & 0 & 5 \\
+   0 & 6 & 4 & 5 \\
+   1 & 3 & 6 & 0 \\
+   4 & 0 & 0 & 0
+   \end{bmatrix}
+   $$
+5. **Re-check zeros (`k = 4`!):** Pick independent zeros cleanly:
+   - Row 2 has only Col 1 (`0`) $\implies$ **Tech 2 $\to$ Call 1** (cost `0`)
+   - Row 3 has only Col 4 (`0`) $\implies$ **Tech 3 $\to$ Call 4** (cost `2`)
+   - Row 1 & Row 4 share Cols 2 and 3 (`0`s): pick **Tech 1 $\to$ Call 3** (`2`) and **Tech 4 $\to$ Call 2** (`3`) [or Tech 1 $\to$ Call 2 (`4`) + Tech 4 $\to$ Call 3 (`1`), tying at `5`!].
+   - **Total Optimal Cost** $= 0 + 2 + 2 + 3 = \mathbf{7\text{ USD}}$! (Wait—verify sum of duals subtracted: Row mins $2+0+2+0 = 4$, Col min $2$, plus $\epsilon = 1$ added on 1 net uncovered row-minus-intersection = $4 + 2 + 1 = \mathbf{7\text{ USD}}$! Strong Duality matches to the penny!)
+</WorkedExample>
+
+<PythonCode
+  filename="ch30_hungarian_assignment.py"
+  code={`import numpy as np
+from scipy.optimize import linear_sum_assignment
+
+cost_matrix = np.array([
+    [8, 4, 2, 6],
+    [0, 9, 5, 5],
+    [3, 8, 9, 2],
+    [4, 3, 1, 0],
+])
+
+# O(n^3) exact Hungarian (Jonker-Volgenant) solver in SciPy
+row_ind, col_ind = linear_sum_assignment(cost_matrix)
+total_cost = cost_matrix[row_ind, col_ind].sum()
+
+for r, c in zip(row_ind, col_ind):
+    print(f"Tech {r + 1} -> Call {c + 1} (cost = {cost_matrix[r, c]})")
+print("Optimal Assignment Cost:", total_cost)`}
+/>
+
+---
+
+## 7. Minimum-Cost Network Flow & Multi-Commodity Flow (MCNF)
+
+All single-commodity models above (Shortest Path, Max-Flow, Transportation, Assignment) are special cases of **Minimum-Cost Network Flow**:
+
+$$
+\min \sum_{(i,j)\in E} c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_j x_{ij} - \sum_k x_{ki} = b_i \;\forall i, \quad 0 \le x_{ij} \le u_{ij}.
+$$
 
 Experiment with integer flows and capacity spillover interactively below:
 
 <NetworkMinCostFlowViz />
 
-## 2. Worked Examples & Complete Python Network Flow Solver
+### When Real-World SaaS Breaks TUM: Multi-Commodity Flow (MCNF)
+In cloud routing, parcel sorting, or telecom traffic engineering, $K$ distinct customer shipments (**commodities**) share the same pipe capacities:
+- Flow conservation applies **per commodity $k$**: $\sum_j x_{ij}^k - \sum_m x_{mi}^k = b_i^k$.
+- **Bundle capacity constraints** couple all commodities on shared arcs: $\sum_{k=1}^K x_{ij}^k \le u_{ij}$.
 
-<WorkedExample number="30.1" title="4-Node Minimum-Cost Flow With Shared Capacities (67 USD)">
+Those shared bundle rows break Total Unimodularity—making integer Multi-Commodity Flow **NP-hard** and requiring either MILP solvers or Column Generation (Chapter 34)!
+
+<WorkedExample number="30.4" title="4-Node Minimum-Cost Flow With Shared Capacities (67 USD)">
 #### 1. Network Problem Statement
 Ship $10$ units from Origin $S$ ($b_S = +10$) to Destination $T$ ($b_T = -10$) across transshipment hubs $A, B$ ($b_A = b_B = 0$) along directed arcs `(cost/u, cap)`:
 `S->A (2, 6)`, `S->B (4, 8)`, `A->B (1, 3)`, `A->T (5, 4)`, `B->T (3, 7)`.
 
 #### 2. Step-by-Step Path Allocation Proof
 1. Compare all three $S \to T$ paths:
-   - `S -> A -> B -> T`: unit cost $= 2 + 1 + 3 = \mathbf{6\text{ USD/u}}$ (cheapest path! bottleneck is `A->B` cap $= 3$). Send **`3` units** (`18` USD).
-   - `S -> A -> T` vs `S -> B -> T`: both cost $2 + 5 = 7\text{ USD/u}$ and $4 + 3 = 7\text{ USD/u}$! Remaining supply at $S$ is `7` units: `S->A` has $6 - 3 = 3$ left, and `B->T` has $7 - 3 = 4$ left!
+   - `S -> A -> B -> T`: unit cost $= 2 + 1 + 3 = \mathbf{6\text{ USD/u}}$ (cheapest path; bottleneck is `A->B` cap $= 3$). Send **`3` units** (`18` USD).
+   - `S -> A -> T` vs `S -> B -> T`: both cost $2 + 5 = 7\text{ USD/u}$ and $4 + 3 = 7\text{ USD/u}$. Remaining supply at $S$ is `7` units: `S->A` has $6 - 3 = 3$ left, and `B->T` has $7 - 3 = 4$ left.
 2. Fill the ties cleanly: send **`3` units** on `S -> A -> T` (`21` USD) and **`4` units** on `S -> B -> T` (`28` USD).
-3. Check conservation: total shipped $= 3 + 3 + 4 = 10$ units; `x = (x_SA=6, x_SB=4, x_AB=3, x_AT=3, x_BT=7)` $\implies$ Optimal Cost $= 2(6)+4(4)+1(3)+5(3)+3(7) = 12+16+3+15+21 = \mathbf{67\text{ USD}}$! Notice every arc flow came out **pure integer** even without `Binary`/`Integer` types thanks to Total Unimodularity!
+3. Check conservation: total shipped $= 3 + 3 + 4 = 10$ units; `x = (x_SA=6, x_SB=4, x_AB=3, x_AT=3, x_BT=7)` $\implies$ Optimal Cost $= 2(6)+4(4)+1(3)+5(3)+3(7) = 12+16+3+15+21 = \mathbf{67\text{ USD}}$! Every arc flow is automatically **pure integer** thanks to Total Unimodularity.
 </WorkedExample>
 
 <PythonCode
@@ -67,24 +452,6 @@ if m.status != pulp.LpStatusOptimal:
 print("Min Cost:", pulp.value(m.objective), "Flows:", {e: var.varValue for e, var in x.items()})`}
 />
 
-<WorkedExample number="30.2" title="Shortest Path as a Unit-Flow LP">
-#### 1. Why Graphs Beat Generic Matrix Formulations
-Suppose a courier wants the shortest route from Origin $S$ to Destination $T$ across a road network with travel times $c_{ij} \ge 0$. Instead of writing dynamic programming, send **exactly $1$ unit of flow** into $S$ and extract $1$ unit at $T$:
-- Set supply $b_S = +1$, demand $b_T = -1$, and $b_v = 0$ at every intermediate intersection $v$.
-- Give every road arc capacity $u_{ij} = 1$ and cost $c_{ij} = \text{time}_{ij}$.
-
-#### 2. Why the Continuous LP Gives a Single Path
-Because the node-arc incidence matrix is Totally Unimodular, every extreme point of $0 \le x_{ij} \le 1$ has $x_{ij}^* \in \{0, 1\}$—never $0.5$ on two paths! The arcs with $x_{ij}^* = 1$ trace the exact shortest $S \to T$ path.
-</WorkedExample>
-
-<WorkedExample number="30.3" title="Max-Flow and Min-Cut via Linear Programming Duality">
-#### 1. Problem Setup
-We want the maximum throughput $F$ from $S$ to $T$ through capacitated pipes ($0 \le x_{ij} \le u_{ij}$).
-
-#### 2. First-Principles LP Trick & Dual Meaning
-Add one artificial feedback pipe $T \to S$ with flow $x_{TS}$, cost $-1$, and $\infty$ capacity, set all other arc costs $c_{ij} = 0$, and enforce $b_v = 0$ at every node (pure circulation). Minimizing $-x_{TS}$ maximizes flow! By Strong Duality, the dual variables assign potential $0$ or $1$ to each node, automatically partitioning the graph into the exact **minimum-capacity cut** whose sum of arc capacities equals $F^*$!
-</WorkedExample>
-
 <NumericCheck
   prompt="In the interactive network above (Path S->A->T costs $5/unit capped at u_SA = 5, Path S->B->T costs $7/unit), what is the minimum cost to ship D = 9 units?"
   answer={53}
@@ -94,19 +461,20 @@ Add one artificial feedback pipe $T \to S$ with flow $x_{TS}$, cost $-1$, and $\
 />
 
 <ChapterSummary>
-- Shortest Path, Max-Flow, Transportation, and Assignment are all special cases of **Min-Cost Flow**.
-- **TUM** gives integer solutions at LP speed.
+- **Shortest Path** (Dijkstra, Bellman-Ford, Floyd-Warshall), **Max-Flow/Min-Cut**, **Transportation**, and **Assignment (Hungarian Algorithm)** are classical polynomial-time network models unified by **Min-Cost Flow** and **TUM**.
+- **Minimum Spanning Trees** (Kruskal/Prim) minimize total network build cost across all nodes, whereas Shortest Path Trees minimize individual origin-to-destination travel.
+- **Side constraints** and **Multi-Commodity bundle capacities** break TUM and turn network LPs into NP-hard MILPs.
 </ChapterSummary>
 
 <QuickCheck
-  question="Why does a pure Minimum-Cost Network Flow LP with integer supplies and capacities never need integer branching?"
+  question="Why does the Hungarian Algorithm solve n x n Assignment Problems in O(n^3) without Branch-and-Bound?"
   options={[
-    "Because all arc costs are integers",
-    "Because the node-arc incidence matrix is Totally Unimodular (det in {-1, 0, +1}), forcing all LP vertices to be integer",
-    "Because graphs have no constraints",
+    "Because it guesses permutations randomly",
+    "Because row/column reductions preserve optimal matchings via bipartite LP duality (TUM), converging on n independent zeros",
+    "Because assignment costs must all be equal",
   ]}
   correctIndex={1}
-  explanation="Every invertible basis B in a TUM matrix has det(B) = +/- 1, so B^(-1) b is purely integer whenever b is integer."
+  explanation="Row/column dual shifts preserve the optimal permutation while monotonically raising the dual lower bound until n zero-reduced-cost independent assignments exist."
 />
 
 ## Exercises
@@ -116,21 +484,15 @@ If hub $H$ has $b_H = 0$ and incoming flow is $45$, what must outgoing flow equa
 <ExpandableSolution>
 
 **Intuition & Structural Insight:**
-In network optimization, the linear system $Ax = b$ uses the **node-arc incidence matrix** $A$. Each column corresponds to a directed arc $(i, j)$ and contains only two nonzero entries: $+1$ in row $i$ (flow leaving tail $i$) and $-1$ in row $j$ (flow entering head $j$). A transshipment hub $H$ has net supply $b_H = 0$, meaning it neither manufactures nor consumes flow—it obeys Kirchhoff's Current Law (every unit entering must leave). Because every column of $A$ has at most one $+1$ and one $-1$, $A$ is **Totally Unimodular (TUM)**: every square invertible basis $B$ has $\det(B) = \pm 1$, so integer inputs automatically produce integer flows without `Integer` or `Binary` variables.
+In network optimization, each column of the node-arc incidence matrix $A$ has $+1$ in tail row $i$ and $-1$ in head row $j$. A transshipment hub $H$ has net supply $b_H = 0$, obeying Kirchhoff's conservation law (total inflow equals total outflow).
 
-**Sets, Variables & Units:**
-- Node $H \in V$ with net supply $b_H = 0$ (flow units, e.g., units/hour).
-- Incoming arc set $\delta^-(H) = \{(k, H) \in E\}$ and outgoing arc set $\delta^+(H) = \{(H, j) \in E\}$.
-- Nonnegative arc flow variables $x_{ij} \ge 0$ (flow units) for each $(i, j) \in E$.
-
-**Step-by-Step Derivation & Calculations:**
-Write row $H$ of the incidence system $Ax = b$:
-$$(Ax)_H = \sum_{j:\,(H,j) \in E} x_{Hj} - \sum_{k:\,(k,H) \in E} x_{kH} = F_{\text{out}}(H) - F_{\text{in}}(H) = b_H.$$
-Substitute the given incoming flow $F_{\text{in}}(H) = 45$ and transshipment balance $b_H = 0$:
+**Step-by-Step Derivation:**
+$$(Ax)_H = \sum_{j:(H,j)\in E} x_{Hj} - \sum_{k:(k,H)\in E} x_{kH} = F_{\text{out}}(H) - F_{\text{in}}(H) = b_H.$$
+With $F_{\text{in}}(H) = 45$ and $b_H = 0$:
 $$F_{\text{out}}(H) - 45 = 0 \implies F_{\text{out}}(H) = 45.$$
 
-**Practical Takeaway & Sanity Check:**
-Total outflow ($45$ units) exactly balances total inflow ($45$ units), leaving zero net accumulation at hub $H$. Because every node-conservation row only touches adjacent arcs, the matrix $A$ has at most $2|E|$ nonzeros total—allowing Network Simplex to solve huge routing graphs orders of magnitude faster than a general dense LP.
+**Practical Takeaway:**
+Total outflow ($45$ units) balances inflow ($45$ units), keeping the incidence matrix sparse with at most $2|E|$ nonzeros.
 
 </ExpandableSolution>
 </Exercise>
@@ -140,22 +502,14 @@ In an uncapacitated Min-Cost Flow problem, supplies are $b_1 = +20, b_2 = +15$, 
 <ExpandableSolution>
 
 **Intuition & Structural Insight:**
-Look at the columns of the node-arc incidence matrix $A$: every column has one $+1$ and one $-1$, so adding all rows of $A$ together cancels every entry to zero: $\mathbf{1}^T A = \mathbf{0}^T$. In linear algebra terms, the all-ones vector $\mathbf{1}$ lies in the **left nullspace** $N(A^T)$. By the Fundamental Theorem of Linear Algebra, $Ax = b$ can be consistent **only if** $b$ is orthogonal to the left nullspace: $\mathbf{1}^T b = \sum_{i \in V} b_i = 0$. If total supply failed to match total demand, no flow vector $x$ could ever exist!
+Adding all rows of $A$ yields $\mathbf{1}^T A = \mathbf{0}^T$, so $Ax = b$ can only be consistent if $\sum_{i} b_i = 0$.
 
-**Sets, Variables & Units:**
-- Node set $V = \{1, 2, 3, 4\}$.
-- Net supply vector $b = (b_1, b_2, b_3, b_4)^T$ (flow units), where $b_i > 0$ denotes a source and $b_i < 0$ denotes a sink.
-- Arc flow variables $x_{ij} \ge 0$ (flow units) for each directed arc $(i, j) \in E$.
+**Step-by-Step Derivation:**
+$$\sum_{i=1}^{4} b_i = 20 + 15 - 12 - 23 = 35 - 35 = 0.$$
+Yes, total supply ($+35$) equals total demand ($35$).
 
-**Step-by-Step Derivation & Calculations:**
-Sum all four nodal flow-conservation equations:
-$$\sum_{i=1}^{4} (Ax)_i = \sum_{(i,j) \in E} (x_{ij} - x_{ij}) = 0 = \sum_{i=1}^{4} b_i.$$
-Now evaluate $\sum_{i=1}^{4} b_i$ directly:
-$$\sum_{i=1}^{4} b_i = b_1 + b_2 + b_3 + b_4 = 20 + 15 + (-12) + (-23) = 35 - 35 = 0.$$
-Yes, $\sum_{i} b_i = 0$ holds, so the network is balanced.
-
-**Practical Takeaway & Sanity Check:**
-Total supply ($+35$ units) equals total demand ($35$ units), satisfying the algebraic necessary condition for feasibility. Because $\mathbf{1}^T A = \mathbf{0}^T$, one conservation equation is linearly redundant ($\operatorname{rank}(A) \le |V| - 1 = 3$); LP solvers automatically drop one redundant row (corresponding to a rooted spanning tree of $|V| - 1$ basic arcs) to form an invertible TUM basis.
+**Practical Takeaway:**
+If $\sum s_i \neq \sum d_j$ in a Transportation or Network problem, always balance the model first using a **dummy sink** or **dummy source**.
 
 </ExpandableSolution>
 </Exercise>
@@ -164,83 +518,71 @@ Total supply ($+35$ units) equals total demand ($35$ units), satisfying the alge
 In a pipeline $S \xrightarrow{10} A \xrightarrow{6} B \xrightarrow{12} T$, what is the maximum $S\to T$ flow and which edge forms the min-cut?
 <ExpandableSolution>
 
-**Intuition & Structural Insight:**
-Max-Flow and Min-Cut are **primal-dual twins** connected by Linear Programming Strong Duality. Any $S$-$T$ cut $(W, \overline{W})$ partitioning the nodes with $S \in W$ and $T \in \overline{W}$ caps the flow that can cross from $W$ to $\overline{W}$ (Weak Duality). At optimality, the duality gap closes to zero: the maximum flow equals the minimum cut capacity, and the dual LP potentials $\pi_i \in \{0, 1\}$ explicitly identify the bottleneck cut. Because the incidence matrix is TUM and all pipe capacities are integers, the optimal flow $F^*$ is automatically integer.
-
-**Sets, Variables & Units:**
-- Node set $V = \{S, A, B, T\}$ and directed arc set $E = \{(S, A), (A, B), (B, T)\}$.
-- Arc capacities $u_{SA} = 10$, $u_{AB} = 6$, $u_{BT} = 12$ (flow units, e.g., liters/sec).
-- Arc flow variables $x_{SA}, x_{AB}, x_{BT} \ge 0$ and total $S \to T$ throughput $F \ge 0$ (flow units).
-
-**Step-by-Step Derivation & Calculations:**
-1. **Primal flow conservation:** Since intermediate hubs $A$ and $B$ have $b_A = b_B = 0$:
-   $$F = x_{SA} = x_{AB} = x_{BT}.$$
-2. **Capacity limits:** Every arc along the serial pipeline must obey $0 \le x_{ij} \le u_{ij}$:
-   $$F \le 10, \qquad F \le 6, \qquad F \le 12 \implies F^* = \min\{10, 6, 12\} = 6.$$
-3. **Dual Min-Cut verification:** Enumerate all three $S$-$T$ cuts $(W, \overline{W})$ and sum forward arc capacities $C(W, \overline{W}) = \sum_{i \in W, j \in \overline{W}} u_{ij}$:
-   - $W_1 = \{S\},\; \overline{W}_1 = \{A, B, T\}$: crosses $(S, A)$, so $C(W_1, \overline{W}_1) = u_{SA} = 10$.
-   - $W_2 = \{S, A\},\; \overline{W}_2 = \{B, T\}$: crosses $(A, B)$, so $C(W_2, \overline{W}_2) = u_{AB} = 6$.
-   - $W_3 = \{S, A, B\},\; \overline{W}_3 = \{T\}$: crosses $(B, T)$, so $C(W_3, \overline{W}_3) = u_{BT} = 12$.
-
-The minimum cut is $(W_2, \overline{W}_2) = (\{S, A\}, \{B, T\})$, formed by edge $(A, B)$ with capacity $6$. By Strong Duality, $F^* = 6 = C(W_2, \overline{W}_2)$.
-
-**Practical Takeaway & Sanity Check:**
-Flow conservation holds at every node ($6$ in, $6$ out), all capacities are satisfied ($6 \le 10$, $6 \le 6$, $6 \le 12$), and edge $(A, B)$ is saturated with zero slack. In sensitivity terms, the shadow price of expanding $(S, A)$ or $(B, T)$ is $0$ USD per unit, whereas expanding bottleneck $(A, B)$ yields a full $+1$ unit of throughput per unit of capacity added.
+**Step-by-Step Derivation:**
+Serial flow conservation requires $F = x_{SA} = x_{AB} = x_{BT}$, capped by $F^* = \min\{10, 6, 12\} = 6$. The cut $(\{S, A\}, \{B, T\})$ crosses only $(A, B)$ with capacity $6 = F^*$, certifying optimality by Max-Flow Min-Cut duality.
 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="30.4" level="Intermediate" title="Assignment Problem Size">
-An assignment problem matches $5$ workers to $5$ machines. How many binary variables and equality constraints does it have?
+<Exercise number="30.4" level="Intermediate" title="Hungarian Algorithm First Pass">
+Apply Row Reduction and Column Reduction (Steps 1–2 of the Hungarian Algorithm) to the $3\times 3$ cost matrix $C = \begin{bmatrix} 9 & 11 & 14 \\ 6 & 15 & 13 \\ 12 & 13 & 6 \end{bmatrix}$ and find the optimal assignment cost.
 <ExpandableSolution>
 
 **Intuition & Structural Insight:**
-The $n \times n$ Assignment Problem is a special case of Min-Cost Network Flow on a **bipartite graph**: $n$ supply nodes ($b_i = +1$) on the left, $n$ demand nodes ($b_j = -1$) on the right, and unit capacities $u_{ij} = 1$. Its feasible set is the **Birkhoff polytope** of $n \times n$ doubly stochastic matrices. Why can we drop the `Binary` requirement and solve it as a continuous LP? Because every bipartite incidence matrix is **Totally Unimodular (TUM)**: every square submatrix $B$ has $\det(B) \in \{-1, 0, +1\}$. By Cramer's rule, $B^{-1} b = \frac{1}{\det(B)} \operatorname{adj}(B) b$ is strictly integer whenever $b = \mathbf{1}$ is integer—so every corner point of $0 \le x_{ij} \le 1$ is automatically a permutation matrix!
+Row and column subtractions correspond to updating dual variables $(u_i, v_j)$ such that $u_i + v_j \le c_{ij}$ while preserving every permutation's relative ranking.
 
-**Sets, Variables & Units:**
-- Worker set $I = \{1, 2, 3, 4, 5\}$ and machine set $J = \{1, 2, 3, 4, 5\}$.
-- Assignment indicators $x_{ij} \in \{0, 1\}$ (dimensionless: $1$ if worker $i$ is assigned to machine $j$, $0$ otherwise), with assignment cost $c_{ij}$ (e.g., USD or hours).
-
-**Step-by-Step Derivation & Calculations:**
-1. **Variable count:** Every worker-machine pair $(i, j) \in I \times J$ receives one variable:
-   $$|I| \times |J| = 5 \times 5 = 25 \text{ variables } x_{ij}.$$
-2. **Equality constraint count:**
-   - Each worker $i \in I$ is assigned to exactly one machine:
-     $$\sum_{j=1}^{5} x_{ij} = 1 \quad \forall i \in \{1, \dots, 5\} \quad (5 \text{ equations}).$$
-   - Each machine $j \in J$ receives exactly one worker:
-     $$\sum_{i=1}^{5} x_{ij} = 1 \quad \forall j \in \{1, \dots, 5\} \quad (5 \text{ equations}).$$
-   Total equality constraints: $5 + 5 = 10$ equations.
-3. **Rank check:** Summing the $5$ worker equations gives $\sum_{i,j} x_{ij} = 5$, and summing the $5$ machine equations gives the exact same identity. Thus the $10 \times 25$ constraint matrix has rank $5 + 5 - 1 = 9$ (one redundant row).
-
-**Practical Takeaway & Sanity Check:**
-Total supply ($5$ workers) balances total demand ($5$ machines). Although there are $5! = 120$ valid matchings (and $2^{25} \approx 3.36 \times 10^7$ naive binary combinations), TUM lets us relax $x_{ij} \in \{0, 1\}$ to $0 \le x_{ij} \le 1$ and obtain an exact integer matching in polynomial time ($O(n^3)$ via the Hungarian algorithm or LP simplex) with zero Branch-and-Bound nodes.
+**Step-by-Step Derivation:**
+1. **Row reduction:** Row mins are $[9, 6, 6]$. Subtracting gives:
+   $$\begin{bmatrix} 0 & 2 & 5 \\ 0 & 9 & 7 \\ 6 & 7 & 0 \end{bmatrix}.$$
+2. **Column reduction:** Column mins are $[0, 2, 0]$. Subtracting `2` from Col 2 gives:
+   $$\begin{bmatrix} 0 & 0 & 5 \\ 0 & 7 & 7 \\ 6 & 5 & 0 \end{bmatrix}.$$
+3. **Check independent zeros ($k = 3$!):**
+   - Row 2 has its only zero at **Col 1** $\implies (2, 1)$ with original cost $6$.
+   - Row 1 then takes **Col 2** (`0` in reduced matrix) $\implies (1, 2)$ with original cost $11$.
+   - Row 3 takes **Col 3** $\implies (3, 3)$ with original cost $6$.
+4. **Total cost check:** $6 + 11 + 6 = \mathbf{23}$, matching sum of reductions $(9 + 6 + 6) + 2 = \mathbf{23}$!
 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="30.5" level="Advanced" title="Breaking Total Unimodularity">
+<Exercise number="30.5" level="Intermediate" title="MST vs. Shortest Path Tree">
+Consider a triangle of cities $\{A, B, C\}$ with undirected fiber costs $c_{AB} = 4, c_{BC} = 4, c_{AC} = 5$. Which edges belong to the MST, and which belong to the Shortest Path Tree rooted at $A$?
+<ExpandableSolution>
+
+**Intuition & Structural Insight:**
+MST minimizes the **sum of edge weights** across the entire spanning network, whereas Shortest Path Tree minimizes **individual path distances** from root $A$.
+
+**Step-by-Step Derivation:**
+- **MST (Kruskal):** Sort edges: $c_{AB} = 4$, $c_{BC} = 4$, $c_{AC} = 5$. Pick $\{A, B\}$ and $\{B, C\}$ for total build cost $4 + 4 = \mathbf{8}$ (skipping $\{A, C\}$ of weight $5$). Notice $A \to C$ through $B$ has path length $4 + 4 = 8 > 5$.
+- **Shortest Path Tree from $A$ (Dijkstra):** Direct edge $\{A, B\}$ reaches $B$ in $4$, and direct edge $\{A, C\}$ reaches $C$ in $5 < 8$, giving total edge cost $4 + 5 = 9$!
+
+**Practical Takeaway:**
+In Telecom and Logistics SaaS, **cable/road construction** uses MST, whereas **live routing/latency** uses Shortest Path Trees.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="30.6" level="Intermediate" title="Unbalanced Transportation Dummy">
+Three warehouses have supplies $[30, 40, 20]$ and two stores have demands $[50, 35]$. How do you balance the Transportation LP?
+<ExpandableSolution>
+
+**Step-by-Step Derivation:**
+Total supply is $30 + 40 + 20 = 90$, while total demand is $50 + 35 = 85$. Because supply exceeds demand by $90 - 85 = 5$ units, add a **Dummy Store** $j = 3$ with demand $d_3 = 5$ and zero shipping costs $c_{i3} = 0$ for $i \in \{1, 2, 3\}$. Now $\sum s_i = \sum d_j = 90$, preserving TUM and integer shipments.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="30.7" level="Advanced" title="Breaking Total Unimodularity">
 If you add a single **side constraint** (e.g., total budget $10 x_{SA} + 25 x_{SB} \le 100$) to a Min-Cost Flow LP, are LP vertices still guaranteed to be integer?
 <ExpandableSolution>
 
 **Intuition & Structural Insight:**
-**No!** A pure node-arc incidence matrix is Totally Unimodular solely because every column has at most one $+1$ and one $-1$. Adding an arbitrary side constraint (like a budget row with coefficients $10$ and $25$) destroys that clean incidence structure. Once the constraint matrix $A$ is no longer TUM, an invertible basis submatrix $B$ can have $|\det(B)| \ge 2$. By Cramer's rule, $x_B = B^{-1} b = \frac{1}{\det(B)} \operatorname{adj}(B) b$ divides by $\det(B)$, creating **fractional vertices** even when all right-hand sides are integers! Geometrically, the side hyperplane slices across the integer network polytope and introduces new non-integer corners.
+**No!** Adding an arbitrary budget row or a multi-commodity bundle capacity destroys the $+1/-1$ node-arc incidence structure, allowing basis determinants $|\det(B)| \ge 2$ and fractional vertices.
 
-**Sets, Variables & Units:**
-- Arc flow variables $x_{SA}, x_{SB} \ge 0$ (integer shipment units, e.g., containers).
-- Side-constraint unit costs $10$ USD/unit on $(S, A)$ and $25$ USD/unit on $(S, B)$, with budget $100$ USD.
-- Nodal supply $b_S = 5$ units at source $S$.
-
-**Step-by-Step Derivation & Calculations:**
-Construct a minimal counterexample using the source balance $x_{SA} + x_{SB} = 5$ together with the tight budget line $10 x_{SA} + 25 x_{SB} = 100$:
-$$B x = b \quad \Longleftrightarrow \quad \begin{bmatrix} 1 & 1 \\ 10 & 25 \end{bmatrix} \begin{bmatrix} x_{SA} \\ x_{SB} \end{bmatrix} = \begin{bmatrix} 5 \\ 100 \end{bmatrix}.$$
-Compute the determinant of the $2 \times 2$ basis matrix $B$:
-$$\det(B) = (1)(25) - (1)(10) = 15 \notin \{-1, 0, +1\}.$$
-Because $|\det(B)| = 15 \neq 1$, Total Unimodularity fails! Solving $x = B^{-1} b$ explicitly yields:
-$$\begin{bmatrix} x_{SA} \\ x_{SB} \end{bmatrix} = \frac{1}{15} \begin{bmatrix} 25 & -1 \\ -10 & 1 \end{bmatrix} \begin{bmatrix} 5 \\ 100 \end{bmatrix} = \frac{1}{15} \begin{bmatrix} 25 \\ 50 \end{bmatrix} = \begin{bmatrix} 5/3 \\ 10/3 \end{bmatrix} \approx \begin{bmatrix} 1.667 \\ 3.333 \end{bmatrix}.$$
-This LP extreme point is strictly fractional despite every coefficient and right-hand side being an integer.
-
-**Practical Takeaway & Sanity Check:**
-Verify both equations at the fractional vertex: $5/3 + 10/3 = 5$ units and $10(5/3) + 25(10/3) = 300/3 = 100$ USD. Adding even **one** side constraint (budget, weight, or transit limit) turns a polynomial-time Network LP into an NP-hard Constrained Network Flow problem that requires explicit `Integer`/`Binary` declarations and MILP Branch-and-Bound (or Lagrangian Relaxation / Branch-and-Price) to restore integrality.
+**Step-by-Step Counterexample:**
+Combine source balance $x_{SA} + x_{SB} = 5$ with tight budget $10 x_{SA} + 25 x_{SB} = 100$:
+$$B = \begin{bmatrix} 1 & 1 \\ 10 & 25 \end{bmatrix} \implies \det(B) = 25 - 10 = 15 \neq \pm 1.$$
+Solving gives fractional vertex $(x_{SA}, x_{SB}) = (5/3, 10/3) \approx (1.667, 3.333)$, proving explicit `Integer` variables and MILP Branch-and-Bound are required once side constraints enter.
 
 </ExpandableSolution>
 </Exercise>

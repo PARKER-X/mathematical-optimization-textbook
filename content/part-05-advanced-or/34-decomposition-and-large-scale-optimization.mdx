@@ -1,0 +1,262 @@
+---
+title: "Decomposition, Large-Scale Optimization & OR Reference Guide"
+slug: "decomposition-and-large-scale-optimization"
+part: "part-05-advanced-or"
+partTitle: "Part V: Advanced Operations Research"
+partNumber: 5
+chapterNumber: 34
+description: "Scaling to millions of variables: Dantzig-Wolfe decomposition, Column Generation, Benders decomposition (Multi-Cut, Magnanti-Wong, Branch-and-Benders-Cut), Lagrangian relaxation, Branch-and-Price for VRP/Crew Pairing, and curated OR & SaaS literature."
+learningObjectives:
+  - "Explain why block-angular models decompose into Master and Subproblems."
+  - "Contrast Column Generation (Dantzig-Wolfe) with Row Generation (Benders) and implement Cutting-Stock Column Generation in Python."
+  - "Navigate the best classical Operations Research textbooks and solver references to support SaaS engineering."
+prerequisites:
+  - "Chapter 12: Duality Theory"
+  - "Chapter 30: Network Optimization"
+readingTime: "34 min"
+---
+
+## 1. Divide and Conquer for Giant Models
+
+When an LP/MILP has $10$ million variables (cutting stock, vehicle routing, crew pairing) or $1{,}000$ stochastic scenarios, loading the full matrix into memory crashes solvers. Decomposition splits the problem into a **Master Problem** and independent **Subproblems**:
+- **Column Generation (Dantzig-Wolfe):** Starts with a small subset of variables (columns) in a Restricted Master Problem; uses dual prices $(\pi, \sigma)$ to solve a **Pricing Subproblem** that generates only profitable new columns ($\bar{c}_p < 0$).
+- **Benders Decomposition:** Fixes complicating integer/first-stage variables $x$ in the Master; solves continuous subproblems $y$ to generate **feasibility and optimality cuts** back to the Master.
+- **Lagrangian Relaxation:** Moves complicating constraints into the objective with dual penalties $\lambda$, decoupling hard models into fast independent subproblems optimized via **Subgradient Ascent**.
+
+---
+
+## 2. Dantzig-Wolfe Decomposition & Column Generation
+
+Consider a block-angular LP with coupling constraints $\sum_{k=1}^K A_k x_k = b$ linking $K$ otherwise independent bounded polyhedra $\mathcal{P}_k = \{ x_k \ge 0 : D_k x_k = d_k \}$:
+
+$$
+\min \; \sum_{k=1}^K c_k^T x_k \quad \text{s.t.} \quad \sum_{k=1}^K A_k x_k = b, \qquad x_k \in \mathcal{P}_k \quad (k = 1, \dots, K).
+$$
+
+By the **Minkowski-Weyl Theorem**, every point in a bounded polytope $\mathcal{P}_k$ is a convex combination of its extreme points $\{x_{kp}\}_{p \in P_k}$:
+
+$$
+x_k = \sum_{p \in P_k} \lambda_{kp} x_{kp}, \qquad \sum_{p \in P_k} \lambda_{kp} = 1, \qquad \lambda_{kp} \ge 0.
+$$
+
+Substituting into the coupling constraints yields the **Dantzig-Wolfe Master LP** over a small active subset $P_k' \subset P_k$ (the Restricted Master Problem, RMP):
+
+$$
+\begin{aligned}
+\min_{\lambda \ge 0} \quad & \sum_{k=1}^K \sum_{p \in P_k'} (c_k^T x_{kp}) \, \lambda_{kp} \\
+\text{s.t.} \quad & \sum_{k=1}^K \sum_{p \in P_k'} (A_k x_{kp}) \, \lambda_{kp} = b && \big(\text{dual } \pi\big) \\
+& \sum_{p \in P_k'} \lambda_{kp} = 1 \quad \forall k \in \{1, \dots, K\} && \big(\text{dual } \sigma_k\big)
+\end{aligned}
+$$
+
+To test whether any unseen extreme point $x_p \in \mathcal{P}_k$ can improve the RMP, the **Pricing Subproblem** for block $k$ solves:
+
+$$
+\min_{x \in \mathcal{P}_k} \; (c_k - A_k^T \pi)^T x - \sigma_k.
+$$
+
+- If $\bar{c}_p < 0$, append $(c_k^T x_p, A_k x_p, e_k)$ to the RMP and re-solve.
+- If $\bar{c}_p \ge 0$ for every block $k$, dual feasibility holds across all exponentially many columns and the RMP solution is **globally LP-optimal**.
+
+<StepDerivation
+  title="How Column Generation Works (Cutting Stock)"
+  steps={[
+    {
+      title: "Solve Restricted Master Problem (RMP)",
+      body: "Start with trivial cutting patterns (columns) and solve the small LP to get dual prices pi_i on each roll width demand constraint.",
+      formula: "min sum_p x_p   s.t.  sum_p a_{ip} x_p >= d_i   (duals pi_i >= 0)",
+    },
+    {
+      title: "Solve the Pricing Subproblem (Integer Knapsack)",
+      body: "Find a new feasible cutting pattern a satisfying roll width W that maximizes dual value sum(pi_i * a_i).",
+      formula: "c_bar = 1 - max { sum_i pi_i a_i : sum_i w_i a_i <= W, a_i in Z_>=0 }",
+    },
+    {
+      title: "Add Pattern or Terminate",
+      body: "If c_bar < 0, append the new column to RMP and repeat. If c_bar >= 0, NO pattern can improve the LP—global optimality is proven!",
+      formula: "c_bar >= 0  ==>  Globally Optimal LP!",
+    },
+  ]}
+/>
+
+---
+
+## 3. Worked Example & Python Column Generation (Cutting Stock)
+
+<WorkedExample number="34.1" title="Pricing a New Paper Roll Pattern">
+A paper mill cuts $100\text{ cm}$ master rolls into widths $w = [45, 36, 31]\text{ cm}$. Current Master duals are $\pi = [0.50, 0.40, 0.35]$. Solving the knapsack pricing subproblem $\max \; 0.50 a_1 + 0.40 a_2 + 0.35 a_3$ s.t. $45a_1 + 36a_2 + 31a_3 \le 100$:
+- Pattern $[0, 1, 2]$ uses $36 + 62 = 98 \le 100\text{ cm}$ and achieves dual value $0.40 + 2(0.35) = 1.10 > 1$.
+- Reduced cost $\bar{c} = 1 - 1.10 = -0.10 < 0 \implies$ **Add pattern $[0, 1, 2]$ to Master!**
+</WorkedExample>
+
+<PythonCode
+  filename="ch34_column_generation.py"
+  code={`import numpy as np
+from scipy.optimize import linprog, milp, LinearConstraint, Bounds
+
+W = 100
+widths = np.array([45, 36, 31], dtype=float)
+demands = np.array([97, 610, 395], dtype=float)
+
+# Start with pure single-width identity patterns
+patterns = [[int(W // w) if j == i else 0 for j in range(len(widths))] for i, w in enumerate(widths)]
+
+for it in range(25):
+    A = np.array(patterns).T  # shape: (m_items, n_patterns)
+    c = np.ones(A.shape[1])
+    # Solve RMP as LP: min sum(x_p) s.t. -A x <= -demands
+    res = linprog(c, A_ub=-A, b_ub=-demands, bounds=(0, None), method="highs")
+    duals = -res.ineqlin.marginals  # pi_i >= 0
+
+    # Pricing Subproblem: max duals @ a  s.t.  widths @ a <= W, a integer >= 0
+    price = milp(
+        c=-duals,
+        integrality=np.ones(len(widths)),
+        bounds=Bounds(0, np.floor(W / widths)),
+        constraints=LinearConstraint(widths.reshape(1, -1), -np.inf, W),
+    )
+    reduced_cost = 1.0 + price.fun  # 1 - sum(pi_i * a_i)
+    if reduced_cost >= -1e-7:
+        print(f"Converged in {it} pricing rounds! LP Rolls = {res.fun:.2f}")
+        break
+    new_pat = [int(round(v)) for v in price.x]
+    patterns.append(new_pat)
+    print(f"Iter {it}: added pattern {new_pat}, reduced_cost = {reduced_cost:.4f}")`}
+/>
+
+<NumericCheck
+  prompt="In Worked Example 34.1, if Master duals are pi = [0.60, 0.30, 0.25], what is the reduced cost c_bar = 1 - sum(pi_i * a_i) of pattern a = [2, 0, 0] (45*2 = 90 <= 100)?"
+  answer={-0.2}
+  hint="1 - (0.60 * 2)"
+  explanation="1 - 1.20 = -0.20 < 0, so pattern [2, 0, 0] improves the objective!"
+/>
+
+---
+
+## 4. Benders Decomposition: Walkthrough & Modern Enhancements
+
+In a two-stage model $\min_{x \in \mathcal{X}} c^T x + Q(x)$ with continuous recourse $Q(x) = \min_{y \ge 0} \{ q^T y : W y \ge h - T x \}$, the Master Problem replaces $Q(x)$ with a scalar epigraph variable $\theta$ and builds an outer approximation from dual solutions $u^*$ (**optimality cuts** $\theta \ge (u^*)^T(h - T x)$) and dual rays $r^*$ (**feasibility cuts** $(r^*)^T(h - T x) \le 0$).
+
+<WorkedExample number="34.2" title="2-Iteration Numerical Benders Walkthrough">
+A plant chooses first-stage capacity $x \in [0, 6]$ at $2$ USD per unit to serve demand $d = 5$, using internal production $y_1 \le x$ ($1$ USD/unit) and emergency outsourcing $y_2 \ge 0$ ($6$ USD/unit):
+
+$$
+\min_{x \in [0, 6]} \; 2x + Q(x), \qquad Q(x) = \min_{y_1, y_2 \ge 0} \big\{ y_1 + 6 y_2 : y_1 + y_2 \ge 5, \; -y_1 \ge -x \big\}.
+$$
+
+The subproblem dual (with $u_1 \ge 0$ on demand and $u_2 \ge 0$ on capacity) is:
+
+$$
+Q(x) = \max_{u_1, u_2 \ge 0} \; 5 u_1 - x u_2 \quad \text{s.t.} \quad u_1 - u_2 \le 1, \quad u_1 \le 6.
+$$
+
+1. **Iteration 1:** Master $\min \; 2x + \theta$ s.t. $0 \le x \le 6,\, \theta \ge 0$ gives $\hat{x}^{(1)} = 0, \hat{\theta}^{(1)} = 0$ ($\text{LB}_1 = 0$). Subproblem gives $Q(0) = 30$, $\text{UB}_1 = 30$, dual $u^{*(1)} = (6, 5)$ $\implies$ **Cut 1:** $\theta \ge 30 - 5x$.
+2. **Iteration 2:** Master with Cut 1 jumps to $\hat{x}^{(2)} = 6, \hat{\theta}^{(2)} = 0$ ($\text{LB}_2 = 12$). Subproblem gives $Q(6) = 5$, $\text{UB}_2 = 17$, dual $u^{*(2)} = (1, 0)$ $\implies$ **Cut 2:** $\theta \ge 5$.
+3. **Convergence:** Master intersects $30 - 5x = 5 \implies \hat{x}^{(3)} = 5, \hat{\theta}^{(3)} = 5$ ($\text{LB}_3 = 15 = \text{UB}_3$, **$0$ gap**!).
+</WorkedExample>
+
+In production large-scale MILPs, vanilla Benders is upgraded with three key techniques:
+- **Multi-Cut Benders:** Introduce one $\theta_\omega$ per scenario $\omega$ to preserve curvature and cut Master iterations dramatically.
+- **Magnanti-Wong Pareto-Optimal Cuts:** Break dual degeneracy using an interior core point $x^0$ so every cut is undominated across $\mathcal{X}$.
+- **Single-Tree Branch-and-Benders-Cut:** Inject violated Benders cuts inside a **lazy constraint callback** on a single Branch-and-Bound tree instead of re-solving the Master MILP from scratch.
+
+---
+
+## 5. Lagrangian Relaxation, Branch-and-Price & SaaS Scaling
+
+When a problem has an easy substructure $X$ coupled by complicating constraints $A x \ge b$, **Lagrangian Relaxation** dualizes those linking rows with $\lambda \ge 0$:
+
+$$
+Z_D(\lambda) = \min_{x \in X} \big\{ c^T x + \lambda^T (b - A x) \big\} \le Z^*.
+$$
+
+Maximizing the concave lower bound $Z_D(\lambda)$ via **Projected Subgradient Ascent** uses step size $t_k = \frac{\alpha_k(\hat{Z} - Z_D(\lambda^k))}{\|b - Ax^k\|_2^2}$ (Polyak rule) and $\lambda^{k+1} = [\lambda^k + t_k(b - Ax^k)]_+$.
+
+### Branch-and-Price in VRP & Crew Scheduling SaaS
+In **Vehicle Routing (VRPTW)** and **Airline Crew Pairing**, the Master Problem is a **Set Partitioning** model choosing routes/pairings ($\sum_r a_{ir} \lambda_r = 1$), and the Pricing Subproblem is a **Resource-Constrained Shortest Path Problem (RCSPP)** solved by dynamic programming! Because branching on $\lambda_r = 0$ would let the pricing subproblem regenerate the same route, **Branch-and-Price** uses **Ryan-Foster branching**: force two customers $(i, j)$ to either share a truck (*same-route*) or never share a truck (*different-route*), enforcing both cleanly inside the pricing graph!
+
+---
+
+## 6. Curated Classical OR Textbooks & SaaS Engineering Map
+
+If you want to go even deeper alongside this interactive course, here are the gold-standard textbooks in Operations Research and Optimization SaaS:
+
+| Focus Area | Classic Reference | Why It Complements This Book |
+| :--- | :--- | :--- |
+| **Intro OR & Classical Models** | Hillier & Lieberman — *Introduction to Operations Research*; Winston — *Operations Research: Applications and Algorithms* | Broadest encyclopedic coverage of Simplex, Transportation, Hungarian Assignment, PERT/CPM, Inventory, Queuing, and Markov Chains. |
+| **Linear & Network Optimization** | Bertsimas & Tsitsiklis — *Introduction to Linear Optimization*; Ahuja, Magnanti & Orlin — *Network Flows* | Gold-standard first-principles geometry of LP, Duality, Network Simplex, Shortest Path, Max-Flow, and Decomposition. |
+| **Integer & Combinatorial MILP** | Wolsey — *Integer Programming*; Conforti, Cornuéjols & Zambelli — *Integer Programming* | Deepest treatment of Tight Formulations, Cutting Planes, TUM, Branch-and-Cut, and Branch-and-Price. |
+| **Convex & Nonlinear** | Boyd & Vandenberghe — *Convex Optimization*; Nocedal & Wright — *Numerical Optimization* | Essential for KKT theory, Interior-Point Methods, L-BFGS, SQP, and SOCP/SDP. |
+| **Inventory & Supply Chain** | Nahmias & Olsen — *Production and Operations Analysis*; Silver, Pyke & Thomas — *Inventory and Production Management* | Best practical bridge from EOQ, Newsvendor, $(Q,R)$, Wagner-Whitin, and MEIO to real ERP/WMS software. |
+| **From Equations to SaaS** | **Parts VI–VIII of this textbook (`Ch. 39–51`)** | Bridges mathematical models directly into SciPy/HiGHS, PuLP, Pyomo, OR-Tools, CVXPY, FastAPI, Postgres, Redis workers, and Docker. |
+
+<ChapterSummary>
+- **Column Generation** adds profitable variables lazily via dual prices; **Benders** adds cuts lazily; **Lagrangian Relaxation** dualizes linking rows into independent subproblems.
+- **Branch-and-Price** (with Ryan-Foster branching) scales VRP and crew scheduling SaaS engines to thousands of stops.
+</ChapterSummary>
+
+<QuickCheck
+  question="In Benders Decomposition, what happens when the continuous subproblem for a candidate Master solution x_hat turns out to be infeasible?"
+  options={[
+    "The entire problem is immediately infeasible",
+    "Dual extreme rays of the subproblem generate a Benders Feasibility Cut eliminating x_hat from the Master",
+    "We switch to Gradient Descent",
+  ]}
+  correctIndex={1}
+  explanation="By Farkas' Lemma, an infeasible subproblem yields a dual ray that forms a linear cut forcing the Master away from invalid x_hat."
+/>
+
+## Exercises
+
+<Exercise number="34.1" level="Beginner" title="Pricing Subproblem Termination">
+In Column Generation for a minimization Master Problem, when can we stop generating new columns?
+<ExpandableSolution>
+
+**Step-by-Step Derivation:**
+Stop when the Pricing Subproblem proves that the minimum reduced cost satisfies $\bar{c}^* = \min_p (c_p - \pi^T a_p) \ge 0$ (within numerical tolerance $-\epsilon$). By Strong Duality, $\pi$ is then dual feasible across all exponentially many columns, certifying global LP optimality.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="34.2" level="Beginner" title="Columns vs Rows">
+Which method adds variables dynamically, and which adds constraints dynamically?
+<ExpandableSolution>
+
+**Step-by-Step Derivation:**
+- **Column Generation (Dantzig-Wolfe)** adds **variables (columns)** dynamically via pricing subproblems.
+- **Benders Decomposition** adds **constraints (rows / cuts)** dynamically via subproblem dual multipliers and extreme rays.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="34.3" level="Intermediate" title="Checking Pattern Feasibility">
+In Worked Example 34.1 ($W = 100\text{ cm}$, widths $[45, 36, 31]$), is pattern $[1, 1, 1]$ valid, and what is its trim waste?
+<ExpandableSolution>
+
+**Step-by-Step Derivation:**
+Total width $= 45 + 36 + 31 = 112\text{ cm} > 100\text{ cm}$ (trim waste $= -12\text{ cm}$), so $[1, 1, 1]$ is **infeasible** and rejected by the knapsack pricing subproblem.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="34.4" level="Intermediate" title="Benders Optimality Cut Form">
+For two-stage problem $\min c^T x + \theta$ where subproblem dual objective is $u^T(h - T x)$, what is the Benders optimality cut?
+<ExpandableSolution>
+
+**Step-by-Step Derivation:**
+Because the dual feasible set $\mathcal{D} = \{u \ge 0 : W^T u \le q\}$ does not depend on $x$, any optimal dual $u^*$ gives a globally valid lower bound:
+$$\theta \ge (u^*)^T (h - T x).$$
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="34.5" level="Advanced" title="Branch-and-Price">
+If Column Generation solves the **LP relaxation** of an integer cutting-stock model and yields fractional $x_p$, why can't you just branch on $x_p$ using standard MILP?
+<ExpandableSolution>
+
+**Step-by-Step Derivation:**
+Deleting a forbidden pattern column from the Restricted Master Problem does not prevent the Pricing Subproblem from noticing $\bar{c}_{\hat{p}} < 0$ and **regenerating the exact same column** on the very next pricing iteration. Instead, **Branch-and-Price** branches on problem-level structural decisions (such as Ryan-Foster co-assignment pairs in Set Partitioning) that can be enforced cleanly inside the pricing subproblem.
+
+</ExpandableSolution>
+</Exercise>
+

@@ -1,0 +1,346 @@
+---
+title: "Markov Chains, Queuing Theory & MDPs"
+slug: "markov-chains-queuing-and-mdps"
+part: "part-05-advanced-or"
+partTitle: "Part V: Advanced Operations Research"
+partNumber: 5
+chapterNumber: 36
+description: "Discrete-Time Markov Chains (P^n, steady-state pi*P = pi, absorbing chains (I-Q)^(-1)), Queuing Theory (Little's Law, M/M/1, M/M/c Erlang-C staffing, M/G/1 Pollaczek-Khinchine variance trap), and Markov Decision Processes (Bellman optimality, Value Iteration, Policy Iteration, and LP Dual formulation)."
+learningObjectives:
+  - "Compute n-step distributions, stationary distributions, and absorbing fundamental matrices (I - Q)^(-1) for Discrete-Time Markov Chains."
+  - "Apply Little's Law, M/M/1, M/M/c (Erlang-C), and Pollaczek-Khinchine (M/G/1) formulas to size queues and diagnose service-time variance."
+  - "Solve infinite-horizon discounted Markov Decision Processes via Value Iteration, Policy Iteration, and Dual Linear Programming."
+prerequisites:
+  - "Chapter 35: Dynamic Programming & Bellman Optimality"
+  - "Chapter 10: Linear Programming & Duality"
+readingTime: "45 min"
+---
+
+## 1. Discrete-Time Markov Chains (DTMCs)
+
+When a system transitions probabilistically between discrete states $\mathcal{S} = \{1, \dots, n\}$ without memory of earlier history beyond its current state, it forms a **Discrete-Time Markov Chain (DTMC)**:
+
+$$
+\Pr(X_{t+1} = j \mid X_t = i, X_{t-1}, \dots, X_0) = \Pr(X_{t+1} = j \mid X_t = i) = P_{ij}.
+$$
+
+Each row of the transition matrix $P \in [0, 1]^{n \times n}$ sums to $1$. By the **Chapman-Kolmogorov equations**, the $k$-step transition probabilities are simply the matrix power **$P^k$**, and an initial distribution row vector $\pi^{(0)}$ evolves as $\pi^{(k)} = \pi^{(0)} P^k$.
+
+### State Classification & Stationary Distribution ($\pi P = \pi$)
+- **Transient vs. Recurrent:** A state $i$ is *recurrent* if the chain is guaranteed to return to $i$ with probability $1$, and *transient* if there is a positive probability of never returning.
+- **Ergodic Chains:** If a finite chain is **irreducible** (every state can reach every other state) and **aperiodic** (not locked in fixed-length cycles), then $\lim_{k \to \infty} P^k$ converges to identical rows $\pi$, the unique **steady-state distribution**:
+
+<EquationBlock
+  tex="\pi P = \pi, \qquad \sum_{i \in \mathcal{S}} \pi_i = 1, \qquad \pi_i \ge 0"
+  number="36.1"
+  caption="Stationary balance equations for an ergodic Discrete-Time Markov Chain."
+/>
+
+<WorkedExample number="36.1" title="3-State SaaS Customer Lifecycle Steady State">
+#### 1. Transition Matrix
+Every month, a user moves among `Trial (0)`, `Active Paid (1)`, and `At-Risk (2)` with matrix:
+$$
+P = \begin{bmatrix}
+0.5 & 0.4 & 0.1 \\
+0.0 & 0.8 & 0.2 \\
+0.2 & 0.3 & 0.5
+\end{bmatrix}.
+$$
+
+#### 2. Solving $\pi P = \pi$ with $\pi_0 + \pi_1 + \pi_2 = 1$
+1. Column 0 balance: $0.5 \pi_0 + 0.2 \pi_2 = \pi_0 \implies 0.5 \pi_0 = 0.2 \pi_2 \implies \pi_2 = 2.5 \pi_0$.
+2. Column 1 balance: $0.4 \pi_0 + 0.8 \pi_1 + 0.3 \pi_2 = \pi_1 \implies 0.2 \pi_1 = 0.4 \pi_0 + 0.3(2.5 \pi_0) = 1.15 \pi_0 \implies \pi_1 = 5.75 \pi_0$.
+3. Normalization: $(1 + 5.75 + 2.5)\pi_0 = 9.25 \pi_0 = 1 \implies \pi_0 = \frac{4}{37} \approx \mathbf{10.81\%}$, $\pi_1 = \frac{23}{37} \approx \mathbf{62.16\%}$, $\pi_2 = \frac{10}{37} \approx \mathbf{27.03\%}$.
+In the long run, $62.16\%$ of accounts sit in `Active Paid` regardless of initial sign-up mix!
+</WorkedExample>
+
+### Absorbing Markov Chains & the Fundamental Matrix $(I - Q)^{-1}$
+When a DTMC has $r$ **absorbing states** ($P_{ii} = 1$)—such as `Converted` and `Churned`—and $t$ **transient states**, reorder states so $P$ takes canonical block form:
+
+$$
+P = \begin{bmatrix} Q & R \\ \mathbf{0} & I_r \end{bmatrix},
+$$
+
+where $Q \in \mathbb{R}^{t \times t}$ tracks transient-to-transient moves and $R \in \mathbb{R}^{t \times r}$ tracks transient-to-absorbing transitions. Summing expected visits over all future steps gives the **Fundamental Matrix**:
+
+<EquationBlock
+  tex="N = I + Q + Q^2 + \dots = (I - Q)^{-1}, \qquad \mathbf{t} = N \mathbf{1}, \qquad B = N R"
+  number="36.2"
+  caption="Fundamental Matrix N (expected visits to j starting from i), expected steps to absorption t, and absorption probabilities B."
+/>
+
+<WorkedExample number="36.2" title="Onboarding Funnel Absorption Analysis">
+Let transient states be `Onboarding (0)` and `Engaged Trial (1)`, and absorbing outcomes be `Converted (2)` and `Churned (3)`:
+$$
+Q = \begin{bmatrix} 0.4 & 0.3 \\ 0.1 & 0.6 \end{bmatrix}, \qquad
+R = \begin{bmatrix} 0.20 & 0.10 \\ 0.25 & 0.05 \end{bmatrix}.
+$$
+1. Compute $I - Q = \begin{bmatrix} 0.6 & -0.3 \\ -0.1 & 0.4 \end{bmatrix}$ with $\det(I - Q) = 0.24 - 0.03 = 0.21$.
+2. Invert:
+   $$N = (I - Q)^{-1} = \frac{1}{0.21} \begin{bmatrix} 0.4 & 0.3 \\ 0.1 & 0.6 \end{bmatrix} = \begin{bmatrix} 1.9048 & 1.4286 \\ 0.4762 & 2.8571 \end{bmatrix}.$$
+3. **Expected lifetime before exit:** Both starting states average $1.9048 + 1.4286 = \mathbf{3.333\text{ weeks}}$ ($0.4762 + 2.8571 = 3.333$) before converting or churning.
+4. **Conversion vs. Churn odds ($B = N R$):**
+   $$B = \begin{bmatrix} 1.9048 & 1.4286 \\ 0.4762 & 2.8571 \end{bmatrix} \begin{bmatrix} 0.20 & 0.10 \\ 0.25 & 0.05 \end{bmatrix} = \begin{bmatrix} \mathbf{0.7381} & 0.2619 \\ \mathbf{0.8095} & 0.1905 \end{bmatrix}.$$
+   An `Onboarding` user converts with probability **$73.81\%$** (and an `Engaged Trial` user converts with **$80.95\%$**).
+</WorkedExample>
+
+---
+
+## 2. Queuing Theory & Operational Congestion
+
+From call-center staffing and hospital ER triage to Kubernetes API request queues, **Queuing Theory** explains why congestion explodes nonlinearly long before $100\%$ utilization.
+
+### Little's Law ($L = \lambda W$)
+John Little (1961) proved a universal conservation law requiring **zero distributional assumptions** (valid for any arrival process, service time distribution, or queue discipline in steady state):
+
+<EquationBlock
+  tex="L = \lambda W, \qquad L_q = \lambda W_q, \qquad W = W_q + \mathbb{E}[S]"
+  number="36.3"
+  caption="Little's Law relating mean number in system (L), arrival rate (lambda), and mean sojourn time (W)."
+/>
+
+### $M/M/1$ Single-Server Queue (Poisson Arrivals, Exponential Service)
+For Poisson arrivals at rate $\lambda$, Exponential service at rate $\mu$ ($\mathbb{E}[S] = 1/\mu$), and utilization $\rho = \lambda / \mu < 1$:
+
+$$
+L = \frac{\rho}{1 - \rho}, \qquad L_q = \frac{\rho^2}{1 - \rho}, \qquad W = \frac{1}{\mu - \lambda}, \qquad W_q = \frac{\rho}{\mu - \lambda}.
+$$
+
+**The Hockey-Stick Utilization Trap:** At $\rho = 0.50$, mean system size is $L = 1$ job; at $\rho = 0.75$ ($\lambda = 18/\text{hr}, \mu = 24/\text{hr}$), $L = 3$, $L_q = 2.25$, $W = 10\text{ min}$, and $W_q = 7.5\text{ min}$; push utilization to $\rho = 0.95$, and $L$ explodes to **$19$ jobs**—nearly $20\times$ higher than $\rho = 0.50$!
+
+### $M/M/c$ & Erlang-C SaaS Staffing
+When $c$ identical agents serve a shared queue (offered traffic $a = \lambda / \mu$, per-agent utilization $\rho = \frac{\lambda}{c\mu} < 1$), an arriving customer waits if and only if all $c$ servers are busy, governed by the **Erlang-C probability**:
+
+$$
+P(\text{wait}) = C(c, a) = \frac{\frac{a^c}{c!\,(1 - \rho)}}{\sum_{k=0}^{c-1} \frac{a^k}{k!} + \frac{a^c}{c!\,(1 - \rho)}}, \qquad L_q = C(c, a)\frac{\rho}{1 - \rho}, \qquad W_q = \frac{L_q}{\lambda}.
+$$
+
+<WorkedExample number="36.3" title="SaaS Support Desk Staffing: 2 Agents vs. 3 Agents (Erlang-C)">
+A B2B support queue receives $\lambda = 20$ tickets/hour, and each agent resolves $\mu = 12$ tickets/hour ($a = 20/12 = 5/3 \approx 1.667$ Erlangs). Compare $c = 2$ vs. $c = 3$ agents:
+- **$c = 2$ agents ($\rho = 20/24 = 83.33\%$):** $P(\text{wait}) = \mathbf{75.76\%}$, $L_q = 3.79$ tickets waiting, and mean wait time **$W_q = 11.36\text{ min}$**.
+- **$c = 3$ agents ($\rho = 20/36 = 55.56\%$):** $P(\text{wait}) = \mathbf{29.98\%}$, $L_q = 0.375$ tickets waiting, and mean wait time collapses to **$W_q = 1.12\text{ min}$**!
+Adding **$1$ agent** ($+50\%$ staffing) cuts customer wait time by **$90.1\%$**!
+</WorkedExample>
+
+### $M/G/1$ & the Pollaczek-Khinchine Variance Trap
+What if service times are *not* exponential, having mean $\mathbb{E}[S] = 1/\mu$ and squared coefficient of variation $C_S^2 = \text{Var}(S) / \mathbb{E}[S]^2$? The **Pollaczek-Khinchine (P-K) formula** reveals that queue length scales linearly with **service-time variance**:
+
+<EquationBlock
+  tex="L_q = \frac{\lambda^2 \sigma_S^2 + \rho^2}{2(1 - \rho)} = \frac{\rho^2 (1 + C_S^2)}{2(1 - \rho)}"
+  number="36.4"
+  caption="Pollaczek-Khinchine formula for an M/G/1 queue: variance drives congestion just as strongly as utilization."
+/>
+
+At $\lambda = 18/\text{hr}, \mu = 24/\text{hr}$ ($\rho = 0.75$):
+- **Constant service ($M/D/1$, $C_S^2 = 0$):** $L_q = 1.125$, $W_q = \mathbf{3.75\text{ min}}$ (half of $M/M/1$!).
+- **Exponential service ($M/M/1$, $C_S^2 = 1$):** $L_q = 2.250$, $W_q = \mathbf{7.50\text{ min}}$.
+- **Heavy-tailed/buggy service ($C_S^2 = 4$):** $L_q = 5.625$, $W_q = \mathbf{18.75\text{ min}}$! Even with the exact same average service speed, erratic outliers inflate waits **$5\times$** compared to standardized deterministic processing!
+
+---
+
+## 3. Markov Decision Processes (MDPs)
+
+Combine Chapter 35's Dynamic Programming with Section 1's Markov chains: at each step, an agent observes state $s \in \mathcal{S}$, picks action $a \in \mathcal{A}(s)$, earns reward $R(s, a)$, and transitions to $s'$ with probability $P(s' \mid s, a)$ under discount factor $\gamma \in [0, 1)$.
+
+### Bellman Expectation & Bellman Optimality Equations
+For a fixed stationary policy $\pi(s)$, its value vector $V^\pi$ solves the linear system $V^\pi(s) = R(s, \pi(s)) + \gamma \sum_{s'} P(s' \mid s, \pi(s)) V^\pi(s')$. The optimal value function $V^*$ satisfies the nonlinear **Bellman Optimality Equation**:
+
+<EquationBlock
+  tex="V^*(s) = \max_{a \in \mathcal{A}(s)} \left\{ R(s, a) + \gamma \sum_{s' \in \mathcal{S}} P(s' \mid s, a) V^*(s') \right\} \qquad \forall s \in \mathcal{S}"
+  number="36.5"
+  caption="Infinite-horizon discounted Bellman Optimality Equation (contraction with factor gamma < 1)."
+/>
+
+### Value Iteration vs. Policy Iteration
+1. **Value Iteration (VI):** Repeatedly apply the Bellman optimality backup $V_{k+1}(s) = \max_a \{R(s,a) + \gamma \sum_{s'} P(s'|s,a) V_k(s')\}$. Because the Bellman operator is a $\gamma$-contraction in $\ell_\infty$, $\|V_{k+1} - V^*\|_\infty \le \gamma \|V_k - V^*\|_\infty$.
+2. **Policy Iteration (PI):** Alternates **Policy Evaluation** (solve the linear system $(I - \gamma P^\pi) V^\pi = R^\pi$ exactly) and **Policy Improvement** ($\pi_{\text{new}}(s) = \arg\max_a \{R(s,a) + \gamma \sum_{s'} P(s'|s,a) V^\pi(s')\}$), typically converging in far fewer iterations than VI when $|\mathcal{S}|$ is moderate.
+
+<WorkedExample number="36.4" title="2-State Cloud Compute MDP: Value Iteration & Exact Policy Check">
+A compute cluster is either `Healthy (0)` or `Degraded (1)` with $\gamma = 0.8$. Two actions exist: `Maintain (a=0)` and `Push Traffic (a=1)`:
+- From `Healthy (0)`: `Maintain` earns $R=6$ with $P=[0.9, 0.1]$; `Push` earns $R=10$ with $P=[0.7, 0.3]$.
+- From `Degraded (1)`: `Maintain` earns $R=1$ with $P=[0.8, 0.2]$; `Push` earns $R=4$ with $P=[0.2, 0.8]$.
+
+Starting from $V_0 = [0, 0]$:
+1. **Iter 1:** $V_1(0) = \max\{6, \mathbf{10}\} = 10$ (`Push`); $V_1(1) = \max\{1, \mathbf{4}\} = 4$ (`Push`).
+2. **Iter 2:**
+   - $V_2(0) = \max\{6 + 0.8(9+0.4),\; 10 + 0.8(7+1.2)\} = \max\{13.52,\; \mathbf{16.56}\} = 16.56$ (`Push`).
+   - $V_2(1) = \max\{1 + 0.8(8+0.8),\; 4 + 0.8(2+3.2)\} = \max\{8.04,\; \mathbf{8.16}\} = 8.16$ (`Push`).
+3. **Iter 3 (Policy Switch!):**
+   - $V_3(0) = \max\{6 + 0.8(14.904+0.816),\; 10 + 0.8(11.592+2.448)\} = \max\{18.576,\; \mathbf{21.232}\} = 21.232$ (`Push`).
+   - $V_3(1) = \max\{1 + 0.8(13.248+1.632),\; 4 + 0.8(3.312+6.528)\} = \max\{\mathbf{12.904},\; 11.872\} = \mathbf{12.904}$ (**switches to `Maintain`!**).
+4. **Exact Policy Evaluation for $\pi^* = [\text{Push}, \text{Maintain}]$:**
+   Solve $V(0) = 10 + 0.8(0.7 V(0) + 0.3 V(1))$ and $V(1) = 1 + 0.8(0.8 V(0) + 0.2 V(1))$:
+   $$V^*(0) = \mathbf{40.000}, \qquad V^*(1) = \frac{95}{3} \approx \mathbf{31.667}.$$
+</WorkedExample>
+
+### LP & Dual LP Formulation of MDPs
+Every discounted MDP can also be solved **globally as a single Linear Program** (Manne 1960), enabling hard budget or safety constraints directly inside **Constrained MDPs (CMDPs)**:
+
+- **Primal LP (Value Variables $V(s)$):** Given arbitrary positive state weights $\alpha_s > 0$ ($\sum_s \alpha_s = 1$):
+  $$\min_{V} \sum_{s \in \mathcal{S}} \alpha_s V(s) \quad \text{s.t.} \quad V(s) - \gamma \sum_{s'} P(s' \mid s, a) V(s') \ge R(s, a) \qquad \forall s \in \mathcal{S},\; a \in \mathcal{A}(s).$$
+- **Dual LP (Discounted Occupancy Measures $x(s, a) \ge 0$):** Dual variable $x(s, a)$ equals the expected discounted time spent in $(s, a)$ starting from initial distribution $\alpha$:
+
+<EquationBlock
+  tex="\max_{x \ge 0} \sum_{s, a} R(s, a) x(s, a) \quad \text{s.t.} \quad \sum_{a \in \mathcal{A}(s')} x(s', a) - \gamma \sum_{s, a} P(s' \mid s, a) x(s, a) = \alpha_{s'} \quad \forall s' \in \mathcal{S}"
+  number="36.6"
+  caption="Dual LP of an MDP: flow conservation of discounted occupancy measures x(s, a), recovering policy pi*(a|s) = x(s,a) / sum_a' x(s,a')."
+/>
+
+For Worked Example 36.4 with $\alpha = [0.5, 0.5]$, the optimal Dual LP occupancy variables are $x^*(0, \text{Push}) = \frac{185}{54} \approx 3.4259$ and $x^*(1, \text{Maintain}) = \frac{85}{54} \approx 1.5741$ (summing to $\frac{1}{1 - \gamma} = 5.0$), yielding Dual objective $10(3.4259) + 1(1.5741) = \mathbf{35.8333} = 0.5(40) + 0.5(31.6667)$—confirming LP Strong Duality!
+
+<PythonCode
+  filename="ch36_markov_queuing_mdp.py"
+  code={`import math
+
+def dtmc_steady_state(P, tol=1e-12):
+    """Find stationary distribution pi*P = pi via power iteration."""
+    n = len(P)
+    pi = [1.0 / n] * n
+    for _ in range(10000):
+        nxt = [sum(pi[i] * P[i][j] for i in range(n)) for j in range(n)]
+        if max(abs(nxt[j] - pi[j]) for j in range(n)) < tol:
+            return nxt
+        pi = nxt
+    return pi
+
+def invert_2x2(M):
+    det = M[0][0] * M[1][1] - M[0][1] * M[1][0]
+    return [[M[1][1] / det, -M[0][1] / det], [-M[1][0] / det, M[0][0] / det]]
+
+def mmc_metrics(lam, mu, c):
+    """Exact M/M/c Erlang-C queuing performance metrics."""
+    a = lam / mu
+    rho = a / c
+    if rho >= 1.0:
+        raise ValueError("Unstable queue: utilization rho >= 1.")
+    s = sum((a ** k) / math.factorial(k) for k in range(c))
+    last = (a ** c) / (math.factorial(c) * (1.0 - rho))
+    p_wait = last / (s + last)
+    lq = p_wait * rho / (1.0 - rho)
+    wq_min = (lq / lam) * 60.0
+    return {"rho": rho, "P_wait": p_wait, "Lq": lq, "Wq_min": wq_min}
+
+def mg1_pk(lam, mean_service, cv_sq):
+    """Pollaczek-Khinchine M/G/1 queue delay with service-time variance."""
+    rho = lam * mean_service
+    lq = (rho ** 2 * (1.0 + cv_sq)) / (2.0 * (1.0 - rho))
+    wq_min = (lq / lam) * 60.0
+    return rho, lq, wq_min
+
+def mdp_value_iteration(R, P, gamma=0.8, tol=1e-10):
+    """Solve discounted MDP via Bellman optimality Value Iteration."""
+    n_s, n_a = len(R), len(R[0])
+    V = [0.0] * n_s
+    while True:
+        V_new = [
+            max(R[s][a] + gamma * sum(P[s][a][sp] * V[sp] for sp in range(n_s)) for a in range(n_a))
+            for s in range(n_s)
+        ]
+        if max(abs(V_new[s] - V[s]) for s in range(n_s)) < tol:
+            pol = [
+                max(range(n_a), key=lambda a: R[s][a] + gamma * sum(P[s][a][sp] * V_new[sp] for sp in range(n_s)))
+                for s in range(n_s)
+            ]
+            return V_new, pol
+        V = V_new
+
+P_chain = [[0.5, 0.4, 0.1], [0.0, 0.8, 0.2], [0.2, 0.3, 0.5]]
+print("DTMC Steady State:", [round(x, 4) for x in dtmc_steady_state(P_chain)])
+
+Q = [[0.4, 0.3], [0.1, 0.6]]
+N = invert_2x2([[1.0 - Q[i][j] if i == j else -Q[i][j] for j in range(2)] for i in range(2)])
+print("Fundamental Matrix N:", [[round(v, 4) for v in row] for row in N])
+print("M/M/3 (lam=20, mu=12):", {k: round(v, 4) for k, v in mmc_metrics(20.0, 12.0, 3).items()})
+print("M/G/1 (rho=0.75, Cs^2=4):", tuple(round(v, 4) for v in mg1_pk(18.0, 1.0 / 24.0, 4.0)))
+
+V_opt, pol_opt = mdp_value_iteration(
+    R=[[6, 10], [1, 4]],
+    P=[[[0.9, 0.1], [0.7, 0.3]], [[0.8, 0.2], [0.2, 0.8]]],
+    gamma=0.8
+)
+print("MDP V*:", [round(v, 4) for v in V_opt], "| Optimal Policy:", pol_opt)`}
+/>
+
+<NumericCheck
+  prompt="An M/M/1 API gateway receives lambda = 30 requests/sec and processes mu = 40 requests/sec. Using L = rho / (1 - rho), what is the average number of requests L in the system?"
+  answer={3}
+  unit="requests"
+  hint="First compute utilization rho = 30 / 40 = 0.75."
+  explanation="rho = 0.75, so L = 0.75 / (1 - 0.75) = 0.75 / 0.25 = 3 requests."
+/>
+
+<ChapterSummary>
+- **DTMCs** capture memoryless stochastic transitions via $P^n$, ergodic steady-state $\pi P = \pi$, and absorbing fundamental matrices $N = (I - Q)^{-1}$.
+- **Little's Law ($L = \lambda W$)**, **$M/M/1$**, **Erlang-C ($M/M/c$)**, and **Pollaczek-Khinchine ($M/G/1$)** reveal why queues explode near $\rho \to 1$ and why cutting service variance slashes waiting times.
+- **MDPs** extend DP to stochastic control via Bellman optimality, **Value/Policy Iteration**, and the **Occupancy-Measure Dual LP** for constrained stochastic optimization.
+</ChapterSummary>
+
+<QuickCheck
+  question="Two M/G/1 service pipelines run at identical utilization rho = 0.80 and identical mean service time E[S] = 10 ms. Pipeline A has constant deterministic duration (C_S^2 = 0), while Pipeline B has exponential duration (C_S^2 = 1). How do their expected queue lengths L_q compare?"
+  options={[
+    "Identical, because mean arrival and mean service rates are identical",
+    "Pipeline B has exactly twice the queue length L_q of Pipeline A",
+    "Pipeline A has zero queue because service is deterministic",
+  ]}
+  correctIndex={1}
+  explanation="By Pollaczek-Khinchine, L_q is proportional to (1 + C_S^2). When C_S^2 increases from 0 to 1, (1 + C_S^2) doubles from 1 to 2—meaning random variance creates half of an M/M/1 queue's delay!"
+/>
+
+## Exercises
+
+<Exercise number="36.1" level="Beginner" title="Two-State Steady-State Balance">
+A server alternates between `Up (0)` and `Down (1)` with daily transition matrix $P = \begin{bmatrix} 0.9 & 0.1 \\ 0.6 & 0.4 \end{bmatrix}$. Find its stationary availability $\pi_0$.
+<ExpandableSolution>
+
+**Step-by-Step Derivation:**
+Using $\pi P = \pi$ and $\pi_0 + \pi_1 = 1$:
+$$0.9 \pi_0 + 0.6 \pi_1 = \pi_0 \implies 0.1 \pi_0 = 0.6 \pi_1 \implies \pi_1 = \frac{1}{6} \pi_0.$$
+Substituting into $\pi_0 + \frac{1}{6}\pi_0 = 1$ gives $\frac{7}{6}\pi_0 = 1 \implies \pi_0 = \frac{6}{7} \approx \mathbf{85.71\%}$ (and $\pi_1 = \frac{1}{7} \approx 14.29\%$).
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="36.2" level="Beginner" title="Little's Law in Warehouse Fulfillment">
+An e-commerce fulfillment center ships $\lambda = 240$ orders/hour, and on average $L = 360$ open orders are inside the warehouse at any moment. What is the average order fulfillment time $W$?
+<ExpandableSolution>
+
+**Step-by-Step Derivation:**
+Applying Little's Law $L = \lambda W$:
+$$W = \frac{L}{\lambda} = \frac{360\text{ orders}}{240\text{ orders/hr}} = \mathbf{1.5\text{ hours}}\;(90\text{ minutes}).$$
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="36.3" level="Intermediate" title="Absorbing Chain Expected Steps">
+Suppose a single transient state `Review` returns to itself with probability $0.6$, moves to `Approved` with probability $0.3$, and moves to `Rejected` with probability $0.1$. How many review cycles does a ticket spend before a final decision, and what is its approval probability?
+<ExpandableSolution>
+
+**Step-by-Step Derivation:**
+Here $Q = [0.6]$ and $R = [0.3,\; 0.1]$.
+- **Fundamental Matrix:** $N = (1 - 0.6)^{-1} = \frac{1}{0.4} = \mathbf{2.5\text{ cycles}}$.
+- **Approval Probability:** $B = N R = 2.5 \times [0.3,\; 0.1] = [\mathbf{0.75},\; 0.25]$, so $75\%$ are eventually approved.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="36.4" level="Intermediate" title="M/G/1 Variance Reduction">
+A diagnostic clinic averages $\lambda = 4$ patients/hour ($\mathbb{E}[S] = 12\text{ min} = 0.2\text{ hr}$, so $\rho = 0.80$). Currently $\sigma_S = 12\text{ min}$ ($C_S^2 = 1$). If standardized triage cuts $\sigma_S$ in half to $6\text{ min}$ ($C_S^2 = 0.25$) without changing the $12\text{ min}$ mean, how much does expected queue wait $W_q$ drop?
+<ExpandableSolution>
+
+**Step-by-Step Derivation:**
+- **Before ($C_S^2 = 1$):** $L_q = \frac{0.8^2 (1 + 1)}{2(1 - 0.8)} = \frac{1.28}{0.4} = 3.2$ patients $\implies W_q = \frac{3.2}{4} = 0.80\text{ hr} = \mathbf{48\text{ min}}$.
+- **After ($C_S^2 = 0.25$):** $L_q = \frac{0.8^2 (1 + 0.25)}{2(1 - 0.8)} = \frac{0.80}{0.4} = 2.0$ patients $\implies W_q = \frac{2.0}{4} = 0.50\text{ hr} = \mathbf{30\text{ min}}$.
+Cutting service standard deviation by $50\%$ removes **$18\text{ minutes}$ ($37.5\%$)** of patient wait time without adding a single doctor!
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="36.5" level="Advanced" title="Constrained MDP via Dual Occupancy Measures">
+Why does the Dual LP (Equation 36.6) make it trivial to enforce an expected safety or budget cap $\sum_{s,a} C(s, a) x(s, a) \le B$ that standard Value Iteration cannot handle directly?
+<ExpandableSolution>
+
+**Intuition & Structural Insight:**
+Standard Value Iteration maximizes a single unconstrained scalar Bellman backup at each state, so it cannot track a coupled global budget across all states and future time steps. In contrast, the Dual LP variables $x(s, a)$ represent exact discounted state-action visitation frequencies, making any expected cumulative cost $\mathbb{E}_\alpha[\sum_{t=0}^\infty \gamma^t C(s_t, a_t)] = \sum_{s,a} C(s, a) x(s, a) \le B$ a single **linear constraint** inside the LP! *(Note: optimal CMDP policies may randomize in up to $K$ states where $K$ is the number of active budget constraints, recovered directly via $\pi^*(a \mid s) = x^*(s,a) / \sum_{a'} x^*(s, a')$.)*
+
+</ExpandableSolution>
+</Exercise>

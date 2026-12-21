@@ -4,14 +4,14 @@ slug: "project-warehouse-location-and-vrp"
 part: "part-07-case-studies"
 partTitle: "Part VII: Real-World Case Studies & Projects"
 partNumber: 7
-chapterNumber: 40
+chapterNumber: 45
 description: "Complete end-to-end Case Studies 2 & 4 + Project B: Capacitated Facility Location MILP with disaggregate valid inequalities, Vehicle Routing (CVRP), line-by-line Python code guide, and interactive simulator."
 learningObjectives:
   - "Formulate Capacitated Facility Location with disaggregate valid inequalities."
   - "Formulate the Capacitated Vehicle Routing Problem (CVRP) and explain MTZ subtour elimination."
   - "Follow the complete Python MILP implementation line by line and test demand/lease shifts live."
 prerequisites:
-  - "Chapter 39: Project A: Manufacturing Production Optimization & SaaS"
+  - "Chapter 44: Project A: Manufacturing Production Optimization & SaaS"
 readingTime: "40 min"
 ---
 
@@ -33,7 +33,7 @@ A regional distributor serves $N$ customer zones ($j \in J$, demand $d_j$) and m
 
 <EquationBlock
   tex="\min_{y, x, u} \sum_{i \in I} f_i y_i + \sum_{i \in I}\sum_{j \in J} c_{ij} x_{ij} + \sum_{j \in J} M_{\text{3PL}} u_j \quad \text{s.t.} \quad \sum_{i \in I} x_{ij} + u_j = d_j \;\forall j, \quad \sum_{j \in J} x_{ij} \le K_i y_i \;\forall i, \quad x_{ij} \le d_j y_i"
-  number="40.1"
+  number="45.1"
   caption="Strong Capacitated Facility Location MILP with disaggregate cuts x_ij <= d_j y_i and optional 3PL overflow slack u_j >= 0."
 />
 
@@ -41,7 +41,7 @@ A regional distributor serves $N$ customer zones ($j \in J$, demand $d_j$) and m
 
 ## 3. Hand-Worked Synthetic Numerical Example
 
-<WorkedExample number="40.1" title="2-Warehouse, 3-Customer Facility Location Solve">
+<WorkedExample number="45.1" title="2-Warehouse, 3-Customer Facility Location Solve">
 #### 1. Given Synthetic Data
 - Candidate warehouses: $W_1$ ($f_1 = 500$, $K_1 = 100$) and $W_2$ ($f_2 = 400$, $K_2 = 80$).
 - Customer demands: $d = [40, 50, 30]$ $\implies$ Total demand $= 40 + 50 + 30 = 120$ units.
@@ -214,13 +214,13 @@ Let $V = \{0, 1, \dots, n\}$ be all nodes (`0` = depot), $C = V \setminus \{0\}$
 
 <EquationBlock
   tex="\min \sum_{k \in K}\sum_{j \in C} F_{\text{veh}} x_{0jk} + \sum_{k \in K}\sum_{i \neq j} d_{ij} x_{ijk} \quad \text{s.t.} \quad \sum_{k \in K}\sum_{i \neq j} x_{ijk} = 1 \;\forall j \in C, \quad \sum_{j \in C} x_{0jk} \le 1 \;\forall k, \quad \sum_{i \neq h} x_{ihk} = \sum_{j \neq h} x_{hjk} \;\forall h, k, \quad u_{jk} \ge u_{ik} + q_j - Q(1 - x_{ijk}), \; q_i \le u_{ik} \le Q"
-  number="40.2"
+  number="45.2"
   caption="Complete Capacitated Vehicle Routing Problem (CVRP) with fixed truck activation cost F_veh, distance minimization, flow conservation, and MTZ subtour elimination."
 />
 
 ### 6.3 Hand-Worked Exact CVRP Solve & MTZ Odometer Proof
 
-<WorkedExample number="40.2" title="End-to-End 4-Customer CVRP & MTZ Subtour Trace">
+<WorkedExample number="45.2" title="End-to-End 4-Customer CVRP & MTZ Subtour Trace">
 #### 1. Enumerating Feasible 2-Truck Load Pairs ($q_a + q_b \le 6$)
 Because demands are $[2, 3, 3, 4]$ and sum to $12$, every 2-truck split must load **exactly $6$ pallets onto each truck**. Which pairs fit inside $Q = 6$?
 - Customer `4` ($q_4 = 4$) can *only* pair with Customer `1` ($q_1 = 2 \implies 4 + 2 = 6 \le 6$), forcing the remaining truck to serve `{2, 3}` ($3 + 3 = 6 \le 6$)! Every other 2-truck partition (`{1,2}+{3,4}` or `{1,3}+{2,4}`) puts $7$ pallets on the second truck (**infeasible**)!
@@ -369,7 +369,7 @@ MTZ introduces $O(|V|^2 |K|)$ Big-$M$ constraints with a weak LP relaxation (han
 
 ## Exercises
 
-<Exercise number="40.1" level="Beginner" title="Capacity Linking Check">
+<Exercise number="45.1" level="Beginner" title="Capacity Linking Check">
 Why is $\sum_{j} x_{ij} \le K_i y_i$ invalid if $y_i$ is continuous instead of binary?
 <ExpandableSolution>
 
@@ -398,7 +398,7 @@ In $\sum_j x_{ij} \le K_i y_i$, both sides are measured in $\text{units}$. At th
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="40.2" level="Intermediate" title="Single-Sourcing Constraint">
+<Exercise number="45.2" level="Intermediate" title="Single-Sourcing Constraint">
 Suppose business policy requires each customer $j$ to be served by **exactly one** warehouse (no split deliveries). How do you modify Eq. (40.1)?
 <ExpandableSolution>
 
@@ -430,7 +430,7 @@ Split deliveries force a customer's receiving dock to coordinate multiple inboun
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="40.3" level="Intermediate" title="MTZ Subtour Elimination Check">
+<Exercise number="45.3" level="Intermediate" title="MTZ Subtour Elimination Check">
 In Eq. (40.2), verify why $u_{jk} \ge u_{ik} + q_j - Q(1 - x_{ijk})$ forbids a disconnected subtour $1 \to 2 \to 1$ ($q_1, q_2 > 0$).
 <ExpandableSolution>
 
@@ -463,7 +463,7 @@ In a Vehicle Routing Problem (CVRP), degree constraints alone allow a solver to 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="40.4" level="Advanced" title="Two-Echelon Network Design">
+<Exercise number="45.4" level="Advanced" title="Two-Echelon Network Design">
 How would you extend Eq. (40.1) if factories $p \in P$ must first ship products to warehouses $i \in I$ before warehouses ship to customers $j \in J$?
 <ExpandableSolution>
 

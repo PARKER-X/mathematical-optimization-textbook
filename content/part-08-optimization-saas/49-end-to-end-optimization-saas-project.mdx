@@ -4,7 +4,7 @@ slug: "end-to-end-optimization-saas-project"
 part: "part-08-optimization-saas"
 partTitle: "Part VIII: Building Optimization SaaS"
 partNumber: 8
-chapterNumber: 44
+chapterNumber: 49
 description: "Complete end-to-end engineering manual for building a commercial Optimization SaaS (opt_saas/): interactive codebase explorer, solver execution graph, FastAPI Try-it console, PostgreSQL schema, 12-lesson build course, live Simplex/MILP simulator, and SaaS commercialization."
 learningObjectives:
   - "Design a production Optimization SaaS architecture separating FastAPI web I/O from CPU-bound solver workers."
@@ -30,7 +30,7 @@ Before writing a single line of FastAPI or Python, every Optimization SaaS must 
 
 <EquationBlock
   tex="\max_{x_1, x_2 \ge 0} \; c_1 x_1 + c_2 x_2 \quad \text{s.t.} \quad 2x_1 + x_2 \le b_1, \quad x_1 + 2x_2 \le b_2, \quad x_1, x_2 \in \mathbb{R} \text{ or } \mathbb{Z}"
-  number="44.1"
+  number="49.1"
   caption="Core production optimization kernel implemented in opt_saas/models/production_lp.py."
 />
 
@@ -58,7 +58,7 @@ A MILP solve can saturate $4$ CPU cores and $8\text{ GB}$ of RAM for $2$ minutes
     W -->|"Run HiGHS / PuLP / CVXPY"| S["Solver Kernel"]
     W -->|"Verify and Extract Duals"| DB
     U -->|"Poll / SSE Status"| API`}
-  caption="Figure 44.1: Production Optimization SaaS architecture separating web I/O from isolated solver containers."
+  caption="Figure 49.1: Production Optimization SaaS architecture separating web I/O from isolated solver containers."
 />
 
 ## 3. Complete `opt_saas/` Codebase Explorer (Line-by-Line)
@@ -158,7 +158,7 @@ Never overwrite input rows in place after a solve. Store an immutable `dataset_v
   name TEXT NOT NULL,
   api_key_hash TEXT NOT NULL UNIQUE,
   plan_tier TEXT NOT NULL DEFAULT 'pro',
-  max_concurrent_jobs INT NOT NULL DEFAULT 3
+  max_concurrent_jobs INTEGER NOT NULL DEFAULT 3 CHECK (max_concurrent_jobs > 0)
 );
 
 CREATE TABLE dataset_versions (
@@ -166,7 +166,7 @@ CREATE TABLE dataset_versions (
   org_id UUID NOT NULL REFERENCES organizations(id),
   checksum TEXT NOT NULL,
   s3_uri TEXT NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT now(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (org_id, id)
 );
 
@@ -180,12 +180,12 @@ CREATE TABLE optimization_jobs (
   solver_config JSONB NOT NULL,
   result_summary JSONB,
   solve_seconds NUMERIC,
-  created_at TIMESTAMPTZ DEFAULT now(),
-  UNIQUE (org_id, idempotency_key),
-  FOREIGN KEY (org_id, dataset_version_id) REFERENCES dataset_versions(org_id, id)
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  FOREIGN KEY (org_id, dataset_version_id) REFERENCES dataset_versions(org_id, id),
+  UNIQUE (org_id, idempotency_key)
 );
 
-CREATE INDEX idx_jobs_org_status ON optimization_jobs(org_id, status);`}
+CREATE INDEX idx_jobs_org_status ON optimization_jobs (org_id, status, created_at DESC);`}
 />
 
 ## 7. Build It Yourself: 12-Lesson End-to-End Engineering Course
@@ -252,7 +252,7 @@ Once you complete Lessons 01–12, you can turn `opt_saas/` into **your own comm
 />
 
 <NumericCheck
-  prompt="In opt_saas/ (Eq. 44.1 with b1 = 100, b2 = 80, c1 = 40, c2 = 50), compute the numeric integrality gap Z_LP* - Z_ILP* (in USD) when toggling integer_only=False vs integer_only=True."
+  prompt="In opt_saas/ (Eq. 49.1 with b1 = 100, b2 = 80, c1 = 40, c2 = 50), compute the numeric integrality gap Z_LP* - Z_ILP* (in USD) when toggling integer_only=False vs integer_only=True."
   answer={0}
   tolerance={0.01}
   unit="USD"
@@ -262,7 +262,7 @@ Once you complete Lessons 01–12, you can turn `opt_saas/` into **your own comm
 
 ## Exercises
 
-<Exercise number="44.1" level="Beginner" title="Asynchronous Job Flow">
+<Exercise number="49.1" level="Beginner" title="Asynchronous Job Flow">
 Why does `POST /v1/jobs` return HTTP `202 Accepted` with a `job_id` instead of waiting for the MILP solver to finish?
 <ExpandableSolution>
 
@@ -287,7 +287,7 @@ Suppose an API deployment runs $4$ Uvicorn workers behind a standard $30\text{ s
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="44.2" level="Intermediate" title="Multi-Tenant Quota Enforcement">
+<Exercise number="49.2" level="Intermediate" title="Multi-Tenant Quota Enforcement">
 A SaaS platform offers **Starter** (max $30\text{s}$ solve, $1$ concurrent job) and **Enterprise** (max $900\text{s}$ solve, $10$ concurrent jobs) tiers. Where and how should quotas be enforced?
 <ExpandableSolution>
 
@@ -317,7 +317,7 @@ In a multi-tenant Optimization SaaS, solver compute is an expensive shared bottl
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="44.3" level="Intermediate" title="Reproducible Audit Schema">
+<Exercise number="49.3" level="Intermediate" title="Reproducible Audit Schema">
 In `opt_saas/schema.sql`, why do we link `optimization_jobs` to an immutable `dataset_versions` row instead of reading live mutable tables?
 <ExpandableSolution>
 
@@ -342,7 +342,7 @@ Enforce immutability at the infrastructure layer by revoking `UPDATE`/`DELETE` p
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="44.4" level="Advanced" title="Extending opt_saas/ with Scenario Comparison">
+<Exercise number="49.4" level="Advanced" title="Extending opt_saas/ with Scenario Comparison">
 Design a `POST /v1/scenarios/compare` endpoint that takes a `base_job_id` and a list of `overrides` (e.g., `+10 assembly_hours`, `integer_only=True`) and returns the exact profit delta and bottleneck shift.
 <ExpandableSolution>
 
@@ -355,7 +355,7 @@ Planners rarely execute a single point solution without testing operational trad
 - `execute_pipeline(req)` (`engine.py`): Runs `solve_production_model(...)` $\to$ `verify_solution(x, req)` $\to$ `compute_shadow_prices(raw)` (returns `None` when `integer_only=True`).
 - Output metrics per scenario: `objective` (USD), `delta_objective` (USD), `x` (units), `delta_x` (units), `slacks` (hr), `binding_constraints`, `bottleneck_shift`, and `shadow_prices` (USD/hr or `None`).
 
-**3. Step-by-Step Endpoint Design & Numerical Walkthrough (Eq. 44.1)**
+**3. Step-by-Step Endpoint Design & Numerical Walkthrough (Eq. 49.1)**
 1. **Load Baseline & Safely Re-Validate Overrides:**
    - Look up `base_job_id` in `optimization_jobs` (return `404` if unknown, `409 Conflict` if `status != "COMPLETED"`). Retrieve the pinned `req_base: ProductionRequest` and `base_res`.
    - For each `override` dict, construct `candidate = req_base.model_copy(update=override)` and **explicitly re-validate** via `req_scen = ProductionRequest.model_validate(candidate.model_dump())` (because Pydantic's `model_copy(update=...)` skips validators by default!). Invalid overrides (e.g., `assembly_hours = -5`) immediately fail with HTTP `422`.
@@ -364,13 +364,13 @@ Planners rarely execute a single point solution without testing operational trad
    - `delta_x = {k: scen_res["x"][k] - base_res["x"][k] for k in base_res["x"]}`
    - `binding(res) = {c for c, s in res["slack"].items() if abs(s) <= 1e-6}`
    - `bottleneck_shift = {"added": binding(scen_res) - binding(base_res), "released": binding(base_res) - binding(scen_res)}`
-3. **Exact Numerical Walkthrough on Eq. (44.1) (`c1 = 40`, `c2 = 50`, `b1 = 100`, `b2 = 80`):**
+3. **Exact Numerical Walkthrough on Eq. (49.1) (`c1 = 40`, `c2 = 50`, `b1 = 100`, `b2 = 80`):**
    - **Baseline (`integer_only = False`):** Solving $2x_1 + x_2 \le 100$ and $x_1 + 2x_2 \le 80$ gives $(x_1^*, x_2^*) = (40, 20)$, `objective = 40(40) + 50(20) = 2600` USD. Both constraints bind (`slack = {machining: 0, assembly: 0}`), with duals `machining = 10` USD/hr and `assembly = 20` USD/hr.
    - **Scenario A (`assembly_hours: 90`, i.e., `+10 hr`):** Solving $2x_1 + x_2 = 100$ and $x_1 + 2x_2 = 90$ gives $x_1 + 2(100 - 2x_1) = 90 \implies 3x_1 = 110 \implies x_1^* = 110/3 \approx 36.667$, $x_2^* = 80/3 \approx 26.667$. Objective $= 40(110/3) + 50(80/3) = 8400/3 = 2800$ USD, so `delta_objective = 2800 - 2600 = +200` USD (exactly $10\text{ hr} \times 20\text{ USD/hr}$, since both constraints remain binding and the basis is unchanged).
    - **Scenario B (`assembly_hours: 90`, `integer_only: True`):** Testing integer points near $(36.667, 26.667)$: $(36, 27)$ satisfies $2(36) + 27 = 99 \le 100$ and $36 + 2(27) = 90 \le 90$ for profit $40(36) + 50(27) = 1440 + 1350 = 2790$ USD (beating $(37, 26)$ at $1480 + 1300 = 2780$ USD and $(34, 28)$ at $1360 + 1400 = 2760$ USD). Thus `delta_objective = 2790 - 2600 = +190` USD, `delta_x = {valves: -4, pumps: +7}`, `shadow_prices = None`, and **bottleneck shift occurs**: `machining` leaves `binding_constraints` (`slack = 100 - 99 = 1 hr > 0`), leaving only `assembly` binding!
 
 **4. Production Operational Sanity Check**
-To honor Exercise 44.1's non-blocking rule on large models, cap the synchronous scenario list (e.g., `max_scenarios <= 10` with fast LP/small-MILP timeouts) or enqueue the scenario batch asynchronously via `202 Accepted` when `integer_only=True` on large enterprise datasets. Also validate field names strictly (`extra="forbid"`) so typos like `{"asembly_hours": 90}` never fail silently inside `model_copy`.
+To honor Exercise 49.1's non-blocking rule on large models, cap the synchronous scenario list (e.g., `max_scenarios <= 10` with fast LP/small-MILP timeouts) or enqueue the scenario batch asynchronously via `202 Accepted` when `integer_only=True` on large enterprise datasets. Also validate field names strictly (`extra="forbid"`) so typos like `{"asembly_hours": 90}` never fail silently inside `model_copy`.
 
 </ExpandableSolution>
 </Exercise>

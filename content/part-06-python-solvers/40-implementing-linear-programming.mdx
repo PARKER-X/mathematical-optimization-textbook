@@ -4,13 +4,13 @@ slug: "implementing-linear-programming"
 part: "part-06-python-solvers"
 partTitle: "Part VI: Python and Optimization Solvers"
 partNumber: 6
-chapterNumber: 35
+chapterNumber: 40
 description: "Implementing the same production LP in SciPy, PuLP, and Pyomo, reading primal solutions, checking feasibility, and extracting dual shadow prices."
 learningObjectives:
   - "Implement LPs cleanly in SciPy, PuLP, and Pyomo."
   - "Extract dual variables (shadow prices) and check solver termination status."
 prerequisites:
-  - "Chapter 34: The Python Optimization Ecosystem"
+  - "Chapter 39: The Python Optimization Ecosystem"
 readingTime: "24 min"
 ---
 
@@ -116,7 +116,7 @@ Test how resource shifts affect optimal profit and shadow prices interactively:
 
 ## Exercises
 
-<Exercise number="35.1" level="Beginner" title="Shadow Price Check">
+<Exercise number="40.1" level="Beginner" title="Shadow Price Check">
 In `ch35_lp_pulp.py`, what will `Machining.pi` and `Machining.slack` print?
 <ExpandableSolution>
 
@@ -164,7 +164,7 @@ Geometrically, the optimal primal corner sits at the intersection of *both* cons
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="35.2" level="Beginner" title="Adding Upper Bounds">
+<Exercise number="40.2" level="Beginner" title="Adding Upper Bounds">
 In PuLP, how do you restrict `Valves` to at most $35$ units directly inside `LpVariable`?
 <ExpandableSolution>
 
@@ -197,7 +197,7 @@ Before adding `upBound=35`, the optimum was $(x_1^*, x_2^*) = (40, 20)$ with pro
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="35.3" level="Intermediate" title="Handling Infeasible Status">
+<Exercise number="40.3" level="Intermediate" title="Handling Infeasible Status">
 What happens if your script ignores `pulp.LpStatus[m.status]` when a model is infeasible?
 <ExpandableSolution>
 
@@ -238,7 +238,7 @@ In `scipy.optimize.linprog`, the equivalent gate is `if not res.success: raise R
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="35.4" level="Intermediate" title="Equality Constraints in SciPy">
+<Exercise number="40.4" level="Intermediate" title="Equality Constraints in SciPy">
 How do you pass equality constraint $x_1 + x_2 = 100$ to `scipy.optimize.linprog`?
 <ExpandableSolution>
 
@@ -276,7 +276,7 @@ For $n = 2$ decision variables $[x_1, x_2]^T$ and $m_{\text{eq}} = 1$ equality c
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="35.5" level="Advanced" title="Extracting Reduced Costs in PuLP">
+<Exercise number="40.5" level="Advanced" title="Extracting Reduced Costs in PuLP">
 In PuLP, if a variable `x3` is $0$ at optimality, what attribute stores its reduced cost?
 <ExpandableSolution>
 

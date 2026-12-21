@@ -4,14 +4,14 @@ slug: "project-inventory-and-workforce"
 part: "part-07-case-studies"
 partTitle: "Part VII: Real-World Case Studies & Projects"
 partNumber: 7
-chapterNumber: 41
+chapterNumber: 46
 description: "Complete end-to-end Case Studies 3 & 5 + Project C: Multi-period SKU replenishment with lead times, holding/stockout costs, MOQ linking, Workforce Shift Scheduling MILP, line-by-line Python code, and interactive simulator."
 learningObjectives:
   - "Formulate multi-period inventory flow balance with lead times and safety stock."
   - "Model fixed order costs and MOQ (Minimum Order Quantities) with binary variables."
   - "Follow the complete Python replenishment MILP line by line and test lead-time feasibility interactively."
 prerequisites:
-  - "Chapter 40: Project B: Warehouse Location, VRP & Logistics"
+  - "Chapter 45: Project B: Warehouse Location, VRP & Logistics"
 readingTime: "38 min"
 ---
 
@@ -20,7 +20,7 @@ readingTime: "38 min"
 A retail chain manages SKUs $s \in S$ across $T$ weeks under supplier lead times $L_s$, fixed order dispatch fees $K_s$, and Minimum Order Quantities ($\text{MOQ}_s$):
 - **Consolidation vs. Lead-Time Stockouts:** Ordering tiny weekly batches triggers repeated `250` USD dispatch and customs fees, while ordering too late misses the $1$-week supplier transit delay (`lead_time = 1`) and breaches safety stock buffers.
 - **Temporal Flows & Semi-Continuous MOQs (`Ch. 16, 30`):** Multi-period flow balance $I_t = I_{t-1} + q_{t-L} - d_t$ tracks conservation across *time periods* rather than cities, while $\text{MOQ} \cdot z_t \le q_t \le M \cdot z_t$ enforces minimum order sizes using binary switches.
-- **Pre-Solve Freeze-Window Checks (`Ch. 38`):** Validating $I_0 - \sum_{t=1}^L d_t \ge I^{\text{safety}}$ upfront turns silent solver infeasibility into an immediate diagnostic message (*"Raise starting stock by 10 units or adjust safety stock"*).
+- **Pre-Solve Freeze-Window Checks (`Ch. 43`):** Validating $I_0 - \sum_{t=1}^L d_t \ge I^{\text{safety}}$ upfront turns silent solver infeasibility into an immediate diagnostic message (*"Raise starting stock by 10 units or adjust safety stock"*).
 
 ## 2. Mathematical Formulation (Project C)
 
@@ -28,13 +28,13 @@ Let $q_{st} \ge 0$ be the order quantity placed in week $t$, $z_{st} \in \{0, 1\
 
 <EquationBlock
   tex="I_{st} = I_{s,t-1} + q_{s, t - L_s} - d_{st}, \qquad \text{MOQ}_s z_{st} \le q_{st} \le M_s z_{st}"
-  number="41.1"
+  number="46.1"
   caption="Multi-period inventory balance with lead time L_s and Minimum Order Quantity (MOQ)."
 />
 
 ## 3. Hand-Worked Lead-Time Feasibility Check
 
-<WorkedExample number="41.1" title="Catching a Week-1 Infeasibility Before Solving">
+<WorkedExample number="46.1" title="Catching a Week-1 Infeasibility Before Solving">
 #### 1. Synthetic Given Data
 Suppose starting inventory is $I_0 = 140$ units, Week 1 demand is $d_1 = 120$, supplier `lead_time = 1` week, and policy mandates `safety_stock = 30` units.
 
@@ -44,7 +44,7 @@ Suppose starting inventory is $I_0 = 140$ units, Week 1 demand is $d_1 = 120$, s
 3. Compare against safety stock: $20 < 30$ (**Infeasible!**). No solver setting can fix this unless $I_0 \ge 150$ (e.g., $I_0 = 160$), an in-transit order $q_0 \ge 10$ exists, or backorders/lower safety stock are permitted!
 </WorkedExample>
 
-<WorkedExample number="41.2" title="Hand-Solving Feasible 4-Week Replenishment (I0 = 160 -> 7,160 USD)">
+<WorkedExample number="46.2" title="Hand-Solving Feasible 4-Week Replenishment (I0 = 160 -> 7,160 USD)">
 Now raise starting stock to `I0 = 160` matching `project_c_inventory_milp.py` (`d = [120, 180, 150, 200]`, `safety = 30`, `lead = 1`, `K = 250`, `c = 12`, `h = 1.5`, `MOQ = 80`, `max = 400`):
 1. **Fixed Purchase Floor:** Cumulative demand minus usable initial stock requires $I_0 + \sum_{t=1}^3 q_t \ge \sum_{t=1}^4 d_t + 30 \implies \sum_{t=1}^3 q_t \ge (120+180+150+200+30) - 160 = \mathbf{520\text{ units}}$ ($q_4 = 0$ since Week 4 orders arrive in Week 5). Purchase cost $= 12 \times 520 = 6240$ USD under *any* minimal policy! Because `max_order = 400 < 520`, we need **at least 2 orders** ($2 \times 250 = 500$ USD minimum fixed fee).
 2. **Compare 3 Candidate Plans:**
@@ -167,11 +167,11 @@ A regional fulfillment center operates `16` hours daily across four 4-hour block
 
 <EquationBlock
   tex="\min_{x_s \in \mathbb{Z}_{\ge 0}} \; \sum_{s \in S} c_s x_s \quad \text{s.t.} \quad \sum_{s \in S} a_{ts} x_s \ge r_t \;\forall t \in T \qquad \Big(\text{Individual rosters: } \sum_{s} x_{es} \le 1, \;\; x_{e,\text{night},d} + x_{e,\text{morn},d+1} \le 1\Big)"
-  number="41.2"
+  number="46.2"
   caption="Workforce shift coverage ILP plus legal rest-period constraints."
 />
 
-<WorkedExample number="41.3" title="Hand-Solving the Fulfillment Shift Roster (1,180 USD)">
+<WorkedExample number="46.3" title="Hand-Solving the Fulfillment Shift Roster (1,180 USD)">
 1. **Boundary Locks:** Only `Morning` covers `B1` $\implies x_M \ge 2$; only `Afternoon` covers `B4` $\implies x_A \ge 2$.
 2. **Minimum Anchor Cost Check (`x_M = 2, x_A = 2`):** That supplies `2` staff in `B2` (`10–14`, short `5 - 2 = 3`) and `2` staff in `B3` (`14–18`, short `4 - 2 = 2`).
 3. **Compare Filling the Peak Deficit:**
@@ -228,7 +228,7 @@ Rest-period labor laws in per-employee rosters (no morning shift right after a n
 
 ## Exercises
 
-<Exercise number="41.1" level="Beginner" title="Initial Inventory Feasibility">
+<Exercise number="46.1" level="Beginner" title="Initial Inventory Feasibility">
 In `project_c_inventory_milp.py`, if $I_0 = 140$, $d_1 = 120$, and `lead_time = 1`, why is `safety_stock = 30` infeasible? What is the max feasible `safety_stock`?
 <ExpandableSolution>
 
@@ -258,7 +258,7 @@ All quantities are in $\text{units}$. In general, an $L$-week lead time requires
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="41.2" level="Intermediate" title="Adding Backorders">
+<Exercise number="46.2" level="Intermediate" title="Adding Backorders">
 How would you allow temporary stockouts (backorders $B_{st} \ge 0$) at penalty $p_{\text{bo}}$ instead of hard infeasibility?
 <ExpandableSolution>
 
@@ -289,7 +289,7 @@ Hard inventory floors ($I_{st} \ge I_s^{\text{safety}}$ or $I_{st} \ge 0$) cause
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="41.3" level="Intermediate" title="Purchasing Budget Limit">
+<Exercise number="46.3" level="Intermediate" title="Purchasing Budget Limit">
 Add a weekly purchasing budget $B_t$ across all SKUs $s \in S$ in Project C.
 <ExpandableSolution>
 
@@ -318,7 +318,7 @@ In single-SKU replenishment, each product orders whenever its own MOQ and holdin
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="41.4" level="Advanced" title="Fairness in Workforce Scheduling">
+<Exercise number="46.4" level="Advanced" title="Fairness in Workforce Scheduling">
 In Eq. (41.2), how do you balance overtime shifts fairly across employees so no single worker gets overloaded?
 <ExpandableSolution>
 

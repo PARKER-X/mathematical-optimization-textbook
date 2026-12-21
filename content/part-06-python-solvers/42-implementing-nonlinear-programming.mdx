@@ -4,7 +4,7 @@ slug: "implementing-nonlinear-programming"
 part: "part-06-python-solvers"
 partTitle: "Part VI: Python and Optimization Solvers"
 partNumber: 6
-chapterNumber: 37
+chapterNumber: 42
 description: "Implementing unconstrained, constrained, convex (CVXPY), and nonconvex (SciPy / Pyomo + IPOPT) nonlinear models in Python."
 learningObjectives:
   - "Solve convex QPs and SOCPs in CVXPY with Disciplined Convex Programming."
@@ -114,7 +114,7 @@ print("Best local optimum:", np.round(best.x, 4), "f*:", round(best.fun, 4))`}
 
 ## Exercises
 
-<Exercise number="37.1" level="Beginner" title="Providing Analytical Gradient">
+<Exercise number="42.1" level="Beginner" title="Providing Analytical Gradient">
 In `scipy.optimize.minimize(f, x0, jac=grad_f, method="BFGS")`, why pass `jac=grad_f`?
 <ExpandableSolution>
 
@@ -162,7 +162,7 @@ Notice the exact linear algebra check: setting $\nabla f(x^*) = \begin{bmatrix} 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="37.2" level="Beginner" title="Checking Solver Termination">
+<Exercise number="42.2" level="Beginner" title="Checking Solver Termination">
 Before trusting `res.x` in SciPy `minimize`, which boolean attribute must you check?
 <ExpandableSolution>
 
@@ -193,7 +193,7 @@ Even when `res.success` is `True`, good solver engineering checks the KKT condit
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="37.3" level="Intermediate" title="Multi-Start Loop in Python">
+<Exercise number="42.3" level="Intermediate" title="Multi-Start Loop in Python">
 Write a 6-line Python loop running `SLSQP` from $10$ random initial seeds inside $[0, 5]^2$ and keeping the best feasible solution.
 <ExpandableSolution>
 
@@ -232,7 +232,7 @@ Because it only follows local derivatives downhill (via an $L_1$ exact penalty m
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="37.4" level="Intermediate" title="SciPy Box Bounds vs Constraints">
+<Exercise number="42.4" level="Intermediate" title="SciPy Box Bounds vs Constraints">
 How should you encode $0 \le x_1 \le 10$ in `scipy.optimize.minimize`—as a general `ineq` constraint or via `bounds=[(0, 10)]`?
 <ExpandableSolution>
 
@@ -263,7 +263,7 @@ Passing `bounds` keeps the general constraint count $m = 0$ (or limited strictly
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="37.5" level="Advanced" title="Log-Barrier Numerical Overflow">
+<Exercise number="42.5" level="Advanced" title="Log-Barrier Numerical Overflow">
 If an NLP evaluates `np.log(x[0])` during a line search that temporarily steps to `x[0] = -0.01`, what happens?
 <ExpandableSolution>
 

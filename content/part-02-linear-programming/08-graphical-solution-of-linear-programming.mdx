@@ -53,6 +53,73 @@ Change the objective in Worked Example 8.1 to $\max \; 20x_1 + 40x_2$. Notice th
 At $(3, 4)$, $Z = 20(3) + 40(4) = 220$. At $(0, 5.5)$, $Z = 20(0) + 40(5.5) = 220$. Therefore, **every point** $\lambda(3, 4) + (1 - \lambda)(0, 5.5)$ for $\lambda \in [0, 1]$ along that edge is optimal with $Z^* = 220$!
 </WorkedExample>
 
+<WorkedExample number="8.4" title="Infeasible LP (Empty Feasible Polytope)">
+#### 1. Problem Setup
+Maximize $Z = 3x_1 + 2x_2$ subject to:
+$$x_1 + x_2 \le 4, \qquad 2x_1 + 2x_2 \ge 12, \qquad x_1, x_2 \ge 0.$$
+
+#### 2. Geometric & Algebraic Contradiction
+1. **Parallel Disjoint Half-Spaces:** Dividing the second inequality by $2$ gives $x_1 + x_2 \ge 6$. The first constraint restricts $(x_1, x_2)$ to the triangle on or below the line $x_1 + x_2 = 4$, whereas the second requires $(x_1, x_2)$ to lie on or above the parallel line $x_1 + x_2 = 6$.
+2. **Algebraic Infeasibility Certificate:** Multiply the first inequality by $+1$ ($x_1 + x_2 \le 4$) and the second by $-\frac{1}{2}$ ($-x_1 - x_2 \le -6$), then add them:
+   $$0 \le -2.$$
+   No $(x_1, x_2)$ can satisfy both constraints simultaneously. The feasible polytope is **empty** ($\mathcal{F} = \emptyset$), so the LP is **infeasible**.
+</WorkedExample>
+
+<WorkedExample number="8.5" title="Unbounded Objective LP (Recession Ray)">
+#### 1. Problem Setup
+Maximize $Z = 2x_1 + 3x_2$ subject to:
+$$-x_1 + x_2 \le 2, \qquad x_1 - 2x_2 \le 2, \qquad x_1, x_2 \ge 0.$$
+
+#### 2. Constructing an Explicit Recession Ray
+1. **Anchor Vertex:** Setting $x_2 = 0$ gives $x_1 \le 2$, so $x^{(0)} = (2, 0)$ is feasible with $Z = 2(2) + 3(0) = 4$.
+2. **Recession Direction:** Consider the ray $x(t) = x^{(0)} + t d$ with direction $d = (1, 1)^T$ and $t \ge 0$, so $x(t) = (2 + t, \; t)$.
+3. **Verify Feasibility for Every $t \ge 0$:**
+   - Non-negativity: $2 + t \ge 0$ and $t \ge 0$.
+   - Constraint 1: $-(2 + t) + t = -2 \le 2$ (holds for all $t \ge 0$).
+   - Constraint 2: $(2 + t) - 2t = 2 - t \le 2$ (holds for all $t \ge 0$).
+4. **Objective Explosion:** Along this feasible ray,
+   $$Z(t) = 2(2 + t) + 3t = 4 + 5t \xrightarrow{t \to +\infty} +\infty.$$
+   Because the objective strictly increases along a feasible **recession ray** $d = (1, 1)^T$, no finite maximum exists and the LP is **unbounded**.
+</WorkedExample>
+
+<PythonCode
+  filename="ch08_graphical_lp.py"
+  code={`from scipy.optimize import linprog
+
+# SciPy minimizes c @ x subject to A_ub @ x <= b_ub, x >= 0.
+# For maximization, negate c and negate res.fun.
+
+# 1. Optimal LP (Worked Example 8.1): max 40*x1 + 30*x2
+res_opt = linprog(
+    c=[-40, -30],
+    A_ub=[[2, 1], [1, 2]],
+    b_ub=[10, 11],
+    bounds=(0, None),
+    method="highs",
+)
+print(f"Optimal:   status={res_opt.status}, x*={res_opt.x}, Z*={-res_opt.fun:.2f}")
+
+# 2. Infeasible LP (Worked Example 8.4): x1 + x2 <= 4 and 2*x1 + 2*x2 >= 12
+res_inf = linprog(
+    c=[-3, -2],
+    A_ub=[[1, 1], [-2, -2]],
+    b_ub=[4, -12],
+    bounds=(0, None),
+    method="highs",
+)
+print(f"Infeasible: status={res_inf.status} ({res_inf.message})")
+
+# 3. Unbounded LP (Worked Example 8.5): max 2*x1 + 3*x2 s.t. -x1+x2<=2, x1-2*x2<=2
+res_unb = linprog(
+    c=[-2, -3],
+    A_ub=[[-1, 1], [1, -2]],
+    b_ub=[2, 2],
+    bounds=(0, None),
+    method="highs",
+)
+print(f"Unbounded:  status={res_unb.status} ({res_unb.message})")`}
+/>
+
 <NumericCheck
   prompt="Evaluate Z = 6*x1 + 4*x2 at vertex (2, 3) in Worked Example 8.2."
   answer={24}

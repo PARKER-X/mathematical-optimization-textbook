@@ -19,9 +19,21 @@ readingTime: "24 min"
 
 Discrete optimization problems cannot use Simplex directly because their feasible points sit isolated on the integer grid $\mathbb{Z}^n$ rather than forming a smooth polygon. If we temporarily delete the integer constraint ($z_i \in \{0, 1\} \to 0 \le z_i \le 1$), we obtain the **LP Relaxation**:
 - **Why Beginners Need It:** The LP relaxation solves in milliseconds and provides a **provable optimistic bound**—for maximization, the integer optimum can *never* exceed $Z_{\text{LP}}^*$ (and for minimization, can never drop below $Z_{\text{LP}}^*$).
-- **Why SaaS Engineers Care About Gap Tightness:** The difference $|Z_{\text{LP}}^* - Z_{\text{MILP}}^*|$ is the **integrality gap**. Weak Big-$M$ constants create huge gaps (`90%+`), forcing **Branch-and-Bound (Chapter 19)** and **Case Study 2 (Chapter 40)** to explore millions of nodes; tight formulations cut solve times from hours to milliseconds!
+- **Why SaaS Engineers Care About Gap Tightness:** The difference $|Z_{\text{LP}}^* - Z_{\text{MILP}}^*|$ is the **integrality gap**. Weak Big-$M$ constants create huge gaps (`90%+`), forcing **Branch-and-Bound (Chapter 19)** and **Case Study 2 (Chapter 45)** to explore millions of nodes; tight formulations cut solve times from hours to milliseconds!
 
 <LPRelaxationBranchBoundViz />
+
+<Theorem number="18.1" title="LP Relaxation Bound & Monotonic Tightening">
+Let $F_{\text{MILP}} = \{(x, y) \in \mathbb{R}^n \times \mathbb{Z}^p : Ax + Gy \le b\}$ and let $P_{\text{LP}} = \{(x, y) \in \mathbb{R}^{n+p} : Ax + Gy \le b\}$ be its LP relaxation. For maximizing $c^T x + d^T y$:
+$$Z_{\text{MILP}}^* \le Z_{\text{LP}}^* \qquad (\text{and } Z_{\text{LP}}^* \le Z_{\text{MILP}}^* \text{ for minimization}).$$
+Moreover, adding any valid inequality $\alpha^T x + \beta^T y \le \gamma$ satisfied by all points in $F_{\text{MILP}}$ yields a tighter polyhedron $P_{\text{LP}}' \subseteq P_{\text{LP}}$ satisfying $Z_{\text{MILP}}^* \le Z_{\text{LP}}'^* \le Z_{\text{LP}}^*$.
+</Theorem>
+
+<Proof title="Set-Inclusion Bound">
+Because $\mathbb{Z}^p \subset \mathbb{R}^p$, every discrete-feasible point $(x, y) \in F_{\text{MILP}}$ automatically belongs to $P_{\text{LP}}$, so $F_{\text{MILP}} \subseteq P_{\text{LP}}$. Assuming $F_{\text{MILP}} \neq \emptyset$, let $(x^*, y^*) \in F_{\text{MILP}}$ attain $Z_{\text{MILP}}^*$. Since $(x^*, y^*) \in P_{\text{LP}}$, the maximum over the larger set $P_{\text{LP}}$ cannot be smaller:
+$$Z_{\text{MILP}}^* = c^T x^* + d^T y^* \le \max_{(x, y) \in P_{\text{LP}}} (c^T x + d^T y) = Z_{\text{LP}}^*.$$
+When a valid inequality cuts off fractional points of $P_{\text{LP}}$ while preserving $F_{\text{MILP}} \subseteq P_{\text{LP}}' \subseteq P_{\text{LP}}$, the exact same inclusion chain gives $Z_{\text{MILP}}^* \le Z_{\text{LP}}'^* \le Z_{\text{LP}}^*$.
+</Proof>
 
 ## 2. Tight Formulations Win
 
@@ -37,6 +49,56 @@ Consider a single warehouse ($f_1 = 1000$ USD fixed opening cost, capacity $K_1 
 </WorkedExample>
 
 > **What is a Valid Inequality?** A **valid inequality** is any linear inequality that is satisfied by *every* true integer-feasible solution, even though it cuts off fractional corners of a loose LP relaxation—shrinking the integrality gap without losing a single valid discrete plan.
+
+<WorkedExample number="18.2" title="Deriving Chvátal-Gomory (CG) Cuts on a Fractional Tableau">
+#### 1. Integer Program & Fractional LP Relaxation
+Maximize $Z = x_1 + 2x_2$ subject to:
+$$2x_1 + 2x_2 + s_1 = 7 \quad (R_1), \qquad -x_1 + 2x_2 + s_2 = 2 \quad (R_2), \qquad x_1, x_2 \in \mathbb{Z}_{\ge 0}, \;\; s_1, s_2 \ge 0.$$
+Solving the LP relaxation at the intersection of both lines gives $B = \begin{bmatrix} 2 & 2 \\ -1 & 2 \end{bmatrix}$, $B^{-1} = \begin{bmatrix} 1/3 & -1/3 \\ 1/6 & 1/3 \end{bmatrix}$, and fractional optimum:
+$$x_{\text{LP}}^* = \left(\frac{5}{3}, \; \frac{11}{6}\right) \approx (1.67, 1.83), \qquad Z_{\text{LP}}^* = \frac{5}{3} + 2\left(\frac{11}{6}\right) = \frac{16}{3} \approx 5.33.$$
+
+#### 2. Reading the Fractional Tableau Row to Derive CG Cut 1
+Multiplying $[A \mid I \mid b]$ on the left by $B^{-1}$ yields the optimal Simplex tableau row for $x_2$:
+$$x_2 + \frac{1}{6}s_1 + \frac{1}{3}s_2 = \frac{11}{6}.$$
+Equivalently, using non-negative row multipliers $u = [1/6, 1/3]^T \ge 0$ on the original inequalities:
+$$u^T A x = \left(\frac{2}{6} - \frac{1}{3}\right) x_1 + \left(\frac{2}{6} + \frac{2}{3}\right) x_2 = 0\,x_1 + 1\,x_2 \le \frac{7}{6} + \frac{2}{3} = \frac{11}{6}.$$
+Because $x_1, x_2 \in \mathbb{Z}_{\ge 0}$, rounding down LHS coefficients ($\lfloor 0 \rfloor = 0, \; \lfloor 1 \rfloor = 1$) and RHS ($\lfloor 11/6 \rfloor = 1$) gives **CG Cut 1**:
+$$x_2 \le 1.$$
+At $x_{\text{LP}}^*$, $x_2 = \frac{11}{6} > 1$ (sliced off!). Re-solving the LP drops $Z_{\text{LP}}$ from $5.33$ to $4.50$ at $(2.5, 1)$.
+
+#### 3. Second CG Cut Closes the Gap to Zero
+Applying multiplier $u^{(2)} = [1/2, 0]^T \ge 0$ to Row $1$ gives $x_1 + x_2 \le \frac{7}{2}$, and rounding down yields **CG Cut 2**:
+$$x_1 + x_2 \le 3.$$
+Adding both CG cuts restricts the LP corner to $(2, 1)$ with $Z_{\text{LP}}'^* = 4 = Z_{\text{ILP}}^*$ (**$0\%$ integrality gap**!).
+</WorkedExample>
+
+<PythonCode
+  filename="ch18_relaxation_gap.py"
+  code={`import numpy as np
+from scipy.optimize import LinearConstraint, linprog, milp
+
+# max x1 + 2*x2 s.t. 2*x1 + 2*x2 <= 7, -x1 + 2*x2 <= 2, x in Z_>=0
+c_max = np.array([1.0, 2.0])
+A0 = np.array([[2.0, 2.0], [-1.0, 2.0]])
+b0 = np.array([7.0, 2.0])
+
+# Exact ILP optimum
+ilp = milp(-c_max, integrality=np.ones(2), constraints=LinearConstraint(A0, -np.inf, b0))
+z_ilp = -ilp.fun
+print(f"Exact ILP: x*={ilp.x.astype(int)}, Z_ILP*={z_ilp:.4f}")
+
+# Progressive tightening with Chvatal-Gomory cuts
+stages = [
+    ("0. Raw LP relaxation", A0, b0),
+    ("1. + CG Cut 1 (x2 <= 1)", np.vstack([A0, [0.0, 1.0]]), np.append(b0, 1.0)),
+    ("2. + CG Cut 2 (x1+x2 <= 3)", np.vstack([A0, [0.0, 1.0], [1.0, 1.0]]), np.append(b0, [1.0, 3.0])),
+]
+for label, A_s, b_s in stages:
+    res = linprog(-c_max, A_ub=A_s, b_ub=b_s, bounds=(0, None), method="highs")
+    z_lp = -res.fun
+    gap_pct = (z_lp - z_ilp) / z_ilp * 100.0
+    print(f"{label:28s} -> x={np.round(res.x, 4)}, Z_LP={z_lp:.4f}, gap={gap_pct:.2f}%")`}
+/>
 
 Experiment with how $M$ controls the relaxation gap below:
 
