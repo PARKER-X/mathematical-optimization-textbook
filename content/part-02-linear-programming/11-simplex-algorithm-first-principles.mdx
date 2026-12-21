@@ -1,0 +1,315 @@
+---
+title: "Simplex Algorithm — First Principles"
+slug: "simplex-algorithm-first-principles"
+part: "part-02-linear-programming"
+partTitle: "Part II: Linear Programming"
+partNumber: 2
+chapterNumber: 11
+description: "Deriving the Simplex algorithm from Basic Feasible Solutions, reduced costs, minimum ratio tests, pivot operations, degeneracy, and Bland's rule."
+learningObjectives:
+  - "Identify Basic Feasible Solutions (BFS) and basis matrices B."
+  - "Compute reduced costs and perform Simplex pivots by hand."
+  - "Explain degeneracy, cycling, and Bland's anti-cycling rule."
+prerequisites:
+  - "Chapter 10: Standard Form and Canonical Form"
+readingTime: "30 min"
+---
+
+## 1. Geometry to Algebra: Walking Between Vertices
+
+In $n=1000$ dimensions, we cannot list all vertices. **Simplex** starts at one vertex (BFS) and walks along improving edges until no improving edge exists.
+
+<SimplexVertexViz />
+
+## 2. Deriving Reduced Costs and the Ratio Test
+
+Partition $A = [B \mid N]$ where $B \in \mathbb{R}^{m \times m}$ is invertible, and $x = (x_B, x_N)$. From $Bx_B + Nx_N = b$:
+$$x_B = B^{-1}b - B^{-1}N x_N.$$
+Substituting into $Z = c_B^T x_B + c_N^T x_N$ gives:
+
+<EquationBlock
+  tex="Z = c_B^T B^{-1}b + \left(c_N^T - c_B^T B^{-1} N\right) x_N"
+  number="11.1"
+  caption="Simplex objective in terms of non-basic variables; the coefficient vector is the reduced cost."
+/>
+
+<StepDerivation
+  title="One Complete Simplex Pivot Step"
+  steps={[
+    {
+      title: "Check Optimality (Reduced Costs)",
+      body: "For maximization, compute c_bar_j = c_j - c_B^T B^(-1) a_j for every non-basic variable. If all c_bar_j <= 0, STOP: current BFS is globally optimal.",
+      formula: "c_bar_j = c_j - c_B^T B^(-1) a_j",
+    },
+    {
+      title: "Select Entering Variable & Direction d",
+      body: "Pick an entering variable x_j with c_bar_j > 0. Increasing x_j by theta changes basic variables along d = B^(-1) a_j.",
+      formula: "x_B(theta) = x_B - theta * d",
+    },
+    {
+      title: "Minimum Ratio Test (Leaving Variable)",
+      body: "To keep x_B >= 0, stop at the smallest ratio theta* across rows with d_i > 0. If all d_i <= 0, the LP is unbounded!",
+      formula: "theta* = min_{i : d_i > 0} (x_B)_i / d_i",
+    },
+  ]}
+/>
+
+## 3. Manual Worked Simplex Tableaus
+
+<WorkedExample number="11.1" title="Step-by-Step 2x2 Simplex Pivots">
+Maximize $Z = 40x_1 + 30x_2$ subject to:
+$$2x_1 + x_2 + s_1 = 10 \quad (R_1), \qquad x_1 + 2x_2 + s_2 = 11 \quad (R_2), \qquad x_1, x_2, s_1, s_2 \ge 0.$$
+Write the objective equation as $R_0:\; Z - 40x_1 - 30x_2 = 0$. In this $Z$-row convention, the $R_0$ coefficient of variable $j$ equals $-\bar{c}_j$, so a **negative** entry in $R_0$ signals a positive reduced cost ($\bar{c}_j > 0$) that improves $Z$.
+
+#### Iteration 0 — Initial Tableau ($B = \{s_1, s_2\}$)
+Basic solution: $(x_1, x_2, s_1, s_2) = (0, 0, 10, 11)$, $Z = 0$.
+
+| Basic | $x_1$ | $x_2$ | $s_1$ | $s_2$ | RHS | Ratio |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| $Z$ ($R_0$) | $-40$ | $-30$ | $0$ | $0$ | $0$ | — |
+| $s_1$ ($R_1$) | **$2$** | $1$ | $1$ | $0$ | $10$ | $10 / 2 = 5$ |
+| $s_2$ ($R_2$) | $1$ | $2$ | $0$ | $1$ | $11$ | $11 / 1 = 11$ |
+
+- **Entering variable:** $\bar{c}_1 = 40 > 0$ and $\bar{c}_2 = 30 > 0$. By Dantzig's rule (and Bland's rule), **$x_1$ enters**.
+- **Ratio test 1:** $\theta^* = \min\{10/2, \; 11/1\} = \min\{5, 11\} = 5 \implies$ **$s_1$ leaves** ($R_1$). Pivot element is $(R_1, x_1) = 2$.
+
+**Exact Row Elimination Operations (Tableau 0 $\to$ Tableau 1):**
+1. **Normalize the pivot row ($R_1^{\text{new}} \leftarrow \frac{1}{2} R_1$):**
+   $$R_1^{\text{new}} = \frac{1}{2}\,[2, \; 1, \; 1, \; 0 \mid 10] = [1, \; 0.5, \; 0.5, \; 0 \mid 5].$$
+2. **Eliminate $x_1$ from Row 2 ($R_2^{\text{new}} \leftarrow R_2 - 1 \cdot R_1^{\text{new}}$):**
+   $$R_2^{\text{new}} = [1, \; 2, \; 0, \; 1 \mid 11] - 1 \cdot [1, \; 0.5, \; 0.5, \; 0 \mid 5] = [0, \; 1.5, \; -0.5, \; 1 \mid 6].$$
+3. **Eliminate $x_1$ from the Objective Row ($R_0^{\text{new}} \leftarrow R_0 + 40 \cdot R_1^{\text{new}}$):**
+   $$R_0^{\text{new}} = [-40, \; -30, \; 0, \; 0 \mid 0] + 40 \cdot [1, \; 0.5, \; 0.5, \; 0 \mid 5] = [0, \; -10, \; 20, \; 0 \mid 200].$$
+
+#### Iteration 1 — Tableau 1 ($B = \{x_1, s_2\}$)
+Basic solution: $(x_1, x_2, s_1, s_2) = (5, 0, 0, 6)$, $Z = 200$.
+
+| Basic | $x_1$ | $x_2$ | $s_1$ | $s_2$ | RHS | Ratio |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| $Z$ ($R_0$) | $0$ | $-10$ | $20$ | $0$ | $200$ | — |
+| $x_1$ ($R_1$) | $1$ | $0.5$ | $0.5$ | $0$ | $5$ | $5 / 0.5 = 10$ |
+| $s_2$ ($R_2$) | $0$ | **$1.5$** | $-0.5$ | $1$ | $6$ | $6 / 1.5 = 4$ |
+
+- **Entering variable:** Only $x_2$ has a negative $R_0$ entry ($-10$, meaning $\bar{c}_2 = +10 > 0$), so **$x_2$ enters**.
+- **Ratio test 2:** $\theta^* = \min\{5/0.5, \; 6/1.5\} = \min\{10, 4\} = 4 \implies$ **$s_2$ leaves** ($R_2$). Pivot element is $(R_2, x_2) = 1.5 = \frac{3}{2}$.
+
+**Exact Row Elimination Operations (Tableau 1 $\to$ Tableau 2):**
+1. **Normalize the pivot row ($R_2^{\text{new}} \leftarrow \frac{2}{3} R_2$):**
+   $$R_2^{\text{new}} = \frac{2}{3}\,[0, \; 1.5, \; -0.5, \; 1 \mid 6] = \left[0, \; 1, \; -\frac{1}{3}, \; \frac{2}{3} \;\middle|\; 4\right].$$
+2. **Eliminate $x_2$ from Row 1 ($R_1^{\text{new}} \leftarrow R_1 - \frac{1}{2} R_2^{\text{new}}$):**
+   $$R_1^{\text{new}} = \left[1, \; \frac{1}{2}, \; \frac{1}{2}, \; 0 \;\middle|\; 5\right] - \frac{1}{2}\left[0, \; 1, \; -\frac{1}{3}, \; \frac{2}{3} \;\middle|\; 4\right] = \left[1, \; 0, \; \frac{2}{3}, \; -\frac{1}{3} \;\middle|\; 3\right].$$
+3. **Eliminate $x_2$ from the Objective Row ($R_0^{\text{new}} \leftarrow R_0 + 10 \cdot R_2^{\text{new}}$):**
+   $$R_0^{\text{new}} = [0, \; -10, \; 20, \; 0 \mid 200] + 10\left[0, \; 1, \; -\frac{1}{3}, \; \frac{2}{3} \;\middle|\; 4\right] = \left[0, \; 0, \; \frac{50}{3}, \; \frac{20}{3} \;\middle|\; 240\right].$$
+
+#### Iteration 2 — Optimal Tableau ($B = \{x_1, x_2\}$)
+Basic solution: $(x_1^*, x_2^*, s_1^*, s_2^*) = (3, 4, 0, 0)$, $Z^* = 240$.
+
+| Basic | $x_1$ | $x_2$ | $s_1$ | $s_2$ | RHS | Ratio |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| $Z$ ($R_0$) | $0$ | $0$ | $50/3$ | $20/3$ | $240$ | — |
+| $x_1$ ($R_1$) | $1$ | $0$ | $2/3$ | $-1/3$ | $3$ | — |
+| $x_2$ ($R_2$) | $0$ | $1$ | $-1/3$ | $2/3$ | $4$ | — |
+
+- **Optimality check:** Every entry in $R_0$ is $\ge 0$, so both non-basic reduced costs are non-positive ($\bar{c}_{s_1} = -50/3 \le 0$ and $\bar{c}_{s_2} = -20/3 \le 0$) $\implies$ **Optimal!**
+- **Dual & $B^{-1}$ bonus check:** Reading the slack columns $(s_1, s_2)$ in $R_1, R_2$ gives $B^{-1} = \begin{bmatrix} 2/3 & -1/3 \\ -1/3 & 2/3 \end{bmatrix}$, and reading $R_0$ under $(s_1, s_2)$ directly yields the dual shadow prices $y_1^* = 50/3, \; y_2^* = 20/3$ (matching $2y_1 + y_2 = 40, \; y_1 + 2y_2 = 30$). Feasibility & objective check: $2(3) + 4 = 10$, $3 + 2(4) = 11$, $Z^* = 40(3) + 30(4) = 240$.
+</WorkedExample>
+
+<WorkedExample number="11.2" title="Degeneracy Counterexample (Zero Step Size Pivot)">
+#### 1. How Degeneracy Occurs Geometrically
+Suppose three 2D constraint lines intersect at the exact same corner $(4, 0)$: $x_1 \le 4$, $x_1 + x_2 \le 4$, and $2x_1 + x_2 \le 8$.
+
+#### 2. Algebraic Consequence & Bland's Rule
+At vertex $(4, 0)$, both $s_1 = 0$ and $s_2 = 0$, yet one of them stays in the basis $B$ at value $0$! When Simplex tries to pivot $x_2$ in, the minimum ratio test gives $\theta^* = 0 / 1 = 0$: the basis labels swap without moving $(x_1, x_2)$ or improving $Z$. Without an anti-cycling rule, Simplex can loop infinitely among degenerate bases at $(4, 0)$. **Bland's Rule** (always pick the lowest-index entering & leaving variable) breaks every cycle deterministically.
+</WorkedExample>
+
+<NumericCheck
+  prompt="In Worked Example 11.1 at BFS (5, 0) where x1 = 5 - 0.5*x2 - 0.5*s1, what is the reduced cost c_bar_2 of x2 (c2 = 30, c1 = 40)?"
+  answer={10}
+  hint="Substitute x1 = 5 - 0.5*x2 into Z = 40*x1 + 30*x2."
+  explanation="Z = 40(5 - 0.5*x2) + 30*x2 = 200 + (30 - 20)*x2 = 200 + 10*x2, so c_bar_2 = +10."
+/>
+
+<ChapterSummary>
+- **BFS = Vertex**; **Pivot = Walk along an edge**.
+- All reduced costs $\le 0$ (max) or $\ge 0$ (min) certifies global LP optimality.
+- **Bland's Rule** prevents cycling on degenerate vertices.
+</ChapterSummary>
+
+<QuickCheck
+  question="In a maximization Simplex iteration, when do you know the current Basic Feasible Solution is globally optimal?"
+  options={[
+    "When all non-basic reduced costs c_bar_j <= 0",
+    "When all slack variables equal zero",
+    "After exactly m pivots",
+  ]}
+  correctIndex={0}
+  explanation="When every non-basic variable has reduced cost <= 0, no edge can improve the objective, certifying global LP optimality."
+/>
+
+## Exercises
+
+<Exercise number="11.1" level="Beginner" title="Entering Variable Selection">
+In a maximization tableau, non-basic reduced costs are $\bar{c}_2 = -4$, $\bar{c}_3 = +7$, $\bar{c}_4 = +2$. Which variable enters under Dantzig's largest-coefficient rule vs. Bland's rule?
+<ExpandableSolution>
+
+#### 1. Intuition & Geometric Meaning
+From Eq. (11.1), the objective written in terms of the non-basic variables is $Z = Z_0 + \bar{c}_2 x_2 + \bar{c}_3 x_3 + \bar{c}_4 x_4$. For maximization, moving along edge $x_j$ increases profit if and only if $\bar{c}_j > 0$. Here $\bar{c}_2 = -4 < 0$ is a **downhill** edge (losing $4$ profit units per unit of $x_2$), while $x_3$ and $x_4$ are both **uphill** edges. **Dantzig's rule** greedily picks the steepest per-unit uphill slope, whereas **Bland's rule** picks the lowest index among uphill edges to guarantee finite termination without cycling.
+
+#### 2. Symbols & Units
+- Non-basic variables: $x_2, x_3, x_4$ (activity units, currently $0$).
+- Reduced costs: $\bar{c}_j = c_j - c_B^T B^{-1} a_j$ (net objective change per unit increase of $x_j$, in objective units per unit of $x_j$).
+
+#### 3. Step-by-Step Comparison
+1. **Filter for strictly improving variables ($\bar{c}_j > 0$):**
+   - $x_2$: $\bar{c}_2 = -4 \le 0$ (excluded; would reduce $Z$).
+   - $x_3$: $\bar{c}_3 = +7 > 0$ (eligible, index $j = 3$).
+   - $x_4$: $\bar{c}_4 = +2 > 0$ (eligible, index $j = 4$).
+2. **Dantzig's largest-coefficient rule:**
+   $$\arg\max_{j \in \{3, 4\}} \bar{c}_j = \arg\max \{7, 2\} = 3 \implies \text{\textbf{$x_3$ enters}}.$$
+3. **Bland's smallest-index rule:**
+   $$\min \{j : \bar{c}_j > 0\} = \min \{3, 4\} = 3 \implies \text{\textbf{$x_3$ enters}}.$$
+
+Both rules agree and choose **$x_3$** here (they would only differ if a larger index had the larger reduced cost, e.g. $\bar{c}_3 = +2$ and $\bar{c}_4 = +7$).
+
+#### 4. Verification
+Increasing $x_3$ from $0$ to $\theta > 0$ while keeping $x_2 = x_4 = 0$ changes the objective by $\Delta Z = \bar{c}_3 \theta = +7\theta > 0$, strictly improving $Z$ whenever the step size $\theta > 0$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="11.2" level="Intermediate" title="Ratio Test Execution">
+Basic variables are $x_B = [12, 8, 15]^T$ and the entering column is $d = B^{-1} a_j = [3, -2, 5]^T$. Compute $\theta^*$ and identify the leaving row.
+<ExpandableSolution>
+
+#### 1. Intuition & Geometric Meaning
+From $B x_B + a_j x_j = b$, multiplying by $B^{-1}$ gives the exact trajectory of the basic variables as $x_j = \theta$ grows from $0$:
+$$x_B(\theta) = B^{-1}b - \theta (B^{-1} a_j) = x_B - \theta d.$$
+Think of $d_i$ as the **drain rate** on basic variable $(x_B)_i$. Entries with $d_i > 0$ drain $(x_B)_i$ toward $0$ and threaten non-negativity, whereas entries with $d_i \le 0$ either stay constant or *increase* as $\theta$ grows! The minimum ratio test stops $\theta$ at the exact moment the **first** basic variable hits $0$—landing cleanly on the adjacent vertex.
+
+#### 2. Symbols & Units
+- Current basic vector: $x_B = [(x_B)_1, (x_B)_2, (x_B)_3]^T = [12, 8, 15]^T \ge 0$.
+- Pivot column (displacement direction): $d = B^{-1} a_j = [3, -2, 5]^T$.
+- Step length (entering value): $\theta = x_j \ge 0$; maximum feasible step $\theta^*$.
+
+#### 3. Step-by-Step Ratio Test
+Enforce $x_B(\theta) = x_B - \theta d \ge 0$ row by row:
+1. **Row 1 ($d_1 = 3 > 0$):** $12 - 3\theta \ge 0 \implies \theta \le \frac{12}{3} = 4$.
+2. **Row 2 ($d_2 = -2 \le 0$):** $8 - (-2)\theta = 8 + 2\theta \ge 0$ holds for **all** $\theta \ge 0$ (ignored in the ratio test).
+3. **Row 3 ($d_3 = 5 > 0$):** $15 - 5\theta \ge 0 \implies \theta \le \frac{15}{5} = 3$.
+
+Take the minimum over rows with $d_i > 0$:
+$$\theta^* = \min\left\{\frac{12}{3}, \, \frac{15}{5}\right\} = \min\{4, 3\} = 3.$$
+Thus **$\theta^* = 3$** and **row 3 leaves** the basis.
+
+#### 4. Verification
+Substitute $\theta^* = 3$ into $x_B(\theta)$:
+$$x_B(3) = \begin{bmatrix} 12 \\ 8 \\ 15 \end{bmatrix} - 3 \begin{bmatrix} 3 \\ -2 \\ 5 \end{bmatrix} = \begin{bmatrix} 12 - 9 \\ 8 + 6 \\ 15 - 15 \end{bmatrix} = \begin{bmatrix} 3 \\ 14 \\ 0 \end{bmatrix} \ge 0.$$
+Row 3 hits $0$ exactly while Rows 1 and 2 remain strictly positive ($3$ and $14$). Choosing $\theta = 4$ (Row 1's ratio) would make Row 3 equal $15 - 5(4) = -5 < 0$, violating feasibility.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="11.3" level="Intermediate" title="Unboundedness in Simplex">
+During a Simplex pivot for maximization, $\bar{c}_j > 0$, but every entry of $d = B^{-1}a_j$ is $\le 0$. What does this mean?
+<ExpandableSolution>
+
+#### 1. Intuition & Geometric Meaning
+Geometrically, the current BFS sits at the tail of an **infinite feasible ray** along which no boundary hyperplane blocks progress! Moving along $x_j = \theta \ge 0$ adjusts the basic variables via $x_B(\theta) = B^{-1}b - \theta d$. Because every $d_i \le 0$, subtracting $\theta d_i$ *adds* $\theta (-d_i) \ge 0$ to every basic variable—so no basic variable ever drops toward zero. Meanwhile, $\bar{c}_j > 0$ guarantees that every step along this ray climbs strictly uphill in profit forever.
+
+#### 2. Symbols & Units
+- Entering non-basic variable $x_j = \theta \ge 0$ with reduced cost $\bar{c}_j > 0$.
+- Direction vector $d = B^{-1} a_j$ with $d_i \le 0$ for every $i = 1, \dots, m$.
+- Parametric ray $x(\theta)$ with $x_B(\theta) = B^{-1}b - \theta d$, $x_j(\theta) = \theta$, and all other non-basic variables equal to $0$.
+
+#### 3. Step-by-Step Algebraic Proof
+Verify all three LP conditions for $x(\theta)$ for **every** $\theta \ge 0$:
+1. **Equality feasibility ($Ax(\theta) = b$):**
+   $$B x_B(\theta) + a_j \theta = B\bigl(B^{-1}b - \theta B^{-1}a_j\bigr) + \theta a_j = b - \theta a_j + \theta a_j = b.$$
+2. **Non-negativity ($x(\theta) \ge 0$):**
+   Since $x_B = B^{-1}b \ge 0$, $\theta \ge 0$, and $-d_i \ge 0$ for every row $i$,
+   $$(x_B(\theta))_i = (B^{-1}b)_i + \theta(-d_i) \ge 0 \quad \forall i, \qquad x_j(\theta) = \theta \ge 0.$$
+3. **Objective value ($Z(\theta)$):**
+   $$Z(\theta) = c_B^T B^{-1}b + \bar{c}_j \theta \longrightarrow +\infty \quad \text{as } \theta \to +\infty \quad (\text{since } \bar{c}_j > 0).$$
+Therefore, the ratio test finds no leaving variable and the LP is **unbounded**.
+
+#### 4. Verification
+By Weak Duality, if any dual feasible solution $y$ existed ($A^T y \ge c$), then $c^T x(\theta) \le b^T y$ would upper-bound $Z(\theta)$ for all $\theta \ge 0$—contradicting $Z(\theta) \to +\infty$. Thus detecting $d \le 0$ with $\bar{c}_j > 0$ simultaneously certifies Primal unboundedness and Dual infeasibility.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="11.4" level="Intermediate" title="Complete Manual Simplex Solve">
+Solve by hand: $\max \; 3x_1 + 2x_2$ s.t. $x_1 + x_2 \le 4$, $x_1 \le 2$, $x_1, x_2 \ge 0$.
+<ExpandableSolution>
+
+#### 1. Intuition & Geometric Meaning
+Simplex starts at the origin $(0, 0)$ and walks the boundary of the feasible polygon along improving edges: $(0, 0) \to (2, 0) \to (2, 2)$. First it pushes $x_1$ (higher per-unit reward $3 > 2$) until hitting the vertical wall $x_1 = 2$; then it slides straight upward along $x_1 = 2$ by increasing $x_2$ until hitting the diagonal ceiling $x_1 + x_2 = 4$ at $(2, 2)$.
+
+#### 2. Symbols & Units
+- $x_1, x_2 \ge 0$ (decision activities, in units); slacks $s_1, s_2 \ge 0$ for Row 1 ($x_1 + x_2 + s_1 = 4$) and Row 2 ($x_1 + s_2 = 2$).
+- Profit objective $Z = 3x_1 + 2x_2$; reduced costs $\bar{c}_j$; dual shadow prices $y_1, y_2 \ge 0$.
+
+#### 3. Step-by-Step Simplex Iterations
+**Standard equality setup:**
+$$x_1 + x_2 + s_1 = 4 \quad (\text{Row 1}), \qquad x_1 + s_2 = 2 \quad (\text{Row 2}), \qquad Z = 3x_1 + 2x_2.$$
+
+- **Iteration 0 (Initial BFS $B = \{s_1, s_2\}$):**
+  Set non-basic $x_1 = x_2 = 0 \implies s_1 = 4, \; s_2 = 2$, $Z = 0$.
+  Reduced costs: $\bar{c}_1 = +3 > 0$, $\bar{c}_2 = +2 > 0$.
+  **Enter $x_1$** (largest reduced cost $+3$, and smallest index under Bland's rule).
+  Direction column for $x_1$: $d = [1, 1]^T$. Minimum ratio test:
+  $$\theta^* = \min\left\{\frac{4}{1}, \, \frac{2}{1}\right\} = \min\{4, 2\} = 2 \implies \text{\textbf{$s_2$ leaves}}.$$
+
+- **Pivot 1 ($s_2 \to x_1$, new basis $B = \{s_1, x_1\}$):**
+  From Row 2: $x_1 = 2 - s_2$.
+  Substitute into Row 1: $(2 - s_2) + x_2 + s_1 = 4 \implies x_2 + s_1 - s_2 = 2$ (so $s_1 = 2 - x_2 + s_2$).
+  Update objective $Z$:
+  $$Z = 3(2 - s_2) + 2x_2 = 6 + 2x_2 - 3s_2.$$
+  Current BFS: $(x_1, x_2, s_1, s_2) = (2, 0, 2, 0)$, $Z = 6$.
+  Non-basic reduced costs: $\bar{c}_{x_2} = +2 > 0$, $\bar{c}_{s_2} = -3 \le 0$.
+  **Enter $x_2$**. In rows $\{s_1, x_1\}$, $x_2$'s column is $d = [1, 0]^T$ (Row 2 has $0$ coefficient on $x_2$).
+  Ratio test: Row 1 gives $2 / 1 = 2$; Row 2 ($d_2 = 0$) is ignored. Thus $\theta^* = 2 \implies$ **$s_1$ leaves**.
+
+- **Pivot 2 ($s_1 \to x_2$, new basis $B = \{x_2, x_1\}$):**
+  From Row 1: $x_2 = 2 - s_1 + s_2$. Row 2 remains $x_1 = 2 - s_2$.
+  Update objective $Z$:
+  $$Z = 6 + 2(2 - s_1 + s_2) - 3s_2 = 10 - 2s_1 - 1s_2.$$
+  Current BFS: $(x_1^*, x_2^*, s_1^*, s_2^*) = (2, 2, 0, 0)$ with **$Z^* = 10$**.
+  Non-basic reduced costs: $\bar{c}_{s_1} = -2 \le 0$ and $\bar{c}_{s_2} = -1 \le 0$. Both are $\le 0$, so **Simplex terminates at the global optimum $(2, 2)$ with $Z^* = 10$!**
+
+#### 4. Verification & Dual Check
+- **Primal feasibility:** $2 + 2 = 4 \le 4$ ($s_1 = 0$), $2 \le 2$ ($s_2 = 0$), $x_1^*, x_2^* \ge 0$, and $Z^* = 3(2) + 2(2) = 10$.
+- **Dual optimality:** Reading shadow prices from the final reduced costs gives $y_1^* = -\bar{c}_{s_1} = 2 \ge 0$ and $y_2^* = -\bar{c}_{s_2} = 1 \ge 0$. Dual constraints check: $y_1^* + y_2^* = 2 + 1 = 3 \ge 3$ and $y_1^* = 2 \ge 2$. Strong Duality: $b^T y^* = 4(2) + 2(1) = 8 + 2 = 10 = c^T x^*$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="11.5" level="Advanced" title="Computing c_bar Matrix Formula">
+Given basis $B = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$, $c_B = [40, 30]^T$, and non-basic slack column $a_{s_1} = [1, 0]^T$ ($c_{s_1} = 0$), compute $\bar{c}_{s_1} = 0 - c_B^T B^{-1} a_{s_1}$.
+<ExpandableSolution>
+
+#### 1. Intuition & Economic Meaning
+What does bringing slack $s_1$ into the basis mean economically? Increasing $s_1$ from $0$ to $1$ means deliberately leaving $1$ Carpentry hour **idle** while holding Finishing fully utilized ($s_2 = 0$). To make room for $1$ unused Carpentry hour without violating Finishing, the workshop adjusts $(x_1, x_2)$ by $-d = -B^{-1} a_{s_1}$. The product $y_1 = c_B^T B^{-1} a_{s_1}$ is the **shadow price** of Carpentry—the profit lost per hour taken away! Hence $\bar{c}_{s_1} = 0 - y_1 < 0$ is the net profit penalty of wasting $1$ Carpentry hour.
+
+#### 2. Symbols & Units
+- Basis matrix $B = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ ($\text{hr/unit}$), basic cost vector $c_B = [40, 30]^T$ ($\text{USD/unit}$).
+- Non-basic slack column $a_{s_1} = [1, 0]^T$ ($\text{hr/hr}$), direct profit $c_{s_1} = 0\text{ USD/hr}$.
+- Reduced cost $\bar{c}_{s_1}$ ($\text{USD/hr}$).
+
+#### 3. Step-by-Step Matrix Calculations
+1. **Compute the determinant and inverse of $B$:**
+   $$\det(B) = (2)(2) - (1)(1) = 4 - 1 = 3, \qquad B^{-1} = \frac{1}{3} \begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}.$$
+2. **Compute the displacement column $d = B^{-1} a_{s_1}$:**
+   $$d = B^{-1} a_{s_1} = \frac{1}{3} \begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix} \begin{bmatrix} 1 \\ 0 \end{bmatrix} = \frac{1}{3} \begin{bmatrix} 2 \\ -1 \end{bmatrix} = \begin{bmatrix} 2/3 \\ -1/3 \end{bmatrix}.$$
+   (Interpretation: idling $1$ Carpentry hour cuts Desks by $2/3$ and adds $1/3$ Table so Finishing stays balanced: $2(-2/3) + 1(1/3) = -1$ Carpentry hr and $-2/3 + 2(1/3) = 0$ Finishing hr.)
+3. **Compute the imputed opportunity cost $c_B^T B^{-1} a_{s_1}$:**
+   $$c_B^T B^{-1} a_{s_1} = \begin{bmatrix} 40 & 30 \end{bmatrix} \begin{bmatrix} 2/3 \\ -1/3 \end{bmatrix} = \frac{40(2) + 30(-1)}{3} = \frac{80 - 30}{3} = \frac{50}{3}\text{ USD/hr}.$$
+4. **Compute the reduced cost $\bar{c}_{s_1}$:**
+   $$\bar{c}_{s_1} = c_{s_1} - c_B^T B^{-1} a_{s_1} = 0 - \frac{50}{3} = -\frac{50}{3} \approx -16.67\text{ USD/hr}.$$
+
+#### 4. Verification
+- **Inverse check:** $B B^{-1} = \frac{1}{3} \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix} \begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix} = \frac{1}{3} \begin{bmatrix} 3 & 0 \\ 0 & 3 \end{bmatrix} = I_2$.
+- **Dual system check:** Solving $B^T y = c_B$, i.e. $2y_1 + y_2 = 40$ and $y_1 + 2y_2 = 30$, gives $3y_1 = 50 \implies y_1 = 50/3$ and $y_2 = 20/3$, confirming $\bar{c}_{s_1} = -y_1 = -50/3 \le 0$!
+
+</ExpandableSolution>
+</Exercise>

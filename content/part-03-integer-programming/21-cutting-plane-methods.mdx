@@ -1,0 +1,299 @@
+---
+title: "Cutting Plane Methods"
+slug: "cutting-plane-methods"
+part: "part-03-integer-programming"
+partTitle: "Part III: Integer and Mixed-Integer Programming"
+partNumber: 3
+chapterNumber: 21
+description: "Slicing off fractional LP vertices without removing integer solutions: valid inequalities, Gomory cuts, knapsack cover cuts, and Branch-and-Cut."
+learningObjectives:
+  - "Define valid inequalities and separation problems."
+  - "Derive a knapsack cover inequality and Gomory fractional cut."
+  - "Explain how Branch-and-Cut powers modern MILP engines."
+prerequisites:
+  - "Chapter 20: Branch and Bound"
+readingTime: "24 min"
+---
+
+## 1. Slicing Away Fractional Space
+
+Instead of branching immediately, a **cutting plane** is a linear inequality $a^T x \le b$ that:
+1. Is **satisfied by every feasible integer solution**, and
+2. **Violates** the current fractional LP optimum $x_{\text{LP}}^*$.
+
+<StepDerivation
+  title="Deriving a Chvátal-Gomory Cut in 3 Steps"
+  steps={[
+    {
+      title: "Take a Non-Negative Combination of Constraints",
+      body: "Combine constraints so all LHS coefficients become fractions you want to round down (or integers).",
+      formula: "2 x1 + 2 x2 <= 5   ==>   x1 + x2 <= 2.5",
+    },
+    {
+      title: "Round Down LHS Coefficients (for x >= 0)",
+      body: "For x >= 0, replacing any coefficient a_j with floor(a_j) produces an integer LHS that is <= the original LHS.",
+      formula: "floor(a_1) x1 + floor(a_2) x2 <= 2.5",
+    },
+    {
+      title: "Round Down the RHS to the Nearest Integer",
+      body: "Since the new LHS is a sum of integer products of integers, the LHS MUST be an integer—so it cannot exceed floor(2.5) = 2!",
+      formula: "x1 + x2 <= 2",
+    },
+  ]}
+/>
+
+## 2. Worked Examples: Cover Cuts & Gomory Cuts
+
+<WorkedExample number="21.1" title="Knapsack Cover Inequality from First Principles">
+#### 1. Problem Setup
+Suppose a cargo drone has capacity $10\text{ kg}$ and three parcels weighing $[6, 6, 5]\text{ kg}$:
+$$6z_1 + 6z_2 + 5z_3 \le 10, \qquad z_1, z_2, z_3 \in \{0, 1\}.$$
+
+#### 2. Deriving the Cover Cut
+1. In the LP relaxation, the solver can pack $z = (1, 2/3, 0)$ using $6(1) + 6(2/3) = 10\text{ kg}$!
+2. Notice items $\{1, 2\}$ together weigh $6 + 6 = 12 > 10\text{ kg}$ (**minimal cover**). Thus, in *any* valid binary packing, we can take at most **one** of items $1$ and $2$:
+   $$z_1 + z_2 \le 1.$$
+3. Evaluate at the fractional LP point $(1, 2/3, 0)$: $1 + 2/3 = 1.67 > 1$ (violated!), slicing off the fractional vertex without deleting a single integer solution!
+</WorkedExample>
+
+<WorkedExample number="21.2" title="Deriving a Gomory Fractional Cut from a Simplex Row">
+#### 1. Given Optimal Simplex Tableau Row
+Suppose an LP relaxation terminates with $x_1 \in \mathbb{Z}_{\ge 0}$ basic and non-basic slacks $s_1, s_2 \ge 0$:
+$$x_1 + 0.4 s_1 + 0.7 s_2 = 3.6.$$
+
+#### 2. Step-by-Step Gomory Derivation
+1. Split the RHS into integer and fractional parts: $3.6 = 3 + 0.6$, giving:
+   $$x_1 - 3 = 0.6 - 0.4 s_1 - 0.7 s_2.$$
+2. Because $x_1 \in \mathbb{Z}$, the left-hand side $x_1 - 3$ **must be an integer**.
+3. Because $s_1, s_2 \ge 0$, the right-hand side is at most $0.6$. The largest integer $\le 0.6$ is **$0$**!
+4. Therefore $0.6 - 0.4 s_1 - 0.7 s_2 \le 0 \implies 0.4 s_1 + 0.7 s_2 \ge 0.6$. At the current LP point ($s_1 = s_2 = 0$), $0 \ge 0.6$ is violated—eliminating the fractional optimum cleanly!
+</WorkedExample>
+
+## 3. Gomory Mixed-Integer (GMI) & Mixed-Integer Rounding (MIR) Cuts
+
+Pure-integer Gomory cuts (like Worked Example 21.2) fail on general MILPs for two reasons:
+1. **Continuous non-basic variables ($s_j \ge 0$):** Unlike integer variables, a continuous variable's integer part $\lfloor \bar{a}_j \rfloor s_j$ is *not* an integer, so it cannot be moved to the integer left-hand side.
+2. **Negative tableau coefficients ($\bar{a}_j < 0$):** If a row contains $-0.5 s_2$ on the LHS, moving it to the RHS adds $+0.5 s_2$, which prevents bounding the RHS above by $f_0 < 1$.
+
+Modern MILP solvers resolve both issues using **Mixed-Integer Rounding (MIR)** and **Gomory Mixed-Integer (GMI)** cuts.
+
+### Mixed-Integer Rounding (MIR) Cuts
+
+The building block of mixed-integer cutting planes is the **2-variable MIR lemma**: suppose $y \in \mathbb{Z}$ and continuous $s \ge 0$ satisfy $y - s \le b$, with fractional part $f_0 = b - \lfloor b \rfloor \in (0, 1)$. Then the following linear inequality is valid:
+$$y - \frac{s}{1 - f_0} \le \lfloor b \rfloor.$$
+
+*Proof:* Since $y \in \mathbb{Z}$, either $y \le \lfloor b \rfloor$ or $y \ge \lfloor b \rfloor + 1$:
+- If $y \le \lfloor b \rfloor$, then $y - \frac{s}{1 - f_0} \le y \le \lfloor b \rfloor$ because $s \ge 0$ and $1 - f_0 > 0$.
+- If $y \ge \lfloor b \rfloor + 1$, then $y - s \le \lfloor b \rfloor + f_0$ implies $s \ge (y - \lfloor b \rfloor - 1) + (1 - f_0) \ge (1 - f_0)(y - \lfloor b \rfloor - 1) + (1 - f_0) = (1 - f_0)(y - \lfloor b \rfloor)$, since $y - \lfloor b \rfloor - 1 \ge 0$ and $1 - f_0 \in (0, 1)$. Dividing by $1 - f_0$ gives $y - \frac{s}{1 - f_0} \le \lfloor b \rfloor$.
+
+For a general mixed-integer inequality $\sum_{j \in \mathcal{I}} a_j x_j + \sum_{j \in \mathcal{C}} c_j s_j \le b$ ($x_j \in \mathbb{Z}_{\ge 0}$, $s_j \ge 0$), define $f_j = a_j - \lfloor a_j \rfloor \in [0, 1)$. Partition the integer variables into $f_j \le f_0$ and $f_j > f_0$:
+- Set $y = \sum_{f_j \le f_0} \lfloor a_j \rfloor x_j + \sum_{f_j > f_0} \lceil a_j \rceil x_j \in \mathbb{Z}$, and
+- Set $s = \sum_{f_j > f_0} (1 - f_j) x_j - \sum_{j \in \mathcal{C}, \, c_j < 0} c_j s_j \ge 0$.
+
+Dropping the non-negative terms $\sum_{f_j \le f_0} f_j x_j \ge 0$ and $\sum_{c_j > 0} c_j s_j \ge 0$ yields $y - s \le b$. Applying the 2-variable MIR lemma and simplifying $\lceil a_j \rceil - \frac{1 - f_j}{1 - f_0} = \lfloor a_j \rfloor + \frac{f_j - f_0}{1 - f_0}$ gives the **multi-variable MIR cut**:
+$$\sum_{\substack{j \in \mathcal{I} \\ f_j \le f_0}} \lfloor a_j \rfloor x_j + \sum_{\substack{j \in \mathcal{I} \\ f_j > f_0}} \left( \lfloor a_j \rfloor + \frac{f_j - f_0}{1 - f_0} \right) x_j + \frac{1}{1 - f_0} \sum_{\substack{j \in \mathcal{C} \\ c_j < 0}} c_j s_j \le \lfloor b \rfloor.$$
+
+### Deriving the Gomory Mixed-Integer (GMI) Cut
+
+Consider an optimal Simplex tableau row for a fractional basic integer variable $x_0 \in \mathbb{Z}$:
+$$x_0 + \sum_{j \in N_{\mathcal{I}}} \bar{a}_j x_j + \sum_{j \in N_{\mathcal{C}}} \bar{a}_j s_j = \bar{b}_0,$$
+where $N_{\mathcal{I}}$ indexes non-basic integer variables ($x_j \in \mathbb{Z}_{\ge 0}$ with $f_j = \bar{a}_j - \lfloor \bar{a}_j \rfloor$), $N_{\mathcal{C}}$ indexes non-basic continuous variables ($s_j \ge 0$), and $f_0 = \bar{b}_0 - \lfloor \bar{b}_0 \rfloor \in (0, 1)$. Group all integer parts into a single integer variable
+$$\tilde{z} = x_0 - \lfloor \bar{b}_0 \rfloor + \sum_{\substack{j \in N_{\mathcal{I}} \\ f_j \le f_0}} \lfloor \bar{a}_j \rfloor x_j + \sum_{\substack{j \in N_{\mathcal{I}} \\ f_j > f_0}} \lceil \bar{a}_j \rceil x_j \in \mathbb{Z},$$
+leaving the fractional/continuous remainder equation:
+$$\sum_{\substack{j \in N_{\mathcal{I}} \\ f_j \le f_0}} f_j x_j + \sum_{\substack{j \in N_{\mathcal{I}} \\ f_j > f_0}} (f_j - 1) x_j + \sum_{\substack{j \in N_{\mathcal{C}} \\ \bar{a}_j \ge 0}} \bar{a}_j s_j + \sum_{\substack{j \in N_{\mathcal{C}} \\ \bar{a}_j < 0}} \bar{a}_j s_j = f_0 - \tilde{z}.$$
+
+Because $\tilde{z} \in \mathbb{Z}$, every MILP-feasible point satisfies the disjunction $\tilde{z} \le 0$ or $\tilde{z} \ge 1$:
+- **Case 1 ($\tilde{z} \le 0$):** Here $f_0 - \tilde{z} \ge f_0 > 0$. Since $(f_j - 1)x_j \le 0$ and $\bar{a}_j s_j \le 0$ (for $\bar{a}_j < 0$), dropping those non-positive terms and dividing by $f_0$ yields:
+  $$\sum_{\substack{j \in N_{\mathcal{I}} \\ f_j \le f_0}} \frac{f_j}{f_0} x_j + \sum_{\substack{j \in N_{\mathcal{C}} \\ \bar{a}_j \ge 0}} \frac{\bar{a}_j}{f_0} s_j \ge 1.$$
+- **Case 2 ($\tilde{z} \ge 1$):** Here $\tilde{z} - f_0 \ge 1 - f_0 > 0$. Negating the remainder equation, dropping the non-positive terms $-f_j x_j \le 0$ and $-\bar{a}_j s_j \le 0$ (for $\bar{a}_j \ge 0$), and dividing by $1 - f_0$ yields:
+  $$\sum_{\substack{j \in N_{\mathcal{I}} \\ f_j > f_0}} \frac{1 - f_j}{1 - f_0} x_j + \sum_{\substack{j \in N_{\mathcal{C}} \\ \bar{a}_j < 0}} \frac{-\bar{a}_j}{1 - f_0} s_j \ge 1.$$
+
+Because every term on both left-hand sides is non-negative and at least one of the two sums is $\ge 1$, their sum is valid for all MILP-feasible points—producing the **Gomory Mixed-Integer (GMI) cut**:
+$$\sum_{\substack{j \in N_{\mathcal{I}} \\ f_j \le f_0}} \frac{f_j}{f_0} x_j + \sum_{\substack{j \in N_{\mathcal{I}} \\ f_j > f_0}} \frac{1 - f_j}{1 - f_0} x_j + \sum_{\substack{j \in N_{\mathcal{C}} \\ \bar{a}_j \ge 0}} \frac{\bar{a}_j}{f_0} s_j + \sum_{\substack{j \in N_{\mathcal{C}} \\ \bar{a}_j < 0}} \frac{-\bar{a}_j}{1 - f_0} s_j \ge 1.$$
+At the current Simplex basis ($x_j = s_j = 0$ for all non-basics), the LHS equals $0 < 1$, slicing off the fractional vertex! Equivalently, applying the MIR inequality directly to the row as $\le \bar{b}_0$ and substituting out $x_0$ using the equality row reproduces the exact same GMI cut.
+
+<WorkedExample number="21.3" title="GMI & MIR Cut on a Mixed-Integer Tableau Row with Negative Coefficient">
+#### 1. Given Optimal Simplex Row
+Suppose basic variable $x_1 \in \mathbb{Z}_{\ge 0}$, non-basic integer variables $x_2, x_3 \in \mathbb{Z}_{\ge 0}$, and continuous non-basic slacks $s_1, s_2 \ge 0$ satisfy:
+$$x_1 + 0.2 x_2 + 1.8 x_3 + 0.6 s_1 - 0.5 s_2 = 2.4.$$
+At the LP optimum ($x_2 = x_3 = s_1 = s_2 = 0$), $x_1 = 2.4 \notin \mathbb{Z}$. Pure-integer Gomory cuts fail here because $s_1, s_2$ are continuous and $s_2$ has a negative coefficient $-0.5$.
+
+#### 2. Compute GMI Cut Coefficients ($f_0 = 0.4, \; 1 - f_0 = 0.6$)
+1. **$x_2$ (integer, $\bar{a}_2 = 0.2$):** $f_2 = 0.2 \le f_0 = 0.4 \implies$ coefficient $\dfrac{f_2}{f_0} = \dfrac{0.2}{0.4} = 0.5$.
+2. **$x_3$ (integer, $\bar{a}_3 = 1.8$):** $f_3 = 0.8 > f_0 = 0.4 \implies$ coefficient $\dfrac{1 - f_3}{1 - f_0} = \dfrac{1 - 0.8}{0.6} = \dfrac{1}{3}$.
+3. **$s_1$ (continuous, $\bar{a}_{s_1} = +0.6 \ge 0$):** coefficient $\dfrac{\bar{a}_{s_1}}{f_0} = \dfrac{0.6}{0.4} = 1.5$.
+4. **$s_2$ (continuous, $\bar{a}_{s_2} = -0.5 < 0$):** coefficient $\dfrac{-\bar{a}_{s_2}}{1 - f_0} = \dfrac{0.5}{0.6} = \dfrac{5}{6}$.
+
+Thus the **GMI cut** is:
+$$0.5 x_2 + \frac{1}{3} x_3 + 1.5 s_1 + \frac{5}{6} s_2 \ge 1.$$
+
+#### 3. Cross-Check via MIR & Integer Feasibility
+Applying the multi-variable MIR formula directly to $x_1 + 0.2 x_2 + 1.8 x_3 + 0.6 s_1 - 0.5 s_2 \le 2.4$ keeps $x_1$ ($f_1 = 0 \le 0.4$), lifts $x_3$ to $\left(1 + \frac{0.8 - 0.4}{0.6}\right) x_3 = \frac{5}{3} x_3$, drops $+0.6s_1$, and scales $-0.5 s_2$ by $\frac{1}{0.6}$ to give:
+$$x_1 + \frac{5}{3} x_3 - \frac{5}{6} s_2 \le 2.$$
+Substituting $x_1 = 2.4 - 0.2 x_2 - 1.8 x_3 - 0.6 s_1 + 0.5 s_2$ yields $0.2 x_2 + \frac{2}{15} x_3 + 0.6 s_1 + \frac{1}{3} s_2 \ge 0.4$, which after dividing by $f_0 = 0.4$ matches $0.5 x_2 + \frac{1}{3} x_3 + 1.5 s_1 + \frac{5}{6} s_2 \ge 1$ identically!
+- **Violated at LP vertex:** $0 < 1$ (cuts off $x_1 = 2.4$).
+- **Tight at valid integer points:** At $(x_1, x_2, x_3, s_1, s_2) = (3, 0, 0, 0, 1.2)$, $\frac{5}{6}(1.2) = 1$; at $(1, 0, 1, 0, 0.8)$, $\frac{1}{3}(1) + \frac{5}{6}(0.8) = 1$.
+</WorkedExample>
+
+<NumericCheck
+  prompt="Suppose 4*z1 + 4*z2 + 4*z3 <= 9 with z_i in {0, 1}. What is the Chvatal-Gomory integer upper bound on z1 + z2 + z3?"
+  answer={2}
+  hint="Divide 9 by 4 = 2.25 and take floor(2.25)."
+  explanation="z1 + z2 + z3 <= 2.25 and integrality forces z1 + z2 + z3 <= 2."
+/>
+
+<ChapterSummary>
+- **Cutting planes** tighten the LP relaxation toward the integer convex hull.
+- **Cover cuts** and **Gomory cuts** combine with Branch and Bound inside modern **Branch-and-Cut** solvers.
+</ChapterSummary>
+
+<QuickCheck
+  question="What two properties define a valid cutting plane in MILP?"
+  options={[
+    "It deletes all fractional points AND some integer points",
+    "It is satisfied by ALL feasible integer points, and strictly violated by the current fractional LP optimum",
+    "It must be nonlinear",
+  ]}
+  correctIndex={1}
+  explanation="A cut must never delete any true integer solution while slicing off the current fractional LP solution."
+/>
+
+## Exercises
+
+<Exercise number="21.1" level="Beginner" title="Chvátal-Gomory Rounding">
+If $2x_1 + 2x_2 \le 5$ and $x_1, x_2 \in \mathbb{Z}$, what valid inequality follows?
+<ExpandableSolution>
+
+**1. Intuition & First-Principles Motivation:**
+When $x_1$ and $x_2$ are integers, $2x_1 + 2x_2 = 2(x_1 + x_2)$ is always an *even* integer—it can never equal the odd number $5$. Dividing by $2$ exposes this parity obstruction as a fractional right-hand side ($2.5$). Rounding down to $2$ slices off the empty strip $(2, 2.5]$ where only fractional LP vertices live, moving the boundary inward without removing any integer solution.
+
+**2. Variables & Domain:**
+- $x_1, x_2 \in \mathbb{Z}$ (integer variables; note non-negativity is not even needed here because the divided LHS coefficients are already exact integers!).
+
+**3. Step-by-Step Chvátal-Gomory Derivation:**
+1. **Scale by positive multiplier $u = 1/2$:**
+   $$\frac{1}{2}(2x_1 + 2x_2) \le \frac{5}{2} \implies x_1 + x_2 \le 2.5.$$
+2. **Verify LHS integrality:** Since $x_1, x_2 \in \mathbb{Z}$ and both coefficients equal $1 \in \mathbb{Z}$, the sum $x_1 + x_2$ must be an integer ($\lfloor 1 \rfloor = 1$).
+3. **Round down the RHS:** An integer less than or equal to $2.5$ cannot exceed $\lfloor 2.5 \rfloor = 2$, yielding the valid inequality:
+   $$x_1 + x_2 \le 2.$$
+
+**4. Feasibility & Cut-Strength Verification:**
+- **Integer validity:** Every $(x_1, x_2) \in \mathbb{Z}^2$ with $2x_1 + 2x_2 \le 5$ satisfies $x_1 + x_2 \le 2$ (equivalently $2x_1 + 2x_2 \le 4$).
+- **Fractional slicing:** Fractional points on the original boundary such as $(2.5, 0)$ or $(1.2, 1.3)$ satisfy $2x_1 + 2x_2 = 5$, yet violate $x_1 + x_2 \le 2$ ($2.5 > 2$), strictly tightening the LP relaxation toward the integer hull.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="21.2" level="Beginner" title="Minimal Cover Identification">
+For $5z_1 + 4z_2 + 3z_3 \le 6$ ($z_i \in \{0,1\}$), list all minimal cover inequalities.
+<ExpandableSolution>
+
+**1. Intuition & First-Principles Motivation:**
+A knapsack **cover** $C$ is a subset of items whose combined weight exceeds the capacity $W$, meaning not all items in $C$ can be packed together ($\sum_{i \in C} z_i \le |C| - 1$). A cover is **minimal** if removing *any* single item from $C$ drops its weight back to $\le W$. Non-minimal covers yield weaker cuts that are strictly implied by minimal cover cuts plus $z_j \le 1$, so we want all minimal covers.
+
+**2. Variables & Parameters:**
+- $z_1, z_2, z_3 \in \{0, 1\}$, weights $(w_1, w_2, w_3) = (5, 4, 3)$, capacity $W = 6$.
+
+**3. Exhaustive Subset Enumeration (All $2^3 = 8$ Subsets):**
+- **Size $0$ and $1$:** $\emptyset$ ($0 \le 6$), $\{1\}$ ($5 \le 6$), $\{2\}$ ($4 \le 6$), $\{3\}$ ($3 \le 6$) — none exceed $6$, so none are covers.
+- **Size $2$ pairs:**
+  1. $C = \{1, 2\}$: weight $5 + 4 = 9 > 6$ (**cover**). Removing $1$ leaves $4 \le 6$; removing $2$ leaves $5 \le 6$. **Minimal cover!** Inequality:
+     $$z_1 + z_2 \le 1.$$
+  2. $C = \{1, 3\}$: weight $5 + 3 = 8 > 6$ (**cover**). Removing $1$ leaves $3 \le 6$; removing $3$ leaves $5 \le 6$. **Minimal cover!** Inequality:
+     $$z_1 + z_3 \le 1.$$
+  3. $C = \{2, 3\}$: weight $4 + 3 = 7 > 6$ (**cover**). Removing $2$ leaves $3 \le 6$; removing $3$ leaves $4 \le 6$. **Minimal cover!** Inequality:
+     $$z_2 + z_3 \le 1.$$
+- **Size $3$:**
+  4. $C = \{1, 2, 3\}$: weight $5 + 4 + 3 = 12 > 6$ (cover), but removing item $3$ leaves $\{1, 2\}$ with weight $9 > 6$, so $\{1, 2, 3\}$ is **not minimal** (its cut $z_1 + z_2 + z_3 \le 2$ is redundant given $z_1 + z_2 \le 1$ and $z_3 \le 1$).
+
+**4. Tightness & LP Cut Verification:**
+Notice that in the LP relaxation at $(z_1, z_2, z_3) = (1, 0.25, 0)$ (weight $5 + 1 = 6$), $z_1 + z_2 = 1.25 > 1$ is sliced off by the first minimal cover cut. Even better, summing all three minimal cover inequalities gives $2(z_1 + z_2 + z_3) \le 3 \implies z_1 + z_2 + z_3 \le 1.5 \implies z_1 + z_2 + z_3 \le 1$, matching the exact integer hull (only $(0,0,0), (1,0,0), (0,1,0), (0,0,1)$ are feasible)!
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="21.3" level="Intermediate" title="Lifted Cover Cut">
+In $7z_1 + 5z_2 + 4z_3 + 3z_4 \le 11$ ($z_i \in \{0, 1\}$), $\{1, 2\}$ is a minimal cover ($z_1 + z_2 \le 1$). Can this cover inequality be lifted to include $z_3$ with a positive integer coefficient ($z_1 + z_2 + \alpha_3 z_3 \le 1, \; \alpha_3 \ge 1$)?
+<ExpandableSolution>
+
+**1. Intuition & First-Principles Motivation:**
+Sequential lifting strengthens a cover inequality $z_1 + z_2 \le 1$ by asking: "If we force an outside item $z_3 = 1$ into the knapsack, how much capacity remains for $\{1, 2\}$?" If packing item $3$ leaves room for *zero* items from $\{1, 2\}$, we can raise the coefficient $\alpha_3$ to $1$. If at least one item from $\{1, 2\}$ still fits alongside item $3$, then $\alpha_3$ must stay $0$—otherwise the lifted cut would illegally delete valid integer packings!
+
+**2. Variables & Parameters:**
+- $z_1, z_2, z_3, z_4 \in \{0, 1\}$, weights $(7, 5, 4, 3)$, capacity $W = 11$.
+- Base minimal cover: $C = \{1, 2\}$ ($7 + 5 = 12 > 11$), giving $z_1 + z_2 \le 1$.
+- Candidate lifted inequality (with $z_4 = 0$): $z_1 + z_2 + \alpha_3 z_3 \le 1$.
+
+**3. Step-by-Step Lifting Calculation:**
+1. **Check $z_3 = 0$:** The inequality reduces to $z_1 + z_2 \le 1$, which holds for every $\alpha_3$.
+2. **Check $z_3 = 1$:** Requiring $z_1 + z_2 + \alpha_3(1) \le 1$ for all valid packings with $z_3 = 1$ (leaving remaining capacity $11 - w_3 = 11 - 4 = 7$) imposes:
+   $$\alpha_3 \le 1 - \zeta_3, \qquad \text{where } \zeta_3 = \max \{ z_1 + z_2 : 7z_1 + 5z_2 \le 7, \; z_1, z_2 \in \{0, 1\} \}.$$
+3. **Enumerate all $4$ binary pairs $(z_1, z_2)$ in the lifting subproblem:**
+   - $(0, 0)$: weight $0 \le 7$, sum $0$.
+   - $(1, 0)$: weight $7 \le 7$, sum $1$ (corresponds to packing $\{1, 3\}$ with total weight $7 + 4 = 11 \le 11$).
+   - $(0, 1)$: weight $5 \le 7$, sum $1$ (corresponds to packing $\{2, 3\}$ with total weight $5 + 4 = 9 \le 11$).
+   - $(1, 1)$: weight $7 + 5 = 12 > 7$ (infeasible).
+   Thus $\zeta_3 = 1$.
+4. **Compute the tightest valid lifting coefficient:**
+   $$\alpha_3 = 1 - \zeta_3 = 1 - 1 = 0.$$
+
+**4. Validity & Counterexample Verification:**
+**No, $z_1 + z_2 \le 1$ cannot be lifted to include $z_3$ with $\alpha_3 \ge 1$.** If we attempted $\alpha_3 = 1$ ($z_1 + z_2 + z_3 \le 1$), the valid binary solution $(z_1, z_2, z_3, z_4) = (1, 0, 1, 0)$ (weight $7 + 4 = 11 \le 11$) would evaluate to $1 + 0 + 1 = 2 > 1$, wrongly cutting off a feasible integer point!
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="21.4" level="Intermediate" title="Gomory Cut Construction">
+Derive the Gomory cut from the optimal Simplex row $x_2 + 0.25 s_1 + 0.5 s_2 = 2.75$ ($x_2 \in \mathbb{Z}$).
+<ExpandableSolution>
+
+**1. Intuition & First-Principles Motivation:**
+At the optimal Simplex tableau vertex, non-basic variables sit at $s_1 = s_2 = 0$, pinning $x_2$ to the fractional value $2.75$. Any feasible move away from this vertex forces $s_1, s_2 \ge 0$, which pulls $x_2$ downward. Because $x_2$ must be an integer and cannot exceed $2.75$ while moving inward along positive non-basic weights, $x_2$ must drop at least down to $2$—forcing $0.25 s_1 + 0.5 s_2$ to absorb at least the fractional gap $0.75$.
+
+**2. Variables & Tableau Properties:**
+- $x_2 \in \mathbb{Z}$: basic integer variable.
+- $s_1, s_2 \in \mathbb{R}_{\ge 0}$: non-negative non-basic slack variables.
+
+**3. Step-by-Step Gomory Fractional Cut Derivation:**
+1. **Split the RHS into integer and fractional parts:** $2.75 = \lfloor 2.75 \rfloor + 0.75 = 2 + 0.75$.
+2. **Isolate integer terms on the left and non-basic terms on the right:**
+   $$x_2 - 2 = 0.75 - 0.25 s_1 - 0.5 s_2.$$
+3. **Apply integrality of the LHS:** Since $x_2 \in \mathbb{Z}$ and $2 \in \mathbb{Z}$, $x_2 - 2$ must be an integer.
+4. **Apply non-negativity of the RHS:** Because $s_1 \ge 0$ and $s_2 \ge 0$, we have $0.25 s_1 + 0.5 s_2 \ge 0$, so:
+   $$x_2 - 2 = 0.75 - (0.25 s_1 + 0.5 s_2) \le 0.75.$$
+5. **Round down to the nearest integer:** An integer at most $0.75$ must be $\le \lfloor 0.75 \rfloor = 0$:
+   $$x_2 - 2 \le 0 \implies 0.75 - 0.25 s_1 - 0.5 s_2 \le 0 \implies 0.25 s_1 + 0.5 s_2 \ge 0.75.$$
+   (Equivalently, clearing fractions by multiplying by $4$ gives $s_1 + 2s_2 \ge 3$.)
+
+**4. Cut Validity & Violation Verification:**
+- **Violated at the fractional LP optimum:** At $s_1 = s_2 = 0$, $0.25(0) + 0.5(0) = 0 < 0.75$, slicing off $(x_2 = 2.75)$ cleanly.
+- **Valid for every integer point:** In any feasible solution with $x_2 \in \mathbb{Z}$ and $s_1, s_2 \ge 0$, we cannot have $x_2 \ge 3$ (since $x_2 = 2.75 - 0.25s_1 - 0.5s_2 \le 2.75$), so $x_2 \le 2$, which implies $0.25s_1 + 0.5s_2 = 2.75 - x_2 \ge 2.75 - 2 = 0.75$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="21.5" level="Advanced" title="Separation Problem Meaning">
+Why do solvers not add *all* $2^n$ cover inequalities upfront?
+<ExpandableSolution>
+
+**1. Intuition & First-Principles Motivation:**
+An LP solver gets its speed from keeping the constraint matrix compact. With $n$ binary variables, there can be up to $\approx 2^n$ cover inequalities: for $n = 100$, $2^{100} \approx 1.27 \times 10^{30}$ rows would overflow all storage on Earth, and nearly every single one of those rows would remain slack (unused) at the LP optimum anyway! Instead, solvers generate only the handful of cuts violated by the current fractional LP vertex via a **separation subproblem**.
+
+**2. Variables & Separation Setup:**
+- Given knapsack constraint $\sum_{i=1}^n w_i z_i \le W$ ($z \in \{0, 1\}^n$) and current fractional LP solution $z^* \in [0, 1]^n$.
+- Cover cut for subset $C \subseteq \{1, \dots, n\}$ with $\sum_{i \in C} w_i > W$:
+  $$\sum_{i \in C} z_i \le |C| - 1 \iff \sum_{i \in C} (1 - z_i) \ge 1.$$
+
+**3. Step-by-Step Algorithmic Reasoning:**
+1. **Exponential memory & Simplex slowdown:** Each Simplex iteration inverts an $m \times m$ basis and scans $m$ rows; adding $O(2^n)$ rows upfront makes both memory and per-pivot algebra intractable.
+2. **Sparsity of active cuts:** At any optimal LP vertex, at most $n$ constraints are binding—the vast majority of the $2^n$ cover cuts sit far away from $z^*$ and contribute nothing.
+3. **Exact separation via a single small knapsack subproblem:** To find the *most violated* cover cut at $z^*$, introduce binary selector $u_i \in \{0, 1\}$ ($1$ if $i \in C$) and solve:
+   $$\min \sum_{i=1}^n (1 - z_i^*) u_i \quad \text{s.t.} \quad \sum_{i=1}^n w_i u_i \ge W + 1, \qquad u_i \in \{0, 1\}.$$
+   - If the minimum objective is $< 1$, then $C = \{i : u_i = 1\}$ satisfies $\sum_{i \in C} z_i^* > |C| - 1$—we found a **violated cover cut** and add only that inequality!
+   - If the minimum objective is $\ge 1$, *all* $2^n$ cover cuts are already satisfied by $z^*$ without adding a single one of them!
+
+**4. Bound Verification:**
+By the equivalence of separation and optimization, generating violated cuts dynamically on demand achieves the **exact same tightened LP bound** as adding all $2^n$ cuts upfront, while keeping the LP matrix small and fast at every node.
+
+</ExpandableSolution>
+</Exercise>

@@ -1,0 +1,270 @@
+---
+title: "Calculus for Optimization"
+slug: "calculus-for-optimization"
+part: "part-01-foundations"
+partTitle: "Part I: Mathematical Foundations"
+partNumber: 1
+chapterNumber: 6
+description: "Derivatives, partial derivatives, gradients, directional derivatives, Hessian matrices, and second-order Taylor approximations for curved optimization."
+learningObjectives:
+  - "Compute gradients and Hessian matrices of multivariable functions."
+  - "Use directional derivatives to prove that -grad f(x) is the steepest descent direction."
+  - "Distinguish local minima, local maxima, and saddle points using the Hessian."
+prerequisites:
+  - "Chapter 4: Vectors, Matrices and Linear Algebra for Optimization"
+readingTime: "24 min"
+---
+
+## 1. Opening Problem: Finding the Bottom of a Valley
+
+When cost or error is a smooth curved surface $f(x_1, \dots, x_n)$, there are no sharp polytope corners. How do we know we are at the bottom of a valley—and which direction points downhill?
+
+## 2. From 1D Slope to Gradients and Directional Derivatives
+
+Think first in one dimension: for a single-variable parabola $f(x) = (x - 3)^2$, the derivative $f'(x) = 2(x - 3)$ measures the slope. At the bottom of the curve, the slope vanishes ($f'(x^*) = 0 \implies x^* = 3$); away from the bottom, stepping opposite the slope ($x_{k+1} = x_k - \eta f'(x_k)$ with small step size $\eta > 0$) walks steadily downhill. Multivariable optimization generalizes slope to a vector—the **gradient**.
+
+<Definition number="6.1" title="Gradient and Directional Derivative">
+The **gradient** $\nabla f(x) = \left[\frac{\partial f}{\partial x_1}, \dots, \frac{\partial f}{\partial x_n}\right]^T$ collects all first partial derivatives. The **directional derivative** along unit vector $d$ is:
+$$D_d f(x) = \nabla f(x)^T d = \|\nabla f(x)\| \cos\theta.$$
+</Definition>
+
+Since $\cos\theta$ is minimized at $\theta = 180^\circ$ ($\cos\theta = -1$), the direction $d = -\nabla f(x) / \|\nabla f(x)\|$ is the unique direction of **steepest descent**.
+
+## 3. Hessians and Taylor Approximation
+
+The symmetric **Hessian matrix** $H(x) = \nabla^2 f(x)$ has entries $H_{ij} = \frac{\partial^2 f}{\partial x_i \partial x_j}$ and gives the local quadratic Taylor model:
+
+<EquationBlock
+  tex="f(x + d) \approx f(x) + \nabla f(x)^T d + \frac{1}{2} d^T \nabla^2 f(x) d"
+  number="6.1"
+  caption="Second-order Taylor expansion."
+/>
+
+At an unconstrained local minimum $x^*$, $\nabla f(x^*) = 0$ (first-order necessary) and $\nabla^2 f(x^*)$ is positive semidefinite (second-order necessary).
+
+## 4. Worked Examples & Interactive Descent
+
+<WorkedExample number="6.1" title="Saddle Point Counterexample (Why Gradient = 0 Is Not Enough)">
+#### 1. Problem Setup
+Consider $f(x_1, x_2) = x_1^2 - x_2^2$ (a hyperbolic paraboloid "Pringle chip").
+
+#### 2. First- and Second-Order Analysis
+1. **Gradient:** $\nabla f(x) = [2x_1, -2x_2]^T = [0, 0]^T$ at $(0, 0)$, so $(0, 0)$ is a stationary point.
+2. **Hessian:** $H = \nabla^2 f(0, 0) = \begin{bmatrix} 2 & 0 \\ 0 & -2 \end{bmatrix}$ has eigenvalues $+2 > 0$ and $-2 < 0$.
+3. **Directional Check:** Moving along $(t, 0)$ increases $f = t^2 > 0$, while moving along $(0, t)$ *decreases* $f = -t^2 < 0$. Thus $(0, 0)$ is a **saddle point**, proving why second-order curvature is indispensable!
+</WorkedExample>
+
+<WorkedExample number="6.2" title="Finding and Certifying an Unconstrained Minimum">
+#### 1. Problem Setup
+Minimize $f(x_1, x_2) = x_1^2 + 3x_2^2 - 6x_1 + 12x_2 + 25$ over $\mathbb{R}^2$.
+
+#### 2. Step-by-Step Solution
+1. **Set Gradient to Zero:**
+   $$\frac{\partial f}{\partial x_1} = 2x_1 - 6 = 0 \implies x_1^* = 3, \qquad \frac{\partial f}{\partial x_2} = 6x_2 + 12 = 0 \implies x_2^* = -2.$$
+2. **Check Hessian Positivity:** $H = \begin{bmatrix} 2 & 0 \\ 0 & 6 \end{bmatrix}$ has eigenvalues $2 > 0$ and $6 > 0$ ($H \succ 0$ everywhere).
+3. **Evaluate Minimum Value:** $f(3, -2) = 3^2 + 3(-2)^2 - 6(3) + 12(-2) + 25 = 9 + 12 - 18 - 24 + 25 = 4$.
+</WorkedExample>
+
+<GradientDescentViz />
+
+<NumericCheck
+  prompt="For f(x) = 3x^2 - 12x + 7, find the stationary point x* where f'(x*) = 0."
+  answer={2}
+  hint="Solve 6x - 12 = 0."
+  explanation="f'(x) = 6x - 12 = 0 gives x* = 2, and f''(2) = 6 > 0 confirms a strict minimum."
+/>
+
+<ChapterSummary>
+- $-\nabla f(x)$ points steepest downhill; $\nabla f(x^*) = 0$ is necessary at smooth unconstrained optima.
+- The **Hessian** $\nabla^2 f(x)$ reveals whether a stationary point is a valley, peak, or saddle.
+</ChapterSummary>
+
+<QuickCheck
+  question="At a stationary point x* where grad f(x*) = 0, if the Hessian has eigenvalues +4 and -1, what is x*?"
+  options={["A strict local minimum", "A strict local maximum", "A saddle point"]}
+  correctIndex={2}
+  explanation="Mixed signs (+ and -) in Hessian eigenvalues mean the surface curves upward in one direction and downward in another—a saddle point."
+/>
+
+## Exercises
+
+<Exercise number="6.1" level="Beginner" title="1D Second-Derivative Test">
+Find and classify the stationary points of $f(x) = x^3 - 3x$.
+<ExpandableSolution>
+
+**1. Intuition & What Is Happening**
+Picture walking along the 1-D curve $y = x^3 - 3x$. Locations where the ground goes completely horizontal ($f'(x) = 0$) are **stationary points**. To tell whether a flat spot sits at the bottom of a valley (curving upward, $f'' > 0$) or at the peak of a hill (curving downward, $f'' < 0$), we check the sign of the second derivative $f''(x)$.
+
+**2. Define Every Symbol & Unit**
+- $x \in \mathbb{R}$: scalar decision variable (dimensionless).
+- $f(x) = x^3 - 3x$: smooth cubic objective function on $\mathbb{R}$.
+- $f'(x)$: first derivative (slope); $f''(x)$: second derivative (curvature).
+
+**3. Full Step-by-Step Derivation**
+1. **Compute $f'(x)$ and Solve $f'(x) = 0$ for Stationary Points:**
+   $$f'(x) = \frac{d}{dx}(x^3 - 3x) = 3x^2 - 3$$
+   Set the derivative to zero and factor:
+   $$3x^2 - 3 = 0 \implies 3(x^2 - 1) = 0 \implies 3(x - 1)(x + 1) = 0$$
+   The two stationary points are $x = 1$ and $x = -1$.
+2. **Compute the Second Derivative $f''(x)$:**
+   $$f''(x) = \frac{d}{dx}(3x^2 - 3) = 6x$$
+3. **Classify Each Stationary Point via $f''(x)$:**
+   - **At $x = 1$:**
+     $$f''(1) = 6(1) = 6 > 0 \quad (\text{upward curvature})$$
+     Therefore $x = 1$ is a **strict local minimum**, with value $f(1) = 1^3 - 3(1) = 1 - 3 = -2$.
+   - **At $x = -1$:**
+     $$f''(-1) = 6(-1) = -6 < 0 \quad (\text{downward curvature})$$
+     Therefore $x = -1$ is a **strict local maximum**, with value $f(-1) = (-1)^3 - 3(-1) = -1 + 3 = 2$.
+
+**4. Geometric Picture & Sanity Check**
+- **Local neighborhood check:** Near $x = 1$, $f(0) = 0 > -2$ and $f(2) = 8 - 6 = 2 > -2$, confirming $(1, -2)$ is a valley floor. Near $x = -1$, $f(-2) = -8 + 6 = -2 < 2$ and $f(0) = 0 < 2$, confirming $(-1, 2)$ is a local hilltop.
+- **Local vs. global warning:** Because $f(x) = x^3 - 3x$ grows toward $+\infty$ as $x \to +\infty$ and plunges toward $-\infty$ as $x \to -\infty$ (e.g., $f(-10) = -970 < -2$), **neither** stationary point is a *global* extremum on $\mathbb{R}$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="6.2" level="Intermediate" title="Gradient and Hessian">
+Compute $\nabla f$ and $\nabla^2 f$ for $f(x_1, x_2) = 3x_1^2 + 2x_1 x_2 + x_2^2 - 6x_1$.
+<ExpandableSolution>
+
+**1. Intuition & What Is Happening**
+For a smooth surface in $\mathbb{R}^2$, the **gradient** $\nabla f(x)$ collects the slopes along both coordinate axes into a vector pointing steepest uphill, while the **Hessian** $\nabla^2 f(x)$ collects all second partial derivatives into a symmetric $2 \times 2$ matrix describing the local curvature in every direction.
+
+**2. Define Every Symbol & Unit**
+- $x = [x_1, x_2]^T \in \mathbb{R}^2$: vector of two variables (dimensionless).
+- $f(x_1, x_2) = 3x_1^2 + 2x_1 x_2 + x_2^2 - 6x_1$: quadratic scalar function on $\mathbb{R}^2$.
+- $\nabla f(x) \in \mathbb{R}^2$: gradient column vector of first partial derivatives.
+- $\nabla^2 f(x) \in \mathbb{R}^{2 \times 2}$: symmetric Hessian matrix of second partial derivatives.
+
+**3. Full Step-by-Step Differentiation**
+1. **Compute First Partial Derivatives to Build $\nabla f(x)$:**
+   - Differentiate with respect to $x_1$ (holding $x_2$ constant):
+     $$\frac{\partial f}{\partial x_1} = \frac{\partial}{\partial x_1}(3x_1^2) + \frac{\partial}{\partial x_1}(2x_1 x_2) + \frac{\partial}{\partial x_1}(x_2^2) - \frac{\partial}{\partial x_1}(6x_1) = 6x_1 + 2x_2 + 0 - 6 = 6x_1 + 2x_2 - 6$$
+   - Differentiate with respect to $x_2$ (holding $x_1$ constant):
+     $$\frac{\partial f}{\partial x_2} = \frac{\partial}{\partial x_2}(3x_1^2) + \frac{\partial}{\partial x_2}(2x_1 x_2) + \frac{\partial}{\partial x_2}(x_2^2) - \frac{\partial}{\partial x_2}(6x_1) = 0 + 2x_1 + 2x_2 - 0 = 2x_1 + 2x_2$$
+   Assemble the gradient vector:
+   $$\nabla f(x) = \begin{bmatrix} \frac{\partial f}{\partial x_1} \\[4pt] \frac{\partial f}{\partial x_2} \end{bmatrix} = \begin{bmatrix} 6x_1 + 2x_2 - 6 \\ 2x_1 + 2x_2 \end{bmatrix}$$
+2. **Compute All Four Second Partial Derivatives to Build $\nabla^2 f(x)$:**
+   - $H_{11} = \frac{\partial^2 f}{\partial x_1^2} = \frac{\partial}{\partial x_1}(6x_1 + 2x_2 - 6) = 6$
+   - $H_{12} = \frac{\partial^2 f}{\partial x_1 \partial x_2} = \frac{\partial}{\partial x_2}(6x_1 + 2x_2 - 6) = 2$
+   - $H_{21} = \frac{\partial^2 f}{\partial x_2 \partial x_1} = \frac{\partial}{\partial x_1}(2x_1 + 2x_2) = 2$
+   - $H_{22} = \frac{\partial^2 f}{\partial x_2^2} = \frac{\partial}{\partial x_2}(2x_1 + 2x_2) = 2$
+   Assemble the Hessian matrix:
+   $$\nabla^2 f(x) = \begin{bmatrix} 6 & 2 \\ 2 & 2 \end{bmatrix}$$
+
+**4. Geometric Picture & Sanity Check**
+- **Symmetry check:** Mixed partial derivatives match ($H_{12} = 2 = H_{21}$), confirming the Hessian is symmetric ($H = H^T$).
+- **Matrix quadratic form check:** With $Q = \begin{bmatrix} 6 & 2 \\ 2 & 2 \end{bmatrix}$ and $c = \begin{bmatrix} -6 \\ 0 \end{bmatrix}$, expand $\frac{1}{2} x^T Q x + c^T x$:
+  $$\frac{1}{2}\begin{bmatrix} x_1 & x_2 \end{bmatrix}\begin{bmatrix} 6 & 2 \\ 2 & 2 \end{bmatrix}\begin{bmatrix} x_1 \\ x_2 \end{bmatrix} - 6x_1 = \frac{1}{2}(6x_1^2 + 4x_1 x_2 + 2x_2^2) - 6x_1 = 3x_1^2 + 2x_1 x_2 + x_2^2 - 6x_1$$
+  Every coefficient matches identically, and because $Q$ is constant, the surface has uniform curvature everywhere!
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="6.3" level="Intermediate" title="Directional Derivative">
+At $x = (1, 2)$, $\nabla f(1, 2) = [3, 4]^T$. Compute the directional derivative along $d = [0.6, 0.8]^T$.
+<ExpandableSolution>
+
+**1. Intuition & What Is Happening**
+Think of standing at $x = (1, 2)$ on a smooth hillside where the steepest uphill arrow is $\nabla f(1, 2) = [3, 4]^T$, and taking a unit step in direction $d = [0.6, 0.8]^T$. The **directional derivative** $D_d f$ measures your exact rate of climb per unit distance walked along $d$—computed as the projection (dot product) of the gradient onto $d$.
+
+**2. Define Every Symbol & Unit**
+- $x = (1, 2)^T \in \mathbb{R}^2$: evaluation point.
+- $\nabla f(1, 2) = [3, 4]^T \in \mathbb{R}^2$: gradient vector at $(1, 2)$.
+- $d = [0.6, 0.8]^T \in \mathbb{R}^2$: step direction vector.
+- $D_d f(x) = \nabla f(x)^T d$: directional derivative along unit vector $d$.
+
+**3. Full Step-by-Step Calculation**
+1. **Verify $d$ Is a Unit Vector ($\|d\|_2 = 1$):**
+   Directional derivatives require unit length so the rate is measured *per unit step*:
+   $$\|d\|_2 = \sqrt{0.6^2 + 0.8^2} = \sqrt{0.36 + 0.64} = \sqrt{1.00} = 1$$
+   Yes, $d$ is a unit vector!
+2. **Compute the Dot Product $\nabla f(1, 2)^T d$:**
+   $$D_d f(1, 2) = \begin{bmatrix} 3 & 4 \end{bmatrix} \begin{bmatrix} 0.6 \\ 0.8 \end{bmatrix} = (3)(0.6) + (4)(0.8) = 1.8 + 3.2 = 5.0$$
+3. **Check Alignment via $\|\nabla f\|_2 \cos\theta$:**
+   Compute $\|\nabla f(1, 2)\|_2 = \sqrt{3^2 + 4^2} = \sqrt{9 + 16} = \sqrt{25} = 5$. Notice:
+   $$\frac{\nabla f(1, 2)}{\|\nabla f(1, 2)\|_2} = \frac{1}{5} \begin{bmatrix} 3 \\ 4 \end{bmatrix} = \begin{bmatrix} 0.6 \\ 0.8 \end{bmatrix} = d$$
+   So $d$ is **parallel** to $\nabla f(1, 2)$ ($\theta = 0^\circ$, $\cos\theta = 1$), giving $D_d f = 5 \cos(0^\circ) = 5.0$.
+
+**4. Geometric Picture & Sanity Check**
+- By Cauchy–Schwarz, $|D_u f(1, 2)| \le \|\nabla f(1, 2)\|_2 \|u\|_2 = 5$ for every unit direction $u$.
+- Because $D_d f(1, 2) = +5.0$ hits that upper bound, $d = [0.6, 0.8]^T$ is the **steepest ascent** direction, $-d = [-0.6, -0.8]^T$ gives $D_{-d} f = -5.0$ (**steepest descent**), and any orthogonal vector such as $[-0.8, 0.6]^T$ gives $0$ (walking level along a contour).
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="6.4" level="Intermediate" title="Quadratic Taylor Approximation">
+Write the second-order Taylor approximation of $f(x) = e^x$ around $x_0 = 0$.
+<ExpandableSolution>
+
+**1. Intuition & What Is Happening**
+Curved nonlinear functions like $e^x$ are hard to minimize directly in closed form, whereas parabolas are effortless. The second-order Taylor approximation replaces $f(x) = e^x$ near $x_0 = 0$ with the unique parabola that shares the exact same height, slope, and curvature at $x_0 = 0$.
+
+**2. Define Every Symbol & Unit**
+- $x \in \mathbb{R}$: scalar evaluation point; $x_0 = 0$: center of expansion; $d = x - x_0 = x$: displacement from $x_0$.
+- $f(x) = e^x$: target function.
+- $T_2(x)$: second-order Taylor polynomial around $x_0 = 0$:
+  $$T_2(x) = f(x_0) + f'(x_0)(x - x_0) + \frac{1}{2} f''(x_0)(x - x_0)^2$$
+
+**3. Full Step-by-Step Derivation**
+1. **Compute $f$ and Its First Two Derivatives, Evaluated at $x_0 = 0$:**
+   Since $\frac{d}{dx}(e^x) = e^x$:
+   - Height: $f(0) = e^0 = 1$
+   - First derivative (slope): $f'(x) = e^x \implies f'(0) = e^0 = 1$
+   - Second derivative (curvature): $f''(x) = e^x \implies f''(0) = e^0 = 1$
+2. **Substitute into Eq. (6.1) in 1D:**
+   With $x_0 = 0$ and $d = x - 0 = x$:
+   $$f(x) \approx T_2(x) = 1 + (1)x + \frac{1}{2}(1)x^2 = 1 + x + \frac{1}{2} x^2$$
+3. **Verify Derivative Matching at $x_0 = 0$:**
+   - $T_2(0) = 1 + 0 + 0 = 1 = f(0)$
+   - $T_2'(x) = 1 + x \implies T_2'(0) = 1 = f'(0)$
+   - $T_2''(x) = 1 \implies T_2''(0) = 1 = f''(0)$
+
+**4. Geometric Picture & Sanity Check**
+- **Numerical accuracy check near $0$:** At $x = 0.1$, the exact value is $e^{0.1} \approx 1.105171$, while the quadratic Taylor model gives:
+  $$T_2(0.1) = 1 + 0.1 + \frac{1}{2}(0.1)^2 = 1 + 0.1 + 0.005 = 1.105$$
+  The approximation error is only $0.000171$ (roughly $x^3 / 6 \approx 0.000167$).
+- Because $T_2''(x) = 1 > 0$, this local quadratic model is strictly convex, mirroring the upward curvature of $e^x$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="6.5" level="Advanced" title="Positive Definiteness of Hessian">
+Using Sylvester's criterion on Exercise 6.2's Hessian $\begin{bmatrix} 6 & 2 \\ 2 & 2 \end{bmatrix}$, prove $f$ has a unique global minimum and find it.
+<ExpandableSolution>
+
+**1. Intuition & What Is Happening**
+In Exercise 6.2 we computed the gradient and constant Hessian of $f(x_1, x_2) = 3x_1^2 + 2x_1 x_2 + x_2^2 - 6x_1$. Now we prove two decisive facts: (1) Sylvester's criterion shows the Hessian curves strictly upward in *every* direction (so $f$ is a strict bowl with at most one minimum), and (2) setting $\nabla f = 0$ locates the exact bottom of that bowl!
+
+**2. Define Every Symbol & Unit**
+- $f(x_1, x_2) = 3x_1^2 + 2x_1 x_2 + x_2^2 - 6x_1$ on $\mathbb{R}^2$.
+- $\nabla f(x) = \begin{bmatrix} 6x_1 + 2x_2 - 6 \\ 2x_1 + 2x_2 \end{bmatrix}$ and $H = \nabla^2 f(x) = \begin{bmatrix} 6 & 2 \\ 2 & 2 \end{bmatrix}$ (from Exercise 6.2).
+- $\Delta_k$: $k$-th leading principal minor of $H$ (determinant of the top-left $k \times k$ block).
+- $x^* = (x_1^*, x_2^*)^T \in \mathbb{R}^2$: stationary point where $\nabla f(x^*) = 0$.
+
+**3. Full Step-by-Step Proof & Computation**
+1. **Apply Sylvester's Criterion to Prove $H \succ 0$:**
+   A symmetric matrix $H$ is **positive definite** ($H \succ 0$) if and only if every leading principal minor is strictly positive:
+   - First leading principal minor ($\Delta_1$, top-left $1 \times 1$ entry):
+     $$\Delta_1 = \det([6]) = 6 > 0$$
+   - Second leading principal minor ($\Delta_2$, full $2 \times 2$ determinant):
+     $$\Delta_2 = \det \begin{bmatrix} 6 & 2 \\ 2 & 2 \end{bmatrix} = (6)(2) - (2)(2) = 12 - 4 = 8 > 0$$
+   Because $\Delta_1 = 6 > 0$ and $\Delta_2 = 8 > 0$, Sylvester's criterion proves $H \succ 0$ everywhere on $\mathbb{R}^2$. Hence $f$ is **strictly convex**, guaranteeing that any point with $\nabla f(x^*) = 0$ is the **unique global minimum**.
+   *(Eigenvalue cross-check: $\lambda^2 - \text{tr}(H)\lambda + \det(H) = \lambda^2 - 8\lambda + 8 = 0 \implies \lambda = 4 \pm 2\sqrt{2} > 0$, since $2\sqrt{2} \approx 2.828 < 4$.)*
+2. **Solve $\nabla f(x^*) = 0$ Step by Step:**
+   $$\begin{cases} 6x_1 + 2x_2 - 6 = 0 \\ 2x_1 + 2x_2 = 0 \end{cases}$$
+   - From the second equation: $2x_2 = -2x_1 \implies x_2 = -x_1$.
+   - Substitute $x_2 = -x_1$ into the first equation:
+     $$6x_1 + 2(-x_1) - 6 = 0 \implies 4x_1 = 6 \implies x_1^* = \frac{6}{4} = \frac{3}{2} = 1.5$$
+   - Back-substitute to find $x_2^*$:
+     $$x_2^* = -x_1^* = -1.5$$
+   So the unique global minimum is $x^* = (1.5, -1.5)$.
+3. **Evaluate the Minimum Objective Value $f(x^*)$:**
+   $$f(1.5, -1.5) = 3(1.5)^2 + 2(1.5)(-1.5) + (-1.5)^2 - 6(1.5) = 6.75 - 4.5 + 2.25 - 9 = -4.5$$
+
+**4. Geometric Picture & Sanity Check**
+- **Gradient check at $(1.5, -1.5)$:** $\nabla f(1.5, -1.5) = [6(1.5) + 2(-1.5) - 6,\; 2(1.5) + 2(-1.5)]^T = [9 - 3 - 6,\; 3 - 3]^T = [0, 0]^T$.
+- **Sum-of-squares check (completing the square):** Notice $f(x_1, x_2) = -4.5 + 2(x_1 - 1.5)^2 + (x_1 + x_2)^2$. Both squared terms are $\ge 0$ everywhere and vanish simultaneously *only* at $x_1 = 1.5, x_2 = -1.5$! Its contours are tilted ellipses centered at $(1.5, -1.5)$ with global bottom $-4.5$.
+
+</ExpandableSolution>
+</Exercise>

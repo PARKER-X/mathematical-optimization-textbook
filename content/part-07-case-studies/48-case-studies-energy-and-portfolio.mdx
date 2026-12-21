@@ -1,0 +1,343 @@
+---
+title: "Case Studies: Energy Dispatch & Portfolio Optimization"
+slug: "case-studies-energy-and-portfolio"
+part: "part-07-case-studies"
+partTitle: "Part VII: Real-World Case Studies & Projects"
+partNumber: 7
+chapterNumber: 48
+description: "Deep dive into Case Studies 6 & 7: Industrial Energy Dispatch with peak-demand charges & battery storage, Markowitz Mean-Variance Portfolio Optimization (Convex QP), interactive efficient-frontier sandbox, and line-by-line CVXPY guide."
+learningObjectives:
+  - "Formulate multi-period industrial energy dispatch with peak-demand ratchets."
+  - "Derive and solve Markowitz Portfolio Optimization as a Convex Quadratic Program."
+  - "Trace the risk-return efficient frontier interactively and follow CVXPY code line by line."
+prerequisites:
+  - "Chapter 27: Convex Nonlinear Programming"
+readingTime: "34 min"
+---
+
+## 1. Case Study 6: Industrial Energy Dispatch & Peak Shaving
+
+### 1.1 Business Scenario & 4-Hour Plant Dataset
+An industrial plant faces hourly grid tariffs $p_t$ (USD/MWh), electrical loads $L_t$ (MWh), a `$100 USD/MW` monthly peak-demand ratchet fee $\pi_{\text{peak}} \cdot P_{\max}$, and a `$4\text{ MWh} / 4\text{ MW}$` on-site battery ($E_0 = 0$, zero energy loss $\eta = 1$ for first-principles transparency):
+- Hourly loads (`t = 1..4`): $L = [4, 8, 12, 4]\text{ MWh}$ (peak draw hits `12 MW` in Hour 3!).
+- Hourly tariffs: $p = [40, 60, 120, 50]\text{ USD/MWh}$; peak demand charge $\pi_{\text{peak}} = 100\text{ USD/MW}$.
+
+<EquationBlock
+  tex="\min \sum_{t=1}^T p_t g_t + \pi_{\text{peak}} P_{\max} \quad \text{s.t.} \quad g_t + d_t - c_t = L_t, \quad E_t = E_{t-1} + c_t - d_t, \quad 0 \le g_t \le P_{\max}, \quad 0 \le E_t \le E_{\max}"
+  number="48.1"
+  caption="Linear-cost energy dispatch with peak-shaving battery storage."
+/>
+
+**Why the epigraph trick $g_t \le P_{\max}$ works:** Minimizing $\pi_{\text{peak}} P_{\max}$ ($\pi_{\text{peak}} > 0$) pushes $P_{\max}$ down until it equals $\max_t g_t$ without introducing any non-differentiable `max()` function!
+
+<WorkedExample number="48.1" title="Battery Peak Shaving Cuts Plant Energy Bill by 720 USD (-20.7%)">
+#### 1. Baseline Without Battery ($c_t = d_t = 0$)
+Grid must serve raw load $g = [4, 8, 12, 4]$ with peak $P_{\max} = 12\text{ MW}$:
+- Energy cost: $40(4) + 60(8) + 120(12) + 50(4) = 160 + 480 + 1440 + 200 = 2280\text{ USD}$.
+- Peak charge: $100 \times 12 = 1200\text{ USD} \implies \text{Total} = \mathbf{3480\text{ USD}}$.
+
+#### 2. Optimal Battery Dispatch ($c_1 = 4\text{ MWh}$ at $t=1$, $d_3 = 4\text{ MWh}$ at $t=3$)
+Total load across hours $1\dots 3$ is $4 + 8 + 12 = 24\text{ MWh}$ with $E_0 = 0$, proving $\max(g_1, g_2, g_3) \ge 24/3 = 8\text{ MW}$! Because $p_1 = 40 < p_2 = 60 < p_3 = 120$:
+1. Charge `4 MWh` during cheap off-peak Hour 1 ($c_1 = 4, E_1 = 4, g_1 = 4 + 4 = 8\text{ MW}$).
+2. Coast during Hour 2 ($g_2 = 8\text{ MW}, E_2 = 4$) and discharge `4 MWh` at expensive peak Hour 3 ($d_3 = 4, E_3 = 0, g_3 = 12 - 4 = 8\text{ MW}$).
+3. Draw $g_4 = 4\text{ MW}$ in Hour 4. New peak drops from `12 MW` $\to$ `8 MW`!
+- Energy cost: $40(8) + 60(8) + 120(8) + 50(4) = 320 + 480 + 960 + 200 = 1960\text{ USD}$.
+- Peak charge: $100 \times 8 = 800\text{ USD} \implies \text{Optimal Total} = 1960 + 800 = \mathbf{2760\text{ USD}}$ (saving **$720\text{ USD}$**!).
+</WorkedExample>
+
+<PythonCode
+  filename="case_study_energy_dispatch.py"
+  code={`import pulp
+
+T = [1, 2, 3, 4]
+load = {1: 4, 2: 8, 3: 12, 4: 4}
+price = {1: 40, 2: 60, 3: 120, 4: 50}
+E_max, P_rate, pi_peak = 4.0, 4.0, 100.0
+
+m = pulp.LpProblem("Battery_Peak_Shave", pulp.LpMinimize)
+g = pulp.LpVariable.dicts("grid", T, lowBound=0)
+c = pulp.LpVariable.dicts("chg", T, lowBound=0, upBound=P_rate)
+d = pulp.LpVariable.dicts("dis", T, lowBound=0, upBound=P_rate)
+E = pulp.LpVariable.dicts("soc", T, lowBound=0, upBound=E_max)
+P_max = pulp.LpVariable("P_max", lowBound=0)
+
+m += pulp.lpSum(price[t] * g[t] for t in T) + pi_peak * P_max
+for t in T:
+    m += g[t] + d[t] - c[t] == load[t], f"Load_{t}"
+    m += g[t] <= P_max, f"Peak_{t}"
+    m += E[t] == (0 if t == 1 else E[t - 1]) + c[t] - d[t], f"SoC_{t}"
+
+m.solve(pulp.PULP_CBC_CMD(msg=False))
+if m.status != pulp.LpStatusOptimal:
+    raise RuntimeError(f"Dispatch failed: {pulp.LpStatus[m.status]}")
+print("Total Bill (USD):", pulp.value(m.objective), "Peak MW:", P_max.varValue)`}
+/>
+
+## 2. Case Study 7: Markowitz Portfolio Optimization (Convex QP)
+
+### Risk-Return Trade-Off, Convexity & Numerical Stability
+An investor allocates capital weights $w \in \mathbb{R}^n$ ($\sum w_i = 1, \; w \ge 0$) across assets with expected returns $\mu \in \mathbb{R}^n$ and positive semidefinite covariance matrix $\Sigma \succeq 0$:
+- **Why Diversification Matters Financially:** Holding `100%` in Value stocks achieves `11%` expected return at a steep `18.71%` volatility. Spreading capital across imperfectly correlated assets shrinks overall portfolio risk without giving up expected return.
+- **Convexity & Global Optimality (`Ch. 7, 26, 27`):** Because covariance matrices are symmetric positive semidefinite ($\Sigma \succeq 0$), minimizing $w^T \Sigma w$ over linear budget constraints is a **Convex QP**, ensuring any KKT point is globally optimal.
+- **Production Numerical Guardrails (`Lesson 7`):** Empirical sample covariances often lose exact positive semidefiniteness from floating-point roundoff; symmetrizing `0.5*(Sigma + Sigma.T)` and wrapping with `cp.psd_wrap()` prevents solver rejections.
+
+<EquationBlock
+  tex="\min_{w \ge 0} \; w^T \Sigma w \quad \text{subject to} \quad \mu^T w \ge R_{\min}, \quad \mathbf{1}^T w = 1"
+  number="48.2"
+  caption="Markowitz minimum-variance portfolio Quadratic Program."
+/>
+
+<WorkedExample number="48.2" title="Diversification Proof & Exact 4-Asset Benchmark (18.71% -> 11.29% Volatility)">
+#### 1. 2-Asset Intuition Proof (Zero Correlation)
+Consider two uncorrelated assets ($\sigma_{12} = 0$) each with variance $\sigma_1^2 = \sigma_2^2 = 0.04$ (standard deviation $20\%$), both yielding $10\%$.
+- **100% in Asset 1 ($w = [1, 0]$):** Variance $= 1^2(0.04) = 0.04 \implies \text{Std} = 20.0\%$.
+- **50/50 Split ($w = [0.5, 0.5]$):** Variance $= 0.5^2(0.04) + 0.5^2(0.04) = 0.02 \implies \text{Std} = \sqrt{0.02} \approx 14.14\%$ (`-29.3%` risk drop!).
+
+#### 2. Full 4-Asset Exact KKT Benchmark (`case_study_efficient_frontier.py`, Target $R_{\min} = 11\%$)
+For Bonds (`7%`), Value (`11%`), Growth (`14%`), and Tech (`18%`):
+- **Concentrated Baseline (`100% Value`):** Hits $11\%$ return with **volatility $= \sqrt{0.035} = 18.71\%$** and Herfindahl concentration $\text{HHI} = \sum w_i^2 = 1.000$.
+- **Global Markowitz QP Optimum:** Solving KKT yields **`w* = [42.21% Bonds, 24.17% Value, 16.63% Growth, 16.99% Tech]`**, still earning **$11.00\%$ expected return** while cutting volatility to **$\mathbf{11.29\%}$** (`-39.7%` volatility reduction!) with $\text{HHI} = 0.293$ ($\approx 3.41$ effective holdings)!
+</WorkedExample>
+
+### Evaluation Metrics (Case Studies 6 & 7)
+
+| Domain | Evaluation Metric | Baseline / Naive | Optimal Solver Plan | SaaS Diagnostic Value |
+| :--- | :--- | :--- | :--- | :--- |
+| **Energy (Case 6)** | Total Electricity + Peak Bill | `3,480` USD | **`2,760` USD (`-20.7%`)** | Quantifies monthly utility tariff savings |
+| **Energy (Case 6)** | Grid Peak Draw ($P_{\max}$) | `12.0` MW | **`8.0` MW (`-33.3%`)** | Tracks demand-ratchet flattening |
+| **Portfolio (Case 7)** | Annualized Volatility ($\sqrt{w^T \Sigma w}$) | `18.71%` (`100% Value`) | **`11.29%` (`-39.7%`)** | Measures risk reduction at identical $11\%$ return |
+| **Portfolio (Case 7)** | Concentration ($\text{HHI} = \sum w_i^2$) | `1.000` (`1` asset) | **`0.293` (`3.41` eff. assets)** | Audits diversification & concentration limits |
+
+## 3. Interactive Efficient Frontier Simulator
+
+Adjust **Target Return $R_{\min}$** and **Max Single-Asset Weight** below to trace how the optimal Convex QP allocation shifts from Bonds to Growth and Tech:
+
+<CaseStudySandbox mode="portfolio" />
+
+## 4. Line-by-Line CVXPY Implementation
+
+Click any card on the right to inspect how Disciplined Convex Programming (DCP) builds the Markowitz Efficient Frontier line by line:
+
+<AnnotatedCodeExplorer
+  filename="case_study_efficient_frontier.py"
+  code={`import cvxpy as cp
+import numpy as np
+
+mu = np.array([0.07, 0.11, 0.14, 0.18])
+Sigma = np.array([
+    [0.015, 0.003, 0.002, 0.001],
+    [0.003, 0.035, 0.010, 0.008],
+    [0.002, 0.010, 0.060, 0.020],
+    [0.001, 0.008, 0.020, 0.095],
+])
+
+w = cp.Variable(4)
+target = cp.Parameter()
+risk = cp.quad_form(w, Sigma)
+
+prob = cp.Problem(
+    cp.Minimize(risk),
+    [mu @ w >= target, cp.sum(w) == 1, w >= 0],
+)
+
+for r in [0.08, 0.11, 0.14, 0.16]:
+    target.value = r
+    prob.solve()
+    if prob.status not in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE) or w.value is None:
+        print(f"Target={r:.2f} -> Solver failed: {prob.status}")
+        continue
+    std = np.sqrt(max(0.0, float(prob.value)))
+    print(f"Target={r:.2f} -> Std={std:.4f}, Weights={np.round(w.value, 3)}")`}
+  guides={[
+    {
+      lines: "L4-L10",
+      startLine: 4,
+      endLine: 10,
+      title: "Expected Returns mu & Covariance Sigma",
+      explanation: "Defines 4 asset classes (Bonds 7%, Value 11%, Growth 14%, Tech 18%) and a symmetric positive-definite 4x4 covariance matrix Sigma.",
+    },
+    {
+      lines: "L12-L14",
+      startLine: 12,
+      endLine: 14,
+      title: "Decision Vector w, Parameter & Quadratic Risk",
+      explanation: "cp.Parameter() lets CVXPY compile the conic solver matrix once and sweep target returns fast. cp.quad_form(w, Sigma) represents w^T Sigma w.",
+    },
+    {
+      lines: "L16-L19",
+      startLine: 16,
+      endLine: 19,
+      title: "Convex QP Formulation (Eq. 43.2)",
+      explanation: "Minimizes variance subject to expected return >= target, full investment sum(w) == 1, and no short-selling w >= 0.",
+    },
+    {
+      lines: "L21-L28",
+      startLine: 21,
+      endLine: 28,
+      title: "Tracing the Efficient Frontier Safely",
+      explanation: "Sweeps target returns 8%..16%, verifies status in (OPTIMAL, OPTIMAL_INACCURATE) with non-None w.value, clamps variance >= 0 before sqrt, and prints portfolio volatility.",
+    },
+  ]}
+/>
+
+**Practical Limitations:** Sample covariance $\Sigma$ and mean $\mu$ carry estimation noise; production WealthTech SaaS pairs Markowitz QP with **Ledoit-Wolf covariance shrinkage** or **SOCP robust return ellipsoids**.
+
+<NumericCheck
+  prompt="In Eq. (43.1), if grid draws over 3 hours are g = [12, 28, 19] MW and peak-demand tariff is 50 USD/MW, what is the peak-demand charge pi_peak * P_max?"
+  answer={1400}
+  unit="USD"
+  hint="P_max = max(12, 28, 19) = 28 MW."
+  explanation="50 * 28 = 1400 USD."
+/>
+
+<ChapterSummary>
+- Peak-demand charges linearize cleanly via $g_t \le P_{\max}$.
+- Markowitz QP is convex ($\Sigma \succeq 0$), guaranteeing a globally optimal portfolio for each target return.
+</ChapterSummary>
+
+<QuickCheck
+  question="Why does g_t <= P_max for all t correctly model P_max = max_t(g_t) when minimizing pi_peak * P_max?"
+  options={[
+    "Because P_max is binary",
+    "Since pi_peak > 0, minimizing pushes P_max down until it equals the largest g_t",
+    "Because g_t is constant",
+  ]}
+  correctIndex={1}
+  explanation="Any P_max larger than max_t(g_t) is strictly suboptimal when pi_peak > 0, so optimality forces equality at the peak hour."
+/>
+
+## Exercises
+
+<Exercise number="48.1" level="Beginner" title="Battery Energy Balance">
+Write the battery state-of-charge equation linking $E_t$ to $E_{t-1}$, charge $c_t$ (efficiency $\eta_c = 0.95$), and discharge $d_t$ (efficiency $\eta_d = 0.95$).
+<ExpandableSolution>
+
+**1. Operational & Engineering Context**
+Electrochemical batteries and AC/DC inverters lose energy as heat in both directions. Modeling ideal $100\%$ efficiency tricks the dispatch optimizer into over-cycling the battery for zero-margin tariff arbitrage; accounting for $\eta_c$ and $\eta_d$ ensures the plant only charges during cheap off-peak hours when the price spread exceeds round-trip energy losses.
+
+**2. Symbols, Sets & Units**
+- $t \in \{1, \dots, T\}$: Hourly dispatch intervals ($\Delta t = 1\text{ hr}$).
+- $E_t \in [0, E_{\max}]$: Stored battery energy at the end of hour $t$ (MWh), with initial charge $E_0$ given.
+- $E_{\max} > 0$: Usable battery energy capacity (MWh).
+- $c_t \ge 0$: Charging energy drawn from the plant AC bus during hour $t$ (MWh; equal to MW $\times 1\text{ hr}$).
+- $d_t \ge 0$: Discharging energy delivered to the plant AC bus during hour $t$ (MWh).
+- $\eta_c = 0.95$, $\eta_d = 0.95$: Charging and discharging efficiencies (dimensionless).
+
+**3. Step-by-Step Derivation & Round-Trip Analysis**
+1. **Track Losses on the AC-to-Cell and Cell-to-AC Paths:**
+   - **Charging:** Pulling $c_t$ MWh from the grid/plant bus in Eq. (43.1)'s load balance ($g_t + d_t - c_t = L_t$) stores only $\eta_c c_t = 0.95\, c_t$ MWh inside the battery cells ($5\%$ lost in conversion).
+   - **Discharging:** Delivering $d_t$ MWh back to the plant bus requires draining *more* than $d_t$ from chemical storage—specifically $d_t / \eta_d = d_t / 0.95 \approx 1.0526\, d_t$ MWh—so that $95\%$ of the drained energy reaches the bus.
+2. **State-of-Charge (SoC) Conservation Equation ($\forall t = 1, \dots, T$):**
+   $$E_t = E_{t-1} + \eta_c c_t - \frac{1}{\eta_d} d_t = E_{t-1} + 0.95\, c_t - \frac{1}{0.95}\, d_t, \qquad 0 \le E_t \le E_{\max}.$$
+   In a full operational model, pair this with inverter power limits ($0 \le c_t \le P_{\text{chg}}^{\max}$, $0 \le d_t \le P_{\text{dis}}^{\max}$) and a terminal energy constraint ($E_T \ge E_0$) so the optimizer does not liquidate initial stored energy at the end of the day.
+3. **Round-Trip Efficiency & Arbitrage Threshold:** To recover $1\text{ MWh}$ on the bus ($d_t = 1$), stored energy must drop by $1/0.95\text{ MWh}$, requiring an earlier grid charge of $c = (1/0.95)/0.95 = 1/0.9025 \approx 1.1080\text{ MWh}$. Thus, round-trip efficiency is $\eta_c \eta_d = 0.9025$ ($90.25\%$), meaning energy arbitrage is profitable only when peak tariffs exceed off-peak tariffs by at least $1 / 0.9025 \approx 10.8\%$ (plus any peak-demand charge savings).
+
+**4. Dimensional & Boundary Sanity Check**
+- **Units:** Every term in the SoC equation is in $\text{MWh}$ (since $\eta_c, \eta_d$ are dimensionless).
+- **Simultaneous charge/discharge check:** Whenever electricity prices $p_t > 0$, simultaneous $c_t, d_t > 0$ wastes $(1 - \eta_c \eta_d)$ energy at positive cost, so LP optimality naturally enforces $c_t \cdot d_t = 0$. However, if wholesale prices can turn *negative* ($p_t < 0$), the LP would deliberately charge and discharge simultaneously to burn energy and collect subsidies—requiring a binary indicator $u_t \in \{0, 1\}$ ($c_t \le P_{\text{chg}}^{\max} u_t$, $d_t \le P_{\text{dis}}^{\max}(1 - u_t)$) to prevent non-physical simultaneous operation.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="48.2" level="Intermediate" title="Concentration Cap">
+How do you prevent any single asset from exceeding $35\%$ of the portfolio in Eq. (43.2)?
+<ExpandableSolution>
+
+**1. Operational & Engineering Context**
+Unconstrained Markowitz optimization is notorious for "error maximization": slight overestimates in an asset's expected return $\mu_i$ or underestimates in its variance push weights toward extreme, concentrated corner portfolios ($80\%$–$100\%$ in one asset). Enforcing a single-asset ceiling guarantees diversification across multiple holdings and limits idiosyncratic drawdown risk.
+
+**2. Symbols, Sets & Units**
+- $i \in \{1, \dots, n\}$: Candidate asset index ($n = 4$ in `case_study_efficient_frontier.py`: Bonds, Value, Growth, Tech).
+- $w = (w_1, \dots, w_n)^T \in \mathbb{R}^n$: Portfolio capital allocation weights (dimensionless fraction of wealth).
+- $w_{\max} = 0.35$: Maximum allowable weight per asset ($35\%$, dimensionless).
+- $\mu \in \mathbb{R}^n$, $\Sigma \succeq 0$, $R_{\min}$: Expected return vector, covariance matrix, and target return from Eq. (43.2).
+
+**3. Step-by-Step Formulation & Feasibility Analysis**
+1. **Add Linear Box Upper Bounds:** Append $n$ linear inequalities to Eq. (43.2):
+   $$w_i \le 0.35 \quad \forall i \in \{1, \dots, n\} \qquad (\text{compactly: } 0 \le w \le 0.35\,\mathbf{1}).$$
+2. **Update CVXPY Constraints (`case_study_efficient_frontier.py`, L16–19):**
+   ```python
+   prob = cp.Problem(
+       cp.Minimize(risk),
+       [mu @ w >= target, cp.sum(w) == 1, w >= 0, w <= 0.35],
+   )
+   ```
+   Because each $w_i \le 0.35$ is a linear half-space, the feasible set remains a convex polytope and the problem stays a **Convex Quadratic Program (QP)** with a guaranteed global optimum.
+3. **Impact on Maximum Achievable Return (Numerical Check):** With `mu = [0.07, 0.11, 0.14, 0.18]` and $w_i \le 0.35$, the highest-return feasible portfolio puts the maximum $35\%$ in Tech ($0.18$), $35\%$ in Growth ($0.14$), and the remaining $30\%$ in Value ($0.11$):
+   $$R_{\max}^{\text{cap}} = 0.35(0.18) + 0.35(0.14) + 0.30(0.11) = 0.063 + 0.049 + 0.033 = 0.145 \; (14.5\%).$$
+   Notice that adding the $35\%$ cap cuts the maximum reachable return from $18.0\%$ down to $14.5\%$—so the loop's final point `target = 0.16` in `case_study_efficient_frontier.py` becomes infeasible!
+
+**4. Dimensional & Boundary Sanity Check**
+- **Units:** Weights $w_i$ and the bound $0.35$ are both dimensionless capital fractions.
+- **Minimum asset count invariant:** Because $\sum_{i=1}^n w_i = 1$ and each $w_i \le 0.35$, feasibility requires $0.35\, n \ge 1 \implies n \ge \lceil 1 / 0.35 \rceil = 3$ assets. With $n = 2$ assets, the cap would make $\sum w_i = 1$ impossible ($\max \sum w_i = 0.70 < 1$).
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="48.3" level="Intermediate" title="Transaction Turnover Penalty">
+If current portfolio weights are $w^{\text{prev}}$, how do you penalize portfolio turnover $\gamma \sum_i |w_i - w_i^{\text{prev}}|$ inside CVXPY?
+<ExpandableSolution>
+
+**1. Operational & Engineering Context**
+Rebalancing an institutional portfolio solely on updated return forecasts triggers brokerage fees, bid-ask spread slippage, and short-term capital gains taxes proportional to the dollar fraction traded $\sum_i |w_i - w_i^{\text{prev}}|$. Adding an $\ell_1$ turnover penalty creates a disciplined "no-trade zone" around $w^{\text{prev}}$ so small forecast fluctuations do not churn the portfolio.
+
+**2. Symbols, Sets & Units**
+- $w \in \mathbb{R}^n$: Post-rebalance target portfolio weights (dimensionless).
+- $w^{\text{prev}} \in \mathbb{R}^n$: Current holdings prior to rebalance ($\mathbf{1}^T w^{\text{prev}} = 1$, $w^{\text{prev}} \ge 0$).
+- $\gamma \ge 0$: Turnover penalty parameter converting two-way weight traded into variance-equivalent cost units.
+- $\Sigma \succeq 0$: Positive semidefinite asset covariance matrix.
+
+**3. Step-by-Step Convex Reformulation & CVXPY Implementation**
+1. **Augment the Markowitz Objective:** Add the $\ell_1$-norm of the weight change vector $(w - w^{\text{prev}})$ directly to Eq. (43.2):
+   $$\min_{w \ge 0} \; w^T \Sigma w + \gamma \|w - w^{\text{prev}}\|_1 = w^T \Sigma w + \gamma \sum_{i=1}^n |w_i - w_i^{\text{prev}}|, \quad \text{s.t.} \quad \mu^T w \ge R_{\min}, \; \mathbf{1}^T w = 1.$$
+2. **CVXPY DCP Syntax:** In `case_study_efficient_frontier.py`, supply `w_prev` as a NumPy vector (or `cp.Parameter(4)`) and write:
+   ```python
+   turnover = cp.norm1(w - w_prev)
+   prob = cp.Problem(
+       cp.Minimize(risk + gamma * turnover),
+       [mu @ w >= target, cp.sum(w) == 1, w >= 0],
+   )
+   ```
+   Under Disciplined Convex Programming (DCP), `w - w_prev` is affine, `cp.norm1(...)` is convex and non-decreasing in absolute values, and `gamma >= 0` preserves convexity—so `risk + gamma * cp.norm1(w - w_prev)` is certified convex.
+3. **First-Principles Linearization (Why No Smoothness Is Lost):** Although $|w_i - w_i^{\text{prev}}|$ has a kink at $w_i = w_i^{\text{prev}}$, CVXPY automatically eliminates the absolute value by splitting trades into non-negative buys $b_i \ge 0$ and sells $s_i \ge 0$:
+   $$w_i - w_i^{\text{prev}} = b_i - s_i, \qquad b_i, s_i \ge 0, \qquad |w_i - w_i^{\text{prev}}| \equiv b_i + s_i.$$
+   Because $\gamma > 0$ penalizes $b_i + s_i$, optimality forces $b_i \cdot s_i = 0$ (never buying and selling the same asset simultaneously), converting the problem back into a smooth **Convex QP**!
+
+**4. Dimensional & Boundary Sanity Check**
+- **Two-way vs. one-way turnover:** Because $\sum_i (w_i - w_i^{\text{prev}}) = 1 - 1 = 0$, total buys equal total sells ($\sum b_i = \sum s_i$). Hence $\|w - w^{\text{prev}}\|_1 = \sum (b_i + s_i)$ measures **two-way turnover** (ranging from $0$ to $2$); use $0.5 \gamma \|w - w^{\text{prev}}\|_1$ if $\gamma$ is quoted on one-way turnover.
+- **Boundary behavior:** At $\gamma = 0$, the solution matches unconstrained Markowitz QP; as $\gamma \to \infty$, the optimizer freezes at $w^* = w^{\text{prev}}$ (provided $\mu^T w^{\text{prev}} \ge R_{\min}$).
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="48.4" level="Advanced" title="Cardinality-Constrained Portfolio (MIQP)">
+If an investor wants at most $K = 10$ active stocks out of $500$ ($w_i > 0$ for at most $10$ stocks), how does the model class change?
+<ExpandableSolution>
+
+**1. Operational & Engineering Context**
+Running a $500$-stock Markowitz QP often produces tiny $0.03\%$ "dust" weights across hundreds of tickers—creating operational overhead, minimum lot-size violations, and tracking friction. Enforcing a hard cardinality cap ($K = 10$ active positions) creates a clean, concentrated portfolio, but fundamentally alters the geometry and computational complexity of the optimization problem.
+
+**2. Symbols, Sets & Units**
+- $i \in \{1, \dots, 500\}$: Universe of candidate stocks; $K = 10$: maximum number of active holdings (count).
+- $w_i \in [0, 1]$: Portfolio weight allocated to stock $i$ (dimensionless).
+- $z_i \in \{0, 1\}$: Binary selection variable ($1$ if stock $i$ is included in the portfolio, $0$ otherwise).
+- Optional operational bounds when active: minimum position size $\ell_i \ge 0$ (e.g., $0.02$) and maximum position cap $u_i \le 1$ (e.g., $0.35$).
+
+**3. Step-by-Step Mathematical Formulation & Model Class Shift**
+1. **Introduce Binary Indicators and Semi-Continuous Linking Constraints:** Couple each weight $w_i$ to its binary switch $z_i$ and cap the total count of active positions:
+   $$0 \le w_i \le z_i \quad \forall i \in \{1, \dots, 500\}, \qquad \sum_{i=1}^{500} z_i \le 10, \qquad z_i \in \{0, 1\}.$$
+   - If $z_i = 0$, then $0 \le w_i \le 0$ forces $w_i = 0$ (stock excluded).
+   - If $z_i = 1$, stock $i$ can receive positive capital weight and consumes $1$ unit of the $10$-stock budget.
+   - *(Tighter practical form)*: If a diversification ceiling $u_i < 1$ and minimum ticket size $\ell_i > 0$ exist, replace $0 \le w_i \le z_i$ with $\ell_i z_i \le w_i \le u_i z_i$ so the LP relaxation cannot support $w_i = 0.25$ with $z_i = 0.25$.
+2. **How the Model Class Changes (Convex QP $\to$ MIQP):**
+   - The variance objective $w^T \Sigma w$ remains **quadratic** and convex ($\Sigma \succeq 0$).
+   - All inequality and equality constraints remain **linear**, *except* for the integrality restriction $z_i \in \{0, 1\}$.
+   - Adding binary variables to a Convex QP transforms the problem from a polynomial-time **Convex Quadratic Program (QP)** into an NP-hard **Mixed-Integer Quadratic Program (MIQP)**.
+3. **Algorithmic Consequence:** Standard continuous QP/conic solvers (such as OSQP or SCS) can no longer solve the problem directly. A solver must run **Branch-and-Bound** (e.g., Gurobi, CPLEX, SCIP, or Mosek), solving a convex QP relaxation at each tree node to search across up to $\binom{500}{10} \approx 2.46 \times 10^{20}$ possible 10-stock subsets.
+
+**4. Dimensional & Boundary Sanity Check**
+- **Feasibility check with upper bounds:** If every stock also has a concentration cap $u_i$, feasibility of $\sum_{i=1}^{500} w_i = 1$ requires $K \cdot u_{\max} \ge 1$ (e.g., $K = 10$ with $u_i = 0.08$ would cap total invested weight at $10 \times 0.08 = 0.80 < 1$, making the portfolio infeasible!).
+- **Boundary check:** Setting $K \ge 500$ renders $\sum z_i \le K$ redundant ($z_i = 1$ is feasible for all $i$), recovering the original Convex QP optimum.
+
+</ExpandableSolution>
+</Exercise>

@@ -1,0 +1,210 @@
+---
+title: "Unconstrained Nonlinear Optimization"
+slug: "unconstrained-nonlinear-optimization"
+part: "part-04-nonlinear-programming"
+partTitle: "Part IV: Nonlinear Programming"
+partNumber: 4
+chapterNumber: 24
+description: "First- and second-order optimality conditions for unconstrained NLP: stationary points, local minima, maxima, and saddle points."
+learningObjectives:
+  - "Find stationary points by solving grad f(x) = 0."
+  - "Classify stationary points using Hessian eigenvalues (positive definite, negative definite, indefinite)."
+prerequisites:
+  - "Chapter 23: Why Nonlinear Programming?"
+readingTime: "24 min"
+---
+
+## 1. First- and Second-Order Optimality
+
+For smooth unconstrained $\min_{x \in \mathbb{R}^n} f(x)$:
+1. **First-Order Necessary Condition:** $\nabla f(x^*) = 0$ (stationary point).
+2. **Second-Order Sufficient Condition:** $\nabla f(x^*) = 0$ and $\nabla^2 f(x^*) \succ 0$ (strictly positive definite) guarantees $x^*$ is a **strict local minimum**. If $\nabla^2 f(x^*)$ has both positive and negative eigenvalues, $x^*$ is a **saddle point**.
+
+<StepDerivation
+  title="Solving Unconstrained Quadratics in 1 Matrix Step"
+  steps={[
+    {
+      title: "Write the General Quadratic",
+      body: "Any smooth function near its minimum looks like f(x) = 0.5 x^T Q x - b^T x + c with symmetric Q.",
+      formula: "f(x) = 1/2 x^T Q x - b^T x + c",
+    },
+    {
+      title: "Set Gradient to Zero",
+      body: "Differentiate with respect to vector x to obtain a linear system!",
+      formula: "grad f(x) = Q x - b = 0  ==>  Q x* = b",
+    },
+    {
+      title: "Verify Curvature Q > 0",
+      body: "If Q is positive definite (all eigenvalues > 0), x* = Q^(-1) b is the unique global minimum.",
+      formula: "x* = Q^(-1) b",
+    },
+  ]}
+/>
+
+Specifically, when $Q = Q^T$ is symmetric, the matrix calculus rule
+$$\nabla_x \left(\frac{1}{2} x^T Q x - b^T x + c\right) = Q x - b$$
+generalizes $\frac{d}{dx}\left(\frac{1}{2} q x^2 - bx + c\right) = qx - b$ cleanly to $n$ dimensions—and the $\frac{1}{2}$ factor is placed there purposefully so it cancels the factor of $2$ from differentiating quadratic squares!
+
+## 2. Worked Examples & Interactive Descent
+
+<WorkedExample number="24.1" title="Solving and Certifying a 2D Quadratic Bowl">
+#### 1. Problem Setup
+Minimize $f(x_1, x_2) = x_1^2 + 2x_2^2 - 4x_1 - 8x_2 + 15$ over $\mathbb{R}^2$.
+
+#### 2. Step-by-Step First-Principles Solution
+1. **First-Order Necessary Condition ($\nabla f = 0$):**
+   $$\frac{\partial f}{\partial x_1} = 2x_1 - 4 = 0 \implies x_1^* = 2, \qquad \frac{\partial f}{\partial x_2} = 4x_2 - 8 = 0 \implies x_2^* = 2.$$
+2. **Second-Order Verification ($\nabla^2 f \succ 0$):** $H = \begin{bmatrix} 2 & 0 \\ 0 & 4 \end{bmatrix}$ has strictly positive eigenvalues $2 > 0$ and $4 > 0$, certifying $(2, 2)$ as the **unique global minimum**.
+3. **Evaluate Optimal Value:** $f(2, 2) = 4 + 2(4) - 4(2) - 8(2) + 15 = 4 + 8 - 8 - 16 + 15 = 3$.
+</WorkedExample>
+
+<WorkedExample number="24.2" title="Counterexample: Flat Inflection Point (f'' = 0)">
+#### 1. Why $f'(x^*) = 0$ and $f''(x^*) \ge 0$ Are Not Sufficient
+Test $f(x) = x^3$ at $x = 0$: $f'(0) = 3(0)^2 = 0$ and $f''(0) = 6(0) = 0$. Yet $f(-0.1) = -0.001 < 0 = f(0) < +0.001 = f(+0.1)$: sliding left strictly lowers $f$, so $x = 0$ is an **inflection point**, not a minimum! Compare with $g(x) = x^4$ ($g''(0) = 0$ too, yet $g(x) \ge 0$ everywhere—a minimum). You must check higher-order derivatives when $f''(x^*) = 0$.
+</WorkedExample>
+
+<GradientDescentViz />
+
+<NumericCheck
+  prompt="For f(x1, x2) = 2*x1^2 + 5*x2^2 - 8*x1 - 20*x2 + 30, find the x1-coordinate of the global minimum."
+  answer={2}
+  hint="Set partial f / partial x1 = 4*x1 - 8 = 0."
+  explanation="4*x1 - 8 = 0 => x1* = 2 (and 10*x2 - 20 = 0 => x2* = 2)."
+/>
+
+<ChapterSummary>
+- $\nabla f(x^*) = 0$ finds candidate optima; $\nabla^2 f(x^*)$ confirms whether it is a minimum, maximum, or saddle.
+</ChapterSummary>
+
+<QuickCheck
+  question="If f'(x*) = 0 and f''(x*) = 0 for a 1D smooth function, what can you conclude?"
+  options={[
+    "x* is guaranteed to be a minimum",
+    "x* is guaranteed to be a maximum",
+    "The second-derivative test is inconclusive (e.g. x^3 vs x^4)",
+  ]}
+  correctIndex={2}
+  explanation="x^4 has a strict minimum at 0 with f''(0)=0, whereas x^3 has an inflection point at 0 with f''(0)=0."
+/>
+
+## Exercises
+
+<Exercise number="24.1" level="Beginner" title="1D Stationary Points">
+Find all stationary points of $f(x) = x^3 - 6x^2 + 9x + 1$ and classify them.
+<ExpandableSolution>
+
+**Intuition & Geometry:** The cubic polynomial $f(x) = x^3 - 6x^2 + 9x + 1$ rises from $-\infty$, crests over a smooth hill, dips into a valley, and climbs to $+\infty$. Stationary points occur where the tangent line is horizontal ($f'(x) = 0$). Between the hill and the valley sits an inflection point where the curvature flips from downward (concave) to upward (convex).
+
+**Symbols & Conditions:** Let $f : \mathbb{R} \to \mathbb{R}$ be $f(x) = x^3 - 6x^2 + 9x + 1$ (unconstrained). First-order necessary condition (FONC) is $f'(x) = 0$, and second-order condition uses $f''(x)$.
+
+**Step-by-Step Calculus & Algebra:**
+1. **First Derivative (FONC):**
+   $$f'(x) = 3x^2 - 12x + 9 = 3(x^2 - 4x + 3) = 3(x - 1)(x - 3).$$
+   Setting $f'(x) = 0$ yields two stationary points: **$x_1 = 1$** and **$x_2 = 3$**.
+2. **Second Derivative (Curvature):**
+   $$f''(x) = 6x - 12 = 6(x - 2).$$
+   - At $x_1 = 1$: $f''(1) = 6(1 - 2) = -6 < 0$ (concave downward $\implies$ **strict local maximum**, with $f(1) = 1 - 6 + 9 + 1 = 5$).
+   - At $x_2 = 3$: $f''(3) = 6(3 - 2) = +6 > 0$ (concave upward $\implies$ **strict local minimum**, with $f(3) = 27 - 54 + 27 + 1 = 1$).
+   - Note that $f''(2) = 0$ marks the inflection point separating the concave region ($x < 2$) from the convex region ($x > 2$).
+
+**Sanity & Second-Order Verification:** Because $f''(x)$ changes sign across $x = 2$, $f$ is **nonconvex** on $\mathbb{R}$. Local optimality does not imply global optimality here: $\lim_{x \to -\infty} f(x) = -\infty$ and $\lim_{x \to +\infty} f(x) = +\infty$, so $x = 3$ is only a *local* minimum (for instance, $f(-1) = -1 - 6 - 9 + 1 = -15 < 1$) and $x = 1$ is only a *local* maximum.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="24.2" level="Intermediate" title="Stationary Point Test">
+Find and classify the stationary point of $f(x, y) = x^2 - 4x + y^2 + 6y$.
+<ExpandableSolution>
+
+**Intuition & Geometry:** Completing the square reveals the exact geometry: $f(x, y) = (x - 2)^2 + (y + 3)^2 - 13$. Its contours are concentric circles centered at $(2, -3)$, and its graph is a circular bowl (elliptic paraboloid) opening upward with equal curvature in every direction. At the bottom of the bowl, the tangent plane is horizontal.
+
+**Symbols & Conditions:** Let $\mathbf{x} = [x, y]^T \in \mathbb{R}^2$ and $f(x, y) = x^2 - 4x + y^2 + 6y$ (unconstrained). Stationary points satisfy $\nabla f(\mathbf{x}) = \mathbf{0}$, and definiteness is determined by the Hessian $H = \nabla^2 f(\mathbf{x})$.
+
+**Step-by-Step Calculus & Algebra:**
+1. **Gradient & Stationary Point:**
+   $$\nabla f(x, y) = \begin{bmatrix} \frac{\partial f}{\partial x} \\ \frac{\partial f}{\partial y} \end{bmatrix} = \begin{bmatrix} 2x - 4 \\ 2y + 6 \end{bmatrix} = \begin{bmatrix} 0 \\ 0 \end{bmatrix} \implies x^* = 2, \quad y^* = -3.$$
+2. **Hessian & Eigenvalue / Determinant Test:** Differentiating $\nabla f$ gives the constant Hessian:
+   $$H = \nabla^2 f(x, y) = \begin{bmatrix} \frac{\partial^2 f}{\partial x^2} & \frac{\partial^2 f}{\partial x \partial y} \\ \frac{\partial^2 f}{\partial y \partial x} & \frac{\partial^2 f}{\partial y^2} \end{bmatrix} = \begin{bmatrix} 2 & 0 \\ 0 & 2 \end{bmatrix}.$$
+   Since $H$ is diagonal, its eigenvalues are read directly off the diagonal: $\lambda_1 = 2 > 0$ and $\lambda_2 = 2 > 0$. Equivalently, Sylvester's leading principal minors satisfy $\Delta_1 = 2 > 0$ and $\Delta_2 = \det(H) = 4 > 0$, so $H \succ 0$ (positive definite) everywhere.
+
+**Sanity & Second-Order Verification:** Because $\nabla^2 f(\mathbf{x}) = 2I \succ 0$ for all $(x, y) \in \mathbb{R}^2$, $f$ is **strictly convex** globally. Under strict convexity, any stationary point is necessarily the **unique strict global minimum**. Checking the objective confirms $f(2, -3) = 4 - 8 + 9 - 18 = -13$, and for any perturbation $\Delta \mathbf{x} \neq \mathbf{0}$, $f(\mathbf{x}^* + \Delta \mathbf{x}) = -13 + \|\Delta \mathbf{x}\|_2^2 > -13$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="24.3" level="Intermediate" title="2D Saddle Point Detection">
+Classify $(0, 0)$ for $f(x, y) = x^2 + 4xy + y^2$.
+<ExpandableSolution>
+
+**Intuition & Geometry:** Near $(0, 0)$, the surface $f(x, y) = x^2 + 4xy + y^2$ looks like a mountain pass (a Pringle saddle). Walking Northeast along the line $y = x$ takes you uphill along $f(t, t) = 6t^2$, whereas walking Northwest along $y = -x$ drops downhill along $f(t, -t) = -2t^2$. Even though the surface is flat at $(0, 0)$, opposite curvatures along perpendicular axes prevent $(0, 0)$ from being either a minimum or a maximum.
+
+**Symbols & Conditions:** Let $\mathbf{x} = [x, y]^T \in \mathbb{R}^2$ and $f(x, y) = x^2 + 4xy + y^2$. We inspect $\nabla f(0, 0)$ and the symmetric Hessian $H = \nabla^2 f(0, 0)$.
+
+**Step-by-Step Calculus & Eigenvalue Analysis:**
+1. **Verify Stationarity:**
+   $$\nabla f(x, y) = \begin{bmatrix} 2x + 4y \\ 4x + 2y \end{bmatrix} \implies \nabla f(0, 0) = \begin{bmatrix} 0 \\ 0 \end{bmatrix}.$$
+2. **Compute Hessian & Determinant:**
+   $$H = \nabla^2 f(x, y) = \begin{bmatrix} 2 & 4 \\ 4 & 2 \end{bmatrix}.$$
+   The determinant is $\det(H) = (2)(2) - (4)(4) = 4 - 16 = -12 < 0$. Because $\det(H) = \lambda_1 \lambda_2 < 0$, the two eigenvalues must have opposite signs.
+3. **Exact Eigenvalues & Eigenvectors:** Solve $\det(H - \lambda I) = 0$:
+   $$(2 - \lambda)^2 - 16 = \lambda^2 - 4\lambda - 12 = (\lambda - 6)(\lambda + 2) = 0 \implies \lambda_1 = +6 > 0, \quad \lambda_2 = -2 < 0.$$
+   (Sanity check: $\text{trace}(H) = 2 + 2 = 4 = 6 + (-2)$, $\det(H) = -12 = 6(-2)$.)
+   - For $\lambda_1 = 6$: $(H - 6I)v_1 = \mathbf{0} \implies v_1 = [1, 1]^T$.
+   - For $\lambda_2 = -2$: $(H + 2I)v_2 = \mathbf{0} \implies v_2 = [1, -1]^T$.
+
+**Sanity & Second-Order Verification:** Since $H$ is **indefinite** (one positive eigenvalue, one negative eigenvalue), $(0, 0)$ is a **saddle point**. Rotating coordinates to orthonormal eigenvectors $u = \frac{x+y}{\sqrt{2}}$ and $v = \frac{x-y}{\sqrt{2}}$ diagonalizes the quadratic form into $f = 3u^2 - v^2$, confirming positive curvature along $u$ and negative curvature along $v$ (so $f$ is nonconvex and unbounded both above and below).
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="24.4" level="Intermediate" title="Least-Squares Linear Regression">
+Given points $(1, 2)$ and $(3, 4)$, find slope $w$ minimizing $L(w) = (w \cdot 1 - 2)^2 + (w \cdot 3 - 4)^2$.
+<ExpandableSolution>
+
+**Intuition & Geometry:** Fitting a line $y = wx$ through $(1, 2)$ and $(3, 4)$ is an overdetermined system: no single slope $w$ hits both $w = 2$ and $w = 4/3$. In Gilbert Strang's linear algebra picture, we are projecting the target vector $b = [2, 4]^T$ orthogonally onto the 1D column space spanned by $a = [1, 3]^T$. The minimum residual $r = b - a w^*$ must stand perpendicular to $a$ ($a^T r = 0$), which minimizes the squared Euclidean distance $L(w) = \|aw - b\|_2^2$.
+
+**Symbols & Conditions:** Let $w \in \mathbb{R}$ be the slope, $a = [1, 3]^T$, $b = [2, 4]^T$, and objective $L(w) = (w - 2)^2 + (3w - 4)^2$. Unconstrained optimality requires $L'(w) = 0$ and $L''(w) > 0$.
+
+**Step-by-Step Calculus & Normal Equation:**
+1. **First Derivative (Chain Rule):**
+   $$L'(w) = 2(w - 2)(1) + 2(3w - 4)(3) = 2w - 4 + 18w - 24 = 20w - 28.$$
+   Setting $L'(w) = 0$ gives $20w = 28 \implies w^* = \frac{28}{20} = \frac{7}{5} = 1.4$.
+2. **Linear Algebra Check (Normal Equation $a^T a w = a^T b$):**
+   $$a^T a = 1^2 + 3^2 = 10, \qquad a^T b = 1(2) + 3(4) = 14 \implies 10 w^* = 14 \implies w^* = 1.4.$$
+   Check orthogonality of the residual $r = b - a w^* = [2 - 1.4, 4 - 4.2]^T = [0.6, -0.2]^T$:
+   $$a^T r = 1(0.6) + 3(-0.2) = 0.6 - 0.6 = 0.$$
+
+**Sanity & Second-Order Verification:** Expanding $L(w) = (w^2 - 4w + 4) + (9w^2 - 24w + 16) = 10w^2 - 28w + 20$ gives second derivative $L''(w) = 20 > 0$ (which equals $2 a^T a > 0$). Because $L$ is strictly convex globally, **$w^* = 1.4$** is the unique strict global minimum with residual sum of squares $L(1.4) = (0.6)^2 + (-0.2)^2 = 0.40$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="24.5" level="Advanced" title="Multiple Local Minima">
+Show that $f(x) = x^4 - 4x^2 + x$ has two local minima and one local maximum.
+<ExpandableSolution>
+
+**Intuition & Geometry:** Picture the classic symmetric "double-well" potential $x^4 - 4x^2$, shaped like the letter **W** with two equal troughs at $\pm\sqrt{2}$ and a central peak at $0$. Adding the linear tilt $+x$ lowers the left valley and raises the right valley slightly, breaking symmetry without destroying the W shape: the curve still has two separate local minima separated by a single local maximum barrier.
+
+**Symbols & Conditions:** Let $f(x) = x^4 - 4x^2 + x$ on $\mathbb{R}$. Stationary points solve $f'(x) = 0$, and their classification depends on the sign of $f''(x)$.
+
+**Step-by-Step Calculus & Intermediate Value Proof:**
+1. **First and Second Derivatives:**
+   $$f'(x) = 4x^3 - 8x + 1, \qquad f''(x) = 12x^2 - 8.$$
+   Note that $f''(x) = 0$ at the two inflection points $x_{\text{inf}} = \pm\sqrt{\frac{2}{3}} \approx \pm 0.8165$; $f$ is concave ($f'' < 0$) inside $(-\sqrt{2/3}, \sqrt{2/3})$ and convex ($f'' > 0$) outside it.
+2. **Prove Three Distinct Real Roots via Sign Changes:** Evaluate $f'(x)$ at four bracketing points:
+   - $f'(-2) = 4(-8) - 8(-2) + 1 = -15 < 0$,
+   - $f'(-1) = 4(-1) - 8(-1) + 1 = +5 > 0$,
+   - $f'(0) = +1 > 0$,
+   - $f'(0.5) = 4(0.125) - 8(0.5) + 1 = -2.5 < 0$,
+   - $f'(1) = 4 - 8 + 1 = -3 < 0$,
+   - $f'(2) = 32 - 16 + 1 = +17 > 0$.
+   By the Intermediate Value Theorem, $f'$ has at least one root in each disjoint interval: $r_1 \in (-2, -1)$, $r_2 \in (0, 0.5)$, and $r_3 \in (1, 2)$. Since a cubic polynomial has at most $3$ roots, these are **all** the stationary points ($r_1 \approx -1.473$, $r_2 \approx 0.126$, $r_3 \approx 1.347$).
+3. **Rigorous Second-Order Classification (without relying on approximations):**
+   - For $r_1 \in (-2, -1)$: $|r_1| > 1 \implies f''(r_1) = 12r_1^2 - 8 > 12(1) - 8 = 4 > 0 \implies$ **strict local minimum** ($f(-1.473) \approx -5.445$).
+   - For $r_2 \in (0, 0.5)$: $r_2^2 < 0.25 \implies f''(r_2) = 12r_2^2 - 8 < 12(0.25) - 8 = -5 < 0 \implies$ **strict local maximum** ($f(0.126) \approx +0.063$).
+   - For $r_3 \in (1, 2)$: $r_3^2 > 1 \implies f''(r_3) = 12r_3^2 - 8 > 12(1) - 8 = 4 > 0 \implies$ **strict local minimum** ($f(1.347) \approx -2.619$).
+
+**Sanity & Second-Order Verification:** Because $f''(x) < 0$ on $(-\sqrt{2/3}, \sqrt{2/3})$, $f$ is **nonconvex**. Consequently, local optimality does not guarantee global optimality: a gradient solver initialized at $x_0 = 2$ converges to the shallow right well $r_3 \approx 1.347$ ($f \approx -2.619$) and gets trapped behind the barrier at $r_2$, missing the true **global minimum** in the deeper left well at $r_1 \approx -1.473$ ($f \approx -5.445$).
+
+</ExpandableSolution>
+</Exercise>
