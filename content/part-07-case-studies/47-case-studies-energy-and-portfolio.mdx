@@ -4,7 +4,7 @@ slug: "case-studies-energy-and-portfolio"
 part: "part-07-case-studies"
 partTitle: "Part VII: Real-World Case Studies & Projects"
 partNumber: 7
-chapterNumber: 42
+chapterNumber: 47
 description: "Deep dive into Case Studies 6 & 7: Industrial Energy Dispatch with peak-demand charges & battery storage, Markowitz Mean-Variance Portfolio Optimization (Convex QP), interactive efficient-frontier sandbox, and line-by-line CVXPY guide."
 learningObjectives:
   - "Formulate multi-period industrial energy dispatch with peak-demand ratchets."
@@ -24,13 +24,13 @@ An industrial plant faces hourly grid tariffs $p_t$ (USD/MWh), electrical loads 
 
 <EquationBlock
   tex="\min \sum_{t=1}^T p_t g_t + \pi_{\text{peak}} P_{\max} \quad \text{s.t.} \quad g_t + d_t - c_t = L_t, \quad E_t = E_{t-1} + c_t - d_t, \quad 0 \le g_t \le P_{\max}, \quad 0 \le E_t \le E_{\max}"
-  number="42.1"
+  number="47.1"
   caption="Linear-cost energy dispatch with peak-shaving battery storage."
 />
 
 **Why the epigraph trick $g_t \le P_{\max}$ works:** Minimizing $\pi_{\text{peak}} P_{\max}$ ($\pi_{\text{peak}} > 0$) pushes $P_{\max}$ down until it equals $\max_t g_t$ without introducing any non-differentiable `max()` function!
 
-<WorkedExample number="42.1" title="Battery Peak Shaving Cuts Plant Energy Bill by 720 USD (-20.7%)">
+<WorkedExample number="47.1" title="Battery Peak Shaving Cuts Plant Energy Bill by 720 USD (-20.7%)">
 #### 1. Baseline Without Battery ($c_t = d_t = 0$)
 Grid must serve raw load $g = [4, 8, 12, 4]$ with peak $P_{\max} = 12\text{ MW}$:
 - Energy cost: $40(4) + 60(8) + 120(12) + 50(4) = 160 + 480 + 1440 + 200 = 2280\text{ USD}$.
@@ -83,11 +83,11 @@ An investor allocates capital weights $w \in \mathbb{R}^n$ ($\sum w_i = 1, \; w 
 
 <EquationBlock
   tex="\min_{w \ge 0} \; w^T \Sigma w \quad \text{subject to} \quad \mu^T w \ge R_{\min}, \quad \mathbf{1}^T w = 1"
-  number="42.2"
+  number="47.2"
   caption="Markowitz minimum-variance portfolio Quadratic Program."
 />
 
-<WorkedExample number="42.2" title="Diversification Proof & Exact 4-Asset Benchmark (18.71% -> 11.29% Volatility)">
+<WorkedExample number="47.2" title="Diversification Proof & Exact 4-Asset Benchmark (18.71% -> 11.29% Volatility)">
 #### 1. 2-Asset Intuition Proof (Zero Correlation)
 Consider two uncorrelated assets ($\sigma_{12} = 0$) each with variance $\sigma_1^2 = \sigma_2^2 = 0.04$ (standard deviation $20\%$), both yielding $10\%$.
 - **100% in Asset 1 ($w = [1, 0]$):** Variance $= 1^2(0.04) = 0.04 \implies \text{Std} = 20.0\%$.
@@ -208,7 +208,7 @@ for r in [0.08, 0.11, 0.14, 0.16]:
 
 ## Exercises
 
-<Exercise number="42.1" level="Beginner" title="Battery Energy Balance">
+<Exercise number="47.1" level="Beginner" title="Battery Energy Balance">
 Write the battery state-of-charge equation linking $E_t$ to $E_{t-1}$, charge $c_t$ (efficiency $\eta_c = 0.95$), and discharge $d_t$ (efficiency $\eta_d = 0.95$).
 <ExpandableSolution>
 
@@ -239,7 +239,7 @@ Electrochemical batteries and AC/DC inverters lose energy as heat in both direct
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="42.2" level="Intermediate" title="Concentration Cap">
+<Exercise number="47.2" level="Intermediate" title="Concentration Cap">
 How do you prevent any single asset from exceeding $35\%$ of the portfolio in Eq. (42.2)?
 <ExpandableSolution>
 
@@ -274,7 +274,7 @@ Unconstrained Markowitz optimization is notorious for "error maximization": slig
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="42.3" level="Intermediate" title="Transaction Turnover Penalty">
+<Exercise number="47.3" level="Intermediate" title="Transaction Turnover Penalty">
 If current portfolio weights are $w^{\text{prev}}$, how do you penalize portfolio turnover $\gamma \sum_i |w_i - w_i^{\text{prev}}|$ inside CVXPY?
 <ExpandableSolution>
 
@@ -310,7 +310,7 @@ Rebalancing an institutional portfolio solely on updated return forecasts trigge
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="42.4" level="Advanced" title="Cardinality-Constrained Portfolio (MIQP)">
+<Exercise number="47.4" level="Advanced" title="Cardinality-Constrained Portfolio (MIQP)">
 If an investor wants at most $K = 10$ active stocks out of $500$ ($w_i > 0$ for at most $10$ stocks), how does the model class change?
 <ExpandableSolution>
 

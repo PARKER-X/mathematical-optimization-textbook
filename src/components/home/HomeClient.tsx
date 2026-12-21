@@ -138,6 +138,8 @@ const TAXONOMY_ROWS = [
     links: [
       { label: "Ch. 16: Binary Logic", slug: "binary-decision-variables" },
       { label: "Ch. 21: Advanced MILP", slug: "advanced-milp-modeling" },
+      { label: "Ch. 30: Network & Hungarian", slug: "network-optimization" },
+      { label: "Ch. 32: Scheduling & CPM", slug: "scheduling-and-production-optimization" },
     ],
   },
   {
@@ -172,8 +174,10 @@ const TAXONOMY_ROWS = [
     summary: "Decisions made before random demand or prices realize, hedged with two-stage recourse or robust worst-case protection.",
     meta: "Form: min cᵀx + E[Q(x, ω)] (Here-and-now + Expected Recourse)",
     links: [
-      { label: "Ch. 32: Stochastic & Robust", slug: "stochastic-and-robust-optimization" },
-      { label: "Ch. 33: Decomposition", slug: "decomposition-and-large-scale-optimization" },
+      { label: "Ch. 31: Inventory Optimization", slug: "inventory-optimization" },
+      { label: "Ch. 33: Stochastic & Robust", slug: "stochastic-and-robust-optimization" },
+      { label: "Ch. 34: Decomposition", slug: "decomposition-and-large-scale-optimization" },
+      { label: "Ch. 36: Queuing & MDPs", slug: "markov-chains-queuing-and-mdps" },
     ],
   },
   {
@@ -184,7 +188,8 @@ const TAXONOMY_ROWS = [
     summary: "Wrap mathematical kernels in Pydantic contracts, async Redis queues, Postgres audit trails, and what-if scenario dashboards.",
     meta: "Stack: FastAPI + HiGHS / PuLP / CVXPY + Postgres",
     links: [
-      { label: "Ch. 44: End-to-End SaaS Project", slug: "end-to-end-optimization-saas-project" },
+      { label: "Ch. 49: End-to-End SaaS Project", slug: "end-to-end-optimization-saas-project" },
+      { label: "Ch. 51: 4 Micro-SaaS Blueprints", slug: "four-shippable-or-micro-saas-blueprints" },
     ],
   },
 ];
@@ -210,7 +215,7 @@ const PIPELINE_STAGES = [
     detail: "Start with an operational bottleneck—never a bare formula. Separate controllable decisions from fixed parameters.",
     chapters: [
       { label: "Ch. 1: Decisions", slug: "mathematics-of-decision-making" },
-      { label: "Ch. 39: Production", slug: "project-production-and-manufacturing" },
+      { label: "Ch. 44: Production", slug: "project-production-and-manufacturing" },
     ],
   },
   {
@@ -255,7 +260,7 @@ const PIPELINE_STAGES = [
     chapters: [
       { label: "Ch. 10: Simplex", slug: "simplex-algorithm-first-principles" },
       { label: "Ch. 19: Branch & Bound", slug: "branch-and-bound" },
-      { label: "Ch. 34: Python Solvers", slug: "the-python-optimization-ecosystem" },
+      { label: "Ch. 39: Python Solvers", slug: "the-python-optimization-ecosystem" },
     ],
   },
   {
@@ -270,7 +275,7 @@ const PIPELINE_STAGES = [
     chapters: [
       { label: "Ch. 12: Duality", slug: "duality-theory" },
       { label: "Ch. 13: Sensitivity", slug: "sensitivity-and-post-optimality-analysis" },
-      { label: "Ch. 38: Solver Debug", slug: "solver-engineering-and-debugging" },
+      { label: "Ch. 43: Solver Debug", slug: "solver-engineering-and-debugging" },
     ],
   },
   {
@@ -283,10 +288,11 @@ const PIPELINE_STAGES = [
     ],
     detail: "Wrap the reusable optimization engine in FastAPI, Redis queues, versioned Postgres datasets, and scenario comparison views.",
     chapters: [
-      { label: "Ch. 40: Facility & VRP", slug: "project-warehouse-location-and-vrp" },
-      { label: "Ch. 41: Inventory SaaS", slug: "project-inventory-and-workforce" },
-      { label: "Ch. 44: End-to-End SaaS", slug: "end-to-end-optimization-saas-project" },
-    ],
+      { label: "Ch. 45: Facility & VRP", slug: "project-warehouse-location-and-vrp" },
+        { label: "Ch. 46: Inventory SaaS", slug: "project-inventory-and-workforce" },
+        { label: "Ch. 49: End-to-End SaaS", slug: "end-to-end-optimization-saas-project" },
+        { label: "Ch. 50: Billing & Workers", slug: "production-saas-billing-workers-and-iis-ux" },
+      ],
   },
 ];
 
@@ -306,28 +312,28 @@ const LAB_DIRECTORY = [
     accent: "#fcd34d",
   },
   {
-    tag: "Ch. 39 · Manufacturing MILP",
+    tag: "Ch. 44 · Manufacturing MILP",
     title: "Production Mix & Machine Bottlenecks",
     desc: "Tune CNC hours and manifold setup fees across 3 competing products.",
     slug: "project-production-and-manufacturing",
     accent: "#5eead4",
   },
   {
-    tag: "Ch. 40 · Network & VRP",
+    tag: "Ch. 45 · Network & VRP",
     title: "Warehouse Location & 3PL Overflow",
     desc: "Flip depot openings under demand growth and inspect depot capacity utilization.",
     slug: "project-warehouse-location-and-vrp",
     accent: "#86efac",
   },
   {
-    tag: "Ch. 42 · Convex QP",
+    tag: "Ch. 47 · Convex QP",
     title: "Markowitz Efficient Risk Frontier",
     desc: "Balance portfolio volatility against target returns and single-asset caps.",
     slug: "case-studies-energy-and-portfolio",
     accent: "#93c5fd",
   },
   {
-    tag: "Ch. 43 · KKT Water-Filling",
+    tag: "Ch. 48 · KKT Water-Filling",
     title: "Diminishing-Returns Ad Budget NLP",
     desc: "Equalize marginal conversions per $1k across competing media channels.",
     slug: "case-studies-telecom-pricing-capital",
@@ -341,7 +347,7 @@ const STUDIO_TABS: Array<{ id: StudioTab; label: string; icon: React.ComponentTy
   { id: "lab", label: "1. Live Lab", icon: Sliders },
   { id: "course", label: "2. 12-Lesson Course", icon: BookOpen },
   { id: "api", label: "3. FastAPI Console", icon: Play },
-  { id: "code", label: "4. opt_saas/ Code (15 Files)", icon: Code2 },
+  { id: "code", label: "4. opt_saas/ Code (17 Files)", icon: Code2 },
   { id: "graph", label: "5. Solver Graph", icon: Compass },
   { id: "matrix", label: "6. Data Flow", icon: Layers },
 ];
@@ -358,7 +364,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
   const [openParts, setOpenParts] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {};
     parts.forEach((p, idx) => {
-      init[p.part] = idx < 2 || p.partNumber >= 7;
+      init[p.part] = idx < 2 || p.partNumber >= 6;
     });
     return init;
   });
@@ -638,13 +644,13 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
               className="brutal-card p-4 hover:bg-[#5eead4]/15 transition-colors space-y-1.5"
             >
               <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-teal-800 dark:text-[#5eead4]">
-                Parts I–V · Core Theory (Ch. 1–33)
+                Parts I–V · Core Theory (Ch. 1–38)
               </div>
               <div className="font-serif text-lg font-bold text-ink">
                 First Principles &amp; Algorithms →
               </div>
               <p className="text-xs text-muted leading-relaxed">
-                Start with a two-product workshop story, then derive Simplex, Duality, Branch-and-Bound, KKT, and Stochastic models by hand.
+                Start with a two-product workshop story, then derive Simplex, Duality, Network/Hungarian, Inventory, Queuing/MDPs, Game Theory, and Metaheuristics by hand.
               </p>
             </Link>
 
@@ -653,7 +659,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
               className="brutal-card p-4 hover:bg-[#fcd34d]/15 transition-colors space-y-1.5"
             >
               <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
-                Part VI · Solver Engineering (Ch. 34–38)
+                Part VI · Solver Engineering (Ch. 39–43)
               </div>
               <div className="font-serif text-lg font-bold text-ink">
                 Python Solvers &amp; IIS Debugging →
@@ -668,7 +674,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
               className="brutal-card p-4 hover:bg-[#93c5fd]/15 transition-colors space-y-1.5"
             >
               <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-sky-800 dark:text-sky-300">
-                Parts VII–VIII · Applied &amp; SaaS (Ch. 39–44)
+                Parts VII–VIII · Applied &amp; SaaS (Ch. 44–51)
               </div>
               <div className="font-serif text-lg font-bold text-ink">
                 Case Studies &amp; opt_saas/ Studio ↓
@@ -1067,20 +1073,20 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
           <div className="brutal-card !bg-[#fdba74]/20 px-5 py-4 flex flex-wrap items-center justify-between gap-4">
             <div className="max-w-2xl">
               <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
-                05 / END-TO-END OPTIMIZATION SAAS WORKBENCH (PART VIII · CH. 44)
+                05 / END-TO-END OPTIMIZATION SAAS WORKBENCH (PART VIII · CH. 49–51)
               </div>
               <h2 className="font-serif text-2xl sm:text-3xl font-extrabold text-ink mt-1">
                 From mathematical equations to commercial SaaS software
               </h2>
               <p className="mt-1 text-xs sm:text-sm text-muted">
-                Explore one unified tab at a time below—inspect all 15 source/Docker files, test live FastAPI HTTP contracts, step through the 12-module course, or view everything inline inside Chapter 44.
+                Explore one unified tab at a time below—inspect all 17 source/Docker files, test live FastAPI HTTP contracts, step through the 12-module course, or dive into Chapters 49–51 for billing, worker scaling &amp; 4 Micro-SaaS blueprints.
               </p>
             </div>
             <Link
               href="/chapters/end-to-end-optimization-saas-project"
               className="brutal-btn rounded-md bg-[#5eead4] px-4 py-2 font-mono text-xs font-bold text-slate-950 shrink-0"
             >
-              Open Full Ch. 44 Manual →
+              Open Full Ch. 49 Manual →
             </Link>
           </div>
 

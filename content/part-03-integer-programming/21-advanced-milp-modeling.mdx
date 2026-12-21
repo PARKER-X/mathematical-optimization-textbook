@@ -49,6 +49,64 @@ In a $50$-city TSP, requiring every subset $S \subset V$ ($2 \le |S| \le 48$) to
 Start the MILP with only the $2n$ degree constraints ($\sum_j x_{ij} = 1, \sum_i x_{ij} = 1$). Whenever Branch-and-Bound finds an integer candidate $x^*$, inspect its connected components in $O(n)$ time: if a disconnected subtour $S$ exists (e.g., $1 \to 2 \to 3 \to 1$), dynamically inject $\sum_{i,j \in S} x_{ij} \le |S| - 1$ as a **lazy constraint** and continue!
 </WorkedExample>
 
+<WorkedExample number="21.3" title="SOS2 Piecewise-Linear Procurement + Indicator Constraint">
+#### 1. Operational Setup
+A plant must procure $D = 200\text{ tons}$ from two suppliers:
+- **Supplier A ($x_A \in [0, 400]$):** Piecewise-linear volume discount across breakpoints $a = [0, 100, 250, 400]$ with cumulative costs $f_A(a) = [0, 600, 1200, 1575]\text{ USD}$ (marginal rates `6 USD/t`, `4 USD/t`, and `2.5 USD/t`).
+- **Supplier B ($x_B$):** Flat `3.5 USD/t` rate plus an `80 USD` dispatch fee if activated ($y_B \in \{0, 1\}$), subject to a minimum-truckload **indicator constraint**:
+  $$y_B = 1 \implies 80 \le x_B \le 120, \qquad y_B = 0 \implies x_B = 0.$$
+
+#### 2. SOS2 & Binary Segment Formulation
+Express $x_A = \sum_{k=1}^4 \lambda_k a_k$, $\hat{f}_A(x_A) = \sum_{k=1}^4 \lambda_k f_A(a_k)$ with $\sum_{k=1}^4 \lambda_k = 1$, $\lambda_k \ge 0$, and binary segment indicators $z_1, z_2, z_3 \in \{0, 1\}$ enforcing SOS2 adjacency:
+$$z_1 + z_2 + z_3 = 1, \qquad \lambda_1 \le z_1, \quad \lambda_2 \le z_1 + z_2, \quad \lambda_3 \le z_2 + z_3, \quad \lambda_4 \le z_3.$$
+- **If $y_B = 0$:** $x_B = 0 \implies x_A = 200$ uses adjacent pair $(\lambda_2, \lambda_3) = (1/3, 2/3)$ for $f_A(200) = \frac{1}{3}(600) + \frac{2}{3}(1200) = 1000\text{ USD}$. (Without SOS2 adjacency, mixing $\lambda_1 = \lambda_4 = 0.5$ would illegally interpolate along the chord to $787.5\text{ USD}$!)
+- **If $y_B = 1$:** Indicator bounds force $x_B \in [80, 120]$. Since $3.5\text{ USD/t} < 6\text{ USD/t}$, pushing $x_B^* = 120$ leaves $x_A^* = 80$ ($\lambda_1 = 0.2, \; \lambda_2 = 0.8$), giving optimal cost:
+  $$f_A(80) + 80 y_B^* + 3.5 x_B^* = 480 + 80 + 420 = \mathbf{980\text{ USD}} < 1000\text{ USD}.$$
+</WorkedExample>
+
+<PythonCode
+  filename="ch21_piecewise_sos2.py"
+  code={`import numpy as np
+from scipy.optimize import Bounds, LinearConstraint, milp
+
+# Variables: [lam1, lam2, lam3, lam4, z1, z2, z3, x_B, y_B] (9 vars)
+a = np.array([0.0, 100.0, 250.0, 400.0])
+fa = np.array([0.0, 600.0, 1200.0, 1575.0])
+c = np.array([fa[0], fa[1], fa[2], fa[3], 0.0, 0.0, 0.0, 3.5, 80.0])
+
+# Integrality: z1..z3 (4..6) and y_B (8) are binary; lam1..lam4 and x_B are continuous
+integrality = np.array([0, 0, 0, 0, 1, 1, 1, 0, 1])
+lb = np.zeros(9)
+ub = np.array([1, 1, 1, 1, 1, 1, 1, 120.0, 1])
+
+# Constraints (row-by-row):
+# 1. sum(lam) = 1
+# 2. sum(z) = 1
+# 3. Demand: sum(a_k * lam_k) + x_B = 200
+# 4-7. SOS2 adjacency: lam1<=z1, lam2<=z1+z2, lam3<=z2+z3, lam4<=z3
+# 8-9. Indicator bounds: 80*y_B - x_B <= 0  and  x_B - 120*y_B <= 0
+A = np.array([
+    [1, 1, 1, 1, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 1, 1, 1, 0, 0],
+    [a[0], a[1], a[2], a[3], 0, 0, 0, 1, 0],
+    [1, 0, 0, 0, -1, 0, 0, 0, 0],
+    [0, 1, 0, 0, -1, -1, 0, 0, 0],
+    [0, 0, 1, 0, 0, -1, -1, 0, 0],
+    [0, 0, 0, 1, 0, 0, -1, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, -1, 80],
+    [0, 0, 0, 0, 0, 0, 0, 1, -120],
+], dtype=float)
+l_bound = np.array([1, 1, 200, -np.inf, -np.inf, -np.inf, -np.inf, -np.inf, -np.inf])
+u_bound = np.array([1, 1, 200, 0, 0, 0, 0, 0, 0])
+
+res = milp(c, integrality=integrality, bounds=Bounds(lb, ub), constraints=LinearConstraint(A, l_bound, u_bound))
+lam = res.x[:4]
+x_A = float(a @ lam)
+x_B, y_B = res.x[7], res.x[8]
+print(f"Optimal cost: {res.fun:.2f} USD | x_A={x_A:.1f} t, x_B={x_B:.1f} t, y_B={int(round(y_B))}")
+print("SOS2 weights lam:", np.round(lam, 4), "| active segment z:", res.x[4:7].astype(int))`}
+/>
+
 Compare how Big-$M$ tightness impacts solver relaxation bounds below:
 
 <BigMRelaxationGapViz />

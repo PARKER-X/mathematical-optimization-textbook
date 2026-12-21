@@ -34,6 +34,26 @@ Consider $\min_x \; f(x) = x^2$ subject to $h(x) = x - 3 = 0$ (exact optimum $x^
    - $k=3, 4$: $x_3 = 2.6250 \to x_4 = 2.8125$, $\lambda_4 = -5.6250 \to -6.0$—halving the error every iteration while $\rho = 2$ stays perfectly well-conditioned!
 </WorkedExample>
 
+<WorkedExample number="28.2" title="Interior-Point Log-Barrier Step Trace (Central Path)">
+Consider $\min \; f(x) = x^2 + 2x$ subject to $x \ge 0$ (exact constrained optimum $x^* = 0$, $f^* = 0$, dual multiplier $\lambda^* = f'(0) = 2$). Replace $x \ge 0$ with the logarithmic barrier objective on the strict interior $x > 0$:
+$$\phi_\mu(x) = f(x) - \mu \ln(x) = x^2 + 2x - \mu \ln(x), \qquad \mu > 0.$$
+
+#### 1. Exact Central Path Minimizer $x^*(\mu)$
+Set $\phi_\mu'(x) = 2x + 2 - \frac{\mu}{x} = 0 \implies 2x^2 + 2x - \mu = 0$. Taking the strictly positive root yields the central path and dual multiplier estimate $\lambda(\mu) = \mu / x^*(\mu)$:
+$$x^*(\mu) = \frac{-1 + \sqrt{1 + 2\mu}}{2}, \qquad \lambda(\mu) = \frac{\mu}{x^*(\mu)} = 2x^*(\mu) + 2.$$
+
+#### 2. Numerical Trace for Decreasing Barrier Parameter $\mu$
+
+| Barrier $\mu$ | Primal $x^*(\mu)$ | Objective $f(x^*(\mu))$ | Dual Estimate $\lambda(\mu) = \mu / x^*(\mu)$ | Complementarity Gap $\lambda(\mu) x^*(\mu)$ |
+| ---: | ---: | ---: | ---: | ---: |
+| $10.00$ | $1.7913$ | $6.7913$ | $5.5826$ | $10.00$ |
+| $1.00$ | $0.3660$ | $0.8660$ | $2.7321$ | $1.00$ |
+| $0.10$ | $0.0477$ | $0.0977$ | $2.0954$ | $0.10$ |
+| $0.01$ | $0.0050$ | $0.0100$ | $2.0100$ | $0.01$ |
+
+Every $10\times$ reduction in $\mu$ keeps $x^*(\mu) > 0$ strictly feasible while driving $x^*(\mu) \to 0$, $\lambda(\mu) \to 2 = \lambda^*$, and the perturbed KKT complementarity residual $\lambda(\mu) x^*(\mu) = \mu \to 0$.
+</WorkedExample>
+
 <StepDerivation
   title="One Iteration of Sequential Quadratic Programming (SQP)"
   steps={[

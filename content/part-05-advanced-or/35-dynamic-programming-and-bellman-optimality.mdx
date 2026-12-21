@@ -1,0 +1,337 @@
+---
+title: "Dynamic Programming & Bellman Optimality"
+slug: "dynamic-programming-and-bellman-optimality"
+part: "part-05-advanced-or"
+partTitle: "Part V: Advanced Operations Research"
+partNumber: 5
+chapterNumber: 35
+description: "Bellman's Principle of Optimality, stage-state-action modeling, backward vs. forward recursion, 0-1 Knapsack DP table walkthrough, capital/resource allocation DP, equipment replacement & shortest-path DP, and the Curse of Dimensionality."
+learningObjectives:
+  - "Formulate multi-stage sequential decision problems in terms of stages, states, actions, transitions, and immediate rewards."
+  - "Apply Bellman's Principle of Optimality using both backward and forward recursion."
+  - "Construct full Dynamic Programming tables for 0-1 Knapsack, nonlinear resource allocation, and equipment replacement, and backtrack optimal policies."
+  - "Diagnose the Curse of Dimensionality and connect exact DP to Approximate Dynamic Programming (ADP) and MDPs."
+prerequisites:
+  - "Chapter 30: Network Optimization"
+  - "Chapter 31: Inventory Optimization & Classical Replenishment Policies"
+readingTime: "40 min"
+---
+
+## 1. Bellman's Principle of Optimality & Stage-State-Action Anatomy
+
+Many real-world OR problems—multi-period fleet replacement, capital budgeting across business units, dynamic inventory replenishment, and cloud autoscaling—are **sequential**: today's decision alters tomorrow's starting state. Rather than optimizing over an exponentially large space of full decision sequences at once, Richard Bellman (1957) showed how to decompose sequential optimization one stage at a time.
+
+> **Bellman's Principle of Optimality:** An optimal policy has the property that whatever the initial state and initial decision are, the remaining decisions must constitute an optimal policy with regard to the state resulting from the first decision.
+
+Every Dynamic Programming (DP) model rests on five formal building blocks:
+1. **Stages ($t = 1, \dots, T$):** Discrete decision epochs (time periods, items considered, or network layers).
+2. **State ($s_t \in \mathcal{S}_t$):** The **minimal summary of past history** needed to make optimal future decisions from stage $t$ onward (known as a **Markovian sufficient statistic**—meaning the state captures every past detail that affects future costs or feasibility, such as remaining knapsack capacity, current machine age, or remaining budget, so you never need the full history of *how* you arrived there).
+3. **Action / Decision ($a_t \in \mathcal{A}_t(s_t)$):** Feasible choices available in state $s_t$ at stage $t$.
+4. **Transition Function ($s_{t+1} = f_t(s_t, a_t)$):** Deterministic (or probabilistic in Chapter 36) rule mapping $(s_t, a_t)$ into the next state.
+5. **Immediate Contribution ($r_t(s_t, a_t)$ or $c_t(s_t, a_t)$) & Value Function ($V_t(s_t)$):** Assuming a **time-separable (additive)** total objective $\sum_{t=1}^T r_t(s_t, a_t) + g(s_{T+1})$, $V_t(s_t)$ records the optimal total reward (or minimum total cost) achievable from stage $t$ through the end of the horizon starting in state $s_t$:
+
+<EquationBlock
+  tex="V_t(s_t) = \max_{a_t \in \mathcal{A}_t(s_t)} \Big\{ r_t(s_t, a_t) + V_{t+1}\big(f_t(s_t, a_t)\big) \Big\}, \qquad V_{T+1}(s_{T+1}) = g(s_{T+1})"
+  number="35.1"
+  caption="Deterministic finite-horizon Bellman Optimality Equation for time-separable rewards (attained when A_t(s_t) is finite, or compact with upper semicontinuous stage objective)."
+/>
+
+*(Existence note: when $\mathcal{A}_t(s_t)$ is finite, the maximum always exists; for continuous action spaces, attainment of the maximum rather than a supremum is guaranteed under **compactness** of each nonempty $\mathcal{A}_t(s_t)$ and **upper semicontinuity** of $a_t \mapsto r_t(s_t, a_t) + V_{t+1}(f_t(s_t, a_t))$ by Weierstrass's theorem.)*
+
+---
+
+## 2. Backward vs. Forward Recursion
+
+- **Backward Recursion:** Starts from known terminal boundary values $V_{T+1}(s_{T+1})$ and sweeps $t = T, T-1, \dots, 1$. Because you always condition on the *current* state $s_t$ when stepping to $t+1$, backward recursion works seamlessly for **both deterministic and stochastic** problems (since future uncertainty averages over $s_{t+1}$ given $a_t$).
+- **Forward Recursion:** Defines $F_t(s_t)$ as the optimal cost to *reach* state $s_t$ from a fixed initial state $s_1$ and sweeps $t = 1, 2, \dots, T$. Examples include **Dijkstra's algorithm** (Ch. 30), **Wagner-Whitin lot-sizing** (Ch. 31), and **0-1 Knapsack** below. Forward recursion is valid only when transitions are deterministic (otherwise you cannot select a single future state before observing random shocks).
+
+---
+
+## 3. 0-1 Knapsack Dynamic Programming (Full Table Walkthrough)
+
+A logistics planner must pack a high-priority air-cargo container of weight capacity $W = 7$ kg from $n = 4$ indivisible items with weights $w = [1, 3, 4, 5]$ and values $v = [1, 4, 5, 7]$:
+
+$$
+\max_{x_i \in \{0, 1\}} \sum_{i=1}^n v_i x_i \quad \text{s.t.} \quad \sum_{i=1}^n w_i x_i \le W.
+$$
+
+- **Stage $i \in \{1, \dots, n\}$:** Consider adding item $i$.
+- **State $w \in \{0, 1, \dots, W\}$:** Remaining (or used) capacity budget.
+- **Forward DP Recurrence:** Let $V(i, w)$ be the maximum value achievable using a subset of items $\{1, \dots, i\}$ within weight capacity $w$, with base row $V(0, w) = 0$:
+
+<EquationBlock
+  tex="V(i, w) = \begin{cases} V(i-1, w) & \text{if } w_i > w, \\ \max\!\big\{ V(i-1, w),\; v_i + V(i-1, w - w_i) \big\} & \text{if } w_i \le w. \end{cases}"
+  number="35.2"
+  caption="Exact O(nW) pseudo-polynomial 0-1 Knapsack Bellman recursion."
+/>
+
+<WorkedExample number="35.1" title="Full 0-1 Knapsack DP Table & Backtracking (Optimal Value = 9)">
+#### 1. Complete $V(i, w)$ Table for $W = 7$
+Fill row by row from $i = 0$ to $i = 4$:
+
+| Stage $i$ (Item $w_i, v_i$) | $w=0$ | $w=1$ | $w=2$ | $w=3$ | $w=4$ | $w=5$ | $w=6$ | $w=7$ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **$i=0$ (Base)** | `0` | `0` | `0` | `0` | `0` | `0` | `0` | `0` |
+| **$i=1$ ($w_1=1, v_1=1$)** | `0` | `1` | `1` | `1` | `1` | `1` | `1` | `1` |
+| **$i=2$ ($w_2=3, v_2=4$)** | `0` | `1` | `1` | `4` | `5` | `5` | `5` | `5` |
+| **$i=3$ ($w_3=4, v_3=5$)** | `0` | `1` | `1` | `4` | `5` | `6` | `6` | **`9`** |
+| **$i=4$ ($w_4=5, v_4=7$)** | `0` | `1` | `1` | `4` | `5` | `7` | `8` | **`9`** |
+
+Key cell evaluations:
+- At $i = 2, w = 4$: $\max\{V(1, 4)=1,\; 4 + V(1, 1)=5\} = 5$.
+- At $i = 3, w = 7$: $\max\{V(2, 7)=5,\; 5 + V(2, 3)=5 + 4 = \mathbf{9}\} = \mathbf{9}$.
+- At $i = 4, w = 7$: $\max\{V(3, 7)=9,\; 7 + V(3, 2)=7 + 1 = 8\} = \mathbf{9}$ (skipping Item 4!).
+
+#### 2. Policy Backtracking from $(i=4, w=7)$
+1. Compare $V(4, 7) = 9$ with $V(3, 7) = 9$: equal $\implies$ **skip Item 4**, move to $(3, 7)$.
+2. Compare $V(3, 7) = 9$ with $V(2, 7) = 5$: strictly greater $\implies$ **pack Item 3** ($w_3=4, v_3=5$), reduce capacity $7 - 4 = 3$, move to $(2, 3)$.
+3. Compare $V(2, 3) = 4$ with $V(1, 3) = 1$: strictly greater $\implies$ **pack Item 2** ($w_2=3, v_2=4$), reduce capacity $3 - 3 = 0$, move to $(1, 0)$.
+4. At $w = 0$, **skip Item 1**. Optimal subset: **$\{\text{Item 2}, \text{Item 3}\}$** with total weight $3 + 4 = 7\text{ kg}$ and maximum value **$4 + 5 = \mathbf{9}$**! *(Notice a value-per-kg greedy heuristic picks Item 4 first since $7/5 = 1.40 > 4/3 \approx 1.33$, getting trapped at $7 + 1 = 8 < 9$!)*
+</WorkedExample>
+
+---
+
+## 4. Capital & Resource Allocation DP
+
+Suppose a SaaS growth team must allocate $B = 4$ engineering squads across $T = 3$ product initiatives ($t = 1, 2, 3$), where allocating $x_t \in \{0, 1, 2, 3, 4\}$ squads to initiative $t$ yields non-linear ARR uplift $R_t(x_t)$ (in millions USD):
+
+| Squads $x$ | $R_1(x)$ (Checkout) | $R_2(x)$ (Search) | $R_3(x)$ (Onboarding) |
+| :---: | :---: | :---: | :---: |
+| `0` | `0` | `0` | `0` |
+| `1` | `2` | `3` | `1` |
+| `2` | `5` | `4` | `4` |
+| `3` | `6` | `6` | `7` |
+| `4` | `7` | `8` | `8` |
+
+Notice $R_3(x)$ has an S-curve jump from $1 \to 4 \to 7$ (non-concave!), which defeats greedy marginal allocation. Using **backward DP**, define $V_t(s)$ as the maximum return from stages $t \dots 3$ with $s$ squads remaining ($V_4(s) = 0$):
+
+$$
+V_t(s) = \max_{0 \le x_t \le s} \big\{ R_t(x_t) + V_{t+1}(s - x_t) \big\}.
+$$
+
+<WorkedExample number="35.2" title="Backward Resource Allocation DP (Optimal Return = 10M)">
+1. **Stage 3 (Base last stage):** $V_3(s) = R_3(s) = [0, 1, 4, 7, 8]$ with $x_3^*(s) = s$.
+2. **Stage 2 ($V_2(s) = \max_{0 \le x \le s} \{R_2(x) + V_3(s - x)\}$):**
+   - $V_2(0) = 0$ ($x_2^* = 0$)
+   - $V_2(1) = \max\{0+1,\; 3+0\} = 3$ ($x_2^* = 1$)
+   - $V_2(2) = \max\{0+4,\; 3+1,\; 4+0\} = 4$ ($x_2^* = 0, 1,$ or $2$)
+   - $V_2(3) = \max\{0+7,\; 3+4,\; 4+1,\; 6+0\} = 7$ ($x_2^* = 0$ or $1$)
+   - $V_2(4) = \max\{0+8,\; 3+7,\; 4+4,\; 6+1,\; 8+0\} = \mathbf{10}$ ($x_2^* = 1$, leaving $3$ for Stage 3!)
+3. **Stage 1 ($s = 4$ only needed at root):**
+   $$V_1(4) = \max\big\{0 + V_2(4),\; 2 + V_2(3),\; 5 + V_2(2),\; 6 + V_2(1),\; 7 + V_2(0)\big\} = \max\{10, 9, 9, 9, 7\} = \mathbf{10}.$$
+4. **Optimal Allocation:** $x_1^* = \mathbf{0}$, $x_2^* = \mathbf{1}$ ($R_2 = 3$), $x_3^* = \mathbf{3}$ ($R_3 = 7$), achieving **$10\text{M USD}$**! *(Notice a greedy step-by-step planner picks Stage 2's $x_2=1$ ($+3$) first, then Stage 1's $x_1=2$ ($+5/2=2.5$ per squad), missing the $+3$ jump in Stage 3 from $x_3=1 \to 3$!)*
+</WorkedExample>
+
+---
+
+## 5. Shortest-Path Stagecoach & Equipment Replacement DP
+
+Every deterministic finite-horizon DP is equivalent to finding a **shortest (or longest) path in a layered Directed Acyclic Graph (DAG)** where nodes are `(stage, state)` pairs and arc weights are immediate costs $c_t(s_t, a_t)$. This classic "Stagecoach Problem" structure powers **Equipment Replacement** in fleet and manufacturing planning.
+
+### Equipment Replacement Model
+Over a $T = 4$ year horizon, a delivery van starts Year 1 at **age $a = 1$** and must be retired at **maximum age $3$**. At the start of each year $t \in \{1, 2, 3, 4\}$ with entering age $a \in \{1, 2, 3\}$:
+- **Keep** (allowed only if $a < 3$): pay annual maintenance $m(a)$, enter year $t+1$ at age $a + 1$.
+- **Replace**: sell current van for salvage $s(a)$, buy a brand-new van for $P = 100$, pay first-year maintenance $m(0) = 15$, and enter year $t+1$ at age $1$.
+- **End-of-Horizon Credit:** At the end of Year 4 ($t = 5$), liquidate the van at salvage value $F_5(a) = -s(a)$.
+
+Let $m = \{0: 15,\; 1: 25,\; 2: 45\}$ and $s = \{1: 60,\; 2: 35,\; 3: 15\}$ (thousand USD).
+
+<StepDerivation
+  title="Backward Equipment Replacement DP Trace (4-Year Horizon, Start Age = 1)"
+  steps={[
+    {
+      title: "Terminal Boundary (t = 5)",
+      body: "Credit salvage value of the machine held at the end of Year 4.",
+      formula: "F_5(1) = -60,   F_5(2) = -35,   F_5(3) = -15",
+    },
+    {
+      title: "Year 4 (t = 4)",
+      body: "Compare Keep m(a)+F_5(a+1) vs Replace (100 - s(a) + 15 + F_5(1) = 55 - s(a)). Age 1 keeps (25-35 = -10 <= -5); Age 2 replaces (55-35 = 20 < 45-15 = 30); Age 3 must replace (55-15 = 40).",
+      formula: "F_4(1) = -10 (Keep),  F_4(2) = 20 (Replace),  F_4(3) = 40 (Replace)",
+    },
+    {
+      title: "Year 3 (t = 3)",
+      body: "Replace cost is 115 - s(a) + F_4(1) = 105 - s(a). Age 1 ties Keep (25+20=45) vs Replace (105-60=45); Age 2 replaces (70 < 45+40=85); Age 3 replaces (90).",
+      formula: "F_3(1) = 45 (Keep),   F_3(2) = 70 (Replace),  F_3(3) = 90 (Replace)",
+    },
+    {
+      title: "Year 2 (t = 2) & Year 1 (t = 1, a = 1)",
+      body: "At t=2, Replace = 115 - s(a) + F_3(1) = 160 - s(a): Age 1 keeps (25 + F_3(2) = 25 + 70 = 95 < 160 - 60 = 100); Age 2 replaces (160 - 35 = 125 < 45 + 90 = 135). At t=1 (a=1), Keep = 25 + F_2(2) = 25 + 125 = 150, tying Replace = 115 - 60 + F_2(1) = 55 + 95 = 150!",
+      formula: "F_1(1) = 150  ==>  Optimal Plan: Keep (Yr 1) -> Replace (Yr 2) -> Keep (Yr 3) -> Replace (Yr 4)",
+    },
+  ]}
+/>
+
+---
+
+## 6. The Curse of Dimensionality & Approximate DP Bridge
+
+Exact DP runs in time $O\big(\sum_t |\mathcal{S}_t| \cdot |\mathcal{A}_t|\big)$ (**Big-$O$ notation** measures worst-case computation steps up to a constant factor—here scaling proportionally to stages $\times$ states $\times$ actions per state), which is fast when the state is $1$-dimensional (e.g., remaining capacity $W$ or machine age $a$). However, if a state vector tracks inventory across $d$ warehouses with $K$ stock levels each, the state space explodes exponentially as **$|\mathcal{S}| = K^d$**:
+- $d = 1$ warehouse ($K = 100$): $100$ states (microseconds).
+- $d = 3$ warehouses: $10^6$ states (seconds).
+- $d = 10$ warehouses: $10^{20}$ states (intractable—more states than atoms in the Earth's oceans!).
+
+Bellman famously named this the **Curse of Dimensionality**. Modern OR overcomes it via **Approximate Dynamic Programming (ADP)** and **Reinforcement Learning**, built around **value-function approximation**: instead of storing an exact optimal score for every individual state in an astronomical lookup table, we fit a compact parametric formula $\hat{V}_t(s; \theta)$ (such as linear basis features, piecewise-linear separable curves, or neural networks) that estimates future value from key state features before transitioning into stochastic **Markov Decision Processes (MDPs)** in Chapter 36.
+
+<PythonCode
+  filename="ch35_dynamic_programming.py"
+  code={`def knapsack_01(weights, values, capacity):
+    """Exact O(n*W) 0-1 Knapsack DP with optimal item backtracking."""
+    n = len(weights)
+    dp = [[0] * (capacity + 1) for _ in range(n + 1)]
+    for i in range(1, n + 1):
+        wi, vi = weights[i - 1], values[i - 1]
+        for w in range(capacity + 1):
+            dp[i][w] = dp[i - 1][w]
+            if wi <= w:
+                dp[i][w] = max(dp[i][w], vi + dp[i - 1][w - wi])
+
+    chosen, rem = [], capacity
+    for i in range(n, 0, -1):
+        if dp[i][rem] != dp[i - 1][rem]:
+            chosen.append(i)
+            rem -= weights[i - 1]
+    return dp[n][capacity], chosen[::-1], dp
+
+def resource_allocation_dp(returns, budget):
+    """Backward DP for discrete non-linear resource allocation across T projects."""
+    T = len(returns)
+    V = [[0] * (budget + 1) for _ in range(T + 1)]
+    policy = [[0] * (budget + 1) for _ in range(T)]
+    for t in range(T - 1, -1, -1):
+        for s in range(budget + 1):
+            best_x = max(range(s + 1), key=lambda x: returns[t][x] + V[t + 1][s - x])
+            V[t][s] = returns[t][best_x] + V[t + 1][s - best_x]
+            policy[t][s] = best_x
+    alloc, rem = [], budget
+    for t in range(T):
+        x = policy[t][rem]
+        alloc.append(x)
+        rem -= x
+    return V[0][budget], alloc
+
+def equipment_replacement_dp(horizon, purchase_cost, maint_cost, salvage, max_age, init_age):
+    """Backward DP for finite-horizon keep-vs-replace asset management."""
+    F = [{} for _ in range(horizon + 2)]
+    action = [{} for _ in range(horizon + 1)]
+    for a in range(1, max_age + 1):
+        F[horizon + 1][a] = -salvage[a]
+
+    for t in range(horizon, 0, -1):
+        ages = [init_age] if t == 1 else range(1, max_age + 1)
+        for a in ages:
+            replace_cost = purchase_cost - salvage[a] + maint_cost[0] + F[t + 1][1]
+            if a < max_age:
+                keep_cost = maint_cost[a] + F[t + 1][a + 1]
+                if keep_cost <= replace_cost:
+                    F[t][a], action[t][a] = keep_cost, "Keep"
+                else:
+                    F[t][a], action[t][a] = replace_cost, "Replace"
+            else:
+                F[t][a], action[t][a] = replace_cost, "Replace"
+
+    plan, age = [], init_age
+    for t in range(1, horizon + 1):
+        act = action[t][age]
+        plan.append((t, age, act))
+        age = 1 if act == "Replace" else age + 1
+    return F[1][init_age], plan
+
+val, items_picked, _ = knapsack_01([1, 3, 4, 5], [1, 4, 5, 7], capacity=7)
+print("0-1 Knapsack Opt Value:", val, "| Items (1-indexed):", items_picked)
+
+ret, alloc = resource_allocation_dp([[0, 2, 5, 6, 7], [0, 3, 4, 6, 8], [0, 1, 4, 7, 8]], budget=4)
+print("Resource Allocation Max Return:", ret, "| Allocation:", alloc)
+
+net_cost, eq_plan = equipment_replacement_dp(
+    horizon=4, purchase_cost=100, maint_cost={0: 15, 1: 25, 2: 45},
+    salvage={1: 60, 2: 35, 3: 15}, max_age=3, init_age=1
+)
+print("Equipment Replacement Min Net Cost:", net_cost, "| Schedule:", eq_plan)`}
+/>
+
+<NumericCheck
+  prompt="In Worked Example 35.1 (items (w,v): (1,1), (3,4), (4,5), (5,7)), if the knapsack capacity is reduced to W = 5 kg, what is the maximum achievable value?"
+  answer={7}
+  unit="value"
+  hint="Compare Item 4 alone (w=5, v=7) against Items 1+2 (w=4, v=5) or Item 3 (w=4, v=5)."
+  explanation="At W=5, V(4,5) = max(V(3,5)=6, 7 + V(3,0)=7) = 7, achieved by packing Item 4 alone."
+/>
+
+<ChapterSummary>
+- **Bellman's Principle of Optimality** breaks sequential decisions into recursive subproblems over **stages**, **Markovian states**, **actions**, and **transitions**.
+- **Backward recursion** solves both deterministic and stochastic problems from terminal boundary values; **forward recursion** applies when transitions are deterministic.
+- **0-1 Knapsack DP ($O(nW)$)**, **Nonlinear Resource Allocation DP**, and **Equipment Replacement / Stagecoach DP** outperform greedy heuristics whenever non-concavities or indivisibilities exist.
+- The **Curse of Dimensionality ($K^d$)** motivates Approximate DP and stochastic MDPs (Chapter 36).
+</ChapterSummary>
+
+<QuickCheck
+  question="Why does 0-1 Knapsack DP run in O(nW) time yet remain NP-hard in general?"
+  options={[
+    "Because sorting items takes exponential time",
+    "Because W is an input integer whose binary encoding takes log2(W) bits, making O(nW) pseudo-polynomial rather than polynomial in input size",
+    "Because backtracking requires testing all 2^n subsets",
+  ]}
+  correctIndex={1}
+  explanation="If W = 10^12, its binary representation is only 40 bits long, yet a table of width W requires 10^12 columns—exponential in the bit-length of W."
+/>
+
+## Exercises
+
+<Exercise number="35.1" level="Beginner" title="Identifying State and Stage">
+You are scheduling weekly battery charge/discharge decisions over $52$ weeks to arbitrage electricity prices. What should be the **stage**, **state**, and **action** in a deterministic DP?
+<ExpandableSolution>
+
+**Step-by-Step Formulation:**
+- **Stage ($t$):** Week $t \in \{1, \dots, 52\}$.
+- **State ($s_t$):** Discretized battery state-of-charge (MWh) entering week $t$—the sole historical summary needed to enforce capacity $[0, E_{\max}]$.
+- **Action ($a_t$):** Net MWh charged ($a_t > 0$) or discharged ($a_t < 0$) in week $t$, with transition $s_{t+1} = s_t + a_t$ and reward $-p_t a_t$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="35.2" level="Beginner" title="Knapsack DP Table Cell">
+Using Worked Example 35.1 (`weights = [1, 3, 4, 5]`, `values = [1, 4, 5, 7]`), verify the exact recurrence calculation for $V(4, 6)$.
+<ExpandableSolution>
+
+**Step-by-Step Derivation:**
+From the Stage 3 row, $V(3, 6) = 6$ and $V(3, 6 - w_4) = V(3, 1) = 1$. Applying Equation (35.2):
+$$V(4, 6) = \max\big\{V(3, 6),\; v_4 + V(3, 1)\big\} = \max\{6,\; 7 + 1\} = \mathbf{8}.$$
+Backtracking packs Item 4 ($w=5, v=7$) plus Item 1 ($w=1, v=1$), totaling weight $6$ and value $8$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="35.3" level="Intermediate" title="Backward vs. Forward under Uncertainty">
+Explain why forward DP recursion fails on a stochastic inventory or routing problem where weather shocks occur after each action.
+<ExpandableSolution>
+
+**Intuition & Structural Insight:**
+In forward recursion, $F_t(s_t)$ attempts to pick the best single action path reaching $s_t$ before seeing future shocks. Under stochastic transitions $s_{t+1} \sim P(\cdot \mid s_t, a_t)$, a single action $a_t$ branches into a *probability distribution* over multiple next states, so you cannot freeze a deterministic path forward. Backward recursion $V_t(s_t) = \max_{a_t} \big\{r_t(s_t, a_t) + \mathbb{E}[V_{t+1}(S_{t+1}) \mid s_t, a_t]\big\}$ evaluates future expectations cleanly from $T$ down to $1$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="35.4" level="Intermediate" title="Two-Stage Resource Allocation">
+Allocate $B = 3$ servers across two microservices with latency-reduction returns $R_1 = [0, 4, 6, 7]$ and $R_2 = [0, 2, 7, 8]$. Compute $V_1(3)$ and the optimal split $(x_1^*, x_2^*)$.
+<ExpandableSolution>
+
+**Step-by-Step Derivation:**
+1. Stage 2 base values: $V_2(s) = R_2(s) = [0, 2, 7, 8]$.
+2. Stage 1 recursion at $s = 3$:
+   $$V_1(3) = \max_{x_1 \in \{0,1,2,3\}} \big\{ R_1(x_1) + V_2(3 - x_1) \big\} = \max\{0+8,\; 4+7,\; 6+2,\; 7+0\} = \max\{8, 11, 8, 7\} = \mathbf{11}.$$
+3. Optimal split: **$x_1^* = 1$** ($R_1 = 4$) and **$x_2^* = 2$** ($R_2 = 7$), achieving total uplift **$11$**.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="35.5" level="Advanced" title="Multi-Dimensional State Explosion">
+A DP schedules $d = 5$ coupled hospital operating rooms, where each room's remaining overtime state takes $K = 20$ discrete levels and each state evaluates $|\mathcal{A}| = 16$ actions over $T = 10$ shifts. How many Bellman evaluations are required, and why is exact DP impractical if $d$ grows to $12$?
+<ExpandableSolution>
+
+**Step-by-Step Calculation:**
+- For $d = 5$: $|\mathcal{S}| = 20^5 = 3{,}200{,}000$ states per shift. Across $T = 10$ shifts and $16$ actions, exact DP performs $10 \times 3{,}200{,}000 \times 16 = \mathbf{5.12 \times 10^8}$ evaluations (borderline feasible in C++, slow in Python).
+- For $d = 12$: $|\mathcal{S}| = 20^{12} = \mathbf{4.096 \times 10^{15}}$ states per shift—requiring petabytes of memory and millennia of CPU time (**Curse of Dimensionality**). In practice, high-dimensional multi-room scheduling switches to **Rolling-Horizon MILP** or **Approximate DP**.
+
+</ExpandableSolution>
+</Exercise>

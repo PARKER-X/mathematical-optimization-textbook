@@ -5,38 +5,66 @@ part: "part-01-foundations"
 partTitle: "Part I: Mathematical Foundations"
 partNumber: 1
 chapterNumber: 1
-description: "Why optimization exists, how real-world operational trade-offs become decision variables, objectives, and constraints, and how prescriptive optimization differs from prediction and simulation."
+description: "Why operations research exists—from WWII radar rooms to modern cloud platforms—how operational trade-offs become decision variables, objectives, and constraints, and how prescriptive optimization differs from prediction and simulation."
 learningObjectives:
+  - "Trace the key historical milestones and modern industry applications of Operations Research."
   - "Translate an operational problem into decision variables, parameters, an objective function, and constraints."
-  - "Distinguish feasible, infeasible, unbounded, and optimal decisions."
+  - "Distinguish feasible, infeasible, unbounded, alternative-optima, deterministic, and stochastic models."
   - "Explain the difference between prediction (ML), simulation, and prescriptive mathematical optimization."
 prerequisites:
   - "High school algebra and comfort with linear inequalities"
-readingTime: "24 min"
+readingTime: "30 min"
 ---
 
-## 1. Opening Problem: The Precision Workshop Dilemma
+## 1. History of Operations Research (From WWII to Modern SaaS)
 
-Imagine you run a precision manufacturing workshop producing **Industrial Valves ($V$)** and **Hydraulic Pumps ($P$)**. Every week you face two hard physical bottlenecks:
+Before Operations Research (OR) had a name, factories, militaries, and supply networks relied on intuition and rules of thumb. Over the past century, mathematicians and engineers turned operational decision-making into a rigorous quantitative discipline:
+
+- **1939 — Leonid Kantorovich (Resource Allocation & Dual Prices):** In *The Mathematical Method of Production Planning and Organization*, Soviet mathematician Leonid Kantorovich formulated linear resource-allocation models for plywood manufacturing, machining, and freight transport. Crucially, he introduced "resolving multipliers"—the earliest form of **dual (shadow) prices**—earning the 1975 Nobel Memorial Prize in Economic Sciences (shared with Tjalling Koopmans).
+- **1940–1945 — Patrick Blackett ("Blackett's Circus" & Operational Research):** During World War II, British physicist Patrick Blackett assembled an interdisciplinary team of mathematicians, physicists, physiologists, and surveyors—nicknamed **"Blackett's Circus"**—to solve urgent military problems. Coining the term **"Operational Research"** (known as **Operations Research** in the U.S.), the team transformed radar placement, anti-aircraft targeting, and Atlantic convoy escort sizing against U-boats.
+- **1947 — George Dantzig (The Simplex Method, Stigler Diet & Berlin Airlift):** Working on U.S. Air Force planning under Project SCOOP, George Dantzig formalized general **Linear Programming (LP)** and invented the **Simplex Method**. For the first time, multi-variable planning problems—from George Stigler's 1945 minimum-cost nutrition problem to massive logistics operations like the 1948–1949 **Berlin Airlift**—could be solved systematically.
+- **1951 — Karush–Kuhn–Tucker (KKT Conditions):** Harold Kuhn and Albert Tucker published the foundational optimality conditions for constrained nonlinear optimization, generalizing Lagrange multipliers to inequality constraints (later recognized as building on William Karush's 1939 master's thesis).
+- **1953–1957 — Richard Bellman (Dynamic Programming):** Richard Bellman developed **Dynamic Programming (DP)**, the **Principle of Optimality**, and the **Bellman equation**, laying the mathematical foundation for sequential multi-stage decisions over time.
+- **1955 — Harold Kuhn (The Hungarian Algorithm):** Building on theorems by Hungarian mathematicians Dénes Kőnig and Jenő Egerváry, Harold Kuhn published the **Hungarian Algorithm**, solving one-to-one minimum-cost assignment problems in polynomial time.
+- **1956 — Lester Ford & Delbert Fulkerson (Max-Flow Min-Cut):** Ford and Fulkerson proved the **Max-Flow Min-Cut Theorem** and introduced the augmenting-path algorithm, creating modern **network flow** theory for pipelines, telecom, and freight routing.
+- **1958 — Ralph Gomory (Cutting Planes & MILP):** Ralph Gomory invented the first finite **cutting-plane algorithm**, making **Mixed-Integer Linear Programming (MILP)**—optimization with discrete yes/no or whole-number decisions—computationally viable.
+- **1984 — Narendra Karmarkar (Interior-Point Methods):** Narendra Karmarkar unveiled a polynomial-time **interior-point algorithm** that cuts directly through the interior of the feasible region rather than walking corner-to-corner along edges, enabling solvers to tackle massive sparse LPs.
+- **Modern MILP & Open-Source HiGHS:** Decades of advances in cutting planes, branch-and-bound, presolve reductions, and heuristics have delivered **millions-fold algorithmic speedups** on top of faster hardware. Today, modern open-source engines like **HiGHS** (the default LP/MILP backend in Python's `scipy.optimize.linprog` and `milp`) put industrial-strength optimization inside any laptop script or cloud service.
+
+## 2. Real-World Applications of OR Across Industries
+
+Every time a physical or digital system must allocate scarce capacity under strict rules, Operations Research is running under the hood:
+
+- **Aviation Crew & Fleet Scheduling, and Parcel Routing:** Airlines solve massive MILPs and set-partitioning problems to match aircraft types to flight legs (**fleet assignment**), route individual planes for maintenance, and build legal crew pairings under strict rest rules—saving hundreds of millions of dollars per year. In parcel logistics, **UPS ORION** optimizes daily delivery sequences across tens of thousands of trucks, saving roughly **100 million miles** and **10 million gallons of fuel** annually.
+- **Energy Unit Commitment & Grid Dispatch:** Power grid operators solve day-ahead MILPs (**Unit Commitment**) to decide which generators turn on or off, then run **Optimal Power Flow** every few minutes to dispatch electricity across transmission lines without violating thermal or voltage limits.
+- **Supply-Chain Inventory & Network Design:** Retailers and manufacturers use network-flow and stochastic inventory models to choose warehouse locations, position safety stock across multi-echelon networks, and balance freight costs against delivery lead times.
+- **Healthcare Matching & Operating-Room Scheduling:** Nobel-winning matching algorithms (Alvin Roth and Lloyd Shapley) pair medical residents with hospitals and assemble life-saving **kidney-exchange** chains across incompatible donor-recipient pairs. Hospitals also use MILP to schedule operating rooms, surgical teams, and nurse shifts.
+- **Finance & Cloud / SaaS Resource Allocation:** Portfolio managers optimize risk-return trade-offs (extending Harry Markowitz's mean-variance model) subject to diversification and regulatory limits. In **cloud computing and SaaS**, optimization engines pack virtual machines and containers onto servers, autoscale Kubernetes clusters, pace digital ad-auction budgets, and schedule GPU training workloads.
+
+## 3. Opening Problem: The Precision Workshop Dilemma
+
+Imagine you run a precision manufacturing workshop producing **Industrial Valves ($x_1$)** and **Hydraulic Pumps ($x_2$)**—so throughout this example, $x_1$ counts valves per week and $x_2$ counts pumps per week. Every week you face two hard physical bottlenecks:
 - **Machining center:** at most $100$ machine-hours per week.
 - **Assembly floor:** at most $80$ labor-hours per week.
 
-Each Valve requires $2$ machine-hours and $1$ labor-hour, yielding $40$ USD profit. Each Pump requires $1$ machine-hour and $2$ labor-hours, yielding $50$ USD profit.
+Each Valve ($x_1$) requires $2$ machine-hours and $1$ labor-hour, yielding $40$ USD profit. Each Pump ($x_2$) requires $1$ machine-hour and $2$ labor-hours, yielding $50$ USD profit.
 
-**The core question:** *How many valves and pumps should we manufacture this week to maximize profit without violating our machine or labor limits?*
+**The core question:** *How many valves ($x_1$) and pumps ($x_2$) should we manufacture this week to maximize profit without violating our machine or labor limits?*
 
 If you only sold one product, no mathematics would be needed—you would simply make as many as possible until a resource ran out. With two or more competing products, every pump steals machine and labor hours from valves. You are facing a **resource-allocation trade-off**.
 
-## 2. Prediction vs. Simulation vs. Optimization
+## 4. Prediction vs. Simulation vs. Optimization
 
 1. **Prediction (Machine Learning):** Answers *"What will happen?"* (e.g., forecasting next month's pump demand).
-2. **Simulation:** Answers *"What happens if we try this specific plan?"* (e.g., testing $20$ valves and $30$ pumps).
+2. **Simulation:** Answers *"What happens if we try this specific plan?"* (e.g., testing $x_1 = 20$ valves and $x_2 = 30$ pumps).
 3. **Mathematical Optimization:** Answers *"Out of infinitely many valid plans, which exact plan is best?"*
+
+To translate a business problem into an optimization model (Figure 1.1), we separate **what we choose**—the decision variables $x = (x_1, x_2)$—from **what we are given**—the fixed parameters $(c, A, b)$, where $c$ holds unit profits or costs, $A$ holds resource usage rates, and $b$ holds resource limits. These combine into an objective function $f(x)$ to maximize or minimize and constraints $g(x) \le b$ that any valid plan must obey, so a solver can return the **optimal decision $x^*$** (the star superscript $^*$ always denotes "optimal"):
 
 <MermaidDiagram
   chart={`flowchart LR
-    A["Business Problem"] --> B["Decision Variables x"]
-    A --> C["Parameters c, A, b"]
+    A["Operational Bottleneck"] --> B["Decision Variables x"]
+    A --> C["Fixed Parameters c, A, b"]
     B --> D["Objective Function f(x)"]
     B --> E["Constraints g(x) <= b"]
     C --> D
@@ -44,16 +72,21 @@ If you only sold one product, no mathematics would be needed—you would simply 
     D --> F["Optimization Solver"]
     E --> F
     F --> G["Optimal Decision x*"]`}
-  caption="Figure 1.1: Translating an operational bottleneck into a mathematical optimization model."
+  caption="Figure 1.1: Translating an operational bottleneck into decision variables x, parameters (c, A, b), objective f(x), constraints g(x) <= b, and optimal decision x*."
 />
 
-## 3. First-Principles Formulation
+Models also differ in how they treat uncertainty:
+- **Deterministic models** assume every parameter ($c, A, b$) is known with $100\%$ certainty—like our workshop's fixed $100$ machine-hours and known unit profits.
+- **Stochastic models** explicitly model uncertain parameters (such as random weekly customer demand) using probability distributions, balancing expected costs and risks (explored in Exercise 1.5 and Part V).
+
+## 5. First-Principles Formulation & Core Terminology
 
 <Definition number="1.1" title="Core Anatomy of an Optimization Model">
-- **Decision Variables ($x$):** Quantities we control ($x_1$ = valves/week, $x_2$ = pumps/week).
+- **Decision Variables ($x$):** Quantities we control ($x_1$ = Industrial Valves/week, $x_2$ = Hydraulic Pumps/week).
 - **Parameters:** Fixed problem data ($40$, $50$, $100$, $80$).
-- **Objective Function ($Z$):** Scalar performance measure: $Z(x_1, x_2) = 40x_1 + 50x_2$.
+- **Objective Function ($Z$):** A **scalar** performance measure—meaning a single plain number (such as total weekly profit in USD), rather than a multi-entry list or vector: $Z(x_1, x_2) = 40x_1 + 50x_2$.
 - **Constraints:** Hard physical or business limits on $x$.
+- **Slack & Binding Constraints:** For any upper-limit ($\le$) constraint, **slack** is the unused leftover capacity ($b_i - \text{amount used} \ge 0$). If slack equals $0$, the constraint is **binding**—it is $100\%$ utilized and actively restricts higher output.
 </Definition>
 
 Checking units on both sides of every inequality prevents 90% of modeling errors (below, `s.t.` stands for **"subject to"**):
@@ -64,7 +97,13 @@ Checking units on both sides of every inequality prevents 90% of modeling errors
   caption="Complete workshop optimization model."
 />
 
-## 4. Multiple Worked Examples & Interactive Sandbox
+When we hand a model like Eq. (1.1) to a solver, four distinct outcomes can occur:
+- **Feasible:** A plan $(x_1, x_2)$ is **feasible** if it satisfies every constraint and non-negativity bound simultaneously.
+- **Infeasible:** A model is **infeasible** when contradictory limits leave zero valid plans (no point satisfies all constraints at once).
+- **Unbounded:** A model is **unbounded** when the feasible region stretches infinitely in a direction that improves the objective without bound—almost always signaling a missing physical capacity or demand cap in a real-world formulation.
+- **Alternative (Multiple) Optima:** Two or more distinct feasible plans tie for the exact same optimal objective value $Z^*$ (for example, when two products yield identical profit per bottleneck hour along a binding boundary).
+
+## 6. Multiple Worked Examples & Interactive Sandbox
 
 <WorkedExample number="1.1" title="Testing Candidate Production Plans from Scratch">
 #### 1. Problem & Given Data
@@ -129,7 +168,9 @@ Experiment interactively by toggling constraints on and off below to see when a 
   explanation="40(40) + 50(20) = 1600 + 1000 = 2600 USD."
 />
 
-Notice in the Python call below why we pass negative profit weights `c=[-40, -50]`: `scipy.optimize.linprog` **always minimizes** $c^T x$, so maximizing profit $40x_1 + 50x_2$ is identical to minimizing $-40x_1 - 50x_2$ and negating `-res.fun` back to $+2600$:
+In Python, we pass this model to `scipy.optimize.linprog` using standard matrix notation:
+- **Transpose $c^T x$:** If we stack our unit costs into a vertical column vector $c$ and variables into a column vector $x = [x_1, x_2]^T$, the **transpose** superscript $^T$ simply flips $c$ into a horizontal row so row-times-column multiplication yields a single scalar sum: $c^T x = c_1 x_1 + c_2 x_2$. Because `linprog` **always minimizes** $c^T x$, maximizing profit $40x_1 + 50x_2$ is identical to minimizing $-40x_1 - 50x_2$ (passing `c=[-40, -50]`) and negating `-res.fun` back to $+2600$.
+- **`A_ub` and `b_ub`:** `A_ub` is the matrix of **u**pper-**b**ound ($\le$) constraint coefficients—one row per limit (`[2, 1]` for Machining, `[1, 2]` for Assembly)—and `b_ub` is the list of corresponding **u**pper-**b**ound capacities (`[100, 80]`).
 
 <PythonCode
   filename="ch01_workshop.py"
@@ -315,15 +356,15 @@ A machine learning forecast $\hat{d} = 200$ tries to hit the **middle** of futur
 **2. Define Every Symbol & Unit**
 - $D$: random weekly customer demand (units: $\text{units/week}$), with predicted expected value $\hat{d} = \mathbb{E}[D] = 200\;\text{units/week}$.
 - $q \ge 0$: order quantity chosen before demand is observed (decision variable, units: $\text{units/week}$).
-- $h = 1$ USD/unit: overage (holding) cost per leftover unit when $q > D$.
-- $p = 15$ USD/unit: underage (stockout) penalty per missed unit when $D > q$.
+- $c_o = h = 1$ USD/unit: **overage** (holding) cost per leftover unit when $q > D$.
+- $c_u = p = 15$ USD/unit: **underage** (stockout) penalty per missed unit when $D > q$.
 - $C(q, D)$: weekly mismatch cost (units: $\text{USD/week}$).
 
 **3. Full Step-by-Step Mathematical Analysis**
 1. **Write the Mismatch Cost Function:**
-   $$C(q, D) = h \max(q - D, 0) + p \max(D - q, 0) = 1 \cdot \max(q - D, 0) + 15 \cdot \max(D - q, 0)$$
+   $$C(q, D) = c_o \max(q - D, 0) + c_u \max(D - q, 0) = 1 \cdot \max(q - D, 0) + 15 \cdot \max(D - q, 0)$$
 2. **Concrete Numerical Example Around $\hat{d} = 200$:**
-   Suppose actual demand $D$ is $180$ with probability $0.5$ or $220$ with probability $0.5$ (so the ML mean forecast is exact: $\mathbb{E}[D] = 0.5(180) + 0.5(220) = 200 = \hat{d}$).
+   Suppose actual demand $D \in \{180, 220\}$ takes value $180$ with probability $0.5$ or $220$ with probability $0.5$ (so the ML mean forecast is exact: $\mathbb{E}[D] = 0.5(180) + 0.5(220) = 200 = \hat{d}$).
    - **If you blindly order the point forecast $q = 200$:**
      - When $D = 180$: $20$ excess units cost $1 \times 20 = 20$ USD.
      - When $D = 220$: $20$ missed units cost $15 \times 20 = 300$ USD.
@@ -333,14 +374,20 @@ A machine learning forecast $\hat{d} = 200$ tries to hit the **middle** of futur
      - When $D = 220$: $0$ stockouts cost $0$ USD.
      - Expected cost: $\mathbb{E}[C(220, D)] = 0.5(40) + 0.5(0) = 20$ USD/week!
    Ordering $220$ cuts expected cost from $160$ USD down to $20$ USD—an **$8\times$ savings**!
-3. **General Optimality Condition (Newsvendor Critical Fractile):**
-   Increasing $q$ by $1$ unit incurs holding cost $h$ when $D \le q$ (probability $F(q) = \mathbb{P}(D \le q)$) and avoids stockout penalty $p$ when $D > q$ (probability $1 - F(q)$). Setting expected marginal cost to zero gives:
-   $$h F(q^*) - p\big(1 - F(q^*)\big) = 0 \implies (h + p) F(q^*) = p \implies F(q^*) = \frac{p}{p + h} = \frac{15}{15 + 1} = \frac{15}{16} = 0.9375$$
-   The optimal order $q^*$ sits at the **$93.75$th percentile** of demand, far above the $50$th-percentile point forecast $\hat{d} = 200$.
+3. **Discrete Cumulative Marginal Balance (Newsvendor Critical Fractile):**
+   Because $D \in \{180, 220\}$ is discrete, its cumulative distribution $F(q) = \mathbb{P}(D \le q)$ jumps in steps ($0$ for $q < 180$, $0.5$ for $180 \le q < 220$, and $1.0$ for $q \ge 220$), so we cannot simply set a continuous derivative to zero. Instead, evaluate the **marginal change** from adding the $q$-th unit (increasing order size from $q - 1$ to $q$):
+   - If $D \le q - 1$ (probability $F(q - 1)$), the $q$-th unit goes unsold and adds overage cost $c_o$.
+   - If $D \ge q$ (probability $1 - F(q - 1)$), the $q$-th unit meets demand and avoids underage penalty $c_u$.
+   $$\Delta \mathbb{E}[C](q) = c_o F(q - 1) - c_u\bigl(1 - F(q - 1)\bigr) = (c_u + c_o) F(q - 1) - c_u$$
+   Adding the $q$-th unit lowers expected cost as long as $\Delta \mathbb{E}[C](q) < 0$, i.e., $F(q - 1) < \frac{c_u}{c_u + c_o}$, and stops helping once $F(q) \ge \frac{c_u}{c_u + c_o}$. Hence the discrete optimum $q^*$ satisfies:
+   $$F(q^* - 1) < \frac{c_u}{c_u + c_o} \le F(q^*)$$
+   Here the critical fractile is $\frac{c_u}{c_u + c_o} = \frac{15}{15 + 1} = \frac{15}{16} = 0.9375$. At $q = 200$, $F(200) = 0.5 < 0.9375$ (ordering one more unit still saves $15(0.5) - 1(0.5) = 7$ USD in expectation!). At $q^* = 220$, we get:
+   $$F(219) = 0.5 < 0.9375 \le 1.0 = F(220)$$
+   confirming $q^* = 220$ is optimal—far above the point forecast $\hat{d} = 200$.
 
 **4. Geometric Picture & Sanity Check**
 - For any fixed $D$, $C(q, D)$ is an asymmetric V-shaped curve centered at $q = D$: steep slope $-15$ on the left (stockout cliff) and gentle slope $+1$ on the right (holding ramp).
-- **Sanity check on limits:** If holding and stockout costs were equal ($h = p$), the critical fractile would be $\frac{p}{p + p} = 0.50$, and ordering the median forecast would be optimal. Only when costs are asymmetric ($p \gg h$) does "plugging in the ML forecast" fail badly.
+- **Sanity check on limits:** If holding and stockout costs were equal ($c_o = c_u$), the critical fractile would be $\frac{c_u}{c_u + c_u} = 0.50$, and ordering the median forecast would be optimal. Only when costs are asymmetric ($c_u \gg c_o$) does "plugging in the ML forecast" fail badly.
 
 </ExpandableSolution>
 </Exercise>

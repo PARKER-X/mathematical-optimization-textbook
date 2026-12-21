@@ -1,0 +1,325 @@
+---
+title: "Metaheuristics & Routing Heuristics"
+slug: "metaheuristics-and-routing-heuristics"
+part: "part-05-advanced-or"
+partTitle: "Part V: Advanced Operations Research"
+partNumber: 5
+chapterNumber: 38
+description: "Constructive and local-search routing heuristics (Nearest Neighbor, 2-Opt, Clarke-Wright Savings with full trace, Christofides 1.5-approximation intuition), trajectory and population metaheuristics (Simulated Annealing, Tabu Search, Genetic Algorithms), and Hybrid Matheuristics (ALNS + MILP Set-Partitioning polishing)."
+learningObjectives:
+  - "Build fast TSP/VRP solutions with Nearest Neighbor, 2-Opt uncrossing, and the Clarke-Wright Savings algorithm."
+  - "Explain Christofides' 1.5-approximation guarantee for Metric TSP via MST plus minimum-weight odd-degree matching."
+  - "Design Simulated Annealing, Tabu Search, and permutation Genetic Algorithms that escape local optima."
+  - "Combine Adaptive Large Neighborhood Search (ALNS) with MILP Set-Partitioning polishing in modern routing engines."
+prerequisites:
+  - "Chapter 30: Network Optimization"
+  - "Chapter 34: Decomposition & Large-Scale Optimization"
+readingTime: "42 min"
+---
+
+## 1. Why Heuristics & Metaheuristics Matter for NP-Hard Routing
+
+Exact MILP formulations for the Traveling Salesperson Problem (TSP) and Capacitated Vehicle Routing Problem (CVRP) deliver provable optimality up to roughly $50$–$150$ stops—yet real-world parcel, grocery, and field-service SaaS platforms must dispatch **$500$ to $10{,}000$ stops in under $10$ seconds** whenever traffic shifts or rush orders arrive.
+
+**Heuristics** trade optimality proofs for polynomial-time speed:
+- **Constructive Heuristics** build a feasible route from scratch in milliseconds (Nearest Neighbor, Clarke-Wright Savings).
+- **Local Search** iteratively improves a tour inside a neighborhood until reaching a local optimum (2-Opt, Or-Opt, swap/relocate).
+- **Metaheuristics** guide local search *out* of local optima via controlled uphill moves (Simulated Annealing), memory lists (Tabu Search), population recombination (Genetic Algorithms), or destroy-and-repair perturbations (ALNS).
+
+---
+
+## 2. Constructive & Local-Search Routing Algorithms
+
+### Nearest Neighbor (NN) & the 2-Opt Uncrossing Move
+- **Nearest Neighbor ($O(n^2)$):** Start at depot $0$, greedily visit the closest unvisited stop, and return to $0$ after all nodes are visited. Fast, yet notoriously suffers from a **"long return edge" trap** when greedy early steps strand the final stop far from the depot.
+- **2-Opt Local Search ($O(n^2)$ per pass):** Remove two non-adjacent edges $(a, b)$ and $(c, d)$ from the tour and reconnect $(a, c)$ and $(b, d)$, reversing the sub-path between $b$ and $c$. Accept whenever the length change is negative:
+
+<EquationBlock
+  tex="\Delta = d(a, c) + d(b, d) - d(a, b) - d(c, d) < 0"
+  number="38.1"
+  caption="2-Opt improvement test: uncrosses intersecting segments and removes expensive detours in O(1) arithmetic."
+/>
+
+<WorkedExample number="38.1" title="5-Stop Metric TSP: Nearest Neighbor Trap Rescued by 2-Opt">
+Consider symmetric metric distances across stops $\{0, 1, 2, 3, 4\}$:
+$$
+D = \begin{bmatrix}
+0 & 2 & 3 & 4 & 5 \\
+2 & 0 & 2 & 3 & 3 \\
+3 & 2 & 0 & 2 & 4 \\
+4 & 3 & 2 & 0 & 2 \\
+5 & 3 & 4 & 2 & 0
+\end{bmatrix}.
+$$
+1. **Nearest Neighbor from Depot `0`:**
+   `0 -> 1` (`2`) $\to$ `1 -> 2` (`2`) $\to$ `2 -> 3` (`2`) $\to$ `3 -> 4` (`2`) $\to$ `4 -> 0` (`5`).
+   Tour is **`0 - 1 - 2 - 3 - 4 - 0`** with total length $2 + 2 + 2 + 2 + 5 = \mathbf{13}$.
+2. **2-Opt Improvement:**
+   Test removing edges $(1, 2)$ (cost $2$) and $(4, 0)$ (cost $5$), reconnecting $(1, 4)$ (cost $3$) and $(2, 0)$ (cost $3$):
+   $$\Delta = d(1, 4) + d(2, 0) - d(1, 2) - d(4, 0) = 3 + 3 - 2 - 5 = \mathbf{-1 < 0}!$$
+   Reversing segment `[2, 3, 4]` produces **`0 - 1 - 4 - 3 - 2 - 0`** with optimal length $2 + 3 + 2 + 2 + 3 = \mathbf{12}$!
+</WorkedExample>
+
+### Clarke-Wright Savings Algorithm (CVRP)
+For multi-vehicle Capacitated VRP (depot $0$, customer demands $q_i$, truck capacity $Q$), start with $n$ dedicated out-and-back routes `[0, i, 0]` of total cost $2\sum_{i=1}^n d_{0i}$. Merging routes ending at $i$ and starting at $j$ deletes two depot legs $(i, 0)$ and $(0, j)$ and adds direct arc $(i, j)$, saving:
+
+<EquationBlock
+  tex="s_{ij} = d_{0i} + d_{0j} - d_{ij}"
+  number="38.2"
+  caption="Clarke-Wright Savings score for merging customer i and customer j onto the same vehicle route."
+/>
+
+Sort all pairs $(i, j)$ in descending order of $s_{ij} > 0$, and merge $(i, j)$ whenever: (1) $i$ and $j$ belong to **different** routes, (2) both $i$ and $j$ are **exterior endpoints** adjacent to depot $0$ (not interior nodes!), and (3) combined route demand $\le Q$.
+
+<WorkedExample number="38.2" title="Clarke-Wright Savings Trace (Depot 0, 4 Customers, Capacity Q = 10)">
+#### 1. Inputs & Savings Matrix
+Customer demands are $q = \{1:4,\; 2:3,\; 3:5,\; 4:4\}$ with truck capacity $Q = 10$. Depot distances are $d_0 = \{1:10,\; 2:12,\; 3:15,\; 4:11\}$, and inter-customer distances are $d_{12}=6,\; d_{13}=14,\; d_{14}=12,\; d_{23}=9,\; d_{24}=13,\; d_{34}=6$.
+Compute all $s_{ij} = d_{0i} + d_{0j} - d_{ij}$ and sort descending:
+1. **$s_{34} = 15 + 11 - 6 = \mathbf{20}$**
+2. **$s_{23} = 12 + 15 - 9 = \mathbf{18}$**
+3. **$s_{12} = 10 + 12 - 6 = \mathbf{16}$**
+4. $s_{13} = 10 + 15 - 14 = 11$, $s_{24} = 12 + 11 - 13 = 10$, $s_{14} = 10 + 11 - 12 = 9$.
+
+#### 2. Step-by-Step Route Merging
+Start with 4 out-and-back routes (`[0-1-0]`, `[0-2-0]`, `[0-3-0]`, `[0-4-0]`), baseline cost $= 2(10 + 12 + 15 + 11) = \mathbf{96}$.
+1. **Check $(3, 4)$ ($s_{34} = 20$):** Load $q_3 + q_4 = 5 + 4 = 9 \le 10$ $\implies$ **Merge!** Route becomes **`[0-3-4-0]`** (load `9`, cost $15 + 6 + 11 = 32$, saved `20`).
+2. **Check $(2, 3)$ ($s_{23} = 18$):** Route containing `3` already carries load `9`; adding $q_2 = 3$ gives $12 > 10$ $\implies$ **Reject** (capacity violation!).
+3. **Check $(1, 2)$ ($s_{12} = 16$):** Load $q_1 + q_2 = 4 + 3 = 7 \le 10$ $\implies$ **Merge!** Route becomes **`[0-1-2-0]`** (load `7`, cost $10 + 6 + 12 = 28$, saved `16`).
+4. Remaining pairs $(1, 3), (2, 4), (1, 4)$ would combine the two routes (`7 + 9 = 16 > 10`) $\implies$ stop.
+
+Final dispatch uses $2$ trucks: **`[0-1-2-0]`** (load `7`, dist `28`) and **`[0-3-4-0]`** (load `9`, dist `32`), for total distance **$60$** (saving $20 + 16 = 36$ from the $96$ baseline!).
+</WorkedExample>
+
+### Christofides' $1.5$-Approximation for Metric TSP
+Can any polynomial heuristic guarantee a worst-case bound on Metric TSP (symmetric distances obeying the triangle inequality)? Nicos Christofides (1976) proved a classic **$1.5 \times \text{OPT}$** worst-case guarantee in three steps:
+1. Build a **Minimum Spanning Tree** $T$ (since deleting one edge from an optimal tour leaves a spanning tree, $\text{cost}(T) \le \text{OPT}$).
+2. Let $O \subset V$ be the set of odd-degree vertices in $T$ (always an even count by handshaking!). Find a **Minimum-Weight Perfect Matching** $M$ on $O$. Step 2 relies on **both symmetry and the triangle inequality**: by the triangle inequality, shortcutting an optimal TSP tour onto $O$ yields a cycle through $O$ of cost $\le \text{OPT}$, and by symmetry its alternating edges split into two valid undirected matchings on $O$, ensuring the cheaper matching satisfies $\text{cost}(M) \le \frac{1}{2}\,\text{OPT}$!
+3. Combine $T \cup M$ into an Eulerian multigraph (every vertex now has even degree, total cost $\le 1.5\,\text{OPT}$), trace an Eulerian circuit, and **shortcut** repeated vertices using the triangle inequality!
+
+---
+
+## 3. Trajectory & Population Metaheuristics
+
+Local search stops at the first valley (local optimum). Metaheuristics escape local minima through structured exploration:
+
+| Metaheuristic | Core Escape Mechanism | Key Hyperparameters | Routing Strength |
+| :--- | :--- | :--- | :--- |
+| **Simulated Annealing (SA)** | Accepts uphill moves ($\Delta > 0$) with Metropolis probability $p = e^{-\Delta / T}$ | Initial temp $T_0$, cooling $\alpha \in (0.9, 0.999)$ | Simple, fast anytime tuning on 2-Opt / swap neighborhoods |
+| **Tabu Search (TS)** | Forbids reversing recent moves for $\tau$ iterations (**tabu tenure**), unless **aspiration** beats global best | Tenure $\tau$, candidate list size | Strongest classical trajectory search for VRPTW |
+| **Genetic Algorithm (GA)** | Evolves a population via **Order Crossover (OX)** / PMX (preserving valid permutations) + mutation | Population size, crossover/mutation rates | Parallel exploration of diverse route structures |
+
+### Order Crossover (OX) in Permutation GAs
+Standard single-point bit crossover creates invalid tours with duplicate or missing stops! **Order Crossover (OX)** copies a contiguous slice `[i..j]` from Parent 1 directly into the child, then fills remaining slots in order from Parent 2 while skipping stops already copied—guaranteeing a 100% valid permutation every generation.
+
+---
+
+## 4. Hybrid Matheuristics: ALNS + MILP Polishing
+
+State-of-the-art commercial routing engines (OR-Tools, VROOM, enterprise dispatch SaaS) blend metaheuristics with Chapter 34's exact MILP decomposition:
+1. **Adaptive Large Neighborhood Search (ALNS):** At each iteration, probabilistically select a **Destroy operator** (remove $10\%$–$30\%$ of stops via *Random*, *Shaw Relatedness*, or *Worst-Cost Removal*) and a **Repair operator** (re-insert via *Greedy* or *Regret-$k$ Insertion*). Operator roulette weights adapt dynamically based on recent objective improvements.
+2. **Route-Pool MILP Polishing (Set Partitioning):** Record every distinct feasible vehicle route $r \in \mathcal{R}$ discovered across ALNS/SA/TS runs. Then solve a **Set Partitioning MILP** over the harvested route pool $\mathcal{R}$:
+   $$\min_{y_r \in \{0, 1\}} \sum_{r \in \mathcal{R}} c_r y_r \quad \text{s.t.} \quad \sum_{r:\, i \in r} y_r = 1 \;\;\forall \text{ customer } i, \qquad \sum_{r \in \mathcal{R}} y_r \le K_{\text{fleet}}.$$
+   Because MILP combines the best routes from *different* metaheuristic trajectories simultaneously, this hybrid matheuristic routinely beats pure ALNS by another $1\%$–$3\%$ with zero extra domain complexity!
+
+<PythonCode
+  filename="ch38_routing_metaheuristics.py"
+  code={`import math
+import random
+
+def route_cost(route, dist):
+    return sum(dist[route[i]][route[i + 1]] for i in range(len(route) - 1))
+
+def two_opt(route, dist):
+    """Best-improvement 2-Opt local search uncrossing a single tour."""
+    best = route[:]
+    improved = True
+    while improved:
+        improved = False
+        for i in range(1, len(best) - 2):
+            for j in range(i + 1, len(best) - 1):
+                a, b = best[i - 1], best[i]
+                c, d = best[j], best[j + 1]
+                delta = (dist[a][c] + dist[b][d]) - (dist[a][b] + dist[c][d])
+                if delta < -1e-9:
+                    best[i : j + 1] = reversed(best[i : j + 1])
+                    improved = True
+    return best
+
+def clarke_wright_cvrp(dist, demands, capacity):
+    """Parallel Clarke-Wright Savings algorithm for Capacitated VRP."""
+    n = len(demands) - 1  # node 0 is depot
+    routes = {i: [0, i, 0] for i in range(1, n + 1)}
+    route_load = {i: demands[i] for i in range(1, n + 1)}
+    node_route = {i: i for i in range(1, n + 1)}
+
+    savings = sorted(
+        ((dist[0][i] + dist[0][j] - dist[i][j], i, j) for i in range(1, n + 1) for j in range(i + 1, n + 1)),
+        reverse=True,
+    )
+    for s_val, i, j in savings:
+        if s_val <= 0:
+            break
+        ri, rj = node_route[i], node_route[j]
+        if ri == rj or route_load[ri] + route_load[rj] > capacity:
+            continue
+        r_i, r_j = routes[ri], routes[rj]
+        i_front, i_back = (r_i[1] == i), (r_i[-2] == i)
+        j_front, j_back = (r_j[1] == j), (r_j[-2] == j)
+        if not ((i_front or i_back) and (j_front or j_back)):
+            continue
+        seq_i = r_i[1:-1] if i_back else list(reversed(r_i[1:-1]))
+        seq_j = r_j[1:-1] if j_front else list(reversed(r_j[1:-1]))
+        routes[ri] = [0] + seq_i + seq_j + [0]
+        route_load[ri] += route_load[rj]
+        for node in seq_j:
+            node_route[node] = ri
+        del routes[rj], route_load[rj]
+    return list(routes.values())
+
+def simulated_annealing_tsp(init_tour, dist, t_start=10.0, alpha=0.95, iters=300, seed=42):
+    """Simulated Annealing over random 2-Opt neighborhoods."""
+    rng = random.Random(seed)
+    curr = init_tour[:]
+    curr_cost = route_cost(curr, dist)
+    n = len(curr) - 1
+    if n <= 2:
+        return curr, route_cost(curr, dist)
+    if n == 3:
+        return curr, curr_cost
+    best, best_cost = curr[:], curr_cost
+    T = t_start
+    for _ in range(iters):
+        while True:
+            i, j = sorted(rng.sample(range(1, n), 2))
+            if not (i == 1 and j == n - 1):
+                break
+        cand = curr[:]
+        cand[i : j + 1] = reversed(cand[i : j + 1])
+        cand_cost = route_cost(cand, dist)
+        delta = cand_cost - curr_cost
+        if delta < 0 or rng.random() < math.exp(-delta / max(T, 1e-9)):
+            curr, curr_cost = cand, cand_cost
+            if curr_cost < best_cost:
+                best, best_cost = curr[:], curr_cost
+        T *= alpha
+    return best, best_cost
+
+D_tsp = [
+    [0, 2, 3, 4, 5],
+    [2, 0, 2, 3, 3],
+    [3, 2, 0, 2, 4],
+    [4, 3, 2, 0, 2],
+    [5, 3, 4, 2, 0],
+]
+nn_tour = [0, 1, 2, 3, 4, 0]
+print("NN Tour:", nn_tour, "Cost:", route_cost(nn_tour, D_tsp))
+opt2 = two_opt(nn_tour, D_tsp)
+print("2-Opt Tour:", opt2, "Cost:", route_cost(opt2, D_tsp))
+sa_tour, sa_cost = simulated_annealing_tsp(nn_tour, D_tsp)
+print("SA Tour:", sa_tour, "Cost:", sa_cost)
+
+D_cw = [
+    [0, 10, 12, 15, 11],
+    [10, 0,  6, 14, 12],
+    [12, 6,  0,  9, 13],
+    [15, 14, 9,  0,  6],
+    [11, 12, 13, 6,  0],
+]
+cw_routes = [two_opt(r, D_cw) for r in clarke_wright_cvrp(D_cw, [0, 4, 3, 5, 4], capacity=10)]
+print("CW + 2-Opt Routes:", cw_routes, "Total Dist:", sum(route_cost(r, D_cw) for r in cw_routes))`}
+/>
+
+<NumericCheck
+  prompt="In Clarke-Wright Savings, depot distances are d(0, A) = 18 km and d(0, B) = 14 km, and the direct arc between customers is d(A, B) = 9 km. What is the exact savings s_AB from merging A and B?"
+  answer={23}
+  unit="km"
+  hint="Use s_AB = d(0, A) + d(0, B) - d(A, B)."
+  explanation="s_AB = 18 + 14 - 9 = 23 km saved by avoiding two return trips to the depot."
+/>
+
+<ChapterSummary>
+- **Constructive + Local Search** (**Nearest Neighbor**, **2-Opt**, **Clarke-Wright Savings**) generate feasible VRP/TSP routes in milliseconds, while **Christofides** proves a $1.5$-approximation bound on Metric TSP.
+- **Metaheuristics** (**Simulated Annealing**, **Tabu Search**, **Genetic Algorithms** with Order Crossover) escape local optima when neighborhoods get trapped.
+- **Hybrid Matheuristics** unite **ALNS** destroy-and-repair exploration with **Set-Partitioning MILP polishing** to power industrial dispatch SaaS.
+</ChapterSummary>
+
+<QuickCheck
+  question="In the Clarke-Wright Savings algorithm, suppose savings s_ij is the largest remaining positive pair, both routes fit under truck capacity Q, and i and j are on different routes—yet the algorithm STILL rejects merging them. Why?"
+  options={[
+    "Because at least one of i or j is already an interior node (not directly connected to the depot 0) on its current route",
+    "Because Clarke-Wright only merges odd-numbered customers",
+    "Because 2-Opt must run before every merge",
+  ]}
+  correctIndex={0}
+  explanation="Clarke-Wright merges two routes by deleting one depot leg from i and one depot leg from j and inserting (i, j). If a customer is already interior to its route, it has no depot leg left to delete without splitting the tour."
+/>
+
+## Exercises
+
+<Exercise number="38.1" level="Beginner" title="2-Opt Delta Calculation">
+A tour contains edges `(A, B)` of length $14$ and `(C, D)` of length $11$. Reversing the segment between `B` and `C` replaces them with `(A, C)` of length $8$ and `(B, D)` of length $12$. Compute $\Delta$ and state whether 2-Opt accepts the move.
+<ExpandableSolution>
+
+**Step-by-Step Derivation:**
+$$\Delta = d(A, C) + d(B, D) - d(A, B) - d(C, D) = 8 + 12 - 14 - 11 = 20 - 25 = \mathbf{-5}.$$
+Since $\Delta = -5 < 0$, 2-Opt **accepts** the swap, reducing total tour length by $5$ units.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="38.2" level="Beginner" title="Simulated Annealing Metropolis Acceptance">
+At temperature $T = 5.0$, Simulated Annealing proposes an uphill neighbor that worsens tour cost by $\Delta = +3.5$. Compute the exact Metropolis acceptance probability $p = e^{-\Delta / T}$.
+<ExpandableSolution>
+
+**Step-by-Step Derivation:**
+$$p = \exp\!\left(-\frac{3.5}{5.0}\right) = e^{-0.7} \approx \mathbf{0.4966}\;(49.66\%).$$
+Early in the search (high $T$), moderate uphill moves have nearly a $50\%$ chance of acceptance to escape shallow local valleys; as $T \to 0$, $e^{-\Delta / T} \to 0$ and SA freezes into pure greedy descent.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="38.3" level="Intermediate" title="Tabu Search Aspiration Override">
+Why would Tabu Search freeze out a genuinely optimal tour without an **aspiration criterion**, and how does aspiration prevent that failure?
+<ExpandableSolution>
+
+**Intuition & Structural Insight:**
+Tabu status is typically stored at the **attribute/edge level** (e.g., "forbid removing edge $(a, b)$ for $7$ iterations") rather than storing full visited tours. Consequently, a tabu attribute can accidentally block a move leading to an unvisited tour that is strictly better than any solution seen so far! The **aspiration criterion** overrides tabu status whenever a candidate move achieves a strictly better objective than the incumbent global best $f(x_{\text{cand}}) < f(x^*)$, preserving safety against cycling while never missing a new record.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="38.4" level="Intermediate" title="Christofides Odd-Degree Matching Bound">
+In a $6$-city Metric TSP instance, the Minimum Spanning Tree $T$ has total weight $42$, and the Minimum-Weight Perfect Matching $M$ on $T$'s odd-degree vertices has weight $15$. What upper bound does Christofides guarantee, and what is the tightest lower bound implied by $T$?
+<ExpandableSolution>
+
+**Step-by-Step Analysis:**
+- **Lower Bound from MST:** Any optimal TSP tour minus one edge is a spanning tree, so $\text{OPT} \ge w(T) = \mathbf{42}$.
+- **Christofides Upper Bound:** The Eulerian multigraph $T \cup M$ has total weight $42 + 15 = \mathbf{57}$ (and triangle-inequality shortcutting can only reduce or preserve $57$). Thus $42 \le \text{OPT} \le \text{Tour}_{\text{Christofides}} \le 57$, certifying an optimality gap of at most $(57 - 42)/57 \approx 26.3\%$ (strictly tighter than the $1.5\times$ theoretical worst case).
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise number="38.5" level="Advanced" title="Set-Partitioning Polishing Over ALNS Routes">
+Suppose ALNS discovers 4 feasible capacity-respecting routes serving customers $\{1, 2, 3, 4\}$:
+- $r_1 = [0, 1, 2, 0]$ (cost `28`), $r_2 = [0, 3, 4, 0]$ (cost `32`)
+- $r_3 = [0, 1, 3, 0]$ (cost `39`), $r_4 = [0, 2, 4, 0]$ (cost `36`)
+Write the Set-Partitioning MILP objective and customer-coverage constraints, and find the optimal route combination if $K_{\text{fleet}} = 2$.
+<ExpandableSolution>
+
+**Step-by-Step MILP Formulation:**
+Let $y_k \in \{0, 1\}$ select route $r_k$:
+$$\min \; 28 y_1 + 32 y_2 + 39 y_3 + 36 y_4$$
+subject to exact single-visit coverage for every customer and fleet cap:
+- Customer 1: $y_1 + y_3 = 1$
+- Customer 2: $y_1 + y_4 = 1$
+- Customer 3: $y_2 + y_3 = 1$
+- Customer 4: $y_2 + y_4 = 1$
+- Fleet cap: $y_1 + y_2 + y_3 + y_4 \le 2$
+
+Only two feasible partitions exist:
+- Pair $(r_1, r_2)$ ($y_1 = y_2 = 1$): total cost $28 + 32 = \mathbf{60}$.
+- Pair $(r_3, r_4)$ ($y_3 = y_4 = 1$): total cost $39 + 36 = 75$.
+The Set-Partitioning MILP selects **`{r_1, r_2}`** at optimal cost **$60$**.
+
+</ExpandableSolution>
+</Exercise>

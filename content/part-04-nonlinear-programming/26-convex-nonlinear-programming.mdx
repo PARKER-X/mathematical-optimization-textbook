@@ -16,10 +16,12 @@ readingTime: "24 min"
 
 ## 1. Problem Statement & The Hierarchy of Convex Optimization
 
-Why do quantitative funds, energy dispatchers, and robotics teams work hard to cast problems inside **Convex Optimization**? Because in general nonconvex NLP, gradient descent can stall in a poor local valley with zero proof of how far away the true optimum lies. In convex NLP ($f, g_i$ convex, $h_j$ affine), **Chapter 6** and **Chapter 25 (Slater's condition)** unite to guarantee **any KKT point is globally optimal**:
-- **Nested Hierarchy ($\text{LP} \subset \text{QP} \subset \text{QCQP} \subset \text{SOCP} \subset \text{SDP}$):** Every simpler family sits inside the next more expressive convex cone.
-- **QP (`w^T Sigma w`):** Powers Markowitz portfolio variance minimization (**Case Study 7, Ch. 42**) and Model Predictive Control.
-- **SOCP (`||A_i x||_2 <= b_i`):** Encodes Euclidean norm balls, geometric distance bounds, and **ellipsoidal uncertainty sets** (**Chapter 32**).
+Why do quantitative funds, energy dispatchers, and robotics teams work hard to cast problems inside **Convex Optimization**? Because in general nonconvex NLP, gradient descent can stall in a poor local valley with zero proof of how far away the true optimum lies. In convex NLP ($f, g_i$ convex, $h_j$ affine), **Chapter 6** and **Chapter 25** separate KKT theory into two distinct pillars:
+- **KKT Sufficiency (Convexity + Differentiability):** Whenever $f$ and all $g_i$ are convex and differentiable and $h_j$ are affine, any point satisfying the KKT conditions is **guaranteed to be globally optimal** (no constraint qualification required for sufficiency).
+- **KKT Necessity (Slater's Condition):** Conversely, if **Slater's condition** holds (there exists a strictly feasible interior point $\tilde{x}$ with $g_i(\tilde{x}) < 0$ for nonlinear convex inequalities and $h_j(\tilde{x}) = 0$) and the functions are differentiable at a global optimum $x^*$, then KKT multipliers must exist at $x^*$ (and strong duality holds). *(Note: Euclidean norm constraints $\|A_i x + b_i\|_2 \le c_i^T x + d_i$ in SOCP are **non-differentiable at the cone tip** $A_i x + b_i = 0$, where smooth KKT gradients are replaced by subgradients or conic/Lorentz-cone duality.)*
+- **Nested Hierarchy ($\text{LP} \subset \text{Convex QP} \subset \text{Convex QCQP} \subset \text{SOCP} \subset \text{SDP}$):** Every simpler convex family sits inside the next more expressive convex cone (whereas nonconvex QPs and QCQPs fall outside this hierarchy and are NP-hard in general).
+- **Convex QP (`w^T Sigma w`):** Powers Markowitz portfolio variance minimization (**Case Study 7, Ch. 47**) and Model Predictive Control.
+- **SOCP (`||A_i x + b_i||_2 <= c_i^T x + d_i`):** Encodes Euclidean norm balls, geometric distance bounds, and **ellipsoidal uncertainty sets** (**Chapter 33**).
 - **Solver Guarantee Metric:** Always verify Disciplined Convex Programming (`prob.is_dcp()`) and `prob.status in (OPTIMAL, OPTIMAL_INACCURATE)` in `CVXPY` (`Clarabel`/`OSQP`/`SCS`).
 
 ## 2. Worked Examples & CVXPY
@@ -56,6 +58,55 @@ prob.solve()
 print("SOCP optimum:", np.round(x.value, 4), "Value:", round(prob.value, 4))`}
 />
 
+<WorkedExample number="26.3" title="Geometric Programming (Posynomial to Convex Log-Exp)">
+#### 1. Nonconvex Posynomial Form
+Minimize enclosure perimeter $f_0(w, h) = 2w + 8h$ subject to minimum area $w h \ge 4$ (in standard posynomial form: $4 w^{-1} h^{-1} \le 1$) with $w, h > 0$. Notice $4 w^{-1} h^{-1}$ is nonconvex in $(w, h)$!
+
+> **Posynomial vs. Signomial Restriction:** Standard Geometric Programming (GP) requires the objective and all upper-bounded inequality constraints ($g_i(x) \le 1$) to be **posynomials** (sums of monomials with strictly **positive** coefficients $c_k > 0$), and equality constraints to be single-term **monomials**. Allowing any negative coefficient creates a **signomial**, which turns the log-exp transform into a difference-of-convex program that is **nonconvex** in general.
+
+#### 2. Exact Log-Exp Convexification
+Substitute $y_1 = \ln w$ and $y_2 = \ln h$ ($w = e^{y_1}, \; h = e^{y_2}$) and take logarithms of both objective and constraint:
+$$\min_{y_1, y_2} \; \ln\!\left(2e^{y_1} + 8e^{y_2}\right) = \operatorname{LSE}(y_1 + \ln 2, \; y_2 + \ln 8) \quad \text{s.t.} \quad \ln(4) - y_1 - y_2 \le 0.$$
+Log-sum-exp ($\operatorname{LSE}$) is strictly convex and $\ln(4) - y_1 - y_2 \le 0$ is affine! By KKT stationarity, $2e^{y_1} = 8e^{y_2} \implies w = 4h$; binding $wh = 4$ gives $4h^2 = 4 \implies h^* = 1, \; w^* = 4$ ($y^* = [\ln 4, 0]$), with exact optimal cost **$f_0^* = 2(4) + 8(1) = 16$**.
+</WorkedExample>
+
+<WorkedExample number="26.4" title="Semidefinite Programming (Eigenvalue & LMI Bound)">
+#### 1. Linear Matrix Inequality (LMI) Problem
+Minimize $4x_1 + x_2$ subject to the symmetric $2 \times 2$ positive semidefinite cone constraint:
+$$X(x_1, x_2) = \begin{bmatrix} x_1 & 2 \\ 2 & x_2 \end{bmatrix} \succeq 0 \quad (\text{every eigenvalue } \lambda_k(X) \ge 0).$$
+
+#### 2. Exact Algebraic Solution & Slater's Condition ($X \succ 0$)
+For an SDP, **strong duality** (zero duality gap and dual attainment) relies on **Slater's condition**: existence of a strictly feasible point $\tilde{x}$ making the LMI matrix **strictly positive definite** ($X(\tilde{x}) \succ 0$, all eigenvalues strictly positive). Here $\tilde{x} = (3, 3)$ yields $X(3, 3) = \begin{bmatrix} 3 & 2 \\ 2 & 3 \end{bmatrix}$ with eigenvalues $\{1, 5\} > 0$, so $X(3,3) \succ 0$ and Slater's condition holds!
+
+By Sylvester's criterion, a symmetric $2 \times 2$ matrix is positive semidefinite iff $x_1 \ge 0$, $x_2 \ge 0$, and $\det(X) = x_1 x_2 - 4 \ge 0$ ($x_1 x_2 \ge 4$). Applying AM-GM:
+$$4x_1 + x_2 \ge 2\sqrt{4 x_1 x_2} \ge 2\sqrt{16} = 8,$$
+with equality when $4x_1 = x_2$ and $x_1 x_2 = 4 \implies \mathbf{x^* = (1, 4)}$ and **$Z^* = 8$**. Check eigenvalues of $X^* = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$: $\operatorname{tr}(X^*) = 5$ and $\det(X^*) = 0 \implies \lambda(X^*) = \{0, 5\} \ge 0$.
+</WorkedExample>
+
+<PythonCode
+  filename="ch26_gp_and_sdp.py"
+  code={`import cvxpy as cp
+import numpy as np
+
+# 1. Geometric Program via convex log-exp transform (y1=ln(w), y2=ln(h))
+y = cp.Variable(2)
+log_obj = cp.log_sum_exp(cp.hstack([y[0] + np.log(2.0), y[1] + np.log(8.0)]))
+gp_prob = cp.Problem(cp.Minimize(log_obj), [np.log(4.0) - y[0] - y[1] <= 0])
+assert gp_prob.is_dcp()
+gp_prob.solve()
+w_star, h_star = np.exp(y.value)
+print(f"GP:  w*={w_star:.4f}, h*={h_star:.4f}, cost={np.exp(gp_prob.value):.4f}")
+
+# 2. Semidefinite Program (SDP): min 4*x1 + x2 s.t. [[x1, 2], [2, x2]] >> 0
+x1, x2 = cp.Variable(), cp.Variable()
+X = cp.bmat([[x1, 2.0], [2.0, x2]])
+sdp_prob = cp.Problem(cp.Minimize(4 * x1 + x2), [X >> 0])
+assert sdp_prob.is_dcp()
+sdp_prob.solve()
+eigvals = np.linalg.eigvalsh(X.value)
+print(f"SDP: x*=({x1.value:.4f}, {x2.value:.4f}), opt={sdp_prob.value:.4f}, eigvals={np.round(eigvals, 4)}")`}
+/>
+
 <NumericCheck
   prompt="In ch26_socp_cvxpy.py (min -3*x1 - 4*x2 s.t. x1^2 + x2^2 <= 25), what is the optimal value of 3*x1 + 4*x2?"
   answer={25}
@@ -69,14 +120,14 @@ print("SOCP optimum:", np.round(x.value, 4), "Value:", round(prob.value, 4))`}
 </ChapterSummary>
 
 <QuickCheck
-  question="Under Slater's condition for a convex optimization problem, what holds for any point satisfying the 4 KKT conditions?"
+  question="Under Slater's condition for a differentiable convex optimization problem, what holds for KKT points and global optima?"
   options={[
-    "It may only be a local saddle point",
-    "It is guaranteed to be a global optimum",
-    "It must lie at a vertex",
+    "A KKT point may only be a local saddle point",
+    "KKT conditions are both necessary (via Slater's condition) and sufficient for global optimality",
+    "The optimum must lie at a vertex",
   ]}
   correctIndex={1}
-  explanation="For convex programs, KKT conditions are both necessary (under Slater's condition) and sufficient for global optimality."
+  explanation="For differentiable convex programs, KKT conditions are sufficient for global optimality, and under Slater's condition they are also necessary."
 />
 
 ## Exercises

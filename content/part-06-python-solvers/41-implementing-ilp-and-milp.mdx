@@ -4,13 +4,13 @@ slug: "implementing-ilp-and-milp"
 part: "part-06-python-solvers"
 partTitle: "Part VI: Python and Optimization Solvers"
 partNumber: 6
-chapterNumber: 36
+chapterNumber: 41
 description: "Production-ready Python implementations of Knapsack, Supplier Selection, Warehouse Location, Workforce Scheduling, and Transportation MILPs."
 learningObjectives:
   - "Build indexed MILP models in PuLP/SciPy using dictionaries and lpSum."
   - "Configure MIP relative optimality gaps and time limits."
 prerequisites:
-  - "Chapter 35: Implementing Linear Programming"
+  - "Chapter 40: Implementing Linear Programming"
 readingTime: "26 min"
 ---
 
@@ -86,7 +86,7 @@ print("Status:", res.message, "Total Cost:", res.fun, "Open:", res.x[:2])`}
 
 ## 2. Supplier Selection & Transportation Example
 
-<WorkedExample number="36.1" title="Supplier Selection with Fixed Onboarding Fees (First Principles)">
+<WorkedExample number="41.1" title="Supplier Selection with Fixed Onboarding Fees (First Principles)">
 #### 1. Operational Scenario
 A procurement team must buy $D = 500$ units across candidate suppliers $s \in S$. Each supplier $s$ charges a fixed contract onboarding fee $F_s$ (USD), unit price $p_s$ (USD/unit), and has max production capacity $K_s$.
 
@@ -124,7 +124,7 @@ A procurement team must buy $D = 500$ units across candidate suppliers $s \in S$
 
 ## Exercises
 
-<Exercise number="36.1" level="Beginner" title="Binary vs Integer in PuLP">
+<Exercise number="41.1" level="Beginner" title="Binary vs Integer in PuLP">
 How do you declare an integer variable bounded between $0$ and $10$ vs. a binary variable in PuLP?
 <ExpandableSolution>
 
@@ -155,7 +155,7 @@ Notice how `PuLP` sets default bounds differently by category:
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="36.2" level="Intermediate" title="Adding Disaggregate Cuts">
+<Exercise number="41.2" level="Intermediate" title="Adding Disaggregate Cuts">
 How can you tighten the Facility Location LP relaxation in `ch36_facility_milp.py`?
 <ExpandableSolution>
 
@@ -190,7 +190,7 @@ Check the numbers from `ch36_facility_milp.py` (`North`: fixed $500$, cap $100$;
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="36.3" level="Intermediate" title="Maximum Open Warehouses Cap">
+<Exercise number="41.3" level="Intermediate" title="Maximum Open Warehouses Cap">
 Suppose management limits total open warehouses to at most $2$ out of $5$. Add the PuLP line.
 <ExpandableSolution>
 
@@ -218,7 +218,7 @@ Suppose the $5$ candidate warehouses have capacities $[60, 70, 50, 80, 40]$ and 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="36.4" level="Intermediate" title="SciPy milp Integrality Array">
+<Exercise number="41.4" level="Intermediate" title="SciPy milp Integrality Array">
 In `scipy.optimize.milp`, if variables `[x1, x2, y1]` have `x1, x2` continuous and `y1` integer, what should `integrality` be?
 <ExpandableSolution>
 
@@ -262,7 +262,7 @@ Notice that `scipy.optimize.milp` has **no separate "Binary" integrality code**:
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="36.5" level="Advanced" title="Reading Best Bound on Timeout">
+<Exercise number="41.5" level="Advanced" title="Reading Best Bound on Timeout">
 If an MILP hits `timeLimit=30` before reaching `0%` gap, how do you know how good the returned incumbent is?
 <ExpandableSolution>
 

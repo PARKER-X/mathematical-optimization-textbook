@@ -4,7 +4,7 @@ slug: "project-production-and-manufacturing"
 part: "part-07-case-studies"
 partTitle: "Part VII: Real-World Case Studies & Projects"
 partNumber: 7
-chapterNumber: 39
+chapterNumber: 44
 description: "Complete end-to-end case study and SaaS project: multi-product manufacturing mix with machine capacities, discrete machine setups (MILP), shadow-price bottleneck analysis, line-by-line Python walkthrough, and FastAPI SaaS blueprint."
 learningObjectives:
   - "Formulate both continuous LP and fixed-setup MILP production planning models."
@@ -39,7 +39,7 @@ Define integer batch quantities $x_p \in \mathbb{Z}_{\ge 0}$ and binary setup sw
 
 <EquationBlock
   tex="\max_{x, y} \sum_{p \in P} \left( r_p x_p - F_p y_p \right)"
-  number="39.1"
+  number="44.1"
   caption="Weekly gross profit minus fixed changeover setup costs."
 />
 
@@ -47,7 +47,7 @@ Every constraint exists for one explicit physical or contractual reason:
 
 <EquationBlock
   tex="\sum_{p \in P} \left( a_{mp} x_p + s_{mp} y_p \right) \le C_m \;\forall m \in M, \qquad D_p^{\min} y_p \le x_p \le D_p^{\max} y_p \;\forall p \in P"
-  number="39.2"
+  number="44.2"
   caption="Machine-hour capacity (production + setup) and semi-continuous tight Big-M linking."
 />
 
@@ -55,7 +55,7 @@ Notice why $D_p^{\max}$ is the **tightest valid Big-$M$**: when $y_p = 0$, $0 \l
 
 ## 4. Hand-Worked Synthetic Numerical Example
 
-<WorkedExample number="39.1" title="Manual Evaluation of Setup Combinations (2 Products)">
+<WorkedExample number="44.1" title="Manual Evaluation of Setup Combinations (2 Products)">
 #### 1. Synthetic Given Data
 Two products ($P_1$ Valve, $P_2$ Pump), Machining ($C_1 = 100\text{ hr}$, usage $a_{11}=2, a_{12}=1$), Assembly ($C_2 = 80\text{ hr}$, usage $a_{21}=1, a_{22}=2$), zero setup hours ($s_{mp} = 0$), setup costs $F_1 = 200$ USD, $F_2 = 150$ USD, margins $r_1 = 40$ USD, $r_2 = 50$ USD, $D_p^{\min} = 0$, and $D_1^{\max} = 60, D_2^{\max} = 50$.
 
@@ -233,7 +233,7 @@ solve_production_mix()`}
 
 ## Exercises
 
-<Exercise number="39.1" level="Beginner" title="Setup Linking Logic">
+<Exercise number="44.1" level="Beginner" title="Setup Linking Logic">
 Why does $x_p \le D_p^{\max} y_p$ enforce $x_p = 0$ when $y_p = 0$?
 <ExpandableSolution>
 
@@ -265,7 +265,7 @@ Every term in $D_p^{\min} y_p \le x_p \le D_p^{\max} y_p$ has units of $\text{un
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="39.2" level="Intermediate" title="Adding Overtime Capacity">
+<Exercise number="44.2" level="Intermediate" title="Adding Overtime Capacity">
 Modify Eq. (39.2) so machine $m$ can buy up to $O_m^{\max}$ hours of overtime $o_m \ge 0$ at cost $w_m$ USD/hr.
 <ExpandableSolution>
 
@@ -296,7 +296,7 @@ A rigid regular-shift limit $C_m$ can force the factory to reject profitable ord
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="39.3" level="Intermediate" title="Setup-Time Opportunity Cost">
+<Exercise number="44.3" level="Intermediate" title="Setup-Time Opportunity Cost">
 In `project_a_production_milp.py` (`cap["CNC"] = 120`, `setup_hrs["CNC"] = {4, 3, 6}`), how many CNC hours remain for unit production if all three lines are activated?
 <ExpandableSolution>
 
@@ -326,7 +326,7 @@ All terms are measured in $\text{hr/week}$. Exactly $13 / 120 \approx 10.83\%$ o
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="39.4" level="Advanced" title="Multi-Period Inventory Extension">
+<Exercise number="44.4" level="Advanced" title="Multi-Period Inventory Extension">
 Extend Eq. (39.2) to a $T$-week horizon where weekly demand $d_{pt}$ can be met from current production $x_{pt}$ or prior inventory $I_{p, t-1}$ (holding cost $h_p$).
 <ExpandableSolution>
 
