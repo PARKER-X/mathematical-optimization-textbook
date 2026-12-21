@@ -93,7 +93,7 @@ Final dispatch uses $2$ trucks: **`[0-1-2-0]`** (load `7`, dist `28`) and **`[0-
 ### Christofides' $1.5$-Approximation for Metric TSP
 Can any polynomial heuristic guarantee a worst-case bound on Metric TSP (symmetric distances obeying the triangle inequality)? Nicos Christofides (1976) proved a classic **$1.5 \times \text{OPT}$** worst-case guarantee in three steps:
 1. Build a **Minimum Spanning Tree** $T$ (since deleting one edge from an optimal tour leaves a spanning tree, $\text{cost}(T) \le \text{OPT}$).
-2. Let $O \subset V$ be the set of odd-degree vertices in $T$ (always an even count by handshaking!). Find a **Minimum-Weight Perfect Matching** $M$ on $O$ (pairing odd-degree nodes costs at most $\frac{1}{2}\,\text{OPT}$ because any optimal TSP tour alternates along $O$ into two disjoint matchings!).
+2. Let $O \subset V$ be the set of odd-degree vertices in $T$ (always an even count by handshaking!). Find a **Minimum-Weight Perfect Matching** $M$ on $O$. Step 2 relies on **both symmetry and the triangle inequality**: by the triangle inequality, shortcutting an optimal TSP tour onto $O$ yields a cycle through $O$ of cost $\le \text{OPT}$, and by symmetry its alternating edges split into two valid undirected matchings on $O$, ensuring the cheaper matching satisfies $\text{cost}(M) \le \frac{1}{2}\,\text{OPT}$!
 3. Combine $T \cup M$ into an Eulerian multigraph (every vertex now has even degree, total cost $\le 1.5\,\text{OPT}$), trace an Eulerian circuit, and **shortcut** repeated vertices using the triangle inequality!
 
 ---
@@ -181,11 +181,18 @@ def simulated_annealing_tsp(init_tour, dist, t_start=10.0, alpha=0.95, iters=300
     rng = random.Random(seed)
     curr = init_tour[:]
     curr_cost = route_cost(curr, dist)
+    n = len(curr) - 1
+    if n <= 2:
+        return curr, route_cost(curr, dist)
+    if n == 3:
+        return curr, curr_cost
     best, best_cost = curr[:], curr_cost
     T = t_start
-    n = len(curr) - 1
     for _ in range(iters):
-        i, j = sorted(rng.sample(range(1, n), 2))
+        while True:
+            i, j = sorted(rng.sample(range(1, n), 2))
+            if not (i == 1 and j == n - 1):
+                break
         cand = curr[:]
         cand[i : j + 1] = reversed(cand[i : j + 1])
         cand_cost = route_cost(cand, dist)

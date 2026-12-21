@@ -21,7 +21,7 @@ readingTime: "36 min"
 Solving a supply chain using "average demand" (**the flaw of averages**) fails catastrophically when stockout penalties dwarf holding costs!
 - **Two-Stage Stochastic Programming (RP):** Choose first-stage $x$ ("here-and-now" capacity) before observing scenario $\omega \in \Omega$ (probability $p_\omega$), then choose recourse $y_\omega$ ("wait-and-see" expedited shipping):
   $$\text{RP} = \min_{x \in \mathcal{X}} \; c^T x + \sum_{\omega \in \Omega} p_\omega Q(x, \omega).$$
-- **Value of the Stochastic Solution ($\text{VSS} = \text{EEV} - \text{RP} \ge 0$):** How much money you save by optimizing for uncertainty ($x^*_{\text{RP}}$) instead of solving the deterministic mean-demand model ($x_{\text{EV}}$) and evaluating it across scenarios ($\text{EEV}$).
+- **Value of the Stochastic Solution ($\text{VSS} = \text{EEV} - \text{RP} \ge 0$):** How much money you save by optimizing for uncertainty ($x^*_{\text{RP}}$) instead of solving the deterministic mean-demand model ($x_{\text{EV}}$) and evaluating it across scenarios ($\text{EEV}$). Defining a finite $\text{EEV}$ assumes **relatively complete recourse**: for every feasible first-stage decision $x \in \mathcal{X}$ (in particular $x_{\text{EV}}$) and every scenario $\omega \in \Omega$, the second-stage recourse problem $Q(x, \omega)$ remains feasible (otherwise $\text{EEV} = +\infty$ and the mean-value plan breaks completely in at least one scenario).
 - **Expected Value of Perfect Information ($\text{EVPI} = \text{RP} - \text{WS} \ge 0$):** Gap between the realistic Recourse Problem ($\text{RP}$) and an idealized crystal-ball Wait-and-See world ($\text{WS} = \mathbb{E}_\omega [\min_x c^T x + Q(x, \omega)]$)—telling a SaaS buyer the **exact dollar ceiling** worth paying for better forecasts! *(For maximization, flip signs: $\text{VSS} = \text{RP} - \text{EEV}$ and $\text{EVPI} = \text{WS} - \text{RP}$.)*
 
 <WorkedExample number="33.1" title="Discrete Newsvendor, VSS & EVPI (First Principles)">
@@ -67,9 +67,9 @@ Risk-neutral expectation $\mathbb{E}[\cdot]$ can still leave a $5\%$ catastrophi
 When historical probabilities are unreliable, **Robust Optimization** guarantees feasibility for **every** realization inside an uncertainty set $\mathcal{U}$:
 
 1. **Box ($\ell_\infty$) Uncertainty:** $a_j \in [\bar{a}_j - \hat{a}_j, \bar{a}_j + \hat{a}_j]$ with $x \ge 0$ gives the worst-case **LP** $\sum_j (\bar{a}_j + \hat{a}_j) x_j \le b$.
-2. **Bertsimas-Sim Budgeted ($\Gamma$) Uncertainty:** Assuming *every* parameter hits its worst case simultaneously is overly conservative. Cap the total number of parameters allowed to deviate to $\Gamma \in [0, n]$:
-   $$\sum_j \bar{a}_j x_j + \max_{\{S \cup \{t\} :\, S \subseteq J,\, t \in J \setminus S,\, |S| \le \lfloor\Gamma\rfloor\}} \left( \sum_{j \in S} \hat{a}_j |x_j| + (\Gamma - \lfloor\Gamma\rfloor)\hat{a}_t |x_t| \right) \le b.$$
-   By LP duality on the inner maximization, this dualizes cleanly into an **exact LP** with $n+1$ extra continuous variables $(p_j \ge 0, z \ge 0)$:
+2. **Bertsimas-Sim Budgeted ($\Gamma$) Uncertainty:** Assuming *every* parameter hits its worst case simultaneously is overly conservative. Cap the total number of parameters allowed to deviate to $\Gamma \in [0, n]$ using continuous deviation weights $\delta_j \in [0, 1]$ with $\sum_{j=1}^n \delta_j \le \Gamma$ (equivalently selecting the $\lfloor\Gamma\rfloor$ largest deviations in a subset $S$ at full weight $1$, plus one remaining element $t \in J \setminus S$ at fractional weight $\Gamma - \lfloor\Gamma\rfloor$ whenever $\Gamma < n$, and reducing cleanly to $\sum_{j=1}^n \hat{a}_j |x_j|$ when $\Gamma = n$):
+   $$\sum_{j=1}^n \bar{a}_j x_j + \max_{\delta \in [0, 1]^n :\, \sum_{j=1}^n \delta_j \le \Gamma} \sum_{j=1}^n \delta_j \hat{a}_j |x_j| \le b.$$
+   By LP duality on the inner maximization, this dualizes cleanly for all $\Gamma \in [0, n]$ into an **exact LP** with $n+1$ extra continuous variables $(p_j \ge 0, z \ge 0)$:
    $$\sum_j \bar{a}_j x_j + \Gamma z + \sum_j p_j \le b, \qquad z + p_j \ge \hat{a}_j x_j \;\; (x_j \ge 0).$$
 3. **Ellipsoidal ($\ell_2$) Uncertainty:** Requiring $\sum_j a_j x_j \le b$ for all $a = \bar{a} + P u$ with $\|u\|_2 \le \Omega$ yields the **Second-Order Cone Program (SOCP)** $\bar{a}^T x + \Omega \|P^T x\|_2 \le b$.
 

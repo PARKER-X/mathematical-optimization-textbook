@@ -63,7 +63,7 @@ $$
 Real executives rarely have one rigid objective; instead they juggle **targets** ("hit `750k` USD profit, ship at least $15$ units of Product 1, keep Product 2 under $12$ units") that cannot all be satisfied simultaneously. **Goal Programming (GP)** converts rigid targets $f_i(x) = g_i$ into feasible **soft goals** using non-negative **deviational variables** $d_i^-, d_i^+ \ge 0$:
 
 <EquationBlock
-  tex="f_i(x) + d_i^- - d_i^+ = g_i, \qquad d_i^-, d_i^+ \ge 0, \qquad d_i^- \cdot d_i^+ = 0 \text{ at optimum}"
+  tex="f_i(x) + d_i^- - d_i^+ = g_i, \qquad d_i^-, d_i^+ \ge 0, \qquad d_i^- \cdot d_i^+ = 0 \text{ at an optimal BFS}"
   number="37.2"
   caption="Goal constraint with underachievement (d_i^-) and overachievement (d_i^+) deviations."
 />
@@ -71,6 +71,7 @@ Real executives rarely have one rigid objective; instead they juggle **targets**
 - Penalize **$d_i^-$** when you want $f_i(x) \ge g_i$ (avoid falling short).
 - Penalize **$d_i^+$** when you want $f_i(x) \le g_i$ (avoid overshooting).
 - Penalize **$d_i^- + d_i^+$** for two-sided targets $f_i(x) \approx g_i$.
+- **Why $d_i^- \cdot d_i^+ = 0$ holds automatically:** Because the constraint columns for $d_i^-$ ($+1$) and $d_i^+$ ($-1$) are linearly dependent, any **basic feasible solution (Simplex vertex)** can keep at most one of $\{d_i^-, d_i^+\}$ positive; furthermore, whenever at least one of $(d_i^-, d_i^+)$ has a **strictly positive penalty weight** (and the other is non-negative), reducing both by $\min(d_i^-, d_i^+)$ strictly improves or preserves feasibility while never increasing cost.
 
 ### Archimedean (Weighted) vs. Preemptive (Lexicographic) GP
 1. **Archimedean GP:** Minimize a single weighted sum $\min \sum_i (w_i^- d_i^- + w_i^+ d_i^+)$, allowing trade-offs across goals according to relative penalty weights $w_i$.
@@ -95,20 +96,22 @@ Suppose a workshop faces hard machine limits $2x_1 + x_2 \le 40$ and $x_1 + 2x_2
 
 ## 3. Multi-Objective Optimization & Pareto Frontiers
 
-When two objectives $f_1(x)$ (e.g., API latency in ms) and $f_2(x)$ (cloud cost in USD/hr) cannot be reduced to a single dollar metric upfront, we seek the set of non-dominated trade-offs:
+When two objectives $f_1(x)$ (e.g., API latency in ms) and $f_2(x)$ (cloud cost in USD/hr) cannot be reduced to a single dollar metric upfront, we seek the set of non-dominated trade-offs (**assuming minimization** of all objectives $f_k(x)$; for maximization, flip $\le, <$ to $\ge, >$):
 
-- **Pareto Dominance:** Solution $x$ **dominates** $y$ ($x \succ y$) if $f_k(x) \le f_k(y)$ for all objectives $k$ and $f_j(x) < f_j(y)$ for at least one objective $j$.
+- **Pareto Dominance (assuming minimization):** Solution $x$ **dominates** $y$ ($x \succ y$) if $f_k(x) \le f_k(y)$ for all objectives $k$ and $f_j(x) < f_j(y)$ for at least one objective $j$.
 - **Pareto Frontier ($\mathcal{P}^*$):** The set of all feasible solutions not dominated by any other feasible solution.
 
 ### Why Weighted Sum Misses Nonconvex Pareto Points (and How $\epsilon$-Constraint Fixes It)
 - **Weighted Sum ($\min \sum_k w_k f_k(x),\; w_k > 0$):** Minimizes a supporting hyperplane. This finds every Pareto point on a **convex** frontier, **but completely skips Pareto-optimal points inside nonconvex ("inward dent") regions** regardless of how finely you sweep $w$!
-- **$\epsilon$-Constraint Method:** Optimize one primary objective while bounding all others as parametric constraints:
+- **$\epsilon$-Constraint Method (Weak vs. Strict Pareto):** Optimize one primary objective while bounding all others as parametric constraints:
 
 <EquationBlock
   tex="\min_{x \in \mathcal{X}} f_1(x) \quad \text{s.t.} \quad f_k(x) \le \epsilon_k \quad \forall k \in \{2, \dots, K\}"
   number="37.3"
-  caption="epsilon-Constraint formulation: sweeping epsilon recovers BOTH convex and nonconvex Pareto points."
+  caption="epsilon-Constraint formulation (assuming minimization): sweeping epsilon recovers BOTH convex and nonconvex frontiers; add a small augmentation + delta * sum_{k>=2} f_k(x) to rule out weakly Pareto-optimal ties."
 />
+
+*Weak vs. Strict Pareto Nuance:* Solving Equation (37.3) directly guarantees **weak Pareto optimality**—if alternative optima tie on $f_1(x)$ while leaving some $f_k(x) < \epsilon_k$ slack, one tied point could dominate another on $f_k$. To guarantee **strict Pareto optimality**, use the **Augmented $\epsilon$-Constraint** objective $\min f_1(x) + \delta \sum_{k=2}^K f_k(x)$ (with tiny $\delta > 0$, or lexicographically minimizing $f_2, \dots, f_K$ after fixing $f_1^*$).
 
 <WorkedExample number="37.3" title="Nonconvex Pareto Duality Gap: Weighted Sum vs. epsilon-Constraint">
 Consider four cloud architecture choices $(f_1\text{ latency ms},\; f_2\text{ cost USD/hr})$ to minimize:

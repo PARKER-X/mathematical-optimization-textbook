@@ -50,7 +50,7 @@ Never store plaintext API keys in `organizations`, and never hash raw keys with 
 Application `WHERE org_id = :org_id` filters fail silently the day an engineer writes a new SQL query and forgets the `WHERE` clause. Enabling **Postgres Row-Level Security (RLS)** enforces tenant isolation inside the database engine itself:
 
 - At the start of every request transaction, FastAPI executes `SET LOCAL app.current_org_id = '<uuid>'`.
-- Even if a developer writes `SELECT * FROM optimization_jobs;`, Postgres silently filters rows using the active RLS policy (`USING (org_id = current_setting('app.current_org_id', true)::uuid)`).
+- Even if a developer writes `SELECT * FROM optimization_jobs;`, Postgres silently filters rows using the active RLS policy (`USING (org_id = NULLIF(current_setting('app.current_org_id', true), '')::uuid)`).
 - Always attach `FORCE ROW LEVEL SECURITY` if the app connects as the table owner, and use a non-superuser role (`optsaas_app`) in production so RLS can never be bypassed accidentally.
 
 ### Atomic Concurrency Semaphores (Preventing Parallel Burst Races)
@@ -63,7 +63,10 @@ Suppose a Starter tenant has `max_concurrent_jobs = 1` and fires $5$ parallel `P
 <PythonCode
   filename="opt_saas/schema_rls.sql"
   lang="sql"
-  code={`-- Enable Postgres Row-Level Security on tenant-scoped tables
+  code={`-- Add Stripe customer mapping to organizations (from Ch. 49 schema.sql)
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS stripe_customer_id TEXT;
+
+-- Enable Postgres Row-Level Security on tenant-scoped tables
 ALTER TABLE dataset_versions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE dataset_versions FORCE ROW LEVEL SECURITY;
 
@@ -71,12 +74,12 @@ ALTER TABLE optimization_jobs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE optimization_jobs FORCE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation_datasets ON dataset_versions
-  USING (org_id = current_setting('app.current_org_id', true)::uuid)
-  WITH CHECK (org_id = current_setting('app.current_org_id', true)::uuid);
+  USING (org_id = NULLIF(current_setting('app.current_org_id', true), '')::uuid)
+  WITH CHECK (org_id = NULLIF(current_setting('app.current_org_id', true), '')::uuid);
 
 CREATE POLICY tenant_isolation_jobs ON optimization_jobs
-  USING (org_id = current_setting('app.current_org_id', true)::uuid)
-  WITH CHECK (org_id = current_setting('app.current_org_id', true)::uuid);
+  USING (org_id = NULLIF(current_setting('app.current_org_id', true), '')::uuid)
+  WITH CHECK (org_id = NULLIF(current_setting('app.current_org_id', true), '')::uuid);
 
 -- Idempotent compute usage ledger (one billable record per completed job)
 CREATE TABLE usage_events (
@@ -86,7 +89,7 @@ CREATE TABLE usage_events (
   solve_seconds NUMERIC(10, 4) NOT NULL CHECK (solve_seconds >= 0),
   peak_memory_mb NUMERIC(10, 2) NOT NULL CHECK (peak_memory_mb >= 0),
   num_vars INTEGER NOT NULL CHECK (num_vars >= 0),
-  compute_units NUMERIC(12, 4) NOT NULL CHECK (compute_units > 0),
+  compute_units INTEGER NOT NULL CHECK (compute_units > 0),
   stripe_meter_event_id TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -94,7 +97,7 @@ CREATE TABLE usage_events (
 ALTER TABLE usage_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE usage_events FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_usage ON usage_events
-  USING (org_id = current_setting('app.current_org_id', true)::uuid);`}
+  USING (org_id = NULLIF(current_setting('app.current_org_id', true), '')::uuid);`}
 />
 
 <PythonCode
@@ -124,8 +127,16 @@ redis.call("EXPIRE", key, ttl)
 return 1
 """
 
+async def get_db():
+    # Yield a request-scoped asyncpg connection from app.state.pg_pool inside a transaction
+    raise NotImplementedError("Wire asyncpg pool dependency from FastAPI app.state")
+
+async def get_redis():
+    # Return the shared redis.asyncio client from app.state.redis
+    raise NotImplementedError("Wire Redis client dependency from FastAPI app.state")
+
 async def authenticate_tenant(
-    db_conn,
+    db_conn=Depends(get_db),
     x_api_key: str | None = Header(default=None),
 ) -> dict:
     if not x_api_key or not x_api_key.strip():
@@ -193,14 +204,15 @@ Suppose a **Pro** customer executes two workloads during a billing cycle using E
    $$U_A = 1 \cdot \left(1 + \frac{256}{1024}\right) \cdot \left(1 + \frac{2{,}000}{50{,}000}\right) = 1 \cdot 1.25 \cdot 1.04 = 1.30\text{ CU}$$
 2. **Job B Compute Units:**
    $$U_B = 45 \cdot \left(1 + \frac{2{,}048}{1024}\right) \cdot \left(1 + \frac{25{,}000}{50{,}000}\right) = 45 \cdot 3.0 \cdot 1.5 = 202.50\text{ CU}$$
-3. **Total Metered Usage:** At `0.02 USD/CU` overage (beyond a plan's included allowance), Job A costs `0.026 USD` while the heavy MILP costs `4.05 USD`, matching actual cloud container CPU-RAM burn.
+3. **Total Metered Usage:** At `0.02 USD/CU` overage (beyond a plan's included allowance), Job A costs `0.026 USD` while the heavy MILP costs `4.05 USD`, matching actual cloud container CPU-RAM burn. *(In `billing_meter.py`, fractional CUs are rounded up via `billed_units = math.ceil(...)` before storing and emitting to Stripe so Postgres ledger rows and Stripe integer meter counts reconcile 1:1.)*
 
 </WorkedExample>
 
 <PythonCode
   filename="opt_saas/billing_meter.py"
   lang="python"
-  code={`import math
+  code={`import asyncio
+import math
 import uuid
 import stripe
 
@@ -218,8 +230,9 @@ async def record_and_emit_usage(
     solve_seconds: float,
     peak_memory_mb: float,
     num_vars: int,
-) -> float:
-    units = compute_billable_units(solve_seconds, peak_memory_mb, num_vars)
+) -> int:
+    raw_units = compute_billable_units(solve_seconds, peak_memory_mb, num_vars)
+    billed_units = max(1, math.ceil(raw_units))
     # 1. Atomic idempotent ledger insert: UNIQUE(job_id) prevents duplicate billing
     inserted = await db_conn.fetchval(
         """
@@ -234,18 +247,19 @@ async def record_and_emit_usage(
         solve_seconds,
         peak_memory_mb,
         num_vars,
-        units,
+        billed_units,
     )
     if inserted is None:
-        return 0.0  # Already metered on an earlier worker attempt
+        return 0  # Already metered on an earlier worker attempt
 
-    # 2. Emit Stripe Billing Meter event with deterministic identifier
-    event = stripe.billing.MeterEvent.create(
+    # 2. Emit Stripe Billing Meter event via threadpool (sync SDK) with matching integer units
+    event = await asyncio.to_thread(
+        stripe.billing.MeterEvent.create,
         event_name="opt_compute_units",
         identifier=f"job_{job_id}",
         payload={
             "stripe_customer_id": stripe_customer_id,
-            "value": str(math.ceil(units)),
+            "value": str(billed_units),
             "solve_seconds": f"{solve_seconds:.3f}",
             "peak_memory_mb": f"{peak_memory_mb:.1f}",
             "num_vars": str(num_vars),
@@ -256,7 +270,7 @@ async def record_and_emit_usage(
         event.identifier,
         inserted,
     )
-    return units`}
+    return billed_units`}
 />
 
 ## 4. Tiered ARQ Worker Pools, `RLIMIT_AS` Subprocesses, Heartbeats, Cancel & SSE
@@ -265,7 +279,7 @@ Running HiGHS or CBC inside the ARQ worker's own Python process creates two fata
 
 ### Production Worker Mechanics
 - **Tiered Queues:** Route jobs onto `queue:starter` (30s cap, 1 GB RAM), `queue:pro` (180s cap, 4 GB RAM), and `queue:enterprise` (900s cap, 16 GB RAM). Separate ARQ worker deployments consume each queue so Starter bursts never delay Enterprise SLAs.
-- **Subprocess Isolation with `RLIMIT_AS`:** Spawn each solve in a fresh child process (`multiprocessing.get_context("spawn")`) and apply `resource.setrlimit(resource.RLIMIT_AS, (ram_bytes, ram_bytes))` inside the child before importing/running the solver. If the solver exceeds its tier RAM ceiling, the child raises `MemoryError` or receives `SIGKILL` cleanly while the parent ARQ supervisor captures `peak_memory_mb` via `resource.getrusage(resource.RUSAGE_CHILDREN)` and marks the job `FAILED` with a clear message.
+- **Subprocess Isolation with `RLIMIT_AS`:** Spawn each solve in a fresh child process (`multiprocessing.get_context("spawn")`) and apply `resource.setrlimit(resource.RLIMIT_AS, (ram_bytes, ram_bytes))` inside the child before importing/running the solver. If the solver exceeds its tier RAM ceiling, the child raises `MemoryError` or receives `SIGKILL` cleanly while the parent ARQ supervisor captures each child's own `peak_memory_mb` (reported via `resource.getrusage(resource.RUSAGE_SELF).ru_maxrss` inside the subprocess rather than cumulative parent `RUSAGE_CHILDREN`) and marks the job `FAILED` with a clear message.
 - **Heartbeat & Reaper Loop:** While waiting for the child process, the parent supervisor refreshes `SET job:{id}:heartbeat 1 EX 15` every $5\text{ s}$. A background reaper task scans Postgres for `status = 'RUNNING'` jobs whose Redis heartbeat key has vanished (indicating a dead container) and safely marks them `FAILED` while decrementing `sem:org:{org_id}`.
 - **Cooperative & Signal Cancellation (`POST /v1/jobs/{id}/cancel`):** The API sets `SET job:{id}:cancel 1 EX 3600` in Redis. The parent supervisor polls that key every $250\text{ ms}$; if triggered, it sends `SIGTERM` to the solver child process (followed by `SIGKILL` after $2\text{ s}$), marks the job `CANCELLED` (or `FAILED` with `"Cancelled by user"`), and releases the semaphore.
 - **SSE Live Branch-and-Bound Gap Streaming (`GET /v1/jobs/{id}/events`):** The solver callback pushes progress snapshots (`incumbent`, `best_bound`, `gap_pct`) over a multiprocessing `Queue` to the parent supervisor, which publishes JSON events onto Redis Pub/Sub channel `job:{id}:events`. FastAPI streams those frames to the browser via `text/event-stream`.
@@ -279,9 +293,9 @@ Running HiGHS or CBC inside the ARQ worker's own Python process creates two fata
 <PythonCode
   filename="opt_saas/worker_pool.py"
   lang="python"
-  code={`import json
+  code={`import asyncio
+import json
 import multiprocessing as mp
-import os
 import resource
 import time
 from typing import Any, Dict
@@ -301,6 +315,8 @@ def _solver_child_entry(payload: dict, ram_mb: int, time_limit: int, event_q: mp
     from schemas import ProductionRequest
     from engine import execute_pipeline
 
+    # Wrapper emits coarse stage frames around execute_pipeline; for live mid-solve B&B ticks,
+    # push incumbent/bound updates directly to event_q from highspy or OR-Tools callbacks.
     event_q.put({"type": "progress", "incumbent": None, "best_bound": None, "gap_pct": None, "stage": "presolve"})
     req = ProductionRequest.model_validate(payload)
     result = execute_pipeline(req)
@@ -308,7 +324,9 @@ def _solver_child_entry(payload: dict, ram_mb: int, time_limit: int, event_q: mp
         obj = result["objective"]
         gap = round(float(result.get("mip_gap", 0.0)) * 100.0, 2)
         event_q.put({"type": "progress", "incumbent": obj, "best_bound": obj, "gap_pct": gap, "stage": "optimal"})
-    event_q.put({"type": "done", "result": result})
+    # Measure this specific child's peak RSS (KiB on Linux) so prior jobs never inflate peak_memory_mb
+    peak_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    event_q.put({"type": "done", "result": result, "peak_memory_mb": round(peak_kb / 1024.0, 2)})
 
 async def run_isolated_job(ctx: Dict[str, Any], job_id: str, org_id: str, tier: str, payload: dict) -> dict:
     redis = ctx["redis"]
@@ -324,6 +342,7 @@ async def run_isolated_job(ctx: Dict[str, Any], job_id: str, org_id: str, tier: 
     proc.start()
 
     final_result = None
+    peak_mb = 0.0
     last_hb = 0.0
     try:
         while proc.is_alive() or not event_q.empty():
@@ -340,13 +359,14 @@ async def run_isolated_job(ctx: Dict[str, Any], job_id: str, org_id: str, tier: 
                 if proc.is_alive():
                     proc.kill()
                 await redis.publish(f"job:{job_id}:events", json.dumps({"type": "cancelled"}))
-                return {"status": "FAILED", "error": "Cancelled by user"}
+                return {"status": "CANCELLED", "error": "Cancelled by user"}
 
             # 3. Forward Branch-and-Bound incumbent/bound/gap frames to SSE Pub/Sub
             while not event_q.empty():
                 msg = event_q.get_nowait()
                 if msg["type"] == "done":
                     final_result = msg["result"]
+                    peak_mb = float(msg.get("peak_memory_mb", 0.0))
                 else:
                     await redis.publish(f"job:{job_id}:events", json.dumps(msg))
 
@@ -354,12 +374,10 @@ async def run_isolated_job(ctx: Dict[str, Any], job_id: str, org_id: str, tier: 
             if now - t0 > limits["time_limit"] + 10:
                 proc.kill()
                 return {"status": "FAILED", "error": f"Exceeded {limits['time_limit']}s tier time limit"}
-            await ctx["sleep"](0.25)
+            await asyncio.sleep(0.25)
 
         proc.join()
         elapsed = round(time.monotonic() - t0, 4)
-        peak_kb = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
-        peak_mb = round(peak_kb / 1024.0, 2)
         if proc.exitcode != 0 or final_result is None:
             return {"status": "FAILED", "error": f"Solver subprocess exited with code {proc.exitcode}", "solve_seconds": elapsed, "peak_memory_mb": peak_mb}
         await redis.publish(f"job:{job_id}:events", json.dumps({"type": "completed", "result": final_result}))
@@ -380,34 +398,57 @@ async def run_isolated_job(ctx: Dict[str, Any], job_id: str, org_id: str, tier: 
   code={`import json
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
-from auth_rls import authenticate_tenant
+from auth_rls import authenticate_tenant, get_db, get_redis
 
 router = APIRouter(prefix="/v1/jobs", tags=["lifecycle"])
 
 @router.post("/{job_id}/cancel", status_code=202)
-async def cancel_job(job_id: str, tenant: dict = Depends(authenticate_tenant), redis=None, db=None):
+async def cancel_job(
+    job_id: str,
+    tenant: dict = Depends(authenticate_tenant),
+    redis=Depends(get_redis),
+    db=Depends(get_db),
+):
     row = await db.fetchrow("SELECT status FROM optimization_jobs WHERE id = $1", job_id)
     if not row:
         raise HTTPException(status_code=404, detail="Job not found")
-    if row["status"] in ("COMPLETED", "FAILED"):
+    if row["status"] in ("COMPLETED", "FAILED", "CANCELLED"):
         raise HTTPException(status_code=409, detail=f"Job already {row['status']}")
     await redis.set(f"job:{job_id}:cancel", "1", ex=3600)
     return {"job_id": job_id, "cancel_requested": True}
 
 @router.get("/{job_id}/events")
-async def stream_job_events(job_id: str, tenant: dict = Depends(authenticate_tenant), redis=None):
+async def stream_job_events(
+    job_id: str,
+    tenant: dict = Depends(authenticate_tenant),
+    redis=Depends(get_redis),
+    db=Depends(get_db),
+):
+    # Subscribe before querying DB so no completion frame can slip between read and subscribe
     pubsub = redis.pubsub()
     await pubsub.subscribe(f"job:{job_id}:events")
+    row = await db.fetchrow(
+        "SELECT status, result_summary FROM optimization_jobs WHERE id = $1",
+        job_id,
+    )
+    if not row:
+        await pubsub.unsubscribe(f"job:{job_id}:events")
+        raise HTTPException(status_code=404, detail="Job not found")
 
     async def event_generator():
         try:
+            if row["status"] in ("COMPLETED", "FAILED", "CANCELLED"):
+                ev_type = "cancelled" if row["status"] == "CANCELLED" else "completed"
+                payload = json.dumps({"type": ev_type, "status": row["status"], "result": row["result_summary"]})
+                yield f"data: {payload}\\n\\n"
+                return
             async for message in pubsub.listen():
                 if message["type"] != "message":
                     continue
                 payload = message["data"].decode("utf-8") if isinstance(message["data"], bytes) else message["data"]
                 yield f"data: {payload}\\n\\n"
                 parsed = json.loads(payload)
-                if parsed.get("type") in ("completed", "cancelled"):
+                if parsed.get("type") in ("completed", "cancelled", "failed"):
                     break
         finally:
             await pubsub.unsubscribe(f"job:{job_id}:events")
@@ -483,9 +524,22 @@ def diff_scenarios(base_req: ProductionRequest, override_patch: dict) -> dict:
     scen_req = ProductionRequest.model_validate({**base_req.model_dump(), **override_patch})
     scen_res = execute_pipeline(scen_req)
 
+    if base_res.get("x") is None or scen_res.get("x") is None:
+        return {
+            "infeasible": True,
+            "base_status": base_res.get("status"),
+            "scenario_status": scen_res.get("status"),
+            "diagnosis": scen_res.get("diagnosis") or base_res.get("diagnosis"),
+            "delta_objective": None,
+            "delta_x": None,
+            "bottleneck_shift": None,
+            "allowable_rhs": None,
+        }
+
     base_bind = {k for k, v in base_res["slack"].items() if abs(v) <= 1e-6}
     scen_bind = {k for k, v in scen_res["slack"].items() if abs(v) <= 1e-6}
     return {
+        "infeasible": False,
         "delta_objective": round(scen_res["objective"] - base_res["objective"], 2),
         "delta_x": {k: round(scen_res["x"][k] - base_res["x"][k], 4) for k in base_res["x"]},
         "bottleneck_shift": {
@@ -530,7 +584,7 @@ An engineer writes a new admin analytics route `GET /v1/jobs/recent` that execut
 <ExpandableSolution>
 
 1. **Tenant Request with `set_config(..., true)` (Non-Superuser `optsaas_app` Role):**
-   - Postgres evaluates the RLS policy `USING (org_id = current_setting('app.current_org_id', true)::uuid)` on every candidate row of `optimization_jobs`.
+   - Postgres evaluates the RLS policy `USING (org_id = NULLIF(current_setting('app.current_org_id', true), '')::uuid)` on every candidate row of `optimization_jobs`.
    - Even though the SQL string omitted `WHERE org_id = ...`, Postgres only returns the up-to-20 most recent jobs belonging to that authenticated organization—**zero cross-tenant data leakage**.
 2. **Superuser Connection Without `app.current_org_id`:**
    - In PostgreSQL, `SUPERUSER` and `BYPASSRLS` roles bypass `FORCE ROW LEVEL SECURITY` unconditionally! An internal cron connecting as `postgres` would see rows across all tenants.
@@ -570,7 +624,7 @@ Why is setting `resource.setrlimit(resource.RLIMIT_AS, ...)` inside a `spawn`ed 
    - Under `mem_limit: 2g`, if the solver uses `1.95 GB` and the ARQ Python supervisor uses `120 MB`, the Linux kernel OOM-killer terminates the highest-score process—often killing the ARQ worker itself or crashing mid-heartbeat, leaving Postgres rows stuck in `RUNNING` until the reaper fires and losing `peak_memory_mb` telemetry.
 2. **Child `RLIMIT_AS` Isolates the Blast Radius:**
    - Setting `RLIMIT_AS` inside the `spawn`ed child caps only that solve's virtual address space (for example, `1.5 GB` inside a `2 GB` container, leaving `500 MB` headroom for ARQ + Redis + Postgres clients).
-   - When the Branch-and-Bound tree tries to allocate past `RLIMIT_AS`, the allocator fails inside the child process cleanly; the parent ARQ supervisor stays alive, records `peak_memory_mb` via `getrusage(RUSAGE_CHILDREN)`, transitions the job to `FAILED` with `"Solver memory limit exceeded"`, publishes the SSE error frame, and releases the concurrency slot immediately.
+   - When the Branch-and-Bound tree tries to allocate past `RLIMIT_AS`, the allocator fails inside the child process cleanly; the parent ARQ supervisor stays alive, records `peak_memory_mb` reported by the child via `getrusage(RUSAGE_SELF)`, transitions the job to `FAILED` with `"Solver memory limit exceeded"`, publishes the SSE error frame, and releases the concurrency slot immediately.
 
 </ExpandableSolution>
 </Exercise>

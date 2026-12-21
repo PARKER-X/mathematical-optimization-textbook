@@ -25,9 +25,14 @@ A furniture maker produces **Desks ($x_1$)** and **Tables ($x_2$)** using Carpen
   caption="Classical two-product LP."
 />
 
-## 2. Slack, Surplus, and Binding Constraints
+## 2. Notation, Slack, Surplus, and Binding Constraints
 
-For any $\le$ constraint $a_i^T x \le b_i$, **slack** is $s_i = b_i - a_i^T x \ge 0$. For a $\ge$ constraint $a_i^T x \ge b_i$, **surplus** is $e_i = a_i^T x - b_i \ge 0$. When $s_i = 0$ (or $e_i = 0$), the constraint is **binding**—it actively restricts the solution.
+Before analyzing constraints, let's unpack the compact shorthand used throughout Linear Programming:
+- **Parameters $(c, A, b)$:** Fixed problem data from Eq. (7.1)—the unit profit vector $c = [40, 30]^T$, the resource-usage matrix $A = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ (one row per constraint), and the right-hand-side capacity vector $b = [10, 11]^T$.
+- **Row inequality $a_i^T x \le b_i$:** Here $a_i^T = [a_{i1}, a_{i2}, \dots, a_{in}]$ is the $i$-th row of matrix $A$ and $x = [x_1, x_2, \dots, x_n]^T$ is the column of decision variables. Multiplying row by column ($a_i^T x = a_{i1} x_1 + \dots + a_{in} x_n$) sums total usage of resource $i$, which must stay at or below capacity $b_i$.
+- **Optimal superscript ($^*$):** A star superscript—such as $x_1^*$, $x^*$, or $Z^*$—always marks an **optimal** decision or optimal objective value (never multiplication).
+
+For any $\le$ constraint $a_i^T x \le b_i$, **slack** is $s_i = b_i - a_i^T x \ge 0$ (unused capacity). For a $\ge$ constraint $a_i^T x \ge b_i$, **surplus** is $e_i = a_i^T x - b_i \ge 0$ (amount above the minimum floor). When $s_i = 0$ (or $e_i = 0$), the constraint is **binding**—it actively restricts the solution.
 
 ### Four Core Assumptions of Linear Programming
 Before trusting an LP model, check that your problem satisfies four structural assumptions:
@@ -42,11 +47,18 @@ Before trusting an LP model, check that your problem satisfies four structural a
 #### 1. Problem Setup
 Start with Eq. (7.1): $\max \; 40x_1 + 30x_2$ s.t. $2x_1 + x_2 \le 10$ (Carpentry), $x_1 + 2x_2 \le 11$ (Finishing), and add a minimum total output contract $x_1 + x_2 \ge 5$.
 
-#### 2. Evaluating at Vertex $(x_1, x_2) = (3, 4)$
+#### 2. Finding the Corner Vertex $(3, 4)$ & Evaluating Constraints
+To find where both Carpentry and Finishing run at $100\%$ capacity simultaneously, solve their boundary lines as a $2 \times 2$ linear system:
+1. Set $2x_1 + x_2 = 10$ (Carpentry) and $x_1 + 2x_2 = 11$ (Finishing).
+2. From the first equation, $x_2 = 10 - 2x_1$. Substitute into the second:
+   $$x_1 + 2(10 - 2x_1) = 11 \implies 20 - 3x_1 = 11 \implies 3x_1 = 9 \implies x_1^* = 3.$$
+3. Back-substitute to get $x_2^* = 10 - 2(3) = 4$. Thus the two walls intersect at vertex $(x_1^*, x_2^*) = (3, 4)$.
+
+Now evaluate slack, surplus, and profit at $(3, 4)$:
 1. **Carpentry slack:** $s_1 = 10 - (2(3) + 4) = 10 - 10 = 0\text{ hr}$. Because $s_1 = 0$, Carpentry is **binding** ($100\%$ utilized).
 2. **Finishing slack:** $s_2 = 11 - (3 + 2(4)) = 11 - 11 = 0\text{ hr}$. Also **binding**.
 3. **Order surplus:** $e_3 = (3 + 4) - 5 = 7 - 5 = 2\text{ units} > 0$. Because $e_3 > 0$, the minimum contract is **non-binding** (we exceed it by $2$ units).
-4. **Total Profit:** $40(3) + 30(4) = 120 + 120 = 240$ USD.
+4. **Total Optimal Profit ($Z^*$):** $Z^* = 40(3) + 30(4) = 120 + 120 = 240$ USD.
 </WorkedExample>
 
 <WorkedExample number="7.2" title="How to Spot a Redundant Constraint">
@@ -179,7 +191,7 @@ In the $(x_1, x_2)$-plane, $x_1 + x_2 \le 4$ restricts us to the lower-left tria
    Because $s_1, e_2, e_3 \ge 0$, their sum must be $\ge 0$, contradicting $-1$.
 
 #### 4. Verification
-Writing all three inequalities in $\le$ form ($x_1 + x_2 \le 4$, $-x_1 \le -3$, $-x_2 \le -2$) and summing with weights $y = [1, 1, 1]^T \ge 0$ gives $0 \cdot x_1 + 0 \cdot x_2 \le 4 - 3 - 2 = -1$, providing an exact infeasibility certificate: the LP is **infeasible**.
+Combining the three constraints in plain algebra—taking $1 \times (\text{budget cap})$ minus $1 \times (\text{each minimum quota})$—eliminates $x_1$ and $x_2$ completely and leaves $0 \le 4 - 3 - 2 = -1$. This simple weighted combination serves as an ironclad proof that no valid plan exists (in Chapter 12, we formalize such proofs as **Farkas infeasibility certificates** via LP Duality): the LP is **infeasible**.
 
 </ExpandableSolution>
 </Exercise>
@@ -217,18 +229,20 @@ In Eq. (7.1), if profit changes to $40x_1 + c_2 x_2$, what value of $c_2$ makes 
 <ExpandableSolution>
 
 #### 1. Intuition & Geometric / Economic Meaning
-Geometrically, the iso-profit lines $40x_1 + c_2 x_2 = Z_0$ slide outward in the direction of the gradient $c = [40, c_2]^T$. For the **entire** Carpentry edge $2x_1 + x_2 = 10$ to be optimal, the iso-profit line must lie flush (parallel) against that edge—meaning $c = [40, c_2]^T$ is a positive scalar multiple of the Carpentry constraint normal $a_1 = [2, 1]^T$. Economically, every Carpentry hour must yield the exact same marginal profit whether spent on Desks or Tables, so trading Desks for Tables along the Carpentry frontier leaves total profit unchanged!
+Think of a line of constant profit $40x_1 + c_2 x_2 = Z_0$ (an **iso-profit line**) sliding outward across the feasible region as target profit $Z_0$ rises. For the **entire** Carpentry edge $2x_1 + x_2 = 10$ to tie for maximum profit, the iso-profit line must lie completely flush against that edge—meaning both lines have the **exact same slope** (and profit increases outward away from $(0,0)$, requiring $c_2 > 0$). Economically, every Carpentry hour must earn the exact same profit whether spent on Desks or Tables, so trading Desks for Tables along the Carpentry frontier leaves total profit unchanged!
 
 #### 2. Symbols & Units
 - $x_1$ (desks), $x_2$ (tables), $c_1 = 40\text{ USD/desk}$, $c_2$ ($\text{USD/table}$).
-- Carpentry normal $a_1 = [2, 1]^T$ ($\text{hr/unit}$); gradient $c = [40, c_2]^T$ ($\text{USD/unit}$); multiplier $\lambda > 0$ ($\text{USD/Carpentry hr}$).
+- Carpentry boundary: $2x_1 + x_2 = 10$ ($\text{hr}$).
+- Iso-profit line: $40x_1 + c_2 x_2 = Z_0$ ($\text{USD}$).
 
 #### 3. Step-by-Step Calculations
-1. **Parallel gradient condition ($c = \lambda a_1$ with $\lambda > 0$):**
-   $$\begin{bmatrix} 40 \\ c_2 \end{bmatrix} = \lambda \begin{bmatrix} 2 \\ 1 \end{bmatrix} \implies \begin{cases} 40 = 2\lambda \implies \lambda = 20\text{ USD/hr}, \\ c_2 = 1 \cdot \lambda = 20\text{ USD/table}. \end{cases}$$
-2. **Slope check:** The Carpentry boundary $2x_1 + x_2 = 10$ has slope $\frac{dx_2}{dx_1} = -2$. Setting the iso-profit slope $-40 / c_2$ equal to $-2$:
+1. **Rewrite both lines in slope-intercept form ($x_2 = m x_1 + k$):**
+   - Carpentry edge: $x_2 = 10 - 2x_1 \implies \text{slope} = -2$.
+   - Iso-profit line: $x_2 = \frac{Z_0}{c_2} - \frac{40}{c_2} x_1 \implies \text{slope} = -\frac{40}{c_2}$.
+2. **Match slopes (with $c_2 > 0$ so higher $x_1, x_2$ increases profit):**
    $$-\frac{40}{c_2} = -2 \implies c_2 = 20\text{ USD/table}.$$
-   Notice why both products match per Carpentry hour: Desks earn $40 / 2 = 20\text{ USD/hr}$ and Tables earn $20 / 1 = 20\text{ USD/hr}$.
+3. **Economic sanity check (profit per Carpentry hour):** Desks earn $40 / 2 = 20\text{ USD/Carpentry hr}$ and Tables earn $20 / 1 = 20\text{ USD/Carpentry hr}$. Because both products pay identically per hour of the bottleneck, any mix along $2x_1 + x_2 = 10$ earns the exact same profit! (In vector terms, the objective coefficients $[40, c_2]$ are proportional to the Carpentry row $[2, 1]$ with multiplier $20\text{ USD/hr}$, the Carpentry shadow price we will explore in Chapter 12.)
 
 #### 4. Verification
 With $Z = 40x_1 + 20x_2$, evaluate all four corners of Eq. (7.1):
@@ -236,7 +250,7 @@ With $Z = 40x_1 + 20x_2$, evaluate all four corners of Eq. (7.1):
 - Carpentry intercept $(5, 0)$: $Z = 40(5) + 20(0) = 200\text{ USD}$ (Carpentry $10 \le 10$, Finishing $5 \le 11$).
 - Intersection $(3, 4)$: $Z = 40(3) + 20(4) = 120 + 80 = 200\text{ USD}$ (Carpentry $10 \le 10$, Finishing $11 \le 11$).
 - Finishing intercept $(0, 5.5)$: $Z = 40(0) + 20(5.5) = 110\text{ USD}$.
-Both endpoints $(5, 0)$ and $(3, 4)$ tie for the maximum $Z^* = 200\text{ USD}$, so every point $\theta(5, 0) + (1 - \theta)(3, 4)$ for $\theta \in [0, 1]$ along the Carpentry edge is optimal! (Dual check: $y_1^* = 20, \; y_2^* = 0$ gives $b^T y^* = 10(20) + 11(0) = 200\text{ USD} = Z^*$.)
+Both endpoints $(5, 0)$ and $(3, 4)$ tie for the maximum $Z^* = 200\text{ USD}$, so every point $\theta(5, 0) + (1 - \theta)(3, 4)$ for $\theta \in [0, 1]$ along the Carpentry edge is optimal!
 
 </ExpandableSolution>
 </Exercise>

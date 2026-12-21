@@ -289,9 +289,10 @@ const PIPELINE_STAGES = [
     detail: "Wrap the reusable optimization engine in FastAPI, Redis queues, versioned Postgres datasets, and scenario comparison views.",
     chapters: [
       { label: "Ch. 45: Facility & VRP", slug: "project-warehouse-location-and-vrp" },
-      { label: "Ch. 46: Inventory SaaS", slug: "project-inventory-and-workforce" },
-      { label: "Ch. 49: End-to-End SaaS", slug: "end-to-end-optimization-saas-project" },
-    ],
+        { label: "Ch. 46: Inventory SaaS", slug: "project-inventory-and-workforce" },
+        { label: "Ch. 49: End-to-End SaaS", slug: "end-to-end-optimization-saas-project" },
+        { label: "Ch. 50: Billing & Workers", slug: "production-saas-billing-workers-and-iis-ux" },
+      ],
   },
 ];
 
@@ -346,7 +347,7 @@ const STUDIO_TABS: Array<{ id: StudioTab; label: string; icon: React.ComponentTy
   { id: "lab", label: "1. Live Lab", icon: Sliders },
   { id: "course", label: "2. 12-Lesson Course", icon: BookOpen },
   { id: "api", label: "3. FastAPI Console", icon: Play },
-  { id: "code", label: "4. opt_saas/ Code (15 Files)", icon: Code2 },
+  { id: "code", label: "4. opt_saas/ Code (17 Files)", icon: Code2 },
   { id: "graph", label: "5. Solver Graph", icon: Compass },
   { id: "matrix", label: "6. Data Flow", icon: Layers },
 ];
@@ -363,7 +364,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
   const [openParts, setOpenParts] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {};
     parts.forEach((p, idx) => {
-      init[p.part] = idx < 2 || p.partNumber >= 7;
+      init[p.part] = idx < 2 || p.partNumber >= 6;
     });
     return init;
   });
@@ -1078,7 +1079,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                 From mathematical equations to commercial SaaS software
               </h2>
               <p className="mt-1 text-xs sm:text-sm text-muted">
-                Explore one unified tab at a time below—inspect all source/Docker files, test live FastAPI HTTP contracts, step through the 12-module course, or dive into Chapters 49–51 for billing, worker scaling &amp; 4 Micro-SaaS blueprints.
+                Explore one unified tab at a time below—inspect all 17 source/Docker files, test live FastAPI HTTP contracts, step through the 12-module course, or dive into Chapters 49–51 for billing, worker scaling &amp; 4 Micro-SaaS blueprints.
               </p>
             </div>
             <Link

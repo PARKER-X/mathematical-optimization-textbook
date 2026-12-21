@@ -42,8 +42,12 @@ Q_{\text{EPQ}}^* = \sqrt{\frac{2 K D}{h \left(1 - \frac{D}{p}\right)}}.
 $$
 
 ### Quantity Discounts (All-Units vs. Incremental)
-Suppliers often lower unit price $c(Q)$ at quantity breakpoints $b_1 < b_2$. Because total annual cost $TC(Q) = c(Q)D + \frac{K D}{Q} + \frac{h(Q) Q}{2}$ jumps discontinuously at breakpoints:
-- **Algorithm:** For each price tier $k$ from cheapest to most expensive, compute $Q_k^* = \sqrt{2 K D / h_k}$. If $Q_k^*$ falls inside tier $k$'s valid interval $[b_k, b_{k+1})$, evaluate $TC(Q_k^*)$; otherwise evaluate the tier's minimum feasible breakpoint $b_k$. Pick the global minimum across tiers.
+Suppliers often lower unit price $c_k$ at quantity breakpoints $0 = b_1 < b_2 < \dots < b_m < b_{m+1} = \infty$, creating two distinct contract structures (usually with holding cost $h_k = i \, c_k$):
+- **All-Units Discounts (entire batch priced at $c_k$ when $Q \in [b_k, b_{k+1})$):** Annual cost $TC_k(Q) = c_k D + \frac{K D}{Q} + \frac{h_k Q}{2}$ jumps discontinuously downward at each breakpoint. Starting from the **cheapest** tier $k = m$ down to $1$, compute $Q_k^* = \sqrt{2 K D / h_k}$:
+  - If $Q_k^* \in [b_k, b_{k+1})$, $Q_k^*$ is tier $k$'s global optimum—keep it as a candidate and **stop** checking more expensive tiers $j < k$ (since $TC_j(Q) > TC_k(Q)$ everywhere).
+  - If $Q_k^* < b_k$, $TC_k(Q)$ is strictly increasing on $[b_k, b_{k+1})$, so evaluate tier $k$'s left breakpoint **$b_k$** and continue to tier $k-1$.
+  - If $Q_k^* \ge b_{k+1}$, tier $k$ cannot hold the global optimum (its unconstrained minimum overshoots into a strictly cheaper tier $j > k$), so skip $b_k$ and continue. Pick the lowest cost among all retained candidates.
+- **Incremental Discounts (only marginal units in $[b_k, b_{k+1})$ cost $c_k$):** Cumulative purchase cost on $[b_k, b_{k+1})$ is continuous and piecewise linear, $C(Q) = F_k + c_k Q$ where $F_1 = 0$ and $F_k = \sum_{j=1}^{k-1} (c_j - c_{j+1}) b_{j+1} > 0$, giving **effective setup cost $K + F_k$** in $TC_k(Q) = c_k D + \frac{(K + F_k) D}{Q} + \frac{h_k Q}{2}$ (or average-value holding). Because $TC(Q)$ is continuous at every breakpoint $b_k$ with $TC'_-(b_k) > TC'_+(b_k)$, **the global minimum never occurs at a breakpoint**. Simply compute $Q_k^* = \sqrt{2(K + F_k)D / h_k}$ for each tier $k$, retain only those $Q_k^*$ lying strictly inside $(b_k, b_{k+1})$, and select the lowest-cost feasible candidate.
 
 ### Multi-Item Constrained EOQ (Lagrangian Multiplier)
 When $n$ SKUs share a warehouse budget or shelf capacity $\sum_{i=1}^n w_i Q_i \le W$, independent EOQ orders $Q_i^*$ may violate the warehouse cap. Introducing a dual multiplier $\lambda \ge 0$ on $\sum_i w_i Q_i - W$ yields the closed-form coupled policy:
@@ -77,7 +81,7 @@ Balancing marginal expected profit against marginal expected loss gives the **Cr
   caption="Newsvendor Critical Fractile balancing underage vs. overage risk."
 />
 
-For Normal demand $D \sim \mathcal{N}(\mu, \sigma^2)$, $Q^* = \mu + z^* \sigma$ where $\Phi(z^*) = \frac{c_u}{c_u + c_o}$.
+For **continuous** demand (such as Normal demand $D \sim \mathcal{N}(\mu, \sigma^2)$), equality holds exactly and $Q^* = \mu + z^* \sigma$ where $\Phi(z^*) = \frac{c_u}{c_u + c_o}$. For **discrete** integer demand, the optimal integer order quantity is the smallest $Q^*$ satisfying $F(Q^*) \ge \frac{c_u}{c_u + c_o}$.
 
 ---
 
@@ -89,8 +93,9 @@ In perpetual warehouse systems, you order batch $Q$ whenever inventory position 
 - Setting $R = \mu_{\text{LT}} + SS$ splits protection into **expected lead-time demand** plus **Safety Stock ($SS = z \sigma_{\text{LT}}$)**.
 
 ### Two Service Level Metrics (Type I vs. Type II)
+Assuming **full backordering** of unmet demand, **independent** daily demand and lead time, **at most one outstanding replenishment order** at a time (negligible order crossing), and lead-time demand approximated as Normal $\mathcal{N}(\mu_{\text{LT}}, \sigma_{\text{LT}}^2)$:
 1. **Cycle Service Level ($\text{CSL}$, Type I):** Probability of *zero* stockouts during a replenishment cycle: $\Phi(z) = \text{CSL}$ (e.g., $95\% \implies z = 1.645$).
-2. **Fill Rate ($\beta$, Type II):** Fraction of *total unit demand* fulfilled immediately from shelf stock:
+2. **Fill Rate ($\beta$, Type II):** Fraction of *total unit demand* fulfilled immediately from shelf stock (neglecting rare multi-cycle backorder carryover, valid when $R > 0$ and shortage is small relative to $Q$):
    $$1 - \beta = \frac{\mathbb{E}[\text{Shortage per Cycle}]}{Q} = \frac{\sigma_{\text{LT}} \cdot L(z)}{Q},$$
    where $L(z) = \phi(z) - z(1 - \Phi(z))$ is the **Standard Normal Loss Function**. Notice that larger batches $Q$ reduce order frequency and thus require **smaller $z$** to hit the same $98\%$ unit fill rate!
 
@@ -108,7 +113,7 @@ Daily demand is $\mu_d = 50$ units/day ($\sigma_d = 12$). Supplier transit takes
 
 ## 4. Dynamic Lot-Sizing & $(s, S)$ Policies: Wagner-Whitin
 
-When weekly forecasts $d_1, \dots, d_T$ fluctuate sharply (promotions, seasonality), steady-rate EOQ fails. In 1958, Harvey Wagner and Thomson Whitin proved a landmark structural theorem for uncapacitated dynamic lot-sizing with setup cost $K_t$, unit cost $c_t$, and holding cost $h_t$:
+When weekly forecasts $d_1, \dots, d_T$ fluctuate sharply (promotions, seasonality), steady-rate EOQ fails. In 1958, Harvey Wagner and Thomson Whitin proved a landmark structural theorem for dynamic lot-sizing under four assumptions—**uncapacitated** ordering, **no backlogging**, non-negative setup and holding costs (**$K_t \ge 0,\; h_t \ge 0$**), and **zero initial inventory ($I_0 = 0$)** (any positive starting stock is netted against early demands first):
 
 > **Zero-Inventory Ordering (ZIO) Theorem:** There exists an optimal policy where you place an order in period $t$ **only if entering inventory is zero** ($I_{t-1} x_t = 0$), and every order covers an exact integer number of future periods $d_t + d_{t+1} + \dots + d_j$.
 
@@ -154,12 +159,17 @@ def wagner_whitin(demands, setup_cost, holding_cost):
 
 def constrained_eoq(D, K, h, w, max_space):
     """Multi-item warehouse-constrained EOQ via Lagrangian bisection."""
+    if max_space <= 0:
+        raise ValueError("max_space must be positive.")
+
     def qty(lam):
         return [math.sqrt((2 * K[i] * D[i]) / (h[i] + 2 * lam * w[i])) for i in range(len(D))]
 
     if sum(w[i] * q for i, q in enumerate(qty(0.0))) <= max_space:
         return 0.0, qty(0.0)
-    lo, hi = 0.0, 1e4
+    lo, hi = 0.0, 1.0
+    while sum(w[i] * q for i, q in enumerate(qty(hi))) > max_space:
+        hi *= 2.0
     for _ in range(60):
         mid = 0.5 * (lo + hi)
         if sum(w[i] * q for i, q in enumerate(qty(mid))) > max_space:

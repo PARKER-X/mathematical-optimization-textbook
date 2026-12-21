@@ -143,7 +143,7 @@ export async function runOptimizationJob(
 />
 
 <ImportantNote title="Single-Process Dev vs. Multi-Worker Production">
-In local single-process development, FastAPI's built-in `BackgroundTasks` works well for small LPs because it runs inside the same Uvicorn worker process. In multi-worker production, **never** rely on `BackgroundTasks` for MILP workloads: jobs vanish on container restarts and heavy Branch-and-Cut solves compete with HTTP threads for CPU and RAM. Instead, push job IDs onto **Redis** and execute solves inside dedicated **Celery or ARQ worker containers** capped with hard OS **cgroup RAM limits** and solver `time_limit` watchdogs.
+In local single-process development, `opt_saas/` uses an **in-memory demo queue** (`JOBS` dictionary + `JOBS_LOCK` in `queue_worker.py` paired with FastAPI's `BackgroundTasks`) so you can run the entire stack with zero external services. In multi-worker production, **never** rely on `BackgroundTasks` or in-memory dictionaries for MILP workloads: jobs vanish on container restarts and heavy Branch-and-Cut solves compete with HTTP threads for CPU and RAM. Chapter 50 upgrades this exact pipeline by wiring **PostgreSQL (with Row-Level Security)**, **Redis**, and isolated **ARQ worker pools** capped with hard `RLIMIT_AS` memory limits and solver `time_limit` watchdogs.
 </ImportantNote>
 
 ## 6. Immutable PostgreSQL Schema for Reproducibility
@@ -342,35 +342,37 @@ Enforce immutability at the infrastructure layer by revoking `UPDATE`/`DELETE` p
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="49.4" level="Advanced" title="Extending opt_saas/ with Scenario Comparison">
-Design a `POST /v1/scenarios/compare` endpoint that takes a `base_job_id` and a list of `overrides` (e.g., `+10 assembly_hours`, `integer_only=True`) and returns the exact profit delta and bottleneck shift.
+<Exercise number="49.4" level="Advanced" title="Scenario Comparison in opt_saas/ and Extending to Generic Overrides">
+Inspect `POST /v1/scenarios/compare` in `opt_saas/main.py` (taking `ScenarioCompareRequest(base, machining_delta, assembly_delta)`). Explain how it computes the integrality gap and what-if profit delta cleanly—and how to extend it to accept a persisted `base_job_id` plus a list of generic `overrides` (including `integer_only=True` and bottleneck shifts).
 <ExpandableSolution>
 
 **1. Operational & Engineering Context**
-Planners rarely execute a single point solution without testing operational trade-offs—such as *"What is the exact net profit gain from 10 hours of Assembly overtime, and what happens if we enforce whole-unit integer batches?"* A dedicated `POST /v1/scenarios/compare` endpoint automates what-if sensitivity analysis against a pinned baseline job, returning exact objective deltas and bottleneck shifts instead of raw solver logs.
+Planners rarely execute a single point solution without testing operational trade-offs—such as *"What is the exact net profit gain from 10 hours of Assembly overtime, and what happens if we enforce whole-unit integer batches?"* In `opt_saas/main.py`, `POST /v1/scenarios/compare` automates LP-vs-ILP integrality gap analysis and capacity sensitivity deltas in one validated call, and can be extended directly to multi-scenario DB-backed overrides.
 
-**2. API Contracts, Schemas & Pipeline Functions**
-- `POST /v1/scenarios/compare`: Accepts `base_job_id: str` and `overrides: List[Dict[str, Any]]` (each optionally overriding `machining_hours`, `assembly_hours`, `profit_valve`, `profit_pump`, `integer_only`).
-- `ProductionRequest` (`schemas.py`): Base Pydantic model enforcing `gt=0` on capacities and `ge=0` on profits.
-- `execute_pipeline(req)` (`engine.py`): Runs `solve_production_model(...)` $\to$ `verify_solution(x, req)` $\to$ `compute_shadow_prices(raw)` (returns `None` when `integer_only=True`).
-- Output metrics per scenario: `objective` (USD), `delta_objective` (USD), `x` (units), `delta_x` (units), `slacks` (hr), `binding_constraints`, `bottleneck_shift`, and `shadow_prices` (USD/hr or `None`).
+**2. Implemented Contract in `opt_saas/` (`ScenarioCompareRequest`)**
+- `POST /v1/scenarios/compare` (`compare_scenarios(req: ScenarioCompareRequest, ...)` in `main.py`): Accepts `base: ProductionRequest`, `machining_delta: float` (default `0.0`), and `assembly_delta: float` (default `10.0`).
+- **Apples-to-Apples Reference & Re-Validation:**
+  1. Runs `lp = execute_pipeline(lp_req)` (`integer_only=False`) and `ilp = execute_pipeline(ilp_req)` (`integer_only=True`), computing `integrality_gap = lp["objective"] - ilp["objective"]`.
+  2. Builds `alt_req = ProductionRequest.model_validate({**base_data, "machining_hours": base_data["machining_hours"] + req.machining_delta, "assembly_hours": base_data["assembly_hours"] + req.assembly_delta})` so deltas that push capacities $\le 0$ fail cleanly with HTTP `422`.
+  3. Solves `what_if = execute_pipeline(alt_req)` and compares `what_if["objective"]` against `ilp["objective"]` when `req.base.integer_only=True` (or `lp["objective"]` when `False`), preventing apples-to-oranges LP-vs-ILP delta distortion!
 
-**3. Step-by-Step Endpoint Design & Numerical Walkthrough (Eq. 49.1)**
-1. **Load Baseline & Safely Re-Validate Overrides:**
-   - Look up `base_job_id` in `optimization_jobs` (return `404` if unknown, `409 Conflict` if `status != "COMPLETED"`). Retrieve the pinned `req_base: ProductionRequest` and `base_res`.
-   - For each `override` dict, construct `candidate = req_base.model_copy(update=override)` and **explicitly re-validate** via `req_scen = ProductionRequest.model_validate(candidate.model_dump())` (because Pydantic's `model_copy(update=...)` skips validators by default!). Invalid overrides (e.g., `assembly_hours = -5`) immediately fail with HTTP `422`.
-2. **Execute Pipeline & Compute Deltas:** Call `scen_res = execute_pipeline(req_scen)` and compute:
+**3. Extending to `base_job_id` + Generic `overrides: List[Dict[str, Any]]`**
+To support arbitrary persisted baseline jobs and multi-parameter sweeps (`profit_valve`, `integer_only`, etc.):
+1. **Load & Guard Baseline:** Look up `base_job_id` in `optimization_jobs` (HTTP `404` if missing/cross-tenant, `409` if `status != "COMPLETED"`). Retrieve the pinned `req_base: ProductionRequest` and `base_res`.
+2. **Re-Validate Each Override:** Construct `req_scen = ProductionRequest.model_validate({**req_base.model_dump(), **override})` (never trust `model_copy(update=...)` alone, since it skips Pydantic validators!).
+3. **Compute Deltas & Bottleneck Shifts:**
    - `delta_objective = scen_res["objective"] - base_res["objective"]`
    - `delta_x = {k: scen_res["x"][k] - base_res["x"][k] for k in base_res["x"]}`
    - `binding(res) = {c for c, s in res["slack"].items() if abs(s) <= 1e-6}`
    - `bottleneck_shift = {"added": binding(scen_res) - binding(base_res), "released": binding(base_res) - binding(scen_res)}`
-3. **Exact Numerical Walkthrough on Eq. (49.1) (`c1 = 40`, `c2 = 50`, `b1 = 100`, `b2 = 80`):**
-   - **Baseline (`integer_only = False`):** Solving $2x_1 + x_2 \le 100$ and $x_1 + 2x_2 \le 80$ gives $(x_1^*, x_2^*) = (40, 20)$, `objective = 40(40) + 50(20) = 2600` USD. Both constraints bind (`slack = {machining: 0, assembly: 0}`), with duals `machining = 10` USD/hr and `assembly = 20` USD/hr.
-   - **Scenario A (`assembly_hours: 90`, i.e., `+10 hr`):** Solving $2x_1 + x_2 = 100$ and $x_1 + 2x_2 = 90$ gives $x_1 + 2(100 - 2x_1) = 90 \implies 3x_1 = 110 \implies x_1^* = 110/3 \approx 36.667$, $x_2^* = 80/3 \approx 26.667$. Objective $= 40(110/3) + 50(80/3) = 8400/3 = 2800$ USD, so `delta_objective = 2800 - 2600 = +200` USD (exactly $10\text{ hr} \times 20\text{ USD/hr}$, since both constraints remain binding and the basis is unchanged).
-   - **Scenario B (`assembly_hours: 90`, `integer_only: True`):** Testing integer points near $(36.667, 26.667)$: $(36, 27)$ satisfies $2(36) + 27 = 99 \le 100$ and $36 + 2(27) = 90 \le 90$ for profit $40(36) + 50(27) = 1440 + 1350 = 2790$ USD (beating $(37, 26)$ at $1480 + 1300 = 2780$ USD and $(34, 28)$ at $1360 + 1400 = 2760$ USD). Thus `delta_objective = 2790 - 2600 = +190` USD, `delta_x = {valves: -4, pumps: +7}`, `shadow_prices = None`, and **bottleneck shift occurs**: `machining` leaves `binding_constraints` (`slack = 100 - 99 = 1 hr > 0`), leaving only `assembly` binding!
 
-**4. Production Operational Sanity Check**
-To honor Exercise 49.1's non-blocking rule on large models, cap the synchronous scenario list (e.g., `max_scenarios <= 10` with fast LP/small-MILP timeouts) or enqueue the scenario batch asynchronously via `202 Accepted` when `integer_only=True` on large enterprise datasets. Also validate field names strictly (`extra="forbid"`) so typos like `{"asembly_hours": 90}` never fail silently inside `model_copy`.
+**4. Exact Numerical Walkthrough on Eq. (49.1) (`c1 = 40`, `c2 = 50`, `b1 = 100`, `b2 = 80`)**
+- **Baseline (`integer_only = False`):** Solving $2x_1 + x_2 \le 100$ and $x_1 + 2x_2 \le 80$ gives $(x_1^*, x_2^*) = (40, 20)$, `objective = 40(40) + 50(20) = 2600` USD. Both constraints bind (`slack = {machining: 0, assembly: 0}`), with duals `machining = 10` USD/hr and `assembly = 20` USD/hr.
+- **Default `assembly_delta = +10` (`assembly_hours: 90`):** Solving $2x_1 + x_2 = 100$ and $x_1 + 2x_2 = 90$ gives $x_1^* = 110/3 \approx 36.667$, $x_2^* = 80/3 \approx 26.667$, `objective = 2800` USD, so `delta_objective = +200` USD (exactly $10\text{ hr} \times 20\text{ USD/hr}$, since both constraints stay binding).
+- **Generic Override (`assembly_hours: 90`, `integer_only: True`):** Testing integer points near $(36.667, 26.667)$ finds $(36, 27)$ ($2(36)+27=99 \le 100$, $36+2(27)=90 \le 90$) for `2790` USD (`delta_objective = +190` USD, `delta_x = {valves: -4, pumps: +7}`, `shadow_prices = None`). Here `machining` gains `1 hr` slack (`100 - 99`), so `bottleneck_shift.released = ["machining"]`!
+
+**5. Production Operational Sanity Check**
+To honor Exercise 49.1's non-blocking rule on large models, cap synchronous sweep sizes (e.g., `max_scenarios <= 10`) or enqueue large `integer_only=True` batches asynchronously via `202 Accepted` onto Chapter 50's ARQ worker pool.
 
 </ExpandableSolution>
 </Exercise>

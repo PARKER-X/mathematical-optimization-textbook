@@ -28,6 +28,10 @@ General-purpose *"send us an LP matrix over REST"* APIs rarely build sustainable
 | **RouteLite** | Medical couriers, cold-chain vans, last-mile fleets | OR-Tools VRPTW | On-time SLA rate + fleet miles cut (`12%–22%`) |
 | **PeakShave** | Warehouses, EV fleet depots, cold-storage plants | HiGHS LP + Demand Ratchet | Monthly utility peak-demand charge cut (`USD/kW`) |
 
+<ImportantNote title="Single-File Sync Handlers vs. Production ARQ Workers">
+For single-file readability, each blueprint below exposes a compact synchronous FastAPI endpoint (`def api_*`) so you can run it standalone with `uvicorn`. In production, drop the pure `solve_*` kernel functions straight into Chapter 50's asynchronous `202 Accepted` gateway, Postgres RLS audit ledger, and isolated `RLIMIT_AS` ARQ worker pool (`worker_pool.py`).
+</ImportantNote>
+
 ---
 
 ## 2. Blueprint 1: CutOpt — 1D/2D Sheet & Bar Cutting-Stock Micro-SaaS
@@ -87,7 +91,7 @@ def _solve_knapsack_pricing(duals: np.ndarray, lengths: np.ndarray, stock_len: f
     res = milp(
         c=-duals,
         integrality=np.ones(m, dtype=int),
-        bounds=Bounds(0, np.floor(stock_len / lengths)),
+        bounds=Bounds(0, np.floor(stock_len / lengths + 1e-9)),
         constraints=LinearConstraint(lengths.reshape(1, -1), -np.inf, stock_len),
     )
     if not res.success or res.x is None:
@@ -105,7 +109,7 @@ def solve_cutopt(req: CutOptRequest) -> dict:
 
     m = len(lengths)
     # Seed identity-like single-item patterns
-    patterns = [np.eye(1, m, i, dtype=int).ravel() * int(eff_L // lengths[i]) for i in range(m)]
+    patterns = [np.eye(1, m, i, dtype=int).ravel() * int((eff_L + 1e-9) // lengths[i]) for i in range(m)]
 
     for _ in range(100):
         A = np.column_stack(patterns).astype(float)
@@ -135,7 +139,8 @@ def solve_cutopt(req: CutOptRequest) -> dict:
     for cnt, pat in zip(counts, patterns):
         if cnt > 0:
             cuts = {req.items[i].sku: int(pat[i]) for i in range(m) if pat[i] > 0}
-            waste = round(req.stock_length - sum(req.items[i].length * pat[i] for i in range(m)), 3)
+            kerf_loss = max(0, int(pat.sum()) - 1) * req.kerf_width
+            waste = round(req.stock_length - sum(req.items[i].length * pat[i] for i in range(m)) - kerf_loss, 3)
             plan.append({"bars": int(cnt), "cuts": cuts, "trim_waste": max(0.0, waste)})
     total_stock = total_bars * req.stock_length
     return {
@@ -151,7 +156,9 @@ def api_cutopt(req: CutOptRequest):
     try:
         return solve_cutopt(req)
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))`}
+        raise HTTPException(status_code=422, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc))`}
 />
 
 | CutOpt Tier | Monthly Price | Included Quotas | Target Buyer |
@@ -323,8 +330,14 @@ class RouteRequest(BaseModel):
 
 def solve_vrptw(req: RouteRequest) -> dict:
     n = len(req.time_matrix)
-    if len(req.time_windows) != n or len(req.demands) != n:
-        raise ValueError("time_matrix, time_windows, and demands must share length")
+    if n == 0 or len(req.time_windows) != n or len(req.demands) != n:
+        raise ValueError("time_matrix, time_windows, and demands must share non-zero length")
+    if any(len(row) != n for row in req.time_matrix):
+        raise ValueError("time_matrix must be square (N x N)")
+    if any(v < 0 for row in req.time_matrix for v in row) or any(d < 0 for d in req.demands):
+        raise ValueError("time_matrix and demands must be non-negative")
+    if any(low > high for low, high in req.time_windows):
+        raise ValueError("Each time_window must satisfy low <= high")
 
     manager = pywrapcp.RoutingIndexManager(n, len(req.vehicle_capacities), 0)
     routing = pywrapcp.RoutingModel(manager)
@@ -334,7 +347,7 @@ def solve_vrptw(req: RouteRequest) -> dict:
 
     t_idx = routing.RegisterTransitCallback(time_cb)
     routing.SetArcCostEvaluatorOfAllVehicles(t_idx)
-    routing.AddDimension(t_idx, 60, 1440, False, "Time")
+    routing.AddDimension(t_idx, 1440, 1440, False, "Time")
     time_dim = routing.GetDimensionOrDie("Time")
     for node, (low, high) in enumerate(req.time_windows):
         time_dim.CumulVar(manager.NodeToIndex(node)).SetRange(low, high)
@@ -357,6 +370,11 @@ def solve_vrptw(req: RouteRequest) -> dict:
     if not sol:
         raise ValueError("No feasible VRPTW solution found")
 
+    dropped_nodes = [
+        node
+        for node in range(1, n)
+        if sol.Value(routing.NextVar(manager.NodeToIndex(node))) == manager.NodeToIndex(node)
+    ]
     routes = []
     for v in range(len(req.vehicle_capacities)):
         idx = routing.Start(v)
@@ -366,7 +384,7 @@ def solve_vrptw(req: RouteRequest) -> dict:
             idx = sol.Value(routing.NextVar(idx))
         if len(stops) > 1:
             routes.append({"vehicle": v, "stops": stops})
-    return {"total_objective": sol.ObjectiveValue(), "routes": routes}
+    return {"total_objective": sol.ObjectiveValue(), "dropped_nodes": dropped_nodes, "routes": routes}
 
 app = FastAPI(title="RouteLite Micro-SaaS")
 
@@ -429,7 +447,7 @@ Consider a $T = 4\text{ hr}$ depot schedule ($\Delta t = 1\text{ hr}$) with buil
 <PythonCode
   filename="peakshave_service.py"
   lang="python"
-  code={`from typing import List
+  code={`from typing import Annotated, List
 import numpy as np
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
@@ -437,8 +455,8 @@ from scipy.optimize import linprog
 
 class PeakShaveRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    load_kw: List[float] = Field(min_length=1, max_length=2880)
-    tou_price_usd_kwh: List[float] = Field(min_length=1, max_length=2880)
+    load_kw: List[Annotated[float, Field(ge=0)]] = Field(min_length=1, max_length=2880)
+    tou_price_usd_kwh: List[Annotated[float, Field(ge=0)]] = Field(min_length=1, max_length=2880)
     dt_hours: float = Field(default=1.0, gt=0, le=24)
     demand_charge_usd_kw: float = Field(default=15.0, ge=0)
     battery_kwh: float = Field(gt=0)

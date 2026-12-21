@@ -12,7 +12,7 @@ learningObjectives:
   - "Solve infinite-horizon discounted Markov Decision Processes via Value Iteration, Policy Iteration, and Dual Linear Programming."
 prerequisites:
   - "Chapter 35: Dynamic Programming & Bellman Optimality"
-  - "Chapter 10: Linear Programming & Duality"
+  - "Chapter 10: Simplex Algorithm — First Principles"
 readingTime: "45 min"
 ---
 
@@ -28,13 +28,15 @@ Each row of the transition matrix $P \in [0, 1]^{n \times n}$ sums to $1$. By th
 
 ### State Classification & Stationary Distribution ($\pi P = \pi$)
 - **Transient vs. Recurrent:** A state $i$ is *recurrent* if the chain is guaranteed to return to $i$ with probability $1$, and *transient* if there is a positive probability of never returning.
-- **Ergodic Chains:** If a finite chain is **irreducible** (every state can reach every other state) and **aperiodic** (not locked in fixed-length cycles), then $\lim_{k \to \infty} P^k$ converges to identical rows $\pi$, the unique **steady-state distribution**:
+- **Ergodic Chains (Irreducible & Aperiodic):** If a finite chain is **irreducible** (every state can reach every other state) and **aperiodic** (not locked in fixed-length cycles), then $\lim_{k \to \infty} P^k$ converges to identical rows $\pi$, the unique **steady-state distribution**:
 
 <EquationBlock
   tex="\pi P = \pi, \qquad \sum_{i \in \mathcal{S}} \pi_i = 1, \qquad \pi_i \ge 0"
   number="36.1"
-  caption="Stationary balance equations for an ergodic Discrete-Time Markov Chain."
+  caption="Stationary balance equations for a Discrete-Time Markov Chain (unique when irreducible; limiting rows of P^k when also aperiodic)."
 />
+
+- **Periodic vs. Reducible Chains:** If a finite chain is irreducible but **periodic** (e.g., $P = \begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$), $P^k$ oscillates forever instead of converging, yet a **unique** stationary distribution $\pi$ ($\pi = [0.5, 0.5]$) still solves $\pi P = \pi,\; \sum_i \pi_i = 1$ as the long-run time-average occupancy. Conversely, if a chain is **reducible** (multiple closed communicating classes), stationary distributions are **not unique**—any convex combination of the stationary distributions of those closed classes satisfies $\pi P = \pi$.
 
 <WorkedExample number="36.1" title="3-State SaaS Customer Lifecycle Steady State">
 #### 1. Transition Matrix
@@ -61,7 +63,7 @@ $$
 P = \begin{bmatrix} Q & R \\ \mathbf{0} & I_r \end{bmatrix},
 $$
 
-where $Q \in \mathbb{R}^{t \times t}$ tracks transient-to-transient moves and $R \in \mathbb{R}^{t \times r}$ tracks transient-to-absorbing transitions. Summing expected visits over all future steps gives the **Fundamental Matrix**:
+where $Q \in \mathbb{R}^{t \times t}$ tracks transient-to-transient moves and $R \in \mathbb{R}^{t \times r}$ tracks transient-to-absorbing transitions. Because every transient state eventually enters an absorbing state with probability $1$, the **spectral radius** of $Q$ satisfies **$\rho(Q) < 1$** (so $Q^k \to \mathbf{0}$ as $k \to \infty$), guaranteeing that $I - Q$ is invertible and the Neumann series $I + Q + Q^2 + \dots$ converges to the **Fundamental Matrix**:
 
 <EquationBlock
   tex="N = I + Q + Q^2 + \dots = (I - Q)^{-1}, \qquad \mathbf{t} = N \mathbf{1}, \qquad B = N R"
@@ -99,6 +101,12 @@ John Little (1961) proved a universal conservation law requiring **zero distribu
   caption="Little's Law relating mean number in system (L), arrival rate (lambda), and mean sojourn time (W)."
 />
 
+### Kendall's $A/S/c$ Queuing Notation
+Queues are compactly classified using **Kendall's notation $A/S/c$**:
+- **$A$** specifies the inter-arrival time distribution ($M$ = Markovian/memoryless Poisson arrivals, $D$ = Deterministic, $G$ = General).
+- **$S$** specifies the service time distribution ($M$ = Exponential, $D$ = Deterministic, $G$ = General).
+- **$c$** specifies the number of identical parallel servers ($1, 2, \dots, c$).
+
 ### $M/M/1$ Single-Server Queue (Poisson Arrivals, Exponential Service)
 For Poisson arrivals at rate $\lambda$, Exponential service at rate $\mu$ ($\mathbb{E}[S] = 1/\mu$), and utilization $\rho = \lambda / \mu < 1$:
 
@@ -123,12 +131,12 @@ Adding **$1$ agent** ($+50\%$ staffing) cuts customer wait time by **$90.1\%$**!
 </WorkedExample>
 
 ### $M/G/1$ & the Pollaczek-Khinchine Variance Trap
-What if service times are *not* exponential, having mean $\mathbb{E}[S] = 1/\mu$ and squared coefficient of variation $C_S^2 = \text{Var}(S) / \mathbb{E}[S]^2$? The **Pollaczek-Khinchine (P-K) formula** reveals that queue length scales linearly with **service-time variance**:
+What if service times are *not* exponential, having mean $\mathbb{E}[S] = 1/\mu$, variance $\sigma_S^2$, and squared coefficient of variation $C_S^2 = \sigma_S^2 / \mathbb{E}[S]^2$? Assuming queue stability (**$\rho = \lambda \mathbb{E}[S] < 1$**), the **Pollaczek-Khinchine (P-K) formula** reveals that queue length scales linearly with **service-time variance**:
 
 <EquationBlock
-  tex="L_q = \frac{\lambda^2 \sigma_S^2 + \rho^2}{2(1 - \rho)} = \frac{\rho^2 (1 + C_S^2)}{2(1 - \rho)}"
+  tex="L_q = \frac{\lambda^2 \sigma_S^2 + \rho^2}{2(1 - \rho)} = \frac{\rho^2 (1 + C_S^2)}{2(1 - \rho)} \qquad (\rho < 1)"
   number="36.4"
-  caption="Pollaczek-Khinchine formula for an M/G/1 queue: variance drives congestion just as strongly as utilization."
+  caption="Pollaczek-Khinchine formula for a stable M/G/1 queue (rho < 1): variance drives congestion just as strongly as utilization."
 />
 
 At $\lambda = 18/\text{hr}, \mu = 24/\text{hr}$ ($\rho = 0.75$):
@@ -143,16 +151,16 @@ At $\lambda = 18/\text{hr}, \mu = 24/\text{hr}$ ($\rho = 0.75$):
 Combine Chapter 35's Dynamic Programming with Section 1's Markov chains: at each step, an agent observes state $s \in \mathcal{S}$, picks action $a \in \mathcal{A}(s)$, earns reward $R(s, a)$, and transitions to $s'$ with probability $P(s' \mid s, a)$ under discount factor $\gamma \in [0, 1)$.
 
 ### Bellman Expectation & Bellman Optimality Equations
-For a fixed stationary policy $\pi(s)$, its value vector $V^\pi$ solves the linear system $V^\pi(s) = R(s, \pi(s)) + \gamma \sum_{s'} P(s' \mid s, \pi(s)) V^\pi(s')$. The optimal value function $V^*$ satisfies the nonlinear **Bellman Optimality Equation**:
+For a fixed stationary policy $\pi(s)$, its value vector $V^\pi$ solves the linear system $V^\pi(s) = R(s, \pi(s)) + \gamma \sum_{s'} P(s' \mid s, \pi(s)) V^\pi(s')$. Assuming **bounded rewards $|R(s, a)| \le M < \infty$** (which holds automatically for finite state/action spaces) and discount factor $\gamma \in [0, 1)$, the unique finite optimal value function $V^*$ satisfies the nonlinear **Bellman Optimality Equation**:
 
 <EquationBlock
-  tex="V^*(s) = \max_{a \in \mathcal{A}(s)} \left\{ R(s, a) + \gamma \sum_{s' \in \mathcal{S}} P(s' \mid s, a) V^*(s') \right\} \qquad \forall s \in \mathcal{S}"
+  tex="V^*(s) = \max_{a \in \mathcal{A}(s)} \left\{ R(s, a) + \gamma \sum_{s' \in \mathcal{S}} P(s' \mid s, a) V^*(s') \right\} \qquad \forall s \in \mathcal{S}\; \big(|R(s,a)| \le M,\; \gamma \in [0,1)\big)"
   number="36.5"
-  caption="Infinite-horizon discounted Bellman Optimality Equation (contraction with factor gamma < 1)."
+  caption="Infinite-horizon discounted Bellman Optimality Equation for bounded rewards (gamma-contraction in l_infinity)."
 />
 
 ### Value Iteration vs. Policy Iteration
-1. **Value Iteration (VI):** Repeatedly apply the Bellman optimality backup $V_{k+1}(s) = \max_a \{R(s,a) + \gamma \sum_{s'} P(s'|s,a) V_k(s')\}$. Because the Bellman operator is a $\gamma$-contraction in $\ell_\infty$, $\|V_{k+1} - V^*\|_\infty \le \gamma \|V_k - V^*\|_\infty$.
+1. **Value Iteration (VI):** Repeatedly apply the Bellman optimality backup $(\mathcal{T}V)(s) = \max_a \{R(s,a) + \gamma \sum_{s'} P(s'|s,a) V(s')\}$. Under the **$\ell_\infty$ norm** $\|V\|_\infty = \max_{s \in \mathcal{S}} |V(s)|$ (the largest absolute error across all states), $\mathcal{T}$ is a $\gamma$-contraction ($\|\mathcal{T}U - \mathcal{T}V\|_\infty \le \gamma \|U - V\|_\infty$), so by Banach's Fixed-Point Theorem $\|V_{k+1} - V^*\|_\infty \le \gamma \|V_k - V^*\|_\infty$ converges geometrically to $V^*$ from *any* $V_0$.
 2. **Policy Iteration (PI):** Alternates **Policy Evaluation** (solve the linear system $(I - \gamma P^\pi) V^\pi = R^\pi$ exactly) and **Policy Improvement** ($\pi_{\text{new}}(s) = \arg\max_a \{R(s,a) + \gamma \sum_{s'} P(s'|s,a) V^\pi(s')\}$), typically converging in far fewer iterations than VI when $|\mathcal{S}|$ is moderate.
 
 <WorkedExample number="36.4" title="2-State Cloud Compute MDP: Value Iteration & Exact Policy Check">
@@ -191,17 +199,17 @@ For Worked Example 36.4 with $\alpha = [0.5, 0.5]$, the optimal Dual LP occupanc
 <PythonCode
   filename="ch36_markov_queuing_mdp.py"
   code={`import math
+import numpy as np
 
-def dtmc_steady_state(P, tol=1e-12):
-    """Find stationary distribution pi*P = pi via power iteration."""
-    n = len(P)
-    pi = [1.0 / n] * n
-    for _ in range(10000):
-        nxt = [sum(pi[i] * P[i][j] for i in range(n)) for j in range(n)]
-        if max(abs(nxt[j] - pi[j]) for j in range(n)) < tol:
-            return nxt
-        pi = nxt
-    return pi
+def dtmc_steady_state(P):
+    """Find stationary distribution pi*P = pi, sum(pi) = 1 directly via linear system (works for periodic chains too)."""
+    P_arr = np.asarray(P, dtype=float)
+    n = P_arr.shape[0]
+    A = np.vstack([P_arr.T - np.eye(n), np.ones((1, n))])
+    b = np.zeros(n + 1)
+    b[-1] = 1.0
+    pi, _, _, _ = np.linalg.lstsq(A, b, rcond=None)
+    return pi.tolist()
 
 def invert_2x2(M):
     det = M[0][0] * M[1][1] - M[0][1] * M[1][0]
@@ -223,6 +231,8 @@ def mmc_metrics(lam, mu, c):
 def mg1_pk(lam, mean_service, cv_sq):
     """Pollaczek-Khinchine M/G/1 queue delay with service-time variance."""
     rho = lam * mean_service
+    if rho >= 1.0:
+        raise ValueError(f"Unstable M/G/1 queue: utilization rho={rho:.4f} >= 1.")
     lq = (rho ** 2 * (1.0 + cv_sq)) / (2.0 * (1.0 - rho))
     wq_min = (lq / lam) * 60.0
     return rho, lq, wq_min

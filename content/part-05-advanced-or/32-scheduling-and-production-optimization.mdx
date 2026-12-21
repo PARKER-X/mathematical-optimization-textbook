@@ -72,23 +72,24 @@ For large engineering projects with precedence DAG $(V, E)$ (no machine contenti
 - **Total Float (Slack):** $TF_j = LS_j - ES_j$. Activities with $TF_j = 0$ lie on the **Critical Path**—delaying any of them delays the entire launch!
 
 ### Project Crashing via Linear Programming
-If task $j$ can be accelerated by $y_j \in [0, u_j]$ days at daily overtime cost $c_j$, finding the cheapest schedule that hits deadline $D$ is a **pure LP**:
+If task $j$ can be accelerated by $y_j \in [0, u_j]$ days (with maximum crash bound $u_j \le p_j$ so crashed duration $p_j - y_j \ge 0$ stays non-negative) at daily overtime cost $c_j$, finding the cheapest schedule that hits deadline $D$ is a **pure LP**:
 
 <EquationBlock
-  tex="\min_{s \ge 0,\, 0 \le y \le u} \sum_{j} c_j y_j \quad \text{s.t.} \quad s_k \ge s_j + (p_j - y_j) \;\forall (j \prec k), \qquad s_j + (p_j - y_j) \le D"
+  tex="\min_{s \ge 0,\, y} \sum_{j} c_j y_j \quad \text{s.t.} \quad 0 \le y_j \le u_j \le p_j \;\forall j, \qquad s_k \ge s_j + (p_j - y_j) \;\forall (j \prec k), \qquad s_j + (p_j - y_j) \le D"
   number="32.1"
-  caption="PERT/CPM Project Crashing LP (duals reveal which critical activities to expedite)."
+  caption="PERT/CPM Project Crashing LP with non-negative crashed durations u_j <= p_j (duals reveal which critical activities to expedite)."
 />
 
 ---
 
-## 5. Disjunctive Job-Shop MILP & Time-Indexed Models
+## 5. Single-Machine Disjunctive MILP, Time-Indexed Models & Job-Shop Extension
 
-When multiple jobs contend for shared machines with release dates $r_j$, due dates $d_j$, or sequence-dependent setups $S_{jk}$, simple dispatching rules fail and we build an MILP:
+When multiple jobs contend for shared machines with release dates $r_j$, due dates $d_j$, or sequence-dependent setups $S_{jk}$, simple dispatching rules fail and we build an MILP. Below is the **single-machine** formulation indexed by job $j$:
 - **Precedence ($j \prec k$):** $s_k \ge s_j + p_j$.
 - **Disjunctive non-overlap on one machine:** Introduce $z_{jk} \in \{0, 1\}$ ($1$ if $j$ precedes $k$):
   $$s_k \ge s_j + p_j + S_{jk} - M(1 - z_{jk}), \qquad s_j \ge s_k + p_k + S_{kj} - M z_{jk}.$$
 - **Time-Indexed MILP ($x_{jt} \in \{0, 1\}$):** Discretize time into slots $t = 0, \dots, T-1$ and enforce $\sum_{j} \sum_{\tau = \max(0,\, t - p_j + 1)}^t x_{j\tau} \le 1$. Eliminates Big-$M$ weakness when $T$ is moderate!
+- **Extending to a Full Job Shop ($J_m$):** Replace single-machine job variables $s_j$ with **operation-level variables $s_{j,m}$** (start time of job $j$ on machine $m$, duration $p_{j,m}$), enforce each job's internal routing order $s_{j,m'} \ge s_{j,m} + p_{j,m}$ for consecutive operations $(m \prec_j m')$, and create disjunctive binaries $z_{j,k,m} \in \{0, 1\}$ for every pair $(j, k)$ sharing machine $m$.
 
 <WorkedExample number="32.2" title="3-Job Release & Due-Date Sequence Trace (Total Tardiness = 2)">
 One bottleneck machine processes `3` jobs: `J1 (p=3, r=0, d=4)`, `J2 (p=4, r=1, d=7)`, `J3 (p=2, r=3, d=6)`.

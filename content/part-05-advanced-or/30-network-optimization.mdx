@@ -30,13 +30,15 @@ Nearly half of all industrial Operations Research models—freight routing, elec
 />
 
 ### Why Network LPs Automatically Yield Integer Solutions
-By the **Ghouila-Houri Theorem**, a matrix $A \in \{-1, 0, +1\}^{m \times n}$ is **Totally Unimodular (TUM)** (every square submatrix has determinant $0, +1$, or $-1$) whenever every column has at most two nonzeros and rows can be partitioned into two sets $R_1, R_2$ such that:
+By the **Heller–Tompkins Theorem (1956)**, a matrix $A \in \{-1, 0, +1\}^{m \times n}$ with **at most two nonzeros per column** is **Totally Unimodular (TUM)** (every square submatrix has determinant $0, +1$, or $-1$) whenever its rows can be partitioned into two sets $R_1, R_2$ such that:
 - entries of the **same sign** in a column lie in **different** sets, and
 - entries of **opposite sign** in a column lie in the **same** set.
 
+*(This is a special case of **Ghouila-Houri's Theorem (1962)**, which characterizes arbitrary $\{0, \pm 1\}$ matrices: $A$ is TUM if and only if every subset of rows $R$ can be partitioned into $R_1 \cup R_2$ with $\left|\sum_{i \in R_1} a_{ij} - \sum_{i \in R_2} a_{ij}\right| \le 1$ for all $j$.)*
+
 For a directed node-arc incidence matrix, set $R_1 = V$ and $R_2 = \emptyset$: every column has one $+1$ and one $-1$ in $R_1$, proving $A$ is **TUM**. For a bipartite undirected graph ($V = I \cup J$), set $R_1 = I$ and $R_2 = J$: every column has two $+1$ entries across $R_1$ and $R_2$, also proving $A$ is **TUM**!
 
-By Cramer's rule, every invertible LP basis $B$ satisfies $\det(B) = \pm 1$, so $x_B = B^{-1} b$ is **purely integer** whenever $b$ and arc capacities $u$ are integers—solving NP-hard-looking discrete routing problems at continuous **LP speed**!
+By Cramer's rule, every invertible LP basis $B$ satisfies $\det(B) = \pm 1$, so $x_B = B^{-1} b$ is **purely integer** whenever $b$ and arc capacities $u$ are integers—solving discrete routing problems that would otherwise appear **NP-hard** (i.e., lacking any known polynomial-time exact algorithm) at continuous **LP speed**!
 
 ---
 
@@ -50,7 +52,7 @@ Finding the minimum-cost (or fastest) path from source $s$ to sink $t$ with arc 
 | :--- | :--- | :--- | :--- | :--- |
 | **Dijkstra** | $c_{ij} \ge 0$ (non-negative) | Single-source ($s \to$ all $v$) | $O((|V| + |E|)\log |V|)$ | GPS routing, dispatch latency |
 | **Bellman-Ford** | Negative weights allowed (detects negative cycles) | Single-source ($s \to$ all $v$) | $O(|V|\cdot|E|)$ | FX currency arbitrage, pricing subproblems with duals |
-| **Floyd-Warshall** | Negative weights allowed (no neg. cycles) | All-pairs ($u \to v \;\forall u, v$) | $O(|V|^3)$ | Precomputing all-pairs VRP distance matrices |
+| **Floyd-Warshall** | Negative weights allowed (no neg. cycles) | All-pairs ($u \to v \;\forall u, v$) | $O(|V|^3)$ | Precomputing all-pairs Vehicle Routing Problem (VRP) distance matrices |
 
 ### Shortest Path as a Unit-Flow LP
 
@@ -60,7 +62,7 @@ $$
 \min_{x \ge 0} \sum_{(i,j)\in E} c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_j x_{ij} - \sum_k x_{ki} = \begin{cases} +1 & i = s \\ -1 & i = t \\ 0 & \text{otherwise.} \end{cases}
 $$
 
-Because $A$ is TUM, every extreme point satisfies $x_{ij}^* \in \{0, 1\}$, tracing an exact simple path!
+Because $A$ is TUM, assuming the graph contains **no negative-cost cycles** (otherwise sending infinite flow around a negative cycle makes the LP unbounded at $-\infty$), every optimal extreme point satisfies $x_{ij}^* \in \{0, 1\}$, tracing an exact simple path!
 
 <WorkedExample number="30.1" title="Dijkstra Trace vs. Bellman-Ford Negative-Weight Rescue">
 #### 1. Dijkstra on Non-Negative Road Network
@@ -81,7 +83,7 @@ Suppose `S->A (5)`, `S->B (6)`, `B->A (-3)`. Dijkstra pops `A (5)` first and loc
 Given pipe capacities $u_{ij} \ge 0$, how much total flow $F$ can travel from source $s$ to sink $t$?
 
 - **Residual Graph $G_f$:** For current flow $f_{ij}$, each forward arc has remaining push capacity $u_{ij} - f_{ij}$, and each backward arc $(j, i)$ gains **undo capacity** $f_{ij}$ so the algorithm can reroute earlier suboptimal pushes!
-- **Ford-Fulkerson / Edmonds-Karp:** Repeatedly find an augmenting $s \to t$ path in $G_f$ and push bottleneck capacity $\Delta = \min_{(i,j)\in P} r_{ij}$. Choosing the **fewest-hops BFS path** (Edmonds-Karp) guarantees $O(|V|\cdot|E|^2)$ polynomial runtime.
+- **Ford-Fulkerson / Edmonds-Karp:** Repeatedly find an augmenting $s \to t$ path in $G_f$ and push bottleneck capacity $\Delta = \min_{(i,j)\in P} r_{ij}$. Note that vanilla Ford-Fulkerson with arbitrary path choices is only **pseudo-polynomial** on integer capacities ($O(|E| \cdot F^*)$) and can fail to terminate on **irrational** capacities; choosing the **fewest-hops BFS path** (Edmonds-Karp) fixes both caveats and guarantees $O(|V|\cdot|E|^2)$ strongly polynomial runtime.
 - **Max-Flow Min-Cut Theorem (LP Strong Duality):** Partitioning nodes into $(W, \overline{W})$ with $s \in W, t \in \overline{W}$ defines an $s$-$t$ cut with capacity $C(W, \overline{W}) = \sum_{i \in W, j \in \overline{W}} u_{ij}$. At termination, the nodes reachable from $s$ in $G_f$ form the **exact minimum cut**, and:
   $$\max F = \min_{(W, \overline{W})} C(W, \overline{W}).$$
 
@@ -127,7 +129,7 @@ A classical Operations Research staple: ship goods from $m$ factories (supplies 
   2. **UV (MODI) Dual Pricing:** Assign dual potentials $u_i + v_j = c_{ij}$ on all $m + n - 1$ basic cells (fixing $u_1 = 0$), compute reduced costs $\bar{c}_{ij} = c_{ij} - u_i - v_j$ on every nonbasic cell, and terminate with a **globally optimal** schedule if every $\bar{c}_{ij} \ge 0$.
   3. **Stepping-Stone Cycle Pivot:** If some nonbasic cell has $\bar{c}_{pq} < 0$, trace the unique alternating horizontal/vertical closed loop starting at $(p, q)^+$ through basic cells $(-, +, -, \dots)$. Push $\theta = \min_{(i,j)\in\text{minus}} x_{ij}$ around the loop, lowering total cost by $|\bar{c}_{pq}| \cdot \theta$, and update the basis.
 
-<WorkedExample number="30.2b" title="Complete VAM + MODI (u_i + v_j = c_ij) & Stepping-Stone Trace">
+<WorkedExample number="30.3" title="Complete VAM + MODI (u_i + v_j = c_ij) & Stepping-Stone Trace">
 #### 1. Cost Matrix, Supplies, and Demands ($3 \times 4$ Balanced Network)
 Three factories ($S_1, S_2, S_3$) with supplies $s = [7, 9, 18]$ serve four warehouses ($D_1, D_2, D_3, D_4$) with demands $d = [5, 8, 7, 14]$ ($\sum s_i = \sum d_j = 34$). Unit freight costs $c_{ij}$ (USD/unit) are:
 
@@ -296,7 +298,7 @@ $$
 \min_{x_{ij} \ge 0} \sum_{i=1}^n \sum_{j=1}^n c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_{j=1}^n x_{ij} = 1 \;\; \forall i, \qquad \sum_{i=1}^n x_{ij} = 1 \;\; \forall j.
 $$
 
-Its LP feasible set is the **Birkhoff polytope** of doubly stochastic matrices, whose extreme points are strictly the $n!$ permutation matrices ($x_{ij} \in \{0, 1\}$). While general LP solvers solve this easily, the **Hungarian Algorithm** (Kuhn 1955 / Munkres 1957) solves $n \times n$ matching directly in **$O(n^3)$** arithmetic using pure matrix duality!
+Its LP feasible set is the **Birkhoff polytope** of doubly stochastic matrices (non-negative $n \times n$ matrices whose rows and columns each sum to $1$, representing fractional worker-to-job allocations), whose extreme points are strictly the $n!$ permutation matrices ($x_{ij} \in \{0, 1\}$). While general LP solvers solve this easily, the **Hungarian Algorithm** (Kuhn 1955 / Munkres 1957) solves $n \times n$ matching directly in **$O(n^3)$** arithmetic using pure matrix duality!
 
 ### Why Row & Column Subtraction Preserves the Optimal Matching
 Subtracting a constant $u_i$ from every entry of row $i$ shifts the cost of *every* valid permutation by exactly $-u_i$ (since every permutation picks one entry per row!). Likewise, subtracting $v_j$ from column $j$ shifts every permutation by $-v_j$. Therefore, the reduced cost matrix $c'_{ij} = c_{ij} - u_i - v_j \ge 0$ has the **exact same optimal assignment** as $c_{ij}$—and if we find $n$ independent zeros ($c'_{ij} = 0$, one per row and column), those zeros achieve zero reduced cost and are **guaranteed globally optimal**!
@@ -316,7 +318,7 @@ Subtracting a constant $u_i$ from every entry of row $i$ shifts the cost of *eve
     },
     {
       title: "3. Minimum Line Covering (Konig's Theorem)",
-      body: "Cover all zeros using the minimum number k of horizontal/vertical lines. If k == n, a valid 0-cost matching of n cells exists—DONE!",
+      body: "Use a maximum bipartite matching (augmenting-path) subroutine on the zero entries c''_{ij} = 0; by Konig's Theorem, the minimum number k of horizontal/vertical lines covering all zeros equals the maximum matching size. If k == n, a valid 0-cost matching of n cells exists—DONE!",
       formula: "k == n  ==>  Optimal 1-to-1 assignment found!",
     },
     {
@@ -327,7 +329,7 @@ Subtracting a constant $u_i$ from every entry of row $i$ shifts the cost of *eve
   ]}
 />
 
-<WorkedExample number="30.3" title="Step-by-Step 4x4 Hungarian Algorithm Trace (Cost = 7)">
+<WorkedExample number="30.4" title="Step-by-Step 4x4 Hungarian Algorithm Trace (Cost = 7)">
 #### 1. Cost Matrix (4 Technicians -> 4 Service Calls, USD)
 $$
 C = \begin{bmatrix}
@@ -371,8 +373,8 @@ $$
 5. **Re-check zeros (`k = 4`!):** Pick independent zeros cleanly:
    - Row 2 has only Col 1 (`0`) $\implies$ **Tech 2 $\to$ Call 1** (cost `0`)
    - Row 3 has only Col 4 (`0`) $\implies$ **Tech 3 $\to$ Call 4** (cost `2`)
-   - Row 1 & Row 4 share Cols 2 and 3 (`0`s): pick **Tech 1 $\to$ Call 3** (`2`) and **Tech 4 $\to$ Call 2** (`3`) [or Tech 1 $\to$ Call 2 (`4`) + Tech 4 $\to$ Call 3 (`1`), tying at `5`!].
-   - **Total Optimal Cost** $= 0 + 2 + 2 + 3 = \mathbf{7\text{ USD}}$! (Wait—verify sum of duals subtracted: Row mins $2+0+2+0 = 4$, Col min $2$, plus $\epsilon = 1$ added on 1 net uncovered row-minus-intersection = $4 + 2 + 1 = \mathbf{7\text{ USD}}$! Strong Duality matches to the penny!)
+   - Row 1 & Row 4 share Cols 2 and 3 (`0`s): pick **Tech 1 $\to$ Call 3** (`2`) and **Tech 4 $\to$ Call 2** (`3`) [or alternatively **Tech 1 $\to$ Call 2** (`4`) + **Tech 4 $\to$ Call 3** (`1`), both pairs costing $5\text{ USD}$].
+   - **Total Optimal Cost** $= 0 + 2 + 2 + 3 = \mathbf{7\text{ USD}}$. **Strong Duality Check:** The total dual shift subtracted from the matrix equals $(2 + 0 + 2 + 0) + 2 + 1 = \mathbf{7\text{ USD}}$ (row minimums $4$, column minimum $2$, plus net $\epsilon$-shift $1$), matching the primal assignment cost to the penny!
 </WorkedExample>
 
 <PythonCode
@@ -415,9 +417,9 @@ In cloud routing, parcel sorting, or telecom traffic engineering, $K$ distinct c
 - Flow conservation applies **per commodity $k$**: $\sum_j x_{ij}^k - \sum_m x_{mi}^k = b_i^k$.
 - **Bundle capacity constraints** couple all commodities on shared arcs: $\sum_{k=1}^K x_{ij}^k \le u_{ij}$.
 
-Those shared bundle rows break Total Unimodularity—making integer Multi-Commodity Flow **NP-hard** and requiring either MILP solvers or Column Generation (Chapter 34)!
+Those shared bundle rows break Total Unimodularity—making integer Multi-Commodity Flow **NP-hard** (so no known polynomial-time exact algorithm exists, requiring MILP solvers or Column Generation in Chapter 34)!
 
-<WorkedExample number="30.4" title="4-Node Minimum-Cost Flow With Shared Capacities (67 USD)">
+<WorkedExample number="30.5" title="4-Node Minimum-Cost Flow With Shared Capacities (67 USD)">
 #### 1. Network Problem Statement
 Ship $10$ units from Origin $S$ ($b_S = +10$) to Destination $T$ ($b_T = -10$) across transshipment hubs $A, B$ ($b_A = b_B = 0$) along directed arcs `(cost/u, cap)`:
 `S->A (2, 6)`, `S->B (4, 8)`, `A->B (1, 3)`, `A->T (5, 4)`, `B->T (3, 7)`.
@@ -453,7 +455,7 @@ print("Min Cost:", pulp.value(m.objective), "Flows:", {e: var.varValue for e, va
 />
 
 <NumericCheck
-  prompt="In the interactive network above (Path S->A->T costs $5/unit capped at u_SA = 5, Path S->B->T costs $7/unit), what is the minimum cost to ship D = 9 units?"
+  prompt="In the Interactive Min-Cost Network Flow widget above (where S->A->T costs 5 USD/unit with capacity u_SA = 5 and uncapacitated A->T, S->B->T costs 7 USD/unit uncapacitated, and there is no A->B arc), what is the minimum cost to ship D = 9 units?"
   answer={53}
   unit="USD"
   hint="Send 5 units on S->A->T ($25) and remaining 4 units on S->B->T ($28)."

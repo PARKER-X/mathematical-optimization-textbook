@@ -111,7 +111,7 @@ def health():
 def submit_job(
     req: ProductionRequest,
     bg: BackgroundTasks,
-    x_api_key: Optional[str] = Header(default="demo-org"),
+    x_api_key: Optional[str] = Header(default=None),
     idempotency_key: Optional[str] = Header(default=None),
 ):
     org_id = _require_org(x_api_key)
@@ -128,7 +128,7 @@ def submit_job(
     return snapshot
 
 @app.get("/v1/jobs/{job_id}", response_model=JobResponse)
-def get_job(job_id: str, x_api_key: Optional[str] = Header(default="demo-org")):
+def get_job(job_id: str, x_api_key: Optional[str] = Header(default=None)):
     org_id = _require_org(x_api_key)
     with JOBS_LOCK:
         job = JOBS.get(job_id)
@@ -137,7 +137,7 @@ def get_job(job_id: str, x_api_key: Optional[str] = Header(default="demo-org")):
         return {k: v for k, v in job.items() if k != "org_id"}
 
 @app.get("/v1/jobs/{job_id}/duals")
-def get_job_duals(job_id: str, x_api_key: Optional[str] = Header(default="demo-org")):
+def get_job_duals(job_id: str, x_api_key: Optional[str] = Header(default=None)):
     job = get_job(job_id, x_api_key)
     if job["status"] != "COMPLETED":
         raise HTTPException(status_code=409, detail=f"Job status is {job['status']}, wait for COMPLETED")
@@ -147,7 +147,7 @@ def get_job_duals(job_id: str, x_api_key: Optional[str] = Header(default="demo-o
     return {"job_id": job_id, "shadow_prices": res["shadow_prices"], "slack": res.get("slack")}
 
 @app.post("/v1/scenarios/compare")
-def compare_scenarios(req: ScenarioCompareRequest, x_api_key: Optional[str] = Header(default="demo-org")):
+def compare_scenarios(req: ScenarioCompareRequest, x_api_key: Optional[str] = Header(default=None)):
     _require_org(x_api_key)
     base_data = req.base.model_dump()
     lp_req = ProductionRequest.model_validate({**base_data, "integer_only": False})
@@ -164,7 +164,8 @@ def compare_scenarios(req: ScenarioCompareRequest, x_api_key: Optional[str] = He
     ilp = execute_pipeline(ilp_req)
     what_if = execute_pipeline(alt_req)
     gap = round(lp["objective"] - ilp["objective"], 2) if lp["x"] and ilp["x"] else None
-    delta_obj = round(what_if["objective"] - lp["objective"], 2) if what_if["x"] and lp["x"] else None
+    base_ref = ilp if req.base.integer_only else lp
+    delta_obj = round(what_if["objective"] - base_ref["objective"], 2) if what_if["x"] and base_ref["x"] else None
     return {"lp": lp, "ilp": ilp, "integrality_gap": gap, "what_if": what_if, "delta_objective": delta_obj}`,
     annotations: [
       {
@@ -182,9 +183,9 @@ def compare_scenarios(req: ScenarioCompareRequest, x_api_key: Optional[str] = He
         desc: "Deduplicates retries via (org_id, Idempotency-Key), stores QUEUED state under lock, and returns snapshot before background dispatch.",
       },
       {
-        lines: "L47-L87",
+        lines: "L47-L88",
         startLine: 47,
-        endLine: 87,
+        endLine: 88,
         title: "Polling, 409 Duals Guard & Re-Validated Compare",
         desc: "Enforces tenant isolation on GET /v1/jobs/{id}, raises 409 on premature or ILP /duals calls, and re-validates scenario deltas via ProductionRequest.model_validate().",
       },
@@ -331,6 +332,8 @@ def execute_pipeline(req: ProductionRequest) -> dict:
             req.overtime_cost_assembly,
             req.machining_hours,
             req.assembly_hours,
+            req.profit_valve,
+            req.profit_pump,
         )
         if not req.integer_only
         else None
@@ -352,9 +355,9 @@ def dispatch_model(kind: str, payload: dict) -> dict:
         desc: "Delegates HiGHS solving to production_lp.py and routes failed solves to solvers/diagnostics.py.",
       },
       {
-        lines: "L20-L41",
+        lines: "L20-L43",
         startLine: 20,
-        endLine: 41,
+        endLine: 43,
         title: "Verification, Overtime-Adjusted Duals & Dispatch",
         desc: "Verifies constraints within 1e-6, scores overtime net ROI + allowable RHS intervals via sensitivity.py, and routes facility/portfolio models.",
       },
@@ -478,7 +481,7 @@ def solve_production_model(
     if not integer_only:
         res = linprog(c, A_ub=A, b_ub=b, bounds=[(0, None), (0, None)], method="highs", options={"time_limit": 30.0})
         if not res.success or res.x is None:
-            return {"status": res.message, "x": None, "objective": None, "slack": None, "raw_duals": None}
+            return {"status": res.message, "x": None, "objective": None, "slack": None, "raw_duals": None, "mip_gap": 0.0}
         duals = [float(-v) + 0.0 for v in res.ineqlin.marginals]
         slack = res.slack.tolist()
         x_val = {"valves": float(res.x[0]) + 0.0, "pumps": float(res.x[1]) + 0.0}
@@ -486,7 +489,7 @@ def solve_production_model(
         constraints = LinearConstraint(A, -np.inf, b)
         res = milp(c=c, integrality=[1, 1], bounds=Bounds(0, np.inf), constraints=constraints, options={"time_limit": 30.0, "mip_rel_gap": 0.0})
         if res.x is None:
-            return {"status": res.message, "x": None, "objective": None, "slack": None, "raw_duals": None}
+            return {"status": res.message, "x": None, "objective": None, "slack": None, "raw_duals": None, "mip_gap": None}
         duals = None
         x_snap = np.round(res.x)
         slack = (b - A @ x_snap).tolist()
@@ -786,9 +789,30 @@ def verify_solution(x: dict, req: ProductionRequest, tol: float = 1e-6) -> None:
     readsWrites: "Reads raw_duals and RHS capacities from LP output.",
     code: `from typing import Optional
 
-def _allowable_interval(b_val: float, b_other: float) -> list:
-    low = 0.0 if b_val < b_other / 2.0 - 1e-7 else (b_other / 2.0 if b_val <= 2.0 * b_other + 1e-7 else 2.0 * b_other)
-    high = b_other / 2.0 if b_val < b_other / 2.0 - 1e-7 else (2.0 * b_other if b_val < 2.0 * b_other - 1e-7 else None)
+def _allowable_interval(
+    b_val: float,
+    b_other: float,
+    c_self: float = 40.0,
+    c_other: float = 50.0,
+) -> list:
+    if c_self <= 0.0 and c_other <= 0.0:
+        return [0.0, None]
+    eps_c = 1e-9 * max(1.0, c_self, c_other)
+    eps_b = 1e-7 * max(1.0, b_val, b_other)
+    if c_self >= 2.0 * c_other - eps_c:
+        bp = 2.0 * b_other
+        low, high = (0.0, bp) if b_val < bp - eps_b else (bp, None)
+    elif c_other >= 2.0 * c_self - eps_c:
+        bp = b_other / 2.0
+        low, high = (0.0, bp) if b_val < bp - eps_b else (bp, None)
+    else:
+        lo_bp, hi_bp = b_other / 2.0, 2.0 * b_other
+        if b_val < lo_bp - eps_b:
+            low, high = 0.0, lo_bp
+        elif b_val < hi_bp - eps_b:
+            low, high = lo_bp, hi_bp
+        else:
+            low, high = hi_bp, None
     return [round(low, 2) + 0.0, round(high, 2) + 0.0 if high is not None else None]
 
 def compute_shadow_prices(
@@ -797,6 +821,8 @@ def compute_shadow_prices(
     ot_asm: float = 0.0,
     b_mach: Optional[float] = None,
     b_asm: Optional[float] = None,
+    c_valve: float = 40.0,
+    c_pump: float = 50.0,
 ) -> dict:
     duals = raw.get("raw_duals") or [0.0, 0.0]
     y_mach, y_asm = float(duals[0]), float(duals[1])
@@ -814,8 +840,8 @@ def compute_shadow_prices(
     allowable_rhs = None
     if b_mach is not None and b_asm is not None:
         allowable_rhs = {
-            "machining": _allowable_interval(float(b_mach), float(b_asm)),
-            "assembly": _allowable_interval(float(b_asm), float(b_mach)),
+            "machining": _allowable_interval(float(b_mach), float(b_asm), float(c_valve), float(c_pump)),
+            "assembly": _allowable_interval(float(b_asm), float(b_mach), float(c_pump), float(c_valve)),
         }
     return {
         "machining_usd_per_hr": round(y_mach, 4) + 0.0,
@@ -826,23 +852,23 @@ def compute_shadow_prices(
     }`,
     annotations: [
       {
-        lines: "L3-L6",
+        lines: "L3-L27",
         startLine: 3,
-        endLine: 6,
-        title: "Exact Geometric Allowable RHS Intervals",
-        desc: "Computes exact basis-stability breakpoints {0, b_other/2, 2*b_other} matching solveWorkshopExact() so planners know where shadow prices hold.",
+        endLine: 27,
+        title: "Exact Basis-Stability Allowable RHS Intervals",
+        desc: "Computes exact LP basis-stability breakpoints from active constraints and the (c1, c2) profit ratio, matching solveWorkshopExact() even when c1/c2 is outside [0.5, 2.0].",
       },
       {
-        lines: "L8-L27",
-        startLine: 8,
-        endLine: 27,
+        lines: "L29-L50",
+        startLine: 29,
+        endLine: 50,
         title: "Economic Interpretation & Overtime Cost Hurdle",
         desc: "Compares marginal profit y_i against weekend overtime cost ot_i so managers never lose money buying expensive overtime.",
       },
       {
-        lines: "L28-L40",
-        startLine: 28,
-        endLine: 40,
+        lines: "L51-L63",
+        startLine: 51,
+        endLine: 63,
         title: "Allowable RHS & Rounded ROI Output",
         desc: "Strips -0.0 and returns gross shadow prices, net overtime ROI, and allowable RHS basis intervals.",
       },
@@ -909,10 +935,16 @@ def test_validator_rejects_over_capacity():
         verify_solution({"valves": 60, "pumps": 0}, req)
 
 def test_api_ilp_duals_returns_409_and_422_forbids_typos():
-    bad = client.post("/v1/jobs", json={"asmbly_hours": 80})
+    assert client.post("/v1/jobs", json={}).status_code == 401
+    headers = {"X-API-Key": "demo-org"}
+    bad = client.post("/v1/jobs", json={"asmbly_hours": 80}, headers=headers)
     assert bad.status_code == 422
-    job = client.post("/v1/jobs", json={"machining_hours": 10.5, "assembly_hours": 11, "profit_valve": 40, "profit_pump": 30, "integer_only": True}).json()
-    assert client.get(f"/v1/jobs/{job['job_id']}/duals").status_code == 409
+    job = client.post(
+        "/v1/jobs",
+        json={"machining_hours": 10.5, "assembly_hours": 11, "profit_valve": 40, "profit_pump": 30, "integer_only": True},
+        headers=headers,
+    ).json()
+    assert client.get(f"/v1/jobs/{job['job_id']}/duals", headers=headers).status_code == 409
 
 def test_facility_missing_lane_raises_keyerror():
     with pytest.raises(KeyError):
@@ -926,11 +958,11 @@ def test_facility_missing_lane_raises_keyerror():
         desc: "Locks in x*=(40,20), Strong Duality (100*10 + 80*20 = 2600), and discrete Branch-and-Cut.",
       },
       {
-        lines: "L26-L39",
+        lines: "L26-L45",
         startLine: 26,
-        endLine: 39,
-        title: "Validator, FastAPI 422/409 & Missing-Lane Tests",
-        desc: "Exercises HTTP 422 extra='forbid', 409 ILP /duals guard, validator ValueError, and fail-loud freight keys.",
+        endLine: 45,
+        title: "Validator, FastAPI 401/422/409 & Missing-Lane Tests",
+        desc: "Exercises HTTP 401 missing-key guard, 422 extra='forbid', 409 ILP /duals guard, validator ValueError, and fail-loud freight keys.",
       },
     ],
     quiz: [
@@ -1453,7 +1485,7 @@ OK`,
     command: "python -c \"from schemas import ProductionRequest; print(ProductionRequest())\"",
     checkpoint: "Verify ProductionRequest(machining_hours=-5) raises ValidationError.",
     simulatedOutput: `$ python -c "from schemas import ProductionRequest; print(ProductionRequest())"
-machining_hours=100.0 assembly_hours=80.0 profit_valve=40.0 profit_pump=50.0 integer_only=False
+machining_hours=100.0 assembly_hours=80.0 profit_valve=40.0 profit_pump=50.0 integer_only=False overtime_cost_machining=0.0 overtime_cost_assembly=0.0
 $ python -c "from schemas import ProductionRequest; ProductionRequest(machining_hours=-5)"
 pydantic_core._pydantic_core.ValidationError: 1 validation error for ProductionRequest
 machining_hours: Input should be greater than 0`,
@@ -1524,7 +1556,7 @@ machining_hours: Input should be greater than 0`,
     command: "python -c \"from models.production_lp import solve_production_model; print(solve_production_model(100,80,40,50))\"",
     checkpoint: "Confirm x* = (40, 20), objective = 2600.0, and raw_duals = [10.0, 20.0].",
     simulatedOutput: `$ python -c "from models.production_lp import solve_production_model; print(solve_production_model(100,80,40,50))"
-{'status': 'Optimal', 'x': {'valves': 40.0, 'pumps': 20.0}, 'objective': 2600.0, 'slack': {'machining': 0.0, 'assembly': 0.0}, 'raw_duals': [10.0, 20.0]}`,
+{'status': 'Optimal', 'x': {'valves': 40.0, 'pumps': 20.0}, 'objective': 2600.0, 'slack': {'machining': 0.0, 'assembly': 0.0}, 'raw_duals': [10.0, 20.0], 'mip_gap': 0.0}`,
     lineGuides: [
       {
         lines: "L7-L9",
@@ -1584,29 +1616,29 @@ machining_hours: Input should be greater than 0`,
     productionEngineering: "Remember shadow prices only hold inside a bounded RHS allowable range (before a basis change alters which constraints bind — Ch. 13). In enterprise dashboards, pair shadow prices with an explicit `/v1/scenarios/compare` sensitivity check for large (+20%) shifts (Ch. 12 & Ch. 13).",
     saasPlaybook: "Shadow prices and bottleneck rankings are the #1 reason B2B customers pay monthly SaaS subscriptions: a 2600 USD schedule is nice, but knowing '1 hour of Assembly adds +20 USD profit' turns your SaaS into a strategic CFO tool.",
     file: "solvers/sensitivity.py",
-    command: "python -c \"from solvers.sensitivity import compute_shadow_prices; print(compute_shadow_prices({'raw_duals':[10,20]}))\"",
-    checkpoint: "Verify machining = 10.0 USD/hr, assembly = 20.0 USD/hr, and Assembly recommended first.",
-    simulatedOutput: `$ python -c "from solvers.sensitivity import compute_shadow_prices; print(compute_shadow_prices({'raw_duals':[10,20]}))"
-{'machining_usd_per_hr': 10.0, 'assembly_usd_per_hr': 20.0, 'recommendation': 'Expand Assembly first'}`,
+    command: "python -c \"from solvers.sensitivity import compute_shadow_prices; print(compute_shadow_prices({'raw_duals':[10,20]}, b_mach=100, b_asm=80))\"",
+    checkpoint: "Verify machining = 10.0 USD/hr, assembly = 20.0 USD/hr, net_overtime_roi, and allowable_rhs.",
+    simulatedOutput: `$ python -c "from solvers.sensitivity import compute_shadow_prices; print(compute_shadow_prices({'raw_duals':[10,20]}, b_mach=100, b_asm=80))"
+{'machining_usd_per_hr': 10.0, 'assembly_usd_per_hr': 20.0, 'net_overtime_roi': {'machining': 10.0, 'assembly': 20.0}, 'allowable_rhs': {'machining': [40.0, 160.0], 'assembly': [50.0, 200.0]}, 'recommendation': 'Expand Assembly first (net +20.0 USD/hr after overtime)'}`,
     lineGuides: [
       {
-        lines: "L3-L6",
+        lines: "L3-L27",
         startLine: 3,
-        endLine: 6,
+        endLine: 27,
         title: "Allowable RHS Basis Range Helper",
-        explanation: "Computes exact basis-stability breakpoints {0, b_other/2, 2*b_other} matching solveWorkshopExact().",
+        explanation: "Computes exact basis-stability breakpoints from active constraints and the (c1, c2) profit ratio, matching solveWorkshopExact().",
       },
       {
-        lines: "L8-L27",
-        startLine: 8,
-        endLine: 27,
+        lines: "L29-L50",
+        startLine: 29,
+        endLine: 50,
         title: "Safe Dual Unpacking & Overtime Net Margin",
         explanation: "Falls back to [0.0, 0.0] if raw_duals is None, subtracts optional weekend overtime cost per hour, and detects ties or zero-slack regimes.",
       },
       {
-        lines: "L28-L40",
-        startLine: 28,
-        endLine: 40,
+        lines: "L51-L63",
+        startLine: 51,
+        endLine: 63,
         title: "Executive ROI & Allowable RHS Payload",
         explanation: "Formats rounded dollar-per-hour shadow prices alongside net overtime ROI, allowable RHS ranges, and plain-English guidance.",
       },
@@ -1647,7 +1679,7 @@ machining_hours: Input should be greater than 0`,
     command: "python -c \"from models.production_lp import solve_production_model; print(solve_production_model(10.5,11,40,30,True))\"",
     checkpoint: "Confirm discrete integer optimum without fractional units.",
     simulatedOutput: `$ python -c "from models.production_lp import solve_production_model; print(solve_production_model(10.5,11,40,30,True))"
-{'status': 'Optimal', 'x': {'valves': 3.0, 'pumps': 4.0}, 'objective': 240.0, 'slack': {'machining': 0.5, 'assembly': 0.0}, 'raw_duals': None}`,
+{'status': 'Optimal', 'x': {'valves': 3, 'pumps': 4}, 'objective': 240.0, 'slack': {'machining': 0.5, 'assembly': 0.0}, 'raw_duals': None, 'mip_gap': 0.0}`,
     lineGuides: [
       {
         lines: "L1-L6",
@@ -1872,10 +1904,10 @@ Verified!`,
     mathBridge: "Flow: req in R^4 -> solve_production_model() -> early exit if infeasible -> verify_solution(x*) checks Ax* <= b -> compute_shadow_prices(raw) maps duals y* for LP (or None for ILP).",
     handWorkedTrace: `End-to-End 5-Stage Trace on ProductionRequest():
 Stage 1 (Inputs)     : b=[100.0, 80.0], c=[40.0, 50.0], integer_only=False
-Stage 2 (Solve LP)   : HiGHS returns status='Optimal', x={valves:40.0, pumps:20.0}, objective=2600.0, raw_duals=[10.0, 20.0]
+Stage 2 (Solve LP)   : HiGHS returns status='Optimal', x={valves:40.0, pumps:20.0}, objective=2600.0, raw_duals=[10.0, 20.0], mip_gap=0.0
 Stage 3 (Guard)      : raw['x'] is not None -> proceed (if None, early return with shadow_prices=None!)
 Stage 4 (Verify)     : verify_solution({'valves':40.0, 'pumps':20.0}, req) passes cleanly within 1e-6
-Stage 5 (Interpret)  : compute_shadow_prices -> {'machining_usd_per_hr':10.0, 'assembly_usd_per_hr':20.0, 'recommendation':'Expand Assembly first'}`,
+Stage 5 (Interpret)  : compute_shadow_prices -> {'machining_usd_per_hr':10.0, 'assembly_usd_per_hr':20.0, 'net_overtime_roi':{'machining':10.0, 'assembly':20.0}, 'allowable_rhs':{'machining':[40.0, 160.0], 'assembly':[50.0, 200.0]}, 'recommendation':'Expand Assembly first (net +20.0 USD/hr after overtime)'}`,
     stepByStepWalkthrough: [
       { step: "1. Solve Pure Math Kernel", detail: "Call `solve_production_model(...)` extracting primal plan, slacks, and raw duals." },
       { step: "2. Exit Cleanly on Infeasibility", detail: "If `raw['x'] is None`, immediately return `{...raw, 'shadow_prices': None}` without calling `verify_solution`." },
@@ -1888,7 +1920,7 @@ Stage 5 (Interpret)  : compute_shadow_prices -> {'machining_usd_per_hr':10.0, 'a
     command: "python -c \"from engine import execute_pipeline; from schemas import ProductionRequest; print(execute_pipeline(ProductionRequest()))\"",
     checkpoint: "Inspect complete verified JSON result dict with x, objective, slack, and shadow_prices.",
     simulatedOutput: `$ python -c "from engine import execute_pipeline; from schemas import ProductionRequest; print(execute_pipeline(ProductionRequest()))"
-{'status': 'Optimal', 'x': {'valves': 40.0, 'pumps': 20.0}, 'objective': 2600.0, 'slack': {'machining': 0.0, 'assembly': 0.0}, 'raw_duals': [10.0, 20.0], 'shadow_prices': {'machining_usd_per_hr': 10.0, 'assembly_usd_per_hr': 20.0, 'recommendation': 'Expand Assembly first'}}`,
+{'status': 'Optimal', 'x': {'valves': 40.0, 'pumps': 20.0}, 'objective': 2600.0, 'slack': {'machining': 0.0, 'assembly': 0.0}, 'raw_duals': [10.0, 20.0], 'mip_gap': 0.0, 'shadow_prices': {'machining_usd_per_hr': 10.0, 'assembly_usd_per_hr': 20.0, 'net_overtime_roi': {'machining': 10.0, 'assembly': 20.0}, 'allowable_rhs': {'machining': [40.0, 160.0], 'assembly': [50.0, 200.0]}, 'recommendation': 'Expand Assembly first (net +20.0 USD/hr after overtime)'}}`,
     lineGuides: [
       {
         lines: "L1-L7",
@@ -1905,9 +1937,9 @@ Stage 5 (Interpret)  : compute_shadow_prices -> {'machining_usd_per_hr':10.0, 'a
         explanation: "Executes HiGHS and safely routes failed/infeasible runs through solvers/diagnostics.py.",
       },
       {
-        lines: "L20-L41",
+        lines: "L20-L43",
         startLine: 20,
-        endLine: 41,
+        endLine: 43,
         title: "Verify, Extract Overtime-Adjusted Duals & Dispatch",
         explanation: "Checks constraints within 1e-6, extracts net overtime duals + allowable RHS intervals for LP, and dispatches facility MILP or portfolio QP via dispatch_model().",
       },
@@ -2033,9 +2065,9 @@ INFO:     127.0.0.1:54118 - "POST /v1/scenarios/compare HTTP/1.1" 200 OK`,
         explanation: "Deduplicates (org_id, idempotency_key) under JOBS_LOCK, persists QUEUED state, dispatches worker execution, and returns 202 Accepted.",
       },
       {
-        lines: "L47-L87",
+        lines: "L47-L88",
         startLine: 47,
-        endLine: 87,
+        endLine: 88,
         title: "Tenant Polling, 409 Duals Guard & Re-Validated Scenario Compare",
         explanation: "Strips internal org_id from GET /v1/jobs/{id}, enforces HTTP 409 on premature or ILP /duals requests, and re-validates scenario deltas via ProductionRequest.model_validate().",
       },
@@ -2058,31 +2090,35 @@ INFO:     127.0.0.1:54118 - "POST /v1/scenarios/compare HTTP/1.1" 200 OK`,
     plainEnglish: "Ordinary software bugs crash noisily. Optimization bugs are sneakiest of all—a flipped <= sign or missing negation still prints numbers that 'look plausible' while silently losing customers thousands of dollars! Writing automated mathematical tests comparing solver output against hand-worked Strong Duality solutions protects your SaaS forever.",
     mathBridge: "Checks primal optimum x* = (40, 20), optimal profit Z* = 2600.0, dual shadow prices y* = (10, 20), and indirectly locks in Strong Duality (100*10 + 80*20 = 2600 = c^T x*) within 1e-6.",
     handWorkedTrace: `CI Mathematical Proof Suite:
-1. Test 1 (test_workshop_lp_optimum)   : Assert x=(40,20), obj=2600, duals=(10,20) within 1e-6
+1. Test 1 (test_workshop_lp_strong_duality) : Assert x=(40,20), obj=2600, duals=(10,20) within 1e-6
    -> Implicitly proves Strong Duality: 100*(10) + 80*(20) = 2600.00 == 40*(40) + 50*(20)!
-2. Test 2 (test_workshop_ilp_lattice)  : b=(10.5, 11), c=(40, 30), integer_only=True
-   -> Assert x=(3, 4), obj=240.0, shadow_prices=None (Branch-and-Cut matches hand enumeration!).
+2. Test 2 (test_workshop_ilp_lattice)        : b=(10.5, 11), c=(40, 30), integer_only=True
+   -> Assert x=(3, 4), shadow_prices=None (Branch-and-Cut matches hand enumeration!).
 3. Test 3 (test_validator_rejects_over_capacity): Feed invalid x=(60, 0) where 2*60 = 120 > 100
-   -> Assert verify_solution(...) raises ValueError!`,
+   -> Assert verify_solution(...) raises ValueError!
+4. Test 4 (test_api_ilp_duals_returns_409_and_422_forbids_typos): Verify missing X-API-Key -> 401, typo key -> 422, ILP /duals -> 409.
+5. Test 5 (test_facility_missing_lane_raises_keyerror): Verify missing route key fails loudly with KeyError.`,
     stepByStepWalkthrough: [
       { step: "1. Lock Hand-Solved LP + Strong Duality", detail: "Assert primal variables, objective value, and dual multipliers match our hand-derived Lesson 3 values within `1e-6`." },
       { step: "2. Assert Exact Discrete Integer Lattice", detail: "Verify `integer_only=True` hits `(3, 4)` at `(10.5, 11)` rather than invalid rounded `(4, 4)` or `(3, 5)`." },
-      { step: "3. Test Negative Failure Boundaries", detail: "Confirm `verify_solution` raises `ValueError` on impossible capacities and add API tests using FastAPI `TestClient`." },
+      { step: "3. Test Negative Failure Boundaries", detail: "Confirm `verify_solution` raises `ValueError` on impossible capacities, FastAPI enforces `401`/`422`/`409`, and missing freight lanes raise `KeyError`." },
     ],
-    productionEngineering: "Run `pytest` in GitHub Actions on every PR alongside FastAPI `TestClient` integration tests (`422` validation, `Idempotency-Key` deduplication, cross-tenant `404` isolation, and known infeasible datasets) before any deploy touches customers (Ch. 43 & Ch. 49).",
+    productionEngineering: "Run `pytest` in GitHub Actions on every PR alongside FastAPI `TestClient` integration tests (`401` auth, `422` validation, `409` dual guard, `Idempotency-Key` deduplication, cross-tenant `404` isolation, and known infeasible datasets) before any deploy touches customers (Ch. 43 & Ch. 49).",
     saasPlaybook: "Before shipping ANY SaaS release, run pytest in GitHub Actions with test cases for: (1) known hand-solved optimum, (2) known infeasible input, (3) integer vs LP integrality gap, and (4) scaling stress tests (large vs tiny coefficients).",
     file: "tests/test_optimization.py",
     command: "python -m pytest -v",
-    checkpoint: "All 3 regression tests pass (LP Strong Duality, ILP Lattice, Validator Rejection).",
+    checkpoint: "All 5 regression tests pass (LP Strong Duality, ILP Lattice, Validator Rejection, FastAPI 401/422/409 Guards, Missing Freight KeyError).",
     simulatedOutput: `$ python -m pytest -v
 ============================= test session starts =============================
-collected 3 items
+collected 5 items
 
-tests/test_optimization.py::test_workshop_lp_optimum PASSED              [ 33%]
-tests/test_optimization.py::test_workshop_ilp_lattice PASSED             [ 66%]
-tests/test_optimization.py::test_validator_rejects_over_capacity PASSED  [100%]
+tests/test_optimization.py::test_workshop_lp_strong_duality PASSED                 [ 20%]
+tests/test_optimization.py::test_workshop_ilp_lattice PASSED                        [ 40%]
+tests/test_optimization.py::test_validator_rejects_over_capacity PASSED             [ 60%]
+tests/test_optimization.py::test_api_ilp_duals_returns_409_and_422_forbids_typos PASSED [ 80%]
+tests/test_optimization.py::test_facility_missing_lane_raises_keyerror PASSED       [100%]
 
-============================== 3 passed in 0.19s ==============================`,
+============================== 5 passed in 0.24s ==============================`,
     lineGuides: [
       {
         lines: "L1-L9",
@@ -2099,11 +2135,11 @@ tests/test_optimization.py::test_validator_rejects_over_capacity PASSED  [100%]
         explanation: "Verifies x*=(40,20), Z*=2600, duals=(10,20) within 1e-6, plus discrete Branch-and-Cut integer optimum (3, 4).",
       },
       {
-        lines: "L26-L39",
+        lines: "L26-L45",
         startLine: 26,
-        endLine: 39,
-        title: "Assert Validator, 422/409 Guards & Fail-Loud Freight",
-        explanation: "Confirms verify_solution raises ValueError, FastAPI blocks typos (422) and ILP /duals (409), and facility_milp fails on missing lanes.",
+        endLine: 45,
+        title: "Assert Validator, 401/422/409 Guards & Fail-Loud Freight",
+        explanation: "Confirms verify_solution raises ValueError, FastAPI blocks missing keys (401), typos (422), and ILP /duals (409), and facility_milp fails on missing lanes.",
       },
     ],
     quiz: {
@@ -2198,11 +2234,33 @@ export function solveWorkshopExact(params: {
   const degenerate =
     Math.abs(y1Plus - y1Minus) > 1e-3 || Math.abs(y2Plus - y2Minus) > 1e-3;
 
-  // Compute exact allowable RHS intervals across geometric breakpoints b1 in {0, b2/2, 2*b2}
-  const b1Min = b1 < b2 / 2 - 1e-7 ? 0 : b1 <= 2 * b2 + 1e-7 ? b2 / 2 : 2 * b2;
-  const b1Max = b1 < b2 / 2 - 1e-7 ? b2 / 2 : b1 < 2 * b2 - 1e-7 ? 2 * b2 : Infinity;
-  const b2Min = b2 < b1 / 2 - 1e-7 ? 0 : b2 <= 2 * b1 + 1e-7 ? b1 / 2 : 2 * b1;
-  const b2Max = b2 < b1 / 2 - 1e-7 ? b1 / 2 : b2 < 2 * b1 - 1e-7 ? 2 * b1 : Infinity;
+  // Compute exact allowable RHS intervals from active constraints & (c1, c2) profit ratio
+  const allowableInterval = (
+    bVal: number,
+    bOther: number,
+    cSelf: number,
+    cOther: number
+  ): [number, number] => {
+    if (cSelf <= 0 && cOther <= 0) return [0, Infinity];
+    const epsC = 1e-9 * Math.max(1, cSelf, cOther);
+    const epsB = 1e-7 * Math.max(1, bVal, bOther);
+    if (cSelf >= 2 * cOther - epsC) {
+      const bp = 2 * bOther;
+      return bVal < bp - epsB ? [0, bp] : [bp, Infinity];
+    }
+    if (cOther >= 2 * cSelf - epsC) {
+      const bp = bOther / 2;
+      return bVal < bp - epsB ? [0, bp] : [bp, Infinity];
+    }
+    const loBp = bOther / 2;
+    const hiBp = 2 * bOther;
+    if (bVal < loBp - epsB) return [0, loBp];
+    if (bVal < hiBp - epsB) return [loBp, hiBp];
+    return [hiBp, Infinity];
+  };
+
+  const [b1Min, b1Max] = allowableInterval(b1, b2, c1, c2);
+  const [b2Min, b2Max] = allowableInterval(b2, b1, c2, c1);
 
   const lpBound = Number(lpBest.z.toFixed(2)) + 0.0;
 

@@ -23,16 +23,18 @@ Discrete optimization problems cannot use Simplex directly because their feasibl
 
 <LPRelaxationBranchBoundViz />
 
-<Theorem number="18.1" title="LP Relaxation Bound & Monotonic Tightening">
-Let $F_{\text{MILP}} = \{(x, y) \in \mathbb{R}^n \times \mathbb{Z}^p : Ax + Gy \le b\}$ and let $P_{\text{LP}} = \{(x, y) \in \mathbb{R}^{n+p} : Ax + Gy \le b\}$ be its LP relaxation. For maximizing $c^T x + d^T y$:
+<Theorem number="18.1" title="LP Relaxation Bound, Meyer's Theorem & Monotonic Tightening">
+Let $F_{\text{MILP}} = \{(x, y) \in \mathbb{R}^n \times \mathbb{Z}^p : Ax + Gy \le b\}$ and let $P_{\text{LP}} = \{(x, y) \in \mathbb{R}^{n+p} : Ax + Gy \le b\}$ be its LP relaxation, with $(A, G, b)$ having **rational data**. Assume $F_{\text{MILP}} \neq \emptyset$ and the objective $c^T x + d^T y$ is **bounded** on $P_{\text{LP}}$ (or use the extended-real convention $\max \emptyset = -\infty$, $\min \emptyset = +\infty$). For maximizing $c^T x + d^T y$:
 $$Z_{\text{MILP}}^* \le Z_{\text{LP}}^* \qquad (\text{and } Z_{\text{LP}}^* \le Z_{\text{MILP}}^* \text{ for minimization}).$$
-Moreover, adding any valid inequality $\alpha^T x + \beta^T y \le \gamma$ satisfied by all points in $F_{\text{MILP}}$ yields a tighter polyhedron $P_{\text{LP}}' \subseteq P_{\text{LP}}$ satisfying $Z_{\text{MILP}}^* \le Z_{\text{LP}}'^* \le Z_{\text{LP}}^*$.
+By **Meyer's Theorem**, because $(A, G, b)$ is rational, $\operatorname{conv}(F_{\text{MILP}})$ is itself a polyhedron, so whenever $F_{\text{MILP}} \neq \emptyset$ and the MILP objective is bounded above, $Z_{\text{MILP}}^*$ is finite and attained. Moreover, adding any valid inequality $\alpha^T x + \beta^T y \le \gamma$ satisfied by all points in $F_{\text{MILP}}$ yields a tighter polyhedron $P_{\text{LP}}' \subseteq P_{\text{LP}}$ satisfying $Z_{\text{MILP}}^* \le Z_{\text{LP}}'^* \le Z_{\text{LP}}^*$.
 </Theorem>
 
-<Proof title="Set-Inclusion Bound">
-Because $\mathbb{Z}^p \subset \mathbb{R}^p$, every discrete-feasible point $(x, y) \in F_{\text{MILP}}$ automatically belongs to $P_{\text{LP}}$, so $F_{\text{MILP}} \subseteq P_{\text{LP}}$. Assuming $F_{\text{MILP}} \neq \emptyset$, let $(x^*, y^*) \in F_{\text{MILP}}$ attain $Z_{\text{MILP}}^*$. Since $(x^*, y^*) \in P_{\text{LP}}$, the maximum over the larger set $P_{\text{LP}}$ cannot be smaller:
-$$Z_{\text{MILP}}^* = c^T x^* + d^T y^* \le \max_{(x, y) \in P_{\text{LP}}} (c^T x + d^T y) = Z_{\text{LP}}^*.$$
+<Proof title="Set-Inclusion Bound & Edge Cases">
+Because $\mathbb{Z}^p \subset \mathbb{R}^p$, every discrete-feasible point $(x, y) \in F_{\text{MILP}}$ automatically belongs to $P_{\text{LP}}$, so $F_{\text{MILP}} \subseteq P_{\text{LP}}$. When $F_{\text{MILP}} \neq \emptyset$ and the problem is bounded (or by Meyer's Theorem under rational data when $\sup_{(x,y) \in F_{\text{MILP}}} (c^T x + d^T y) < +\infty$), let $(x^*, y^*) \in F_{\text{MILP}}$ attain $Z_{\text{MILP}}^*$. Since $(x^*, y^*) \in P_{\text{LP}}$, the maximum over the larger set $P_{\text{LP}}$ cannot be smaller:
+$$Z_{\text{MILP}}^* = c^T x^* + d^T y^* \le \sup_{(x, y) \in P_{\text{LP}}} (c^T x + d^T y) = Z_{\text{LP}}^*.$$
 When a valid inequality cuts off fractional points of $P_{\text{LP}}$ while preserving $F_{\text{MILP}} \subseteq P_{\text{LP}}' \subseteq P_{\text{LP}}$, the exact same inclusion chain gives $Z_{\text{MILP}}^* \le Z_{\text{LP}}'^* \le Z_{\text{LP}}^*$.
+
+*Edge Case (Unbounded LP vs. Infeasible MILP):* Even when $P_{\text{LP}}$ is **unbounded** ($Z_{\text{LP}}^* = +\infty$), $F_{\text{MILP}}$ can be bounded or even **infeasible** ($Z_{\text{MILP}}^* = -\infty$); for example, $\max x_1$ subject to $2x_2 = 1,\; x_2 \in \mathbb{Z}$ has an unbounded LP relaxation ($x_1 \to +\infty, x_2 = 0.5$) yet zero integer-feasible points. Under rational data, Meyer's Theorem still ensures $\operatorname{conv}(F_{\text{MILP}})$ is polyhedral, whereas irrational constraint coefficients in unbounded MILPs can prevent attainment of the supremum.
 </Proof>
 
 ## 2. Tight Formulations Win
@@ -182,12 +184,12 @@ What is the **convex hull** of all feasible integer points called, and what is t
 A weak LP relaxation $P$ wraps loosely around the integer points $S = P \cap \mathbb{Z}^n$, leaving fractional vertices protruding outside where Simplex gets lured away from the integer lattice. If we pull an elastic band tightly around only the integer points $S$, every protruding fractional vertex disappears and every corner of the new shrunk polytope becomes a true integer point.
 
 **2. Definitions & Notation:**
-- Let $P = \{x \in \mathbb{R}^n : Ax \le b\}$ be a rational polyhedron and $S = P \cap \mathbb{Z}^n$ its set of feasible integer points.
+- Let $P = \{x \in \mathbb{R}^n : Ax \le b\}$ be a nonempty rational polyhedron and $S = P \cap \mathbb{Z}^n$ its set of feasible integer points, assuming $\operatorname{conv}(S)$ is **pointed** (i.e., line-free—automatically true when $P$ is bounded or $x \ge 0$).
 - The convex hull $\text{conv}(S) = \left\{\sum_{k=1}^K \lambda_k x^{(k)} : x^{(k)} \in S, \; \lambda_k \ge 0, \; \sum_{k=1}^K \lambda_k = 1\right\}$ is called the **integer hull** (or convex hull of integer solutions), and a linear inequality description of $\text{conv}(S)$ is called an **ideal formulation**.
 
 **3. Algebraic Proof of Zero Integrality Gap:**
 1. Every extreme point (vertex) $v$ of $\text{conv}(S)$ must belong to $S \subseteq \mathbb{Z}^n$: any point in $\text{conv}(S) \setminus S$ can be written as a convex combination of at least two distinct points in $S$ with strictly positive weights, so it cannot be an extreme point.
-2. By the Fundamental Theorem of Linear Programming, maximizing or minimizing any bounded linear objective $c^T x$ over the polyhedron $\text{conv}(S)$ attains its optimum at an **extreme point** $x^*$.
+2. By Meyer's Theorem (rational data), $\text{conv}(S)$ is a polyhedron, and because $\text{conv}(S)$ is **pointed** (line-free), the Fundamental Theorem of Linear Programming guarantees that maximizing or minimizing any bounded linear objective $c^T x$ over $\text{conv}(S)$ attains its optimum at an **extreme point** $x^*$.
 3. Because every extreme point of $\text{conv}(S)$ lies in $S$, that LP optimum $x^*$ is automatically integer-feasible ($x^* \in S$), giving $Z_{\text{LP}}(\text{conv}(S)) = c^T x^* = Z_{\text{ILP}}^*$.
 
 **4. Bound Verification:**

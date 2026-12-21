@@ -25,16 +25,18 @@ Many real-world OR problems—multi-period fleet replacement, capital budgeting 
 
 Every Dynamic Programming (DP) model rests on five formal building blocks:
 1. **Stages ($t = 1, \dots, T$):** Discrete decision epochs (time periods, items considered, or network layers).
-2. **State ($s_t \in \mathcal{S}_t$):** The **minimal summary of past history** needed to make optimal future decisions from stage $t$ onward (the Markovian sufficient statistic—e.g., remaining knapsack capacity, current machine age, or remaining budget).
+2. **State ($s_t \in \mathcal{S}_t$):** The **minimal summary of past history** needed to make optimal future decisions from stage $t$ onward (known as a **Markovian sufficient statistic**—meaning the state captures every past detail that affects future costs or feasibility, such as remaining knapsack capacity, current machine age, or remaining budget, so you never need the full history of *how* you arrived there).
 3. **Action / Decision ($a_t \in \mathcal{A}_t(s_t)$):** Feasible choices available in state $s_t$ at stage $t$.
 4. **Transition Function ($s_{t+1} = f_t(s_t, a_t)$):** Deterministic (or probabilistic in Chapter 36) rule mapping $(s_t, a_t)$ into the next state.
-5. **Immediate Contribution ($r_t(s_t, a_t)$ or $c_t(s_t, a_t)$) & Value Function ($V_t(s_t)$):** $V_t(s_t)$ records the optimal total reward (or minimum total cost) achievable from stage $t$ through the end of the horizon starting in state $s_t$:
+5. **Immediate Contribution ($r_t(s_t, a_t)$ or $c_t(s_t, a_t)$) & Value Function ($V_t(s_t)$):** Assuming a **time-separable (additive)** total objective $\sum_{t=1}^T r_t(s_t, a_t) + g(s_{T+1})$, $V_t(s_t)$ records the optimal total reward (or minimum total cost) achievable from stage $t$ through the end of the horizon starting in state $s_t$:
 
 <EquationBlock
   tex="V_t(s_t) = \max_{a_t \in \mathcal{A}_t(s_t)} \Big\{ r_t(s_t, a_t) + V_{t+1}\big(f_t(s_t, a_t)\big) \Big\}, \qquad V_{T+1}(s_{T+1}) = g(s_{T+1})"
   number="35.1"
-  caption="Deterministic finite-horizon Bellman Optimality Equation (backward recursion)."
+  caption="Deterministic finite-horizon Bellman Optimality Equation for time-separable rewards (attained when A_t(s_t) is finite, or compact with upper semicontinuous stage objective)."
 />
+
+*(Existence note: when $\mathcal{A}_t(s_t)$ is finite, the maximum always exists; for continuous action spaces, attainment of the maximum rather than a supremum is guaranteed under **compactness** of each nonempty $\mathcal{A}_t(s_t)$ and **upper semicontinuity** of $a_t \mapsto r_t(s_t, a_t) + V_{t+1}(f_t(s_t, a_t))$ by Weierstrass's theorem.)*
 
 ---
 
@@ -154,7 +156,7 @@ Let $m = \{0: 15,\; 1: 25,\; 2: 45\}$ and $s = \{1: 60,\; 2: 35,\; 3: 15\}$ (tho
     },
     {
       title: "Year 2 (t = 2) & Year 1 (t = 1, a = 1)",
-      body: "At t=2, Replace = 115 - s(a) + 45 = 160 - s(a): Age 1 keeps (25+70 = 95 < 100); Age 2 replaces (125 < 45+90 = 135). At t=1 (a=1), Keep = 25 + 95 = 120? Wait: 25 + F_2(2) = 25 + 125 = 150, tying Replace = 115 - 60 + 95 = 150!",
+      body: "At t=2, Replace = 115 - s(a) + F_3(1) = 160 - s(a): Age 1 keeps (25 + F_3(2) = 25 + 70 = 95 < 160 - 60 = 100); Age 2 replaces (160 - 35 = 125 < 45 + 90 = 135). At t=1 (a=1), Keep = 25 + F_2(2) = 25 + 125 = 150, tying Replace = 115 - 60 + F_2(1) = 55 + 95 = 150!",
       formula: "F_1(1) = 150  ==>  Optimal Plan: Keep (Yr 1) -> Replace (Yr 2) -> Keep (Yr 3) -> Replace (Yr 4)",
     },
   ]}
@@ -164,12 +166,12 @@ Let $m = \{0: 15,\; 1: 25,\; 2: 45\}$ and $s = \{1: 60,\; 2: 35,\; 3: 15\}$ (tho
 
 ## 6. The Curse of Dimensionality & Approximate DP Bridge
 
-Exact DP runs in time $O\big(\sum_t |\mathcal{S}_t| \cdot |\mathcal{A}_t|\big)$, which is fast when the state is $1$-dimensional (e.g., remaining capacity $W$ or machine age $a$). However, if a state vector tracks inventory across $d$ warehouses with $K$ stock levels each, the state space explodes exponentially as **$|\mathcal{S}| = K^d$**:
+Exact DP runs in time $O\big(\sum_t |\mathcal{S}_t| \cdot |\mathcal{A}_t|\big)$ (**Big-$O$ notation** measures worst-case computation steps up to a constant factor—here scaling proportionally to stages $\times$ states $\times$ actions per state), which is fast when the state is $1$-dimensional (e.g., remaining capacity $W$ or machine age $a$). However, if a state vector tracks inventory across $d$ warehouses with $K$ stock levels each, the state space explodes exponentially as **$|\mathcal{S}| = K^d$**:
 - $d = 1$ warehouse ($K = 100$): $100$ states (microseconds).
 - $d = 3$ warehouses: $10^6$ states (seconds).
 - $d = 10$ warehouses: $10^{20}$ states (intractable—more states than atoms in the Earth's oceans!).
 
-Bellman famously named this the **Curse of Dimensionality**. Modern OR overcomes it via **Approximate Dynamic Programming (ADP)** and **Reinforcement Learning**: replacing the lookup table $V_t(s)$ with a parametric function $\hat{V}_t(s; \theta)$ (linear basis functions, piecewise-linear separable approximations, or neural networks) and transitioning into stochastic **Markov Decision Processes (MDPs)** in Chapter 36.
+Bellman famously named this the **Curse of Dimensionality**. Modern OR overcomes it via **Approximate Dynamic Programming (ADP)** and **Reinforcement Learning**, built around **value-function approximation**: instead of storing an exact optimal score for every individual state in an astronomical lookup table, we fit a compact parametric formula $\hat{V}_t(s; \theta)$ (such as linear basis features, piecewise-linear separable curves, or neural networks) that estimates future value from key state features before transitioning into stochastic **Markov Decision Processes (MDPs)** in Chapter 36.
 
 <PythonCode
   filename="ch35_dynamic_programming.py"
