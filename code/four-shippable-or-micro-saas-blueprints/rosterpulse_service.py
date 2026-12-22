@@ -34,7 +34,8 @@ def solve_roster(req: RosterRequest) -> dict:
     demand_map: Dict[tuple, int] = {(dm.day, dm.shift): dm.required for dm in req.demands}
     for d in range(req.days):
         for s in shifts:
-            model.Add(sum(x[e.id, d, s] for e in req.employees) >= demand_map.get((d, s), 0))
+            # Exactly the required number: with >=, extra shifts would cost nothing
+            model.Add(sum(x[e.id, d, s] for e in req.employees) == demand_map.get((d, s), 0))
 
     emp_hours = []
     for e in req.employees:

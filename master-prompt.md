@@ -167,8 +167,10 @@ This book must be safe to learn from and to cite.
 
 **Computation**
 
-- Before drafting, write `verify/<slug>.py`. It computes every number the chapter will use and asserts it. Use exact fractions wherever the text does.
-- Check important results in two different ways: by hand formula and by solver, by primal and by dual, by formula and by simulation.
+- Before drafting, write `verify/<slug>.py`. It works out every number the chapter will use. Use exact fractions wherever the text does.
+- While drafting, add a `says("… # …", value)` line for each place where a number stands, until `npm run verify` finds none left over. The README explains how. Use `given` only for what cannot be worked out, such as a year or a name, and write the real reason.
+- The script cannot see numbers written as words, subscripts, exponents, or what an interactive shows. Check those by eye.
+- Check important results in two different ways with `same(…)`: by hand formula and by solver, by primal and by dual, by formula and by simulation.
 - For simulations, fix the seed, give a confidence interval, and state the sample size.
 - Printed listings are files in `code/<slug>/` that `npm run code` has run, and the page shows what they really printed. Never write output from memory. Then read every output against the text: a program that runs can still disagree with the page.
 
@@ -252,7 +254,7 @@ Use the running cases from `roadmap.md` with exactly the data given there. Intro
 5. **Write** the whole chapter in order. Do not write sections separately and join them.
 6. **Review** as each person in section 4, and fix what they find.
 7. **Read it once more from the top** as a stranger. Cut repetition, repair jumps, and check that the opening problem was answered.
-8. **Test.** Run the verification script, the code listings, the type check and `npm run build`. Open the page in a browser, use every interactive including its hard cases, and check a phone width, dark mode and print.
+8. **Test.** Run `npm run verify`, `npm run code`, the type check and `npm run build`. Open the page in a browser, use every interactive including its hard cases, and check a phone width, dark mode and print.
 9. **Record.** Update the status table in `roadmap.md`, and fix links and references elsewhere that pointed to the old chapter.
 10. **Report,** following section 14.
 
@@ -268,7 +270,7 @@ A chapter is done when all of these are true. Check each one; do not assume it.
 - [ ] Every formula is derived, or its omission is explained and cited
 - [ ] Every theorem states its assumptions and has a proof or a cited reference
 - [ ] The three kinds of worked example are present
-- [ ] The verification script passes and covers every number in the text
+- [ ] `npm run verify` passes, and every `given` in the script is something that cannot be worked out
 - [ ] Every listing was run, shows its real output, and that output agrees with the text
 - [ ] Every interactive computes, matches the text, handles hard cases, and works by keyboard, on a phone, in dark mode and in print
 - [ ] Every fact about the world has a source that was opened

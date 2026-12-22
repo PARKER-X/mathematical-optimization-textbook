@@ -28,7 +28,6 @@ Measured from the 52 chapters in `content/` on 22 December 2026.
 | `MermaidDiagram`, all 7 diagrams (chapters 1, 2, 20, 45, 46, 50, 51) | Every diagram is drawn 300 pixels wide, with text 2 to 6 pixels high, because its box shrinks to fit it | Draw at natural size and let wide diagrams scroll. Lay long chains out from top to bottom |
 | [Chapter 1, line 48](content/part-01-foundations/01-history-of-operations-research.mdx:48) | Credits Kuhn (1955) with an O(n³) algorithm | Kuhn's original version runs in O(n⁴). Edmonds and Karp, and independently Tomizawa, brought it to O(n³) ([survey](https://arxiv.org/pdf/1006.2416)) |
 | [Chapter 1, line 43](content/part-01-foundations/01-history-of-operations-research.mdx:43) | Says Stigler's diet problem was solved "on early computers" | In 1947 nine clerks solved it with desk calculators in about 120 man-days ([history](https://www.dpmms.cam.ac.uk/~rrw1/opt/diet_history.html)). The Berlin Airlift claim beside it needs a source or must go |
-| [Chapter 11, line 122](content/part-02-linear-programming/11-simplex-algorithm-first-principles.mdx:122) | Says two slacks are zero at the degenerate vertex (4, 0) | All three are zero, so two basic variables sit at zero |
 | [Chapter 15, line 86](content/part-02-linear-programming/15-advanced-linear-programming.mdx:86) | Says presolve deletes a singleton column together with its equality row | True only if the variable is free or its bounds are implied. Otherwise the row stays as an inequality or range |
 | [Chapter 28, line 19](content/part-04-nonlinear-programming/28-nonconvex-optimization.mdx:19) | Says a local solver finds the nearest KKT point | It finds some stationary point that depends on the start. Nothing makes it the nearest |
 | [Chapter 28, line 72](content/part-04-nonlinear-programming/28-nonconvex-optimization.mdx:72) | The McCormick example derives two of the four inequalities | Add the two overestimators |
@@ -703,7 +702,8 @@ Update this table in the same commit as the chapter. States: `planned`, `draftin
 | P1 | done | | Order and IDs in `src/data/book-order.mjs`, numbers and references in `src/lib/`, syntax in the README |
 | P2 | done | | `scripts/check-content.mjs`, run first by `npm run build`. The 52 old chapters may keep their quizzes until each is rebuilt; its `NOT_REBUILT` list tracks them |
 | P3 | done | | Listings in `code/`, run by `npm run code`, rules in the README. Not moved yet: the 17 `opt_saas` files that the page of PROD-03 shows from `src/data/optSaasProject.ts`, which move when that chapter is rebuilt, and the 16 short snippets inside the exercises of SOL-01 to SOL-04 and SOL-08, which go when those are |
-| P4–P10 | planned | | Wave 0 |
+| P4 | done | | `verify/`, run by `npm run verify`, rules in the README. The build requires it for every rebuilt chapter. Tried on the old text of LP-05, whose script can be reused in the pilot |
+| P5–P10 | planned | | Wave 0 |
 | LP-05 | planned | `simplex-algorithm-first-principles` | Pilot |
 | STO-03 | planned | | Pilot; new slug, since `markov-chains-queuing-and-mdps` stays with STO-01 |
 | PROD-03 | planned | `end-to-end-optimization-saas-project` | Pilot |

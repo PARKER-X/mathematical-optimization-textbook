@@ -116,7 +116,7 @@ Basic solution: $(x_1^*, x_2^*, s_1^*, s_2^*) = (3, 4, 0, 0)$, $Z^* = 240$.
 Suppose three 2D constraint lines intersect at the exact same corner $(4, 0)$: $x_1 \le 4$, $x_1 + x_2 \le 4$, and $2x_1 + x_2 \le 8$.
 
 #### 2. Algebraic Consequence & Bland's Rule
-At vertex $(4, 0)$, both $s_1 = 0$ and $s_2 = 0$, yet one of them stays in the basis $B$ at value $0$! When Simplex tries to pivot $x_2$ in, the minimum ratio test gives $\theta^* = 0 / 1 = 0$: the basis labels swap without moving $(x_1, x_2)$ or improving $Z$. Without an anti-cycling rule, Simplex can loop infinitely among degenerate bases at $(4, 0)$. **Bland's Rule** (always pick the lowest-index entering & leaving variable) breaks every cycle deterministically.
+At vertex $(4, 0)$ all three slacks are zero: $s_1 = 0$, $s_2 = 0$ and $s_3 = 0$. The basis $B$ holds three variables, so next to $x_1 = 4$ it must contain two of these slacks, both at value $0$. When Simplex tries to pivot $x_2$ in, the minimum ratio test gives $\theta^* = 0 / 1 = 0$: the basis labels swap without moving $(x_1, x_2)$ or improving $Z$. Without an anti-cycling rule, Simplex can loop infinitely among degenerate bases at $(4, 0)$. **Bland's Rule** (always pick the lowest-index entering & leaving variable) breaks every cycle deterministically.
 </WorkedExample>
 
 <NumericCheck
