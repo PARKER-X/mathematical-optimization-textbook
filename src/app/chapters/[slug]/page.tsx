@@ -13,6 +13,7 @@ import {
   getChapterBySlug,
   getPartsGrouped,
 } from "@/lib/content";
+import { remarkHeadingIds } from "@/lib/headings.mjs";
 import { ReadingShell } from "@/components/layout/ReadingShell";
 import { CompleteAndNextButton } from "@/components/layout/CompleteAndNextButton";
 import { mdxComponents } from "@/components/mdx/MDXComponents";
@@ -106,7 +107,7 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
             blockJS: false,
             blockDangerousJS: true,
             mdxOptions: {
-              remarkPlugins: [remarkGfm, remarkMath],
+              remarkPlugins: [remarkGfm, remarkMath, remarkHeadingIds],
               rehypePlugins: [rehypeKatex],
             },
           }}

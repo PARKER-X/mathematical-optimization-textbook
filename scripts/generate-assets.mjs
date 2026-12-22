@@ -1,28 +1,13 @@
 import fs from "fs";
 import path from "path";
 import PDFDocument from "pdfkit";
-import { findTypedNumbers, loadBook } from "../src/lib/book.mjs";
+import { loadBook } from "../src/lib/book.mjs";
 
 const ROOT = process.cwd();
 const PUBLIC_DIR = path.join(ROOT, "public");
 
 if (!fs.existsSync(PUBLIC_DIR)) {
   fs.mkdirSync(PUBLIC_DIR, { recursive: true });
-}
-
-/** Interface text gets its numbers from book-order.mjs too, so none may be typed there. */
-function checkInterfaceText() {
-  const typed = fs
-    .readdirSync(path.join(ROOT, "src"), { recursive: true })
-    .filter((file) => /\.tsx?$/.test(file))
-    .flatMap((file) =>
-      findTypedNumbers(fs.readFileSync(path.join(ROOT, "src", file), "utf-8")).map(
-        ({ line, match }) => `src/${file.replaceAll("\\", "/")}:${line}: "${match}"`
-      )
-    );
-  if (typed.length > 0) {
-    throw new Error(`Use refText() instead of typed numbers:\n  ${typed.join("\n  ")}`);
-  }
 }
 
 function stripTex(tex) {
@@ -85,6 +70,7 @@ function stripTex(tex) {
     .replace(/\\lfloor\s*([^\\]*?)\s*\\rfloor/g, "floor($1)")
     .replace(/\\lceil\s*([^\\]*?)\s*\\rceil/g, "ceil($1)")
     .replace(/\\\|/g, "||")
+    .replace(/\\lvert\b\s*|\s*\\rvert\b/g, "|")
     .replace(/\\%/g, "%")
     .replace(/\\\{/g, "SETLBRACE")
     .replace(/\\\}/g, "SETRBRACE")
@@ -517,7 +503,6 @@ function generatePdf(chapters) {
   });
 }
 
-checkInterfaceText();
 const chapters = loadBook().map((ch) => ({ ...ch, content: ch.plainContent }));
 generateSearchIndex(chapters);
 await generatePdf(chapters);

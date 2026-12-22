@@ -46,9 +46,9 @@ Finding the minimum-cost (or fastest) path from source $s$ to sink $t$ with arc 
 
 | Algorithm | Weight Assumption | Scope | Time Complexity | SaaS / OR Use Case |
 | :--- | :--- | :--- | :--- | :--- |
-| **Dijkstra** | $c_{ij} \ge 0$ (non-negative) | Single-source ($s \to$ all $v$) | $O((|V| + |E|)\log |V|)$ | GPS routing, dispatch latency |
-| **Bellman-Ford** | Negative weights allowed (detects negative cycles) | Single-source ($s \to$ all $v$) | $O(|V|\cdot|E|)$ | FX currency arbitrage, pricing subproblems with duals |
-| **Floyd-Warshall** | Negative weights allowed (no neg. cycles) | All-pairs ($u \to v \;\forall u, v$) | $O(|V|^3)$ | Precomputing all-pairs Vehicle Routing Problem (VRP) distance matrices |
+| **Dijkstra** | $c_{ij} \ge 0$ (non-negative) | Single-source ($s \to$ all $v$) | $O((\lvert V \rvert + \lvert E \rvert)\log \lvert V \rvert)$ | GPS routing, dispatch latency |
+| **Bellman-Ford** | Negative weights allowed (detects negative cycles) | Single-source ($s \to$ all $v$) | $O(\lvert V \rvert\cdot\lvert E \rvert)$ | FX currency arbitrage, pricing subproblems with duals |
+| **Floyd-Warshall** | Negative weights allowed (no neg. cycles) | All-pairs ($u \to v \;\forall u, v$) | $O(\lvert V \rvert^3)$ | Precomputing all-pairs Vehicle Routing Problem (VRP) distance matrices |
 
 ### Shortest Path as a Unit-Flow LP
 

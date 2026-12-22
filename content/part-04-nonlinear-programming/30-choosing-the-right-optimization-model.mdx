@@ -174,13 +174,15 @@ Convert $\max_{x \in P} \min_{k=1..3} c_k^T x$ into a standard LP.
 1. **Expand the Inner Minimum:** For any fixed $x \in P$, the scalar $t$ satisfies $t \le \min_{k=1..3} c_k^T x$ if and only if $t$ is bounded above by *each* of the three linear functions individually:
    $$t \le c_1^T x, \qquad t \le c_2^T x, \qquad t \le c_3^T x.$$
 2. **Standard LP Formulation:** Maximize $t$ jointly over $(x, t) \in \mathbb{R}^n \times \mathbb{R}$:
-   $$\begin{aligned}
+   $$
+   \begin{aligned}
    \max_{x, \, t} \quad & t \\
    \text{subject to} \quad & t - c_1^T x \le 0, \\
    & t - c_2^T x \le 0, \\
    & t - c_3^T x \le 0, \\
    & x \in P \quad (\text{i.e., } Ax \le b).
-   \end{aligned}$$
+   \end{aligned}
+   $$
 3. **Verify Exact Equivalence:** At any optimal LP solution $(x^*, t^*)$, maximizing $t$ pushes $t^*$ upward until at least one of the three constraints $t \le c_k^T x^*$ holds with equality, guaranteeing $t^* = \min_{k=1..3} c_k^T x^*$. Conversely, any $x \in P$ paired with $t = \min_{k=1..3} c_k^T x$ is LP-feasible with the same objective value.
 
 **Sanity & Second-Order Verification:** Why is this globally exact? Because the pointwise minimum of affine functions $g(x) = \min_k c_k^T x$ is **concave**, maximizing it over a convex polyhedron $P$ has no spurious local maxima. The hypograph lifting removes all non-smooth kinks and produces a pure **Linear Program (LP)**, solvable to exact global optimality by simplex or interior-point LP methods.

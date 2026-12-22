@@ -5,9 +5,11 @@
   "description": "Mathematical Optimization: First Principles of Linear, Integer, Mixed-Integer and Nonlinear Programming — Interactive Textbook Platform",
   "scripts": {
     "dev": "next dev",
-    "build": "npm run generate-assets && next build",
+    "build": "npm run check-content && npm run generate-assets && next build",
     "start": "next start",
     "lint": "next lint",
+    "check-content": "node scripts/check-content.mjs",
+    "check-links": "node scripts/check-content.mjs --external",
     "generate-assets": "node scripts/generate-assets.mjs"
   },
   "dependencies": {
@@ -24,7 +26,8 @@
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
     "shiki": "^3.2.1",
-    "tailwind-merge": "^3.0.2"
+    "tailwind-merge": "^3.0.2",
+    "unist-util-visit": "^5.2.0"
   },
   "devDependencies": {
     "@tailwindcss/typography": "^0.5.16",
@@ -32,9 +35,13 @@
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "autoprefixer": "^10.4.20",
+    "dompurify": "^3.5.1",
     "pdfkit": "^0.16.0",
     "postcss": "^8.5.3",
+    "remark-mdx": "^3.1.1",
+    "remark-parse": "^11.0.0",
     "tailwindcss": "^3.4.17",
-    "typescript": "^5.8.2"
+    "typescript": "^5.8.2",
+    "unified": "^11.0.5"
   }
 }

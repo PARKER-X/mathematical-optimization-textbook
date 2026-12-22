@@ -33,7 +33,7 @@ For single-file readability, each blueprint below exposes a compact synchronous 
 
 ## 2. Blueprint 1: CutOpt — 1D/2D Sheet & Bar Cutting-Stock Micro-SaaS
 
-### Business Pain & Mathematical Formulation
+### CutOpt: Business Pain & Mathematical Formulation
 Fabricators cut standard stock lengths $L$ (for instance, $100\text{ in}$ steel bars or $240\text{ in}$ aluminum extrusions) to fulfill customer order quantities $d_i$ of smaller piece lengths $w_i \le L$. Naive greedy sorting leaves `15%–22%` offcut scrap in the dumpster.
 
 In the **Gilmore–Gomory Column Generation** formulation, each feasible cutting pattern $p \in \mathcal{P}$ cuts $a_{ip} \in \mathbb{Z}_{\ge 0}$ pieces of item $i$ from one stock bar ($\sum_i w_i a_{ip} \le L$). Let $x_p \ge 0$ be the number of stock bars cut using pattern $p$:
@@ -168,7 +168,7 @@ def api_cutopt(req: CutOptRequest):
 
 ## 3. Blueprint 2: RosterPulse — Constraint-Aware Clinic & Field-Tech Scheduler
 
-### Business Pain & Mathematical Formulation
+### RosterPulse: Business Pain & Mathematical Formulation
 Clinic directors and field-service dispatchers spend hours reconciling shift coverage rules, maximum weekly hours, certified skill coverage, and labor regulations forbidding "clopening" (a night shift immediately followed by a morning shift).
 
 Let $x_{e,d,s} \in \{0, 1\}$ equal $1$ if employee $e \in \mathcal{E}$ works shift $s \in \{\text{morning}, \text{night}\}$ on day $d \in \{0, \dots, D-1\}$, with shift length $h_s$ and required headcount $R_{d,s}$:
@@ -285,7 +285,7 @@ def api_roster(req: RosterRequest):
 
 ## 4. Blueprint 3: RouteLite — Time-Window Last-Mile Dispatch Optimizer (VRPTW)
 
-### Business Pain & Mathematical Formulation
+### RouteLite: Business Pain & Mathematical Formulation
 Same-day medical labs, cold-chain bakeries, and furniture fleets face strict delivery time windows $[a_i, b_i]$ alongside van payload capacities $Q$. Minimizing total travel time plus unserved-stop drop penalties $P_i$:
 
 <EquationBlock
@@ -402,7 +402,7 @@ def api_route(req: RouteRequest):
 
 ## 5. Blueprint 4: PeakShave — Commercial Battery & EV Fleet Tariff Optimizer
 
-### Business Pain & Mathematical Formulation
+### PeakShave: Business Pain & Mathematical Formulation
 Commercial warehouses and EV fleet depots pay two separate electric utility charges: (1) a **time-of-use (TOU) energy price** $p_t$ (`USD/kWh`), and (2) a brutal **monthly peak-demand ratchet** $D_{\text{rate}}$ (`12–25 USD/kW`) multiplied by the single highest 15-minute or 1-hour grid power draw $P_{\text{peak}} = \max_t g_t$ over the entire month! One uncontrolled charging spike costs thousands of dollars.
 
 Let $g_t \ge 0$ be grid import (`kW`), $c_t, d_t \ge 0$ be battery charge/discharge (`kW`), $E_t$ be stored energy (`kWh`), and $P_{\text{peak}} \ge 0$ be peak grid demand:

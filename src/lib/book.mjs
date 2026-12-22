@@ -131,7 +131,8 @@ function numberBlocks(text, chapter, report) {
   return { text: out + text.slice(done), labels };
 }
 
-function readChapters() {
+/** Every chapter file as written, with the line number its body starts after. */
+export function readChapters() {
   return fs
     .readdirSync(CONTENT_DIR, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -142,7 +143,8 @@ function readChapters() {
         .map((file) => {
           const raw = fs.readFileSync(path.join(CONTENT_DIR, dir.name, file), "utf-8");
           const { data, content } = matter(raw);
-          return { file: `content/${dir.name}/${file}`, raw, data, content };
+          const bodyLine = lineAt(raw, raw.lastIndexOf(content)) - 1;
+          return { file: `content/${dir.name}/${file}`, raw, data, content, bodyLine };
         })
     );
 }
@@ -183,16 +185,15 @@ function buildBook() {
     part.chapters.flatMap((id) => {
       const source = files.get(id);
       if (!source) return [];
-      const bodyLine = lineAt(source.raw, source.raw.lastIndexOf(source.content)) - 1;
       const report = (/** @type {number} */ offset, /** @type {string} */ message) =>
-        problems.add(`${source.file}:${bodyLine + lineAt(source.content, offset)}: ${message}`);
-      return [{ id, part, source, bodyLine, ...numberBlocks(source.content, chapterNumber(id), report) }];
+        problems.add(`${source.file}:${source.bodyLine + lineAt(source.content, offset)}: ${message}`);
+      return [{ id, part, source, ...numberBlocks(source.content, chapterNumber(id), report) }];
     })
   );
   const byId = new Map(numbered.map((chapter) => [chapter.id, chapter]));
 
-  const chapters = numbered.map(({ id, part, source, bodyLine, text, labels }) => {
-    const { data, file } = source;
+  const chapters = numbered.map(({ id, part, source, text, labels }) => {
+    const { data, file, bodyLine } = source;
 
     /** @param {string} target @returns {import("./numbering.mjs").Place} */
     const resolve = (target) => {
