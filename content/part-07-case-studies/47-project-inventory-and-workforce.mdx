@@ -139,7 +139,7 @@ solve_inventory_plan()`}
       startLine: 26,
       endLine: 31,
       title: "Lead-Time Flow Balance & MOQ Linking",
-      explanation: "L28 lags arrivals by lead_time (q[t - 1]), L29 preserves conservation I_t = I_{t-1} + arriving - d_t, and L30-31 enforce MOQ*z_t <= q_t <= max*z_t.",
+      explanation: "L28 lags arrivals by lead_time (q[t - 1]), L29 preserves conservation I_t = I_(t-1) + arriving - d_t, and L30-31 enforce MOQ*z_t <= q_t <= max*z_t.",
     },
     {
       lines: "L33-L40",
@@ -220,7 +220,7 @@ Rest-period labor laws in per-employee rosters (no morning shift right after a n
   question="In Project C, if lead_time = 2 weeks, an order q_1 placed in Week 1 arrives in which week?"
   options={["Week 1", "Week 2", "Week 3"]}
   correctIndex={2}
-  explanation="Arriving inventory in week t comes from q_{t - L}; for t - 2 = 1, t = 3 (Week 3)."
+  explanation="Arriving inventory in week t comes from q_(t - L); for t - 2 = 1, t = 3 (Week 3)."
 />
 
 ## Exercises

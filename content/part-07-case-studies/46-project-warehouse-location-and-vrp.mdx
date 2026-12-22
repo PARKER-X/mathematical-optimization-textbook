@@ -131,7 +131,7 @@ solve_facility_location()`}
       startLine: 3,
       endLine: 12,
       title: "Network Data & Freight Matrix",
-      explanation: "Defines candidate depots I, customer zones J, fixed lease costs f_i, warehouse capacities K_i, demands d_j, and unit freight costs c_{ij}.",
+      explanation: "Defines candidate depots I, customer zones J, fixed lease costs f_i, warehouse capacities K_i, demands d_j, and unit freight costs c_ij.",
     },
     {
       lines: "L15-L18",
@@ -145,7 +145,7 @@ solve_facility_location()`}
       startLine: 20,
       endLine: 23,
       title: "Fixed + Variable Cost Objective",
-      explanation: "Minimizes total annual lease spend sum(f_i y_i) plus total outbound transportation cost sum(c_{ij} x_{ij}).",
+      explanation: "Minimizes total annual lease spend sum(f_i y_i) plus total outbound transportation cost sum(c_ij x_ij).",
     },
     {
       lines: "L25-L26",
@@ -159,7 +159,7 @@ solve_facility_location()`}
       startLine: 28,
       endLine: 31,
       title: "Capacity Linking + Disaggregate Cuts",
-      explanation: "L29 enforces total outbound flow <= K_i y_i; L31 adds the disaggregate valid cut x_{ij} <= d_j y_i that tightens the LP relaxation!",
+      explanation: "L29 enforces total outbound flow <= K_i y_i; L31 adds the disaggregate valid cut x_ij <= d_j y_i that tightens the LP relaxation!",
     },
     {
       lines: "L33-L41",

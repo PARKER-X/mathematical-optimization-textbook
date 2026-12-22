@@ -25,7 +25,7 @@ Measured from the 52 chapters in `content/` on 22 December 2026.
 
 | Where | Problem | Correction |
 | :--- | :--- | :--- |
-| Chapters 4, 12, 32, 33, 37, 39 | 15 sidebar links go nowhere, because a formula in a heading gives the heading one ID and the sidebar another | Work out the ID once and use it in both places. P2 checks every link |
+| `MermaidDiagram`, all 7 diagrams (chapters 1, 2, 20, 45, 46, 50, 51) | Every diagram is drawn 300 pixels wide, with text 2 to 6 pixels high, because its box shrinks to fit it | Draw at natural size and let wide diagrams scroll. Lay long chains out from top to bottom |
 | [Chapter 1, line 48](content/part-01-foundations/01-history-of-operations-research.mdx:48) | Credits Kuhn (1955) with an O(n³) algorithm | Kuhn's original version runs in O(n⁴). Edmonds and Karp, and independently Tomizawa, brought it to O(n³) ([survey](https://arxiv.org/pdf/1006.2416)) |
 | [Chapter 1, line 43](content/part-01-foundations/01-history-of-operations-research.mdx:43) | Says Stigler's diet problem was solved "on early computers" | In 1947 nine clerks solved it with desk calculators in about 120 man-days ([history](https://www.dpmms.cam.ac.uk/~rrw1/opt/diet_history.html)). The Berlin Airlift claim beside it needs a source or must go |
 | [Chapter 11, line 122](content/part-02-linear-programming/11-simplex-algorithm-first-principles.mdx:122) | Says two slacks are zero at the degenerate vertex (4, 0) | All three are zero, so two basic variables sit at zero |
@@ -701,7 +701,8 @@ Update this table in the same commit as the chapter. States: `planned`, `draftin
 | ID | State | Slug | Notes |
 | :--- | :--- | :--- | :--- |
 | P1 | done | | Order and IDs in `src/data/book-order.mjs`, numbers and references in `src/lib/`, syntax in the README |
-| P2–P10 | planned | | Wave 0 |
+| P2 | done | | `scripts/check-content.mjs`, run first by `npm run build`. The 52 old chapters may keep their quizzes until each is rebuilt; its `NOT_REBUILT` list tracks them |
+| P3–P10 | planned | | Wave 0 |
 | LP-05 | planned | `simplex-algorithm-first-principles` | Pilot |
 | STO-03 | planned | | Pilot; new slug, since `markov-chains-queuing-and-mdps` stays with STO-01 |
 | PROD-03 | planned | `end-to-end-optimization-saas-project` | Pilot |

@@ -103,7 +103,7 @@ When two objectives $f_1(x)$ (e.g., API latency in ms) and $f_2(x)$ (cloud cost 
 <EquationBlock
   tex="\min_{x \in \mathcal{X}} f_1(x) \quad \text{s.t.} \quad f_k(x) \le \epsilon_k \quad \forall k \in \{2, \dots, K\}"
   label="epsilon-constraint"
-  caption="epsilon-Constraint formulation (assuming minimization): sweeping epsilon recovers BOTH convex and nonconvex frontiers; add a small augmentation + delta * sum_{k>=2} f_k(x) to rule out weakly Pareto-optimal ties."
+  caption="epsilon-Constraint formulation (assuming minimization): sweeping epsilon recovers BOTH convex and nonconvex frontiers; adding a small multiple (delta) of the sum of the other objectives rules out weakly Pareto-optimal ties."
 />
 
 *Weak vs. Strict Pareto Nuance:* Solving <Ref to="#epsilon-constraint" as="long" /> directly guarantees **weak Pareto optimality**—if alternative optima tie on $f_1(x)$ while leaving some $f_k(x) < \epsilon_k$ slack, one tied point could dominate another on $f_k$. To guarantee **strict Pareto optimality**, use the **Augmented $\epsilon$-Constraint** objective $\min f_1(x) + \delta \sum_{k=2}^K f_k(x)$ (with tiny $\delta > 0$, or lexicographically minimizing $f_2, \dots, f_K$ after fixing $f_1^*$).

@@ -120,11 +120,13 @@ Think of $f_1$ and $f_2$ as two convex bowls. If you stretch each bowl verticall
    $$3f_1\big(\lambda x + (1 - \lambda)y\big) \le 3\lambda f_1(x) + 3(1 - \lambda)f_1(y)$$
    $$5f_2\big(\lambda x + (1 - \lambda)y\big) \le 5\lambda f_2(x) + 5(1 - \lambda)f_2(y)$$
    Add these two inequalities together and collect coefficients of $\lambda$ and $(1 - \lambda)$:
-   $$\begin{aligned}
+   $$
+   \begin{aligned}
    f\big(\lambda x + (1 - \lambda)y\big) &= 3f_1\big(\lambda x + (1 - \lambda)y\big) + 5f_2\big(\lambda x + (1 - \lambda)y\big) \\
    &\le \lambda\big(3f_1(x) + 5f_2(x)\big) + (1 - \lambda)\big(3f_1(y) + 5f_2(y)\big) \\
    &= \lambda f(x) + (1 - \lambda)f(y)
-   \end{aligned}$$
+   \end{aligned}
+   $$
    Hence $f(x) = 3f_1(x) + 5f_2(x)$ is **convex**. *(Note: negative weights would flip $\le$ to $\ge$ and can destroy convexity.)*
 2. **Part B — Pointwise Maximum $g(x) = \max(f_1(x), f_2(x))$:**
    By definition of $\max$, $f_1(z) \le g(z)$ and $f_2(z) \le g(z)$ for every $z \in C$. Using convexity of $f_1$ and $f_2$ at $z_\lambda = \lambda x + (1 - \lambda)y$:
@@ -256,12 +258,14 @@ Least-squares error $f(x) = \|Ax - b\|_2^2$ sits at the heart of linear regressi
 **3. Full Step-by-Step Proof**
 1. **Expand $f(x)$ into Matrix-Quadratic Form:**
    Using $(Ax - b)^T = x^T A^T - b^T$ and noting that the scalar $x^T A^T b$ equals its transpose $b^T A x$:
-   $$\begin{aligned}
+   $$
+   \begin{aligned}
    f(x) &= (Ax - b)^T (Ax - b) \\
    &= (x^T A^T - b^T)(Ax - b) \\
    &= x^T A^T A x - x^T A^T b - b^T A x + b^T b \\
    &= x^T (A^T A) x - 2(A^T b)^T x + b^T b
-   \end{aligned}$$
+   \end{aligned}
+   $$
 2. **Compute the Gradient $\nabla f(x)$ and Hessian $\nabla^2 f(x)$:**
    Because $A^T A$ is symmetric ($(A^T A)^T = A^T (A^T)^T = A^T A$), differentiating with respect to $x$ gives:
    $$\nabla f(x) = 2 A^T A x - 2 A^T b = 2 A^T (Ax - b)$$

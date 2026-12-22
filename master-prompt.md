@@ -233,7 +233,9 @@ Use the running cases from `roadmap.md` with exactly the data given there. Intro
 - A new component must be registered in `MDXComponents.tsx`. Until task P10 replaces the PDF script, new widgets must also be added to the list in `scripts/generate-assets.mjs`.
 - Inside `PythonCode`'s `code={`…`}`, backslashes, backticks and `${` need escaping. In a quoted attribute such as `tex="\frac{a}{b}"`, they do not.
 - In MDX prose, a bare `<` or `{` is read as code. Put mathematics between dollar signs.
-- Two identical headings in one chapter produce the same link target.
+- Two identical headings in one chapter produce the same link target, which stops the build. Name what each section is about.
+- Put each `$$` of a multi-line formula on a line of its own. Inside a table, write `\lvert x \rvert`, because `|` starts a new cell. Write dollar amounts as `\$40` or `40 USD`.
+- Run `npm run check-content` while writing. It takes a few seconds and names the file and line of each problem. When a chapter is rebuilt, take its ID out of `NOT_REBUILT` in `scripts/check-content.mjs`; from then on its quizzes, exercises and `StepDerivation` blocks stop the build. Never add an ID to that list.
 - `src/components/home/HomeClient.tsx` works out chapter numbers from IDs, but its slugs are typed. Check them whenever a chapter is split.
 - The machine's Python may lack SciPy and the solver libraries. Use a virtual environment with pinned versions, and ask before installing anything.
 
@@ -272,7 +274,7 @@ A chapter is done when all of these are true. Check each one; do not assume it.
 - [ ] Every fact about the world has a source that was opened
 - [ ] No quizzes, exercises, persona labels, hype or undefined terms
 - [ ] Notation and running-case data match the rest of the book
-- [ ] All references and links resolve
+- [ ] The chapter's ID is out of `NOT_REBUILT`, `npm run check-content` passes, and `npm run check-links` opens every source
 - [ ] Known errors listed for this chapter in `roadmap.md` are fixed
 - [ ] The build passes, and the page was opened and used in a browser
 - [ ] The status table is up to date
