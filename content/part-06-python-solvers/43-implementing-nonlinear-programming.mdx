@@ -1,16 +1,13 @@
 ---
+id: SOL-04
 title: "Implementing Nonlinear Programming"
 slug: "implementing-nonlinear-programming"
-part: "part-06-python-solvers"
-partTitle: "Part VI: Python and Optimization Solvers"
-partNumber: 6
-chapterNumber: 43
 description: "Implementing unconstrained, constrained, convex (CVXPY), and nonconvex (SciPy / Pyomo + IPOPT) nonlinear models in Python."
 learningObjectives:
   - "Solve convex QPs and SOCPs in CVXPY with Disciplined Convex Programming."
   - "Provide analytical gradients/Jacobians and multi-start initializations in SciPy."
 prerequisites:
-  - "Chapter 27: Convex Nonlinear Programming"
+  - "[[NLP-07|title]]"
 readingTime: "24 min"
 ---
 
@@ -22,7 +19,7 @@ Why can't we use linear programming (`PuLP`/`linprog`) to balance portfolio risk
 - **Golden Safety Rule:** Whenever a nonlinear objective and constraint set satisfy Disciplined Convex Programming (DCP) rules, CVXPY compiles the model to a conic/QP solver and guarantees global optimality—provided you verify `prob.status` before reading `w.value` (since unreachable targets like $25\%$ make `w.value == None`)!
 
 <PythonCode
-  filename="ch38_cvxpy_portfolio.py"
+  filename="cvxpy_portfolio.py"
   code={`import cvxpy as cp
 import numpy as np
 
@@ -46,7 +43,7 @@ print("Weights:", np.round(w.value, 4), "Min Std:", np.sqrt(prob.value).round(4)
 Providing an exact analytical gradient (`jac=...`) avoids finite-difference numerical noise and speeds up `BFGS` / `SLSQP` by $n\times$. For nonconvex objectives, loop over multiple `x0` seeds and keep the lowest objective value, or use Pyomo with IPOPT for sparse large-scale NLPs via automatic differentiation. Because local interior-point solvers like IPOPT leave the final trial iterate in `m.x` even after restoration failure or iteration limits, always capture `results` and verify `results.solver.termination_condition == pyo.TerminationCondition.optimal` before reading `pyo.value(...)` or `m.dual[...]`:
 
 <PythonCode
-  filename="ch38_nonconvex_pyomo_ipopt.py"
+  filename="nonconvex_pyomo_ipopt.py"
   code={`import pyomo.environ as pyo
 
 m = pyo.ConcreteModel()
@@ -68,7 +65,7 @@ print("Local optimum x*:", round(pyo.value(m.x), 4), "f*:", round(pyo.value(m.ob
 For pure Python environments without an external `ipopt` binary installed, pair **`scipy.optimize.minimize(..., method="SLSQP")`** with analytical Jacobians (`jac=grad_f`) and deterministic multi-start sampling over `rng.uniform`:
 
 <PythonCode
-  filename="ch38_scipy_slsqp_multistart.py"
+  filename="scipy_slsqp_multistart.py"
   code={`import numpy as np
 from scipy.optimize import minimize, check_grad
 
@@ -90,7 +87,7 @@ print("Best local optimum:", np.round(best.x, 4), "f*:", round(best.fun, 4))`}
 <NewtonVsGradient2D />
 
 <NumericCheck
-  prompt="In ch38_cvxpy_portfolio.py, if the covariance matrix Sigma were diagonal with variances [0.04, 0.04] and weights w = [0.5, 0.5], what is portfolio standard deviation sqrt(w^T Sigma w)?"
+  prompt="In cvxpy_portfolio.py, if the covariance matrix Sigma were diagonal with variances [0.04, 0.04] and weights w = [0.5, 0.5], what is portfolio standard deviation sqrt(w^T Sigma w)?"
   answer={0.1414}
   tolerance={0.01}
   hint="0.5^2 * 0.04 + 0.5^2 * 0.04 = 0.02; take sqrt(0.02)."
@@ -114,7 +111,7 @@ print("Best local optimum:", np.round(best.x, 4), "f*:", round(best.fun, 4))`}
 
 ## Exercises
 
-<Exercise number="43.1" level="Beginner" title="Providing Analytical Gradient">
+<Exercise level="Beginner" title="Providing Analytical Gradient">
 In `scipy.optimize.minimize(f, x0, jac=grad_f, method="BFGS")`, why pass `jac=grad_f`?
 <ExpandableSolution>
 
@@ -162,7 +159,7 @@ Notice the exact linear algebra check: setting $\nabla f(x^*) = \begin{bmatrix} 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="43.2" level="Beginner" title="Checking Solver Termination">
+<Exercise level="Beginner" title="Checking Solver Termination">
 Before trusting `res.x` in SciPy `minimize`, which boolean attribute must you check?
 <ExpandableSolution>
 
@@ -193,7 +190,7 @@ Even when `res.success` is `True`, good solver engineering checks the KKT condit
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="43.3" level="Intermediate" title="Multi-Start Loop in Python">
+<Exercise level="Intermediate" title="Multi-Start Loop in Python">
 Write a 6-line Python loop running `SLSQP` from $10$ random initial seeds inside $[0, 5]^2$ and keeping the best feasible solution.
 <ExpandableSolution>
 
@@ -215,7 +212,7 @@ $$
 \min_{p} \; \nabla f(x_k)^T p + \frac{1}{2} p^T B_k p \quad \text{s.t.} \quad c(x_k) + J_c(x_k) p \ge 0.
 $$
 
-Because it only follows local derivatives downhill (via an $L_1$ exact penalty merit function), it converges to whichever local KKT stationary point lies in the **basin of attraction** of `x0`. In `ch38_nonconvex_pyomo_ipopt.py`, $f(x) = 0.12 x^2 + 1.1 \cos(1.6 x) + 0.15 x + 1.5$ has multiple local valleys created by $\cos(1.6x)$: starting at $x_0 = -0.5$ vs. $x_0 = +1.9$ can land in two completely different local minima. Sampling $10$ seeds across $[0, 5]^2$ explores multiple basins and keeps the lowest converged value.
+Because it only follows local derivatives downhill (via an $L_1$ exact penalty merit function), it converges to whichever local KKT stationary point lies in the **basin of attraction** of `x0`. In `nonconvex_pyomo_ipopt.py`, $f(x) = 0.12 x^2 + 1.1 \cos(1.6 x) + 0.15 x + 1.5$ has multiple local valleys created by $\cos(1.6x)$: starting at $x_0 = -0.5$ vs. $x_0 = +1.9$ can land in two completely different local minima. Sampling $10$ seeds across $[0, 5]^2$ explores multiple basins and keeps the lowest converged value.
 
 **2. Line-by-Line Code Walkthrough**
 
@@ -232,7 +229,7 @@ Because it only follows local derivatives downhill (via an $L_1$ exact penalty m
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="43.4" level="Intermediate" title="SciPy Box Bounds vs Constraints">
+<Exercise level="Intermediate" title="SciPy Box Bounds vs Constraints">
 How should you encode $0 \le x_1 \le 10$ in `scipy.optimize.minimize`—as a general `ineq` constraint or via `bounds=[(0, 10)]`?
 <ExpandableSolution>
 
@@ -263,7 +260,7 @@ Passing `bounds` keeps the general constraint count $m = 0$ (or limited strictly
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="43.5" level="Advanced" title="Log-Barrier Numerical Overflow">
+<Exercise level="Advanced" title="Log-Barrier Numerical Overflow">
 If an NLP evaluates `np.log(x[0])` during a line search that temporarily steps to `x[0] = -0.01`, what happens?
 <ExpandableSolution>
 

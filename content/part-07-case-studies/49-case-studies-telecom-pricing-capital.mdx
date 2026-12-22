@@ -1,17 +1,14 @@
 ---
+id: APP-15
 title: "Case Studies: Telecom, Pricing & Capital Budgeting"
 slug: "case-studies-telecom-pricing-capital"
-part: "part-07-case-studies"
-partTitle: "Part VII: Real-World Case Studies & Projects"
-partNumber: 7
-chapterNumber: 49
 description: "Deep dive into Case Studies 8, 9 & 10: Multi-commodity Telecommunications Network Routing (LP), Diminishing-Returns Advertising Water-Filling (Convex NLP), Capital Budgeting (Binary ILP), interactive KKT simulator, and line-by-line Python guide."
 learningObjectives:
   - "Formulate multi-commodity telecom traffic routing under shared fiber bandwidth limits."
   - "Solve diminishing-returns advertising allocation analytically via KKT water-filling and in CVXPY."
   - "Model project dependencies and mutual exclusivity in Capital Budgeting ILPs."
 prerequisites:
-  - "Chapter 48: Case Studies: Energy Dispatch & Portfolio Optimization"
+  - "[[APP-12|title]]"
 readingTime: "34 min"
 ---
 
@@ -19,8 +16,8 @@ readingTime: "34 min"
 
 ### Congestion Spillover & Multi-Commodity Flow Structure
 - **Backbone Bottlenecks:** Traffic bursts saturate the shortest fiber trunk `A->T`, forcing carriers to route overflow seamlessly across multi-hop backup links at minimal added transit cost.
-- **Shared Bundle Capacities (`Ch. 31, 35`):** Multi-commodity flow builds directly on single-commodity node conservation by coupling origin-destination pairs through shared physical link limits $\sum_k f_{uv}^k \le C_{uv}$.
-- **LP Fractional Routing vs. Single-Path MILP:** Allowing fractional flow splits (`f_{uv}^k >= 0`) keeps the problem a fast LP solvable in milliseconds; forcing an entire traffic stream onto one indivisible path shifts the formulation into large-scale Column Generation (**Chapter 35**).
+- **Shared Bundle Capacities (<Ref to="NET-01, BIG-01" as="short" />):** Multi-commodity flow builds directly on single-commodity node conservation by coupling origin-destination pairs through shared physical link limits $\sum_k f_{uv}^k \le C_{uv}$.
+- **LP Fractional Routing vs. Single-Path MILP:** Allowing fractional flow splits (`f_{uv}^k >= 0`) keeps the problem a fast LP solvable in milliseconds; forcing an entire traffic stream onto one indivisible path shifts the formulation into large-scale Column Generation (**<Ref to="BIG-01" />**).
 
 ### 1.1 Business Problem & 4-Router Fiber Graph Dataset
 A regional telecom carrier routes two origin-destination traffic commodities—Commodity 1 (`S -> T`, $d_1 = 8\text{ Gbps}$) and Commodity 2 (`A -> T`, $d_2 = 6\text{ Gbps}$)—across a shared fiber backbone with capacity limits $C_{uv}$ and latency/leasing costs $w_{uv}$ (USD per Gbps):
@@ -28,11 +25,11 @@ A regional telecom carrier routes two origin-destination traffic commodities—C
 
 <EquationBlock
   tex="\min \sum_{(u,v)\in E} \sum_{k=1}^K w_{uv} f_{uv}^k \quad \text{s.t.} \quad \sum_{k=1}^K f_{uv}^k \le C_{uv} \;\forall (u,v), \quad \text{flow conservation } \forall u, k, \quad f_{uv}^k \ge 0"
-  number="49.1"
+  label="multicommodity-flow"
   caption="Multi-commodity network flow LP for telecom routing."
 />
 
-<WorkedExample number="49.1" title="Hand-Worked Multi-Commodity Spillover Proof (61 USD)">
+<WorkedExample title="Hand-Worked Multi-Commodity Spillover Proof (61 USD)">
 1. **Uncongested Paths:** Direct `A->T` costs `2` USD/Gbps (cheapest for both commodities: `S->A->T` costs `2 + 2 = 4` vs. `S->B->T` `5 + 3 = 8`; `A->T` costs `2` vs. `A->B->T` `2 + 3 = 5`). Yet `A->T` only holds `9` Gbps while combined demand is $8 + 6 = 14\text{ Gbps}$!
 2. **Economic Marginal Trade-off on Bottleneck `A->T`:**
    - Moving 1 Gbps of `k1` (`S->T`) off `A->T` via `S->B->T` costs $8 - 4 = +4\text{ USD/Gbps}$ (or $+3\text{ USD/Gbps}$ via `A->B->T` capped at `3` Gbps!).
@@ -67,7 +64,7 @@ if m.status != pulp.LpStatusOptimal:
 print("Min Network Cost:", pulp.value(m.objective))`}
 />
 
-Explore how capacity bottlenecks trigger spillover routing interactively in the single-commodity flow widget below (same shortest-path saturation logic as Chapter 31 before extending to the 2-commodity telecom backbone above):
+Explore how capacity bottlenecks trigger spillover routing interactively in the single-commodity flow widget below (same shortest-path saturation logic as <Ref to="NET-01" /> before extending to the 2-commodity telecom backbone above):
 
 <NetworkMinCostFlowViz />
 
@@ -75,7 +72,7 @@ Explore how capacity bottlenecks trigger spillover routing interactively in the 
 
 A growth team allocates budget $B$ across channels $k \in \{1,\dots,m\}$ where channel $k$'s conversions follow $R_k(x_k) = \alpha_k \ln(1 + \beta_k x_k)$ ($\alpha_k, \beta_k > 0$). Maximizing $\sum_k R_k(x_k)$ s.t. $\sum_k x_k \le B, \; x_k \ge 0$ is a **concave maximization (convex NLP)**!
 
-<WorkedExample number="49.2" title="Deriving the KKT Water-Filling Formula Step by Step">
+<WorkedExample title="Deriving the KKT Water-Filling Formula Step by Step">
 #### 1. Form the Lagrangian
 Let $\mu \ge 0$ be the shadow price on total marketing budget $\sum x_k \le B$ and $\nu_k \ge 0$ on $x_k \ge 0$:
 $$\mathcal{L}(x, \mu, \nu) = -\sum_{k=1}^m \alpha_k \ln(1 + \beta_k x_k) + \mu\left(\sum_{k=1}^m x_k - B\right) - \sum_{k=1}^m \nu_k x_k.$$
@@ -165,7 +162,7 @@ A CFO selects from $5$ candidate CapEx projects under a `100k USD` budget ($B = 
 | **`P4` Automated Line B** | `50` | `95` | Mutually exclusive with `P2` ($z_2 + z_4 \le 1$) |
 | **`P5` Rooftop Solar** | `25` | `45` | Standalone |
 
-<WorkedExample number="49.3" title="Hand-Solving Logical Capital Budgeting Dependencies (185k NPV)">
+<WorkedExample title="Hand-Solving Logical Capital Budgeting Dependencies (185k NPV)">
 Check the top combinations under $\sum c_p z_p \le 100, \; z_3 \le z_1, \; z_2 + z_4 \le 1$:
 - `{P4, P1}` costs $50 + 40 = 90\text{k} \implies \text{NPV} = 95 + 75 = 170\text{k}$ (misses `P5` since `90+25=115>100`).
 - `{P1, P3, P5}` satisfies $z_3 \le z_1$, costs $40 + 30 + 25 = 95\text{k} \implies \text{NPV} = 75 + 60 + 45 = 180\text{k}$.
@@ -196,9 +193,9 @@ print("Max NPV ($k):", pulp.value(m.objective), "Selected:", [p for p in z if (z
 
 | Case Study | Evaluation Metric | Baseline / Greedy | Optimal Plan | Operational & SaaS Meaning |
 | :--- | :--- | :--- | :--- | :--- |
-| **Ch. 49 CS8 (Telecom LP)** | Shared Link Congestion & Min Cost | Naive single-path infeasible | **`61` USD (`A->T 100%`, `A->B 100%`)** | Quantifies congestion spillover cost across fiber links |
-| **Ch. 49 CS9 (Ad NLP)** | Expected Conversions & Lift | `215.81` (`100%` Ch. 3) | **`311.11` (`+44.2%`)** | Equalizes marginal conversions per dollar ($R_k' = \mu^* = 0.9730$) |
-| **Ch. 49 CS10 (CapEx ILP)** | Total Portfolio NPV & Budget Usage | `170k` (`{P1, P4}`, `90%`) | **`185k` (`{P1, P2, P5}`, `100%`)** | Enforces binary prerequisites & mutual exclusivity strictly |
+| **<Ref to="APP-15" as="short" /> CS8 (Telecom LP)** | Shared Link Congestion & Min Cost | Naive single-path infeasible | **`61` USD (`A->T 100%`, `A->B 100%`)** | Quantifies congestion spillover cost across fiber links |
+| **<Ref to="APP-15" as="short" /> CS9 (Ad NLP)** | Expected Conversions & Lift | `215.81` (`100%` <Ref to="FND-01" as="short" />) | **`311.11` (`+44.2%`)** | Equalizes marginal conversions per dollar ($R_k' = \mu^* = 0.9730$) |
+| **<Ref to="APP-15" as="short" /> CS10 (CapEx ILP)** | Total Portfolio NPV & Budget Usage | `170k` (`{P1, P4}`, `90%`) | **`185k` (`{P1, P2, P5}`, `100%`)** | Enforces binary prerequisites & mutual exclusivity strictly |
 
 <NumericCheck
   prompt="In Case Study 9 water-filling (R_1(x1) = 120 ln(1 + 0.02 x1)), what is the marginal conversion rate R_1'(0) at x1 = 0?"
@@ -225,7 +222,7 @@ print("Max NPV ($k):", pulp.value(m.objective), "Selected:", [p for p in z if (z
 
 ## Exercises
 
-<Exercise number="49.1" level="Beginner" title="Capital Budgeting Logic">
+<Exercise level="Beginner" title="Capital Budgeting Logic">
 Write the constraint: "If Project A is selected, at least one of Project B or C must be selected."
 <ExpandableSolution>
 
@@ -252,7 +249,7 @@ Every term is a dimensionless binary count. Notice that if B and C are *also* mu
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="49.2" level="Intermediate" title="Equalizing Marginal Ad Returns">
+<Exercise level="Intermediate" title="Equalizing Marginal Ad Returns">
 Two channels have $R_1(x_1) = 100 \ln(1 + 0.04 x_1)$ and $R_2(x_2) = 100 \ln(1 + 0.01 x_2)$ with total budget $x_1 + x_2 = 150$. Find $x_1^*$ and $x_2^*$ via KKT!
 <ExpandableSolution>
 
@@ -291,8 +288,8 @@ Logarithmic response curves capture advertising saturation: initial dollars buy 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="49.3" level="Intermediate" title="Telecom Link Failure Resilience">
-In Eq. (44.1), how do you prevent a single fiber link $(u, v)$ from carrying more than $50\%$ of any commodity $k$'s traffic?
+<Exercise level="Intermediate" title="Telecom Link Failure Resilience">
+In <Ref to="#multicommodity-flow" />, how do you prevent a single fiber link $(u, v)$ from carrying more than $50\%$ of any commodity $k$'s traffic?
 <ExpandableSolution>
 
 **1. Operational & Engineering Context**
@@ -317,7 +314,7 @@ An unrestrained minimum-cost network flow LP concentrates $100\%$ of commodity $
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="49.4" level="Advanced" title="Optimal Pricing under Linear Demand">
+<Exercise level="Advanced" title="Optimal Pricing under Linear Demand">
 Suppose demand is $D(p) = 1000 - 20p$ and unit cost is $10$ USD. Maximize profit $(p - 10)(1000 - 20p)$ over $p \ge 10$.
 <ExpandableSolution>
 

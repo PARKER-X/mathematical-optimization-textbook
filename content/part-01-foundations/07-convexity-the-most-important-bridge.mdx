@@ -1,18 +1,15 @@
 ---
+id: FND-06
 title: "Convexity — The Most Important Bridge"
 slug: "convexity-the-most-important-bridge"
-part: "part-01-foundations"
-partTitle: "Part I: Mathematical Foundations"
-partNumber: 1
-chapterNumber: 7
 description: "Convex sets, convex functions, epigraphs, positive semidefinite Hessians, Jensen's inequality, and why local optima equal global optima under convexity."
 learningObjectives:
   - "Test whether a set or function is convex using definition, first-order, and Hessian conditions."
   - "Apply Jensen's inequality and understand epigraphs and sublevel sets."
   - "Prove that every local minimum of a convex optimization problem is globally optimal."
 prerequisites:
-  - "Chapter 5: Geometry of Optimization"
-  - "Chapter 6: Calculus for Optimization"
+  - "[[FND-04|title]]"
+  - "[[FND-05|title]]"
 readingTime: "26 min"
 ---
 
@@ -20,7 +17,7 @@ readingTime: "26 min"
 
 In general nonlinear optimization, a solver can get trapped in a shallow local valley while a much deeper global valley sits across the landscape. **Convexity** eliminates that trap forever: every local minimum is guaranteed to be the **global minimum**.
 
-<Definition number="7.1" title="Convex Function and Jensen's Inequality">
+<Definition label="convex-function" title="Convex Function and Jensen's Inequality">
 A function $f : C \to \mathbb{R}$ on a convex set $C$ is **convex** if for all $x, y \in C$ and $\lambda \in [0, 1]$:
 $$f(\lambda x + (1-\lambda)y) \le \lambda f(x) + (1-\lambda)f(y).$$
 Equivalently, its **epigraph** $\{(x, t) : f(x) \le t\}$ is a convex set, and its first-order tangent hyperplane always lies below the graph: $f(y) \ge f(x) + \nabla f(x)^T(y - x)$.
@@ -34,7 +31,7 @@ Test Jensen's inequality interactively below:
 
 A twice-differentiable function $f$ on $\mathbb{R}^n$ is convex if and only if $\nabla^2 f(x) \succeq 0$ (**positive semidefinite**, i.e., $d^T \nabla^2 f(x) d \ge 0$ for all $d$) everywhere.
 
-<Theorem number="7.1" title="Fundamental Theorem of Convex Optimization">
+<Theorem title="Fundamental Theorem of Convex Optimization">
 If $f$ is convex on a convex set $C$, any **local minimum** $x^* \in C$ is a **global minimum** on $C$. If $f$ is **strictly convex**, the global minimum is **unique**.
 </Theorem>
 
@@ -61,17 +58,17 @@ If $f$ is convex on a convex set $C$, any **local minimum** $x^* \in C$ is a **g
 
 ## 3. Worked Examples
 
-<WorkedExample number="7.1" title="Proving Concavity of Diminishing Returns">
+<WorkedExample title="Proving Concavity of Diminishing Returns">
 #### 1. Operational Context
 In advertising, response follows $R(x) = \alpha \ln(1 + x)$ for spend $x \ge 0$ ($\alpha > 0$). Why can we maximize $\sum_k R_k(x_k)$ globally?
 
 #### 2. Step-by-Step Second-Derivative Proof
 1. First derivative (marginal conversions per dollar): $R'(x) = \frac{\alpha}{1 + x} > 0$ (more spend always helps, but slows down).
 2. Second derivative: $R''(x) = -\frac{\alpha}{(1 + x)^2} < 0$ for all $x \ge 0$.
-3. Because $R''(x) < 0$, $R(x)$ is **strictly concave** (equivalently $-R(x)$ is strictly convex), so any stationary point or constrained boundary optimum (formalized in Chapter 26) is the unique **global optimum**!
+3. Because $R''(x) < 0$, $R(x)$ is **strictly concave** (equivalently $-R(x)$ is strictly convex), so any stationary point or constrained boundary optimum (formalized in <Ref to="NLP-05" />) is the unique **global optimum**!
 </WorkedExample>
 
-<WorkedExample number="7.2" title="Why Discrete Sets Break Convexity">
+<WorkedExample title="Why Discrete Sets Break Convexity">
 #### 1. Counterexample
 Consider the binary decision set $S = \{0, 1\}$. Pick two valid decisions $x = 0 \in S$ and $y = 1 \in S$, and take their midpoint ($\lambda = 0.5$):
 $$0.5(0) + 0.5(1) = 0.5 \notin \{0, 1\}.$$
@@ -104,7 +101,7 @@ Because the line segment between $0$ and $1$ leaves the feasible set, discrete o
 
 ## Exercises
 
-<Exercise number="7.1" level="Beginner" title="Preserving Convexity">
+<Exercise level="Beginner" title="Preserving Convexity">
 If $f_1(x)$ and $f_2(x)$ are convex, is $f(x) = 3f_1(x) + 5f_2(x)$ convex? What about $\max(f_1(x), f_2(x))$?
 <ExpandableSolution>
 
@@ -114,7 +111,7 @@ Think of $f_1$ and $f_2$ as two convex bowls. If you stretch each bowl verticall
 **2. Define Every Symbol & Unit**
 - $C \subseteq \mathbb{R}^n$: shared convex domain of $f_1, f_2 : C \to \mathbb{R}$.
 - $x, y \in C$: arbitrary pair of points in the domain; $\lambda \in [0, 1]$: convex combination weight.
-- By Definition 7.1 (Jensen's inequality), for $i \in \{1, 2\}$:
+- By <Ref to="#convex-function" /> (Jensen's inequality), for $i \in \{1, 2\}$:
   $$f_i\big(\lambda x + (1 - \lambda)y\big) \le \lambda f_i(x) + (1 - \lambda)f_i(y)$$
 
 **3. Full Step-by-Step Proof from First Principles**
@@ -144,7 +141,7 @@ Think of $f_1$ and $f_2$ as two convex bowls. If you stretch each bowl verticall
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="7.2" level="Beginner" title="Sublevel Set Test">
+<Exercise level="Beginner" title="Sublevel Set Test">
 What is the $4$-sublevel set $\{x \in \mathbb{R}^2 : x_1^2 + x_2^2 \le 4\}$, and is it convex?
 <ExpandableSolution>
 
@@ -178,7 +175,7 @@ Picture the 3-D paraboloid bowl $f(x_1, x_2) = x_1^2 + x_2^2$ sliced horizontall
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="7.3" level="Intermediate" title="Checking Strong Convexity">
+<Exercise level="Intermediate" title="Checking Strong Convexity">
 Find the strong convexity parameter $m > 0$ (such that $f''(x) \ge m$) for $f(x) = 2x^2 + e^x$ on $x \ge 0$.
 <ExpandableSolution>
 
@@ -211,7 +208,7 @@ Ordinary convexity only asks that $f''(x) \ge 0$, which allows completely flat s
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="7.4" level="Intermediate" title="First-Order Convexity Tangent">
+<Exercise level="Intermediate" title="First-Order Convexity Tangent">
 Verify $f(y) \ge f(x) + f'(x)(y - x)$ for $f(x) = x^2$ at $x = 1, y = 3$.
 <ExpandableSolution>
 
@@ -242,7 +239,7 @@ A differentiable convex function always lies **on or above every tangent line** 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="7.5" level="Advanced" title="Positive Semidefiniteness of Gram Matrix">
+<Exercise level="Advanced" title="Positive Semidefiniteness of Gram Matrix">
 Prove that $f(x) = \|Ax - b\|_2^2$ is always convex for **any** matrix $A \in \mathbb{R}^{m \times n}$, even if $A$ has fewer rows than columns.
 <ExpandableSolution>
 

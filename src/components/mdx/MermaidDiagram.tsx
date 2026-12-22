@@ -4,11 +4,12 @@ import React, { useEffect, useId, useState } from "react";
 import { useTheme } from "@/components/layout/ThemeProvider";
 
 interface MermaidDiagramProps {
+  id?: string;
   chart: string;
   caption?: string;
 }
 
-export function MermaidDiagram({ chart, caption }: MermaidDiagramProps) {
+export function MermaidDiagram({ id: anchor, chart, caption }: MermaidDiagramProps) {
   const { theme } = useTheme();
   const id = useId().replace(/:/g, "");
   const [svg, setSvg] = useState<string>("");
@@ -41,7 +42,7 @@ export function MermaidDiagram({ chart, caption }: MermaidDiagramProps) {
   }, [chart, theme, id]);
 
   return (
-    <figure className="not-prose brutal-card my-7 p-4">
+    <figure id={anchor} className="not-prose scroll-mt-20 brutal-card my-7 p-4">
       <div className="flex justify-center overflow-x-auto">
         {svg ? (
           <div

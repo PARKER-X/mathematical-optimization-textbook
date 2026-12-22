@@ -19,8 +19,27 @@ npm run dev
 ```
 
 ## Adding a New Chapter
-1. Create a new `.mdx` file in the appropriate `content/part-XX-.../` directory with frontmatter (`title`, `slug`, `part`, `partTitle`, `partNumber`, `chapterNumber`, `description`, `learningObjectives`, `prerequisites`, `readingTime`).
-2. Run `npm run generate-assets` (or `npm run build`) to regenerate `public/search-index.json` and `public/mathematical-optimization-textbook.pdf`.
+1. Create a new `.mdx` file in a `content/part-XX-.../` directory with frontmatter (`id`, `title`, `slug`, `description`, `learningObjectives`, `prerequisites`, `readingTime`).
+2. Add its `id` to `src/data/book-order.mjs` at the position where it belongs. That list alone sets the order and the numbers; file and folder names do not.
+3. Run `npm run generate-assets` (or `npm run build`) to regenerate `public/search-index.json` and `public/mathematical-optimization-textbook.pdf`.
+
+## Numbers and References
+Never type a chapter, part, equation, theorem, definition, figure or example number. They are worked out from `src/data/book-order.mjs` and from the order of blocks on the page.
+
+Give a block a label when something refers to it: `<EquationBlock label="net-profit" tex="..." />`. Then refer to it:
+
+| Write | Reader sees |
+| :--- | :--- |
+| `<Ref to="LP-08" />` | Chapter 13, as a link |
+| `<Ref to="LP-08" as="short" />` | Ch. 13 (`as` can be `short`, `long`, `number` or `title`) |
+| `<Ref to="#net-profit" />` | Eq. (45.1), a block in the same chapter |
+| `<Ref to="APP-03#net-profit" />` | Eq. (45.1), a block in another chapter |
+| `<Ref to="LP-01..LP-10, SOL-02" />` | Chapters 8–15 and 41 |
+| `<Ref to="part:linear-programming" />` | Part II |
+
+`<Ref>` works in ordinary text. Inside quoted attributes, diagrams, code and frontmatter, write `[[LP-08]]` or `[[LP-08|short]]`, which gives the same words without a link. In `.ts` and `.tsx` files use `refText("LP-08", "short")` from `src/lib/numbering.mjs`.
+
+An unknown ID or label, a repeated label, or a number typed by hand stops `npm run build` and names the file and line.
 
 ## Deploying to Vercel
 1. Push this repository to GitHub.

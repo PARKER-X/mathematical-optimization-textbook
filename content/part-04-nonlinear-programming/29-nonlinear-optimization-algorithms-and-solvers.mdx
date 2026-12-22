@@ -1,16 +1,13 @@
 ---
+id: NLP-09
 title: "Nonlinear Optimization Algorithms and Solvers"
 slug: "nonlinear-optimization-algorithms-and-solvers"
-part: "part-04-nonlinear-programming"
-partTitle: "Part IV: Nonlinear Programming"
-partNumber: 4
-chapterNumber: 29
 description: "Inside industrial NLP engines: Sequential Quadratic Programming (SQP), Barrier / Interior-Point (IPOPT), Active-Set, Penalty, and Augmented Lagrangian methods."
 learningObjectives:
   - "Compare SQP, Interior-Point (Barrier), Active-Set, and Augmented Lagrangian methods."
   - "Select the right NLP algorithm for small dense vs. large sparse problems."
 prerequisites:
-  - "Chapter 26: Constrained Nonlinear Optimization"
+  - "[[NLP-05|title]]"
 readingTime: "24 min"
 ---
 
@@ -25,7 +22,7 @@ Real-world constrained NLPs (power grids, chemical reactors, diminishing-return 
 | **Augmented Lagrangian** | Unconstrained smooth minimization | Simple box/equality large problems | Constraint violation $\|h(x_k)\|_2$ at finite $\rho$ |
 | **Active-Set QP** | Equality-constrained linear KKT systems | Parametric small/medium warm-started QPs | Condition number & active-set flips |
 
-<WorkedExample number="29.1" title="Why Augmented Lagrangian Beats Pure Quadratic Penalties">
+<WorkedExample title="Why Augmented Lagrangian Beats Pure Quadratic Penalties">
 Consider $\min_x \; f(x) = x^2$ subject to $h(x) = x - 3 = 0$ (exact optimum $x^* = 3, \; \lambda^* = -6$):
 1. **Pure Quadratic Penalty ($P_\rho(x) = x^2 + \frac{\rho}{2}(x - 3)^2$):** Differentiating $2x + \rho(x - 3) = 0 \implies x(\rho) = \frac{3\rho}{2 + \rho}$. At finite $\rho = 2$, $x(2) = 1.50$ (`50%` feasibility error!); reaching $x = 2.94$ forces $\rho = 100$ ($\rho \to \infty$ destroys Hessian conditioning!).
 2. **Augmented Lagrangian ($\mathcal{L}_\rho(x, \lambda) = x^2 + \lambda(x - 3) + \frac{\rho}{2}(x - 3)^2$, keeping $\rho = 2$ FIXED):** Update $\lambda_{k+1} = \lambda_k + \rho(x_k - 3)$ cleanly starting from $\lambda_0 = 0$:
@@ -34,7 +31,7 @@ Consider $\min_x \; f(x) = x^2$ subject to $h(x) = x - 3 = 0$ (exact optimum $x^
    - $k=3, 4$: $x_3 = 2.6250 \to x_4 = 2.8125$, $\lambda_4 = -5.6250 \to -6.0$—halving the error every iteration while $\rho = 2$ stays perfectly well-conditioned!
 </WorkedExample>
 
-<WorkedExample number="29.2" title="Interior-Point Log-Barrier Step Trace (Central Path)">
+<WorkedExample title="Interior-Point Log-Barrier Step Trace (Central Path)">
 Consider $\min \; f(x) = x^2 + 2x$ subject to $x \ge 0$ (exact constrained optimum $x^* = 0$, $f^* = 0$, dual multiplier $\lambda^* = f'(0) = 2$). Replace $x \ge 0$ with the logarithmic barrier objective on the strict interior $x > 0$:
 $$\phi_\mu(x) = f(x) - \mu \ln(x) = x^2 + 2x - \mu \ln(x), \qquad \mu > 0.$$
 
@@ -78,7 +75,7 @@ Every $10\times$ reduction in $\mu$ keeps $x^*(\mu) > 0$ strictly feasible while
 ## 2. Worked Example in Python (`SLSQP`)
 
 <PythonCode
-  filename="ch29_slsqp_constrained.py"
+  filename="slsqp_constrained.py"
   code={`from scipy.optimize import minimize
 
 # Minimize (x1 - 3)^2 + (x2 - 2)^2 subject to x1 + x2 <= 3
@@ -89,7 +86,7 @@ print("Success:", res.success, "| x*:", res.x.round(4), "| f*:", round(res.fun, 
 />
 
 <NumericCheck
-  prompt="In ch29_slsqp_constrained.py (min (x1-3)^2 + (x2-2)^2 s.t. x1 + x2 <= 3), what is the optimal objective value f(x*) at x* = (2, 1)?"
+  prompt="In slsqp_constrained.py (min (x1-3)^2 + (x2-2)^2 s.t. x1 + x2 <= 3), what is the optimal objective value f(x*) at x* = (2, 1)?"
   answer={2}
   hint="(2 - 3)^2 + (1 - 2)^2"
   explanation="(-1)^2 + (-1)^2 = 1 + 1 = 2."
@@ -113,7 +110,7 @@ print("Success:", res.success, "| x*:", res.x.round(4), "| f*:", round(res.fun, 
 
 ## Exercises
 
-<Exercise number="29.1" level="Beginner" title="Barrier Intuition">
+<Exercise level="Beginner" title="Barrier Intuition">
 Why does $-\mu \ln(-g(x))$ keep iterates strictly inside $g(x) < 0$?
 <ExpandableSolution>
 
@@ -136,7 +133,7 @@ $$\nabla^2 \phi_\mu(x) = \nabla^2 f(x) + \frac{\mu}{-g(x)} \nabla^2 g(x) + \frac
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="29.2" level="Beginner" title="Solver Choice">
+<Exercise level="Beginner" title="Solver Choice">
 Which solver would you pick for a $100,000$-variable sparse chemical plant NLP: `SLSQP` or `IPOPT`?
 <ExpandableSolution>
 
@@ -159,7 +156,7 @@ Which solver would you pick for a $100,000$-variable sparse chemical plant NLP: 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="29.3" level="Intermediate" title="Pure Penalty Bias">
+<Exercise label="penalty-bias" level="Intermediate" title="Pure Penalty Bias">
 For $\min x^2$ s.t. $x = 2$, minimize the quadratic penalty $P_\rho(x) = x^2 + \frac{\rho}{2}(x - 2)^2$ for $\rho = 10$. How close is $x_\rho^*$ to $2$?
 <ExpandableSolution>
 
@@ -181,7 +178,7 @@ For $\min x^2$ s.t. $x = 2$, minimize the quadratic penalty $P_\rho(x) = x^2 + \
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="29.4" level="Intermediate" title="Active-Set Strategy">
+<Exercise level="Intermediate" title="Active-Set Strategy">
 How does an Active-Set QP solver solve $\min \frac{1}{2}x^T Q x + c^T x$ s.t. $Ax \le b$?
 <ExpandableSolution>
 
@@ -204,7 +201,7 @@ How does an Active-Set QP solver solve $\min \frac{1}{2}x^T Q x + c^T x$ s.t. $A
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="29.5" level="Advanced" title="Augmented Lagrangian Update">
+<Exercise level="Advanced" title="Augmented Lagrangian Update">
 Given $\mathcal{L}_\rho(x, \lambda) = f(x) + \lambda h(x) + \frac{\rho}{2} h(x)^2$, what is the standard dual multiplier update after finding $x_k$?
 <ExpandableSolution>
 
@@ -219,8 +216,8 @@ $$\mathcal{L}_\rho(x, \lambda) = f(x) + \lambda^T h(x) + \frac{\rho}{2} \|h(x)\|
    $$\nabla_x \mathcal{L}_\rho(x_k, \lambda_k) = \nabla f(x_k) + \lambda_k \nabla h(x_k) + \rho \, h(x_k) \nabla h(x_k) = \nabla f(x_k) + \big(\lambda_k + \rho \, h(x_k)\big)\nabla h(x_k) = \mathbf{0}.$$
 2. **Match to True KKT Stationarity:** Exact KKT stationarity at $(x^*, \lambda^*)$ demands $\nabla f(x^*) + \lambda^* \nabla h(x^*) = \mathbf{0}$. Matching the coefficient of $\nabla h$ yields the standard dual multiplier update (Hestenes–Powell Method of Multipliers):
    $$\lambda_{k+1} = \lambda_k + \rho \, h(x_k).$$
-3. **Numerical Verification on Exercise 29.3 ($\min x^2$ s.t. $x - 2 = 0$, $\rho = 10$, $\lambda^* = -4$):**
-   Starting from $\lambda_0 = 0$, Exercise 29.3 gave $x_0 = \frac{5}{3}$ and $h(x_0) = -\frac{1}{3}$.
+3. **Numerical Verification on <Ref to="#penalty-bias" /> ($\min x^2$ s.t. $x - 2 = 0$, $\rho = 10$, $\lambda^* = -4$):**
+   Starting from $\lambda_0 = 0$, <Ref to="#penalty-bias" /> gave $x_0 = \frac{5}{3}$ and $h(x_0) = -\frac{1}{3}$.
    - Update: $\lambda_1 = 0 + 10\left(-\frac{1}{3}\right) = -\frac{10}{3} \approx -3.333$.
    - Next subproblem: $2x + \lambda_1 + 10(x - 2) = 0 \implies 12x_1 = 20 + \frac{10}{3} \implies x_1 = \frac{35}{18} \approx 1.944$, cutting the infeasibility from $-\frac{1}{3}$ to $-\frac{1}{18}$ (a $6\times$ reduction in one outer step at fixed $\rho = 10$!).
 

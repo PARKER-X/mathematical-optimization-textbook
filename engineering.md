@@ -52,12 +52,9 @@
 ## 3. MDX Content Strategy
 Each chapter `.mdx` file contains YAML frontmatter:
 ```yaml
+id: START-02
 title: "The Mathematics of Decision Making"
 slug: "mathematics-of-decision-making"
-part: "part-01-foundations"
-partTitle: "Part I: Mathematical Foundations"
-partNumber: 1
-chapterNumber: 1
 description: "..."
 learningObjectives:
   - "..."
@@ -65,7 +62,7 @@ prerequisites:
   - "..."
 readingTime: "20 min"
 ```
-Adding a new chapter only requires dropping a `.mdx` file into the corresponding `content/part-XX-.../` folder and running `npm run build` (which regenerates static routes, search index, and the complete book PDF).
+To add a chapter, put its `.mdx` file in a `content/part-XX-.../` folder, add its ID to `src/data/book-order.mjs`, and run `npm run build` (which regenerates static routes, search index, and the complete book PDF). Part, chapter, equation and figure numbers are worked out from that order; the README explains how to refer to them.
 
 ## 4. PDF Generation Strategy
 - **Complete Book PDF**: Generated during `prebuild` / `npm run generate-pdf` into `public/mathematical-optimization-textbook.pdf`. Uses a clean academic layout with cover page, table of contents, page numbers, chapter headings, equations, and code blocks.

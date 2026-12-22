@@ -1,0 +1,707 @@
+# Roadmap: the complete interactive Operations Research book
+
+This file says what the book must cover and in what order to build it. [master-prompt.md](master-prompt.md) says how each chapter must be written. Where this file disagrees with `product.md`, `design.md` or `engineering.md`, this file wins.
+
+**Goal.** Someone who knows high-school algebra can start at chapter one and finish able to do three things: understand why every method in OR works, get hired to do OR, and build and sell an OR product.
+
+## 1. Where the book stands today
+
+Measured from the 52 chapters in `content/` on 22 December 2026.
+
+| What | Today | What it means |
+| :--- | :--- | :--- |
+| Teaching text vs. exercises | About 82,000 words each, code included | Half the book is exercises and their solutions |
+| Teaching prose per chapter | Median about 1,080 words; 22 chapters are under 1,000 | Most topics get a definition and one example |
+| Exercises and quizzes | 256 exercises, 52 multiple-choice checks, 53 numeric checks | All of these come out (section 3) |
+| Formal proofs | 1 `<Proof>` block in the book | Results such as strong duality are stated, not shown |
+| Derivations | 18 `<StepDerivation>` widgets print formulas as plain text (`c_bar_j = c_j - c_B^T B^(-1) a_j`) and hide later steps behind clicks | The most important mathematics is the hardest to read |
+| Visualizations | 22 chapters have none | Duality, branch and bound, queues, DP and routing have nothing to explore |
+| Real vs. canned widgets | `SimplexVertexViz` and `LPRelaxationBranchBoundViz` replay three hard-coded states each | The reader cannot try their own problem |
+| Sources | 1 chapter links to a source in its teaching text | Historical and savings claims cannot be checked |
+
+**Classic topics that are missing or only named in passing:** simulation, forecasting, reliability and maintenance, continuous-time Markov chains, queueing networks, parametric LP, cycling examples, network simplex, approximation algorithms, bin packing, constraint programming theory, separable programming, first-order and splitting methods, optimal stopping, optimal control, multistage stochastic programming, distributionally robust optimization, nonzero-sum and cooperative games, bilevel models, auctions, AHP and TOPSIS, data envelopment analysis, revenue management, unit commitment, and anything about getting hired.
+
+### Known errors to fix first
+
+| Where | Problem | Correction |
+| :--- | :--- | :--- |
+| Chapters 4, 12, 32, 33, 37, 39 | 15 sidebar links go nowhere, because a formula in a heading gives the heading one ID and the sidebar another | Work out the ID once and use it in both places. P2 checks every link |
+| [Chapter 1, line 48](content/part-01-foundations/01-history-of-operations-research.mdx:48) | Credits Kuhn (1955) with an O(n³) algorithm | Kuhn's original version runs in O(n⁴). Edmonds and Karp, and independently Tomizawa, brought it to O(n³) ([survey](https://arxiv.org/pdf/1006.2416)) |
+| [Chapter 1, line 43](content/part-01-foundations/01-history-of-operations-research.mdx:43) | Says Stigler's diet problem was solved "on early computers" | In 1947 nine clerks solved it with desk calculators in about 120 man-days ([history](https://www.dpmms.cam.ac.uk/~rrw1/opt/diet_history.html)). The Berlin Airlift claim beside it needs a source or must go |
+| [Chapter 11, line 122](content/part-02-linear-programming/11-simplex-algorithm-first-principles.mdx:122) | Says two slacks are zero at the degenerate vertex (4, 0) | All three are zero, so two basic variables sit at zero |
+| [Chapter 15, line 86](content/part-02-linear-programming/15-advanced-linear-programming.mdx:86) | Says presolve deletes a singleton column together with its equality row | True only if the variable is free or its bounds are implied. Otherwise the row stays as an inequality or range |
+| [Chapter 28, line 19](content/part-04-nonlinear-programming/28-nonconvex-optimization.mdx:19) | Says a local solver finds the nearest KKT point | It finds some stationary point that depends on the start. Nothing makes it the nearest |
+| [Chapter 28, line 72](content/part-04-nonlinear-programming/28-nonconvex-optimization.mdx:72) | The McCormick example derives two of the four inequalities | Add the two overestimators |
+| [Chapter 5, line 52](content/part-01-foundations/05-geometry-of-optimization.mdx:52) | The vertex-optimality sketch never uses the fact that makes it work | A vertex exists because the region contains no full line, which x ≥ 0 guarantees |
+| Chapter 10 | The title promises canonical form, but the chapter never defines it | Define it |
+| Chapter 13 | Strong duality is stated without proof | Prove it, from simplex termination and from Farkas' lemma |
+| Chapter 37 | M/M/1 and Erlang C formulas appear without derivation | Derive them from birth–death balance |
+| `LPRelaxationBranchBoundViz` in chapter 16 | Maximizes 5x₁ + 3x₂ while the chapter's example maximizes 5x₁ + 4x₂ over the same region | Widgets read the same data as the text |
+
+This is what turned up while planning. It is not a full audit: every old chapter still gets checked line by line when it is rebuilt.
+
+## 2. Decisions that shape the plan
+
+1. **Chapters have permanent IDs.** `LP-05` stays `LP-05` when a chapter is inserted. Displayed numbers are worked out at build time. Inserting chapters is what broke 52 references, all fixed in P1. Until an old chapter is rebuilt, it carries the ID of the new chapter that will keep its slug, so old chapter 31 is `NET-01`.
+2. **Existing web addresses survive.** A rebuilt chapter keeps its old slug. When one chapter splits, the main half keeps the slug and the others get new ones.
+3. **One set of running cases.** The book now uses several workshops with different products and numbers. It moves to the six cases below, and each one grows into something the reader can ship.
+4. **The four product blueprints are destinations.** Each case collects theory chapter by chapter until it becomes a working product in Part 14.
+
+| Case | Data | Grows through | Becomes |
+| :--- | :--- | :--- | :--- |
+| Apex workshop | Valves x₁, pumps x₂. Maximize 40x₁ + 50x₂ with 2x₁ + x₂ ≤ 100 machining hours and x₁ + 2x₂ ≤ 80 assembly hours. Optimum (40, 20), profit 2,600, shadow prices 10 and 20 | LP, duality, sensitivity, integers, robust | The `opt_saas/` engine |
+| Bar-cutting shop | 100-inch bars cut into 45, 36 and 31-inch pieces | Knapsack, bin packing, column generation | CutOpt |
+| City clinic | Patient arrivals, nurse shifts, rooms | Probability, queues, simulation, CP, rostering | RosterPulse |
+| Courier depot | One depot, vans, customers with time windows | Shortest paths, TSP, VRP, local search, ALNS | RouteLite |
+| Energy depot | Battery, electric vans, time-of-use tariff | Multi-period LP, DP, uncertainty, control | PeakShave |
+| Treasury | A few assets, expected returns, covariance | Convexity, KKT, QP, CVaR | The portfolio module in `opt_saas/` |
+
+## 3. What comes out
+
+- Every `<QuickCheck>`, `<NumericCheck>`, `<Exercise>` and `<ExpandableSolution>`, and every `## Exercises` section.
+- The quizzes inside `ProjectExplorer`, `TwelveLessonCourse` and `src/data/optSaasProject.ts`.
+- Then the components themselves and their handling in `scripts/generate-assets.mjs`.
+
+Nothing useful is thrown away. Many of the 256 solutions hold explanations the chapters lack. Before a chapter's exercises are deleted, the good ones are rewritten as worked examples inside the explanation.
+
+## 4. Curriculum
+
+Each entry lists where the material comes from ("from 11" means today's chapter 11), the build wave (section 6), what must be covered, and the main interactive. The topic lists are minimums.
+
+### Part 1. Getting started
+
+**START-01 · What operations research is** (from 1 · wave 1)
+Describing, predicting and deciding; how the field began and the people behind it; a map of every branch and how they connect; what OR people do in a normal week; well-documented successes and failures.
+*Interactive:* a map of the field. Pick the features of a decision (yes/no choices, randomness, time, opponents) and see which methods apply and why.
+
+**START-02 · Decisions, objectives and constraints** (from 2 · wave 1)
+Variables, parameters, objective, constraints; feasible, optimal and good enough; counting how fast possibilities grow; why guessing and spreadsheets fail; the Apex workshop solved by hand search.
+*Interactive:* choose a production plan by dragging and watch profit and each resource respond.
+
+**START-03 · From a messy request to a model** (new · wave 1)
+Questions to ask a stakeholder; finding the real decision; sets, indices and units; assumptions written down; hard and soft constraints; verification against validation; when the answer is not optimization; a full worked interview for the clinic.
+*Interactive:* a model builder that turns plain sentences into sets, variables and constraints and flags unit errors.
+
+**START-04 · Your first solves** (from 40 and 41 · wave 1)
+Running a model in the browser and on your own machine; reading every solver status; feasible, infeasible, unbounded and time-limited results; checking an answer by hand; what a solver tolerance is.
+*Interactive:* editable model with a live solver. Break it on purpose and read each status.
+
+### Part 2. Mathematical foundations
+
+**FND-01 · Functions, equations and inequalities** (from 3 · wave 1)
+Graphs, slopes and rates; linear, quadratic, exponential, logarithmic and piecewise functions; inequalities as regions; absolute value, minimum and maximum; sums and index notation from zero.
+*Interactive:* function explorer linking formula, table and graph.
+
+**FND-02 · Vectors and matrices** (from 4 · wave 1)
+Vectors as data and as directions; dot product as price times quantity; matrix as a machine and as a table of recipes; linear combinations, span, independence, basis, rank, inverse; eigenvalues and definite matrices.
+*Interactive:* drag column vectors and see which targets they can reach.
+
+**FND-03 · Solving linear systems the way solvers do** (new · wave 1)
+Elimination, LU, Cholesky and QR; pivoting; sparsity and fill-in; floating-point numbers; condition number; why solvers never compute an inverse.
+*Interactive:* sparse elimination stepper showing fill-in under different orderings.
+
+**FND-04 · The geometry of feasible regions** (from 5 · wave 1)
+Hyperplanes, half-spaces, polyhedra; convex hulls; extreme points, vertices and basic solutions shown to be the same thing; faces, edges, rays; the representation theorem; proof that a vertex is optimal, with the condition it needs.
+*Interactive:* build a polyhedron in 2D and 3D and see its vertices, edges and rays.
+
+**FND-05 · Calculus for optimization** (from 6 · wave 1)
+Derivative as sensitivity; partial derivatives, gradient, directional derivative; chain rule; Hessian; Taylor's theorem with remainder; implicit function theorem; numerical and automatic differentiation.
+*Interactive:* surface with a movable point showing gradient, tangent plane and quadratic model.
+
+**FND-06 · Convexity** (from 7 · wave 1)
+Convex sets and functions; Jensen's inequality; first- and second-order tests; operations that preserve convexity; subgradients; separating and supporting hyperplanes with proof; local optimum equals global optimum.
+*Interactive:* draw a function and test chords, tangents and curvature together.
+
+**FND-07 · Probability for decisions** (new · wave 1)
+Outcomes, events, conditional probability, Bayes' rule; random variables, expectation, variance, covariance; the distributions OR uses and where each comes from; memorylessness; law of large numbers; central limit theorem; the flaw of averages.
+*Interactive:* sampler that builds each distribution from its story and shows sums becoming normal.
+
+**FND-08 · Statistics and data for models** (new · wave 1)
+Estimates and their uncertainty; confidence intervals; regression; fitting and testing distributions; correlated and missing data; how input error reaches the decision.
+*Interactive:* resample a small data set and watch the optimal decision move.
+
+**FND-09 · Graphs, algorithms and complexity** (new · wave 1)
+Graphs and their storage; growth rates; recursion and induction; P, NP, NP-hard and NP-complete with one full reduction; pseudo-polynomial time; what hardness does and does not mean in practice.
+*Interactive:* race between brute force and a polynomial algorithm on the same growing instance.
+
+### Part 3. Linear programming
+
+**LP-01 · What a linear program is** (from 8 · wave 1)
+Proportionality, additivity, divisibility, certainty and how each fails; slack and surplus; binding constraints; matrix form; infeasible, unbounded and multiple optima.
+*Interactive:* Apex workshop with adjustable data and live geometry.
+
+**LP-02 · A gallery of LP models** (new · wave 1)
+Diet, blending, product mix, multi-period production, cash flow, staffing, transport; absolute values, minimax and convex piecewise costs as LPs; ratio objectives through the Charnes–Cooper transformation; tricks that look linear but are not.
+*Interactive:* pick a business sentence and see its algebra, matrix and solution side by side.
+
+**LP-03 · Solving with a picture** (from 9 · wave 1)
+Drawing constraints, sliding the objective, finding corners exactly; special cases; what two dimensions teach and where the picture misleads.
+*Interactive:* editable two-variable LP with the objective line on a handle.
+
+**LP-04 · Standard form, canonical form and basic solutions** (from 10 · wave 1)
+Every conversion with its reason; both forms defined and compared; bases; basic feasible solutions; proof that they are the vertices.
+*Interactive:* choose any basis and see its point, feasible or not, on the polygon.
+
+**LP-05 · The simplex method** (from 11 · wave 1)
+Moving along an edge; reduced costs derived; ratio test derived; tableau and matrix views of the same step; proof of optimality at termination; unboundedness certificate; a three-variable example in full.
+*Interactive:* simplex on the reader's own LP with exact fractions, picture and tableau in step.
+
+**LP-06 · Finding a starting point** (from 12 · wave 1)
+Artificial variables; two-phase method; Big-M and its numerical danger; detecting infeasibility; redundant rows; crash starts.
+*Interactive:* phase one moving from outside the region to its first vertex.
+
+**LP-07 · Degeneracy, cycling and the cost of simplex** (from 11 and 15 · wave 1)
+What degeneracy is; a complete cycling example such as Beale's; Bland's rule with proof; lexicographic and perturbation methods; Klee–Minty cubes; why practice is far better than the worst case; the Hirsch conjecture and its fall.
+*Interactive:* run one degenerate LP under several pivot rules and watch one cycle.
+
+**LP-08 · Duality** (from 13 · wave 1)
+The dual derived as the best provable bound; economic meaning; conversion rules derived rather than memorized; weak duality; strong duality proved two ways; Farkas' lemma and theorems of the alternative; complementary slackness; primal and dual infeasible together.
+*Interactive:* primal and dual side by side, with bounds closing on each other.
+
+**LP-09 · Sensitivity and parametric analysis** (from 14 · wave 1)
+Ranges for costs and resources; adding variables and constraints; shadow prices under degeneracy; the 100% rule; parametric right-hand sides and objectives; explaining results to a manager.
+*Interactive:* optimal value as a piecewise linear function of one resource, with the basis at each piece.
+
+**LP-10 · Revised, dual and bounded simplex** (from 15 · wave 1)
+Why tableaus do not scale; the revised iteration; LU and basis updates; dual simplex derived; bounded variables and bound flips; pricing rules; Harris ratio test; warm starts.
+*Interactive:* change a constraint and compare re-solving from scratch with a dual simplex restart.
+
+**LP-11 · Interior-point methods** (from 15 · wave 1)
+Barrier and central path derived; the Newton system; primal–dual path following; predictor–corrector; why iteration counts stay low; crossover; ellipsoid method and polynomial time; when barrier beats simplex.
+*Interactive:* central path through the reader's polygon with a movable barrier parameter.
+
+**LP-12 · First-order methods for huge LPs** (new · wave 3)
+Saddle-point view of LP; primal–dual hybrid gradient; restarts, scaling and step sizes as in PDLP; accuracy against speed; what GPUs change and what they do not.
+*Interactive:* the iterates spiral toward the saddle point, with and without restarts.
+
+**LP-13 · Presolve, scaling and numerical trouble** (from 15 and 44 · wave 2)
+Each reduction with its exact conditions and how it is undone; scaling; tolerances; ill-conditioned bases; how a "solved" model can be wrong; repairing a badly scaled model.
+*Interactive:* presolve stepper that shrinks a model and then restores the solution.
+
+### Part 4. Networks
+
+**NET-01 · Network models and free integrality** (from 31 · wave 1)
+Flow conservation; incidence matrices; total unimodularity defined, tested and proved for networks; why integer data gives integer answers; what destroys the property.
+*Interactive:* draw a network and see its matrix; add a side constraint and watch fractions appear.
+
+**NET-02 · Shortest paths** (from 31 · wave 1)
+Label setting and correcting; Dijkstra with proof; Bellman–Ford and negative cycles; acyclic graphs; Floyd–Warshall; A* and admissible bounds; the LP dual as distances; resource-constrained paths.
+*Interactive:* run each algorithm on an editable city map and compare work done.
+
+**NET-03 · Maximum flow and minimum cut** (from 31 · wave 1)
+Residual graphs; Ford–Fulkerson, Edmonds–Karp, push–relabel; max-flow min-cut theorem with proof; project selection, matching, image segmentation and sports elimination as cuts.
+*Interactive:* push flow by hand, then reveal the cut that proves you are done.
+
+**NET-04 · Spanning trees and when greedy works** (from 31 · wave 1)
+Cut and cycle properties with proof; Kruskal, Prim and union–find; matroids and the greedy theorem; clustering; Steiner trees as the hard relative.
+*Interactive:* grow a tree edge by edge with the cut that justifies each choice.
+
+**NET-05 · Transportation and transshipment** (from 31 · wave 1)
+Balanced and unbalanced problems; northwest corner, least cost and Vogel starts; stepping-stone and MODI derived from duality; degeneracy; transshipment.
+*Interactive:* transportation tableau with loops drawn on the map.
+
+**NET-06 · Assignment and matching** (from 31 · wave 1)
+Hungarian method derived from duality; its real history and running time; auction algorithm; bipartite and general matching; stable matching.
+*Interactive:* reduce a cost matrix and see equality edges appear.
+
+**NET-07 · Minimum-cost flow and network simplex** (from 31 · wave 1)
+One model that contains the previous four; optimality by potentials and by cycles; successive shortest paths; cycle canceling; network simplex on spanning trees.
+*Interactive:* pivot a spanning tree and watch cost fall.
+
+**NET-08 · Multicommodity flow and network design** (from 31 and 49 · wave 2)
+Why sharing capacity breaks integrality; arc and path formulations; fixed-charge design; survivable networks.
+*Interactive:* route two commodities and find the fractional optimum.
+
+**NET-09 · Project networks: CPM and PERT** (from 33 · wave 1)
+Critical path derived as a longest path and its dual; float; crashing as an LP; PERT estimates and why they are optimistic; simulation of project time; resource limits.
+*Interactive:* Gantt chart and network linked, with random task times.
+
+### Part 5. Integer and combinatorial optimization
+
+**IP-01 · Why integers change everything** (from 16 · wave 1)
+Indivisible choices; why rounding fails, with bad cases; enumeration; bounds as the way out; mixed-integer models.
+*Interactive:* round a fractional optimum and see it miss or turn infeasible.
+
+**IP-02 · Binary variables and logic** (from 17 · wave 1)
+And, or, not, implication, exactly k; fixed charges; either–or; indicator constraints; products of binaries; choosing valid and tight Big-M values; minimum up and down times.
+*Interactive:* logic builder that turns a rule into constraints and checks every truth-table row.
+
+**IP-03 · The classic integer models** (from 18 · wave 1)
+Knapsack, covering, packing, partitioning, bin packing, facility location, lot sizing, graph coloring, quadratic assignment; how to recognize each one in a business request.
+*Interactive:* one small instance per model with live solution and bound.
+
+**IP-04 · Routing formulations** (from 46 · wave 2)
+TSP with subtour elimination and with MTZ, compared in strength; separating subtours with minimum cuts; vehicle routing formulations; set partitioning view.
+*Interactive:* solve a TSP by adding violated subtour cuts one at a time.
+
+**IP-05 · Relaxations and strong formulations** (from 19 · wave 1)
+Bounds and gaps; what "tighter" means; convex hull; ideal and extended formulations; aggregated against disaggregated models; Meyer's theorem and why rational data matters.
+*Interactive:* two formulations of one problem with their regions laid over the integer points.
+
+**IP-06 · Branch and bound** (from 20 · wave 1)
+Derived from divide and bound; pruning rules with proof; node selection; branching rules; reading gaps; worst-case trees.
+*Interactive:* a real solver on the reader's own two-variable problem, with region and tree in step.
+
+**IP-07 · Cutting planes** (from 21 · wave 1)
+Valid inequalities; Chvátal–Gomory, Gomory mixed-integer and MIR cuts derived; cover, clique and flow-cover cuts; separation; facets; why solvers combine cuts with branching.
+*Interactive:* add cuts to a polygon and measure how much bound each one buys.
+
+**IP-08 · Advanced modeling** (from 22 · wave 1)
+Piecewise linear functions, five ways; special ordered sets; disjunctions and the convex-hull formulation; symmetry; lazy constraints; lexicographic goals; semicontinuous variables.
+*Interactive:* compare formulations of one cost curve by size, bound and nodes.
+
+**IP-09 · Inside a modern MIP solver** (new · wave 2)
+The full pipeline; presolve and probing; root cuts; primal heuristics; conflict analysis; restarts; parallel search; performance variability; reading and acting on a log.
+*Interactive:* annotated live log linked to the search tree and gap plot.
+
+**IP-10 · Constraint programming and CP-SAT** (new · wave 2)
+Domains and propagation; arc consistency; global constraints; search; from SAT and clause learning to lazy clause generation; interval variables; when CP beats MIP and when it loses.
+*Interactive:* propagation stepper on a small roster.
+
+**IP-11 · Approximation algorithms** (from 39 and new · wave 3)
+Guarantees and what they promise; greedy set cover; LP rounding; primal–dual; Christofides with proof; the knapsack approximation scheme; limits of approximation.
+*Interactive:* algorithm against optimum, with the proven bound drawn in.
+
+### Part 6. Nonlinear and convex optimization
+
+**NLP-01 · Why nonlinear** (from 23 · wave 1)
+Economies of scale, risk, physics, saturation; where optima can now sit; convex and nonconvex; linearizing and when that is honest.
+*Interactive:* bend a linear objective and watch the optimum leave its corner.
+
+**NLP-02 · Optimality without constraints** (from 24 · wave 1)
+First- and second-order conditions with proof; saddles and flat points; existence; one-dimensional search by bisection, golden section and Newton.
+*Interactive:* classify stationary points on a surface the reader shapes.
+
+**NLP-03 · Gradient methods** (from 25 · wave 1)
+Descent directions; step sizes and line search; convergence rates with proof for smooth convex functions; conditioning; momentum and acceleration; stochastic gradients.
+*Interactive:* race of step-size rules on a well- and badly-conditioned bowl.
+
+**NLP-04 · Newton, quasi-Newton and trust regions** (from 25 · wave 1)
+Newton derived and its local rate; when it fails; BFGS and L-BFGS from the secant condition; trust regions; conjugate gradients; Gauss–Newton and least squares.
+*Interactive:* several methods from one start, counted by function, gradient and Hessian work.
+
+**NLP-05 · Constraints: Lagrange and KKT** (from 26 · wave 1)
+Multipliers from forces and from prices; KKT derived; constraint qualifications with failures when they do not hold; second-order conditions; solving KKT systems by hand; multipliers as sensitivities.
+*Interactive:* move a point around a curved region and see the forces balance at the optimum.
+
+**NLP-06 · Lagrangian and conic duality** (from 26 and 27 · wave 2)
+Dual function; weak and strong duality; Slater's condition; saddle points; Fenchel conjugates; duals of QP, SOCP and SDP; gaps in nonconvex problems.
+*Interactive:* the dual function drawn from the set of achievable constraint and cost pairs.
+
+**NLP-07 · Convex modeling and the cone ladder** (from 27 · wave 1)
+LP, QP, SOCP and SDP as nested classes; disciplined convex programming; geometric programs; norms, regression and fitting; recognizing hidden convexity.
+*Interactive:* build an expression and see curvature rules accept or reject it.
+
+**NLP-08 · Quadratic, separable and fractional programs** (new · wave 2)
+Active-set and Wolfe's methods; separable programming by piecewise approximation; Frank–Wolfe; linear-fractional and concave-fractional programs.
+*Interactive:* active-set steps on a quadratic over a polygon.
+
+**NLP-09 · Algorithms for constrained problems** (from 29 · wave 2)
+Penalty and barrier methods; augmented Lagrangian; SQP; interior point for NLP; merit functions and filters; scaling; reading solver output.
+*Interactive:* four methods on one problem, comparing path, feasibility and work.
+
+**NLP-10 · Splitting and proximal methods** (new · wave 3)
+Proximal operators; ISTA and FISTA; ADMM; operator-splitting solvers; when low accuracy is enough; distributed optimization.
+*Interactive:* two agents agreeing on a shared decision through prices.
+
+**NLP-11 · Nonconvex and global optimization** (from 28 · wave 2)
+Multistart and its limits; McCormick envelopes, all four inequalities; spatial branch and bound; bound tightening; mixed-integer nonlinear programs; the pooling problem; difference-of-convex models.
+*Interactive:* spatial branch and bound shrinking boxes around the global optimum.
+
+**NLP-12 · Optimizing without derivatives** (new · wave 3)
+Pattern search and Nelder–Mead; surrogate models; Bayesian optimization; noisy evaluations; tuning a simulation or a solver.
+*Interactive:* find the optimum of a hidden function on a limited budget, beside a Bayesian optimizer.
+
+### Part 7. Randomness, queues and simulation
+
+**STO-01 · Markov chains** (from 37 · wave 1)
+States and transitions; n-step probabilities; classes and periodicity; stationary distributions with existence and uniqueness; absorbing chains; hitting times; reversibility.
+*Interactive:* edit a chain and watch long-run frequencies approach the stationary distribution.
+
+**STO-02 · Poisson processes and continuous-time chains** (new · wave 1)
+Poisson process from first principles; merging, splitting and thinning; exponential races; rate diagrams; birth–death balance; uniformization; renewal processes.
+*Interactive:* arrivals built from many small independent chances, with gaps turning exponential.
+
+**STO-03 · Queues you can solve exactly** (from 37 · wave 1)
+Little's law with proof; M/M/1, M/M/c, finite capacity and Erlang B, C and A all derived from balance equations; why arrivals see time averages; costs of waiting against staffing.
+*Interactive:* live queue beside the formula, converging as time passes.
+
+**STO-04 · Variability, priorities and queueing networks** (from 37 · wave 2)
+M/G/1 derived; Kingman's approximation; priority rules; Jackson networks; square-root staffing; bottlenecks; time-varying demand.
+*Interactive:* clinic with several stations, showing where one added nurse helps most.
+
+**STO-05 · Forecasting for decisions** (new · wave 1)
+Averages, exponential smoothing, trend and season; ARIMA; regression forecasts; intermittent demand; prediction intervals and quantiles; honest backtests; choosing accuracy measures that match the decision.
+*Interactive:* tune a forecast and see its cost in inventory rather than only its error.
+
+**STO-06 · Reliability, maintenance and replacement** (new · wave 2)
+Failure rates and lifetimes; Weibull model; series, parallel and k-out-of-n systems; age and block replacement; equipment renewal; spare parts; group replacement.
+*Interactive:* choose a replacement age and see cost per month settle.
+
+**STO-07 · Monte Carlo simulation** (new · wave 1)
+Random number generation; sampling any distribution; error that shrinks with the square root of the sample; confidence intervals; antithetic, control-variate, importance and stratified sampling.
+*Interactive:* estimate one quantity with and without variance reduction on equal budgets.
+
+**STO-08 · Discrete-event simulation** (new · wave 1)
+Event calendar built from nothing; entities, resources and states; a simulator from scratch, then SimPy; verification against a queue with a known answer; animation and its dangers.
+*Interactive:* step through the event list of the clinic one event at a time.
+
+**STO-09 · Learning from simulations** (new · wave 2)
+Warm-up, run length and replications; comparing designs with common random numbers; ranking and selection; experiment design; simulation optimization; input uncertainty; digital twins.
+*Interactive:* choose the best of five clinic layouts and see how often you would be wrong.
+
+### Part 8. Decisions over time
+
+**DYN-01 · Dynamic programming** (from 36 · wave 1)
+State, stage, action and transition; principle of optimality with proof; backward and forward recursion; choosing a state; memory against time.
+*Interactive:* fill the table by hand, then trace the decisions back.
+
+**DYN-02 · The classic dynamic programs** (from 36 · wave 1)
+Knapsack, resource allocation, stagecoach, equipment replacement, lot sizing, sequence problems, Held–Karp for the TSP; pseudo-polynomial time; reducing states.
+*Interactive:* one engine running each classic, with its state graph.
+
+**DYN-03 · Decisions under chance and optimal stopping** (new · wave 2)
+Stochastic dynamic programs; the secretary problem; selling an asset; threshold policies and why they are optimal; option exercise.
+*Interactive:* play the secretary problem many times and compare with the optimal rule.
+
+**DYN-04 · Markov decision processes** (from 37 · wave 1)
+Policies and values; Bellman equations; contraction and convergence proved; value and policy iteration; the LP and its dual; average reward; structure of optimal policies.
+*Interactive:* grid and maintenance examples with values spreading step by step.
+
+**DYN-05 · Approximate dynamic programming and reinforcement learning** (new · wave 3)
+The three curses of dimensionality; rollout and lookahead; value approximation; Q-learning; policy gradients; the four classes of policies; when RL is the wrong tool for an OR problem.
+*Interactive:* learned, rule-based and optimal policies on one inventory problem.
+
+**DYN-06 · Optimal control and model predictive control** (new · wave 3)
+Dynamics and state; LQR derived; Hamilton–Jacobi–Bellman and Pontryagin conditions; receding horizon control; constraints and stability; battery control.
+*Interactive:* run the energy depot against a changing forecast.
+
+**DYN-07 · Online decisions and bandits** (new · wave 3)
+Deciding without a forecast; ski rental and competitive ratios; online matching; regret; UCB and Thompson sampling; experiments as decisions.
+*Interactive:* rent-or-buy against an adversary, then bandit policies on hidden rewards.
+
+### Part 9. Optimization under uncertainty
+
+**UNC-01 · Decision analysis** (from 38 · wave 1)
+Payoff tables and criteria; decision trees; value of perfect and sample information; Bayesian updating; utility and risk attitude; framing and common biases.
+*Interactive:* editable tree with rollback and value of information.
+
+**UNC-02 · Two-stage stochastic programming** (from 34 · wave 1)
+Here-and-now and wait-and-see; recourse; the extensive form; value of the stochastic solution and of perfect information; sample average approximation with confidence bounds; scenario generation.
+*Interactive:* plan for the average, plan for the scenarios, and compare over many futures.
+
+**UNC-03 · Multistage programs** (new · wave 3)
+Scenario trees; nonanticipativity; nested Benders and SDDP derived; end-of-horizon effects; hydro and inventory cases.
+*Interactive:* build a scenario tree and see which decisions must agree.
+
+**UNC-04 · Chance constraints and risk** (from 34 · wave 2)
+Reliability levels; normal case as a cone; scenario reformulation; value at risk; CVaR derived with its LP; coherent risk measures; solver-ready models.
+*Interactive:* drag the risk level and see the tail and the decision move.
+
+**UNC-05 · Robust optimization** (from 34 · wave 2)
+Uncertainty sets; the counterpart derived by duality for box, budgeted and ellipsoidal sets; price of robustness; adjustable decisions; column-and-constraint generation.
+*Interactive:* resize the uncertainty set around the Apex workshop and compare cost with protection.
+
+**UNC-06 · Distributionally robust optimization** (new · wave 3)
+Doubt about the distribution itself; moment and Wasserstein sets; tractable forms; how it links robust optimization, regularization and small samples.
+*Interactive:* out-of-sample performance as the ambiguity radius grows.
+
+### Part 10. Many goals and many players
+
+**GAM-01 · Several objectives at once** (from 38 · wave 1)
+Dominance and Pareto fronts; weighted sums and what they miss; epsilon-constraint; goal programming, weighted and preemptive; choosing with a decision maker.
+*Interactive:* front explorer where the reader sets weights or targets.
+
+**GAM-02 · Choosing by criteria: AHP, TOPSIS and relatives** (new · wave 2)
+Scoring models; pairwise comparison and consistency; distance-based ranking; outranking; rank reversal and other serious criticisms; when to use none of them.
+*Interactive:* rank suppliers under several methods and see them disagree.
+
+**GAM-03 · Data envelopment analysis** (new · wave 2)
+Efficiency as an LP; multiplier and envelopment forms as duals; returns to scale; peers and targets; pitfalls with few units.
+*Interactive:* branch efficiency frontier with a movable branch.
+
+**GAM-04 · Zero-sum games** (from 38 · wave 1)
+Saddle points; mixed strategies; the minimax theorem proved by LP duality; solving games as LPs; security and patrol examples.
+*Interactive:* play a repeated game against the optimal mix.
+
+**GAM-05 · Nonzero-sum and cooperative games** (new · wave 3)
+Nash equilibrium and existence; computing equilibria; congestion and the price of anarchy; the core and Shapley value; sharing costs among partners.
+*Interactive:* road network where adding a road slows everyone down.
+
+**GAM-06 · Bilevel and Stackelberg models** (new · wave 3)
+Leader and follower; optimistic and pessimistic versions; single-level reformulation and its traps; interdiction; pricing and tolls.
+*Interactive:* set a toll and watch drivers respond.
+
+**GAM-07 · Auctions and market design** (new · wave 3)
+Auction formats; truthfulness; VCG derived; combinatorial auctions and winner determination; matching markets; kidney exchange as an integer program.
+*Interactive:* bid truthfully and strategically under different rules.
+
+### Part 11. Large-scale methods, heuristics and learning
+
+**BIG-01 · Column generation and Dantzig–Wolfe** (from 35 · wave 2)
+Pricing out missing columns; cutting stock in full; decomposition with extreme points and extreme rays; bounds during the run; stabilization.
+*Interactive:* cutting patterns discovered one at a time with their prices.
+
+**BIG-02 · Benders decomposition** (from 35 · wave 2)
+Projecting out variables; optimality and feasibility cuts derived; the L-shaped method; stronger cuts; branch-and-Benders-cut; logic-based Benders.
+*Interactive:* master and subproblem exchanging cuts on a curve the reader can see.
+
+**BIG-03 · Lagrangian relaxation** (from 35 · wave 2)
+Pricing hard constraints; the bound and how it compares with LP; integrality property; subgradient and bundle methods; repairing solutions.
+*Interactive:* move multipliers by hand, then let the subgradient method do it.
+
+**BIG-04 · Branch and price** (from 35 · wave 3)
+Column generation inside branch and bound; branching that respects pricing; Ryan–Foster; pricing by labeling; crew and routing cases; using and building a framework.
+*Interactive:* small vehicle routing tree with routes generated at each node.
+
+**BIG-05 · Constructive heuristics and local search** (from 39 · wave 2)
+Greedy, insertion, savings; neighborhoods; 2-opt, 3-opt, Or-opt, Lin–Kernighan idea; efficient evaluation; local optima; measuring quality with bounds.
+*Interactive:* improve a tour by hand, then race local search.
+
+**BIG-06 · Metaheuristics** (from 39 · wave 2)
+Simulated annealing with its theory; tabu search; genetic algorithms; GRASP, variable neighborhoods, ant colony and particle swarm; fair experiments; criticism of metaphor-driven methods.
+*Interactive:* several methods on one landscape with equal time and many seeds.
+
+**BIG-07 · Large neighborhood search and matheuristics** (from 39 · wave 2)
+Destroy and repair; adaptive weights; using a MIP solver as a repair step; fix-and-optimize; local branching; warm starts; anytime behavior.
+*Interactive:* destroy part of a route plan and see the repair.
+
+**BIG-08 · Machine learning and optimization together** (new · wave 3)
+Predict then optimize and its hidden cost; decision-focused losses; learned branching and heuristics; trained models inside a MIP; language models that draft formulations, and how to check them.
+*Interactive:* two forecasts where the less accurate one gives the better decision.
+
+**BIG-09 · Choosing the right model and method** (from 30 · wave 2)
+A diagnosis routine from problem features to model class; moving a model to an easier class and when that is honest; exact, approximate, heuristic, simulation or no model at all; size, time and data limits; ten real requests classified in full.
+*Interactive:* describe a problem's features and get a recommended method, its alternatives and the reasons.
+
+### Part 12. Applications in depth
+
+**APP-01 · Inventory with known demand** (from 32 · wave 1)
+EOQ derived and its flat cost curve; production rate; backorders; quantity discounts; several items and shared limits.
+*Interactive:* sawtooth inventory chart with live cost breakdown.
+
+**APP-02 · Inventory with uncertain demand** (from 32 · wave 1)
+Newsvendor derived; reorder point and quantity; base-stock and (s, S) policies and why they are optimal; service levels; lead times; risk pooling; multi-echelon systems.
+*Interactive:* simulate a policy for years in seconds and tune it.
+
+**APP-03 · Lot sizing and production planning** (from 32 and 45 · wave 1)
+Wagner–Whitin with proof of its key property; capacitated lot sizing and strong formulations; MRP and its weaknesses; aggregate planning; rolling horizons.
+*Interactive:* plan production against changing demand and see plan nervousness.
+
+**APP-04 · Scheduling theory** (from 33 · wave 1)
+Notation; exchange arguments that prove SPT, WSPT and EDD; Moore–Hodgson; parallel machines and list scheduling; complexity map.
+*Interactive:* drag jobs on a Gantt chart and see the swap argument work.
+
+**APP-05 · Shops and complex schedules** (from 33 · wave 2)
+Johnson's rule with proof; job shops and disjunctive graphs; shifting bottleneck; resource-constrained projects; setups; MIP against CP-SAT; rescheduling.
+*Interactive:* job shop solved live by CP and by dispatching rules.
+
+**APP-06 · Facility location and supply chain design** (from 46 · wave 2)
+Median, center, covering and fixed-charge models; capacity; multi-echelon design; uncertain demand; aggregation error; carbon and service targets.
+*Interactive:* open and close sites on a map with cost and coverage.
+
+**APP-07 · Vehicle routing** (from 46 · wave 2)
+Capacity, time windows, pickup and delivery, multiple depots, electric fleets; exact, heuristic and hybrid methods; real road data; dynamic dispatch; what drivers will accept.
+*Interactive:* the courier depot with editable stops and a live solver.
+
+**APP-08 · Cutting, packing and loading** (from 52 · wave 2)
+One-dimensional cutting; bin packing bounds; two-dimensional guillotine and free patterns; container loading; leftovers; machine limits.
+*Interactive:* arrange pieces by hand, then compare with the optimizer.
+
+**APP-09 · Workforce scheduling and timetabling** (from 47 · wave 2)
+Demand to shifts to rosters; cyclic schedules; labor rules; fairness and preferences; school timetables; sports schedules; mid-day changes.
+*Interactive:* roster editor that explains every broken rule.
+
+**APP-10 · Airlines and rail** (new · wave 3)
+Fleet assignment on a time–space network; aircraft routing; crew pairing and rostering; recovery from disruption; train timetabling.
+*Interactive:* cancel a flight and repair the day.
+
+**APP-11 · Pricing and revenue management** (from 49 · wave 2)
+Littlewood's rule derived; EMSR; overbooking; network bid prices from duals; demand models; markdowns and dynamic pricing; fairness and law.
+*Interactive:* sell a flight one request at a time against the optimal rule.
+
+**APP-12 · Energy systems** (from 48 · wave 2)
+Economic dispatch and prices as duals; unit commitment; DC and AC power flow and their relaxations; storage; demand charges; renewables.
+*Interactive:* dispatch a small grid hour by hour.
+
+**APP-13 · Finance** (from 48 · wave 2)
+Mean–variance and its fragility; estimation error; transaction costs; index tracking; CVaR portfolios; asset–liability planning. Teaching models only, never investment advice.
+*Interactive:* efficient frontier under resampled data.
+
+**APP-14 · Health care and emergency services** (new · wave 2)
+Operating rooms; appointment systems; bed flow; ambulance location; organ exchange; vaccine and relief logistics; equity in the objective.
+*Interactive:* place ambulances and see coverage by time of day.
+
+**APP-15 · Telecom, cloud and advertising** (from 49 · wave 3)
+Traffic routing; server packing and autoscaling; ad allocation and budget pacing; online matching at scale.
+*Interactive:* pack containers onto servers as they arrive.
+
+**APP-16 · Public sector, sports and capital projects** (from 49 · wave 3)
+Capital budgeting; districting; school assignment; disaster response; tournament scheduling; measuring success when money is not the goal.
+*Interactive:* choose projects under a budget with dependencies.
+
+### Part 13. Computation: Python, solvers and engineering
+
+**SOL-01 · The optimization software landscape** (from 40 · wave 1)
+Modeling layers and solvers; strengths, licenses and costs, checked on the date of writing; MPS, LP and NL files; choosing a stack; avoiding lock-in.
+*Interactive:* a selector that recommends a stack and states its reasons.
+
+**SOL-02 · Building LP models in code** (from 41 · wave 1)
+One model in SciPy, PuLP, Pyomo, OR-Tools and highspy; index sets; duals and their signs in each library; warm starts; exporting models.
+*Interactive:* one model, five libraries, highlighted line by line.
+
+**SOL-03 · Building MIP models in code** (from 42 · wave 1)
+Indicator and special-ordered constraints; starts; callbacks for cuts and lazy constraints; solution pools; stopping rules; CP-SAT modeling.
+*Interactive:* live model with adjustable Big-M, gap and time limit.
+
+**SOL-04 · Building nonlinear and conic models in code** (from 43 · wave 2)
+CVXPY and its rules; parameters for fast re-solves; Pyomo with IPOPT; automatic differentiation; starting points; checking derivatives.
+*Interactive:* change a constraint and see which rule rejects it.
+
+**SOL-05 · Data into models** (new · wave 2)
+Tables to sets and parameters; validation before solving; units; sparse construction; building million-row models fast; reproducible inputs.
+*Interactive:* a broken data set and the checks that catch each fault.
+
+**SOL-06 · Write your own LP solver** (new · wave 2)
+Revised simplex in Python, from file reader to optimal basis; LU updates; tolerances; tests against HiGHS on public problems; what is still missing.
+*Interactive:* step the reader's own solver through a problem.
+
+**SOL-07 · Write your own MIP solver** (new · wave 3)
+Branch and bound around an LP solver; branching rules; cuts; simple heuristics; logs; comparing honestly with mature solvers.
+*Interactive:* switch features on and off and see tree size change.
+
+**SOL-08 · Debugging models** (from 44 · wave 1)
+Infeasible, unbounded and wrong-but-optimal models; irreducible infeasible sets; elastic relaxation; numerical trouble; a repeatable diagnosis routine.
+*Interactive:* diagnose a broken model with real tools.
+
+**SOL-09 · Making models fast** (from 44 · wave 2)
+Measure first; reformulate, then tune; benchmarking with seeds and shifted geometric means; performance profiles; public libraries; when to decompose or accept a heuristic.
+*Interactive:* compare configurations across many instances and seeds.
+
+**SOL-10 · Testing optimization software** (new · wave 2)
+Independent feasibility checks; certificates; tiny instances with known answers; property-based tests; multiple optima in tests; regression on real cases; continuous integration.
+*Interactive:* inject a bug and see which test finds it.
+
+### Part 14. Building OR products
+
+**PROD-01 · Finding a problem worth solving** (from 50 and 52 · wave 2)
+Where OR pays; interviews that avoid false hope; measuring the current process; return on investment with honest baselines; build, buy or consult; narrow markets.
+*Interactive:* value calculator with uncertainty on every input.
+
+**PROD-02 · From model to product** (from 50 and 51 · wave 2)
+The planner's day; inputs, overrides, locks and what-if; explaining a plan; trust; why correct models go unused.
+*Interactive:* planner screen where a manual change is priced and repaired.
+
+**PROD-03 · Architecture of an optimization service** (from 50 · wave 2)
+Request to plan, end to end; why solves leave the web process; queues and workers; stateless services; the complete `opt_saas/` code; choosing boring technology.
+*Interactive:* follow one job through every component, then make each one fail.
+
+**PROD-04 · Data model and API** (from 50 and 51 · wave 2)
+Versioned inputs, runs and results; tenants and row-level security; idempotency; long-running job APIs; streaming progress; schema changes.
+*Interactive:* working API console over a versioned schema.
+
+**PROD-05 · Running solvers in production** (from 51 · wave 2)
+Memory and time limits; isolation; cancellation; retries that are safe; autoscaling; deterministic runs; caching and warm starts.
+*Interactive:* load simulator showing queue time against worker count.
+
+**PROD-06 · When there is no feasible answer** (from 51 · wave 2)
+Conflicts explained in the user's words; soft constraints and penalties; repair suggestions; partial plans; fallbacks when time runs out.
+*Interactive:* overload the clinic and get useful advice instead of an error.
+
+**PROD-07 · Measuring, monitoring and improving** (new · wave 2)
+Shadow runs; experiments when plans interact; model and data drift; plan stability; alerts that matter; safe rollout and rollback; who owns the model.
+*Interactive:* dashboard where the reader finds a silent failure.
+
+**PROD-08 · Security, billing and the business side** (from 51 · wave 2)
+Tenant isolation; secrets; audit trails; privacy; metering and billing; pricing by value; solver licenses; support promises.
+*Interactive:* unit-economics model for an optimization product.
+
+**PROD-09 · Product 1: CutOpt** (from 52 · wave 2)
+Bar and sheet cutting, from interview to deployed service, using IP-03, BIG-01 and APP-08.
+*Interactive:* the working product.
+
+**PROD-10 · Product 2: RosterPulse** (from 52 · wave 2)
+Clinic rostering, using IP-10, STO-03 and APP-09.
+*Interactive:* the working product.
+
+**PROD-11 · Product 3: RouteLite** (from 52 · wave 2)
+Time-window dispatch, using NET-02, BIG-07 and APP-07.
+*Interactive:* the working product.
+
+**PROD-12 · Product 4: PeakShave** (from 52 · wave 2)
+Battery and fleet charging, using LP-02, UNC-02 and APP-12.
+*Interactive:* the working product.
+
+**PROD-13 · Launching, selling and AI assistants** (new · wave 3)
+First pilot and its success test; integrating with ERP and spreadsheets; contracts and responsibility for decisions; growing from one customer; language models as the interface, with the solver as the source of truth.
+*Interactive:* chat request turned into a checked model change.
+
+### Part 15. Career
+
+**CAR-01 · Jobs in operations research** (new · wave 2)
+Roles and how they differ; what teams do; skills matched to the seven domains of the [INFORMS Analytics Framework](https://info.informs.org/analytics-framework); routes in from school, software, science and industry; certification.
+*Interactive:* skills map from a target role back to chapters.
+
+**CAR-02 · The OR interview, worked** (new · wave 2)
+Complete model answers to modeling, theory, coding and case questions, with what the interviewer looks for and how good answers go wrong.
+*Interactive:* watch one case unfold as the interviewer changes the constraints.
+
+**CAR-03 · Three portfolio projects** (new · wave 2)
+Full specifications and reference builds for a modeling project, a solver project and a product project; writing them up; presenting them.
+*Interactive:* explorer for each reference project.
+
+**CAR-04 · Reading papers and staying current** (new · wave 3)
+How to read an OR paper and reproduce its results; judging claims; benchmarks; contributing to open-source solvers; where the field is moving.
+*Interactive:* annotated walk through one paper's main result.
+
+## 5. Reading paths
+
+| Reader | Path |
+| :--- | :--- |
+| High-school student | Parts 1 and 2 in order, LP-01 to LP-08, NET-01 to NET-06, IP-01 to IP-06, DYN-01, STO-01 to STO-03, STO-07 and STO-08, GAM-04 |
+| Aiming for an OR job | Every wave 1 chapter, then Part 13, IP-09, IP-10, BIG-01 to BIG-07, BIG-09, two chapters from Part 12, Part 15 |
+| Software engineer building a product | START-02 to START-04, LP-01, LP-02, LP-08, IP-01 to IP-06, IP-10, SOL-01 to SOL-03, SOL-05, SOL-08 to SOL-10, BIG-09, one application, all of Part 14 |
+| Graduate student | FND-04 to FND-06, then all of Parts 3 to 11 |
+
+## 6. Build order
+
+### Wave 0: platform and pilot
+
+These come first because every chapter depends on them.
+
+| Task | What to build | Done when |
+| :--- | :--- | :--- |
+| P1. IDs and references | Chapter IDs in frontmatter, computed numbers, and a `<Ref>` component for chapters, equations, theorems, figures and examples | A broken reference fails the build and no number is typed by hand, including in `HomeClient.tsx` |
+| P2. Content checker | A script that checks frontmatter, references, banned components, formula errors, duplicate headings and links | It runs in `npm run build` and fails on any error |
+| P3. Code from files | Listings live in `code/<slug>/` and pages import them with their captured output | The code a reader sees is the code that was run |
+| P4. Verification | `verify/<slug>.py`, pinned Python packages, one command that runs all of them | Every number in a rebuilt chapter is asserted by a script |
+| P5. OR engine | Tested TypeScript algorithms in `src/lib/or/`, using exact fractions where the text does | Widgets compute from the engine and results match a trusted solver |
+| P6. Widget kit | One frame, controls, stepper, chart and print fallback, with each widget loaded only where it is used. Today every chapter page loads the same 900 KB or so of uncompressed JavaScript | A chapter downloads only its own widgets |
+| P7. In-browser solving | A real LP and MIP solver through WebAssembly in a worker, for example the [`highs` package](https://npmjs.com/package/highs), and Python cells that load on first click, for example [Pyodide](https://pyodide.org) | Check licenses and that every promised package exists in the pinned version |
+| P8. Readable derivations | Replace `StepDerivation` with typeset mathematics, all steps visible by default and in print | No derivation is printed as plain text |
+| P9. Sources | One bibliography file and a `<Cite>` component with a references section per chapter | Every factual claim can be traced |
+| P10. Search and PDF | Section-level search. A PDF made from the real pages, since today's script turns formulas into plain text | Search stays fast at full size and PDF formulas are typeset |
+
+**Pilot.** Then build three chapters that test different things: **LP-05** (an algorithm), **STO-03** (derivations and simulation) and **PROD-03** (software). Stop there. The owner reads all three, and the master prompt is adjusted before anything else is written. Correcting the standard after three chapters is cheap; after a hundred it is not.
+
+### Waves 1 to 3
+
+| Wave | Contents | Why here |
+| :--- | :--- | :--- |
+| 1 | The classic core: everything a full university OR sequence covers | Stands alone as a complete textbook |
+| 2 | Practice: solver internals, large-scale methods, applications, products, career | Delivers the job and product goals |
+| 3 | Advanced and frontier topics | Completes the coverage |
+
+Inside a wave, follow the order in section 4, so each chapter can rely on the ones before it. While the rebuild runs, old chapters stay online until their replacements are ready.
+
+## 7. Status
+
+Update this table in the same commit as the chapter. States: `planned`, `drafting`, `in review`, `done`. A chapter with no row is `planned`.
+
+| ID | State | Slug | Notes |
+| :--- | :--- | :--- | :--- |
+| P1 | done | | Order and IDs in `src/data/book-order.mjs`, numbers and references in `src/lib/`, syntax in the README |
+| P2–P10 | planned | | Wave 0 |
+| LP-05 | planned | `simplex-algorithm-first-principles` | Pilot |
+| STO-03 | planned | | Pilot; new slug, since `markov-chains-queuing-and-mdps` stays with STO-01 |
+| PROD-03 | planned | `end-to-end-optimization-saas-project` | Pilot |

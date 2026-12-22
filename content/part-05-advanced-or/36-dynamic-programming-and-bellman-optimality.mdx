@@ -1,10 +1,7 @@
 ---
+id: DYN-01
 title: "Dynamic Programming & Bellman Optimality"
 slug: "dynamic-programming-and-bellman-optimality"
-part: "part-05-advanced-or"
-partTitle: "Part V: Advanced Operations Research"
-partNumber: 5
-chapterNumber: 36
 description: "Bellman's Principle of Optimality, stage-state-action modeling, backward vs. forward recursion, 0-1 Knapsack DP table walkthrough, capital/resource allocation DP, equipment replacement & shortest-path DP, and the Curse of Dimensionality."
 learningObjectives:
   - "Formulate multi-stage sequential decision problems in terms of stages, states, actions, transitions, and immediate rewards."
@@ -12,8 +9,8 @@ learningObjectives:
   - "Construct full Dynamic Programming tables for 0-1 Knapsack, nonlinear resource allocation, and equipment replacement, and backtrack optimal policies."
   - "Diagnose the Curse of Dimensionality and connect exact DP to Approximate Dynamic Programming (ADP) and MDPs."
 prerequisites:
-  - "Chapter 31: Network Optimization"
-  - "Chapter 32: Inventory Optimization & Classical Replenishment Policies"
+  - "[[NET-01|title]]"
+  - "[[APP-01|title]]"
 readingTime: "40 min"
 ---
 
@@ -27,12 +24,11 @@ Every Dynamic Programming (DP) model rests on five formal building blocks:
 1. **Stages ($t = 1, \dots, T$):** Discrete decision epochs (time periods, items considered, or network layers).
 2. **State ($s_t \in \mathcal{S}_t$):** The **minimal summary of past history** needed to make optimal future decisions from stage $t$ onward (known as a **Markovian sufficient statistic**—meaning the state captures every past detail that affects future costs or feasibility, such as remaining knapsack capacity, current machine age, or remaining budget, so you never need the full history of *how* you arrived there).
 3. **Action / Decision ($a_t \in \mathcal{A}_t(s_t)$):** Feasible choices available in state $s_t$ at stage $t$.
-4. **Transition Function ($s_{t+1} = f_t(s_t, a_t)$):** Deterministic (or probabilistic in Chapter 37) rule mapping $(s_t, a_t)$ into the next state.
+4. **Transition Function ($s_{t+1} = f_t(s_t, a_t)$):** Deterministic (or probabilistic in <Ref to="STO-01" />) rule mapping $(s_t, a_t)$ into the next state.
 5. **Immediate Contribution ($r_t(s_t, a_t)$ or $c_t(s_t, a_t)$) & Value Function ($V_t(s_t)$):** Assuming a **time-separable (additive)** total objective $\sum_{t=1}^T r_t(s_t, a_t) + g(s_{T+1})$, $V_t(s_t)$ records the optimal total reward (or minimum total cost) achievable from stage $t$ through the end of the horizon starting in state $s_t$:
 
 <EquationBlock
   tex="V_t(s_t) = \max_{a_t \in \mathcal{A}_t(s_t)} \Big\{ r_t(s_t, a_t) + V_{t+1}\big(f_t(s_t, a_t)\big) \Big\}, \qquad V_{T+1}(s_{T+1}) = g(s_{T+1})"
-  number="36.1"
   caption="Deterministic finite-horizon Bellman Optimality Equation for time-separable rewards (attained when A_t(s_t) is finite, or compact with upper semicontinuous stage objective)."
 />
 
@@ -43,7 +39,7 @@ Every Dynamic Programming (DP) model rests on five formal building blocks:
 ## 2. Backward vs. Forward Recursion
 
 - **Backward Recursion:** Starts from known terminal boundary values $V_{T+1}(s_{T+1})$ and sweeps $t = T, T-1, \dots, 1$. Because you always condition on the *current* state $s_t$ when stepping to $t+1$, backward recursion works seamlessly for **both deterministic and stochastic** problems (since future uncertainty averages over $s_{t+1}$ given $a_t$).
-- **Forward Recursion:** Defines $F_t(s_t)$ as the optimal cost to *reach* state $s_t$ from a fixed initial state $s_1$ and sweeps $t = 1, 2, \dots, T$. Examples include **Dijkstra's algorithm** (Ch. 31), **Wagner-Whitin lot-sizing** (Ch. 32), and **0-1 Knapsack** below. Forward recursion is valid only when transitions are deterministic (otherwise you cannot select a single future state before observing random shocks).
+- **Forward Recursion:** Defines $F_t(s_t)$ as the optimal cost to *reach* state $s_t$ from a fixed initial state $s_1$ and sweeps $t = 1, 2, \dots, T$. Examples include **Dijkstra's algorithm** (<Ref to="NET-01" as="short" />), **Wagner-Whitin lot-sizing** (<Ref to="APP-01" as="short" />), and **0-1 Knapsack** below. Forward recursion is valid only when transitions are deterministic (otherwise you cannot select a single future state before observing random shocks).
 
 ---
 
@@ -61,11 +57,11 @@ $$
 
 <EquationBlock
   tex="V(i, w) = \begin{cases} V(i-1, w) & \text{if } w_i > w, \\ \max\!\big\{ V(i-1, w),\; v_i + V(i-1, w - w_i) \big\} & \text{if } w_i \le w. \end{cases}"
-  number="36.2"
+  label="knapsack-recursion"
   caption="Exact O(nW) pseudo-polynomial 0-1 Knapsack Bellman recursion."
 />
 
-<WorkedExample number="36.1" title="Full 0-1 Knapsack DP Table & Backtracking (Optimal Value = 9)">
+<WorkedExample label="knapsack-table" title="Full 0-1 Knapsack DP Table & Backtracking (Optimal Value = 9)">
 #### 1. Complete $V(i, w)$ Table for $W = 7$
 Fill row by row from $i = 0$ to $i = 4$:
 
@@ -109,7 +105,7 @@ $$
 V_t(s) = \max_{0 \le x_t \le s} \big\{ R_t(x_t) + V_{t+1}(s - x_t) \big\}.
 $$
 
-<WorkedExample number="36.2" title="Backward Resource Allocation DP (Optimal Return = 10M)">
+<WorkedExample title="Backward Resource Allocation DP (Optimal Return = 10M)">
 1. **Stage 3 (Base last stage):** $V_3(s) = R_3(s) = [0, 1, 4, 7, 8]$ with $x_3^*(s) = s$.
 2. **Stage 2 ($V_2(s) = \max_{0 \le x \le s} \{R_2(x) + V_3(s - x)\}$):**
    - $V_2(0) = 0$ ($x_2^* = 0$)
@@ -171,10 +167,10 @@ Exact DP runs in time $O\big(\sum_t |\mathcal{S}_t| \cdot |\mathcal{A}_t|\big)$ 
 - $d = 3$ warehouses: $10^6$ states (seconds).
 - $d = 10$ warehouses: $10^{20}$ states (intractable—more states than atoms in the Earth's oceans!).
 
-Bellman famously named this the **Curse of Dimensionality**. Modern OR overcomes it via **Approximate Dynamic Programming (ADP)** and **Reinforcement Learning**, built around **value-function approximation**: instead of storing an exact optimal score for every individual state in an astronomical lookup table, we fit a compact parametric formula $\hat{V}_t(s; \theta)$ (such as linear basis features, piecewise-linear separable curves, or neural networks) that estimates future value from key state features before transitioning into stochastic **Markov Decision Processes (MDPs)** in Chapter 37.
+Bellman famously named this the **Curse of Dimensionality**. Modern OR overcomes it via **Approximate Dynamic Programming (ADP)** and **Reinforcement Learning**, built around **value-function approximation**: instead of storing an exact optimal score for every individual state in an astronomical lookup table, we fit a compact parametric formula $\hat{V}_t(s; \theta)$ (such as linear basis features, piecewise-linear separable curves, or neural networks) that estimates future value from key state features before transitioning into stochastic **Markov Decision Processes (MDPs)** in <Ref to="STO-01" />.
 
 <PythonCode
-  filename="ch36_dynamic_programming.py"
+  filename="dynamic_programming.py"
   code={`def knapsack_01(weights, values, capacity):
     """Exact O(n*W) 0-1 Knapsack DP with optimal item backtracking."""
     n = len(weights)
@@ -251,7 +247,7 @@ print("Equipment Replacement Min Net Cost:", net_cost, "| Schedule:", eq_plan)`}
 />
 
 <NumericCheck
-  prompt="In Worked Example 36.1 (items (w,v): (1,1), (3,4), (4,5), (5,7)), if the knapsack capacity is reduced to W = 5 kg, what is the maximum achievable value?"
+  prompt="In [[#knapsack-table]] (items (w,v): (1,1), (3,4), (4,5), (5,7)), if the knapsack capacity is reduced to W = 5 kg, what is the maximum achievable value?"
   answer={7}
   unit="value"
   hint="Compare Item 4 alone (w=5, v=7) against Items 1+2 (w=4, v=5) or Item 3 (w=4, v=5)."
@@ -262,7 +258,7 @@ print("Equipment Replacement Min Net Cost:", net_cost, "| Schedule:", eq_plan)`}
 - **Bellman's Principle of Optimality** breaks sequential decisions into recursive subproblems over **stages**, **Markovian states**, **actions**, and **transitions**.
 - **Backward recursion** solves both deterministic and stochastic problems from terminal boundary values; **forward recursion** applies when transitions are deterministic.
 - **0-1 Knapsack DP ($O(nW)$)**, **Nonlinear Resource Allocation DP**, and **Equipment Replacement / Stagecoach DP** outperform greedy heuristics whenever non-concavities or indivisibilities exist.
-- The **Curse of Dimensionality ($K^d$)** motivates Approximate DP and stochastic MDPs (Chapter 37).
+- The **Curse of Dimensionality ($K^d$)** motivates Approximate DP and stochastic MDPs (<Ref to="STO-01" />).
 </ChapterSummary>
 
 <QuickCheck
@@ -278,7 +274,7 @@ print("Equipment Replacement Min Net Cost:", net_cost, "| Schedule:", eq_plan)`}
 
 ## Exercises
 
-<Exercise number="36.1" level="Beginner" title="Identifying State and Stage">
+<Exercise level="Beginner" title="Identifying State and Stage">
 You are scheduling weekly battery charge/discharge decisions over $52$ weeks to arbitrage electricity prices. What should be the **stage**, **state**, and **action** in a deterministic DP?
 <ExpandableSolution>
 
@@ -290,19 +286,19 @@ You are scheduling weekly battery charge/discharge decisions over $52$ weeks to 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="36.2" level="Beginner" title="Knapsack DP Table Cell">
-Using Worked Example 36.1 (`weights = [1, 3, 4, 5]`, `values = [1, 4, 5, 7]`), verify the exact recurrence calculation for $V(4, 6)$.
+<Exercise level="Beginner" title="Knapsack DP Table Cell">
+Using <Ref to="#knapsack-table" /> (`weights = [1, 3, 4, 5]`, `values = [1, 4, 5, 7]`), verify the exact recurrence calculation for $V(4, 6)$.
 <ExpandableSolution>
 
 **Step-by-Step Derivation:**
-From the Stage 3 row, $V(3, 6) = 6$ and $V(3, 6 - w_4) = V(3, 1) = 1$. Applying Equation (35.2):
+From the Stage 3 row, $V(3, 6) = 6$ and $V(3, 6 - w_4) = V(3, 1) = 1$. Applying <Ref to="#knapsack-recursion" as="long" />:
 $$V(4, 6) = \max\big\{V(3, 6),\; v_4 + V(3, 1)\big\} = \max\{6,\; 7 + 1\} = \mathbf{8}.$$
 Backtracking packs Item 4 ($w=5, v=7$) plus Item 1 ($w=1, v=1$), totaling weight $6$ and value $8$.
 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="36.3" level="Intermediate" title="Backward vs. Forward under Uncertainty">
+<Exercise level="Intermediate" title="Backward vs. Forward under Uncertainty">
 Explain why forward DP recursion fails on a stochastic inventory or routing problem where weather shocks occur after each action.
 <ExpandableSolution>
 
@@ -312,7 +308,7 @@ In forward recursion, $F_t(s_t)$ attempts to pick the best single action path re
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="36.4" level="Intermediate" title="Two-Stage Resource Allocation">
+<Exercise level="Intermediate" title="Two-Stage Resource Allocation">
 Allocate $B = 3$ servers across two microservices with latency-reduction returns $R_1 = [0, 4, 6, 7]$ and $R_2 = [0, 2, 7, 8]$. Compute $V_1(3)$ and the optimal split $(x_1^*, x_2^*)$.
 <ExpandableSolution>
 
@@ -325,7 +321,7 @@ Allocate $B = 3$ servers across two microservices with latency-reduction returns
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="36.5" level="Advanced" title="Multi-Dimensional State Explosion">
+<Exercise level="Advanced" title="Multi-Dimensional State Explosion">
 A DP schedules $d = 5$ coupled hospital operating rooms, where each room's remaining overtime state takes $K = 20$ discrete levels and each state evaluates $|\mathcal{A}| = 16$ actions over $T = 10$ shifts. How many Bellman evaluations are required, and why is exact DP impractical if $d$ grows to $12$?
 <ExpandableSolution>
 

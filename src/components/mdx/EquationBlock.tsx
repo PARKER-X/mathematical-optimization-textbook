@@ -5,12 +5,13 @@ import katex from "katex";
 import { Check, Copy } from "lucide-react";
 
 interface EquationBlockProps {
+  id?: string;
   tex: string;
   number?: string;
   caption?: string;
 }
 
-export function EquationBlock({ tex, number, caption }: EquationBlockProps) {
+export function EquationBlock({ id, tex, number, caption }: EquationBlockProps) {
   const [copied, setCopied] = useState(false);
 
   const html = useMemo(() => {
@@ -36,7 +37,7 @@ export function EquationBlock({ tex, number, caption }: EquationBlockProps) {
   };
 
   return (
-    <div className="math-block brutal-card group relative my-6 px-4 py-3.5">
+    <div id={id} className="math-block scroll-mt-20 brutal-card group relative my-6 px-4 py-3.5">
       <div className="flex items-center justify-between gap-3">
         <div
           className="min-w-0 flex-1 overflow-x-auto py-1 text-center"

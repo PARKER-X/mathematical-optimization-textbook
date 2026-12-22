@@ -1,22 +1,19 @@
 ---
+id: SOL-02
 title: "Implementing Linear Programming"
 slug: "implementing-linear-programming"
-part: "part-06-python-solvers"
-partTitle: "Part VI: Python and Optimization Solvers"
-partNumber: 6
-chapterNumber: 41
 description: "Implementing the same production LP in SciPy, PuLP, and Pyomo, reading primal solutions, checking feasibility, and extracting dual shadow prices."
 learningObjectives:
   - "Implement LPs cleanly in SciPy, PuLP, and Pyomo."
   - "Extract dual variables (shadow prices) and check solver termination status."
 prerequisites:
-  - "Chapter 40: The Python Optimization Ecosystem"
+  - "[[SOL-01|title]]"
 readingTime: "24 min"
 ---
 
 ## 1. Problem Setup & First-Principles API Mapping
 
-Before writing solver syntax, write down the exact **Precision Workshop LP** we derived in Chapters 2 and 8:
+Before writing solver syntax, write down the exact **Precision Workshop LP** we derived in <Ref to="START-02, LP-01" />:
 - **Decisions:** $x_1 \ge 0$ (`Valves`, profit `40` USD, uses `2` Machining + `1` Assembly hr) and $x_2 \ge 0$ (`Pumps`, profit `50` USD, uses `1` Machining + `2` Assembly hr).
 - **Resource Capacities:** `Machining <= 100` hr, `Assembly <= 80` hr.
 - **Golden Engineering Rule:** Every production solver call should gate on an explicit optimality check before reading primal decision variables or dual shadow prices—otherwise an infeasible or timed-out solve can return `None`, stale values, or uninitialized duals. And watch **sign conventions**: algebraic tools (`PuLP`, `Pyomo`) maximize directly (`pi = +10, +20`), whereas matrix tools (`SciPy linprog`) always minimize `-c^T x` (returning negative marginals `[-10, -20]`)!
@@ -24,7 +21,7 @@ Before writing solver syntax, write down the exact **Precision Workshop LP** we 
 ### Step-by-Step PuLP & SciPy HiGHS Implementation
 
 <PythonCode
-  filename="ch36_lp_pulp.py"
+  filename="lp_pulp.py"
   code={`import pulp
 
 m = pulp.LpProblem("Workshop_LP", pulp.LpMaximize)
@@ -50,7 +47,7 @@ for name, c in m.constraints.items():
 In Pyomo, declare `m.dual = pyo.Suffix(direction=pyo.Suffix.IMPORT)` to import constraint shadow prices, capture `results = pyo.SolverFactory(...).solve(m)`, and verify `results.solver.termination_condition == pyo.TerminationCondition.optimal` before calling `pyo.value(...)` or indexing `m.dual[...]`.
 
 <PythonCode
-  filename="ch36_lp_pyomo.py"
+  filename="lp_pyomo.py"
   code={`import pyomo.environ as pyo
 
 m = pyo.ConcreteModel()
@@ -73,7 +70,7 @@ print("Machining dual:", m.dual[m.machining], "Assembly dual:", m.dual[m.assembl
 />
 
 <PythonCode
-  filename="ch36_lp_scipy_duals.py"
+  filename="lp_scipy_duals.py"
   code={`from scipy.optimize import linprog
 
 res = linprog([-40, -50], A_ub=[[2, 1], [1, 2]], b_ub=[100, 80], method="highs")
@@ -116,15 +113,15 @@ Test how resource shifts affect optimal profit and shadow prices interactively:
 
 ## Exercises
 
-<Exercise number="41.1" level="Beginner" title="Shadow Price Check">
-In `ch36_lp_pulp.py`, what will `Machining.pi` and `Machining.slack` print?
+<Exercise level="Beginner" title="Shadow Price Check">
+In `lp_pulp.py`, what will `Machining.pi` and `Machining.slack` print?
 <ExpandableSolution>
 
 It prints **`Machining: shadow_price=10.0, slack=0.0`**.
 
 **1. Core Principle: Complementary Slackness & the Basis Inverse**
 
-In `ch36_lp_pulp.py`, the primal LP is:
+In `lp_pulp.py`, the primal LP is:
 
 $$
 \max_{x_1, x_2 \ge 0} \; 40 x_1 + 50 x_2 \quad \text{s.t.} \quad \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix} \begin{bmatrix} x_1 \\ x_2 \end{bmatrix} \le \begin{bmatrix} 100 \\ 80 \end{bmatrix}.
@@ -158,13 +155,13 @@ Geometrically, the optimal primal corner sits at the intersection of *both* cons
 
 **3. Common Pitfall & Sanity Verification**
 
-- **Pitfall:** Sign confusion between `PuLP` and `scipy.optimize.linprog`. In `ch36_lp_pulp.py`, `PuLP` maximizes $+40 x_1 + 50 x_2$, so `Machining.pi = +10.0`. In `scipy.optimize.linprog([-40, -50], ...)`, SciPy *minimizes* $-c^T x$, so `res.ineqlin.marginals` returns `[-10.0, -20.0]`, requiring `-res.ineqlin.marginals` to recover `+10.0` and `+20.0`.
+- **Pitfall:** Sign confusion between `PuLP` and `scipy.optimize.linprog`. In `lp_pulp.py`, `PuLP` maximizes $+40 x_1 + 50 x_2$, so `Machining.pi = +10.0`. In `scipy.optimize.linprog([-40, -50], ...)`, SciPy *minimizes* $-c^T x$, so `res.ineqlin.marginals` returns `[-10.0, -20.0]`, requiring `-res.ineqlin.marginals` to recover `+10.0` and `+20.0`.
 - **Sanity check:** If a constraint has positive slack ($s_i > 0$), Complementary Slackness guarantees its shadow price must be $0.0$.
 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="41.2" level="Beginner" title="Adding Upper Bounds">
+<Exercise level="Beginner" title="Adding Upper Bounds">
 In PuLP, how do you restrict `Valves` to at most $35$ units directly inside `LpVariable`?
 <ExpandableSolution>
 
@@ -197,7 +194,7 @@ Before adding `upBound=35`, the optimum was $(x_1^*, x_2^*) = (40, 20)$ with pro
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="41.3" level="Intermediate" title="Handling Infeasible Status">
+<Exercise level="Intermediate" title="Handling Infeasible Status">
 What happens if your script ignores `pulp.LpStatus[m.status]` when a model is infeasible?
 <ExpandableSolution>
 
@@ -209,7 +206,7 @@ An LP is infeasible when the feasible polytope $\{x \in \mathbb{R}^n : Ax \le b,
 
 **2. Code Walkthrough: Failing Safely vs. Silent Corruption**
 
-Consider what happens downstream in `ch36_lp_pulp.py` if you add `m += x1 >= 60` (conflicting with `2*x1 + x2 <= 100` where $x_1 \le 50$) and omit a status check:
+Consider what happens downstream in `lp_pulp.py` if you add `m += x1 >= 60` (conflicting with `2*x1 + x2 <= 100` where $x_1 \le 50$) and omit a status check:
 
 ```python
 m.solve(pulp.PULP_CBC_CMD(msg=False))
@@ -238,7 +235,7 @@ In `scipy.optimize.linprog`, the equivalent gate is `if not res.success: raise R
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="41.4" level="Intermediate" title="Equality Constraints in SciPy">
+<Exercise level="Intermediate" title="Equality Constraints in SciPy">
 How do you pass equality constraint $x_1 + x_2 = 100$ to `scipy.optimize.linprog`?
 <ExpandableSolution>
 
@@ -276,7 +273,7 @@ For $n = 2$ decision variables $[x_1, x_2]^T$ and $m_{\text{eq}} = 1$ equality c
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="41.5" level="Advanced" title="Extracting Reduced Costs in PuLP">
+<Exercise level="Advanced" title="Extracting Reduced Costs in PuLP">
 In PuLP, if a variable `x3` is $0$ at optimality, what attribute stores its reduced cost?
 <ExpandableSolution>
 

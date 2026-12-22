@@ -1,17 +1,14 @@
 ---
+id: NLP-01
 title: "Why Nonlinear Programming?"
 slug: "why-nonlinear-programming"
-part: "part-04-nonlinear-programming"
-partTitle: "Part IV: Nonlinear Programming"
-partNumber: 4
-chapterNumber: 23
 description: "Recognizing nonlinear objectives and curved feasible regions: diminishing advertising returns, quadratic portfolio risk, and energy efficiency."
 learningObjectives:
   - "Distinguish nonlinear objectives and nonlinear constraints from linear ones."
   - "Recognize convex vs. nonconvex NLP landscapes."
   - "Understand why NLP optima can lie strictly in the interior—not just at corners."
 prerequisites:
-  - "Chapter 7: Convexity — The Most Important Bridge"
+  - "[[FND-06|title]]"
 readingTime: "22 min"
 ---
 
@@ -26,7 +23,7 @@ Unlike LP, an NLP optimum can sit in the **smooth interior** of the feasible reg
 
 ## 2. Worked Examples: Linear vs. Nonlinear Optima
 
-<WorkedExample number="23.1" title="Why Nonlinear Optima Leave the Corners">
+<WorkedExample title="Why Nonlinear Optima Leave the Corners">
 #### 1. Problem Setup
 Minimize squared distance to target $(2, 2)$ inside a square factory floor:
 $$\min \; f(x_1, x_2) = (x_1 - 2)^2 + (x_2 - 2)^2 \quad \text{subject to} \quad 0 \le x_1 \le 5, \quad 0 \le x_2 \le 5.$$
@@ -35,7 +32,7 @@ $$\min \; f(x_1, x_2) = (x_1 - 2)^2 + (x_2 - 2)^2 \quad \text{subject to} \quad 
 If $f$ were linear, the optimum would always sit at one of the 4 corners $(0,0), (5,0), (0,5), (5,5)$ (where $f$ equals $8, 13, 13, 18$). Instead, $\nabla f = [2(x_1 - 2), 2(x_2 - 2)]^T = 0$ directly inside the square at **$x^* = (2, 2)$** with $f^* = 0$! Nonlinear objectives pull optima into the interior.
 </WorkedExample>
 
-<WorkedExample number="23.2" title="Diminishing Returns Forces Diversification">
+<WorkedExample title="Diminishing Returns Forces Diversification">
 #### 1. Marketing Budget Allocation
 A growth team allocates $10$k USD across Search ($x_1$) and Social ($x_2$) where conversions obey $R(x_1, x_2) = 100\ln(1 + x_1) + 100\ln(1 + x_2)$ and $x_1 + x_2 \le 10$.
 
@@ -73,7 +70,7 @@ Compare convex vs. nonconvex landscapes below:
 
 ## Exercises
 
-<Exercise number="23.1" level="Beginner" title="Recognizing NLP">
+<Exercise level="Beginner" title="Recognizing NLP">
 Classify: $\min \; x_1^2 + 3x_2$ subject to $x_1 + x_2 \ge 4$.
 <ExpandableSolution>
 
@@ -82,17 +79,17 @@ Classify: $\min \; x_1^2 + 3x_2$ subject to $x_1 + x_2 \ge 4$.
 **Symbols & Conditions:** Let $x = [x_1, x_2]^T \in \mathbb{R}^2$, objective $f(x) = x_1^2 + 3x_2$, and standard inequality constraint $g(x) = 4 - x_1 - x_2 \le 0$ with Lagrange multiplier $\mu \ge 0$. The gradients and Hessians are:
 $$\nabla f(x) = \begin{bmatrix} 2x_1 \\ 3 \end{bmatrix}, \qquad \nabla^2 f(x) = \begin{bmatrix} 2 & 0 \\ 0 & 0 \end{bmatrix}, \qquad \nabla g(x) = \begin{bmatrix} -1 \\ -1 \end{bmatrix}, \qquad \nabla^2 g(x) = \mathbf{0}.$$
 
-**Step-by-Step Classification & Direct Tangent Solve *(+ Optional Chapter 26 KKT Preview)*:**
+**Step-by-Step Classification & Direct Tangent Solve *(+ Optional <Ref to="NLP-05" /> KKT Preview)*:**
 1. **Model Classification:** The objective $f(x) = x_1^2 + 3x_2$ is quadratic (nonlinear) while $g(x)$ is affine. The eigenvalues of $\nabla^2 f(x)$ are $\lambda_1 = 2 \ge 0$ and $\lambda_2 = 0 \ge 0$, so $\nabla^2 f(x) \succeq 0$ everywhere. Thus the problem is a **Convex Quadratic Program (QP)**, a special case of a Convex NLP.
 2. **Direct Geometric & Substitution Solve (No KKT Needed Yet):** Notice $\frac{\partial f}{\partial x_2} = 3 > 0$, so decreasing $x_2$ always reduces the objective until hitting the floor $x_1 + x_2 = 4 \implies x_2 = 4 - x_1$. Substituting gives a 1D parabola $h(x_1) = x_1^2 + 3(4 - x_1) = x_1^2 - 3x_1 + 12$, whose derivative vanishes at $2x_1 - 3 = 0 \implies \mathbf{x_1^* = 1.5, \; x_2^* = 2.5}$.
-3. *(Optional Preview of Chapter 26 — Formal 4-Part KKT Check):* Writing the Lagrangian $\mathcal{L}(x, \mu) = x_1^2 + 3x_2 + \mu(4 - x_1 - x_2)$ gives stationarity $[2x_1 - \mu, 3 - \mu]^T = [0, 0]^T$, so $\mu^* = 3 \ge 0$, $x_1^* = 1.5$, $x_2^* = 2.5$, and $\mu^* g(x^*) = 3(0) = 0$ satisfy all KKT conditions.
+3. *(Optional Preview of <Ref to="NLP-05" /> — Formal 4-Part KKT Check):* Writing the Lagrangian $\mathcal{L}(x, \mu) = x_1^2 + 3x_2 + \mu(4 - x_1 - x_2)$ gives stationarity $[2x_1 - \mu, 3 - \mu]^T = [0, 0]^T$, so $\mu^* = 3 \ge 0$, $x_1^* = 1.5$, $x_2^* = 2.5$, and $\mu^* g(x^*) = 3(0) = 0$ satisfy all KKT conditions.
 
 **Sanity & Second-Order Verification:** Since $f$ is convex ($\nabla^2 f \succeq 0$) and the feasible half-plane is convex (and affine constraints satisfy Slater's condition automatically), any KKT point is a **global minimum**, yielding $f^* = (1.5)^2 + 3(2.5) = 2.25 + 7.5 = 9.75$. Notice that even though $\nabla^2 f$ is only positive semidefinite (not strictly positive definite in $x_2$), uniqueness still holds because on the active line $x_2 = 4 - x_1$ the restricted objective $f(x_1, 4 - x_1) = x_1^2 - 3x_1 + 12$ has second derivative $2 > 0$.
 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="23.2" level="Beginner" title="Interior vs. Boundary Optimum">
+<Exercise level="Beginner" title="Interior vs. Boundary Optimum">
 Minimize $(x - 6)^2$ subject to $0 \le x \le 4$. Does the optimum lie in the interior or on the boundary?
 <ExpandableSolution>
 
@@ -101,17 +98,17 @@ Minimize $(x - 6)^2$ subject to $0 \le x \le 4$. Does the optimum lie in the int
 **Symbols & Conditions:** Define $f(x) = (x - 6)^2$ with two inequality constraints $g_1(x) = -x \le 0$ (multiplier $\mu_1 \ge 0$) and $g_2(x) = x - 4 \le 0$ (multiplier $\mu_2 \ge 0$). Their derivatives are:
 $$f'(x) = 2(x - 6), \qquad f''(x) = 2 > 0, \qquad g_1'(x) = -1, \qquad g_2'(x) = +1.$$
 
-**Step-by-Step Calculus Solve *(+ Optional Chapter 26 KKT Preview)*:**
+**Step-by-Step Calculus Solve *(+ Optional <Ref to="NLP-05" /> KKT Preview)*:**
 1. **Unconstrained check:** Setting $f'(x) = 2(x - 6) = 0$ puts the unconstrained parabola vertex at $x = 6$, which lies strictly outside the feasible interval $[0, 4]$.
 2. **Monotonicity & boundary conclusion:** Across every point $x \in [0, 4]$, $f'(x) = 2(x - 6) < 0$, meaning $f(x)$ strictly decreases all the way across the interval until the right endpoint **$x^* = 4$** (so the optimum lies on the **boundary**, with $f(4) = 4$).
-3. *(Optional Preview of Chapter 26 — Formal KKT Check):* With $g_1(x) = -x \le 0$ ($\mu_1^* = 0$) and $g_2(x) = x - 4 \le 0$ ($\mu_2^* = 4 \ge 0$), stationarity $2(4 - 6) - 0 + 4 = 0$ and complementary slackness both hold cleanly at $x^* = 4$.
+3. *(Optional Preview of <Ref to="NLP-05" /> — Formal KKT Check):* With $g_1(x) = -x \le 0$ ($\mu_1^* = 0$) and $g_2(x) = x - 4 \le 0$ ($\mu_2^* = 4 \ge 0$), stationarity $2(4 - 6) - 0 + 4 = 0$ and complementary slackness both hold cleanly at $x^* = 4$.
 
 **Sanity & Second-Order Verification:** Since $f''(x) = 2 > 0$ everywhere, $f$ is strictly convex on the convex interval $[0, 4]$. Therefore the boundary KKT point **$x^* = 4$** (with $f^* = (4 - 6)^2 = 4$) is the unique global minimum.
 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="23.3" level="Intermediate" title="Curved Feasible Region">
+<Exercise level="Intermediate" title="Curved Feasible Region">
 Minimize $-x_1 - x_2$ subject to $x_1^2 + x_2^2 \le 2$. Solve by symmetry.
 <ExpandableSolution>
 
@@ -138,7 +135,7 @@ $$-1 + 2\mu x_1 = 0, \qquad -1 + 2\mu x_2 = 0.$$
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="23.4" level="Intermediate" title="Nonlinear Cost of Production">
+<Exercise level="Intermediate" title="Nonlinear Cost of Production">
 A factory's unit labor cost increases with overtime: $C(x) = 10x + 0.5x^2$. What is the marginal cost $C'(x)$ at $x = 20$?
 <ExpandableSolution>
 
@@ -162,7 +159,7 @@ $$C'(x) = \frac{d}{dx}\left(10x + 0.5x^2\right), \qquad C''(x) = \frac{d^2 C}{dx
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="23.5" level="Advanced" title="Nonconvex Circle Exclusion">
+<Exercise level="Advanced" title="Nonconvex Circle Exclusion">
 Is minimizing $x_1 + x_2$ over $x_1^2 + x_2^2 \ge 4, \; x_1, x_2 \ge 0$ a convex NLP?
 <ExpandableSolution>
 

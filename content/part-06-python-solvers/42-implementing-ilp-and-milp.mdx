@@ -1,22 +1,19 @@
 ---
+id: SOL-03
 title: "Implementing ILP and MILP"
 slug: "implementing-ilp-and-milp"
-part: "part-06-python-solvers"
-partTitle: "Part VI: Python and Optimization Solvers"
-partNumber: 6
-chapterNumber: 42
 description: "Production-ready Python implementations of Knapsack, Supplier Selection, Warehouse Location, Workforce Scheduling, and Transportation MILPs."
 learningObjectives:
   - "Build indexed MILP models in PuLP/SciPy using dictionaries and lpSum."
   - "Configure MIP relative optimality gaps and time limits."
 prerequisites:
-  - "Chapter 41: Implementing Linear Programming"
+  - "[[SOL-02|title]]"
 readingTime: "26 min"
 ---
 
 ## 1. 5-Step MILP Coding Recipe: Facility Location in PuLP & SciPy
 
-Before copying code, map each mathematical building block cleanly from **Formulation (Eq. 18.1) $\to$ Python**:
+Before copying code, map each mathematical building block cleanly from **Formulation (Eq. <Ref to="IP-03#facility-location" as="number" />) $\to$ Python**:
 1. **Sets & Parameter Dictionaries (`warehouses`, `demand`, `ship_cost`):** Keep input tables cleanly keyed so no matrix column shift bug can occur.
 2. **Typed Variables (`cat="Binary"` vs `lowBound=0`):** Explicitly mark integer/binary variables (forgetting `lowBound=0` in PuLP defaults to unbounded $-\infty$!).
 3. **Capacity + Disaggregate Valid Cuts (`x[i,j] <= demand[j]*y[i]`):** Keep LP relaxations tight so CBC/HiGHS solves in milliseconds instead of minutes.
@@ -26,7 +23,7 @@ Before copying code, map each mathematical building block cleanly from **Formula
 Below is the **exact same 2-warehouse, 3-customer Facility Location MILP** written in algebraic **PuLP** vs. vectorized **SciPy `milp`**:
 
 <PythonCode
-  filename="ch37_facility_milp.py"
+  filename="facility_milp.py"
   code={`import pulp
 
 warehouses = ["North", "South"]
@@ -58,7 +55,7 @@ print("Total Cost:", pulp.value(m.objective))`}
 />
 
 <PythonCode
-  filename="ch37_facility_scipy_milp.py"
+  filename="facility_scipy_milp.py"
   code={`import numpy as np
 from scipy.optimize import milp, LinearConstraint, Bounds
 
@@ -86,7 +83,7 @@ print("Status:", res.message, "Total Cost:", res.fun, "Open:", res.x[:2])`}
 
 ## 2. Supplier Selection & Transportation Example
 
-<WorkedExample number="42.1" title="Supplier Selection with Fixed Onboarding Fees (First Principles)">
+<WorkedExample title="Supplier Selection with Fixed Onboarding Fees (First Principles)">
 #### 1. Operational Scenario
 A procurement team must buy $D = 500$ units across candidate suppliers $s \in S$. Each supplier $s$ charges a fixed contract onboarding fee $F_s$ (USD), unit price $p_s$ (USD/unit), and has max production capacity $K_s$.
 
@@ -124,7 +121,7 @@ A procurement team must buy $D = 500$ units across candidate suppliers $s \in S$
 
 ## Exercises
 
-<Exercise number="42.1" level="Beginner" title="Binary vs Integer in PuLP">
+<Exercise level="Beginner" title="Binary vs Integer in PuLP">
 How do you declare an integer variable bounded between $0$ and $10$ vs. a binary variable in PuLP?
 <ExpandableSolution>
 
@@ -155,8 +152,8 @@ Notice how `PuLP` sets default bounds differently by category:
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="42.2" level="Intermediate" title="Adding Disaggregate Cuts">
-How can you tighten the Facility Location LP relaxation in `ch37_facility_milp.py`?
+<Exercise level="Intermediate" title="Adding Disaggregate Cuts">
+How can you tighten the Facility Location LP relaxation in `facility_milp.py`?
 <ExpandableSolution>
 
 Add the **disaggregate linking inequalities** $x_{ij} \le d_j y_i$ for every warehouse-customer pair $(i, j)$:
@@ -170,13 +167,13 @@ for i in warehouses:
 
 **1. Core Principle: Polytope Tightening & Big-$M$ Strength**
 
-In `ch37_facility_milp.py`, the aggregate capacity constraint $\sum_j x_{ij} \le K_i y_i$ is *valid* for integer $y_i \in \{0, 1\}$, because if $y_i = 0$ then all $x_{ij} = 0$, and if $y_i = 1$ then total flow cannot exceed $K_i$.
+In `facility_milp.py`, the aggregate capacity constraint $\sum_j x_{ij} \le K_i y_i$ is *valid* for integer $y_i \in \{0, 1\}$, because if $y_i = 0$ then all $x_{ij} = 0$, and if $y_i = 1$ then total flow cannot exceed $K_i$.
 
 However, in the **LP relaxation** ($0 \le y_i \le 1$), the aggregate constraint allows the solver to pay for only a *fraction* of the fixed cost: $y_i \ge \frac{1}{K_i} \sum_j x_{ij}$. When a single customer's demand $d_j$ is smaller than capacity $K_i$, the disaggregate cut $x_{ij} \le d_j y_i$ enforces a strictly tighter lower bound $y_i \ge \frac{x_{ij}}{d_j}$! Geometrically, these extra half-spaces slice off fractional corners of the LP polytope without removing any integer-feasible point (since for $y_i = 1$, $x_{ij} \le d_j$ already holds by demand conservation).
 
-**2. Explicit Numerical Proof on `ch37_facility_milp.py`**
+**2. Explicit Numerical Proof on `facility_milp.py`**
 
-Check the numbers from `ch37_facility_milp.py` (`North`: fixed $500$, cap $100$; `South`: fixed $400$, cap $80$; demands $d = [40, 50, 30]$; shipping costs North $[4, 6, 9]$, South $[7, 5, 3]$):
+Check the numbers from `facility_milp.py` (`North`: fixed $500$, cap $100$; `South`: fixed $400$, cap $80$; demands $d = [40, 50, 30]$; shipping costs North $[4, 6, 9]$, South $[7, 5, 3]$):
 
 1. **Integer optimum:** Total demand is $120 > 100$ and $120 > 80$, so both warehouses must open ($y_N = y_S = 1$), giving total cost $500 + 400 + 4(40) + 5(50) + 3(30) = 1400$ USD.
 2. **Weak Aggregate LP Relaxation (without $x_{ij} \le d_j y_i$):** The LP relaxation ships `C1` ($40$) from North and `C2, C3` ($50 + 30 = 80$) from South, setting $y_N = \frac{40}{100} = 0.4$ and $y_S = \frac{80}{80} = 1.0$. Total LP relaxation cost drops to $0.4(500) + 1.0(400) + 160 + 250 + 90 = 1100$ USD—a massive $300$ USD integrality gap!
@@ -190,7 +187,7 @@ Check the numbers from `ch37_facility_milp.py` (`North`: fixed $500$, cap $100$;
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="42.3" level="Intermediate" title="Maximum Open Warehouses Cap">
+<Exercise level="Intermediate" title="Maximum Open Warehouses Cap">
 Suppose management limits total open warehouses to at most $2$ out of $5$. Add the PuLP line.
 <ExpandableSolution>
 
@@ -218,7 +215,7 @@ Suppose the $5$ candidate warehouses have capacities $[60, 70, 50, 80, 40]$ and 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="42.4" level="Intermediate" title="SciPy milp Integrality Array">
+<Exercise level="Intermediate" title="SciPy milp Integrality Array">
 In `scipy.optimize.milp`, if variables `[x1, x2, y1]` have `x1, x2` continuous and `y1` integer, what should `integrality` be?
 <ExpandableSolution>
 
@@ -240,7 +237,7 @@ SciPy's `integrality` parameter accepts four integer codes per variable:
 - `2`: Semi-continuous ($x_j = 0$ or $x_j \in [l_j, u_j]$).
 - `3`: Semi-integer ($x_j = 0$ or $x_j \in \mathbb{Z} \cap [l_j, u_j]$).
 
-**2. Code Walkthrough (`ch37_facility_scipy_milp.py` Pattern)**
+**2. Code Walkthrough (`facility_scipy_milp.py` Pattern)**
 
 ```python
 import numpy as np
@@ -262,7 +259,7 @@ Notice that `scipy.optimize.milp` has **no separate "Binary" integrality code**:
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="42.5" level="Advanced" title="Reading Best Bound on Timeout">
+<Exercise level="Advanced" title="Reading Best Bound on Timeout">
 If an MILP hits `timeLimit=30` before reaching `0%` gap, how do you know how good the returned incumbent is?
 <ExpandableSolution>
 

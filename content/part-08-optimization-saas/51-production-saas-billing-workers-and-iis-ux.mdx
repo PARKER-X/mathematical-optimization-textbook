@@ -1,10 +1,7 @@
 ---
+id: PROD-05
 title: "Production Optimization SaaS: Multi-Tenant Auth, Billing Meters, Workers & IIS UX"
 slug: "production-saas-billing-workers-and-iis-ux"
-part: "part-08-optimization-saas"
-partTitle: "Part VIII: Building Optimization SaaS"
-partNumber: 8
-chapterNumber: 51
 description: "Production engineering manual for multi-tenant Optimization SaaS: HMAC-SHA-256 API key auth, Postgres Row-Level Security (RLS), atomic concurrency semaphores, idempotent Stripe Billing Meters, tiered ARQ worker pools with RLIMIT_AS subprocess isolation, heartbeat reapers, job cancellation, SSE Branch-and-Bound streaming, Phase-I Elastic-Slack IIS UX, and structured scenario diffing."
 learningObjectives:
   - "Enforce zero-leak multi-tenant isolation using HMAC-SHA-256 API keys, Postgres Row-Level Security (RLS), and atomic Redis/Postgres concurrency semaphores."
@@ -12,21 +9,21 @@ learningObjectives:
   - "Operate tiered Redis/ARQ worker pools with RLIMIT_AS solver subprocesses, heartbeat reapers, job cancellation, and live SSE Branch-and-Bound gap streaming."
   - "Turn primal infeasibility into planner action cards via Phase-I Elastic-Slack relaxation and compute structured scenario diffs with allowable RHS bounds."
 prerequisites:
-  - "Chapter 50 (opt_saas/ Architecture)"
-  - "Chapter 44 (Solver Engineering and Debugging)"
+  - "[[PROD-03]] (opt_saas/ Architecture)"
+  - "[[SOL-08]] (Solver Engineering and Debugging)"
 readingTime: "60 min"
 ---
 
 ## 1. From Local Prototype to Hardened Multi-Tenant Control Plane
 
-Chapter 50 built the core `opt_saas/` architecture: Pydantic ingress contracts, pure HiGHS/PuLP/CVXPY math kernels, an independent `1e-6` feasibility validator, and an asynchronous `202 Accepted` API. Moving from a single-tenant demo to a commercial multi-tenant SaaS introduces four hard production requirements:
+<Ref to="PROD-03" /> built the core `opt_saas/` architecture: Pydantic ingress contracts, pure HiGHS/PuLP/CVXPY math kernels, an independent `1e-6` feasibility validator, and an asynchronous `202 Accepted` API. Moving from a single-tenant demo to a commercial multi-tenant SaaS introduces four hard production requirements:
 
 1. **Tenant Isolation & Burst Protection:** One customer's API key must never read another customer's schedules or starve shared solver CPUs.
 2. **Exact Idempotent Billing:** Retried jobs must never double-bill, and compute usage (`solve_seconds`, `peak_memory_mb`, `num_vars`) must reconcile cleanly with Stripe invoices.
 3. **Crash-Safe Subprocess Execution & Live Observability:** An out-of-memory Branch-and-Bound tree must die cleanly inside an isolated child process without killing the worker loop, while browsers receive live `incumbent` / `best_bound` / `gap_pct` progress via Server-Sent Events (SSE) and can cancel runaway jobs cleanly.
 4. **Actionable Solver UX:** Planners cannot debug `"Status: Infeasible"` or guess whether `+10 hr` breaks a shadow-price basis—your UI must surface exact Phase-I Elastic-Slack shortfalls and structured scenario diffs.
 
-<MermaidDiagram
+<MermaidDiagram label="control-plane"
   chart={`flowchart LR
     Client["Next.js / API Client"] -->|"X-API-Key + JSON"| GW["FastAPI Gateway"]
     GW -->|"HMAC-SHA-256 Lookup"| PG[("Postgres + RLS")]
@@ -36,7 +33,7 @@ Chapter 50 built the core `opt_saas/` architecture: Pydantic ingress contracts, 
     ARQ -->|"spawn + RLIMIT_AS"| SUB["Isolated Solver Subprocess"]
     SUB -->|"15s Heartbeat + B&B Events"| PUB["Redis Pub/Sub -> SSE"]
     ARQ -->|"UNIQUE job_id"| METER["Stripe Billing Meter"]`}
-  caption="Figure 51.1: Hardened production control plane separating auth/RLS, atomic semaphores, tiered ARQ pools, RLIMIT_AS subprocesses, SSE progress, and Stripe metering."
+  caption="Hardened production control plane separating auth/RLS, atomic semaphores, tiered ARQ pools, RLIMIT_AS subprocesses, SSE progress, and Stripe metering."
 />
 
 ## 2. Multi-Tenant Auth, Postgres Row-Level Security & Atomic Semaphores
@@ -63,7 +60,7 @@ Suppose a Starter tenant has `max_concurrent_jobs = 1` and fires $5$ parallel `P
 <PythonCode
   filename="opt_saas/schema_rls.sql"
   lang="sql"
-  code={`-- Add Stripe customer mapping to organizations (from Ch. 50 schema.sql)
+  code={`-- Add Stripe customer mapping to organizations (from [[PROD-03|short]] schema.sql)
 ALTER TABLE organizations ADD COLUMN IF NOT EXISTS stripe_customer_id TEXT;
 
 -- Enable Postgres Row-Level Security on tenant-scoped tables
@@ -181,7 +178,7 @@ Billing purely per API request breaks unit economics in optimization SaaS: a tri
 
 <EquationBlock
   tex="U_j = \max\!\left(1,\; \lceil T_j \rceil\right) \cdot \left(1 + \frac{M_j}{1024}\right) \cdot \left(1 + \frac{n_j}{50{,}000}\right)"
-  number="51.1"
+  label="compute-units"
   caption="Deterministic Compute Unit (CU) metering formula combining solve duration T_j (s), peak RSS memory M_j (MB), and decision variable count n_j."
 />
 
@@ -192,9 +189,9 @@ Distributed queues guarantee **at-least-once** delivery: if a worker finishes a 
 1. **Database Guard (`UNIQUE(job_id)`):** Insert into `usage_events` using `ON CONFLICT (job_id) DO NOTHING RETURNING id`. If no row is returned, the job was already metered—skip Stripe immediately.
 2. **Stripe Meter Idempotency Key (`identifier`):** Pass `identifier=f"job_{job_id}"` to Stripe's Billing Meter Events API (`v1/billing/meter_events`), which deduplicates identical identifiers on Stripe's side over a 24-hour window.
 
-<WorkedExample number="51.1" title="Monthly Compute-Unit Reconciliation for a Pro Tenant">
+<WorkedExample title="Monthly Compute-Unit Reconciliation for a Pro Tenant">
 
-Suppose a **Pro** customer executes two workloads during a billing cycle using Equation (50.1):
+Suppose a **Pro** customer executes two workloads during a billing cycle using <Ref to="#compute-units" as="long" />:
 - **Job A (Daily Production LP):** $T_A = 0.4\text{ s}$ ($\lceil 0.4 \rceil = 1$), $M_A = 256\text{ MB}$, $n_A = 2{,}000$ variables.
 - **Job B (Weekly Network MILP):** $T_B = 44.2\text{ s}$ ($\lceil 44.2 \rceil = 45$), $M_B = 2{,}048\text{ MB}$, $n_B = 25{,}000$ variables.
 
@@ -286,7 +283,7 @@ Running HiGHS or CBC inside the ARQ worker's own Python process creates two fata
 
 <EquationBlock
   tex="\text{gap\_pct} = \frac{|z_{\text{best\_bound}} - z_{\text{incumbent}}|}{\max\!\left(10^{-9},\, |z_{\text{incumbent}}|\right)} \times 100\%"
-  number="51.2"
+  label="mip-gap"
   caption="Relative MIP optimality gap streamed in real time on SSE progress cards during Branch-and-Bound."
 />
 
@@ -460,21 +457,21 @@ async def stream_job_events(
 
 ### Turning `"Infeasible"` into Action Cards
 
-When a customer uploads conflicting constraints, returning `{"status": "Infeasible"}` forces operations planners to guess which row broke. Instead, run a **Phase-I Elastic-Slack Relaxation** (matching `opt_saas/solvers/diagnostics.py` in Chapter 50) by introducing non-negative elastic shortfall variables $u_i \ge 0$ on every inequality $a_i^T x \le b_i$:
+When a customer uploads conflicting constraints, returning `{"status": "Infeasible"}` forces operations planners to guess which row broke. Instead, run a **Phase-I Elastic-Slack Relaxation** (matching `opt_saas/solvers/diagnostics.py` in <Ref to="PROD-03" />) by introducing non-negative elastic shortfall variables $u_i \ge 0$ on every inequality $a_i^T x \le b_i$:
 
 <EquationBlock
   tex="\min_{x,\, u \ge 0} \; \sum_{i=1}^{m} w_i u_i \quad \text{s.t.} \quad a_i^T x - u_i \le b_i \;\; \forall i \in \{1,\dots,m\},\quad l \le x \le \bar{x}"
-  number="51.3"
+  label="elastic-relaxation"
   caption="Phase-I Elastic-Slack relaxation LP identifying the smallest constraint relaxations u_i* > 0 that restore feasibility."
 />
 
 Every constraint $i$ with $u_i^* > 10^{-6}$ becomes a structured **action card** inside `conflicts[]` containing the exact shortfall (`u_i*`), physical unit (`"hours"`, `"trucks"`, `"units"`), and plain-English remediation text. If the LP relaxation is feasible ($u_i^* = 0$ for all $i$) while the integer model failed, the UX explains that discrete whole-unit rules caused the infeasibility and offers to relax integrality or expand the tightest integer bound.
 
-<WorkedExample number="51.2" title="Phase-I Elastic-Slack Shortfall & Scenario Bottleneck Shift">
+<WorkedExample title="Phase-I Elastic-Slack Shortfall & Scenario Bottleneck Shift">
 
 Suppose a planner commits to minimum weekly contracts $x_1 \ge 20$ Valves and $x_2 \ge 20$ Pumps, while workshop capacities drop to $b_{\text{mach}} = 50\text{ hr}$ and $b_{\text{asm}} = 40\text{ hr}$.
 
-<h4>1. Phase-I Elastic-Slack Solution (Eq. 51.3)</h4>
+<h4>1. Phase-I Elastic-Slack Solution (Eq. <Ref to="#elastic-relaxation" as="number" />)</h4>
 - Substituting minimum production $(20, 20)$ gives required Machining $2(20) + 20 = 60\text{ hr}$ and required Assembly $20 + 2(20) = 60\text{ hr}$.
 - Minimizing $u_{\text{mach}} + u_{\text{asm}}$ yields $u_{\text{mach}}^* = 60 - 50 = 10.0\text{ hr}$ and $u_{\text{asm}}^* = 60 - 40 = 20.0\text{ hr}$ (`total_elastic_shortfall = 30.0 hr`).
 - The API converts these into two UI action cards inside `conflicts[]`: *"Add at least 10.00 hr of Machining capacity"* and *"Add at least 20.00 hr of Assembly capacity."*
@@ -569,7 +566,7 @@ def diff_scenarios(base_req: ProductionRequest, override_patch: dict) -> dict:
 />
 
 <NumericCheck
-  prompt="During a live SSE Branch-and-Bound stream for a maximization MILP, the worker reports incumbent = 2400 USD and best_bound = 2520 USD. Compute gap_pct (in %, rounded to 1 decimal place) using Eq. (51.2)."
+  prompt="During a live SSE Branch-and-Bound stream for a maximization MILP, the worker reports incumbent = 2400 USD and best_bound = 2520 USD. Compute gap_pct (in %, rounded to 1 decimal place) using [[#mip-gap]]."
   answer={5}
   tolerance={0.05}
   unit="%"
@@ -579,7 +576,7 @@ def diff_scenarios(base_req: ProductionRequest, override_patch: dict) -> dict:
 
 ## Exercises
 
-<Exercise number="51.1" level="Intermediate" title="Postgres RLS Policy Audit">
+<Exercise level="Intermediate" title="Postgres RLS Policy Audit">
 An engineer writes a new admin analytics route `GET /v1/jobs/recent` that executes `SELECT id, status, solve_seconds FROM optimization_jobs ORDER BY created_at DESC LIMIT 20;` without a `WHERE org_id = ...` filter. Under `schema_rls.sql`, what happens if (a) `authenticate_tenant` ran `set_config('app.current_org_id', org_id, true)` in that transaction, versus (b) an internal cron script runs the same query on a superuser connection without setting `app.current_org_id`?
 <ExpandableSolution>
 
@@ -594,7 +591,7 @@ An engineer writes a new admin analytics route `GET /v1/jobs/recent` that execut
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="51.2" level="Intermediate" title="Idempotent Billing & Reaper Race">
+<Exercise level="Intermediate" title="Idempotent Billing & Reaper Race">
 Suppose a Pro worker runs a 12-second MILP, finishes solving, and experiences a 20-second GC/network stall before refreshing `job:{id}:heartbeat`. The reaper marks the job `FAILED` and decrements `sem:org:{org_id}`, while the stalled worker wakes up and tries to mark `COMPLETED` and bill Stripe. How do you prevent inconsistent status and phantom charges?
 <ExpandableSolution>
 
@@ -616,7 +613,7 @@ Suppose a Pro worker runs a 12-second MILP, finishes solving, and experiences a 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="51.3" level="Intermediate" title="Subprocess RLIMIT_AS vs. Container OOM">
+<Exercise level="Intermediate" title="Subprocess RLIMIT_AS vs. Container OOM">
 Why is setting `resource.setrlimit(resource.RLIMIT_AS, ...)` inside a `spawn`ed solver child process strictly safer than relying solely on Docker's `mem_limit: 2g` on the ARQ worker container?
 <ExpandableSolution>
 
@@ -629,12 +626,12 @@ Why is setting `resource.setrlimit(resource.RLIMIT_AS, ...)` inside a `spawn`ed 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="51.4" level="Advanced" title="Weighted Phase-I Elastic-Slack Remediation">
-In `opt_saas/`, suppose a custom plant schedule is infeasible because $2x_1 + x_2 \le 50$ (Machining) and $x_1 + 2x_2 \le 40$ (Assembly) clash with contract minimums $x_1 \ge 20, x_2 \ge 20$. Adding weekend Machining overtime costs `18 USD/hr` whereas weekend Assembly overtime costs `30 USD/hr`. How should you modify Equation (50.3)'s objective weights $w_i$ so the Phase-I IIS UX recommends the **cheapest** feasible repair rather than arbitrary hour reductions?
+<Exercise level="Advanced" title="Weighted Phase-I Elastic-Slack Remediation">
+In `opt_saas/`, suppose a custom plant schedule is infeasible because $2x_1 + x_2 \le 50$ (Machining) and $x_1 + 2x_2 \le 40$ (Assembly) clash with contract minimums $x_1 \ge 20, x_2 \ge 20$. Adding weekend Machining overtime costs `18 USD/hr` whereas weekend Assembly overtime costs `30 USD/hr`. How should you modify <Ref to="#elastic-relaxation" as="long" />'s objective weights $w_i$ so the Phase-I IIS UX recommends the **cheapest** feasible repair rather than arbitrary hour reductions?
 <ExpandableSolution>
 
 1. **Cost-Weighted Phase-I Elastic Formulation:**
-   - Replace unit weights $w_i = 1$ in Equation (50.3) with actual marginal overtime/penalty rates $w_{\text{mach}} = 18$, $w_{\text{asm}} = 30$:
+   - Replace unit weights $w_i = 1$ in <Ref to="#elastic-relaxation" as="long" /> with actual marginal overtime/penalty rates $w_{\text{mach}} = 18$, $w_{\text{asm}} = 30$:
      $$\min_{x,\, u \ge 0} \; 18 u_{\text{mach}} + 30 u_{\text{asm}}$$
      subject to $2x_1 + x_2 - u_{\text{mach}} \le 50$, $x_1 + 2x_2 - u_{\text{asm}} \le 40$, $x_1 \ge 20$, $x_2 \ge 20$.
 2. **Exact Numerical Solution & Remediation Cost:**

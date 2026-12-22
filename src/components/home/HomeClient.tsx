@@ -22,6 +22,7 @@ import {
 import type { PartGroup } from "@/types/book";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SearchModal } from "@/components/search/SearchModal";
+import { partNumber, refText } from "@/lib/numbering.mjs";
 import { loadProgress } from "@/lib/progress";
 import { SPONSORS, UPCOMING_SPONSOR_SLOTS } from "@/data/sponsors";
 import { LPFeasibleRegionViz } from "@/components/math-viz/LPFeasibleRegionViz";
@@ -36,6 +37,9 @@ interface HomeClientProps {
   parts: PartGroup[];
   firstSlug: string;
 }
+
+const ch = (to: string) => refText(to, "short");
+const FIRST_APPLIED_PART = partNumber("python-solvers");
 
 const PILLARS = [
   {
@@ -112,8 +116,8 @@ const TAXONOMY_ROWS = [
     summary: "Continuous decisions, proportional profits/costs, and polytope corners. Solved reliably to global optimality via Simplex or Interior-Point.",
     meta: "Form: min cᵀx s.t. Ax ≤ b, x ≥ 0",
     links: [
-      { label: "Ch. 8: Intro to LP", slug: "introduction-to-linear-programming" },
-      { label: "Ch. 11: Simplex", slug: "simplex-algorithm-first-principles" },
+      { label: `${ch("LP-01")}: Intro to LP`, slug: "introduction-to-linear-programming" },
+      { label: `${ch("LP-05")}: Simplex`, slug: "simplex-algorithm-first-principles" },
     ],
   },
   {
@@ -124,8 +128,8 @@ const TAXONOMY_ROWS = [
     summary: "Pure discrete choices where naive LP rounding breaks feasibility or leaves profit behind.",
     meta: "Domain: x ∈ ℤⁿ (or {0, 1}ⁿ)",
     links: [
-      { label: "Ch. 16: Why Integers", slug: "why-integer-variables" },
-      { label: "Ch. 20: Branch & Bound", slug: "branch-and-bound" },
+      { label: `${ch("IP-01")}: Why Integers`, slug: "why-integer-variables" },
+      { label: `${ch("IP-06")}: Branch & Bound`, slug: "branch-and-bound" },
     ],
   },
   {
@@ -136,10 +140,10 @@ const TAXONOMY_ROWS = [
     summary: "Combines binary switches (open a depot, start a machine) with continuous product flows. The workhorse of industrial Operations Research.",
     meta: "Engine: LP Relaxation + Branch & Cut",
     links: [
-      { label: "Ch. 17: Binary Logic", slug: "binary-decision-variables" },
-      { label: "Ch. 22: Advanced MILP", slug: "advanced-milp-modeling" },
-      { label: "Ch. 31: Network & Hungarian", slug: "network-optimization" },
-      { label: "Ch. 33: Scheduling & CPM", slug: "scheduling-and-production-optimization" },
+      { label: `${ch("IP-02")}: Binary Logic`, slug: "binary-decision-variables" },
+      { label: `${ch("IP-08")}: Advanced MILP`, slug: "advanced-milp-modeling" },
+      { label: `${ch("NET-01")}: Network & Hungarian`, slug: "network-optimization" },
+      { label: `${ch("APP-04")}: Scheduling & CPM`, slug: "scheduling-and-production-optimization" },
     ],
   },
   {
@@ -150,8 +154,8 @@ const TAXONOMY_ROWS = [
     summary: "Curved objectives and constraints where bowl convexity guarantees any stationary point is globally optimal.",
     meta: "Curvature: ∇²f(x) ⪰ 0 · Single global valley",
     links: [
-      { label: "Ch. 7: Convexity", slug: "convexity-the-most-important-bridge" },
-      { label: "Ch. 27: Convex NLP", slug: "convex-nonlinear-programming" },
+      { label: `${ch("FND-06")}: Convexity`, slug: "convexity-the-most-important-bridge" },
+      { label: `${ch("NLP-07")}: Convex NLP`, slug: "convex-nonlinear-programming" },
     ],
   },
   {
@@ -162,8 +166,8 @@ const TAXONOMY_ROWS = [
     summary: "Multiple local valleys and saddle points. Gradient and SQP methods certify KKT points; spatial Branch & Bound seeks global bounds.",
     meta: "Solvers: IPOPT, SQP, Spatial Branch & Bound",
     links: [
-      { label: "Ch. 26: KKT Rules", slug: "constrained-nonlinear-optimization" },
-      { label: "Ch. 28: Nonconvex NLP", slug: "nonconvex-optimization" },
+      { label: `${ch("NLP-05")}: KKT Rules`, slug: "constrained-nonlinear-optimization" },
+      { label: `${ch("NLP-11")}: Nonconvex NLP`, slug: "nonconvex-optimization" },
     ],
   },
   {
@@ -174,10 +178,10 @@ const TAXONOMY_ROWS = [
     summary: "Decisions made before random demand or prices realize, hedged with two-stage recourse or robust worst-case protection.",
     meta: "Form: min cᵀx + E[Q(x, ω)] (Here-and-now + Expected Recourse)",
     links: [
-      { label: "Ch. 32: Inventory Optimization", slug: "inventory-optimization" },
-      { label: "Ch. 34: Stochastic & Robust", slug: "stochastic-and-robust-optimization" },
-      { label: "Ch. 35: Decomposition", slug: "decomposition-and-large-scale-optimization" },
-      { label: "Ch. 37: Queuing & MDPs", slug: "markov-chains-queuing-and-mdps" },
+      { label: `${ch("APP-01")}: Inventory Optimization`, slug: "inventory-optimization" },
+      { label: `${ch("UNC-02")}: Stochastic & Robust`, slug: "stochastic-and-robust-optimization" },
+      { label: `${ch("BIG-01")}: Decomposition`, slug: "decomposition-and-large-scale-optimization" },
+      { label: `${ch("STO-01")}: Queuing & MDPs`, slug: "markov-chains-queuing-and-mdps" },
     ],
   },
   {
@@ -188,8 +192,8 @@ const TAXONOMY_ROWS = [
     summary: "Wrap mathematical kernels in Pydantic contracts, async Redis queues, Postgres audit trails, and what-if scenario dashboards.",
     meta: "Stack: FastAPI + HiGHS / PuLP / CVXPY + Postgres",
     links: [
-      { label: "Ch. 50: End-to-End SaaS Project", slug: "end-to-end-optimization-saas-project" },
-      { label: "Ch. 52: 4 Micro-SaaS Blueprints", slug: "four-shippable-or-micro-saas-blueprints" },
+      { label: `${ch("PROD-03")}: End-to-End SaaS Project`, slug: "end-to-end-optimization-saas-project" },
+      { label: `${ch("PROD-09")}: 4 Micro-SaaS Blueprints`, slug: "four-shippable-or-micro-saas-blueprints" },
     ],
   },
 ];
@@ -209,13 +213,13 @@ const PIPELINE_STAGES = [
     title: "Real Problem",
     desc: "Identify decisions, trade-offs & bottlenecks",
     pills: [
-      { label: "Part I: Foundations", color: "#5eead4" },
-      { label: "Part VII: Case Studies", color: "#fdba74" },
+      { label: `${refText("part:foundations")}: Foundations`, color: "#5eead4" },
+      { label: `${refText("part:case-studies")}: Case Studies`, color: "#fdba74" },
     ],
     detail: "Start with an operational bottleneck—never a bare formula. Separate controllable decisions from fixed parameters.",
     chapters: [
-      { label: "Ch. 2: Decisions", slug: "mathematics-of-decision-making" },
-      { label: "Ch. 45: Production", slug: "project-production-and-manufacturing" },
+      { label: `${ch("START-02")}: Decisions`, slug: "mathematics-of-decision-making" },
+      { label: `${ch("APP-03")}: Production`, slug: "project-production-and-manufacturing" },
     ],
   },
   {
@@ -223,15 +227,15 @@ const PIPELINE_STAGES = [
     title: "Math Model",
     desc: "Variables, objective & tight constraints",
     pills: [
-      { label: "Part II: LP", color: "#c4b5fd" },
-      { label: "Part III: MILP", color: "#86efac" },
-      { label: "Part IV: NLP", color: "#93c5fd" },
+      { label: `${refText("part:linear-programming")}: LP`, color: "#c4b5fd" },
+      { label: `${refText("part:integer-programming")}: MILP`, color: "#86efac" },
+      { label: `${refText("part:nonlinear-programming")}: NLP`, color: "#93c5fd" },
     ],
     detail: "Translate business rules into tight equations. Check units, convexity, and Big-M bounds before writing code.",
     chapters: [
-      { label: "Ch. 8: Intro to LP", slug: "introduction-to-linear-programming" },
-      { label: "Ch. 17: Binary Vars", slug: "binary-decision-variables" },
-      { label: "Ch. 30: Model Selection", slug: "choosing-the-right-optimization-model" },
+      { label: `${ch("LP-01")}: Intro to LP`, slug: "introduction-to-linear-programming" },
+      { label: `${ch("IP-02")}: Binary Vars`, slug: "binary-decision-variables" },
+      { label: `${ch("BIG-09")}: Model Selection`, slug: "choosing-the-right-optimization-model" },
     ],
   },
   {
@@ -244,8 +248,8 @@ const PIPELINE_STAGES = [
     ],
     detail: "LP relaxations and cutting planes compute provable dual bounds without brute-force enumeration.",
     chapters: [
-      { label: "Ch. 19: LP Relaxation", slug: "lp-relaxation" },
-      { label: "Ch. 21: Cutting Planes", slug: "cutting-plane-methods" },
+      { label: `${ch("IP-05")}: LP Relaxation`, slug: "lp-relaxation" },
+      { label: `${ch("IP-07")}: Cutting Planes`, slug: "cutting-plane-methods" },
     ],
   },
   {
@@ -258,9 +262,9 @@ const PIPELINE_STAGES = [
     ],
     detail: "Presolve, basis pivots, tree search, or Newton-KKT steps execute inside isolated Python/C++ solver kernels.",
     chapters: [
-      { label: "Ch. 11: Simplex", slug: "simplex-algorithm-first-principles" },
-      { label: "Ch. 20: Branch & Bound", slug: "branch-and-bound" },
-      { label: "Ch. 40: Python Solvers", slug: "the-python-optimization-ecosystem" },
+      { label: `${ch("LP-05")}: Simplex`, slug: "simplex-algorithm-first-principles" },
+      { label: `${ch("IP-06")}: Branch & Bound`, slug: "branch-and-bound" },
+      { label: `${ch("SOL-01")}: Python Solvers`, slug: "the-python-optimization-ecosystem" },
     ],
   },
   {
@@ -273,9 +277,9 @@ const PIPELINE_STAGES = [
     ],
     detail: "Extract shadow prices to value scarce resources, or compute an Irreducible Infeasible Subsystem (IIS) when constraints clash.",
     chapters: [
-      { label: "Ch. 13: Duality", slug: "duality-theory" },
-      { label: "Ch. 14: Sensitivity", slug: "sensitivity-and-post-optimality-analysis" },
-      { label: "Ch. 44: Solver Debug", slug: "solver-engineering-and-debugging" },
+      { label: `${ch("LP-08")}: Duality`, slug: "duality-theory" },
+      { label: `${ch("LP-09")}: Sensitivity`, slug: "sensitivity-and-post-optimality-analysis" },
+      { label: `${ch("SOL-08")}: Solver Debug`, slug: "solver-engineering-and-debugging" },
     ],
   },
   {
@@ -288,52 +292,52 @@ const PIPELINE_STAGES = [
     ],
     detail: "Wrap the reusable optimization engine in FastAPI, Redis queues, versioned Postgres datasets, and scenario comparison views.",
     chapters: [
-      { label: "Ch. 46: Facility & VRP", slug: "project-warehouse-location-and-vrp" },
-        { label: "Ch. 47: Inventory SaaS", slug: "project-inventory-and-workforce" },
-        { label: "Ch. 50: End-to-End SaaS", slug: "end-to-end-optimization-saas-project" },
-        { label: "Ch. 51: Billing & Workers", slug: "production-saas-billing-workers-and-iis-ux" },
+      { label: `${ch("APP-06")}: Facility & VRP`, slug: "project-warehouse-location-and-vrp" },
+        { label: `${ch("APP-09")}: Inventory SaaS`, slug: "project-inventory-and-workforce" },
+        { label: `${ch("PROD-03")}: End-to-End SaaS`, slug: "end-to-end-optimization-saas-project" },
+        { label: `${ch("PROD-05")}: Billing & Workers`, slug: "production-saas-billing-workers-and-iis-ux" },
       ],
   },
 ];
 
 const LAB_DIRECTORY = [
   {
-    tag: "Ch. 11 · Simplex",
+    tag: `${ch("LP-05")} · Simplex`,
     title: "Vertex-to-Vertex Pivots & Ratio Test",
     desc: "Step edge-by-edge around a polytope and watch reduced costs drop to zero.",
     slug: "simplex-algorithm-first-principles",
     accent: "#c4b5fd",
   },
   {
-    tag: "Ch. 20 · Branch & Bound",
+    tag: `${ch("IP-06")} · Branch & Bound`,
     title: "LP Relaxation & Branch-and-Bound Tree",
     desc: "Branch on fractional solutions to cut infeasible halves and certify integer optima.",
     slug: "branch-and-bound",
     accent: "#fcd34d",
   },
   {
-    tag: "Ch. 45 · Manufacturing MILP",
+    tag: `${ch("APP-03")} · Manufacturing MILP`,
     title: "Production Mix & Machine Bottlenecks",
     desc: "Tune CNC hours and manifold setup fees across 3 competing products.",
     slug: "project-production-and-manufacturing",
     accent: "#5eead4",
   },
   {
-    tag: "Ch. 46 · Network & VRP",
+    tag: `${ch("APP-06")} · Network & VRP`,
     title: "Warehouse Location & 3PL Overflow",
     desc: "Flip depot openings under demand growth and inspect depot capacity utilization.",
     slug: "project-warehouse-location-and-vrp",
     accent: "#86efac",
   },
   {
-    tag: "Ch. 48 · Convex QP",
+    tag: `${ch("APP-12")} · Convex QP`,
     title: "Markowitz Efficient Risk Frontier",
     desc: "Balance portfolio volatility against target returns and single-asset caps.",
     slug: "case-studies-energy-and-portfolio",
     accent: "#93c5fd",
   },
   {
-    tag: "Ch. 49 · KKT Water-Filling",
+    tag: `${ch("APP-15")} · KKT Water-Filling`,
     title: "Diminishing-Returns Ad Budget NLP",
     desc: "Equalize marginal conversions per $1k across competing media channels.",
     slug: "case-studies-telecom-pricing-capital",
@@ -364,7 +368,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
   const [openParts, setOpenParts] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {};
     parts.forEach((p, idx) => {
-      init[p.part] = idx < 2 || p.partNumber >= 6;
+      init[p.part] = idx < 2 || p.partNumber >= FIRST_APPLIED_PART;
     });
     return init;
   });
@@ -485,7 +489,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                   <span>
                     {lastReadSlug && continueChapter
                       ? `Continue Ch. ${continueChapter.chapterNumber}: ${continueChapter.title}`
-                      : "Start Ch. 1: History of OR"}
+                      : `Start ${ch("START-01")}: History of OR`}
                   </span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
@@ -644,7 +648,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
               className="brutal-card p-4 hover:bg-[#5eead4]/15 transition-colors space-y-1.5"
             >
               <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-teal-800 dark:text-[#5eead4]">
-                Parts I–V · Core Theory (Ch. 1–39)
+                {refText("part:foundations..part:advanced-or")} · Core Theory ({ch("START-01..BIG-06")})
               </div>
               <div className="font-serif text-lg font-bold text-ink">
                 First Principles &amp; Algorithms →
@@ -659,7 +663,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
               className="brutal-card p-4 hover:bg-[#fcd34d]/15 transition-colors space-y-1.5"
             >
               <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
-                Part VI · Solver Engineering (Ch. 40–44)
+                {refText("part:python-solvers")} · Solver Engineering ({ch("SOL-01..SOL-08")})
               </div>
               <div className="font-serif text-lg font-bold text-ink">
                 Python Solvers &amp; IIS Debugging →
@@ -674,7 +678,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
               className="brutal-card p-4 hover:bg-[#93c5fd]/15 transition-colors space-y-1.5"
             >
               <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-sky-800 dark:text-sky-300">
-                Parts VII–VIII · Applied &amp; SaaS (Ch. 45–52)
+                {refText("part:case-studies..part:optimization-saas")} · Applied &amp; SaaS ({ch("APP-03..PROD-09")})
               </div>
               <div className="font-serif text-lg font-bold text-ink">
                 Case Studies &amp; opt_saas/ Studio ↓
@@ -984,7 +988,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
 
           <div className="brutal-card overflow-hidden divide-y divide-[var(--border-color)]">
             {parts
-              .filter((p) => curriculumFilter !== "applied" || p.partNumber >= 6)
+              .filter((p) => curriculumFilter !== "applied" || p.partNumber >= FIRST_APPLIED_PART)
               .map((part) => {
                 const doneCount = part.chapters.filter((c) =>
                   completedSlugs.includes(c.slug)
@@ -1073,20 +1077,20 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
           <div className="brutal-card !bg-[#fdba74]/20 px-5 py-4 flex flex-wrap items-center justify-between gap-4">
             <div className="max-w-2xl">
               <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
-                05 / END-TO-END OPTIMIZATION SAAS WORKBENCH (PART VIII · CH. 50–52)
+                05 / END-TO-END OPTIMIZATION SAAS WORKBENCH ({refText("part:optimization-saas").toUpperCase()} · {ch("PROD-03..PROD-09").toUpperCase()})
               </div>
               <h2 className="font-serif text-2xl sm:text-3xl font-extrabold text-ink mt-1">
                 From mathematical equations to commercial SaaS software
               </h2>
               <p className="mt-1 text-xs sm:text-sm text-muted">
-                Explore one unified tab at a time below—inspect all 17 source/Docker files, test live FastAPI HTTP contracts, step through the 12-module course, or dive into Chapters 49–51 for billing, worker scaling &amp; 4 Micro-SaaS blueprints.
+                Explore one unified tab at a time below—inspect all 17 source/Docker files, test live FastAPI HTTP contracts, step through the 12-module course, or dive into {refText("PROD-05..PROD-09")} for billing, worker scaling &amp; 4 Micro-SaaS blueprints.
               </p>
             </div>
             <Link
               href="/chapters/end-to-end-optimization-saas-project"
               className="brutal-btn rounded-md bg-[#5eead4] px-4 py-2 font-mono text-xs font-bold text-slate-950 shrink-0"
             >
-              Open Full Ch. 50 Manual →
+              Open Full {ch("PROD-03")} Manual →
             </Link>
           </div>
 

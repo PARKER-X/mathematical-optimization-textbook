@@ -1,17 +1,14 @@
 ---
+id: APP-06
 title: "Project B: Warehouse Location, VRP & Logistics"
 slug: "project-warehouse-location-and-vrp"
-part: "part-07-case-studies"
-partTitle: "Part VII: Real-World Case Studies & Projects"
-partNumber: 7
-chapterNumber: 46
 description: "Complete end-to-end Case Studies 2 & 4 + Project B: Capacitated Facility Location MILP with disaggregate valid inequalities, Vehicle Routing (CVRP), line-by-line Python code guide, and interactive simulator."
 learningObjectives:
   - "Formulate Capacitated Facility Location with disaggregate valid inequalities."
   - "Formulate the Capacitated Vehicle Routing Problem (CVRP) and explain MTZ subtour elimination."
   - "Follow the complete Python MILP implementation line by line and test demand/lease shifts live."
 prerequisites:
-  - "Chapter 45: Project A: Manufacturing Production Optimization & SaaS"
+  - "[[APP-03|title]]"
 readingTime: "40 min"
 ---
 
@@ -19,7 +16,7 @@ readingTime: "40 min"
 
 A regional distributor serves $N$ customer zones ($j \in J$, demand $d_j$) and must decide **which candidate warehouses ($i \in I$)** to lease and **how much freight ($x_{ij}$)** to ship from each open warehouse to each customer:
 - **Lease vs. Freight Trade-Off:** Closing regional hubs cuts `40,000–50,000` USD per lease yet pushes outbound shipments onto longer routes and squeezes remaining dock capacities; keeping every hub open cuts freight spend yet inflates fixed overhead (`146,650` USD).
-- **Unifying Discrete Leases and Network Flows (`Ch. 17, 19, 31`):** Capacitated facility location couples binary hub activations ($y_i \in \{0, 1\}$) with minimum-cost freight flows ($x_{ij} \ge 0$), anchored by disaggregate capacity cuts ($x_{ij} \le d_j y_i$).
+- **Unifying Discrete Leases and Network Flows (<Ref to="IP-02, IP-05, NET-01" as="short" />):** Capacitated facility location couples binary hub activations ($y_i \in \{0, 1\}$) with minimum-cost freight flows ($x_{ij} \ge 0$), anchored by disaggregate capacity cuts ($x_{ij} \le d_j y_i$).
 - **Why Formulation Tightness Matters at Scale:** With `40` candidate cities ($2^{40} \approx 1.1 \times 10^{12}$ layouts), omitting disaggregate cuts collapses the LP relaxation bound and stalls Branch-and-Bound for hours, whereas strong cuts let open-source solvers converge in milliseconds.
 
 ## 2. Data Requirements & Mathematical Formulation
@@ -33,7 +30,7 @@ A regional distributor serves $N$ customer zones ($j \in J$, demand $d_j$) and m
 
 <EquationBlock
   tex="\min_{y, x, u} \sum_{i \in I} f_i y_i + \sum_{i \in I}\sum_{j \in J} c_{ij} x_{ij} + \sum_{j \in J} M_{\text{3PL}} u_j \quad \text{s.t.} \quad \sum_{i \in I} x_{ij} + u_j = d_j \;\forall j, \quad \sum_{j \in J} x_{ij} \le K_i y_i \;\forall i, \quad x_{ij} \le d_j y_i"
-  number="46.1"
+  label="facility-location"
   caption="Strong Capacitated Facility Location MILP with disaggregate cuts x_ij <= d_j y_i and optional 3PL overflow slack u_j >= 0."
 />
 
@@ -41,7 +38,7 @@ A regional distributor serves $N$ customer zones ($j \in J$, demand $d_j$) and m
 
 ## 3. Hand-Worked Synthetic Numerical Example
 
-<WorkedExample number="46.1" title="2-Warehouse, 3-Customer Facility Location Solve">
+<WorkedExample label="two-warehouses" title="2-Warehouse, 3-Customer Facility Location Solve">
 #### 1. Given Synthetic Data
 - Candidate warehouses: $W_1$ ($f_1 = 500$, $K_1 = 100$) and $W_2$ ($f_2 = 400$, $K_2 = 80$).
 - Customer demands: $d = [40, 50, 30]$ $\implies$ Total demand $= 40 + 50 + 30 = 120$ units.
@@ -193,7 +190,7 @@ Once warehouses open, **Apex Courier Dispatch** must deliver pallets from a cent
 1. Truck 1 leaves Depot `0` $\to$ visits closest stop `1` (`3` mi, load `2/6`) $\to$ hops to nearest neighbor `2` (`2` mi, load `5/6`) $\to$ neither remaining customer (`3` or `4`) fits in `1` remaining pallet slot $\to$ returns to Depot `0` (`5` mi; route distance `10` mi).
 2. Remaining customers `3` ($q_3 = 3$) and `4` ($q_4 = 4$) sum to $3 + 4 = 7 > Q = 6$, so they **cannot share a truck**! Greedy dispatch is forced to send a **2nd truck** just for stop `3` (`0 -> 3 -> 0` = `12` mi) and a **3rd truck** just for stop `4` (`0 -> 4 -> 0` = `8` mi)—burning **3 trucks and $10 + 12 + 8 = 30$ miles**!
 
-<MermaidDiagram
+<MermaidDiagram label="greedy-vs-optimal-routes"
   chart={`flowchart LR
     subgraph Greedy["Greedy Nearest-Neighbor (3 Trucks, 30 mi)"]
       G0["Depot 0"] -->|"3 mi"| G1["Stop 1 (q=2)"] -->|"2 mi"| G2["Stop 2 (q=3)"] -->|"5 mi"| G0
@@ -204,7 +201,7 @@ Once warehouses open, **Apex Courier Dispatch** must deliver pallets from a cent
       O0["Depot 0"] -->|"3 mi"| O1["Stop 1 (q=2)"] -->|"4 mi"| O4["Stop 4 (q=4)"] -->|"4 mi"| O0
       O0 -->|"5 mi"| O2["Stop 2 (q=3)"] -->|"4 mi"| O3["Stop 3 (q=3)"] -->|"6 mi"| O0
     end`}
-  caption="Figure 41.1: Greedy routing strands incompatible loads and requires 3 trucks (30 mi), whereas exact CVRP finishes in 2 full trucks (26 mi)."
+  caption="Greedy routing strands incompatible loads and requires 3 trucks (30 mi), whereas exact CVRP finishes in 2 full trucks (26 mi)."
 />
 
 ### 6.2 Complete Symbols & Full CVRP + MTZ Mathematical Formulation
@@ -214,13 +211,13 @@ Let $V = \{0, 1, \dots, n\}$ be all nodes (`0` = depot), $C = V \setminus \{0\}$
 
 <EquationBlock
   tex="\min \sum_{k \in K}\sum_{j \in C} F_{\text{veh}} x_{0jk} + \sum_{k \in K}\sum_{i \neq j} d_{ij} x_{ijk} \quad \text{s.t.} \quad \sum_{k \in K}\sum_{i \neq j} x_{ijk} = 1 \;\forall j \in C, \quad \sum_{j \in C} x_{0jk} \le 1 \;\forall k, \quad \sum_{i \neq h} x_{ihk} = \sum_{j \neq h} x_{hjk} \;\forall h, k, \quad u_{jk} \ge u_{ik} + q_j - Q(1 - x_{ijk}), \; q_i \le u_{ik} \le Q"
-  number="46.2"
+  label="vehicle-routing"
   caption="Complete Capacitated Vehicle Routing Problem (CVRP) with fixed truck activation cost F_veh, distance minimization, flow conservation, and MTZ subtour elimination."
 />
 
 ### 6.3 Hand-Worked Exact CVRP Solve & MTZ Odometer Proof
 
-<WorkedExample number="46.2" title="End-to-End 4-Customer CVRP & MTZ Subtour Trace">
+<WorkedExample title="End-to-End 4-Customer CVRP & MTZ Subtour Trace">
 #### 1. Enumerating Feasible 2-Truck Load Pairs ($q_a + q_b \le 6$)
 Because demands are $[2, 3, 3, 4]$ and sum to $12$, every 2-truck split must load **exactly $6$ pallets onto each truck**. Which pairs fit inside $Q = 6$?
 - Customer `4` ($q_4 = 4$) can *only* pair with Customer `1` ($q_1 = 2 \implies 4 + 2 = 6 \le 6$), forcing the remaining truck to serve `{2, 3}` ($3 + 3 = 6 \le 6$)! Every other 2-truck partition (`{1,2}+{3,4}` or `{1,3}+{2,4}`) puts $7$ pallets on the second truck (**infeasible**)!
@@ -344,7 +341,7 @@ MTZ introduces $O(|V|^2 |K|)$ Big-$M$ constraints with a weak LP relaxation (han
 />
 
 <NumericCheck
-  prompt="In Worked Example 41.1 (W1 fixed=500, W2 fixed=400, optimal freight = 160 + 250 + 90 = 500), what is the total cost?"
+  prompt="In [[#two-warehouses]] (W1 fixed=500, W2 fixed=400, optimal freight = 160 + 250 + 90 = 500), what is the total cost?"
   answer={1400}
   unit="USD"
   hint="Fixed (500 + 400) + Freight (500)."
@@ -369,7 +366,7 @@ MTZ introduces $O(|V|^2 |K|)$ Big-$M$ constraints with a weak LP relaxation (han
 
 ## Exercises
 
-<Exercise number="46.1" level="Beginner" title="Capacity Linking Check">
+<Exercise level="Beginner" title="Capacity Linking Check">
 Why is $\sum_{j} x_{ij} \le K_i y_i$ invalid if $y_i$ is continuous instead of binary?
 <ExpandableSolution>
 
@@ -398,8 +395,8 @@ In $\sum_j x_{ij} \le K_i y_i$, both sides are measured in $\text{units}$. At th
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="46.2" level="Intermediate" title="Single-Sourcing Constraint">
-Suppose business policy requires each customer $j$ to be served by **exactly one** warehouse (no split deliveries). How do you modify Eq. (41.1)?
+<Exercise level="Intermediate" title="Single-Sourcing Constraint">
+Suppose business policy requires each customer $j$ to be served by **exactly one** warehouse (no split deliveries). How do you modify <Ref to="#facility-location" />?
 <ExpandableSolution>
 
 **1. Operational & Engineering Context**
@@ -409,7 +406,7 @@ Split deliveries force a customer's receiving dock to coordinate multiple inboun
 - $i \in I$: Candidate warehouses; $j \in J$: customer zones.
 - $z_{ij} \in \{0, 1\}$: Binary assignment variable ($1$ if warehouse $i$ supplies $100\%$ of customer $j$'s demand, $0$ otherwise; unitless).
 - $y_i \in \{0, 1\}$: Binary warehouse opening indicator (unitless).
-- $d_j > 0$ (units), $K_i > 0$ (units), $f_i > 0$ (USD), $c_{ij} \ge 0$ (USD/unit): parameters from Eq. (41.1).
+- $d_j > 0$ (units), $K_i > 0$ (units), $f_i > 0$ (USD), $c_{ij} \ge 0$ (USD/unit): parameters from <Ref to="#facility-location" />.
 
 **3. Step-by-Step Formulation**
 1. **Substitute Flow via Binary Assignment:** Because customer $j$ receives either $0\%$ or $100\%$ of $d_j$ from warehouse $i$, replace continuous flow $x_{ij}$ with:
@@ -421,17 +418,17 @@ Split deliveries force a customer's receiving dock to coordinate multiple inboun
    Since $z_{ij} \in \{0, 1\}$, exactly one warehouse $i$ has $z_{ij} = 1$, forbidding split deliveries.
 4. **Update Capacity & Disaggregate Linking Constraints:**
    $$\sum_{j \in J} d_j z_{ij} \le K_i y_i \quad \forall i \in I, \qquad z_{ij} \le y_i \quad \forall i \in I, \; j \in J.$$
-   Notice that dividing Eq. (41.1)'s disaggregate cut $x_{ij} \le d_j y_i$ by $d_j > 0$ yields $z_{ij} \le y_i$ directly!
+   Notice that dividing <Ref to="#facility-location" />'s disaggregate cut $x_{ij} \le d_j y_i$ by $d_j > 0$ yields $z_{ij} \le y_i$ directly!
 
 **4. Dimensional & Boundary Sanity Check**
 - **Units:** $c_{ij} d_j$ has units $(\text{USD/unit}) \cdot \text{units} = \text{USD}$; capacity row $\sum_j d_j z_{ij} \le K_i y_i$ is in $\text{units}$.
-- **Feasibility & Cost Impact:** Single-sourcing restricts the feasible region (every integer $z$ produces a valid $x = d_j z$, not vice versa), so optimal cost can only stay equal or increase. In Worked Example 41.1, the optimal plan ($C_1 \leftarrow W_1$; $C_2, C_3 \leftarrow W_2$, cost $1400$ USD) already happened to be single-sourced, whereas if $d_2$ grew to $60$ ($W_2$ only has $80 - 30 = 50$ capacity left after $C_3$), single-sourcing would force all $60$ units of $C_2$ onto $W_1$ ($40 + 60 = 100 = K_1$), whereas split delivery could split $50$ from $W_2$ and $10$ from $W_1$. Also check a necessary feasibility condition: every customer must fit inside at least one depot ($d_j \le \max_{i \in I} K_i$).
+- **Feasibility & Cost Impact:** Single-sourcing restricts the feasible region (every integer $z$ produces a valid $x = d_j z$, not vice versa), so optimal cost can only stay equal or increase. In <Ref to="#two-warehouses" />, the optimal plan ($C_1 \leftarrow W_1$; $C_2, C_3 \leftarrow W_2$, cost $1400$ USD) already happened to be single-sourced, whereas if $d_2$ grew to $60$ ($W_2$ only has $80 - 30 = 50$ capacity left after $C_3$), single-sourcing would force all $60$ units of $C_2$ onto $W_1$ ($40 + 60 = 100 = K_1$), whereas split delivery could split $50$ from $W_2$ and $10$ from $W_1$. Also check a necessary feasibility condition: every customer must fit inside at least one depot ($d_j \le \max_{i \in I} K_i$).
 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="46.3" level="Intermediate" title="MTZ Subtour Elimination Check">
-In Eq. (41.2), verify why $u_{jk} \ge u_{ik} + q_j - Q(1 - x_{ijk})$ forbids a disconnected subtour $1 \to 2 \to 1$ ($q_1, q_2 > 0$).
+<Exercise level="Intermediate" title="MTZ Subtour Elimination Check">
+In <Ref to="#vehicle-routing" />, verify why $u_{jk} \ge u_{ik} + q_j - Q(1 - x_{ijk})$ forbids a disconnected subtour $1 \to 2 \to 1$ ($q_1, q_2 > 0$).
 <ExpandableSolution>
 
 **1. Operational & Engineering Context**
@@ -458,13 +455,13 @@ In a Vehicle Routing Problem (CVRP), degree constraints alone allow a solver to 
 
 **4. Dimensional & Boundary Sanity Check**
 - **Units:** Every term ($u_{ik}, q_j, Q$) is in cargo $\text{units}$.
-- **Why depot $0$ is excluded from Eq. (41.2):** Valid routes must start and end at depot $0$ ($0 \to \dots \to 0$). Restricting $i, j \in V \setminus \{0\}$ ensures the strict load-increase chain stops before returning to $0$, permitting depot-anchored tours while killing all customer-only cycles. Also note that if $q_j = 0$ (a zero-demand pass-through node), $0 \ge 0$ would not trigger a contradiction—requiring $q_j > 0$ (or a tiny $\epsilon > 0$) for every customer in $V \setminus \{0\}$.
+- **Why depot $0$ is excluded from <Ref to="#vehicle-routing" />:** Valid routes must start and end at depot $0$ ($0 \to \dots \to 0$). Restricting $i, j \in V \setminus \{0\}$ ensures the strict load-increase chain stops before returning to $0$, permitting depot-anchored tours while killing all customer-only cycles. Also note that if $q_j = 0$ (a zero-demand pass-through node), $0 \ge 0$ would not trigger a contradiction—requiring $q_j > 0$ (or a tiny $\epsilon > 0$) for every customer in $V \setminus \{0\}$.
 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="46.4" level="Advanced" title="Two-Echelon Network Design">
-How would you extend Eq. (41.1) if factories $p \in P$ must first ship products to warehouses $i \in I$ before warehouses ship to customers $j \in J$?
+<Exercise level="Advanced" title="Two-Echelon Network Design">
+How would you extend <Ref to="#facility-location" /> if factories $p \in P$ must first ship products to warehouses $i \in I$ before warehouses ship to customers $j \in J$?
 <ExpandableSolution>
 
 **1. Operational & Engineering Context**

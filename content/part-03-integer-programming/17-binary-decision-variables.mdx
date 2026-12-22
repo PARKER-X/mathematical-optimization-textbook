@@ -1,17 +1,14 @@
 ---
+id: IP-02
 title: "Binary Decision Variables"
 slug: "binary-decision-variables"
-part: "part-03-integer-programming"
-partTitle: "Part III: Integer and Mixed-Integer Programming"
-partNumber: 3
-chapterNumber: 17
 description: "Encoding yes/no business rules, AND/OR logic, implications, mutual exclusivity, conditional constraints, indicator constraints, and Big-M pitfalls."
 learningObjectives:
   - "Translate logical rules (AND, OR, IF-THEN, XOR) into linear inequalities over {0, 1}."
   - "Formulate fixed-charge activation constraints using tight Big-M bounds."
   - "Explain why oversized Big-M values cripple Branch-and-Bound solvers."
 prerequisites:
-  - "Chapter 16: Why Integer Variables?"
+  - "[[IP-01|title]]"
 readingTime: "26 min"
 ---
 
@@ -43,7 +40,7 @@ Drag $M$ from $8$ (tightest valid bound) to $1000$ below and watch the LP relaxa
 
 ## 3. Worked Examples
 
-<WorkedExample number="17.1" title="Conditional Minimum Batch Size (Semi-Continuous)">
+<WorkedExample title="Conditional Minimum Batch Size (Semi-Continuous)">
 #### 1. Operational Rule
 If manufacturing line $A$ is turned on ($z_A = 1$), machine calibration requires producing **at least $50$ units** and capacity caps production at **$200$ units**. If the line is off ($z_A = 0$), production must be **zero** ($x_A = 0$).
 
@@ -54,7 +51,7 @@ $$50 z_A \le x_A \le 200 z_A.$$
 - **Test $z_A = 1$:** $50 \le x_A \le 200$ (valid operating batch!).
 </WorkedExample>
 
-<WorkedExample number="17.2" title="Either-Or Disjunctive Constraints via Big-M">
+<WorkedExample title="Either-Or Disjunctive Constraints via Big-M">
 #### 1. Problem Setup
 A factory must satisfy **at least one** of two alternative compliance rules:
 - Rule 1: $2x_1 + x_2 \le 10$
@@ -94,7 +91,7 @@ $$2x_1 + x_2 \le 10 + 20 z, \qquad x_1 + 3x_2 \le 12 + 25(1 - z).$$
 
 ## Exercises
 
-<Exercise number="17.1" level="Beginner" title="Mutual Exclusivity">
+<Exercise level="Beginner" title="Mutual Exclusivity">
 Model: "Choose at most $2$ out of $4$ candidate suppliers $S_1, S_2, S_3, S_4$."
 <ExpandableSolution>
 
@@ -119,7 +116,7 @@ Exactly $1 + 4 + 6 = 11$ binary vectors satisfy the inequality—precisely all s
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="17.2" level="Intermediate" title="Conditional Minimum Batch Size">
+<Exercise level="Intermediate" title="Conditional Minimum Batch Size">
 Suppose if a factory produces product $A$ ($z_A = 1$), it must produce at least $50$ units and at most $200$ units; if $z_A = 0$, $x_A = 0$. Write the constraints.
 <ExpandableSolution>
 
@@ -143,7 +140,7 @@ Notice that under the LP relaxation ($0 \le z_A \le 1$), every feasible $(x_A, z
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="17.3" level="Intermediate" title="Either-Or Constraint">
+<Exercise level="Intermediate" title="Either-Or Constraint">
 Model the rule: either $x \le 10$ OR $x \ge 25$ (with $0 \le x \le 50$).
 <ExpandableSolution>
 
@@ -169,7 +166,7 @@ With tight constants $M_1 = 40$ and $M_2 = 25$, the constraints $x \le 10 + 40z$
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="17.4" level="Intermediate" title="Linearizing Binary Product (AND Gate)">
+<Exercise level="Intermediate" title="Linearizing Binary Product (AND Gate)">
 Given $z_1, z_2 \in \{0, 1\}$, introduce $w \in \{0, 1\}$ such that $w = 1 \iff z_1 = 1 \text{ AND } z_2 = 1$ using linear constraints.
 <ExpandableSolution>
 
@@ -194,7 +191,7 @@ Notice that for every binary pair $(z_1, z_2)$, the four inequalities squeeze $w
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="17.5" level="Advanced" title="Computing Tight Big-M">
+<Exercise level="Advanced" title="Computing Tight Big-M">
 A factory has $120$ machine hours, and each unit of product $A$ uses $3$ hours ($x_A \ge 0$). If market demand is capped at $35$ units, what is the tightest valid Big-$M$ for $x_A \le M z_A$?
 <ExpandableSolution>
 

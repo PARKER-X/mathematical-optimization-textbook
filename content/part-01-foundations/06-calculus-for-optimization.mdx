@@ -1,17 +1,14 @@
 ---
+id: FND-05
 title: "Calculus for Optimization"
 slug: "calculus-for-optimization"
-part: "part-01-foundations"
-partTitle: "Part I: Mathematical Foundations"
-partNumber: 1
-chapterNumber: 6
 description: "Derivatives, partial derivatives, gradients, directional derivatives, Hessian matrices, and second-order Taylor approximations for curved optimization."
 learningObjectives:
   - "Compute gradients and Hessian matrices of multivariable functions."
   - "Use directional derivatives to prove that -grad f(x) is the steepest descent direction."
   - "Distinguish local minima, local maxima, and saddle points using the Hessian."
 prerequisites:
-  - "Chapter 4: Vectors, Matrices and Linear Algebra for Optimization"
+  - "[[FND-02|title]]"
 readingTime: "24 min"
 ---
 
@@ -23,7 +20,7 @@ When cost or error is a smooth curved surface $f(x_1, \dots, x_n)$, there are no
 
 Think first in one dimension: for a single-variable parabola $f(x) = (x - 3)^2$, the derivative $f'(x) = 2(x - 3)$ measures the slope. At the bottom of the curve, the slope vanishes ($f'(x^*) = 0 \implies x^* = 3$); away from the bottom, stepping opposite the slope ($x_{k+1} = x_k - \eta f'(x_k)$ with small step size $\eta > 0$) walks steadily downhill. Multivariable optimization generalizes slope to a vector—the **gradient**.
 
-<Definition number="6.1" title="Gradient and Directional Derivative">
+<Definition title="Gradient and Directional Derivative">
 The **gradient** $\nabla f(x) = \left[\frac{\partial f}{\partial x_1}, \dots, \frac{\partial f}{\partial x_n}\right]^T$ collects all first partial derivatives. The **directional derivative** along unit vector $d$ is:
 $$D_d f(x) = \nabla f(x)^T d = \|\nabla f(x)\| \cos\theta.$$
 </Definition>
@@ -36,7 +33,7 @@ The symmetric **Hessian matrix** $H(x) = \nabla^2 f(x)$ has entries $H_{ij} = \f
 
 <EquationBlock
   tex="f(x + d) \approx f(x) + \nabla f(x)^T d + \frac{1}{2} d^T \nabla^2 f(x) d"
-  number="6.1"
+  label="taylor"
   caption="Second-order Taylor expansion."
 />
 
@@ -44,7 +41,7 @@ At an unconstrained local minimum $x^*$, $\nabla f(x^*) = 0$ (first-order necess
 
 ## 4. Worked Examples & Interactive Descent
 
-<WorkedExample number="6.1" title="Saddle Point Counterexample (Why Gradient = 0 Is Not Enough)">
+<WorkedExample title="Saddle Point Counterexample (Why Gradient = 0 Is Not Enough)">
 #### 1. Problem Setup
 Consider $f(x_1, x_2) = x_1^2 - x_2^2$ (a hyperbolic paraboloid "Pringle chip").
 
@@ -54,7 +51,7 @@ Consider $f(x_1, x_2) = x_1^2 - x_2^2$ (a hyperbolic paraboloid "Pringle chip").
 3. **Directional Check:** Moving along $(t, 0)$ increases $f = t^2 > 0$, while moving along $(0, t)$ *decreases* $f = -t^2 < 0$. Thus $(0, 0)$ is a **saddle point**, proving why second-order curvature is indispensable!
 </WorkedExample>
 
-<WorkedExample number="6.2" title="Finding and Certifying an Unconstrained Minimum">
+<WorkedExample title="Finding and Certifying an Unconstrained Minimum">
 #### 1. Problem Setup
 Minimize $f(x_1, x_2) = x_1^2 + 3x_2^2 - 6x_1 + 12x_2 + 25$ over $\mathbb{R}^2$.
 
@@ -88,7 +85,7 @@ Minimize $f(x_1, x_2) = x_1^2 + 3x_2^2 - 6x_1 + 12x_2 + 25$ over $\mathbb{R}^2$.
 
 ## Exercises
 
-<Exercise number="6.1" level="Beginner" title="1D Second-Derivative Test">
+<Exercise level="Beginner" title="1D Second-Derivative Test">
 Find and classify the stationary points of $f(x) = x^3 - 3x$.
 <ExpandableSolution>
 
@@ -123,7 +120,7 @@ Picture walking along the 1-D curve $y = x^3 - 3x$. Locations where the ground g
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="6.2" level="Intermediate" title="Gradient and Hessian">
+<Exercise label="gradient-and-hessian" level="Intermediate" title="Gradient and Hessian">
 Compute $\nabla f$ and $\nabla^2 f$ for $f(x_1, x_2) = 3x_1^2 + 2x_1 x_2 + x_2^2 - 6x_1$.
 <ExpandableSolution>
 
@@ -161,7 +158,7 @@ For a smooth surface in $\mathbb{R}^2$, the **gradient** $\nabla f(x)$ collects 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="6.3" level="Intermediate" title="Directional Derivative">
+<Exercise level="Intermediate" title="Directional Derivative">
 At $x = (1, 2)$, $\nabla f(1, 2) = [3, 4]^T$. Compute the directional derivative along $d = [0.6, 0.8]^T$.
 <ExpandableSolution>
 
@@ -193,7 +190,7 @@ Think of standing at $x = (1, 2)$ on a smooth hillside where the steepest uphill
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="6.4" level="Intermediate" title="Quadratic Taylor Approximation">
+<Exercise level="Intermediate" title="Quadratic Taylor Approximation">
 Write the second-order Taylor approximation of $f(x) = e^x$ around $x_0 = 0$.
 <ExpandableSolution>
 
@@ -212,7 +209,7 @@ Curved nonlinear functions like $e^x$ are hard to minimize directly in closed fo
    - Height: $f(0) = e^0 = 1$
    - First derivative (slope): $f'(x) = e^x \implies f'(0) = e^0 = 1$
    - Second derivative (curvature): $f''(x) = e^x \implies f''(0) = e^0 = 1$
-2. **Substitute into Eq. (6.1) in 1D:**
+2. **Substitute into <Ref to="#taylor" /> in 1D:**
    With $x_0 = 0$ and $d = x - 0 = x$:
    $$f(x) \approx T_2(x) = 1 + (1)x + \frac{1}{2}(1)x^2 = 1 + x + \frac{1}{2} x^2$$
 3. **Verify Derivative Matching at $x_0 = 0$:**
@@ -229,16 +226,16 @@ Curved nonlinear functions like $e^x$ are hard to minimize directly in closed fo
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="6.5" level="Advanced" title="Positive Definiteness of Hessian">
-Using Sylvester's criterion on Exercise 6.2's Hessian $\begin{bmatrix} 6 & 2 \\ 2 & 2 \end{bmatrix}$, prove $f$ has a unique global minimum and find it.
+<Exercise level="Advanced" title="Positive Definiteness of Hessian">
+Using Sylvester's criterion on <Ref to="#gradient-and-hessian" />'s Hessian $\begin{bmatrix} 6 & 2 \\ 2 & 2 \end{bmatrix}$, prove $f$ has a unique global minimum and find it.
 <ExpandableSolution>
 
 **1. Intuition & What Is Happening**
-In Exercise 6.2 we computed the gradient and constant Hessian of $f(x_1, x_2) = 3x_1^2 + 2x_1 x_2 + x_2^2 - 6x_1$. Now we prove two decisive facts: (1) Sylvester's criterion shows the Hessian curves strictly upward in *every* direction (so $f$ is a strict bowl with at most one minimum), and (2) setting $\nabla f = 0$ locates the exact bottom of that bowl!
+In <Ref to="#gradient-and-hessian" /> we computed the gradient and constant Hessian of $f(x_1, x_2) = 3x_1^2 + 2x_1 x_2 + x_2^2 - 6x_1$. Now we prove two decisive facts: (1) Sylvester's criterion shows the Hessian curves strictly upward in *every* direction (so $f$ is a strict bowl with at most one minimum), and (2) setting $\nabla f = 0$ locates the exact bottom of that bowl!
 
 **2. Define Every Symbol & Unit**
 - $f(x_1, x_2) = 3x_1^2 + 2x_1 x_2 + x_2^2 - 6x_1$ on $\mathbb{R}^2$.
-- $\nabla f(x) = \begin{bmatrix} 6x_1 + 2x_2 - 6 \\ 2x_1 + 2x_2 \end{bmatrix}$ and $H = \nabla^2 f(x) = \begin{bmatrix} 6 & 2 \\ 2 & 2 \end{bmatrix}$ (from Exercise 6.2).
+- $\nabla f(x) = \begin{bmatrix} 6x_1 + 2x_2 - 6 \\ 2x_1 + 2x_2 \end{bmatrix}$ and $H = \nabla^2 f(x) = \begin{bmatrix} 6 & 2 \\ 2 & 2 \end{bmatrix}$ (from <Ref to="#gradient-and-hessian" />).
 - $\Delta_k$: $k$-th leading principal minor of $H$ (determinant of the top-left $k \times k$ block).
 - $x^* = (x_1^*, x_2^*)^T \in \mathbb{R}^2$: stationary point where $\nabla f(x^*) = 0$.
 

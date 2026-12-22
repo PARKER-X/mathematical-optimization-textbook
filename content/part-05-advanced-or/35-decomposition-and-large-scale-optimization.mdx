@@ -1,18 +1,15 @@
 ---
+id: BIG-01
 title: "Decomposition, Large-Scale Optimization & OR Reference Guide"
 slug: "decomposition-and-large-scale-optimization"
-part: "part-05-advanced-or"
-partTitle: "Part V: Advanced Operations Research"
-partNumber: 5
-chapterNumber: 35
 description: "Scaling to millions of variables: Dantzig-Wolfe decomposition, Column Generation, Benders decomposition (Multi-Cut, Magnanti-Wong, Branch-and-Benders-Cut), Lagrangian relaxation, Branch-and-Price for VRP/Crew Pairing, and curated OR & SaaS literature."
 learningObjectives:
   - "Explain why block-angular models decompose into Master and Subproblems."
   - "Contrast Column Generation (Dantzig-Wolfe) with Row Generation (Benders) and implement Cutting-Stock Column Generation in Python."
   - "Navigate the best classical Operations Research textbooks and solver references to support SaaS engineering."
 prerequisites:
-  - "Chapter 13: Duality Theory"
-  - "Chapter 31: Network Optimization"
+  - "[[LP-08|title]]"
+  - "[[NET-01|title]]"
 readingTime: "34 min"
 ---
 
@@ -83,14 +80,14 @@ $$
 
 ## 3. Worked Example & Python Column Generation (Cutting Stock)
 
-<WorkedExample number="35.1" title="Pricing a New Paper Roll Pattern">
+<WorkedExample label="price-a-pattern" title="Pricing a New Paper Roll Pattern">
 A paper mill cuts $100\text{ cm}$ master rolls into widths $w = [45, 36, 31]\text{ cm}$. Current Master duals are $\pi = [0.50, 0.40, 0.35]$. Solving the knapsack pricing subproblem $\max \; 0.50 a_1 + 0.40 a_2 + 0.35 a_3$ s.t. $45a_1 + 36a_2 + 31a_3 \le 100$:
 - Pattern $[0, 1, 2]$ uses $36 + 62 = 98 \le 100\text{ cm}$ and achieves dual value $0.40 + 2(0.35) = 1.10 > 1$.
 - Reduced cost $\bar{c} = 1 - 1.10 = -0.10 < 0 \implies$ **Add pattern $[0, 1, 2]$ to Master!**
 </WorkedExample>
 
 <PythonCode
-  filename="ch35_column_generation.py"
+  filename="column_generation.py"
   code={`import numpy as np
 from scipy.optimize import linprog, milp, LinearConstraint, Bounds
 
@@ -125,7 +122,7 @@ for it in range(25):
 />
 
 <NumericCheck
-  prompt="In Worked Example 35.1, if Master duals are pi = [0.60, 0.30, 0.25], what is the reduced cost c_bar = 1 - sum(pi_i * a_i) of pattern a = [2, 0, 0] (45*2 = 90 <= 100)?"
+  prompt="In [[#price-a-pattern]], if Master duals are pi = [0.60, 0.30, 0.25], what is the reduced cost c_bar = 1 - sum(pi_i * a_i) of pattern a = [2, 0, 0] (45*2 = 90 <= 100)?"
   answer={-0.2}
   hint="1 - (0.60 * 2)"
   explanation="1 - 1.20 = -0.20 < 0, so pattern [2, 0, 0] improves the objective!"
@@ -137,7 +134,7 @@ for it in range(25):
 
 In a two-stage model $\min_{x \in \mathcal{X}} c^T x + Q(x)$ where the recourse variables **$y$ are continuous** ($Q(x) = \min_{y \ge 0} \{ q^T y : W y \ge h - T x \}$), strong LP duality holds in the subproblem $Q(x)$, enabling the Master Problem to replace $Q(x)$ with a scalar epigraph variable $\theta$ and build an exact outer approximation from dual solutions $u^*$ (**optimality cuts** $\theta \ge (u^*)^T(h - T x)$) and dual rays $r^*$ (**feasibility cuts** $(r^*)^T(h - T x) \le 0$). *(If the subproblem $y$ contained integer variables, subproblem duality would suffer an integrality gap, requiring specialized integer or logic-based Benders extensions.)*
 
-<WorkedExample number="35.2" title="2-Iteration Numerical Benders Walkthrough">
+<WorkedExample title="2-Iteration Numerical Benders Walkthrough">
 A plant chooses first-stage capacity $x \in [0, 6]$ at $2$ USD per unit to serve demand $d = 5$, using internal production $y_1 \le x$ ($1$ USD/unit) and emergency outsourcing $y_2 \ge 0$ ($6$ USD/unit):
 
 $$
@@ -189,7 +186,7 @@ If you want to go even deeper alongside this interactive course, here are the go
 | **Integer & Combinatorial MILP** | Wolsey — *Integer Programming*; Conforti, Cornuéjols & Zambelli — *Integer Programming* | Deepest treatment of Tight Formulations, Cutting Planes, TUM, Branch-and-Cut, and Branch-and-Price. |
 | **Convex & Nonlinear** | Boyd & Vandenberghe — *Convex Optimization*; Nocedal & Wright — *Numerical Optimization* | Essential for KKT theory, Interior-Point Methods, L-BFGS, SQP, and SOCP/SDP. |
 | **Inventory & Supply Chain** | Nahmias & Olsen — *Production and Operations Analysis*; Silver, Pyke & Thomas — *Inventory and Production Management* | Best practical bridge from EOQ, Newsvendor, $(Q,R)$, Wagner-Whitin, and MEIO to real ERP/WMS software. |
-| **From Equations to SaaS** | **Parts VI–VIII of this textbook (`Ch. 40–52`)** | Bridges mathematical models directly into SciPy/HiGHS, PuLP, Pyomo, OR-Tools, CVXPY, FastAPI, Postgres, Redis workers, and Docker. |
+| **From Equations to SaaS** | **<Ref to="part:python-solvers..part:optimization-saas" /> of this textbook (<Ref to="SOL-01..PROD-09" as="short" />)** | Bridges mathematical models directly into SciPy/HiGHS, PuLP, Pyomo, OR-Tools, CVXPY, FastAPI, Postgres, Redis workers, and Docker. |
 
 <ChapterSummary>
 - **Column Generation** adds profitable variables lazily via dual prices; **Benders** adds cuts lazily; **Lagrangian Relaxation** dualizes linking rows into independent subproblems.
@@ -209,7 +206,7 @@ If you want to go even deeper alongside this interactive course, here are the go
 
 ## Exercises
 
-<Exercise number="35.1" level="Beginner" title="Pricing Subproblem Termination">
+<Exercise level="Beginner" title="Pricing Subproblem Termination">
 In Column Generation for a minimization Master Problem, when can we stop generating new columns?
 <ExpandableSolution>
 
@@ -219,7 +216,7 @@ Stop when the Pricing Subproblem proves that the minimum reduced cost satisfies 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="35.2" level="Beginner" title="Columns vs Rows">
+<Exercise level="Beginner" title="Columns vs Rows">
 Which method adds variables dynamically, and which adds constraints dynamically?
 <ExpandableSolution>
 
@@ -230,8 +227,8 @@ Which method adds variables dynamically, and which adds constraints dynamically?
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="35.3" level="Intermediate" title="Checking Pattern Feasibility">
-In Worked Example 35.1 ($W = 100\text{ cm}$, widths $[45, 36, 31]$), is pattern $[1, 1, 1]$ valid, and what is its trim waste?
+<Exercise level="Intermediate" title="Checking Pattern Feasibility">
+In <Ref to="#price-a-pattern" /> ($W = 100\text{ cm}$, widths $[45, 36, 31]$), is pattern $[1, 1, 1]$ valid, and what is its trim waste?
 <ExpandableSolution>
 
 **Step-by-Step Derivation:**
@@ -240,7 +237,7 @@ Total width $= 45 + 36 + 31 = 112\text{ cm} > 100\text{ cm}$ (trim waste $= -12\
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="35.4" level="Intermediate" title="Benders Optimality Cut Form">
+<Exercise level="Intermediate" title="Benders Optimality Cut Form">
 For two-stage problem $\min c^T x + \theta$ where subproblem dual objective is $u^T(h - T x)$, what is the Benders optimality cut?
 <ExpandableSolution>
 
@@ -251,7 +248,7 @@ $$\theta \ge (u^*)^T (h - T x).$$
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="35.5" level="Advanced" title="Branch-and-Price">
+<Exercise level="Advanced" title="Branch-and-Price">
 If Column Generation solves the **LP relaxation** of an integer cutting-stock model and yields fractional $x_p$, why can't you just branch on $x_p$ using standard MILP?
 <ExpandableSolution>
 

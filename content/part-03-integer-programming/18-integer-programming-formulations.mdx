@@ -1,17 +1,14 @@
 ---
+id: IP-03
 title: "Integer Programming Formulations"
 slug: "integer-programming-formulations"
-part: "part-03-integer-programming"
-partTitle: "Part III: Integer and Mixed-Integer Programming"
-partNumber: 3
-chapterNumber: 18
 description: "Canonical ILP/MILP templates: Knapsack, Set Covering, Set Packing, Set Partitioning, Assignment, Facility Location, Lot Sizing, and Capital Budgeting."
 learningObjectives:
   - "Formulate Knapsack, Set Covering, Assignment, and Fixed-Charge Facility Location."
   - "Distinguish Set Covering (>= 1), Set Packing (<= 1), and Set Partitioning (= 1)."
   - "Implement a complete Facility Location MILP in Python."
 prerequisites:
-  - "Chapter 17: Binary Decision Variables"
+  - "[[IP-02|title]]"
 readingTime: "28 min"
 ---
 
@@ -23,19 +20,19 @@ readingTime: "28 min"
 
 <EquationBlock
   tex="\min \sum_i f_i y_i + \sum_{i,j} c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_i x_{ij} = d_j, \quad \sum_j x_{ij} \le K_i y_i, \quad y_i \in \{0,1\}"
-  number="18.1"
+  label="facility-location"
   caption="Capacitated Facility Location MILP."
 />
 
-> **Connecting Knapsack & Facility Location:** Notice how **Knapsack** and **Facility Location** share the exact same binary backbone: both choose binary selection switches $y_i \in \{0, 1\}$ under capacity limits, while Eq. (18.1) attaches continuous freight flows $x_{ij} \ge 0$ gated by $K_i y_i$ (solved end-to-end in Python in Chapter 42 and Case Study Chapter 46).
+> **Connecting Knapsack & Facility Location:** Notice how **Knapsack** and **Facility Location** share the exact same binary backbone: both choose binary selection switches $y_i \in \{0, 1\}$ under capacity limits, while <Ref to="#facility-location" /> attaches continuous freight flows $x_{ij} \ge 0$ gated by $K_i y_i$ (solved end-to-end in Python in <Ref to="SOL-03" /> and Case Study <Ref to="APP-06" />).
 
 ## 2. Worked Examples & Python Solver
 
-<WorkedExample number="18.1" title="Set Covering Fire Stations">
+<WorkedExample title="Set Covering Fire Stations">
 A city has 4 neighborhoods ($N_1 \dots N_4$) and 3 candidate station sites covering subsets $S_1 = \{N_1, N_2\}$, $S_2 = \{N_2, N_3, N_4\}$, $S_3 = \{N_1, N_4\}$ with costs $10, 14, 9$. Minimize $\sum c_j z_j$ s.t. $z_1 + z_3 \ge 1$, $z_1 + z_2 \ge 1$, $z_2 \ge 1$, $z_2 + z_3 \ge 1$. Since $z_2 \ge 1 \implies z_2 = 1$, only $N_1$ remains uncovered: pick $z_3 = 1$ (cost $9 < 10$) for total cost $14 + 9 = 23$!
 </WorkedExample>
 
-<WorkedExample number="18.2" title="Multi-Period Lot-Sizing MILP from Scratch">
+<WorkedExample label="lot-sizing" title="Multi-Period Lot-Sizing MILP from Scratch">
 #### 1. Operational Problem
 A manufacturer plans production over $T$ weeks to meet known demand $d_t$ at minimum setup ($K_t$), unit production ($c_t$), and inventory holding ($h_t$) cost.
 
@@ -46,7 +43,7 @@ A manufacturer plans production over $T$ weeks to meet known demand $d_t$ at min
 </WorkedExample>
 
 <PythonCode
-  filename="ch18_knapsack_pulp.py"
+  filename="knapsack_pulp.py"
   code={`import pulp
 
 values = [60, 100, 120]
@@ -61,12 +58,12 @@ m.solve(pulp.PULP_CBC_CMD(msg=False))
 print("Selected:", [pulp.value(v) for v in z], "Value:", pulp.value(m.objective))`}
 />
 
-<WorkedExample number="18.3" title="Capacitated Facility Location Instance (Eq. 18.1)">
+<WorkedExample title="Capacitated Facility Location Instance (Eq. [[#facility-location|number]])">
 Suppose $3$ candidate warehouses have fixed opening costs $f = [400, 350, 450]$ USD and capacities $K = [60, 50, 70]$ units, serving $4$ customers with demands $d = [25, 30, 20, 25]$ (total demand $100$) and unit shipping costs $c_{ij}$. Opening Warehouses $0$ and $1$ ($y^* = [1, 1, 0]$, fixed cost $400 + 350 = 750$) provides capacity $60 + 50 = 110 \ge 100$; shipping $(25, 25)$ from Warehouse $0$ to Customers $\{0, 3\}$ ($25(4) + 25(5) = 225$) and $(30, 20)$ from Warehouse $1$ to Customers $\{1, 2\}$ ($30(3) + 20(5) = 190$) yields total minimum cost **$750 + 415 = 1165$ USD** (beating $\{1, 2\}$ at $800 + 375 = 1175$ and $\{0, 2\}$ at $850 + 385 = 1235$).
 </WorkedExample>
 
 <PythonCode
-  filename="ch18_facility_location_pulp.py"
+  filename="facility_location_pulp.py"
   code={`import pulp
 
 fixed_cost = [400, 350, 450]
@@ -106,7 +103,7 @@ for i in F:
 />
 
 <NumericCheck
-  prompt="In ch18_knapsack_pulp.py above (values=[60, 100, 120], weights=[10, 20, 30], capacity=50), what is the optimal 0-1 Knapsack value?"
+  prompt="In knapsack_pulp.py above (values=[60, 100, 120], weights=[10, 20, 30], capacity=50), what is the optimal 0-1 Knapsack value?"
   answer={220}
   hint="Compare {0,1} (160), {0,2} (180), and {1,2} (weight 20+30=50)."
   explanation="Items 1 and 2 have weight 20 + 30 = 50 <= 50 and total value 100 + 120 = 220."
@@ -125,7 +122,7 @@ for i in F:
 
 ## Exercises
 
-<Exercise number="18.1" level="Beginner" title="Set Partitioning vs Covering">
+<Exercise level="Beginner" title="Set Partitioning vs Covering">
 In airline crew pairing, every flight leg must be flown by **exactly one** crew. Which template is this?
 <ExpandableSolution>
 
@@ -149,7 +146,7 @@ Because equality constraints $= 1$ are strictly narrower than Set Covering inequ
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="18.2" level="Beginner" title="Assignment Model">
+<Exercise level="Beginner" title="Assignment Model">
 3 workers must be assigned 1-to-1 to 3 tasks with cost matrix $c_{ij}$. Write the linear constraints.
 <ExpandableSolution>
 
@@ -178,7 +175,7 @@ Even if $x_{ij} \in \{0, 1\}$ is relaxed to $x_{ij} \ge 0$ (noting $x_{ij} \le 1
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="18.3" level="Intermediate" title="Fixed-Charge Production">
+<Exercise level="Intermediate" title="Fixed-Charge Production">
 Product $A$ has setup cost $500$, unit cost $10$, and demand $100$. Formulate minimizing total cost using $x \ge 0$ and $y \in \{0,1\}$.
 <ExpandableSolution>
 
@@ -202,8 +199,8 @@ In the continuous LP relaxation ($0 \le y \le 1$), $x \ge 100$ and $x \le 100y$ 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="18.4" level="Intermediate" title="Tight Big-M in Lot Sizing">
-In Worked Example 18.2, if remaining demands from period $t$ to $T$ sum to $\sum_{k=t}^T d_k = 340$, what is the tightest valid Big-$M_t$ for $x_t \le M_t y_t$?
+<Exercise level="Intermediate" title="Tight Big-M in Lot Sizing">
+In <Ref to="#lot-sizing" />, if remaining demands from period $t$ to $T$ sum to $\sum_{k=t}^T d_k = 340$, what is the tightest valid Big-$M_t$ for $x_t \le M_t y_t$?
 <ExpandableSolution>
 
 **1. Intuition & First-Principles Motivation:**
@@ -228,7 +225,7 @@ Setting $M_t = 340$ prevents artificial LP fractionality relative to a global co
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="18.5" level="Advanced" title="Multi-Choice Knapsack">
+<Exercise level="Advanced" title="Multi-Choice Knapsack">
 Extend 0-1 Knapsack so items are partitioned into disjoint groups $G_1, \dots, G_m$, and **at most one** item may be picked from each group.
 <ExpandableSolution>
 

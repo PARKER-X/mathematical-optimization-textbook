@@ -1,17 +1,14 @@
 ---
+id: FND-02
 title: "Vectors, Matrices and Linear Algebra for Optimization"
 slug: "vectors-matrices-and-linear-algebra"
-part: "part-01-foundations"
-partTitle: "Part I: Mathematical Foundations"
-partNumber: 1
-chapterNumber: 4
 description: "Vectors, matrices, dot products, linear independence, basis, rank, and null space—the exact linear algebra engine behind Simplex and modern solvers."
 learningObjectives:
   - "Express large systems of constraints compactly as Ax <= b."
   - "Connect basis, rank, and matrix inverses directly to Basic Feasible Solutions."
   - "Understand column space, row space, and null space in optimization."
 prerequisites:
-  - "Chapter 3: Functions, Equations and Inequalities"
+  - "[[FND-01|title]]"
 readingTime: "26 min"
 ---
 
@@ -21,7 +18,6 @@ Writing $2x_1 + x_2 \le 100$ works for two products. A real supply chain has $50
 
 <EquationBlock
   tex="\min_{x \in \mathbb{R}^n} \; c^T x \quad \text{subject to} \quad Ax \le b, \quad x \ge 0"
-  number="4.1"
   caption="Matrix-vector form of Linear Programming."
 />
 
@@ -33,7 +29,7 @@ Writing $2x_1 + x_2 \le 100$ works for two products. A real supply chain has $50
 
 ## 3. Basis, Rank, and Matrix Inverses
 
-<Definition number="4.1" title="Linear Independence, Basis, and Rank">
+<Definition title="Linear Independence, Basis, and Rank">
 - Columns $v_1, \dots, v_k$ are **linearly independent** if $\sum \alpha_i v_i = 0 \implies \alpha_1 = \dots = \alpha_k = 0$.
 - The **rank** of $A$ is the maximum number of linearly independent columns (equals the number of independent rows).
 - A **basis** for $\mathbb{R}^m$ is any set of $m$ linearly independent vectors; stacking them into $B \in \mathbb{R}^{m \times m}$ guarantees $B^{-1}$ exists!
@@ -66,7 +62,7 @@ There are $m = 2$ equations and $n = 4$ unknowns. Picking $2$ active variables (
 
 ## 4. Matrix Multiplication, Transpose, and Positive Semidefinite Preview
 
-Before moving to multivariable calculus and convexity in Chapters 6–7, you need three matrix operations that power every optimization derivation in this book: **matrix multiplication ($AB$)**, the **transpose reversal rule $(AB)^T = B^T A^T$**, and checking when a symmetric matrix is **positive semidefinite ($x^T H x \ge 0$)**.
+Before moving to multivariable calculus and convexity in <Ref to="FND-05..FND-06" />, you need three matrix operations that power every optimization derivation in this book: **matrix multiplication ($AB$)**, the **transpose reversal rule $(AB)^T = B^T A^T$**, and checking when a symmetric matrix is **positive semidefinite ($x^T H x \ge 0$)**.
 
 ### 4.1 Step-by-Step Matrix Multiplication ($AB$)
 
@@ -94,7 +90,7 @@ The **transpose** $A^T \in \mathbb{R}^{k \times m}$ flips rows and columns: $(A^
 $$(AB)^T = B^T A^T.$$
 Why must the order reverse? First, check dimensions: $AB$ is $m \times n$, so $(AB)^T$ is $n \times m$. Meanwhile $B^T$ is $n \times k$ and $A^T$ is $k \times m$, so $B^T A^T$ is $(n \times k)(k \times m) = n \times m$—whereas $A^T B^T$ wouldn't even have matching inner dimensions when $m \neq n$! Second, entry $(i, j)$ of $(AB)^T$ is $(AB)_{ji} = \sum_{r=1}^k A_{jr} B_{ri} = \sum_{r=1}^k (B^T)_{ir} (A^T)_{rj} = (B^T A^T)_{ij}$.
 
-In **Chapter 13 (Duality)**, this single rule turns $(A^T y)^T x$ into $y^T (A^T)^T x = y^T A x$ in one line!
+In **<Ref to="LP-08" /> (Duality)**, this single rule turns $(A^T y)^T x$ into $y^T (A^T)^T x = y^T A x$ in one line!
 
 **Numerical Check:** Using $A$, $B$, and $AB$ from above:
 $$(AB)^T = \begin{bmatrix} 10 & 1 \\ 12 & 3 \end{bmatrix}^T = \begin{bmatrix} 10 & 12 \\ 1 & 3 \end{bmatrix}.$$
@@ -103,7 +99,7 @@ $$B^T A^T = \begin{bmatrix} 2 & 4 \\ -1 & 1 \end{bmatrix} \begin{bmatrix} 1 & 0 
 
 ### 4.3 $2 \times 2$ Eigenvalues & Positive Semidefinite ($x^T H x \ge 0$) Preview
 
-In **Chapters 6 and 7**, curvature is measured by a symmetric $n \times n$ **Hessian matrix** $H = H^T$. To tell whether a surface curves upward like a bowl (convex, safe minimum), downward like a dome, or both ways like a saddle, we examine **eigenvalues** and the **quadratic form** $x^T H x$.
+In **<Ref to="FND-05, FND-06" />**, curvature is measured by a symmetric $n \times n$ **Hessian matrix** $H = H^T$. To tell whether a surface curves upward like a bowl (convex, safe minimum), downward like a dome, or both ways like a saddle, we examine **eigenvalues** and the **quadratic form** $x^T H x$.
 
 - **Eigenvalues ($\lambda$) and eigenvectors ($v \neq 0$):** A vector $v$ is an eigenvector of $H$ if $H v = \lambda v$—meaning $H$ only scales $v$ by $\lambda$ without rotating it. For any $2 \times 2$ matrix $H = \begin{bmatrix} a & b \\ c & d \end{bmatrix}$, solving $\det(H - \lambda I) = 0$ gives the quadratic characteristic equation:
   $$\lambda^2 - \operatorname{tr}(H)\,\lambda + \det(H) = 0, \qquad \text{where } \operatorname{tr}(H) = a + d, \quad \det(H) = ad - bc.$$
@@ -122,9 +118,9 @@ In **Chapters 6 and 7**, curvature is measured by a symmetric $n \times n$ **Hes
 
 ## 5. Worked Examples & Python Verification
 
-<WorkedExample number="4.1" title="Solving a 2x2 Basis System Step by Step">
+<WorkedExample title="Solving a 2x2 Basis System Step by Step">
 #### 1. Given System
-Consider the binding workshop constraints from Chapter 2 written in matrix form $B x = b$:
+Consider the binding workshop constraints from <Ref to="START-02" /> written in matrix form $B x = b$:
 $$B = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}, \qquad b = \begin{bmatrix} 100 \\ 80 \end{bmatrix}.$$
 
 #### 2. Step-by-Step Inversion & Verification
@@ -136,7 +132,7 @@ $$B = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}, \qquad b = \begin{bmatrix} 1
 4. **Sanity Check:** $2(40) + 20 = 100$ and $40 + 2(20) = 80$, and both $x_1^*, x_2^* \ge 0$, confirming $(40, 20)$ is a valid Basic Feasible Solution!
 </WorkedExample>
 
-<WorkedExample number="4.2" title="Null Space as Zero-Cost Feasible Movement">
+<WorkedExample title="Null Space as Zero-Cost Feasible Movement">
 #### 1. Problem Setup
 In a 3-node power grid, conservation requires $x_1 + x_2 - x_3 = 0$, i.e., $A x = 0$ with $A = \begin{bmatrix} 1 & 1 & -1 \end{bmatrix}$.
 
@@ -145,7 +141,7 @@ Choose free variables $x_1 = 1, x_2 = 1 \implies x_3 = 2$, giving $d = [1, 1, 2]
 If $x = [10, 10, 20]^T$ is already feasible, moving to $x + \theta d = [10+\theta, 10+\theta, 20+2\theta]^T$ satisfies $A(x + \theta d) = Ax + \theta Ad = 0 + 0 = 0$ for **every** $\theta$! That is why Simplex moves along null-space directions of the active constraints.
 </WorkedExample>
 
-<WorkedExample number="4.3" title="Rank Deficiency: Redundant vs. Infeasible Systems">
+<WorkedExample title="Rank Deficiency: Redundant vs. Infeasible Systems">
 #### 1. Case A (Redundant Constraint)
 Suppose a model has $x_1 + 2x_2 = 10$ and $2x_1 + 4x_2 = 20$. Row 2 is exactly $2 \times$ Row 1, so $\text{rank}(A) = 1 < 2$. Any point satisfying Row 1 automatically satisfies Row 2—Simplex presolve deletes Row 2.
 
@@ -161,7 +157,7 @@ Now change Row 2's RHS to $25$: $2x_1 + 4x_2 = 25$. Subtracting $2 \times$ Row 1
 />
 
 <PythonCode
-  filename="ch04_linalg_basis.py"
+  filename="linalg_basis.py"
   code={`import numpy as np
 
 B = np.array([[2.0, 1.0], [1.0, 2.0]])
@@ -186,7 +182,7 @@ print("Rank:", np.linalg.matrix_rank(B), "| x_B:", x_B)`}
 
 ## Exercises
 
-<Exercise number="4.1" level="Beginner" title="Dot Product Calculation">
+<Exercise level="Beginner" title="Dot Product Calculation">
 Compute $c^T x$ for $c = [12, -5, 8]^T$ and $x = [3, 4, 2]^T$.
 <ExpandableSolution>
 
@@ -215,7 +211,7 @@ Think of $x = [3, 4, 2]^T$ as a bundle of three activity levels and $c = [12, -5
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="4.2" level="Intermediate" title="Rank and Invertibility">
+<Exercise level="Intermediate" title="Rank and Invertibility">
 If $A = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$, what is $\text{rank}(A)$ and does $A^{-1}$ exist?
 <ExpandableSolution>
 
@@ -246,7 +242,7 @@ Look closely at the rows and columns of $A$: Row $2$ is literally $2 \times$ Row
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="4.3" level="Intermediate" title="Solving a 2x2 Basis Inverse">
+<Exercise level="Intermediate" title="Solving a 2x2 Basis Inverse">
 Compute $B^{-1} b$ for $B = \begin{bmatrix} 3 & 1 \\ 1 & 2 \end{bmatrix}$ and $b = \begin{bmatrix} 11 \\ 7 \end{bmatrix}$.
 <ExpandableSolution>
 
@@ -278,7 +274,7 @@ In Simplex, solving $B x_B = b$ means asking: *"What exact combination $x_B = [x
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="4.4" level="Intermediate" title="Null Space Verification">
+<Exercise level="Intermediate" title="Null Space Verification">
 Find a non-zero vector $d$ in the null space of $A = \begin{bmatrix} 2 & -4 & 1 \end{bmatrix}$.
 <ExpandableSolution>
 
@@ -310,7 +306,7 @@ The **null space** $\mathcal{N}(A) = \{d \in \mathbb{R}^3 : Ad = 0\}$ consists o
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="4.5" level="Advanced" title="Maximum Number of Bases">
+<Exercise level="Advanced" title="Maximum Number of Bases">
 In an LP in standard form $Ax = b$ with $m = 4$ rows and $n = 10$ variables, what is the upper bound on the number of possible basic solutions?
 <ExpandableSolution>
 

@@ -1,10 +1,7 @@
 ---
+id: PROD-03
 title: "End-to-End Optimization SaaS Project: From Math Model to Production Software"
 slug: "end-to-end-optimization-saas-project"
-part: "part-08-optimization-saas"
-partTitle: "Part VIII: Building Optimization SaaS"
-partNumber: 8
-chapterNumber: 50
 description: "Complete end-to-end engineering manual for building a commercial Optimization SaaS (opt_saas/): interactive codebase explorer, solver execution graph, FastAPI Try-it console, PostgreSQL schema, 12-lesson build course, live Simplex/MILP simulator, and SaaS commercialization."
 learningObjectives:
   - "Design a production Optimization SaaS architecture separating FastAPI web I/O from CPU-bound solver workers."
@@ -12,7 +9,7 @@ learningObjectives:
   - "Test live FastAPI optimization endpoints, trace solver artifact R/W flows, and step through Simplex/Branch-and-Cut interactively."
   - "Model immutable PostgreSQL dataset versions, multi-tenant quotas, and solver licensing economics."
 prerequisites:
-  - "Parts I–VII"
+  - "[[part:foundations..part:case-studies]]"
 readingTime: "55 min"
 ---
 
@@ -30,7 +27,7 @@ Before writing a single line of FastAPI or Python, every Optimization SaaS must 
 
 <EquationBlock
   tex="\max_{x_1, x_2 \ge 0} \; c_1 x_1 + c_2 x_2 \quad \text{s.t.} \quad 2x_1 + x_2 \le b_1, \quad x_1 + 2x_2 \le b_2, \quad x_1, x_2 \in \mathbb{R} \text{ or } \mathbb{Z}"
-  number="50.1"
+  label="production-kernel"
   caption="Core production optimization kernel implemented in opt_saas/models/production_lp.py."
 />
 
@@ -49,7 +46,7 @@ Before writing a single line of FastAPI or Python, every Optimization SaaS must 
 
 A MILP solve can saturate $4$ CPU cores and $8\text{ GB}$ of RAM for $2$ minutes. Running solvers synchronously inside a FastAPI route blocks web workers and triggers gateway timeouts. Instead, use an **asynchronous job-queue architecture**:
 
-<MermaidDiagram
+<MermaidDiagram label="architecture"
   chart={`flowchart LR
     U["Next.js Frontend"] -->|"POST /v1/jobs 202"| API["FastAPI Backend"]
     API -->|"Persist Dataset and Job"| DB[("PostgreSQL")]
@@ -58,7 +55,7 @@ A MILP solve can saturate $4$ CPU cores and $8\text{ GB}$ of RAM for $2$ minutes
     W -->|"Run HiGHS / PuLP / CVXPY"| S["Solver Kernel"]
     W -->|"Verify and Extract Duals"| DB
     U -->|"Poll / SSE Status"| API`}
-  caption="Figure 50.1: Production Optimization SaaS architecture separating web I/O from isolated solver containers."
+  caption="Production Optimization SaaS architecture separating web I/O from isolated solver containers."
 />
 
 ## 3. Complete `opt_saas/` Codebase Explorer (Line-by-Line)
@@ -143,7 +140,7 @@ export async function runOptimizationJob(
 />
 
 <ImportantNote title="Single-Process Dev vs. Multi-Worker Production">
-In local single-process development, `opt_saas/` uses an **in-memory demo queue** (`JOBS` dictionary + `JOBS_LOCK` in `queue_worker.py` paired with FastAPI's `BackgroundTasks`) so you can run the entire stack with zero external services. In multi-worker production, **never** rely on `BackgroundTasks` or in-memory dictionaries for MILP workloads: jobs vanish on container restarts and heavy Branch-and-Cut solves compete with HTTP threads for CPU and RAM. Chapter 51 upgrades this exact pipeline by wiring **PostgreSQL (with Row-Level Security)**, **Redis**, and isolated **ARQ worker pools** capped with hard `RLIMIT_AS` memory limits and solver `time_limit` watchdogs.
+In local single-process development, `opt_saas/` uses an **in-memory demo queue** (`JOBS` dictionary + `JOBS_LOCK` in `queue_worker.py` paired with FastAPI's `BackgroundTasks`) so you can run the entire stack with zero external services. In multi-worker production, **never** rely on `BackgroundTasks` or in-memory dictionaries for MILP workloads: jobs vanish on container restarts and heavy Branch-and-Cut solves compete with HTTP threads for CPU and RAM. <Ref to="PROD-05" /> upgrades this exact pipeline by wiring **PostgreSQL (with Row-Level Security)**, **Redis**, and isolated **ARQ worker pools** capped with hard `RLIMIT_AS` memory limits and solver `time_limit` watchdogs.
 </ImportantNote>
 
 ## 6. Immutable PostgreSQL Schema for Reproducibility
@@ -252,7 +249,7 @@ Once you complete Lessons 01–12, you can turn `opt_saas/` into **your own comm
 />
 
 <NumericCheck
-  prompt="In opt_saas/ (Eq. 50.1 with b1 = 100, b2 = 80, c1 = 40, c2 = 50), compute the numeric integrality gap Z_LP* - Z_ILP* (in USD) when toggling integer_only=False vs integer_only=True."
+  prompt="In opt_saas/ (Eq. [[#production-kernel|number]] with b1 = 100, b2 = 80, c1 = 40, c2 = 50), compute the numeric integrality gap Z_LP* - Z_ILP* (in USD) when toggling integer_only=False vs integer_only=True."
   answer={0}
   tolerance={0.01}
   unit="USD"
@@ -262,7 +259,7 @@ Once you complete Lessons 01–12, you can turn `opt_saas/` into **your own comm
 
 ## Exercises
 
-<Exercise number="50.1" level="Beginner" title="Asynchronous Job Flow">
+<Exercise label="async-jobs" level="Beginner" title="Asynchronous Job Flow">
 Why does `POST /v1/jobs` return HTTP `202 Accepted` with a `job_id` instead of waiting for the MILP solver to finish?
 <ExpandableSolution>
 
@@ -287,7 +284,7 @@ Suppose an API deployment runs $4$ Uvicorn workers behind a standard $30\text{ s
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="50.2" level="Intermediate" title="Multi-Tenant Quota Enforcement">
+<Exercise level="Intermediate" title="Multi-Tenant Quota Enforcement">
 A SaaS platform offers **Starter** (max $30\text{s}$ solve, $1$ concurrent job) and **Enterprise** (max $900\text{s}$ solve, $10$ concurrent jobs) tiers. Where and how should quotas be enforced?
 <ExpandableSolution>
 
@@ -317,7 +314,7 @@ In a multi-tenant Optimization SaaS, solver compute is an expensive shared bottl
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="50.3" level="Intermediate" title="Reproducible Audit Schema">
+<Exercise level="Intermediate" title="Reproducible Audit Schema">
 In `opt_saas/schema.sql`, why do we link `optimization_jobs` to an immutable `dataset_versions` row instead of reading live mutable tables?
 <ExpandableSolution>
 
@@ -342,7 +339,7 @@ Enforce immutability at the infrastructure layer by revoking `UPDATE`/`DELETE` p
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="50.4" level="Advanced" title="Scenario Comparison in opt_saas/ and Extending to Generic Overrides">
+<Exercise level="Advanced" title="Scenario Comparison in opt_saas/ and Extending to Generic Overrides">
 Inspect `POST /v1/scenarios/compare` in `opt_saas/main.py` (taking `ScenarioCompareRequest(base, machining_delta, assembly_delta)`). Explain how it computes the integrality gap and what-if profit delta cleanly—and how to extend it to accept a persisted `base_job_id` plus a list of generic `overrides` (including `integer_only=True` and bottleneck shifts).
 <ExpandableSolution>
 
@@ -366,13 +363,13 @@ To support arbitrary persisted baseline jobs and multi-parameter sweeps (`profit
    - `binding(res) = {c for c, s in res["slack"].items() if abs(s) <= 1e-6}`
    - `bottleneck_shift = {"added": binding(scen_res) - binding(base_res), "released": binding(base_res) - binding(scen_res)}`
 
-**4. Exact Numerical Walkthrough on Eq. (50.1) (`c1 = 40`, `c2 = 50`, `b1 = 100`, `b2 = 80`)**
+**4. Exact Numerical Walkthrough on <Ref to="#production-kernel" /> (`c1 = 40`, `c2 = 50`, `b1 = 100`, `b2 = 80`)**
 - **Baseline (`integer_only = False`):** Solving $2x_1 + x_2 \le 100$ and $x_1 + 2x_2 \le 80$ gives $(x_1^*, x_2^*) = (40, 20)$, `objective = 40(40) + 50(20) = 2600` USD. Both constraints bind (`slack = {machining: 0, assembly: 0}`), with duals `machining = 10` USD/hr and `assembly = 20` USD/hr.
 - **Default `assembly_delta = +10` (`assembly_hours: 90`):** Solving $2x_1 + x_2 = 100$ and $x_1 + 2x_2 = 90$ gives $x_1^* = 110/3 \approx 36.667$, $x_2^* = 80/3 \approx 26.667$, `objective = 2800` USD, so `delta_objective = +200` USD (exactly $10\text{ hr} \times 20\text{ USD/hr}$, since both constraints stay binding).
 - **Generic Override (`assembly_hours: 90`, `integer_only: True`):** Testing integer points near $(36.667, 26.667)$ finds $(36, 27)$ ($2(36)+27=99 \le 100$, $36+2(27)=90 \le 90$) for `2790` USD (`delta_objective = +190` USD, `delta_x = {valves: -4, pumps: +7}`, `shadow_prices = None`). Here `machining` gains `1 hr` slack (`100 - 99`), so `bottleneck_shift.released = ["machining"]`!
 
 **5. Production Operational Sanity Check**
-To honor Exercise 50.1's non-blocking rule on large models, cap synchronous sweep sizes (e.g., `max_scenarios <= 10`) or enqueue large `integer_only=True` batches asynchronously via `202 Accepted` onto Chapter 51's ARQ worker pool.
+To honor <Ref to="#async-jobs" />'s non-blocking rule on large models, cap synchronous sweep sizes (e.g., `max_scenarios <= 10`) or enqueue large `integer_only=True` batches asynchronously via `202 Accepted` onto <Ref to="PROD-05" />'s ARQ worker pool.
 
 </ExpandableSolution>
 </Exercise>

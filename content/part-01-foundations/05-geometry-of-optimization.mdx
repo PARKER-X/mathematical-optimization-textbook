@@ -1,17 +1,14 @@
 ---
+id: FND-04
 title: "Geometry of Optimization"
 slug: "geometry-of-optimization"
-part: "part-01-foundations"
-partTitle: "Part I: Mathematical Foundations"
-partNumber: 1
-chapterNumber: 5
 description: "Hyperplanes, half-spaces, polytopes, convex hulls, and supporting hyperplanes—the geometric proof of why LP optima always live at vertices."
 learningObjectives:
   - "Visualize linear constraints as half-spaces and feasible regions as polytopes."
   - "Define extreme points, convex combinations, and convex hulls."
   - "Explain geometrically why an LP optimum occurs at a vertex."
 prerequisites:
-  - "Chapter 4: Vectors, Matrices and Linear Algebra for Optimization"
+  - "[[FND-02|title]]"
 readingTime: "24 min"
 ---
 
@@ -25,13 +22,13 @@ When you draw resource inequalities on paper, you get a flat-sided polygon. Why 
 - An inequality $a^T x \le b$ defines a **closed half-space** (everything on one side of the hyperplane).
 - Intersecting finitely many half-spaces yields a **polyhedron** $P = \{x : Ax \le b\}$; if bounded, it is a **polytope**.
 
-<Definition number="5.1" title="Convex Combination and Convex Hull">
+<Definition title="Convex Combination and Convex Hull">
 A **convex combination** of points $x_1, \dots, x_k$ is $\sum_{i=1}^k \lambda_i x_i$ with $\lambda_i \ge 0$ and $\sum \lambda_i = 1$. The **convex hull** $\text{conv}(S)$ is the smallest convex set containing $S$.
 </Definition>
 
 ## 3. Extreme Points and the Fundamental Theorem of LP
 
-<Theorem number="5.1" title="Fundamental Theorem of Linear Programming">
+<Theorem label="fundamental-theorem" title="Fundamental Theorem of Linear Programming">
 If a linear program $\min \{ c^T x : Ax \le b, x \ge 0 \}$ has a finite optimal value, then at least one **extreme point (vertex)** of the feasible polyhedron is optimal.
 </Theorem>
 
@@ -58,7 +55,7 @@ If a linear program $\min \{ c^T x : Ax \le b, x \ge 0 \}$ has a finite optimal 
 
 ## 4. Worked Examples & Interactive Visualization
 
-<WorkedExample number="5.1" title="Testing Interior vs. Extreme Points via Convex Combinations">
+<WorkedExample title="Testing Interior vs. Extreme Points via Convex Combinations">
 #### 1. Given Vertices
 Consider the triangle formed by vertices $v_1 = (0, 0)$, $v_2 = (4, 0)$, and $v_3 = (0, 4)$.
 
@@ -69,7 +66,7 @@ $$p = 0.25(0, 0) + 0.50(4, 0) + 0.25(0, 4) = (2.0, 1.0).$$
 2. Check objective **Maximize** $Z = 3x_1 + 2x_2$: $Z(p) = 8$, which is strictly worse than $Z(v_2) = 12$—illustrating why an interior convex combination can never beat the best vertex!
 </WorkedExample>
 
-<WorkedExample number="5.2" title="Counterexample: When a Polyhedron Has Zero Extreme Points">
+<WorkedExample title="Counterexample: When a Polyhedron Has Zero Extreme Points">
 #### 1. Problem Setup
 Minimize $Z = x_1$ subject to $x_1 + x_2 \ge 1$ where **no non-negativity** is imposed ($x_1, x_2 \in \mathbb{R}$).
 
@@ -106,7 +103,7 @@ Drag resource bounds and profit slopes below to watch the feasible polytope and 
 
 ## Exercises
 
-<Exercise number="5.1" level="Beginner" title="Hyperplane Normal">
+<Exercise level="Beginner" title="Hyperplane Normal">
 Find a unit normal vector to the hyperplane $3x_1 + 4x_2 = 10$.
 <ExpandableSolution>
 
@@ -138,7 +135,7 @@ A hyperplane $a^T x = b$ is a flat line in $\mathbb{R}^2$, and its coefficient v
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="5.2" level="Beginner" title="Half-Space Membership">
+<Exercise level="Beginner" title="Half-Space Membership">
 Does point $p = (2, 3)$ lie in the closed half-space $4x_1 - x_2 \le 5$?
 <ExpandableSolution>
 
@@ -165,7 +162,7 @@ A hyperplane $a^T x = b$ divides $\mathbb{R}^2$ into two regions. The **closed**
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="5.3" level="Intermediate" title="Extreme Point Test">
+<Exercise level="Intermediate" title="Extreme Point Test">
 Is $p = (2, 2)$ an extreme point of the square $[0, 4] \times [0, 4]$? Why or why not?
 <ExpandableSolution>
 
@@ -195,7 +192,7 @@ Geometrically, an **extreme point** (vertex) is a sharp corner of a convex set�
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="5.4" level="Intermediate" title="Convex Hull of Four Points">
+<Exercise level="Intermediate" title="Convex Hull of Four Points">
 Find the convex hull of $S = \{(0,0), (4,0), (0,4), (1,1)\}$. Which point is redundant?
 <ExpandableSolution>
 
@@ -230,7 +227,7 @@ Imagine hammering four nails into a flat board at $(0, 0)$, $(4, 0)$, $(0, 4)$, 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="5.5" level="Advanced" title="Supporting Hyperplane at Optimality">
+<Exercise level="Advanced" title="Supporting Hyperplane at Optimality">
 For $\max \; 3x_1 + 2x_2$ over $x_1 + x_2 \le 4, \; x_1, x_2 \ge 0$, write the equation of the supporting hyperplane at the optimum.
 <ExpandableSolution>
 
@@ -248,7 +245,7 @@ Imagine sweeping parallel iso-profit lines $3x_1 + 2x_2 = Z$ outward in the dire
    - $v_1 = (0, 0)$ (where $x_1 = 0$ and $x_2 = 0$)
    - $v_2 = (4, 0)$ (where $x_2 = 0$ and $x_1 + x_2 = 4$)
    - $v_3 = (0, 4)$ (where $x_1 = 0$ and $x_1 + x_2 = 4$)
-2. **Evaluate the Objective at Each Vertex (Theorem 5.1):**
+2. **Evaluate the Objective at Each Vertex (<Ref to="#fundamental-theorem" />):**
    - $Z(v_1) = 3(0) + 2(0) = 0$
    - $Z(v_2) = 3(4) + 2(0) = 12 + 0 = 12$
    - $Z(v_3) = 3(0) + 2(4) = 0 + 8 = 8$

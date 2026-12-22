@@ -1,17 +1,14 @@
 ---
+id: LP-03
 title: "Graphical Solution of Linear Programming"
 slug: "graphical-solution-of-linear-programming"
-part: "part-02-linear-programming"
-partTitle: "Part II: Linear Programming"
-partNumber: 2
-chapterNumber: 9
 description: "Constructing 2D feasible regions, sliding iso-profit lines, evaluating vertices, and exploring graphical sensitivity to objective and RHS changes."
 learningObjectives:
   - "Plot constraints and identify the feasible polygon."
   - "Use iso-profit lines to locate the optimal vertex."
   - "Observe how changing RHS bounds or profit weights shifts the optimum."
 prerequisites:
-  - "Chapter 8: Introduction to Linear Programming"
+  - "[[LP-01|title]]"
 readingTime: "24 min"
 ---
 
@@ -23,7 +20,7 @@ For any target profit $Z_0$, $c_1 x_1 + c_2 x_2 = Z_0$ is a straight **iso-profi
 
 ## 2. Worked Examples & Exceptional Cases
 
-<WorkedExample number="9.1" title="Full Vertex Enumeration of the Furniture LP">
+<WorkedExample label="furniture" title="Full Vertex Enumeration of the Furniture LP">
 #### 1. Problem Setup
 Maximize $Z = 40x_1 + 30x_2$ subject to $2x_1 + x_2 \le 10$, $x_1 + 2x_2 \le 11$, and $x_1, x_2 \ge 0$.
 
@@ -34,7 +31,7 @@ Maximize $Z = 40x_1 + 30x_2$ subject to $2x_1 + x_2 \le 10$, $x_1 + 2x_2 \le 11$
 4. **Intersection of both lines:** Multiply $x_1 + 2x_2 = 11$ by $2$: $2x_1 + 4x_2 = 22$. Subtract $2x_1 + x_2 = 10 \implies 3x_2 = 12 \implies x_2^* = 4$, and $x_1^* = 11 - 2(4) = 3$. Profit: $Z^* = 40(3) + 30(4) = 240$ USD!
 </WorkedExample>
 
-<WorkedExample number="9.2" title="Cost Minimization over an Unbounded Feasible Region">
+<WorkedExample label="unbounded-region" title="Cost Minimization over an Unbounded Feasible Region">
 #### 1. Problem Setup
 Minimize $Z = 6x_1 + 4x_2$ subject to $x_1 + x_2 \ge 5$, $2x_1 + x_2 \ge 7$, and $x_1, x_2 \ge 0$.
 
@@ -45,15 +42,15 @@ Since all constraints are $\ge$, $(x_1, x_2)$ can grow arbitrarily large upward 
 3. Intersection of $x_1 + x_2 = 5$ and $2x_1 + x_2 = 7$: subtract to get $x_1^* = 2$, $x_2^* = 3 \implies Z^* = 6(2) + 4(3) = 24$!
 </WorkedExample>
 
-<WorkedExample number="9.3" title="Multiple Optima Along a Binding Edge">
+<WorkedExample title="Multiple Optima Along a Binding Edge">
 #### 1. Scenario
-Change the objective in Worked Example 9.1 to $\max \; 20x_1 + 40x_2$. Notice the objective gradient $[20, 40] = 20[1, 2]$ is an exact scalar multiple of the Finishing constraint normal $[1, 2]$!
+Change the objective in <Ref to="#furniture" /> to $\max \; 20x_1 + 40x_2$. Notice the objective gradient $[20, 40] = 20[1, 2]$ is an exact scalar multiple of the Finishing constraint normal $[1, 2]$!
 
 #### 2. Consequence
 At $(3, 4)$, $Z = 20(3) + 40(4) = 220$. At $(0, 5.5)$, $Z = 20(0) + 40(5.5) = 220$. Therefore, **every point** $\lambda(3, 4) + (1 - \lambda)(0, 5.5)$ for $\lambda \in [0, 1]$ along that edge is optimal with $Z^* = 220$!
 </WorkedExample>
 
-<WorkedExample number="9.4" title="Infeasible LP (Empty Feasible Polytope)">
+<WorkedExample label="infeasible" title="Infeasible LP (Empty Feasible Polytope)">
 #### 1. Problem Setup
 Maximize $Z = 3x_1 + 2x_2$ subject to:
 $$x_1 + x_2 \le 4, \qquad 2x_1 + 2x_2 \ge 12, \qquad x_1, x_2 \ge 0.$$
@@ -65,7 +62,7 @@ $$x_1 + x_2 \le 4, \qquad 2x_1 + 2x_2 \ge 12, \qquad x_1, x_2 \ge 0.$$
    No $(x_1, x_2)$ can satisfy both constraints simultaneously. The feasible polytope is **empty** ($\mathcal{F} = \emptyset$), so the LP is **infeasible**.
 </WorkedExample>
 
-<WorkedExample number="9.5" title="Unbounded Objective LP (Recession Ray)">
+<WorkedExample label="unbounded-objective" title="Unbounded Objective LP (Recession Ray)">
 #### 1. Problem Setup
 Maximize $Z = 2x_1 + 3x_2$ subject to:
 $$-x_1 + x_2 \le 2, \qquad x_1 - 2x_2 \le 2, \qquad x_1, x_2 \ge 0.$$
@@ -83,13 +80,13 @@ $$-x_1 + x_2 \le 2, \qquad x_1 - 2x_2 \le 2, \qquad x_1, x_2 \ge 0.$$
 </WorkedExample>
 
 <PythonCode
-  filename="ch09_graphical_lp.py"
+  filename="graphical_lp.py"
   code={`from scipy.optimize import linprog
 
 # SciPy minimizes c @ x subject to A_ub @ x <= b_ub, x >= 0.
 # For maximization, negate c and negate res.fun.
 
-# 1. Optimal LP (Worked Example 9.1): max 40*x1 + 30*x2
+# 1. Optimal LP ([[#furniture]]): max 40*x1 + 30*x2
 res_opt = linprog(
     c=[-40, -30],
     A_ub=[[2, 1], [1, 2]],
@@ -99,7 +96,7 @@ res_opt = linprog(
 )
 print(f"Optimal:   status={res_opt.status}, x*={res_opt.x}, Z*={-res_opt.fun:.2f}")
 
-# 2. Infeasible LP (Worked Example 9.4): x1 + x2 <= 4 and 2*x1 + 2*x2 >= 12
+# 2. Infeasible LP ([[#infeasible]]): x1 + x2 <= 4 and 2*x1 + 2*x2 >= 12
 res_inf = linprog(
     c=[-3, -2],
     A_ub=[[1, 1], [-2, -2]],
@@ -109,7 +106,7 @@ res_inf = linprog(
 )
 print(f"Infeasible: status={res_inf.status} ({res_inf.message})")
 
-# 3. Unbounded LP (Worked Example 9.5): max 2*x1 + 3*x2 s.t. -x1+x2<=2, x1-2*x2<=2
+# 3. Unbounded LP ([[#unbounded-objective]]): max 2*x1 + 3*x2 s.t. -x1+x2<=2, x1-2*x2<=2
 res_unb = linprog(
     c=[-2, -3],
     A_ub=[[-1, 1], [1, -2]],
@@ -121,7 +118,7 @@ print(f"Unbounded:  status={res_unb.status} ({res_unb.message})")`}
 />
 
 <NumericCheck
-  prompt="Evaluate Z = 6*x1 + 4*x2 at vertex (2, 3) in Worked Example 9.2."
+  prompt="Evaluate Z = 6*x1 + 4*x2 at vertex (2, 3) in [[#unbounded-region]]."
   answer={24}
   hint="6*2 + 4*3"
   explanation="6(2) + 4(3) = 12 + 12 = 24."
@@ -145,8 +142,8 @@ print(f"Unbounded:  status={res_unb.status} ({res_unb.message})")`}
 
 ## Exercises
 
-<Exercise number="9.1" level="Beginner" title="Slope Sensitivity">
-In Worked Example 9.1, if profit on $x_1$ drops from $40$ to $10$ while $x_2$ stays at $30$, which vertex becomes optimal?
+<Exercise level="Beginner" title="Slope Sensitivity">
+In <Ref to="#furniture" />, if profit on $x_1$ drops from $40$ to $10$ while $x_2$ stays at $30$, which vertex becomes optimal?
 <ExpandableSolution>
 
 #### 1. Intuition & Geometric / Economic Meaning
@@ -157,7 +154,7 @@ Dropping Desk profit from $40$ to $10$ USD tilts the iso-profit line $10x_1 + 30
 - Slacks $s_1 \ge 0$ (Carpentry $\text{hr}$), $s_2 \ge 0$ (Finishing $\text{hr}$); dual shadow prices $y_1^*, y_2^*$ ($\text{USD/hr}$).
 
 #### 3. Step-by-Step Vertex Enumeration
-Evaluate the new objective $Z = 10x_1 + 30x_2$ at all four extreme points from Worked Example 9.1:
+Evaluate the new objective $Z = 10x_1 + 30x_2$ at all four extreme points from <Ref to="#furniture" />:
 1. **Origin $(0, 0)$:** $Z = 10(0) + 30(0) = 0\text{ USD}$.
 2. **Carpentry $x_1$-intercept $(5, 0)$:** $Z = 10(5) + 30(0) = 50\text{ USD}$.
 3. **Intersection $(3, 4)$:** $Z = 10(3) + 30(4) = 30 + 120 = 150\text{ USD}$.
@@ -167,12 +164,12 @@ Comparing all four corner values ($0, 50, 150, 165$), the optimal vertex shifts 
 
 #### 4. Verification & Geometric Preview of Shadow Prices
 - **Primal feasibility at $(0, 5.5)$:** Only the Finishing line ($x_1 + 2x_2 = 11$) touches $(0, 5.5)$ ($s_2 = 0\text{ hr}$, binding), while Carpentry stops short at $5.5 \le 10$ ($s_1 = 4.5\text{ hr} > 0$, non-binding).
-- **Marginal value check (preview of Duality & Complementary Slackness in Chapter 13):** Because Carpentry still has $4.5$ idle hours, extra Carpentry time has zero marginal value ($y_1^* = 0\text{ USD/hr}$), whereas each extra Finishing hour adds $y_2^* = 15\text{ USD/hr}$ (so $10(0) + 11(15) = 165\text{ USD} = Z^*$, while each Desk has negative reduced cost $10 - 15 = -5\text{ USD}$).
+- **Marginal value check (preview of Duality & Complementary Slackness in <Ref to="LP-08" />):** Because Carpentry still has $4.5$ idle hours, extra Carpentry time has zero marginal value ($y_1^* = 0\text{ USD/hr}$), whereas each extra Finishing hour adds $y_2^* = 15\text{ USD/hr}$ (so $10(0) + 11(15) = 165\text{ USD} = Z^*$, while each Desk has negative reduced cost $10 - 15 = -5\text{ USD}$).
 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="9.2" level="Beginner" title="Finding Intercepts">
+<Exercise level="Beginner" title="Finding Intercepts">
 Plot the line $3x_1 + 5x_2 = 30$. What are its $x_1$- and $x_2$-intercepts?
 <ExpandableSolution>
 
@@ -200,7 +197,7 @@ Any convex combination along the segment connecting them—such as the midpoint 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="9.3" level="Intermediate" title="Detecting Unboundedness">
+<Exercise level="Intermediate" title="Detecting Unboundedness">
 Consider $\max \; 3x_1 + 2x_2$ subject to $x_1 - x_2 \le 2$ and $x_1, x_2 \ge 0$. Is this LP bounded?
 <ExpandableSolution>
 
@@ -228,7 +225,7 @@ No scalar $y_1$ can simultaneously satisfy $y_1 \ge 3$ and $y_1 \le -2$, so the 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="9.4" level="Intermediate" title="Complete Graphical Solve">
+<Exercise label="graphical-solve" level="Intermediate" title="Complete Graphical Solve">
 Solve graphically: $\max \; 5x_1 + 4x_2$ s.t. $x_1 + x_2 \le 6$, $2x_1 + x_2 \le 9$, $x_1, x_2 \ge 0$.
 <ExpandableSolution>
 
@@ -265,8 +262,8 @@ Comparing $0, 22.5, 24, 27$, the unique optimal solution is **$(x_1^*, x_2^*) = 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="9.5" level="Advanced" title="Objective Slope Range">
-In Exercise 9.4, keep $c_2 = 4$. For what range of $c_1$ does $(3, 3)$ remain optimal?
+<Exercise level="Advanced" title="Objective Slope Range">
+In <Ref to="#graphical-solve" />, keep $c_2 = 4$. For what range of $c_1$ does $(3, 3)$ remain optimal?
 <ExpandableSolution>
 
 #### 1. Intuition & Geometric / Economic Meaning
@@ -294,7 +291,7 @@ All three derivations yield **$4 \le c_1 \le 8$**.
 #### 4. Verification at Both Endpoints
 - At $c_1 = 4$: $Z(3, 3) = 4(3) + 4(3) = 24$ and $Z(0, 6) = 4(0) + 4(6) = 24$ (tie along the $x_1 + x_2 = 6$ edge, $y_1 = 4, y_2 = 0$).
 - At $c_1 = 8$: $Z(3, 3) = 8(3) + 4(3) = 36$ and $Z(4.5, 0) = 8(4.5) + 4(0) = 36$ (tie along the $2x_1 + x_2 = 9$ edge, $y_1 = 0, y_2 = 4$).
-- At nominal $c_1 = 5$ (Ex. 9.4): $y_1 = 8 - 5 = 3 > 0$ and $y_2 = 5 - 4 = 1 > 0$, confirming $(3, 3)$ is strictly optimal inside $(4, 8)$.
+- At nominal $c_1 = 5$ (<Ref to="#graphical-solve" as="short" />): $y_1 = 8 - 5 = 3 > 0$ and $y_2 = 5 - 4 = 1 > 0$, confirming $(3, 3)$ is strictly optimal inside $(4, 8)$.
 
 </ExpandableSolution>
 </Exercise>

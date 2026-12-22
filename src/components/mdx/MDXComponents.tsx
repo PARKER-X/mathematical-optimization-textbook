@@ -1,4 +1,5 @@
 import React from "react";
+import Link from "next/link";
 import { EquationBlock } from "./EquationBlock";
 import {
   ChapterSummary,
@@ -108,6 +109,17 @@ export const mdxComponents = {
       </h3>
     );
   },
+  // Prefetch is off because a chapter can link to dozens of others.
+  a: ({ href = "", children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) =>
+    href.startsWith("/") ? (
+      <Link href={href} prefetch={false} {...props}>
+        {children}
+      </Link>
+    ) : (
+      <a href={href} {...props}>
+        {children}
+      </a>
+    ),
   table: ({ children, ...props }: React.TableHTMLAttributes<HTMLTableElement>) => (
     <div className="my-6 overflow-x-auto rounded-lg border border-hairline">
       <table className="min-w-full divide-y divide-hairline text-sm" {...props}>

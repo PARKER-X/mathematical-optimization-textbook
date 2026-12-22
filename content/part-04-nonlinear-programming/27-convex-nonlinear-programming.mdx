@@ -1,32 +1,29 @@
 ---
+id: NLP-07
 title: "Convex Nonlinear Programming"
 slug: "convex-nonlinear-programming"
-part: "part-04-nonlinear-programming"
-partTitle: "Part IV: Nonlinear Programming"
-partNumber: 4
-chapterNumber: 27
 description: "Quadratic Programming (QP), Second-Order Cone Programming (SOCP), Geometric Programming, and Semidefinite Programming (SDP) in industry."
 learningObjectives:
   - "Recognize QP, QCQP, SOCP, GP, and SDP formulations."
   - "Explain why KKT conditions are both necessary and sufficient under convexity."
 prerequisites:
-  - "Chapter 26: Constrained Nonlinear Optimization"
+  - "[[NLP-05|title]]"
 readingTime: "24 min"
 ---
 
 ## 1. Problem Statement & The Hierarchy of Convex Optimization
 
-Why do quantitative funds, energy dispatchers, and robotics teams work hard to cast problems inside **Convex Optimization**? Because in general nonconvex NLP, gradient descent can stall in a poor local valley with zero proof of how far away the true optimum lies. In convex NLP ($f, g_i$ convex, $h_j$ affine), **Chapter 7** and **Chapter 26** separate KKT theory into two distinct pillars:
+Why do quantitative funds, energy dispatchers, and robotics teams work hard to cast problems inside **Convex Optimization**? Because in general nonconvex NLP, gradient descent can stall in a poor local valley with zero proof of how far away the true optimum lies. In convex NLP ($f, g_i$ convex, $h_j$ affine), **<Ref to="FND-06" />** and **<Ref to="NLP-05" />** separate KKT theory into two distinct pillars:
 - **KKT Sufficiency (Convexity + Differentiability):** Whenever $f$ and all $g_i$ are convex and differentiable and $h_j$ are affine, any point satisfying the KKT conditions is **guaranteed to be globally optimal** (no constraint qualification required for sufficiency).
 - **KKT Necessity (Slater's Condition):** Conversely, if **Slater's condition** holds (there exists a strictly feasible interior point $\tilde{x}$ with $g_i(\tilde{x}) < 0$ for nonlinear convex inequalities and $h_j(\tilde{x}) = 0$) and the functions are differentiable at a global optimum $x^*$, then KKT multipliers must exist at $x^*$ (and strong duality holds). *(Note: Euclidean norm constraints $\|A_i x + b_i\|_2 \le c_i^T x + d_i$ in SOCP are **non-differentiable at the cone tip** $A_i x + b_i = 0$, where smooth KKT gradients are replaced by subgradients or conic/Lorentz-cone duality.)*
 - **Nested Hierarchy ($\text{LP} \subset \text{Convex QP} \subset \text{Convex QCQP} \subset \text{SOCP} \subset \text{SDP}$):** Every simpler convex family sits inside the next more expressive convex cone (whereas nonconvex QPs and QCQPs fall outside this hierarchy and are NP-hard in general).
-- **Convex QP (`w^T Sigma w`):** Powers Markowitz portfolio variance minimization (**Case Study 7, Ch. 48**) and Model Predictive Control.
-- **SOCP (`||A_i x + b_i||_2 <= c_i^T x + d_i`):** Encodes Euclidean norm balls, geometric distance bounds, and **ellipsoidal uncertainty sets** (**Chapter 34**).
+- **Convex QP (`w^T Sigma w`):** Powers Markowitz portfolio variance minimization (**Case Study 7, <Ref to="APP-12" as="short" />**) and Model Predictive Control.
+- **SOCP (`||A_i x + b_i||_2 <= c_i^T x + d_i`):** Encodes Euclidean norm balls, geometric distance bounds, and **ellipsoidal uncertainty sets** (**<Ref to="UNC-02" />**).
 - **Solver Guarantee Metric:** Always verify Disciplined Convex Programming (`prob.is_dcp()`) and `prob.status in (OPTIMAL, OPTIMAL_INACCURATE)` in `CVXPY` (`Clarabel`/`OSQP`/`SCS`).
 
 ## 2. Worked Examples & CVXPY
 
-<WorkedExample number="27.1" title="Box-Constrained Least Squares as a Convex QP">
+<WorkedExample title="Box-Constrained Least Squares as a Convex QP">
 #### 1. Operational Context
 Suppose we estimate non-negative blending proportions $x \in [0, 1]^n$ matching target sensor measurements $b \approx Ax$ by minimizing squared error $\|Ax - b\|_2^2$.
 
@@ -36,7 +33,7 @@ $$\|Ax - b\|_2^2 = (Ax - b)^T(Ax - b) = x^T (A^T A) x - 2(A^T b)^T x + b^T b.$$
 For any vector $d \in \mathbb{R}^n$, $d^T (A^T A) d = \|Ad\|_2^2 \ge 0$, proving the Hessian $Q = 2A^T A \succeq 0$ is **always positive semidefinite**! Thus box-constrained regression is a **convex QP** solved globally.
 </WorkedExample>
 
-<WorkedExample number="27.2" title="Robust Linear Constraint as a Second-Order Cone (SOCP)">
+<WorkedExample title="Robust Linear Constraint as a Second-Order Cone (SOCP)">
 #### 1. Operational Context
 In portfolio or supply planning, a constraint $a^T x \le b$ has uncertain coefficients $a$ lying in an ellipsoid around nominal $\bar{a}$: $a = \bar{a} + r u$ with $\|u\|_2 \le 1$.
 
@@ -47,7 +44,7 @@ Wait—by Cauchy-Schwarz, the worst-case $u$ aligns with $x / \|x\|_2$, giving a
 </WorkedExample>
 
 <PythonCode
-  filename="ch27_socp_cvxpy.py"
+  filename="socp_cvxpy.py"
   code={`import cvxpy as cp
 import numpy as np
 
@@ -58,7 +55,7 @@ prob.solve()
 print("SOCP optimum:", np.round(x.value, 4), "Value:", round(prob.value, 4))`}
 />
 
-<WorkedExample number="27.3" title="Geometric Programming (Posynomial to Convex Log-Exp)">
+<WorkedExample title="Geometric Programming (Posynomial to Convex Log-Exp)">
 #### 1. Nonconvex Posynomial Form
 Minimize enclosure perimeter $f_0(w, h) = 2w + 8h$ subject to minimum area $w h \ge 4$ (in standard posynomial form: $4 w^{-1} h^{-1} \le 1$) with $w, h > 0$. Notice $4 w^{-1} h^{-1}$ is nonconvex in $(w, h)$!
 
@@ -70,7 +67,7 @@ $$\min_{y_1, y_2} \; \ln\!\left(2e^{y_1} + 8e^{y_2}\right) = \operatorname{LSE}(
 Log-sum-exp ($\operatorname{LSE}$) is strictly convex and $\ln(4) - y_1 - y_2 \le 0$ is affine! By KKT stationarity, $2e^{y_1} = 8e^{y_2} \implies w = 4h$; binding $wh = 4$ gives $4h^2 = 4 \implies h^* = 1, \; w^* = 4$ ($y^* = [\ln 4, 0]$), with exact optimal cost **$f_0^* = 2(4) + 8(1) = 16$**.
 </WorkedExample>
 
-<WorkedExample number="27.4" title="Semidefinite Programming (Eigenvalue & LMI Bound)">
+<WorkedExample title="Semidefinite Programming (Eigenvalue & LMI Bound)">
 #### 1. Linear Matrix Inequality (LMI) Problem
 Minimize $4x_1 + x_2$ subject to the symmetric $2 \times 2$ positive semidefinite cone constraint:
 $$X(x_1, x_2) = \begin{bmatrix} x_1 & 2 \\ 2 & x_2 \end{bmatrix} \succeq 0 \quad (\text{every eigenvalue } \lambda_k(X) \ge 0).$$
@@ -84,7 +81,7 @@ with equality when $4x_1 = x_2$ and $x_1 x_2 = 4 \implies \mathbf{x^* = (1, 4)}$
 </WorkedExample>
 
 <PythonCode
-  filename="ch27_gp_and_sdp.py"
+  filename="gp_and_sdp.py"
   code={`import cvxpy as cp
 import numpy as np
 
@@ -108,7 +105,7 @@ print(f"SDP: x*=({x1.value:.4f}, {x2.value:.4f}), opt={sdp_prob.value:.4f}, eigv
 />
 
 <NumericCheck
-  prompt="In ch27_socp_cvxpy.py (min -3*x1 - 4*x2 s.t. x1^2 + x2^2 <= 25), what is the optimal value of 3*x1 + 4*x2?"
+  prompt="In socp_cvxpy.py (min -3*x1 - 4*x2 s.t. x1^2 + x2^2 <= 25), what is the optimal value of 3*x1 + 4*x2?"
   answer={25}
   hint="By Cauchy-Schwarz, |[3, 4] . x| <= ||[3,4]||_2 * ||x||_2 = 5 * 5."
   explanation="The vector x* = (3, 4) has norm 5 and aligns with [3, 4], attaining 3(3) + 4(4) = 25 (so min = -25)."
@@ -132,7 +129,7 @@ print(f"SDP: x*=({x1.value:.4f}, {x2.value:.4f}), opt={sdp_prob.value:.4f}, eigv
 
 ## Exercises
 
-<Exercise number="27.1" level="Beginner" title="Convexity of QP">
+<Exercise level="Beginner" title="Convexity of QP">
 When is $\min \frac{1}{2} x^T Q x + c^T x$ s.t. $Ax \le b$ a convex QP?
 <ExpandableSolution>
 
@@ -153,7 +150,7 @@ $$\nabla f(x) = Q x + c, \qquad \nabla^2 f(x) = Q.$$
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="27.2" level="Beginner" title="Norm Ball Convexity">
+<Exercise level="Beginner" title="Norm Ball Convexity">
 Is the feasible set $\{x \in \mathbb{R}^n : \|x\|_2 \le 10\}$ convex?
 <ExpandableSolution>
 
@@ -174,7 +171,7 @@ Is the feasible set $\{x \in \mathbb{R}^n : \|x\|_2 \le 10\}$ convex?
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="27.3" level="Intermediate" title="Checking DCP Rules">
+<Exercise level="Intermediate" title="Checking DCP Rules">
 In CVXPY, why is `cp.sqrt(x) <= 2` rejected as nonconvex while `x >= 0` and `cp.square(x) <= 4` is accepted?
 <ExpandableSolution>
 
@@ -196,7 +193,7 @@ $$g_2'(x) = 2x, \qquad g_2''(x) = 2 > 0 \quad (\forall x \in \mathbb{R}).$$
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="27.4" level="Intermediate" title="Slater's Condition Check">
+<Exercise level="Intermediate" title="Slater's Condition Check">
 Does $\min x$ s.t. $x^2 \le 0$ satisfy Slater's condition (strict feasibility)?
 <ExpandableSolution>
 
@@ -217,7 +214,7 @@ $$g(\tilde{x}) < 0.$$
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="27.5" level="Advanced" title="Quadratic-over-Linear Perspective">
+<Exercise level="Advanced" title="Quadratic-over-Linear Perspective">
 Show that $f(x, t) = x^2 / t$ ($t > 0$) is convex in $(x, t)$ by computing its $2 \times 2$ Hessian.
 <ExpandableSolution>
 

@@ -1,10 +1,7 @@
 ---
+id: PROD-09
 title: "Four Shippable OR Micro-SaaS Blueprints: CutOpt, RosterPulse, RouteLite & PeakShave"
 slug: "four-shippable-or-micro-saas-blueprints"
-part: "part-08-optimization-saas"
-partTitle: "Part VIII: Building Optimization SaaS"
-partNumber: 8
-chapterNumber: 52
 description: "Four complete, shippable Operations Research Micro-SaaS project blueprints—CutOpt (1D/2D cutting stock via HiGHS column generation), RosterPulse (clinic & field-tech CP-SAT shift scheduling), RouteLite (VRPTW courier dispatch via OR-Tools), and PeakShave (commercial battery & EV fleet demand-ratchet LP)—complete with mathematical formulations, verified worked examples, runnable FastAPI/Pydantic kernels, and SaaS pricing tiers."
 learningObjectives:
   - "Formulate and implement 1D cutting-stock column generation + pattern MILP rounding in HiGHS (CutOpt)."
@@ -12,14 +9,14 @@ learningObjectives:
   - "Deploy a time-window Vehicle Routing Problem (VRPTW) microservice with vehicle capacities and disjunction drop penalties (RouteLite)."
   - "Optimize commercial battery dispatch under time-of-use tariffs and monthly demand ratchets via HiGHS LP (PeakShave)."
 prerequisites:
-  - "Chapter 50 (opt_saas/ Architecture)"
-  - "Chapter 51 (Production Billing, Workers & IIS UX)"
+  - "[[PROD-03]] (opt_saas/ Architecture)"
+  - "[[PROD-05]] (Production Billing, Workers & IIS UX)"
 readingTime: "65 min"
 ---
 
 ## 1. Why Vertical Micro-SaaS Wins in Operations Research
 
-General-purpose *"send us an LP matrix over REST"* APIs rarely build sustainable businesses—operations managers do not know what a sparse CSC matrix is, and OR engineers already have `scipy` and `ortools` in Python. The highest-margin OR software products wrap **one specific recurring operational pain** inside a domain-native UI while reusing the exact asynchronous `opt_saas/` infrastructure from Chapters 50 and 51 (Pydantic ingress guards, Postgres RLS + `dataset_versions`, tiered ARQ workers, Stripe metering, and Phase-I IIS action cards).
+General-purpose *"send us an LP matrix over REST"* APIs rarely build sustainable businesses—operations managers do not know what a sparse CSC matrix is, and OR engineers already have `scipy` and `ortools` in Python. The highest-margin OR software products wrap **one specific recurring operational pain** inside a domain-native UI while reusing the exact asynchronous `opt_saas/` infrastructure from <Ref to="PROD-03, PROD-05" /> (Pydantic ingress guards, Postgres RLS + `dataset_versions`, tiered ARQ workers, Stripe metering, and Phase-I IIS action cards).
 
 | Blueprint | Vertical & Buyer | Core Engine | Value Metric Sold |
 | :--- | :--- | :--- | :--- |
@@ -29,7 +26,7 @@ General-purpose *"send us an LP matrix over REST"* APIs rarely build sustainable
 | **PeakShave** | Warehouses, EV fleet depots, cold-storage plants | HiGHS LP + Demand Ratchet | Monthly utility peak-demand charge cut (`USD/kW`) |
 
 <ImportantNote title="Single-File Sync Handlers vs. Production ARQ Workers">
-For single-file readability, each blueprint below exposes a compact synchronous FastAPI endpoint (`def api_*`) so you can run it standalone with `uvicorn`. In production, drop the pure `solve_*` kernel functions straight into Chapter 51's asynchronous `202 Accepted` gateway, Postgres RLS audit ledger, and isolated `RLIMIT_AS` ARQ worker pool (`worker_pool.py`).
+For single-file readability, each blueprint below exposes a compact synchronous FastAPI endpoint (`def api_*`) so you can run it standalone with `uvicorn`. In production, drop the pure `solve_*` kernel functions straight into <Ref to="PROD-05" />'s asynchronous `202 Accepted` gateway, Postgres RLS audit ledger, and isolated `RLIMIT_AS` ARQ worker pool (`worker_pool.py`).
 </ImportantNote>
 
 ---
@@ -46,18 +43,18 @@ In the **Gilmore–Gomory Column Generation** formulation, each feasible cutting
 \text{(Master LP)} \quad & \min_{x \ge 0} \sum_{p \in \mathcal{P}} x_p \quad \text{s.t.} \quad \sum_{p \in \mathcal{P}} a_{ip} x_p \ge d_i \;\; \forall i \in \{1,\dots,m\} \\
 \text{(Pricing Subproblem)} \quad & \max_{a \in \mathbb{Z}_{\ge 0}^m} \sum_{i=1}^{m} \pi_i a_i \quad \text{s.t.} \quad \sum_{i=1}^{m} w_i a_i \le L
 \end{aligned}"
-  number="52.1"
+  label="cutting-stock"
   caption="CutOpt Gilmore–Gomory Master LP and Knapsack Pricing Subproblem; any pattern with reduced cost 1 - sum(pi_i a_i) < 0 enters the basis before final integer MILP rounding."
 />
 
 - **Extending to 2D Sheets (Plywood / Glass / Sheet Metal):** Generate 1D horizontal strips of height $h_k$ via the same knapsack pricing loop, then pack strips across sheet height $H$ (**2-stage guillotine cutting**), matching real CNC panel saws cleanly.
 
-<WorkedExample number="52.1" title="CutOpt Exact Trim Reduction on 100-Inch Steel Bars">
+<WorkedExample title="CutOpt Exact Trim Reduction on 100-Inch Steel Bars">
 
 A shop stocks $L = 100\text{ in}$ steel bars and receives an order for $d = (3, 4, 5)$ pieces of lengths $w = (45, 36, 31)\text{ in}$.
 
 1. **Naive Single-Width Cutting:** Cutting only one part type per bar yields $\lfloor 100/45 \rfloor = 2$, $\lfloor 100/36 \rfloor = 2$, and $\lfloor 100/31 \rfloor = 3$ pieces per bar, consuming $\lceil 3/2 \rceil + \lceil 4/2 \rceil + \lceil 5/3 \rceil = 2 + 2 + 2 = 6$ bars ($600\text{ in}$ total, $166\text{ in}$ waste = $27.7\%$).
-2. **Column Generation + Pattern MILP:** Total required length is $3(45) + 4(36) + 5(31) = 434\text{ in}$, giving a hard lower bound of $\lceil 434 / 100 \rceil = 5$ bars. Solving Equation (51.1) selects:
+2. **Column Generation + Pattern MILP:** Total required length is $3(45) + 4(36) + 5(31) = 434\text{ in}$, giving a hard lower bound of $\lceil 434 / 100 \rceil = 5$ bars. Solving <Ref to="#cutting-stock" as="long" /> selects:
    - $2$ bars of pattern `(1x45, 1x36, 0x31)` (used $81\text{ in}$, trim waste $19\text{ in}$ each);
    - $1$ bar of pattern `(1x45, 0x36, 1x31)` (used $76\text{ in}$, trim waste $24\text{ in}$);
    - $2$ bars of pattern `(0x45, 1x36, 2x31)` (used $98\text{ in}$, trim waste $2\text{ in}$ each).
@@ -182,11 +179,11 @@ Let $x_{e,d,s} \in \{0, 1\}$ equal $1$ if employee $e \in \mathcal{E}$ works shi
 \text{s.t.} \quad & \sum_{e \in \mathcal{E}} x_{e,d,s} \ge R_{d,s} \;\;\forall d,s, \qquad \sum_{s} x_{e,d,s} \le 1 \;\;\forall e,d \\
 & x_{e,d,\text{night}} + x_{e,d+1,\text{morning}} \le 1 \;\;\forall e,\, d \le D-2, \qquad \sum_{d,s} h_s x_{e,d,s} \le H_{\text{cap}} \;\;\forall e
 \end{aligned}"
-  number="52.2"
+  label="clinic-roster"
   caption="RosterPulse CP-SAT integer formulation balancing minimum shift coverage, single-shift-per-day, anti-clopening rest, weekly hour caps, and fairness spread."
 />
 
-<WorkedExample number="52.2" title="2-Day Clinic Roster with Forbidden Night-to-Morning Turnaround">
+<WorkedExample title="2-Day Clinic Roster with Forbidden Night-to-Morning Turnaround">
 
 Consider $4$ clinicians (`E0..E3`), $D = 2$ days, $2$ shifts per day (`morning = 8 hr`, `night = 8 hr`), demand $R_{d,s} = 1$ clinician per shift ($4$ total shift-slots), and weekly cap $H_{\text{cap}} = 16\text{ hr}$.
 
@@ -297,11 +294,10 @@ Same-day medical labs, cold-chain bakeries, and furniture fleets face strict del
 \text{s.t.} \quad & \sum_{k \in \mathcal{K}} \sum_{j} x_{ijk} + z_i = 1 \;\; \forall i \in \mathcal{N}, \qquad \sum_{i \in \mathcal{N}} q_i \sum_{j} x_{ijk} \le Q_k \;\; \forall k \\
 & t_{jk} \ge t_{ik} + s_i + \tau_{ij} - M(1 - x_{ijk}), \qquad a_i \le t_{ik} \le b_i \;\; \forall i, k
 \end{aligned}"
-  number="52.3"
   caption="RouteLite Vehicle Routing with Time Windows (VRPTW) and soft disjunction drop variables z_i in {0, 1}."
 />
 
-<WorkedExample number="52.3" title="Why Overlapping Time Windows Force a Second Courier Van">
+<WorkedExample title="Why Overlapping Time Windows Force a Second Courier Van">
 
 Suppose a depot (`node 0`) dispatches vans of capacity $Q = 10$ units to $3$ stops (`1`, `2`, `3`), each needing $q_i = 3$ units and $15\text{ min}$ service time, with $20\text{ min}$ travel between every pair of stops:
 - **Stop 1:** window `[08:00, 12:00]`
@@ -418,13 +414,13 @@ Let $g_t \ge 0$ be grid import (`kW`), $c_t, d_t \ge 0$ be battery charge/discha
 & E_{t+1} = E_t + \eta_c c_t \Delta t - \frac{1}{\eta_d} d_t \Delta t \\
 & 0 \le E_t \le E_{\max}, \quad 0 \le c_t, d_t \le P_{\max}, \quad E_T \ge E_{\text{end}}
 \end{aligned}"
-  number="52.4"
+  label="peak-shaving"
   caption="PeakShave Linear Program jointly optimizing TOU energy arbitrage and monthly demand-ratchet shaving via HiGHS."
 />
 
 Note that whenever $p_t > 0$ and round-trip efficiency $\eta_c \eta_d < 1$ (realistic lithium-ion batteries), no optimal LP solution ever charges and discharges simultaneously ($c_t d_t = 0$) because simultaneous cycling burns energy for zero benefit—no binary variables required!
 
-<WorkedExample number="52.4" title="4-Hour Microgrid Peak-Demand Shaving Verification">
+<WorkedExample label="microgrid-peak" title="4-Hour Microgrid Peak-Demand Shaving Verification">
 
 Consider a $T = 4\text{ hr}$ depot schedule ($\Delta t = 1\text{ hr}$) with building + EV load $L = [40, 100, 120, 40]\text{ kW}$, TOU prices $p = [0.10, 0.25, 0.30, 0.10]\text{ USD/kWh}$, and demand charge $D_{\text{rate}} = 15\text{ USD/kW}$. The site has a $100\text{ kWh}$ / $40\text{ kW}$ battery starting and ending at $E_0 = E_4 = 20\text{ kWh}$ (ideal $\eta_c = \eta_d = 1.0$).
 
@@ -550,7 +546,7 @@ def api_peakshave(req: PeakShaveRequest):
 </ChapterSummary>
 
 <QuickCheck
-  question="In PeakShave (Eq. 52.4), why can a pure Linear Program (no binary charge/discharge variable) prevent simultaneous battery charging and discharging in real-world storage?"
+  question="In PeakShave (Eq. [[#peak-shaving|number]]), why can a pure Linear Program (no binary charge/discharge variable) prevent simultaneous battery charging and discharging in real-world storage?"
   options={[
     "Because HiGHS automatically makes variables binary",
     "Because when p_t > 0 and round-trip efficiency eta_c * eta_d < 1, simultaneous charge/discharge wastes electricity at positive cost, so any optimal LP solution sets c_t * d_t = 0",
@@ -561,7 +557,7 @@ def api_peakshave(req: PeakShaveRequest):
 />
 
 <NumericCheck
-  prompt="In Worked Example 52.4 (PeakShave with L = [40, 100, 120, 40] kW, p = [0.10, 0.25, 0.30, 0.10] USD/kWh, D_rate = 15 USD/kW, and 100 kWh / 40 kW ideal battery), compute total dollar savings (baseline_cost - optimized_cost) in USD."
+  prompt="In [[#microgrid-peak]] (PeakShave with L = [40, 100, 120, 40] kW, p = [0.10, 0.25, 0.30, 0.10] USD/kWh, D_rate = 15 USD/kW, and 100 kWh / 40 kW ideal battery), compute total dollar savings (baseline_cost - optimized_cost) in USD."
   answer={611}
   tolerance={0.5}
   unit="USD"
@@ -571,7 +567,7 @@ def api_peakshave(req: PeakShaveRequest):
 
 ## Exercises
 
-<Exercise number="52.1" level="Intermediate" title="CutOpt Saw-Kerf Adjustment">
+<Exercise level="Intermediate" title="CutOpt Saw-Kerf Adjustment">
 In `cutopt_service.py`, why do we pass `eff_L = req.stock_length + req.kerf_width` and `lengths = [it.length + req.kerf_width]` into the knapsack constraint instead of only subtracting `kerf_width` per piece against `req.stock_length`? Test numerically with $L = 100\text{ in}$, `kerf_width = 0.25 in`, and $2$ pieces of length $50\text{ in}$ versus $2$ pieces of length $49.875\text{ in}$.
 <ExpandableSolution>
 
@@ -588,13 +584,13 @@ In `cutopt_service.py`, why do we pass `eff_L = req.stock_length + req.kerf_widt
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="52.2" level="Intermediate" title="RosterPulse Minimum Rest Extension">
+<Exercise level="Intermediate" title="RosterPulse Minimum Rest Extension">
 In `rosterpulse_service.py`, how would you extend the CP-SAT formulation if labor policy requires **at least 1 full calendar day off** whenever an employee works **3 consecutive days** (no 4-day stretches)?
 <ExpandableSolution>
 
 1. **Daily Work Indicator Variable:**
    - Notice $w_{e,d} = x_{e,d,\text{morning}} + x_{e,d,\text{night}} \in \{0, 1\}$ already equals $1$ if employee $e$ works on day $d$ and $0$ if off (because $\sum_s x_{e,d,s} \le 1$).
-2. **Sliding-Window Linear Constraint (Eq. 52.2 Extension):**
+2. **Sliding-Window Linear Constraint (Eq. <Ref to="#clinic-roster" as="number" /> Extension):**
    - For every employee $e \in \mathcal{E}$ and every starting day $d \in \{0, \dots, D - 4\}$, add one linear inequality over the 4-day sliding window:
      $$\sum_{\tau = d}^{d + 3} \left(x_{e,\tau,\text{morning}} + x_{e,\tau,\text{night}}\right) \le 3.$$
    - In Python CP-SAT:
@@ -609,7 +605,7 @@ In `rosterpulse_service.py`, how would you extend the CP-SAT formulation if labo
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="52.3" level="Intermediate" title="RouteLite Disjunction Penalty Calibration">
+<Exercise level="Intermediate" title="RouteLite Disjunction Penalty Calibration">
 In `routelite_service.py`, suppose `time_matrix` is expressed in **minutes** (typical route cost `10–240`) and an engineer accidentally sets `drop_penalty = 15`. What happens during optimization, and how should `drop_penalty` be calibrated?
 <ExpandableSolution>
 
@@ -622,7 +618,7 @@ In `routelite_service.py`, suppose `time_matrix` is expressed in **minutes** (ty
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="52.4" level="Advanced" title="PeakShave Battery Degradation & Cycling Arbitrage">
+<Exercise level="Advanced" title="PeakShave Battery Degradation & Cycling Arbitrage">
 In `peakshave_service.py`, suppose a utility enters an unusual hour with `tou_price = 0.00 USD/kWh` (free overnight wind curtailment) or `eta_c = eta_d = 1.0` in a simplified model. What degenerate behavior can occur inside `solve_peakshave`, and how does adding a small battery throughput degradation term $c_{\text{deg}} (c_t + d_t)\Delta t$ fix it?
 <ExpandableSolution>
 

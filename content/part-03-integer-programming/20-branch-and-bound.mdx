@@ -1,17 +1,14 @@
 ---
+id: IP-06
 title: "Branch and Bound"
 slug: "branch-and-bound"
-part: "part-03-integer-programming"
-partTitle: "Part III: Integer and Mixed-Integer Programming"
-partNumber: 3
-chapterNumber: 20
 description: "Deriving Branch and Bound from first principles: branching on fractional variables, incumbent tracking, best-bound pruning, fathoming, and optimality gaps."
 learningObjectives:
   - "Trace a complete Branch-and-Bound search tree manually."
   - "Apply the three fathoming/pruning rules (infeasible, bound, integer)."
   - "Interpret global lower/upper bounds and the MIP optimality gap."
 prerequisites:
-  - "Chapter 19: LP Relaxation"
+  - "[[IP-05|title]]"
 readingTime: "28 min"
 ---
 
@@ -19,7 +16,7 @@ readingTime: "28 min"
 
 With $100$ binary variables, there are $2^{100}$ combinations—impossible to enumerate. **Branch and Bound** solves the LP relaxation at the root; if $x_k = v \notin \mathbb{Z}$, it splits into $x_k \le \lfloor v \rfloor$ and $x_k \ge \lceil v \rceil$.
 
-<MermaidDiagram
+<MermaidDiagram label="search-tree"
   chart={`flowchart TD
     R["Root LP: (2.7, 1.8), Z_LP = 20.70"] --> L["Node 1 (x1 <= 2): (2, 2.5), Z_LP = 20.0"]
     R --> G["Node 2 (x1 >= 3): (3, 1.2), Z_LP = 19.8"]
@@ -31,7 +28,7 @@ With $100$ binary variables, there are $2^{100}$ combinations—impossible to en
     G1 --> G1B["Node 2A2 (x1 >= 4): Infeasible"]
     L2 --> L2A["Node 1B1 (x1 <= 1): (1, 3.5), Z_LP = 19.0 -> Pruned by Bound"]
     L2 --> L2B["Node 1B2 (x1 >= 2): Infeasible"]`}
-  caption="Figure 20.1: Exact Branch-and-Bound search tree for max 5x_1 + 4x_2 showing fractional LP nodes, integer incumbents, and pruning."
+  caption="Exact Branch-and-Bound search tree for max 5x_1 + 4x_2 showing fractional LP nodes, integer incumbents, and pruning."
 />
 
 <StepDerivation
@@ -57,7 +54,7 @@ With $100$ binary variables, there are $2^{100}$ combinations—impossible to en
 
 ## 2. Manual Worked Walkthrough
 
-<WorkedExample number="20.1" title="Manual Branch-and-Bound Walkthrough">
+<WorkedExample title="Manual Branch-and-Bound Walkthrough">
 Maximize $Z = 5x_1 + 4x_2$ subject to $x_1 + x_2 \le 4.5$, $2x_1 + x_2 \le 7.2$, $x_1, x_2 \in \mathbb{Z}_{\ge 0}$:
 1. **Root LP:** $x^* = (2.7, 1.8)$, $Z_{\text{LP}} = 20.7$ (upper bound). Branch on $x_1 = 2.7$:
 2. **Node 1 ($x_1 \le 2$):** LP gives $(2, 2.5)$, $Z_{\text{LP}} = 20.0$. Branch on $x_2 = 2.5$:
@@ -124,7 +121,7 @@ Rule 2 (pruning by bound) cannot fathom a single node until a feasible integer i
 
 ## Exercises
 
-<Exercise number="20.1" level="Beginner" title="MIP Gap">
+<Exercise level="Beginner" title="MIP Gap">
 In a minimization MILP, best incumbent is $250$ and global best lower bound is $245$. What is the relative MIP gap?
 <ExpandableSolution>
 
@@ -148,7 +145,7 @@ We have a mathematical certificate that $Z_{\text{best}} = 250$ is within $2.0\%
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="20.2" level="Beginner" title="Branching Rules">
+<Exercise level="Beginner" title="Branching Rules">
 If $x_3 = 4.65$ in an LP relaxation, what two branching constraints are created?
 <ExpandableSolution>
 
@@ -173,7 +170,7 @@ When an LP relaxation assigns $x_3 = 4.65$, that value lies strictly inside the 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="20.3" level="Intermediate" title="Minimization Pruning">
+<Exercise level="Intermediate" title="Minimization Pruning">
 Suppose we are **minimizing** cost with incumbent $Z_{\text{best}} = 420$. A node yields $Z_{\text{LP}} = 435$ with fractional variables. Should we branch further?
 <ExpandableSolution>
 
@@ -199,7 +196,7 @@ Adding branching constraints strictly shrinks the feasible region of every desce
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="20.4" level="Intermediate" title="Best-First vs Depth-First Search">
+<Exercise level="Intermediate" title="Best-First vs Depth-First Search">
 Why does **Depth-First Search (DFS)** find a first integer incumbent quickly, whereas **Best-Bound First** minimizes total nodes explored to prove optimality?
 <ExpandableSolution>
 
@@ -221,7 +218,7 @@ Modern MILP engines combine both: they perform brief DFS-style dives early to gr
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="20.5" level="Advanced" title="Why Branching Never Loses Integer Solutions">
+<Exercise level="Advanced" title="Why Branching Never Loses Integer Solutions">
 Prove that for any $x_k \in \mathbb{Z}$ and fractional $v \notin \mathbb{Z}$, $\{x_k \le \lfloor v \rfloor\} \cup \{x_k \ge \lceil v \rceil\}$ contains all integers.
 <ExpandableSolution>
 

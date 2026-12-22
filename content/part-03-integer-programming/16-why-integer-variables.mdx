@@ -1,17 +1,14 @@
 ---
+id: IP-01
 title: "Why Integer Variables?"
 slug: "why-integer-variables"
-part: "part-03-integer-programming"
-partTitle: "Part III: Integer and Mixed-Integer Programming"
-partNumber: 3
-chapterNumber: 16
 description: "Why continuous LP fails on indivisible decisions, the failure of naive rounding, and the formal distinction between Pure ILP and Mixed-Integer Linear Programming (MILP)."
 learningObjectives:
   - "Explain why rounding fractional LP optima can be infeasible or suboptimal."
   - "Distinguish Pure ILP, Binary IP, and Mixed-Integer Linear Programming (MILP)."
   - "Recognize when integrality constraints are essential."
 prerequisites:
-  - "Part II: Linear Programming"
+  - "[[part:linear-programming|title]]"
 readingTime: "22 min"
 ---
 
@@ -19,14 +16,14 @@ readingTime: "22 min"
 
 An LP tells a logistics planner to build $2.7$ warehouses and hire $1.6$ cranes. Rounding $2.7 \to 3$ violates the capital budget; rounding $2.7 \to 2$ leaves customer demand unserved! Even worse, sometimes the true integer optimum lies *far away* from the rounded LP optimum.
 
-<Definition number="16.1" title="ILP vs. MILP">
+<Definition title="ILP vs. MILP">
 - **Pure ILP:** All decision variables must be integers ($x \in \mathbb{Z}^n$) with linear objective and linear constraints.
 - **MILP:** Some variables are integer/binary ($y \in \mathbb{Z}^p$) while others remain continuous ($x \in \mathbb{R}^n$).
 </Definition>
 
 ## 2. Worked Examples: Why Rounding Fails
 
-<WorkedExample number="16.1" title="Why Naive LP Rounding Fails Both Ways">
+<WorkedExample label="rounding-fails" title="Why Naive LP Rounding Fails Both Ways">
 #### 1. Problem Setup
 Maximize $Z = 5x_1 + 4x_2$ subject to $x_1 + x_2 \le 4.5$, $2x_1 + x_2 \le 7.2$, and $x_1, x_2 \in \mathbb{Z}_{\ge 0}$.
 
@@ -37,22 +34,22 @@ Maximize $Z = 5x_1 + 4x_2$ subject to $x_1 + x_2 \le 4.5$, $2x_1 + x_2 \le 7.2$,
 4. **True Integer Optimum $(3, 1)$:** Check $3+1=4 \le 4.5$, $6+1=7 \le 7.2 \implies Z_{\text{ILP}}^* = 5(3) + 4(1) = 19$ ($+36\%$ higher than rounding down!).
 </WorkedExample>
 
-<WorkedExample number="16.2" title="High-Volume Commodities vs. Capital Equipment">
+<WorkedExample title="High-Volume Commodities vs. Capital Equipment">
 #### 1. Practical Engineering Rule
 - **Bolts / Liters ($x \approx 10,000$):** If an LP recommends $10,000.4$ bolts, rounding to $10,000$ changes total cost by $0.004\%$—keep $x$ continuous for $100\times$ faster solves.
 - **Cargo Ships / Warehouses ($y \approx 1.4$):** Rounding $1.4 \to 1$ cuts fleet capacity by $29\%$; rounding $1.4 \to 2$ blows up CapEx by $43\%$—integrality is mandatory!
 </WorkedExample>
 
-Explore below how a continuous LP optimum can sit strictly outside the discrete integer lattice (note: the interactive explorer uses objective $5x_1 + 3x_2$ over $2x_1 + x_2 \le 7.8, \; x_1 + 2x_2 \le 6$ to highlight its fractional optimum $(3.2, 1.4)$ vs integer corner $(3, 1)$, whereas Worked Example 16.1 used $5x_1 + 4x_2$):
+Explore below how a continuous LP optimum can sit strictly outside the discrete integer lattice (note: the interactive explorer uses objective $5x_1 + 3x_2$ over $2x_1 + x_2 \le 7.8, \; x_1 + 2x_2 \le 6$ to highlight its fractional optimum $(3.2, 1.4)$ vs integer corner $(3, 1)$, whereas <Ref to="#rounding-fails" /> used $5x_1 + 4x_2$):
 
 <LPRelaxationBranchBoundViz />
 
 <PythonCode
-  filename="ch16_rounding_vs_ilp.py"
+  filename="rounding_vs_ilp.py"
   code={`import numpy as np
 from scipy.optimize import LinearConstraint, linprog, milp
 
-# Worked Example 16.1: max 5*x1 + 4*x2 s.t. x1 + x2 <= 4.5, 2*x1 + x2 <= 7.2
+# [[#rounding-fails]]: max 5*x1 + 4*x2 s.t. x1 + x2 <= 4.5, 2*x1 + x2 <= 7.2
 c_max = np.array([5.0, 4.0])
 A = np.array([[1.0, 1.0], [2.0, 1.0]])
 b = np.array([4.5, 7.2])
@@ -78,7 +75,7 @@ print(f"Exact ILP:     x* = {milp_res.x.astype(int)}, Z_ILP* = {-milp_res.fun:.1
 />
 
 <NumericCheck
-  prompt="In Worked Example 16.1, the LP optimum is Z_LP = 20.7 and true integer optimum is Z_ILP = 19. What is the integrality gap (Z_LP - Z_ILP)?"
+  prompt="In [[#rounding-fails]], the LP optimum is Z_LP = 20.7 and true integer optimum is Z_ILP = 19. What is the integrality gap (Z_LP - Z_ILP)?"
   answer={1.7}
   hint="20.7 - 19"
   explanation="20.7 - 19 = 1.7."
@@ -98,7 +95,7 @@ print(f"Exact ILP:     x* = {milp_res.x.astype(int)}, Z_ILP* = {-milp_res.fun:.1
 
 ## Exercises
 
-<Exercise number="16.1" level="Beginner" title="ILP vs MILP Classification">
+<Exercise level="Beginner" title="ILP vs MILP Classification">
 In a warehouse model where $y_i \in \{0, 1\}$ opens warehouse $i$ and $x_{ij} \ge 0$ is tons shipped, is this an ILP or MILP?
 <ExpandableSolution>
 
@@ -121,7 +118,7 @@ Once the discrete decisions $y \in \{0, 1\}^m$ are fixed, the remaining problem 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="16.2" level="Beginner" title="Testing Rounded Points">
+<Exercise level="Beginner" title="Testing Rounded Points">
 For $\max \; x_1 + 5x_2$ s.t. $x_1 + 10x_2 \le 15$, $x_1 \le 4$, $x_1, x_2 \in \mathbb{Z}_{\ge 0}$, find the LP optimum and check all four integer points surrounding it.
 <ExpandableSolution>
 
@@ -148,7 +145,7 @@ Every integer point with $x_2 \ge 2$ violates $x_1 + 10x_2 \le 15$ (since $x_1 \
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="16.3" level="Intermediate" title="Extreme Rounding Failure">
+<Exercise level="Intermediate" title="Extreme Rounding Failure">
 Consider $\max \; x_1 + 25x_2$ s.t. $x_1 + 20x_2 \le 19$, $x_1, x_2 \in \mathbb{Z}_{\ge 0}$. Compare the LP optimum and its rounded-down point with the true integer optimum.
 <ExpandableSolution>
 
@@ -176,7 +173,7 @@ Naive rounding down gives $Z = 0$, losing $100\%$ of the achievable integer obje
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="16.4" level="Intermediate" title="0-1 Knapsack Enumeration">
+<Exercise level="Intermediate" title="0-1 Knapsack Enumeration">
 Solve by checking all feasible binary combinations: $\max \; 12z_1 + 9z_2 + 7z_3$ s.t. $5z_1 + 4z_2 + 3z_3 \le 8$, $z_i \in \{0, 1\}$.
 <ExpandableSolution>
 
@@ -203,7 +200,7 @@ Among all $6$ feasible binary combinations, the unique maximum is **$z^* = (1, 0
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="16.5" level="Advanced" title="Why Total Unimodularity Avoids ILP">
+<Exercise level="Advanced" title="Why Total Unimodularity Avoids ILP">
 If $Ax = b$ has a Totally Unimodular matrix $A$ and integer $b$, do we need Branch and Bound?
 <ExpandableSolution>
 

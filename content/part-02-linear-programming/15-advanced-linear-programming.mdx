@@ -1,17 +1,14 @@
 ---
+id: LP-10
 title: "Advanced Linear Programming"
 slug: "advanced-linear-programming"
-part: "part-02-linear-programming"
-partTitle: "Part II: Linear Programming"
-partNumber: 2
-chapterNumber: 15
 description: "Inside industrial LP solvers: Revised Simplex, Primal-Dual Interior-Point Methods, Karmarkar's breakthrough, sparse linear algebra, presolve, and scaling."
 learningObjectives:
   - "Contrast Simplex (boundary vertex walk) with Interior-Point Methods (central path)."
   - "Explain why presolve, scaling, and sparse LU factorizations make modern solvers 1000x faster."
   - "Understand solver tolerances and polynomial vs. exponential complexity."
 prerequisites:
-  - "Chapter 13: Duality Theory"
+  - "[[LP-08|title]]"
 readingTime: "24 min"
 ---
 
@@ -89,11 +86,11 @@ Before a single Simplex pivot or Barrier Newton step runs, **presolve** shrinks 
 
 Finally, **equilibration scaling** rescales rows and columns near $O(1)$ to keep $LU$ condition numbers small, and **crossover** converts an Interior-Point optimum on an optimal face into an exact vertex basis when Simplex sensitivity or MILP warm-starting is required.
 
-<WorkedExample number="15.1" title="Presolve Shrinking a Model Before Solving">
+<WorkedExample title="Presolve Shrinking a Model Before Solving">
 Suppose constraints include $x_1 + x_2 \le 10$, $x_1 \ge 4$, and $x_2 \ge 7$. Presolve immediately detects $x_1 + x_2 \ge 11 > 10$ (**infeasible in 0 pivots!**). Or if $x_3 = 5$ is fixed, presolve substitutes $5$ everywhere and deletes column $x_3$.
 </WorkedExample>
 
-<WorkedExample number="15.2" title="Choosing Simplex vs. Barrier in HiGHS / Gurobi">
+<WorkedExample label="simplex-or-barrier" title="Choosing Simplex vs. Barrier in HiGHS / Gurobi">
 - **10,000-node MILP tree:** Dual Simplex wins because child nodes warm-start in $2\text{--}10$ pivots.
 - **Single 2-million-variable Energy Grid LP:** Interior-Point (Barrier) solves in ~30 Newton steps where Simplex could take millions of pivots!
 </WorkedExample>
@@ -123,7 +120,7 @@ Suppose constraints include $x_1 + x_2 \le 10$, $x_1 \ge 4$, and $x_2 \ge 7$. Pr
 
 ## Exercises
 
-<Exercise number="15.1" level="Beginner" title="Why Simplex Still Dominates MILP">
+<Exercise level="Beginner" title="Why Simplex Still Dominates MILP">
 If Interior-Point runs in polynomial time, why do MILP Branch-and-Bound solvers use Dual Simplex at tree nodes?
 <ExpandableSolution>
 
@@ -149,7 +146,7 @@ While IPM guarantees $O(n^{3.5} L)$ polynomial worst-case complexity for a singl
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="15.2" level="Beginner" title="Presolve Variable Fixing">
+<Exercise level="Beginner" title="Presolve Variable Fixing">
 If $2x_1 + 3x_2 \le 12$, $x_1 \ge 6$, $x_2 \ge 0$, what does presolve deduce immediately?
 <ExpandableSolution>
 
@@ -184,7 +181,7 @@ If either $x_1 > 6$ or $x_2 > 0$, then $2x_1 + 3x_2 > 12$, confirming $(6, 0)$ i
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="15.3" level="Intermediate" title="Equilibration Scaling">
+<Exercise level="Intermediate" title="Equilibration Scaling">
 A row has coefficients $[10^{-6}, 10^{-5}, 10^{-6}]$ and RHS $10^{-5}$. How does row scaling fix it?
 <ExpandableSolution>
 
@@ -211,7 +208,7 @@ Multiplying a single constraint row by a positive constant $D_i > 0$ does not ch
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="15.4" level="Intermediate" title="Simplex vs. IPM Complexity">
+<Exercise level="Intermediate" title="Simplex vs. IPM Complexity">
 How does the iteration count of Primal-Dual IPM typically scale with problem dimension $n$ in practice?
 <ExpandableSolution>
 
@@ -235,12 +232,12 @@ Simplex walks along outer edges from corner to corner, so as dimension $n$ grows
    - **Where $n$ enters runtime:** Every single iteration must factorize and solve one sparse $n \times n$ KKT (or $m \times m$ normal-equations $A D^2 A^T$) Cholesky system, so per-iteration linear algebra cost—not iteration count—grows with $n$ and sparsity fill-in.
 
 #### 4. Verification
-Compare against the chapter's NumericCheck and Worked Example 15.2: a $2{,}000{,}000$-variable Energy Grid LP solves in roughly $30$ Newton steps (shrinking $\mu$ by $\sim 0.5$ per step over $27$–$30$ steps reaches $2^{-30} \approx 9.3 \times 10^{-10} < 10^{-8}$).
+Compare against the chapter's NumericCheck and <Ref to="#simplex-or-barrier" />: a $2{,}000{,}000$-variable Energy Grid LP solves in roughly $30$ Newton steps (shrinking $\mu$ by $\sim 0.5$ per step over $27$–$30$ steps reaches $2^{-30} \approx 9.3 \times 10^{-10} < 10^{-8}$).
 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="15.5" level="Advanced" title="Feasibility vs. Optimality Tolerance">
+<Exercise level="Advanced" title="Feasibility vs. Optimality Tolerance">
 Default solver feasibility tolerance is $\epsilon = 10^{-6}$. Why can a huge coefficient ($10^9 x_1$) combined with $10^{-6}$ tolerance cause a noticeable real-world error?
 <ExpandableSolution>
 

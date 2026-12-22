@@ -1,18 +1,15 @@
 ---
+id: STO-01
 title: "Markov Chains, Queuing Theory & MDPs"
 slug: "markov-chains-queuing-and-mdps"
-part: "part-05-advanced-or"
-partTitle: "Part V: Advanced Operations Research"
-partNumber: 5
-chapterNumber: 37
 description: "Discrete-Time Markov Chains (P^n, steady-state pi*P = pi, absorbing chains (I-Q)^(-1)), Queuing Theory (Little's Law, M/M/1, M/M/c Erlang-C staffing, M/G/1 Pollaczek-Khinchine variance trap), and Markov Decision Processes (Bellman optimality, Value Iteration, Policy Iteration, and LP Dual formulation)."
 learningObjectives:
   - "Compute n-step distributions, stationary distributions, and absorbing fundamental matrices (I - Q)^(-1) for Discrete-Time Markov Chains."
   - "Apply Little's Law, M/M/1, M/M/c (Erlang-C), and Pollaczek-Khinchine (M/G/1) formulas to size queues and diagnose service-time variance."
   - "Solve infinite-horizon discounted Markov Decision Processes via Value Iteration, Policy Iteration, and Dual Linear Programming."
 prerequisites:
-  - "Chapter 36: Dynamic Programming & Bellman Optimality"
-  - "Chapter 11: Simplex Algorithm — First Principles"
+  - "[[DYN-01|title]]"
+  - "[[LP-05|title]]"
 readingTime: "45 min"
 ---
 
@@ -32,13 +29,12 @@ Each row of the transition matrix $P \in [0, 1]^{n \times n}$ sums to $1$. By th
 
 <EquationBlock
   tex="\pi P = \pi, \qquad \sum_{i \in \mathcal{S}} \pi_i = 1, \qquad \pi_i \ge 0"
-  number="37.1"
   caption="Stationary balance equations for a Discrete-Time Markov Chain (unique when irreducible; limiting rows of P^k when also aperiodic)."
 />
 
 - **Periodic vs. Reducible Chains:** If a finite chain is irreducible but **periodic** (e.g., $P = \begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$), $P^k$ oscillates forever instead of converging, yet a **unique** stationary distribution $\pi$ ($\pi = [0.5, 0.5]$) still solves $\pi P = \pi,\; \sum_i \pi_i = 1$ as the long-run time-average occupancy. Conversely, if a chain is **reducible** (multiple closed communicating classes), stationary distributions are **not unique**—any convex combination of the stationary distributions of those closed classes satisfies $\pi P = \pi$.
 
-<WorkedExample number="37.1" title="3-State SaaS Customer Lifecycle Steady State">
+<WorkedExample title="3-State SaaS Customer Lifecycle Steady State">
 #### 1. Transition Matrix
 Every month, a user moves among `Trial (0)`, `Active Paid (1)`, and `At-Risk (2)` with matrix:
 $$
@@ -67,11 +63,10 @@ where $Q \in \mathbb{R}^{t \times t}$ tracks transient-to-transient moves and $R
 
 <EquationBlock
   tex="N = I + Q + Q^2 + \dots = (I - Q)^{-1}, \qquad \mathbf{t} = N \mathbf{1}, \qquad B = N R"
-  number="37.2"
   caption="Fundamental Matrix N (expected visits to j starting from i), expected steps to absorption t, and absorption probabilities B."
 />
 
-<WorkedExample number="37.2" title="Onboarding Funnel Absorption Analysis">
+<WorkedExample title="Onboarding Funnel Absorption Analysis">
 Let transient states be `Onboarding (0)` and `Engaged Trial (1)`, and absorbing outcomes be `Converted (2)` and `Churned (3)`:
 $$
 Q = \begin{bmatrix} 0.4 & 0.3 \\ 0.1 & 0.6 \end{bmatrix}, \qquad
@@ -97,7 +92,6 @@ John Little (1961) proved a universal conservation law requiring **zero distribu
 
 <EquationBlock
   tex="L = \lambda W, \qquad L_q = \lambda W_q, \qquad W = W_q + \mathbb{E}[S]"
-  number="37.3"
   caption="Little's Law relating mean number in system (L), arrival rate (lambda), and mean sojourn time (W)."
 />
 
@@ -123,7 +117,7 @@ $$
 P(\text{wait}) = C(c, a) = \frac{\frac{a^c}{c!\,(1 - \rho)}}{\sum_{k=0}^{c-1} \frac{a^k}{k!} + \frac{a^c}{c!\,(1 - \rho)}}, \qquad L_q = C(c, a)\frac{\rho}{1 - \rho}, \qquad W_q = \frac{L_q}{\lambda}.
 $$
 
-<WorkedExample number="37.3" title="SaaS Support Desk Staffing: 2 Agents vs. 3 Agents (Erlang-C)">
+<WorkedExample title="SaaS Support Desk Staffing: 2 Agents vs. 3 Agents (Erlang-C)">
 A B2B support queue receives $\lambda = 20$ tickets/hour, and each agent resolves $\mu = 12$ tickets/hour ($a = 20/12 = 5/3 \approx 1.667$ Erlangs). Compare $c = 2$ vs. $c = 3$ agents:
 - **$c = 2$ agents ($\rho = 20/24 = 83.33\%$):** $P(\text{wait}) = \mathbf{75.76\%}$, $L_q = 3.79$ tickets waiting, and mean wait time **$W_q = 11.36\text{ min}$**.
 - **$c = 3$ agents ($\rho = 20/36 = 55.56\%$):** $P(\text{wait}) = \mathbf{29.98\%}$, $L_q = 0.375$ tickets waiting, and mean wait time collapses to **$W_q = 1.12\text{ min}$**!
@@ -135,7 +129,6 @@ What if service times are *not* exponential, having mean $\mathbb{E}[S] = 1/\mu$
 
 <EquationBlock
   tex="L_q = \frac{\lambda^2 \sigma_S^2 + \rho^2}{2(1 - \rho)} = \frac{\rho^2 (1 + C_S^2)}{2(1 - \rho)} \qquad (\rho < 1)"
-  number="37.4"
   caption="Pollaczek-Khinchine formula for a stable M/G/1 queue (rho < 1): variance drives congestion just as strongly as utilization."
 />
 
@@ -148,14 +141,13 @@ At $\lambda = 18/\text{hr}, \mu = 24/\text{hr}$ ($\rho = 0.75$):
 
 ## 3. Markov Decision Processes (MDPs)
 
-Combine Chapter 36's Dynamic Programming with Section 1's Markov chains: at each step, an agent observes state $s \in \mathcal{S}$, picks action $a \in \mathcal{A}(s)$, earns reward $R(s, a)$, and transitions to $s'$ with probability $P(s' \mid s, a)$ under discount factor $\gamma \in [0, 1)$.
+Combine <Ref to="DYN-01" />'s Dynamic Programming with Section 1's Markov chains: at each step, an agent observes state $s \in \mathcal{S}$, picks action $a \in \mathcal{A}(s)$, earns reward $R(s, a)$, and transitions to $s'$ with probability $P(s' \mid s, a)$ under discount factor $\gamma \in [0, 1)$.
 
 ### Bellman Expectation & Bellman Optimality Equations
 For a fixed stationary policy $\pi(s)$, its value vector $V^\pi$ solves the linear system $V^\pi(s) = R(s, \pi(s)) + \gamma \sum_{s'} P(s' \mid s, \pi(s)) V^\pi(s')$. Assuming **bounded rewards $|R(s, a)| \le M < \infty$** (which holds automatically for finite state/action spaces) and discount factor $\gamma \in [0, 1)$, the unique finite optimal value function $V^*$ satisfies the nonlinear **Bellman Optimality Equation**:
 
 <EquationBlock
   tex="V^*(s) = \max_{a \in \mathcal{A}(s)} \left\{ R(s, a) + \gamma \sum_{s' \in \mathcal{S}} P(s' \mid s, a) V^*(s') \right\} \qquad \forall s \in \mathcal{S}\; \big(|R(s,a)| \le M,\; \gamma \in [0,1)\big)"
-  number="37.5"
   caption="Infinite-horizon discounted Bellman Optimality Equation for bounded rewards (gamma-contraction in l_infinity)."
 />
 
@@ -163,7 +155,7 @@ For a fixed stationary policy $\pi(s)$, its value vector $V^\pi$ solves the line
 1. **Value Iteration (VI):** Repeatedly apply the Bellman optimality backup $(\mathcal{T}V)(s) = \max_a \{R(s,a) + \gamma \sum_{s'} P(s'|s,a) V(s')\}$. Under the **$\ell_\infty$ norm** $\|V\|_\infty = \max_{s \in \mathcal{S}} |V(s)|$ (the largest absolute error across all states), $\mathcal{T}$ is a $\gamma$-contraction ($\|\mathcal{T}U - \mathcal{T}V\|_\infty \le \gamma \|U - V\|_\infty$), so by Banach's Fixed-Point Theorem $\|V_{k+1} - V^*\|_\infty \le \gamma \|V_k - V^*\|_\infty$ converges geometrically to $V^*$ from *any* $V_0$.
 2. **Policy Iteration (PI):** Alternates **Policy Evaluation** (solve the linear system $(I - \gamma P^\pi) V^\pi = R^\pi$ exactly) and **Policy Improvement** ($\pi_{\text{new}}(s) = \arg\max_a \{R(s,a) + \gamma \sum_{s'} P(s'|s,a) V^\pi(s')\}$), typically converging in far fewer iterations than VI when $|\mathcal{S}|$ is moderate.
 
-<WorkedExample number="37.4" title="2-State Cloud Compute MDP: Value Iteration & Exact Policy Check">
+<WorkedExample label="compute-mdp" title="2-State Cloud Compute MDP: Value Iteration & Exact Policy Check">
 A compute cluster is either `Healthy (0)` or `Degraded (1)` with $\gamma = 0.8$. Two actions exist: `Maintain (a=0)` and `Push Traffic (a=1)`:
 - From `Healthy (0)`: `Maintain` earns $R=6$ with $P=[0.9, 0.1]$; `Push` earns $R=10$ with $P=[0.7, 0.3]$.
 - From `Degraded (1)`: `Maintain` earns $R=1$ with $P=[0.8, 0.2]$; `Push` earns $R=4$ with $P=[0.2, 0.8]$.
@@ -190,14 +182,14 @@ Every discounted MDP can also be solved **globally as a single Linear Program** 
 
 <EquationBlock
   tex="\max_{x \ge 0} \sum_{s, a} R(s, a) x(s, a) \quad \text{s.t.} \quad \sum_{a \in \mathcal{A}(s')} x(s', a) - \gamma \sum_{s, a} P(s' \mid s, a) x(s, a) = \alpha_{s'} \quad \forall s' \in \mathcal{S}"
-  number="37.6"
+  label="mdp-dual-lp"
   caption="Dual LP of an MDP: flow conservation of discounted occupancy measures x(s, a), recovering policy pi*(a|s) = x(s,a) / sum_a' x(s,a')."
 />
 
-For Worked Example 37.4 with $\alpha = [0.5, 0.5]$, the optimal Dual LP occupancy variables are $x^*(0, \text{Push}) = \frac{185}{54} \approx 3.4259$ and $x^*(1, \text{Maintain}) = \frac{85}{54} \approx 1.5741$ (summing to $\frac{1}{1 - \gamma} = 5.0$), yielding Dual objective $10(3.4259) + 1(1.5741) = \mathbf{35.8333} = 0.5(40) + 0.5(31.6667)$—confirming LP Strong Duality!
+For <Ref to="#compute-mdp" /> with $\alpha = [0.5, 0.5]$, the optimal Dual LP occupancy variables are $x^*(0, \text{Push}) = \frac{185}{54} \approx 3.4259$ and $x^*(1, \text{Maintain}) = \frac{85}{54} \approx 1.5741$ (summing to $\frac{1}{1 - \gamma} = 5.0$), yielding Dual objective $10(3.4259) + 1(1.5741) = \mathbf{35.8333} = 0.5(40) + 0.5(31.6667)$—confirming LP Strong Duality!
 
 <PythonCode
-  filename="ch37_markov_queuing_mdp.py"
+  filename="markov_queuing_mdp.py"
   code={`import math
 import numpy as np
 
@@ -298,7 +290,7 @@ print("MDP V*:", [round(v, 4) for v in V_opt], "| Optimal Policy:", pol_opt)`}
 
 ## Exercises
 
-<Exercise number="37.1" level="Beginner" title="Two-State Steady-State Balance">
+<Exercise level="Beginner" title="Two-State Steady-State Balance">
 A server alternates between `Up (0)` and `Down (1)` with daily transition matrix $P = \begin{bmatrix} 0.9 & 0.1 \\ 0.6 & 0.4 \end{bmatrix}$. Find its stationary availability $\pi_0$.
 <ExpandableSolution>
 
@@ -310,7 +302,7 @@ Substituting into $\pi_0 + \frac{1}{6}\pi_0 = 1$ gives $\frac{7}{6}\pi_0 = 1 \im
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="37.2" level="Beginner" title="Little's Law in Warehouse Fulfillment">
+<Exercise level="Beginner" title="Little's Law in Warehouse Fulfillment">
 An e-commerce fulfillment center ships $\lambda = 240$ orders/hour, and on average $L = 360$ open orders are inside the warehouse at any moment. What is the average order fulfillment time $W$?
 <ExpandableSolution>
 
@@ -321,7 +313,7 @@ $$W = \frac{L}{\lambda} = \frac{360\text{ orders}}{240\text{ orders/hr}} = \math
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="37.3" level="Intermediate" title="Absorbing Chain Expected Steps">
+<Exercise level="Intermediate" title="Absorbing Chain Expected Steps">
 Suppose a single transient state `Review` returns to itself with probability $0.6$, moves to `Approved` with probability $0.3$, and moves to `Rejected` with probability $0.1$. How many review cycles does a ticket spend before a final decision, and what is its approval probability?
 <ExpandableSolution>
 
@@ -333,7 +325,7 @@ Here $Q = [0.6]$ and $R = [0.3,\; 0.1]$.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="37.4" level="Intermediate" title="M/G/1 Variance Reduction">
+<Exercise level="Intermediate" title="M/G/1 Variance Reduction">
 A diagnostic clinic averages $\lambda = 4$ patients/hour ($\mathbb{E}[S] = 12\text{ min} = 0.2\text{ hr}$, so $\rho = 0.80$). Currently $\sigma_S = 12\text{ min}$ ($C_S^2 = 1$). If standardized triage cuts $\sigma_S$ in half to $6\text{ min}$ ($C_S^2 = 0.25$) without changing the $12\text{ min}$ mean, how much does expected queue wait $W_q$ drop?
 <ExpandableSolution>
 
@@ -345,8 +337,8 @@ Cutting service standard deviation by $50\%$ removes **$18\text{ minutes}$ ($37.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="37.5" level="Advanced" title="Constrained MDP via Dual Occupancy Measures">
-Why does the Dual LP (Equation 36.6) make it trivial to enforce an expected safety or budget cap $\sum_{s,a} C(s, a) x(s, a) \le B$ that standard Value Iteration cannot handle directly?
+<Exercise level="Advanced" title="Constrained MDP via Dual Occupancy Measures">
+Why does the Dual LP (Equation <Ref to="#mdp-dual-lp" as="number" />) make it trivial to enforce an expected safety or budget cap $\sum_{s,a} C(s, a) x(s, a) \le B$ that standard Value Iteration cannot handle directly?
 <ExpandableSolution>
 
 **Intuition & Structural Insight:**

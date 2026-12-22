@@ -1,17 +1,14 @@
 ---
+id: NLP-05
 title: "Constrained Nonlinear Optimization"
 slug: "constrained-nonlinear-optimization"
-part: "part-04-nonlinear-programming"
-partTitle: "Part IV: Nonlinear Programming"
-partNumber: 4
-chapterNumber: 26
 description: "Equality and inequality constraints in NLP: Lagrange multipliers, the Lagrangian, constraint qualifications, and the Karush-Kuhn-Tucker (KKT) conditions."
 learningObjectives:
   - "Formulate the Lagrangian for equality and inequality constraints."
   - "State and apply all four KKT conditions."
   - "Interpret Lagrange multipliers as nonlinear shadow prices."
 prerequisites:
-  - "Chapter 25: Gradient-Based Optimization"
+  - "[[NLP-03|title]]"
 readingTime: "30 min"
 ---
 
@@ -19,7 +16,7 @@ readingTime: "30 min"
 
 For $\min f(x)$ s.t. $g_i(x) \le 0, \; h_j(x) = 0$, define $\mathcal{L}(x, \mu, \lambda) = f(x) + \sum_i \mu_i g_i(x) + \sum_j \lambda_j h_j(x)$.
 
-<Theorem number="26.1" title="KKT Necessary Conditions">
+<Theorem title="KKT Necessary Conditions">
 Under a constraint qualification (such as LICQ or MFCQ in general NLPs, or Slater's condition for convex problems), any local minimum $x^*$ satisfies:
 1. **Stationarity:** $\nabla f(x^*) + \sum_i \mu_i^* \nabla g_i(x^*) + \sum_j \lambda_j^* \nabla h_j(x^*) = 0$
 2. **Primal Feasibility:** $g_i(x^*) \le 0, \quad h_j(x^*) = 0$
@@ -54,7 +51,7 @@ evaluated *not* over all of $\mathbb{R}^n$, but only over the **critical cone** 
 $$\mathcal{C}(x^*, \mu^*) = \left\{ d \in \mathbb{R}^n : \begin{aligned} &\nabla h_j(x^*)^T d = 0 && \forall j = 1, \dots, p, \\ &\nabla g_i(x^*)^T d = 0 && \forall i \in \mathcal{A}(x^*) \text{ with } \mu_i^* > 0, \\ &\nabla g_i(x^*)^T d \le 0 && \forall i \in \mathcal{A}(x^*) \text{ with } \mu_i^* = 0 \end{aligned} \right\}.$$
 When only equality constraints are present (or under strict complementarity $\mu_i^* > 0$ for all $i \in \mathcal{A}(x^*)$), $\mathcal{C}(x^*, \mu^*)$ reduces to the linear **tangent space** $\mathcal{T}(x^*) = \{d \in \mathbb{R}^n : \nabla h_j(x^*)^T d = 0, \; \nabla g_i(x^*)^T d = 0 \;\; \forall i \in \mathcal{A}(x^*)\}$.
 
-<Theorem number="26.2" title="Second-Order Necessary and Sufficient KKT Conditions">
+<Theorem label="second-order-kkt" title="Second-Order Necessary and Sufficient KKT Conditions">
 Suppose $f, g_i, h_j \in C^2$:
 1. **Second-Order Necessary Condition (SONC):** If $x^*$ is a local minimum and LICQ holds, then with the unique KKT multipliers $(\mu^*, \lambda^*)$,
    $$d^T \nabla^2_{xx}\mathcal{L}(x^*, \mu^*, \lambda^*) d \ge 0 \qquad \forall d \in \mathcal{C}(x^*, \mu^*).$$
@@ -63,7 +60,7 @@ Suppose $f, g_i, h_j \in C^2$:
    then $x^*$ is a **strict local minimum** of the constrained problem (with no constraint qualification needed for sufficiency).
 </Theorem>
 
-<WorkedExample number="26.1" title="Strict Constrained Minimum When Objective Hessian Is Indefinite">
+<WorkedExample label="indefinite-hessian" title="Strict Constrained Minimum When Objective Hessian Is Indefinite">
 #### 1. Problem Setup
 Minimize $f(x_1, x_2) = 2x_1^2 - x_2^2$ subject to $h(x_1, x_2) = x_1 - x_2 = 0$.
 
@@ -74,12 +71,12 @@ Minimize $f(x_1, x_2) = 2x_1^2 - x_2^2$ subject to $h(x_1, x_2) = x_1 - x_2 = 0$
 2. **First-Order KKT at $x^* = (0, 0)$:** $\nabla f(0, 0) = [0, 0]^T$ and $\nabla h(0, 0) = [1, -1]^T \neq \mathbf{0}$ (LICQ holds), so $\lambda^* = 0$ satisfies $\nabla_x \mathcal{L}(0, 0, 0) = \mathbf{0}$ and $h(0, 0) = 0$.
 3. **Restrict $\nabla^2_{xx}\mathcal{L}$ to the Tangent Plane $\nabla h(x^*)^T d = 0$:** The tangent space consists of directions $d$ satisfying $d_1 - d_2 = 0$, i.e., $d = [t, t]^T$ for $t \in \mathbb{R}$. For every $d \in \mathcal{C}(x^*) \setminus \{\mathbf{0}\}$ ($t \neq 0$):
    $$d^T \nabla^2_{xx}\mathcal{L}(0, 0, 0)\, d = \begin{bmatrix} t & t \end{bmatrix} \begin{bmatrix} 4 & 0 \\ 0 & -2 \end{bmatrix} \begin{bmatrix} t \\ t \end{bmatrix} = 4t^2 - 2t^2 = 2t^2 > 0.$$
-4. **Conclusion:** By SOSC (Theorem 26.2), $x^* = (0, 0)$ is a **strict constrained local minimum**! Indeed, along the feasible line $x_1 = x_2$, $f(x_1, x_1) = 2x_1^2 - x_1^2 = x_1^2$ curves strictly upward because the equality constraint forbids moving along the negative-curvature axis $(0, 1)^T$.
+4. **Conclusion:** By SOSC (<Ref to="#second-order-kkt" />), $x^* = (0, 0)$ is a **strict constrained local minimum**! Indeed, along the feasible line $x_1 = x_2$, $f(x_1, x_1) = 2x_1^2 - x_1^2 = x_1^2$ curves strictly upward because the equality constraint forbids moving along the negative-curvature axis $(0, 1)^T$.
 </WorkedExample>
 
 ## 4. Worked Examples: Solving KKT by Hand
 
-<WorkedExample number="26.2" title="Equality-Constrained Lagrange Multiplier Step by Step">
+<WorkedExample label="lagrange-step" title="Equality-Constrained Lagrange Multiplier Step by Step">
 #### 1. Geometric Problem
 Find the point $(x_1, x_2)$ on the line $x_1 + 2x_2 = 10$ that is closest to the origin—i.e., minimize $f(x_1, x_2) = x_1^2 + x_2^2$ subject to $h(x_1, x_2) = x_1 + 2x_2 - 10 = 0$.
 
@@ -92,7 +89,7 @@ Find the point $(x_1, x_2)$ on the line $x_1 + 2x_2 = 10$ that is closest to the
 4. **Recover $x^*$ and $f^*$:** $x_1^* = 2, \; x_2^* = 4$, and $f^* = 2^2 + 4^2 = 20$.
 </WorkedExample>
 
-<WorkedExample number="26.3" title="Active vs. Inactive KKT Case Analysis">
+<WorkedExample title="Active vs. Inactive KKT Case Analysis">
 #### 1. Problem Setup
 Minimize $f(x_1, x_2) = (x_1 - 3)^2 + (x_2 - 2)^2$ subject to $g(x_1, x_2) = x_1 + x_2 - 3 \le 0$.
 
@@ -105,7 +102,7 @@ Because Complementary Slackness says $\mu^* (x_1^* + x_2^* - 3) = 0$, either $\m
 </WorkedExample>
 
 <NumericCheck
-  prompt="In Worked Example 26.2 (min x1^2 + x2^2 s.t. x1 + 2x2 = 10), what is the minimum objective value x1*^2 + x2*^2?"
+  prompt="In [[#lagrange-step]] (min x1^2 + x2^2 s.t. x1 + 2x2 = 10), what is the minimum objective value x1*^2 + x2*^2?"
   answer={20}
   hint="x* = (2, 4)"
   explanation="2^2 + 4^2 = 4 + 16 = 20."
@@ -129,7 +126,7 @@ Because Complementary Slackness says $\mu^* (x_1^* + x_2^* - 3) = 0$, either $\m
 
 ## Exercises
 
-<Exercise number="26.1" level="Beginner" title="KKT Inequality">
+<Exercise level="Beginner" title="KKT Inequality">
 Minimize $(x - 4)^2$ subject to $x \le 2$. Find $x^*$ and $\mu^*$.
 <ExpandableSolution>
 
@@ -153,7 +150,7 @@ Minimize $(x - 4)^2$ subject to $x \le 2$. Find $x^*$ and $\mu^*$.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="26.2" level="Beginner" title="Sign of Inequality Multiplier">
+<Exercise level="Beginner" title="Sign of Inequality Multiplier">
 For $\min f(x)$ s.t. $g(x) \le 0$, why must $\mu^* \ge 0$?
 <ExpandableSolution>
 
@@ -175,15 +172,15 @@ For $\min f(x)$ s.t. $g(x) \le 0$, why must $\mu^* \ge 0$?
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="26.3" level="Intermediate" title="Lagrange Multiplier Sensitivity">
-In Worked Example 26.1 ($x_1 + 2x_2 = 10$, $f^* = 20$, $\lambda^* = -4$), if RHS increases to $10.1$, approximate the new $f^*$.
+<Exercise level="Intermediate" title="Lagrange Multiplier Sensitivity">
+In <Ref to="#indefinite-hessian" /> ($x_1 + 2x_2 = 10$, $f^* = 20$, $\lambda^* = -4$), if RHS increases to $10.1$, approximate the new $f^*$.
 <ExpandableSolution>
 
 **Intuition & Geometry:** Pushing the constraint line $x_1 + 2x_2 = b$ outward from $b = 10$ to $b = 10.1$ moves the feasible set slightly farther from the origin. Consequently, the smallest circle $x_1^2 + x_2^2 = r^2$ kissing that line must expand. The Lagrange multiplier $\lambda^*$ encodes the exact first-order growth rate (shadow price) of $f^*$ with respect to $b$.
 
 **Symbols & Conditions:** Objective $f(x_1, x_2) = x_1^2 + x_2^2$ and parameterized equality constraint $h(x_1, x_2; b) = x_1 + 2x_2 - b = 0$. Lagrangian:
 $$\mathcal{L}(x_1, x_2, \lambda; b) = x_1^2 + x_2^2 + \lambda(x_1 + 2x_2 - b).$$
-From Worked Example 26.1 at $b = 10$: $x^*(10) = (2, 4)$, $f^*(10) = 20$, and $\lambda^*(10) = -4$.
+From <Ref to="#indefinite-hessian" /> at $b = 10$: $x^*(10) = (2, 4)$, $f^*(10) = 20$, and $\lambda^*(10) = -4$.
 
 **Step-by-Step Envelope Theorem & Exact Comparison:**
 1. **Derive Sensitivity via Envelope Theorem:** Along the smooth optimal solution $x^*(b)$, constraint feasibility $h(x^*(b); b) = 0$ holds identically, so $f^*(b) = \mathcal{L}(x^*(b), \lambda^*(b); b)$. Differentiating with respect to $b$:
@@ -198,7 +195,7 @@ From Worked Example 26.1 at $b = 10$: $x^*(10) = (2, 4)$, $f^*(10) = 20$, and $\
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="26.4" level="Intermediate" title="Two-Variable KKT System">
+<Exercise level="Intermediate" title="Two-Variable KKT System">
 Minimize $x_1^2 + x_2^2$ subject to $x_1 + x_2 \ge 6$. Find $x^*$ and $\mu^*$.
 <ExpandableSolution>
 
@@ -225,7 +222,7 @@ By Complementary Slackness $\mu(6 - x_1 - x_2) = 0$:
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="26.5" level="Advanced" title="Failure of LICQ Counterexample">
+<Exercise level="Advanced" title="Failure of LICQ Counterexample">
 Minimize $x$ subject to $x^2 \le 0$ ($g(x) = x^2$). Clearly $x^* = 0$ is optimal, yet show that the KKT stationarity condition fails at $x^* = 0$!
 <ExpandableSolution>
 

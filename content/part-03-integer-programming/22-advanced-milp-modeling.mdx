@@ -1,17 +1,14 @@
 ---
+id: IP-08
 title: "Advanced MILP Modeling"
 slug: "advanced-milp-modeling"
-part: "part-03-integer-programming"
-partTitle: "Part III: Integer and Mixed-Integer Programming"
-partNumber: 3
-chapterNumber: 22
 description: "Indicator constraints, SOS1/SOS2 piecewise linear functions, symmetry breaking, warm starts, lazy constraints, and why formulation quality beats solver tuning."
 learningObjectives:
   - "Model piecewise linear functions using SOS2 variables."
   - "Eliminate symmetric search trees using symmetry-breaking constraints."
   - "Use warm starts and lazy constraints for large combinatorial models."
 prerequisites:
-  - "Chapter 21: Cutting Plane Methods"
+  - "[[IP-07|title]]"
 readingTime: "24 min"
 ---
 
@@ -23,7 +20,6 @@ Real supply contracts are rarely purely linear or cleanly binary: freight tariff
 
 <EquationBlock
   tex="x = \sum_{k=1}^K \lambda_k a_k, \qquad \hat{f}(x) = \sum_{k=1}^K \lambda_k f(a_k), \qquad \sum_{k=1}^K \lambda_k = 1, \quad \lambda \in \text{SOS2}"
-  number="22.1"
   caption="Piecewise linear approximation via SOS2 convex combinations."
 />
 
@@ -31,7 +27,7 @@ Real supply contracts are rarely purely linear or cleanly binary: freight tariff
 
 ## 2. Worked Examples: Symmetry Breaking & Lazy Constraints
 
-<WorkedExample number="22.1" title="Breaking Fleet Symmetry to Slash Search Trees">
+<WorkedExample title="Breaking Fleet Symmetry to Slash Search Trees">
 #### 1. Why Identical Trucks Create Exponential Waste
 Suppose $4$ identical delivery trucks ($t = 1, 2, 3, 4$) serve regional routes with total route loads $L_t$ and activation binaries $y_t \in \{0, 1\}$. If $2$ trucks are needed, swapping truck IDs creates $\binom{4}{2} = 6$ (and for $10$ trucks, $10! = 3.6 \times 10^6$) **mathematically identical** optimal solutions! Branch-and-Bound wastes hours proving they all have the same cost.
 
@@ -41,7 +37,7 @@ $$y_1 \ge y_2 \ge y_3 \ge y_4, \qquad L_1 \ge L_2 \ge L_3 \ge L_4.$$
 This collapses $4! = 24$ symmetric permutations down to **one canonical branch** without losing the optimal cost!
 </WorkedExample>
 
-<WorkedExample number="22.2" title="Lazy Subtour Elimination in Traveling Salesman (TSP)">
+<WorkedExample title="Lazy Subtour Elimination in Traveling Salesman (TSP)">
 #### 1. The Combinatorial Constraint Explosion
 In a $50$-city TSP, requiring every subset $S \subset V$ ($2 \le |S| \le 48$) to have no isolated subtour needs $2^{50} - 2 \approx 10^{15}$ linear constraints—impossible to fit in RAM!
 
@@ -49,7 +45,7 @@ In a $50$-city TSP, requiring every subset $S \subset V$ ($2 \le |S| \le 48$) to
 Start the MILP with only the $2n$ degree constraints ($\sum_j x_{ij} = 1, \sum_i x_{ij} = 1$). Whenever Branch-and-Bound finds an integer candidate $x^*$, inspect its connected components in $O(n)$ time: if a disconnected subtour $S$ exists (e.g., $1 \to 2 \to 3 \to 1$), dynamically inject $\sum_{i,j \in S} x_{ij} \le |S| - 1$ as a **lazy constraint** and continue!
 </WorkedExample>
 
-<WorkedExample number="22.3" title="SOS2 Piecewise-Linear Procurement + Indicator Constraint">
+<WorkedExample title="SOS2 Piecewise-Linear Procurement + Indicator Constraint">
 #### 1. Operational Setup
 A plant must procure $D = 200\text{ tons}$ from two suppliers:
 - **Supplier A ($x_A \in [0, 400]$):** Piecewise-linear volume discount across breakpoints $a = [0, 100, 250, 400]$ with cumulative costs $f_A(a) = [0, 600, 1200, 1575]\text{ USD}$ (marginal rates `6 USD/t`, `4 USD/t`, and `2.5 USD/t`).
@@ -65,7 +61,7 @@ $$z_1 + z_2 + z_3 = 1, \qquad \lambda_1 \le z_1, \quad \lambda_2 \le z_1 + z_2, 
 </WorkedExample>
 
 <PythonCode
-  filename="ch22_piecewise_sos2.py"
+  filename="piecewise_sos2.py"
   code={`import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
 
@@ -136,7 +132,7 @@ Compare how Big-$M$ tightness impacts solver relaxation bounds below:
 
 ## Exercises
 
-<Exercise number="22.1" level="Beginner" title="SOS1 vs SOS2">
+<Exercise level="Beginner" title="SOS1 vs SOS2">
 What is the difference between SOS1 and SOS2?
 <ExpandableSolution>
 
@@ -157,7 +153,7 @@ Let $\lambda = (\lambda_1, \lambda_2, \dots, \lambda_K)$ be an ordered set of no
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="22.2" level="Beginner" title="Warm Start Purpose">
+<Exercise level="Beginner" title="Warm Start Purpose">
 Why is passing a known feasible heuristic solution (`warm start`) helpful at the start of an MILP solve?
 <ExpandableSolution>
 
@@ -179,7 +175,7 @@ Note that a warm start does **not** tighten the LP lower bound $Z_{\text{LP}}(\t
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="22.3" level="Intermediate" title="SOS2 Weight Interpolation">
+<Exercise level="Intermediate" title="SOS2 Weight Interpolation">
 Breakpoints are $a = [0, 10, 30]$ with $f(a) = [0, 50, 90]$. Using $\lambda = [0, 0.5, 0.5]$, what are $x$ and $\hat{f}(x)$?
 <ExpandableSolution>
 
@@ -207,7 +203,7 @@ The segment between $(10, 50)$ and $(30, 90)$ has slope $\frac{90 - 50}{30 - 10}
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="22.4" level="Intermediate" title="Indicator Constraint Advantage">
+<Exercise level="Intermediate" title="Indicator Constraint Advantage">
 Why do solvers support indicator constraints (`y == 1 -> a^T x <= b`) as an alternative to Big-$M$?
 <ExpandableSolution>
 
@@ -229,7 +225,7 @@ Important caveat: if a **tight** valid bound $M$ (such as $M = 35$) *is* known, 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="22.5" level="Advanced" title="Symmetry Breaking for Bin Packing">
+<Exercise level="Advanced" title="Symmetry Breaking for Bin Packing">
 In Bin Packing with $B$ identical bins ($y_j \in \{0, 1\}$ open, $x_{ij} \in \{0, 1\}$ item $i$ in bin $j$), write two symmetry-breaking inequalities.
 <ExpandableSolution>
 

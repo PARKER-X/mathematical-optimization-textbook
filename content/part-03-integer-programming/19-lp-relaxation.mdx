@@ -1,17 +1,14 @@
 ---
+id: IP-05
 title: "LP Relaxation"
 slug: "lp-relaxation"
-part: "part-03-integer-programming"
-partTitle: "Part III: Integer and Mixed-Integer Programming"
-partNumber: 3
-chapterNumber: 19
 description: "Why dropping integrality gives provable bounds, the integrality gap, tight vs. weak formulations, and valid inequalities."
 learningObjectives:
   - "Construct the LP relaxation of any ILP/MILP."
   - "Compute the integrality gap and explain why tighter formulations solve exponentially faster."
   - "Explore LP relaxation vs. integer lattice points interactively."
 prerequisites:
-  - "Chapter 18: Integer Programming Formulations"
+  - "[[IP-03|title]]"
 readingTime: "24 min"
 ---
 
@@ -19,11 +16,11 @@ readingTime: "24 min"
 
 Discrete optimization problems cannot use Simplex directly because their feasible points sit isolated on the integer grid $\mathbb{Z}^n$ rather than forming a smooth polygon. If we temporarily delete the integer constraint ($z_i \in \{0, 1\} \to 0 \le z_i \le 1$), we obtain the **LP Relaxation**:
 - **Why Beginners Need It:** The LP relaxation solves in milliseconds and provides a **provable optimistic bound**—for maximization, the integer optimum can *never* exceed $Z_{\text{LP}}^*$ (and for minimization, can never drop below $Z_{\text{LP}}^*$).
-- **Why SaaS Engineers Care About Gap Tightness:** The difference $|Z_{\text{LP}}^* - Z_{\text{MILP}}^*|$ is the **integrality gap**. Weak Big-$M$ constants create huge gaps (`90%+`), forcing **Branch-and-Bound (Chapter 20)** and **Case Study 2 (Chapter 46)** to explore millions of nodes; tight formulations cut solve times from hours to milliseconds!
+- **Why SaaS Engineers Care About Gap Tightness:** The difference $|Z_{\text{LP}}^* - Z_{\text{MILP}}^*|$ is the **integrality gap**. Weak Big-$M$ constants create huge gaps (`90%+`), forcing **Branch-and-Bound (<Ref to="IP-06" />)** and **Case Study 2 (<Ref to="APP-06" />)** to explore millions of nodes; tight formulations cut solve times from hours to milliseconds!
 
 <LPRelaxationBranchBoundViz />
 
-<Theorem number="19.1" title="LP Relaxation Bound, Meyer's Theorem & Monotonic Tightening">
+<Theorem title="LP Relaxation Bound, Meyer's Theorem & Monotonic Tightening">
 Let $F_{\text{MILP}} = \{(x, y) \in \mathbb{R}^n \times \mathbb{Z}^p : Ax + Gy \le b\}$ and let $P_{\text{LP}} = \{(x, y) \in \mathbb{R}^{n+p} : Ax + Gy \le b\}$ be its LP relaxation, with $(A, G, b)$ having **rational data**. Assume $F_{\text{MILP}} \neq \emptyset$ and the objective $c^T x + d^T y$ is **bounded** on $P_{\text{LP}}$ (or use the extended-real convention $\max \emptyset = -\infty$, $\min \emptyset = +\infty$). For maximizing $c^T x + d^T y$:
 $$Z_{\text{MILP}}^* \le Z_{\text{LP}}^* \qquad (\text{and } Z_{\text{LP}}^* \le Z_{\text{MILP}}^* \text{ for minimization}).$$
 By **Meyer's Theorem**, because $(A, G, b)$ is rational, $\operatorname{conv}(F_{\text{MILP}})$ is itself a polyhedron, so whenever $F_{\text{MILP}} \neq \emptyset$ and the MILP objective is bounded above, $Z_{\text{MILP}}^*$ is finite and attained. Moreover, adding any valid inequality $\alpha^T x + \beta^T y \le \gamma$ satisfied by all points in $F_{\text{MILP}}$ yields a tighter polyhedron $P_{\text{LP}}' \subseteq P_{\text{LP}}$ satisfying $Z_{\text{MILP}}^* \le Z_{\text{LP}}'^* \le Z_{\text{LP}}^*$.
@@ -39,7 +36,7 @@ When a valid inequality cuts off fractional points of $P_{\text{LP}}$ while pres
 
 ## 2. Tight Formulations Win
 
-<WorkedExample number="19.1" title="Aggregated vs. Disaggregated Facility Location (First Principles)">
+<WorkedExample title="Aggregated vs. Disaggregated Facility Location (First Principles)">
 #### 1. Operational Setup
 Consider a single warehouse ($f_1 = 1000$ USD fixed opening cost, capacity $K_1 = 500$ units) serving one customer whose demand is $d_1 = 20$ units ($x_{11} = 20$). Clearly, in any integer solution $y_1^* = 1$ and fixed cost $= 1000$ USD.
 
@@ -52,7 +49,7 @@ Consider a single warehouse ($f_1 = 1000$ USD fixed opening cost, capacity $K_1 
 
 > **What is a Valid Inequality?** A **valid inequality** is any linear inequality that is satisfied by *every* true integer-feasible solution, even though it cuts off fractional corners of a loose LP relaxation—shrinking the integrality gap without losing a single valid discrete plan.
 
-<WorkedExample number="19.2" title="Deriving Chvátal-Gomory (CG) Cuts on a Fractional Tableau">
+<WorkedExample title="Deriving Chvátal-Gomory (CG) Cuts on a Fractional Tableau">
 #### 1. Integer Program & Fractional LP Relaxation
 Maximize $Z = x_1 + 2x_2$ subject to:
 $$2x_1 + 2x_2 + s_1 = 7 \quad (R_1), \qquad -x_1 + 2x_2 + s_2 = 2 \quad (R_2), \qquad x_1, x_2 \in \mathbb{Z}_{\ge 0}, \;\; s_1, s_2 \ge 0.$$
@@ -75,7 +72,7 @@ Adding both CG cuts restricts the LP corner to $(2, 1)$ with $Z_{\text{LP}}'^* =
 </WorkedExample>
 
 <PythonCode
-  filename="ch19_relaxation_gap.py"
+  filename="relaxation_gap.py"
   code={`import numpy as np
 from scipy.optimize import LinearConstraint, linprog, milp
 
@@ -127,7 +124,7 @@ Experiment with how $M$ controls the relaxation gap below:
 
 ## Exercises
 
-<Exercise number="19.1" level="Beginner" title="Integrality Gap">
+<Exercise level="Beginner" title="Integrality Gap">
 If an MILP minimization problem has $Z_{\text{LP}}^* = 80$ and $Z_{\text{MILP}}^* = 100$, what is the relative integrality gap?
 <ExpandableSolution>
 
@@ -150,7 +147,7 @@ Verify direction: $Z_{\text{LP}}^* = 80 \le 100 = Z_{\text{MILP}}^*$, consistent
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="19.2" level="Beginner" title="LP Relaxation Bound Direction">
+<Exercise level="Beginner" title="LP Relaxation Bound Direction">
 In a **minimization** MILP, can the LP relaxation optimum ever be strictly *greater* than the MILP optimum?
 <ExpandableSolution>
 
@@ -176,7 +173,7 @@ Therefore **no**, in minimization $Z_{\text{LP}}^*$ can **never** be strictly gr
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="19.3" level="Intermediate" title="Ideal Formulation">
+<Exercise level="Intermediate" title="Ideal Formulation">
 What is the **convex hull** of all feasible integer points called, and what is the integrality gap if we formulate over it directly?
 <ExpandableSolution>
 
@@ -198,7 +195,7 @@ When formulated over the **integer hull** $\text{conv}(P \cap \mathbb{Z}^n)$, th
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="19.4" level="Intermediate" title="Valid Inequality Check">
+<Exercise level="Intermediate" title="Valid Inequality Check">
 For $3x_1 + 3x_2 \le 7$ with $x_1, x_2 \in \mathbb{Z}_{\ge 0}$, is $x_1 + x_2 \le 2$ a valid inequality?
 <ExpandableSolution>
 
@@ -223,7 +220,7 @@ Scaling an inequality by a positive constant does not change the continuous half
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="19.5" level="Advanced" title="Weak vs. Strong Linking Comparison">
+<Exercise level="Advanced" title="Weak vs. Strong Linking Comparison">
 In a network with $10$ customers of demand $d_j = 15$ and a warehouse of capacity $K = 300$, compare the minimum fractional $y_{\text{LP}}$ required to serve $3$ customers under $x_{11}+x_{12}+x_{13} \le 300 y$ vs. adding $x_{1j} \le 15 y$.
 <ExpandableSolution>
 

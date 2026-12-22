@@ -1,4 +1,6 @@
 export interface ChapterMeta {
+  /** Permanent ID such as LP-05. Numbers change when chapters are inserted; this does not. */
+  id: string;
   title: string;
   slug: string;
   part: string;

@@ -1,17 +1,14 @@
 ---
+id: LP-09
 title: "Sensitivity and Post-Optimality Analysis"
 slug: "sensitivity-and-post-optimality-analysis"
-part: "part-02-linear-programming"
-partTitle: "Part II: Linear Programming"
-partNumber: 2
-chapterNumber: 14
 description: "Interpreting shadow prices, allowable RHS and objective ranges, reduced costs, and parametric what-if analysis without re-solving from scratch."
 learningObjectives:
   - "Interpret shadow prices and allowable increases/decreases."
   - "Use reduced costs to evaluate unprofitable products."
   - "Determine when the optimal basis remains unchanged under parameter perturbations."
 prerequisites:
-  - "Chapter 13: Duality Theory"
+  - "[[LP-08|title]]"
 readingTime: "24 min"
 ---
 
@@ -20,7 +17,7 @@ readingTime: "24 min"
 Suppose an overtime contractor offers extra Assembly hours at $15$ USD/hr. Should management accept? Instead of re-running the model for every price, **sensitivity analysis** reads the answer directly from the optimal basis $B$:
 - Shadow price $y_2^*$ tells you the exact marginal profit per extra hour—**valid for the current basis $B$ under nondegeneracy, and only as long as $B^{-1}(b + \Delta b) \ge 0$** (the allowable RHS range)!
 
-> **Nondegeneracy & Standard-Form Degeneracy Caveat:** In standard form ($Ax = b,\; x \ge 0$ with $m$ linearly independent constraints), a basic feasible solution is **nondegenerate** when all $m$ basic variables are strictly positive ($x_B > 0$), and **degenerate** when fewer than $m$ basic variables are strictly positive (at least one basic variable equals $0$). Under **nondegeneracy**, the optimal basis $B$ is unique, the shadow price vector $y^{*T} = c_B^T B^{-1}$ is unique, and $B^{-1}(b + \Delta b) \ge 0$ defines a non-empty interval around $\Delta b = 0$. At a **degenerate** optimum, multiple bases represent the same corner and multiple dual optima can coexist, so $y^{*T} = c_B^T B^{-1}$ depends on which basis $B$ the solver reports, an allowable increase or decrease can collapse to $0$, and left-hand vs. right-hand shadow prices can differ (see Exercise 14.5).
+> **Nondegeneracy & Standard-Form Degeneracy Caveat:** In standard form ($Ax = b,\; x \ge 0$ with $m$ linearly independent constraints), a basic feasible solution is **nondegenerate** when all $m$ basic variables are strictly positive ($x_B > 0$), and **degenerate** when fewer than $m$ basic variables are strictly positive (at least one basic variable equals $0$). Under **nondegeneracy**, the optimal basis $B$ is unique, the shadow price vector $y^{*T} = c_B^T B^{-1}$ is unique, and $B^{-1}(b + \Delta b) \ge 0$ defines a non-empty interval around $\Delta b = 0$. At a **degenerate** optimum, multiple bases represent the same corner and multiple dual optima can coexist, so $y^{*T} = c_B^T B^{-1}$ depends on which basis $B$ the solver reports, an allowable increase or decrease can collapse to $0$, and left-hand vs. right-hand shadow prices can differ (see <Ref to="#degenerate-prices" />).
 
 Drag the Assembly capacity $b_2$ slider below to watch the shadow price stay constant inside $[5, 20]$ and suddenly jump outside it:
 
@@ -49,7 +46,7 @@ Drag the Assembly capacity $b_2$ slider below to watch the shadow price stay con
 
 ## 2. Worked Examples: RHS Range, Objective Range & New Products
 
-<WorkedExample number="14.1" title="Deriving the Exact Allowable RHS Range">
+<WorkedExample label="allowable-rhs" title="Deriving the Exact Allowable RHS Range">
 For $\max \; 40x_1 + 30x_2$ s.t. $2x_1 + x_2 \le 10$, $x_1 + 2x_2 \le 11 + \Delta b_2$, the optimal basis is $B = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ with $B^{-1} = \frac{1}{3}\begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}$.
 Keeping $x_B = B^{-1} \begin{bmatrix} 10 \\ 11 + \Delta b_2 \end{bmatrix} \ge 0$ requires:
 - $x_1 = \frac{9 - \Delta b_2}{3} \ge 0 \implies \Delta b_2 \le 9$ (upper limit $b_2 \le 20$).
@@ -57,7 +54,7 @@ Keeping $x_B = B^{-1} \begin{bmatrix} 10 \\ 11 + \Delta b_2 \end{bmatrix} \ge 0$
 Within $b_2 \in [5, 20]$, $y_2^* = \frac{20}{3} \approx 6.67$ USD/hr is exact!
 </WorkedExample>
 
-<WorkedExample number="14.2" title="Pricing a Candidate New Product via Dual Shadow Prices">
+<WorkedExample title="Pricing a Candidate New Product via Dual Shadow Prices">
 #### 1. Business Question
 Engineering proposes launching Product $P_3$ earning $35$ USD/unit, consuming $1\text{ hr}$ of Carpentry ($y_1^* = 50/3$ USD/hr) and $2\text{ hr}$ of Finishing ($y_2^* = 20/3$ USD/hr). Should we manufacture $P_3$?
 
@@ -67,7 +64,7 @@ $$\text{Imputed Resource Cost} = 1\left(\frac{50}{3}\right) + 2\left(\frac{20}{3
 Since $P_3$ earns $35$ USD/unit against an opportunity cost of $30$ USD/unit, its reduced cost is $\bar{c}_3 = 35 - 30 = +5 > 0$: **$P_3$ increases total profit by $+5$ USD per unit** and should enter production!
 </WorkedExample>
 
-<WorkedExample number="14.3" title="Deriving Allowable Objective-Coefficient (c_j) Ranges">
+<WorkedExample title="Deriving Allowable Objective-Coefficient (c_j) Ranges">
 #### 1. Problem Setup
 In the Furniture LP ($\max \; c_1 x_1 + c_2 x_2$ with nominal $c = [40, 30]^T$ and constraints $2x_1 + x_2 \le 10$, $x_1 + 2x_2 \le 11$), the optimal basis at $(3, 4)$ is $B = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ with $B^{-1} = \frac{1}{3}\begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}$, and non-basic columns are the two slacks $N = I_2$ ($c_N = [0, 0]^T$).
 
@@ -88,7 +85,7 @@ $$y^T = c_B^T B^{-1} \ge 0.$$
 </WorkedExample>
 
 <PythonCode
-  filename="ch14_sensitivity_ranges.py"
+  filename="sensitivity_ranges.py"
   code={`import numpy as np
 from scipy.optimize import linprog
 
@@ -131,7 +128,7 @@ for r, (j, name) in enumerate(zip(B_idx, ["c1 (Desk)", "c2 (Table)"])):
 />
 
 <NumericCheck
-  prompt="In Worked Example 14.1 (where y2* = 20/3 USD/hr on [5, 20]), if b2 increases from 11 to 17 (+6 hours, still inside [5, 20]), by how many USD does optimal profit Z* increase?"
+  prompt="In [[#allowable-rhs]] (where y2* = 20/3 USD/hr on [5, 20]), if b2 increases from 11 to 17 (+6 hours, still inside [5, 20]), by how many USD does optimal profit Z* increase?"
   answer={40}
   unit="USD"
   hint="Delta Z = y2* * Delta b2 = (20/3) * 6."
@@ -156,7 +153,7 @@ for r, (j, name) in enumerate(zip(B_idx, ["c1 (Desk)", "c2 (Table)"])):
 
 ## Exercises
 
-<Exercise number="14.1" level="Beginner" title="Evaluating a New Product">
+<Exercise level="Beginner" title="Evaluating a New Product">
 A product has profit $c_{\text{new}} = 25$ USD and uses $2$ machining hours ($y_1^* = 10$) and $1$ assembly hour ($y_2^* = 20$). Should we produce it?
 <ExpandableSolution>
 
@@ -181,7 +178,7 @@ Introducing column $x_{\text{new}}$ adds the dual constraint $2y_1 + 1y_2 \ge c_
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="14.2" level="Beginner" title="Non-Binding Resource Value">
+<Exercise level="Beginner" title="Non-Binding Resource Value">
 If Warehouse Space has slack $= 200\text{ sq ft}$ at optimality, how much should the company pay to rent $1$ extra sq ft?
 <ExpandableSolution>
 
@@ -193,7 +190,7 @@ At the current optimal production plan, $200\text{ sq ft}$ of Warehouse Space si
 - $y_{\text{wh}}^*$ (shadow price of Warehouse Space, in $\text{USD/sq ft}$).
 
 #### 3. Step-by-Step Complementary Slackness Proof
-1. **Apply Complementary Slackness (Theorem 13.1):**
+1. **Apply Complementary Slackness (<Ref to="LP-08#duality" />):**
    At optimality, every constraint satisfies:
    $$y_{\text{wh}}^* \cdot s_{\text{wh}} = 0.$$
 2. **Substitute $s_{\text{wh}} = 200 > 0$:**
@@ -206,8 +203,8 @@ With $b_{\text{wh}}' = b_{\text{wh}} + 1$, the original primal optimum $x^*$ rem
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="14.3" level="Intermediate" title="Computing Allowable b1 Range">
-In Worked Example 14.1, hold $b_2 = 11$ fixed and find the allowable range for $b_1 = 10 + \Delta b_1$ where $B = \{x_1, x_2\}$ stays feasible.
+<Exercise label="allowable-b1" level="Intermediate" title="Computing Allowable b1 Range">
+In <Ref to="#allowable-rhs" />, hold $b_2 = 11$ fixed and find the allowable range for $b_1 = 10 + \Delta b_1$ where $B = \{x_1, x_2\}$ stays feasible.
 <ExpandableSolution>
 
 #### 1. Intuition & Geometric Meaning
@@ -238,7 +235,7 @@ Throughout $b_1 \in [5.5, 22]$, the dual prices $y_1^* = 50/3\text{ USD/hr}$ and
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="14.4" level="Intermediate" title="100% Rule Intuition">
+<Exercise level="Intermediate" title="100% Rule Intuition">
 If both $b_1$ increases by half of its allowable increase AND $b_2$ increases by half of its allowable increase simultaneously, does the basis $B$ stay feasible?
 <ExpandableSolution>
 
@@ -257,7 +254,7 @@ The set of all right-hand-side vectors $b$ for which basis $B$ stays feasible is
    $$\begin{aligned} B^{-1}(b^0 + \Delta b) &= B^{-1}\!\left(\frac{1}{2}\bigl(b^0 + \Delta b_1^{\max} e_1\bigr) + \frac{1}{2}\bigl(b^0 + \Delta b_2^{\max} e_2\bigr)\right) \\ &= \frac{1}{2} B^{-1}\!\left(b^0 + \Delta b_1^{\max} e_1\right) + \frac{1}{2} B^{-1}\!\left(b^0 + \Delta b_2^{\max} e_2\right) \\ &= \frac{1}{2} x_B^{(1)} + \frac{1}{2} x_B^{(2)} \ge 0. \end{aligned}$$
 3. **Connection to the $100\%$ Rule:** In general, any combination with $\sum_i \frac{|\Delta b_i|}{\Delta b_i^{\text{allow}}} \le 1$ is a convex combination of single-parameter shifts (plus $b^0$), guaranteeing $B^{-1}(b^0 + \Delta b) \ge 0$. Here $0.5 + 0.5 = 1.0 \le 1$, so **yes**, $B$ stays feasible (and optimal, since $\bar{c}$ does not depend on $b$)!
 
-#### 4. Numeric Verification on Worked Example 14.1 & Exercise 14.3
+#### 4. Numeric Verification on <Ref to="#allowable-rhs" /> & <Ref to="#allowable-b1" />
 Using $\Delta b_1^{\max} = 12$ ($b_1: 10 \to 22$) and $\Delta b_2^{\max} = 9$ ($b_2: 11 \to 20$), take half of each: $\Delta b_1 = 6$ ($b_1 = 16$) and $\Delta b_2 = 4.5$ ($b_2 = 15.5$):
 $$x_B = B^{-1} \begin{bmatrix} 16 \\ 15.5 \end{bmatrix} = \frac{1}{3} \begin{bmatrix} 2(16) - 15.5 \\ -16 + 2(15.5) \end{bmatrix} = \frac{1}{3} \begin{bmatrix} 16.5 \\ 15 \end{bmatrix} = \begin{bmatrix} 5.5 \\ 5 \end{bmatrix} \ge 0.$$
 Both $x_1 = 5.5 \ge 0$ and $x_2 = 5 \ge 0$ stay feasible, and profit increases by $y_1^*(6) + y_2^*(4.5) = \frac{50}{3}(6) + \frac{20}{3}(4.5) = 100 + 30 = 130\text{ USD}$ (checking directly: $40(5.5) + 30(5) = 220 + 150 = 370 = 240 + 130\text{ USD}$).
@@ -265,7 +262,7 @@ Both $x_1 = 5.5 \ge 0$ and $x_2 = 5 \ge 0$ stay feasible, and profit increases b
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="14.5" level="Advanced" title="Degenerate Shadow Prices">
+<Exercise label="degenerate-prices" level="Advanced" title="Degenerate Shadow Prices">
 At a degenerate vertex where a binding constraint has $0$ slack *and* a basic variable equals $0$, can the left-hand and right-hand shadow prices differ?
 <ExpandableSolution>
 
