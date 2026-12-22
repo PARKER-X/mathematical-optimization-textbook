@@ -14,14 +14,15 @@ import {
 } from "lucide-react";
 
 interface BlockProps {
+  id?: string;
   title?: string;
   number?: string;
   children: React.ReactNode;
 }
 
-export function Definition({ title, number, children }: BlockProps) {
+export function Definition({ id, title, number, children }: BlockProps) {
   return (
-    <div className="academic-callout brutal-card my-7 overflow-hidden border-l-[5px] !border-l-[#5eead4]">
+    <div id={id} className="academic-callout scroll-mt-20 brutal-card my-7 overflow-hidden border-l-[5px] !border-l-[#5eead4]">
       <div className="flex items-center gap-2 border-b border-hairline bg-[var(--bg-subtle)]/60 px-5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
         <BookMarked className="h-3.5 w-3.5" />
         <span>
@@ -36,9 +37,9 @@ export function Definition({ title, number, children }: BlockProps) {
   );
 }
 
-export function Theorem({ title, number, children }: BlockProps) {
+export function Theorem({ id, title, number, children }: BlockProps) {
   return (
-    <div className="academic-callout brutal-card my-7 overflow-hidden !bg-[#ede8da]/50 dark:!bg-[#1f222a]">
+    <div id={id} className="academic-callout scroll-mt-20 brutal-card my-7 overflow-hidden !bg-[#ede8da]/50 dark:!bg-[#1f222a]">
       <div className="flex items-center gap-2 border-b border-[var(--border-color)]/30 bg-[var(--bg-subtle)] px-5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
         <Compass className="h-3.5 w-3.5" />
         <span>
@@ -69,9 +70,9 @@ export function Proof({ title, children }: { title?: string; children: React.Rea
   );
 }
 
-export function WorkedExample({ title, number, children }: BlockProps) {
+export function WorkedExample({ id, title, number, children }: BlockProps) {
   return (
-    <div className="academic-callout brutal-card my-8 overflow-hidden">
+    <div id={id} className="academic-callout scroll-mt-20 brutal-card my-8 overflow-hidden">
       <div className="flex items-center gap-2 border-b-[1.5px] border-[var(--border-color)] bg-[#ede8da]/75 dark:bg-[#22252c] px-5 sm:px-6 py-3 font-mono text-xs font-bold uppercase tracking-wider text-ink">
         <Lightbulb className="h-4 w-4 text-[#d97706] dark:text-[#fcd34d]" />
         <span>
@@ -143,6 +144,7 @@ export function ChapterSummary({ children }: { children: React.ReactNode }) {
 }
 
 interface ExerciseProps {
+  id?: string;
   number?: string;
   level?: "Beginner" | "Intermediate" | "Advanced";
   title?: string;
@@ -150,6 +152,7 @@ interface ExerciseProps {
 }
 
 export function Exercise({
+  id,
   number,
   level = "Intermediate",
   title,
@@ -163,7 +166,7 @@ export function Exercise({
         : "bg-[#fcd34d] text-slate-950";
 
   return (
-    <div className="academic-callout brutal-card my-6 p-5 sm:p-6">
+    <div id={id} className="academic-callout scroll-mt-20 brutal-card my-6 p-5 sm:p-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-2.5">
         <span className="font-serif text-[1.05em] font-bold text-ink">
           Exercise{number ? ` ${number}` : ""}

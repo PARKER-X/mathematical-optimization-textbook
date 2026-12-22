@@ -1,0 +1,220 @@
+---
+id: IP-02
+title: "Binary Decision Variables"
+slug: "binary-decision-variables"
+description: "Encoding yes/no business rules, AND/OR logic, implications, mutual exclusivity, conditional constraints, indicator constraints, and Big-M pitfalls."
+learningObjectives:
+  - "Translate logical rules (AND, OR, IF-THEN, XOR) into linear inequalities over {0, 1}."
+  - "Formulate fixed-charge activation constraints using tight Big-M bounds."
+  - "Explain why oversized Big-M values cripple Branch-and-Bound solvers."
+prerequisites:
+  - "[[IP-01|title]]"
+readingTime: "26 min"
+---
+
+## 1. Binary Switches as Linear Algebra
+
+Let $z_A, z_B \in \{0, 1\}$ represent yes/no decisions:
+- **Mutual exclusivity (at most one):** $z_A + z_B \le 1$
+- **Implication ($B \implies A$):** $z_B \le z_A$
+- **At least one ($A \lor B$):** $z_A + z_B \ge 1$
+- **Fixed-charge activation ($x > 0 \implies z = 1$):** $0 \le x \le M z$
+
+| Logical Rule | Linear Encoding ($z \in \{0, 1\}$) | Meaning |
+| :--- | :--- | :--- |
+| **AND** ($z = z_A \land z_B$) | $z \le z_A, \; z \le z_B, \; z \ge z_A + z_B - 1$ | $z = 1$ iff both $A$ and $B$ hold |
+| **OR** ($A \lor B$) | $z_A + z_B \ge 1$ | At least one of $A, B$ is chosen |
+| **XOR** ($A \oplus B$) | $z_A + z_B = 1$ | Exactly one of $A, B$ is chosen |
+| **Implication** ($B \implies A$) | $z_B \le z_A$ | Selecting $B$ forces selecting $A$ |
+| **Indicator** ($z = 1 \implies a^T x \le b$) | $a^T x \le b + M(1 - z)$ | Activates linear rule only when $z = 1$ |
+
+## 2. The Big-M Trap (Interactive Experiment)
+
+<CommonMistake title="The Big-M Trap">
+Setting $M = 10^9$ in $x \le M z$ creates a loose LP relaxation where $z = 10^{-7}$ permits $x = 100$ without paying the fixed cost! Always derive the **tightest valid upper bound $M$** from machine capacity or demand.
+</CommonMistake>
+
+Drag $M$ from $8$ (tightest valid bound) to $1000$ below and watch the LP relaxation collapse:
+
+<BigMRelaxationGapViz />
+
+## 3. Worked Examples
+
+<WorkedExample title="Conditional Minimum Batch Size (Semi-Continuous)">
+#### 1. Operational Rule
+If manufacturing line $A$ is turned on ($z_A = 1$), machine calibration requires producing **at least $50$ units** and capacity caps production at **$200$ units**. If the line is off ($z_A = 0$), production must be **zero** ($x_A = 0$).
+
+#### 2. Step-by-Step Verification
+Combine two linear bounds using binary switch $z_A \in \{0, 1\}$:
+$$50 z_A \le x_A \le 200 z_A.$$
+- **Test $z_A = 0$:** $0 \le x_A \le 0 \implies x_A = 0$ (forced off!).
+- **Test $z_A = 1$:** $50 \le x_A \le 200$ (valid operating batch!).
+</WorkedExample>
+
+<WorkedExample title="Either-Or Disjunctive Constraints via Big-M">
+#### 1. Problem Setup
+A factory must satisfy **at least one** of two alternative compliance rules:
+- Rule 1: $2x_1 + x_2 \le 10$
+- Rule 2: $x_1 + 3x_2 \le 12$
+where physical limits guarantee $2x_1 + x_2 \le 30$ and $x_1 + 3x_2 \le 37$ everywhere.
+
+#### 2. Deriving the Exact Linearization
+Introduce a binary selector $z \in \{0, 1\}$ ($z = 0$ enforces Rule 1; $z = 1$ enforces Rule 2) and tight Big-$M$ slacks $M_1 = 30 - 10 = 20$, $M_2 = 37 - 12 = 25$:
+$$2x_1 + x_2 \le 10 + 20 z, \qquad x_1 + 3x_2 \le 12 + 25(1 - z).$$
+- If $z = 0$: Rule 1 ($2x_1 + x_2 \le 10$) is enforced, while Rule 2 becomes $x_1 + 3x_2 \le 37$ (always satisfied).
+- If $z = 1$: Rule 1 relaxes to $\le 30$, while Rule 2 ($x_1 + 3x_2 \le 12$) is enforced!
+</WorkedExample>
+
+<NumericCheck
+  prompt="In min 50z + 2x s.t. x >= 8, x <= M*z (0 <= z <= 1), if someone lazily sets M = 200 instead of 8, what fractional value does z take in the LP relaxation?"
+  answer={0.04}
+  tolerance={0.005}
+  hint="z_LP = 8 / M."
+  explanation="z_LP = 8 / 200 = 0.04, paying only 2 USD of the 50 USD fixed cost in the LP relaxation!"
+/>
+
+<ChapterSummary>
+- Binary variables convert discrete business logic into linear inequalities.
+- Tight **Big-$M$** constants are the single highest-leverage modeling habit in MILP.
+</ChapterSummary>
+
+<QuickCheck
+  question="How do you linearly encode 'If facility B is opened (z_B = 1), then facility A must also be opened (z_A = 1)'?"
+  options={[
+    "z_A + z_B <= 1",
+    "z_B <= z_A",
+    "z_A <= z_B",
+  ]}
+  correctIndex={1}
+  explanation="When z_B = 1, z_B <= z_A forces 1 <= z_A, so z_A must equal 1. When z_B = 0, z_A is free to be 0 or 1."
+/>
+
+## Exercises
+
+<Exercise level="Beginner" title="Mutual Exclusivity">
+Model: "Choose at most $2$ out of $4$ candidate suppliers $S_1, S_2, S_3, S_4$."
+<ExpandableSolution>
+
+**1. Intuition & First-Principles Motivation:**
+Continuous variables cannot model discrete selection counts cleanly: a fractional vector like $(0.5, 0.5, 0.5, 0.5)$ sums to $2$ while partially using all four suppliers. Restricting each indicator to $\{0, 1\}$ makes the linear sum $\sum_{i=1}^4 z_i$ equal the exact cardinality of active suppliers, slicing off every hypercube corner with $3$ or $4$ active choices.
+
+**2. Variables & Units:**
+- For $i \in \{1, 2, 3, 4\}$, let $z_i \in \{0, 1\}$ (dimensionless binary): $1$ if supplier $S_i$ is selected, $0$ otherwise.
+
+**3. Algebraic Formulation & Complete Cardinality Check:**
+$$z_1 + z_2 + z_3 + z_4 \le 2, \qquad z_i \in \{0, 1\} \;\; \forall i \in \{1, 2, 3, 4\}.$$
+Verify every possible count $k = \sum_{i=1}^4 z_i$ across all $2^4 = 16$ binary vectors:
+- $k = 0$ ($1$ vector): $0 \le 2$ (feasible).
+- $k = 1$ ($\binom{4}{1} = 4$ vectors): $1 \le 2$ (feasible).
+- $k = 2$ ($\binom{4}{2} = 6$ vectors): $2 \le 2$ (feasible).
+- $k = 3$ ($\binom{4}{3} = 4$ vectors): $3 > 2$ (excluded).
+- $k = 4$ ($1$ vector): $4 > 2$ (excluded).
+
+**4. Bound & Feasibility Verification:**
+Exactly $1 + 4 + 6 = 11$ binary vectors satisfy the inequality—precisely all subsets of at most $2$ suppliers. Combined with $0 \le z_i \le 1$, this cardinality inequality is already as tight as possible in $\{0, 1\}^4$ (no fractional extreme points exist when combined solely with box bounds $0 \le z_i \le 1$, because a single row with unit coefficients is Totally Unimodular).
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Conditional Minimum Batch Size">
+Suppose if a factory produces product $A$ ($z_A = 1$), it must produce at least $50$ units and at most $200$ units; if $z_A = 0$, $x_A = 0$. Write the constraints.
+<ExpandableSolution>
+
+**1. Intuition & First-Principles Motivation:**
+A semi-continuous variable $x_A \in \{0\} \cup [50, 200]$ has a forbidden gap $(0, 50)$, making the feasible set non-convex. No pure continuous linear system can exclude $(0, 50)$ without introducing a binary switch $z_A$ that separates the "off" point $0$ from the "on" interval $[50, 200]$. Pairing the exact minimum batch $50$ and exact capacity $200$ yields the tightest possible formulation.
+
+**2. Variables & Parameters:**
+- $z_A \in \{0, 1\}$ (dimensionless binary): $1$ if production line $A$ is turned on, $0$ if off.
+- $x_A \in \mathbb{R}_{\ge 0}$ (or $\mathbb{Z}_{\ge 0}$, units of product $A$ produced).
+- Parameters: minimum batch $L = 50$ units, maximum capacity $U = 200$ units.
+
+**3. Algebraic Formulation & Logic Table Verification:**
+$$50 z_A \le x_A \le 200 z_A, \qquad z_A \in \{0, 1\}.$$
+Verify both binary states:
+- **Case $z_A = 0$ (line off):** Substituting $z_A = 0$ gives $0 \le x_A \le 0$, forcing $x_A = 0$.
+- **Case $z_A = 1$ (line on):** Substituting $z_A = 1$ gives $50 \le x_A \le 200$, enforcing both the minimum batch size and capacity cap.
+
+**4. Optimality & Ideal-Hull Verification:**
+Notice that under the LP relaxation ($0 \le z_A \le 1$), every feasible $(x_A, z_A)$ satisfies $(x_A, z_A) = (1 - z_A)(0, 0) + z_A(x_A/z_A, 1)$ when $z_A > 0$, with $50 \le x_A/z_A \le 200$. Thus $50 z_A \le x_A \le 200 z_A$ with $0 \le z_A \le 1$ is the **exact convex hull** (ideal formulation) of $\{(0, 0)\} \cup ([50, 200] \times \{1\})$, ensuring no tighter linear relaxation of this constraint exists!
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Either-Or Constraint">
+Model the rule: either $x \le 10$ OR $x \ge 25$ (with $0 \le x \le 50$).
+<ExpandableSolution>
+
+**1. Intuition & First-Principles Motivation:**
+The union $[0, 10] \cup [25, 50]$ is disconnected (non-convex) because of the forbidden gap $(10, 25)$. Linear inequalities alone always intersect to form a convex interval, so we introduce a binary selector $z \in \{0, 1\}$ that turns one bound on while relaxing the other by the **tightest** valid Big-$M$ slack derived from $0 \le x \le 50$.
+
+**2. Variables & Parameters:**
+- $x \in [0, 50]$ (continuous or integer decision variable).
+- $z \in \{0, 1\}$: selector where $z = 0$ enforces $x \le 10$ and $z = 1$ enforces $x \ge 25$.
+
+**3. Deriving Tight Big-$M$ Constants & Logic Table Verification:**
+1. **Upper disjunction $x \le 10 + M_1 z$:** When $z = 1$, $x$ can take values up to $50$, so we need $10 + M_1 \ge 50 \implies M_1 = 50 - 10 = 40$.
+2. **Lower disjunction $x \ge 25 - M_2(1 - z)$:** When $z = 0$, $x$ can drop down to $0$, so we need $25 - M_2 \le 0 \implies M_2 = 25$, simplifying $25 - 25(1 - z)$ to $25z$.
+3. **Complete linear model:**
+   $$0 \le x \le 50, \qquad x \le 10 + 40z, \qquad x \ge 25z, \qquad z \in \{0, 1\}.$$
+4. **Verify both cases:**
+   - **Case $z = 0$:** $x \le 10 + 0 = 10$ and $x \ge 0$, yielding $x \in [0, 10]$.
+   - **Case $z = 1$:** $x \le 10 + 40 = 50$ and $x \ge 25$, yielding $x \in [25, 50]$.
+
+**4. Bound & Convex-Hull Verification:**
+With tight constants $M_1 = 40$ and $M_2 = 25$, the constraints $x \le 10 + 40z$ and $x \ge 25z$ together with $0 \le z \le 1$ form the **exact convex hull** of $([0, 10] \times \{0\}) \cup ([25, 50] \times \{1\})$—the vertices in $(x, z)$-space are $(0, 0), (10, 0), (25, 1), (50, 1)$, so no tighter linear Big-$M$ formulation exists. By contrast, a lazy $M = 1000$ would allow a point inside the gap like $x = 18$ at $z = 0.008$, badly weakening the LP relaxation.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Linearizing Binary Product (AND Gate)">
+Given $z_1, z_2 \in \{0, 1\}$, introduce $w \in \{0, 1\}$ such that $w = 1 \iff z_1 = 1 \text{ AND } z_2 = 1$ using linear constraints.
+<ExpandableSolution>
+
+**1. Intuition & First-Principles Motivation:**
+The product $w = z_1 z_2$ is bilinear (nonlinear) and cannot appear directly in an MILP. Over the four corners $(z_1, z_2) \in \{0, 1\}^2$, the points $(0, 0, 0)$, $(1, 0, 0)$, $(0, 1, 0)$, and $(1, 1, 1)$ span a $3$D tetrahedron. Its four bounding faces (the McCormick envelope) convert the quadratic AND gate into exact linear inequalities.
+
+**2. Variables:**
+- $z_1, z_2 \in \{0, 1\}$: binary input decisions.
+- $w \in \{0, 1\}$ (or $w \ge 0$): binary output representing $z_1 \land z_2$.
+
+**3. Algebraic Formulation & Complete $4$-Case Truth Table:**
+$$w \le z_1, \qquad w \le z_2, \qquad w \ge z_1 + z_2 - 1, \qquad w \ge 0.$$
+Verify all $2^2 = 4$ combinations of $(z_1, z_2) \in \{0, 1\}^2$:
+- **$(0, 0)$:** $w \le 0$, $w \le 0$, $w \ge -1$, $w \ge 0 \implies w = 0$.
+- **$(1, 0)$:** $w \le 1$, $w \le 0$, $w \ge 0$, $w \ge 0 \implies w = 0$.
+- **$(0, 1)$:** $w \le 0$, $w \le 1$, $w \ge 0$, $w \ge 0 \implies w = 0$.
+- **$(1, 1)$:** $w \le 1$, $w \le 1$, $w \ge 1 + 1 - 1 = 1$, $w \ge 0 \implies w = 1$.
+
+**4. Integrality & Bound Verification:**
+Notice that for every binary pair $(z_1, z_2)$, the four inequalities squeeze $w$ to an exact singleton ($0$ or $1$) even if $w$ is declared continuous ($w \ge 0$). Moreover, together with $0 \le z_1, z_2 \le 1$, these inequalities define the **exact convex hull** of $\{(z_1, z_2, z_1 z_2) : z_1, z_2 \in \{0, 1\}\}$, so the LP relaxation is as tight as mathematically possible.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Advanced" title="Computing Tight Big-M">
+A factory has $120$ machine hours, and each unit of product $A$ uses $3$ hours ($x_A \ge 0$). If market demand is capped at $35$ units, what is the tightest valid Big-$M$ for $x_A \le M z_A$?
+<ExpandableSolution>
+
+**1. Intuition & First-Principles Motivation:**
+For $x_A \le M z_A$ to be valid, $M$ must be large enough never to cut off any feasible production level when $z_A = 1$. Yet making $M$ any larger than the true physical ceiling weakens the LP relaxation: at $x_A$ fixed, the LP chooses $z_A = x_A / M$, paying a smaller fraction of any fixed setup cost as $M$ grows. The tightest valid Big-$M$ is therefore the exact maximum feasible value of $x_A$.
+
+**2. Variables & Parameters:**
+- $x_A \ge 0$: units of product $A$ produced.
+- $z_A \in \{0, 1\}$: $1$ if product $A$ is produced, $0$ otherwise.
+- Constraints: $3x_A \le 120$ (machine hours) and $x_A \le 35$ (market demand).
+
+**3. Step-by-Step Upper Bound Derivation:**
+1. **Machine-hour limit:** $3x_A \le 120 \implies x_A \le \frac{120}{3} = 40$ units.
+2. **Market demand limit:** $x_A \le 35$ units.
+3. **Intersection of constraints:** Every feasible $x_A$ must satisfy both upper bounds simultaneously, so
+   $$x_A \le \min(40, 35) = 35.$$
+   Therefore **$M = 35$** is the tightest valid Big-$M$, giving $x_A \le 35 z_A$.
+   - When $z_A = 0$: $x_A \le 0$ forces $x_A = 0$.
+   - When $z_A = 1$: $x_A \le 35$ matches the demand cap without cutting off any valid production plan.
+
+**4. Tightness & LP Gap Verification:**
+- Could any $M$ strictly below $35$ work? **No**: $x_A = 35$ uses $3(35) = 105 \le 120$ hours and meets demand $35 \le 35$, so setting $M = 34$ would illegally exclude a feasible point.
+- Compare LP relaxation behavior when $x_A = 35$: tight $M = 35$ forces $z_A \ge 35/35 = 1.0$ ($0\%$ fractionality), whereas using the machine-only bound $M = 40$ allows $z_A = 35/40 = 0.875$ ($12.5\%$ gap), and an arbitrary $M = 1000$ collapses $z_A$ down to $0.035$ ($96.5\%$ gap).
+
+</ExpandableSolution>
+</Exercise>

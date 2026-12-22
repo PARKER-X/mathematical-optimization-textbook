@@ -1,0 +1,218 @@
+---
+id: NLP-09
+title: "Nonlinear Optimization Algorithms and Solvers"
+slug: "nonlinear-optimization-algorithms-and-solvers"
+description: "Inside industrial NLP engines: Sequential Quadratic Programming (SQP), Barrier / Interior-Point (IPOPT), Active-Set, Penalty, and Augmented Lagrangian methods."
+learningObjectives:
+  - "Compare SQP, Interior-Point (Barrier), Active-Set, and Augmented Lagrangian methods."
+  - "Select the right NLP algorithm for small dense vs. large sparse problems."
+prerequisites:
+  - "[[NLP-05|title]]"
+readingTime: "24 min"
+---
+
+## 1. How Industrial NLP Solvers Work Under the Hood
+
+Real-world constrained NLPs (power grids, chemical reactors, diminishing-return marketing curves) combine nonlinear objectives with thousands of constraints. Modern solvers replace constrained problems with sequences of easier subproblems—differing sharply in scaling and numerical conditioning:
+
+| Algorithm | Subproblem Solved per Step | Best Scale / Regime | Key Evaluation Metric |
+| :--- | :--- | :--- | :--- |
+| **SQP (`SLSQP`)** | Dense Convex QP of Lagrangian | Small/medium ($n \le 500$), tight tolerances | KKT residual norm & QP step counts |
+| **Interior-Point (`IPOPT`)** | Sparse Primal-Dual Barrier Newton | Large sparse ($n \sim 10^4\text{--}10^5$) | Barrier $\mu \to 0$, primal-dual residual |
+| **Augmented Lagrangian** | Unconstrained smooth minimization | Simple box/equality large problems | Constraint violation $\|h(x_k)\|_2$ at finite $\rho$ |
+| **Active-Set QP** | Equality-constrained linear KKT systems | Parametric small/medium warm-started QPs | Condition number & active-set flips |
+
+<WorkedExample title="Why Augmented Lagrangian Beats Pure Quadratic Penalties">
+Consider $\min_x \; f(x) = x^2$ subject to $h(x) = x - 3 = 0$ (exact optimum $x^* = 3, \; \lambda^* = -6$):
+1. **Pure Quadratic Penalty ($P_\rho(x) = x^2 + \frac{\rho}{2}(x - 3)^2$):** Differentiating $2x + \rho(x - 3) = 0 \implies x(\rho) = \frac{3\rho}{2 + \rho}$. At finite $\rho = 2$, $x(2) = 1.50$ (`50%` feasibility error!); reaching $x = 2.94$ forces $\rho = 100$ ($\rho \to \infty$ destroys Hessian conditioning!).
+2. **Augmented Lagrangian ($\mathcal{L}_\rho(x, \lambda) = x^2 + \lambda(x - 3) + \frac{\rho}{2}(x - 3)^2$, keeping $\rho = 2$ FIXED):** Update $\lambda_{k+1} = \lambda_k + \rho(x_k - 3)$ cleanly starting from $\lambda_0 = 0$:
+   - $k=1$: $x_1 = \frac{2(3) - 0}{2+2} = 1.5000 \implies \lambda_1 = 0 + 2(1.5 - 3) = -3.0000$.
+   - $k=2$: $x_2 = \frac{6 - (-3)}{4} = 2.2500 \implies \lambda_2 = -3 + 2(2.25 - 3) = -4.5000$.
+   - $k=3, 4$: $x_3 = 2.6250 \to x_4 = 2.8125$, $\lambda_4 = -5.6250 \to -6.0$—halving the error every iteration while $\rho = 2$ stays perfectly well-conditioned!
+</WorkedExample>
+
+<WorkedExample title="Interior-Point Log-Barrier Step Trace (Central Path)">
+Consider $\min \; f(x) = x^2 + 2x$ subject to $x \ge 0$ (exact constrained optimum $x^* = 0$, $f^* = 0$, dual multiplier $\lambda^* = f'(0) = 2$). Replace $x \ge 0$ with the logarithmic barrier objective on the strict interior $x > 0$:
+$$\phi_\mu(x) = f(x) - \mu \ln(x) = x^2 + 2x - \mu \ln(x), \qquad \mu > 0.$$
+
+#### 1. Exact Central Path Minimizer $x^*(\mu)$
+Set $\phi_\mu'(x) = 2x + 2 - \frac{\mu}{x} = 0 \implies 2x^2 + 2x - \mu = 0$. Taking the strictly positive root yields the central path and dual multiplier estimate $\lambda(\mu) = \mu / x^*(\mu)$:
+$$x^*(\mu) = \frac{-1 + \sqrt{1 + 2\mu}}{2}, \qquad \lambda(\mu) = \frac{\mu}{x^*(\mu)} = 2x^*(\mu) + 2.$$
+
+#### 2. Numerical Trace for Decreasing Barrier Parameter $\mu$
+
+| Barrier $\mu$ | Primal $x^*(\mu)$ | Objective $f(x^*(\mu))$ | Dual Estimate $\lambda(\mu) = \mu / x^*(\mu)$ | Complementarity Gap $\lambda(\mu) x^*(\mu)$ |
+| ---: | ---: | ---: | ---: | ---: |
+| $10.00$ | $1.7913$ | $6.7913$ | $5.5826$ | $10.00$ |
+| $1.00$ | $0.3660$ | $0.8660$ | $2.7321$ | $1.00$ |
+| $0.10$ | $0.0477$ | $0.0977$ | $2.0954$ | $0.10$ |
+| $0.01$ | $0.0050$ | $0.0100$ | $2.0100$ | $0.01$ |
+
+Every $10\times$ reduction in $\mu$ keeps $x^*(\mu) > 0$ strictly feasible while driving $x^*(\mu) \to 0$, $\lambda(\mu) \to 2 = \lambda^*$, and the perturbed KKT complementarity residual $\lambda(\mu) x^*(\mu) = \mu \to 0$.
+</WorkedExample>
+
+<StepDerivation
+  title="One Iteration of Sequential Quadratic Programming (SQP)"
+  steps={[
+    {
+      title: "Build Quadratic Model of the Lagrangian",
+      body: "At current iterate (x_k, lam_k), compute gradient grad f(x_k) and approximate Hessian B_k ~ grad^2 L(x_k, lam_k).",
+      formula: "min_d  grad f(x_k)^T d + 1/2 d^T B_k d",
+    },
+    {
+      title: "Linearize All Constraints Around x_k",
+      body: "Replace nonlinear inequalities and equalities with their first-order tangent approximations.",
+      formula: "g_i(x_k) + grad g_i(x_k)^T d <= 0,   h_j(x_k) + grad h_j(x_k)^T d = 0",
+    },
+    {
+      title: "Solve QP Subproblem & Line Search",
+      body: "Solve the convex QP for search direction d_k and take step x_{k+1} = x_k + alpha_k * d_k reducing a merit function.",
+      formula: "x_{k+1} = x_k + alpha_k * d_k",
+    },
+  ]}
+/>
+
+## 2. Worked Example in Python (`SLSQP`)
+
+<PythonCode file="slsqp_constrained.py" />
+
+<NumericCheck
+  prompt="In slsqp_constrained.py (min (x1-3)^2 + (x2-2)^2 s.t. x1 + x2 <= 3), what is the optimal objective value f(x*) at x* = (2, 1)?"
+  answer={2}
+  hint="(2 - 3)^2 + (1 - 2)^2"
+  explanation="(-1)^2 + (-1)^2 = 1 + 1 = 2."
+/>
+
+<ChapterSummary>
+- **SQP** excels at small/medium dense NLPs; **IPOPT (Interior-Point)** dominates large sparse NLPs.
+- **Augmented Lagrangian** avoids the $\rho \to \infty$ ill-conditioning of pure penalty methods.
+</ChapterSummary>
+
+<QuickCheck
+  question="In scipy.optimize.minimize(..., method='SLSQP'), how must an inequality constraint g(x) <= 0 be written?"
+  options={[
+    "As 'fun': lambda x: g(x)",
+    "As 'fun': lambda x: -g(x) (because SciPy requires fun(x) >= 0)",
+    "SciPy does not support inequalities",
+  ]}
+  correctIndex={1}
+  explanation="SciPy SLSQP defines inequality constraints as fun(x) >= 0, so a <= b becomes b - a >= 0."
+/>
+
+## Exercises
+
+<Exercise level="Beginner" title="Barrier Intuition">
+Why does $-\mu \ln(-g(x))$ keep iterates strictly inside $g(x) < 0$?
+<ExpandableSolution>
+
+**Intuition & Geometry:** Picture the strictly feasible set $\{x : g(x) < 0\}$ as a sunken valley whose rim is the boundary $g(x) = 0$. The logarithmic barrier $B_\mu(x) = -\mu \ln(-g(x))$ acts like a repulsive energy wall lining the rim: deep in the interior it is mild, but as an iterate approaches the boundary $g(x) \to 0^-$, the wall shoots vertically toward $+\infty$. Any descent algorithm minimizing the barrier objective cannot climb an infinite energy cliff in finite steps, keeping every iterate strictly inside $g(x) < 0$.
+
+**Symbols & Calculus:** For $\mu > 0$ on the strict interior $\{x : g(x) < 0\}$, define the barrier objective $\phi_\mu(x) = f(x) - \mu \ln(-g(x))$. Differentiating via the chain rule (with $-g(x) > 0$) gives:
+$$\nabla \phi_\mu(x) = \nabla f(x) + \frac{\mu}{-g(x)} \nabla g(x),$$
+$$\nabla^2 \phi_\mu(x) = \nabla^2 f(x) + \frac{\mu}{-g(x)} \nabla^2 g(x) + \frac{\mu}{g(x)^2} \nabla g(x) \nabla g(x)^T.$$
+
+**Step-by-Step Limit & KKT Central-Path Analysis:**
+1. **Infinite Potential Wall:** As $g(x) \to 0^-$, the positive slack $-g(x) \to 0^+$, so $\ln(-g(x)) \to -\infty$ and hence:
+   $$\lim_{g(x) \to 0^-} \big(-\mu \ln(-g(x))\big) = +\infty.$$
+   (For $g(x) \ge 0$, $\ln(-g(x))$ is undefined.) Thus any line search requiring $\phi_\mu(x_{k+1}) \le \phi_\mu(x_k)$ starting from $g(x_0) < 0$ is physically trapped inside the open feasible interior.
+2. **Central Path Convergence to KKT:** At a stationary point $x_\mu^*$ of $\phi_\mu$, setting $\tilde{\mu} = \frac{\mu}{-g(x_\mu^*)} > 0$ transforms $\nabla \phi_\mu(x_\mu^*) = \mathbf{0}$ into:
+   $$\nabla f(x_\mu^*) + \tilde{\mu} \nabla g(x_\mu^*) = \mathbf{0}, \qquad \tilde{\mu} \cdot \big(-g(x_\mu^*)\big) = \mu.$$
+   As $\mu \to 0^+$, the perturbed complementary slackness $\tilde{\mu} g(x_\mu^*) = -\mu \to 0$, guiding the smooth "central path" $x_\mu^*$ cleanly to the exact KKT optimum $x^*$.
+
+**Sanity & Second-Order Verification:** When $f$ and $g$ are convex, every term in $\nabla^2 \phi_\mu(x)$ is positive semidefinite (note $\frac{\mu}{g(x)^2} \nabla g \nabla g^T \succeq 0$ grows like $1/g(x)^2$ normal to the boundary). Because pure Newton on $\phi_\mu$ becomes ill-conditioned as $g \to 0^-$, practical solvers like IPOPT instead apply Newton's method directly to the well-scaled primal-dual KKT equations with slack variables $s = -g(x) > 0$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Beginner" title="Solver Choice">
+Which solver would you pick for a $100,000$-variable sparse chemical plant NLP: `SLSQP` or `IPOPT`?
+<ExpandableSolution>
+
+**Intuition & Geometry:** A $100,000$-variable chemical plant flowsheet is overwhelmingly **sparse**: each reactor, distillation column, or heat exchanger connects only to its immediate inlet and outlet streams, so $>99.9\%$ of entries in the constraint Jacobian and Lagrangian Hessian are exact zeros. Dense solvers treat every variable as interacting with every other variable, exploding memory and flop counts, whereas sparse solvers exploit the plant's sparse network graph.
+
+**Symbols & Complexity Comparison:** Let $n = 10^5$ variables and $m \sim 10^5$ constraints, with sparse Jacobian $J_k \in \mathbb{R}^{m \times n}$ and Lagrangian Hessian $H_k = \nabla^2_{xx}\mathcal{L} \in \mathbb{R}^{n \times n}$ having only $O(n)$ non-zeros.
+
+**Step-by-Step Computational Algebra Comparison:**
+1. **Why `SLSQP` Fails at Scale (Dense BFGS + Dense QP):**
+   `SLSQP` maintains a dense quasi-Newton matrix $B_k \in \mathbb{R}^{n \times n}$ and solves dense QP subproblems. Storing just one dense $10^5 \times 10^5$ `float64` matrix demands:
+   $$10^{10} \text{ entries} \times 8 \text{ bytes} = 80 \text{ GB of RAM},$$
+   and each dense factorization costs $O(n^3) \sim 10^{15}$ operations—making even a single iteration infeasible on standard hardware.
+2. **Why `IPOPT` Succeeds (Sparse Interior-Point Newton):**
+   `IPOPT` exploits exact sparse second derivatives to solve the symmetric indefinite KKT linear system at each iteration:
+   $$\begin{bmatrix} H_k + \Sigma_k + \delta_w I & J_k^T \\ J_k & -\delta_c I \end{bmatrix} \begin{bmatrix} \Delta x \\ \Delta \lambda \end{bmatrix} = -\begin{bmatrix} r_{\text{dual}} \\ r_{\text{prim}} \end{bmatrix}$$
+   using sparse $LDL^T$ factorizations (e.g., MUMPS, MA27, or Pardiso). Memory scales as $O(n)$ (tens of megabytes) and each step runs in roughly $O(n^{1.2}\text{–}n^{1.5})$ operations, solving $100,000$-variable flowsheets in seconds to minutes.
+
+**Sanity & Practical Caveat:** Choose **IPOPT** (paired with an algebraic modeling environment like Pyomo, CasADi, or JuMP that supplies sparse exact Hessians/Jacobians). Keep in mind that if the plant contains nonconvex thermodynamic or bilinear equations, IPOPT converges rapidly to a local KKT point rather than certifying global optimality.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise label="penalty-bias" level="Intermediate" title="Pure Penalty Bias">
+For $\min x^2$ s.t. $x = 2$, minimize the quadratic penalty $P_\rho(x) = x^2 + \frac{\rho}{2}(x - 2)^2$ for $\rho = 10$. How close is $x_\rho^*$ to $2$?
+<ExpandableSolution>
+
+**Intuition & Geometry:** Think of the quadratic penalty $\frac{\rho}{2}(x - 2)^2$ as a stiff spring pulling $x$ toward the target $x = 2$, while the objective $x^2$ acts as a spring of stiffness $2$ pulling $x$ toward $0$. For any finite $\rho$, the two springs balance at an equilibrium strictly *between* $0$ and $2$—meaning a pure quadratic penalty is inherently **infeasible (biased)** unless $\rho \to \infty$!
+
+**Symbols & Conditions:** Objective $f(x) = x^2$, equality constraint $h(x) = x - 2 = 0$, and unconstrained quadratic penalty function $P_\rho(x) = x^2 + \frac{\rho}{2}(x - 2)^2$ with $\rho > 0$.
+
+**Step-by-Step Calculus & Bias Calculation:**
+1. **First and Second Derivatives of $P_\rho(x)$:**
+   $$P'_\rho(x) = 2x + \rho(x - 2) = (2 + \rho)x - 2\rho, \qquad P''_\rho(x) = 2 + \rho > 0.$$
+2. **Closed-Form Minimizer for General $\rho > 0$:** Setting $P'_\rho(x) = 0$ gives:
+   $$(2 + \rho)x_\rho^* = 2\rho \implies x_\rho^* = \frac{2\rho}{2 + \rho} = 2 - \frac{4}{2 + \rho}.$$
+3. **Evaluate at $\rho = 10$:**
+   $$x_{10}^* = \frac{2(10)}{2 + 10} = \frac{20}{12} = \frac{5}{3} \approx 1.667.$$
+   The feasibility gap is $|x_{10}^* - 2| = \left|\frac{5}{3} - 2\right| = \frac{1}{3} \approx 0.333$ ($16.7\%$ short of $2$!), and $P_{10}(5/3) = (5/3)^2 + 5(-1/3)^2 = \frac{30}{9} \approx 3.333 < f^* = 4$.
+
+**Sanity & Augmented Lagrangian Fix:** Since $P''_{10}(x) = 12 > 0$, $x_{10}^* = 5/3$ is the unique global minimum of $P_{10}(x)$, yet it violates $x = 2$. Driving the bias $\frac{4}{2+\rho} \to 0$ with a pure penalty requires $\rho \to \infty$, which blows up the Hessian curvature $P''_\rho = 2 + \rho$ and causes severe ill-conditioning in $n$ dimensions ($\kappa \propto \rho$). Adding the linear multiplier term $\lambda(x - 2)$ via an **Augmented Lagrangian** cancels the gradient $f'(2) = 4$ with $\lambda^* = -4$, giving exact feasibility $x^* = 2$ at finite $\rho = 10$!
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Active-Set Strategy">
+How does an Active-Set QP solver solve $\min \frac{1}{2}x^T Q x + c^T x$ s.t. $Ax \le b$?
+<ExpandableSolution>
+
+**Intuition & Geometry:** The solution to a convex QP lies on an unknown face (intersection of active inequality hyperplanes) of the feasible polyhedron $Ax \le b$. If we knew the exact active set in advance, solving the QP would collapse to a single equality-constrained linear KKT system! An Active-Set solver walks from face to face: it maintains a working guess $\mathcal{W}_k$ of tight walls, steps toward the quadratic minimum *along* that face, adds any new wall that blocks its path, or releases a wall whose multiplier turns negative (meaning the objective wants to pull inward away from that wall).
+
+**Symbols & Equality Subproblem:** Given symmetric $Q \succeq 0$, feasible iterate $x_k$ ($Ax_k \le b$), and working set $\mathcal{W}_k \subseteq \{1, \dots, m\}$ where $a_i^T x_k = b_i$ for $i \in \mathcal{W}_k$ (with matrix $A_{\mathcal{W}}$ stacking those active rows), define the step $p = x - x_k$.
+
+**Step-by-Step Active-Set Algorithm:**
+1. **Solve One Equality-Constrained KKT Linear System:** Minimize $\frac{1}{2}(x_k + p)^T Q (x_k + p) + c^T(x_k + p)$ subject to $A_{\mathcal{W}} p = \mathbf{0}$:
+   $$\begin{bmatrix} Q & A_{\mathcal{W}}^T \\ A_{\mathcal{W}} & \mathbf{0} \end{bmatrix} \begin{bmatrix} p_k \\ \mu_{\mathcal{W}} \end{bmatrix} = \begin{bmatrix} -(Q x_k + c) \\ \mathbf{0} \end{bmatrix}.$$
+2. **Case 1 ($p_k \neq \mathbf{0}$, step along current face):** Move as far as possible toward $x_k + p_k$ without violating inactive constraints $i \notin \mathcal{W}_k$:
+   $$\alpha_k = \min\left(1, \; \min_{i \notin \mathcal{W}_k : \, a_i^T p_k > 0} \frac{b_i - a_i^T x_k}{a_i^T p_k}\right), \qquad x_{k+1} = x_k + \alpha_k p_k.$$
+   If $\alpha_k < 1$, a blocking constraint $j$ was hit, so add it: $\mathcal{W}_{k+1} = \mathcal{W}_k \cup \{j\}$.
+3. **Case 2 ($p_k = \mathbf{0}$, stationary on current face):** Now $x_k$ satisfies primal feasibility and stationarity on $\mathcal{W}_k$. Inspect the working multipliers $\mu_{\mathcal{W}}$:
+   - If $\mu_i \ge 0$ for all $i \in \mathcal{W}_k$: **Terminate**—all 4 KKT conditions hold!
+   - Otherwise, pick $j = \arg\min_{i \in \mathcal{W}_k} \mu_i$ (most negative $\mu_j < 0$) and **drop** it: $\mathcal{W}_{k+1} = \mathcal{W}_k \setminus \{j\}$, allowing the next step to move strictly inside $a_j^T x < b_j$ and lower the objective.
+
+**Sanity & Second-Order Verification:** When $Q \succ 0$ and the active rows are linearly independent (non-degenerate vertices), the objective decreases strictly on every move and working sets never cycle, guaranteeing exact global optimality in finitely many linear solves (and enabling millisecond warm-starts in Model Predictive Control).
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Advanced" title="Augmented Lagrangian Update">
+Given $\mathcal{L}_\rho(x, \lambda) = f(x) + \lambda h(x) + \frac{\rho}{2} h(x)^2$, what is the standard dual multiplier update after finding $x_k$?
+<ExpandableSolution>
+
+**Intuition & Geometry:** Pure penalties suffer from feasibility bias because nothing offsets the objective's pull $\nabla f(x^*)$ at finite $\rho$. The Augmented Lagrangian pairs the linear multiplier term $\lambda h(x)$ with the quadratic stabilizer $\frac{\rho}{2}h(x)^2$. Comparing the subproblem's first-order stationarity against the true KKT condition reveals that $\lambda_k + \rho h(x_k)$ directly estimates the missing true Lagrange multiplier $\lambda^*$, shifting the minimum onto $h(x) = 0$ without driving $\rho \to \infty$!
+
+**Symbols & Conditions:** Equality-constrained NLP $\min f(x)$ s.t. $h(x) = 0$ ($h : \mathbb{R}^n \to \mathbb{R}^m$), with Augmented Lagrangian:
+$$\mathcal{L}_\rho(x, \lambda) = f(x) + \lambda^T h(x) + \frac{\rho}{2} \|h(x)\|_2^2$$
+(for scalar $h$, $\mathcal{L}_\rho(x, \lambda) = f(x) + \lambda h(x) + \frac{\rho}{2} h(x)^2$). Let $x_k \approx \arg\min_x \mathcal{L}_\rho(x, \lambda_k)$.
+
+**Step-by-Step First-Principles Derivation:**
+1. **Unconstrained Stationarity at $x_k$:** Taking the gradient with respect to $x$ at the subproblem minimizer $x_k$:
+   $$\nabla_x \mathcal{L}_\rho(x_k, \lambda_k) = \nabla f(x_k) + \lambda_k \nabla h(x_k) + \rho \, h(x_k) \nabla h(x_k) = \nabla f(x_k) + \big(\lambda_k + \rho \, h(x_k)\big)\nabla h(x_k) = \mathbf{0}.$$
+2. **Match to True KKT Stationarity:** Exact KKT stationarity at $(x^*, \lambda^*)$ demands $\nabla f(x^*) + \lambda^* \nabla h(x^*) = \mathbf{0}$. Matching the coefficient of $\nabla h$ yields the standard dual multiplier update (Hestenes–Powell Method of Multipliers):
+   $$\lambda_{k+1} = \lambda_k + \rho \, h(x_k).$$
+3. **Numerical Verification on <Ref to="#penalty-bias" /> ($\min x^2$ s.t. $x - 2 = 0$, $\rho = 10$, $\lambda^* = -4$):**
+   Starting from $\lambda_0 = 0$, <Ref to="#penalty-bias" /> gave $x_0 = \frac{5}{3}$ and $h(x_0) = -\frac{1}{3}$.
+   - Update: $\lambda_1 = 0 + 10\left(-\frac{1}{3}\right) = -\frac{10}{3} \approx -3.333$.
+   - Next subproblem: $2x + \lambda_1 + 10(x - 2) = 0 \implies 12x_1 = 20 + \frac{10}{3} \implies x_1 = \frac{35}{18} \approx 1.944$, cutting the infeasibility from $-\frac{1}{3}$ to $-\frac{1}{18}$ (a $6\times$ reduction in one outer step at fixed $\rho = 10$!).
+
+**Sanity & Dual Ascent Verification:** Viewing $q_\rho(\lambda) = \min_x \mathcal{L}_\rho(x, \lambda)$ as the smoothed dual function, the Envelope Theorem gives $\nabla_\lambda q_\rho(\lambda_k) = h(x_k)$. Thus $\lambda_{k+1} = \lambda_k + \rho \, h(x_k)$ is **exact dual gradient ascent with step size $\rho$**, driving $h(x_k) \to 0$ geometrically at finite $\rho$ while avoiding Hessian ill-conditioning.
+
+</ExpandableSolution>
+</Exercise>

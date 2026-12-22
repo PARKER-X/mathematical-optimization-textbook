@@ -1,0 +1,288 @@
+---
+id: APP-15
+title: "Case Studies: Telecom, Pricing & Capital Budgeting"
+slug: "case-studies-telecom-pricing-capital"
+description: "Deep dive into Case Studies 8, 9 & 10: Multi-commodity Telecommunications Network Routing (LP), Diminishing-Returns Advertising Water-Filling (Convex NLP), Capital Budgeting (Binary ILP), interactive KKT simulator, and line-by-line Python guide."
+learningObjectives:
+  - "Formulate multi-commodity telecom traffic routing under shared fiber bandwidth limits."
+  - "Solve diminishing-returns advertising allocation analytically via KKT water-filling and in CVXPY."
+  - "Model project dependencies and mutual exclusivity in Capital Budgeting ILPs."
+prerequisites:
+  - "[[APP-12|title]]"
+readingTime: "34 min"
+---
+
+## 1. Case Study 8: Telecommunications Network Capacity Routing (LP)
+
+### Congestion Spillover & Multi-Commodity Flow Structure
+- **Backbone Bottlenecks:** Traffic bursts saturate the shortest fiber trunk `A->T`, forcing carriers to route overflow seamlessly across multi-hop backup links at minimal added transit cost.
+- **Shared Bundle Capacities (<Ref to="NET-01, BIG-01" as="short" />):** Multi-commodity flow builds directly on single-commodity node conservation by coupling origin-destination pairs through shared physical link limits $\sum_k f_{uv}^k \le C_{uv}$.
+- **LP Fractional Routing vs. Single-Path MILP:** Allowing fractional flow splits (`f_{uv}^k >= 0`) keeps the problem a fast LP solvable in milliseconds; forcing an entire traffic stream onto one indivisible path shifts the formulation into large-scale Column Generation (**<Ref to="BIG-01" />**).
+
+### 1.1 Business Problem & 4-Router Fiber Graph Dataset
+A regional telecom carrier routes two origin-destination traffic commodities—Commodity 1 (`S -> T`, $d_1 = 8\text{ Gbps}$) and Commodity 2 (`A -> T`, $d_2 = 6\text{ Gbps}$)—across a shared fiber backbone with capacity limits $C_{uv}$ and latency/leasing costs $w_{uv}$ (USD per Gbps):
+- Fiber links `(u, v) -> (cap C_uv, cost w_uv)`: `S->A (8, 2)`, `S->B (8, 5)`, `A->T (9, 2)`, `A->B (3, 2)`, `B->T (8, 3)`.
+
+<EquationBlock
+  tex="\min \sum_{(u,v)\in E} \sum_{k=1}^K w_{uv} f_{uv}^k \quad \text{s.t.} \quad \sum_{k=1}^K f_{uv}^k \le C_{uv} \;\forall (u,v), \quad \text{flow conservation } \forall u, k, \quad f_{uv}^k \ge 0"
+  label="multicommodity-flow"
+  caption="Multi-commodity network flow LP for telecom routing."
+/>
+
+<WorkedExample title="Hand-Worked Multi-Commodity Spillover Proof (61 USD)">
+1. **Uncongested Paths:** Direct `A->T` costs `2` USD/Gbps (cheapest for both commodities: `S->A->T` costs `2 + 2 = 4` vs. `S->B->T` `5 + 3 = 8`; `A->T` costs `2` vs. `A->B->T` `2 + 3 = 5`). Yet `A->T` only holds `9` Gbps while combined demand is $8 + 6 = 14\text{ Gbps}$!
+2. **Economic Marginal Trade-off on Bottleneck `A->T`:**
+   - Moving 1 Gbps of `k1` (`S->T`) off `A->T` via `S->B->T` costs $8 - 4 = +4\text{ USD/Gbps}$ (or $+3\text{ USD/Gbps}$ via `A->B->T` capped at `3` Gbps!).
+   - Both `k2` direct fallback (`A->B->T`, $+3$) and `k1`'s `A->B->T` detour (`7 - 4 = +3`) tie on `+3 USD/Gbps`, whereas pushing `k1` onto `S->B->T` costs `+4`!
+3. **Optimal Allocation (`f^1` & `f^2`):** Put all $6\text{ Gbps}$ of `k2` direct on `A->T` (`6 * 2 = 12` USD), leaving `9 - 6 = 3` Gbps on `A->T` for `k1` (`3 * 4 = 12` USD). Send the remaining `5` Gbps of `k1` along `S->A->B->T` up to `A->B`'s `3` Gbps cap (`3 * 7 = 21` USD) and the last `2` Gbps along `S->B->T` (`2 * 8 = 16` USD). Total minimal network cost $= 12 + 12 + 21 + 16 = \mathbf{61\text{ USD}}$!
+</WorkedExample>
+
+<PythonCode file="case_study_telecom_mcf.py" />
+
+Explore how capacity bottlenecks trigger spillover routing interactively in the single-commodity flow widget below (same shortest-path saturation logic as <Ref to="NET-01" /> before extending to the 2-commodity telecom backbone above):
+
+<NetworkMinCostFlowViz />
+
+## 2. Case Study 9: Diminishing-Returns Ad Allocation (Convex NLP)
+
+A growth team allocates budget $B$ across channels $k \in \{1,\dots,m\}$ where channel $k$'s conversions follow $R_k(x_k) = \alpha_k \ln(1 + \beta_k x_k)$ ($\alpha_k, \beta_k > 0$). Maximizing $\sum_k R_k(x_k)$ s.t. $\sum_k x_k \le B, \; x_k \ge 0$ is a **concave maximization (convex NLP)**!
+
+<WorkedExample title="Deriving the KKT Water-Filling Formula Step by Step">
+#### 1. Form the Lagrangian
+Let $\mu \ge 0$ be the shadow price on total marketing budget $\sum x_k \le B$ and $\nu_k \ge 0$ on $x_k \ge 0$:
+$$\mathcal{L}(x, \mu, \nu) = -\sum_{k=1}^m \alpha_k \ln(1 + \beta_k x_k) + \mu\left(\sum_{k=1}^m x_k - B\right) - \sum_{k=1}^m \nu_k x_k.$$
+
+#### 2. Apply KKT Stationarity & Complementary Slackness
+1. **Stationarity:** $-\frac{\alpha_k \beta_k}{1 + \beta_k x_k^*} + \mu^* - \nu_k^* = 0$.
+2. **Active channel ($x_k^* > 0$):** Complementary slackness gives $\nu_k^* = 0$, so every funded channel equalizes marginal conversions per dollar:
+   $$\frac{\alpha_k \beta_k}{1 + \beta_k x_k^*} = \mu^* \implies x_k^* = \frac{\alpha_k}{\mu^*} - \frac{1}{\beta_k}.$$
+3. **Inactive channel ($x_k^* = 0$):** If initial return $\alpha_k \beta_k \le \mu^*$, then $\nu_k^* = \mu^* - \alpha_k \beta_k \ge 0$ holds and channel $k$ receives **$0$ budget**! Combining both gives $x_k^* = \max\left(0,\; \frac{\alpha_k}{\mu^*} - \frac{1}{\beta_k}\right)$.
+
+#### 3. Exact 3-Channel Numerical Benchmark (`case_study_ad_allocation_nlp.py`, $B = 200\text{k}$ USD)
+For parameters $\alpha = [120, 90, 150]$ and $\beta = [0.02, 0.05, 0.01]$:
+- **Greedy Ranking (`100%` into Channel 2 since $\alpha_2 \beta_2 = 4.5$ highest):** $R(0, 200, 0) = 90\ln(1 + 10) = 215.81$ conversions—wasting budget on flat saturation where $R_2'(200) = 0.41$!
+- **Exact KKT Water-Filling Level $\mu^* = 0.9730$:** Substitute into $\frac{\alpha_k}{\mu^*} - \frac{1}{\beta_k}$:
+  $$x_1^* = \frac{120}{0.9730} - 50 = 73.33, \qquad x_2^* = \frac{90}{0.9730} - 20 = 72.50, \qquad x_3^* = \frac{150}{0.9730} - 100 = 54.17.$$
+  Total budget $= 73.33 + 72.50 + 54.17 = 200.00$, yielding **$\mathbf{311.11}$ expected conversions** (`+44.2%` lift over single-channel greedy!) with every active channel's marginal return equalized at exact shadow price $\mu^* = 0.9730$!
+</WorkedExample>
+
+Drag the total marketing budget $B$ below to watch KKT water-filling activate channels sequentially as $\mu^*$ drops:
+
+<CaseStudySandbox mode="ad_budget" />
+
+## 3. Line-by-Line CVXPY Implementation (Case Study 9)
+
+<AnnotatedCodeExplorer
+  file="case_study_ad_allocation_nlp.py"
+  guides={[
+    {
+      lines: "L4-L6",
+      startLine: 4,
+      endLine: 6,
+      title: "Diminishing-Returns Parameters & Budget",
+      explanation: "Defines scale alpha_k and saturation rate beta_k for 3 channels (notice Channel 2 starts steep at 90*0.05 = 4.5 conv/$1k, Channel 1 at 2.4, Channel 3 at 1.5).",
+    },
+    {
+      lines: "L8-L10",
+      startLine: 8,
+      endLine: 10,
+      title: "Concave Objective & Budget Constraint",
+      explanation: "cp.log(1 + ...) is strictly concave, so maximizing conversions is DCP-compliant and globally solvable.",
+    },
+    {
+      lines: "L12-L13",
+      startLine: 12,
+      endLine: 13,
+      title: "Global Conic Solve",
+      explanation: "CVXPY converts log() into exponential-cone constraints and solves to certified global optimality.",
+    },
+    {
+      lines: "L15-L19",
+      startLine: 15,
+      endLine: 19,
+      title: "Status Gate, Primal Spend & KKT Multiplier mu*",
+      explanation: "Guards against non-optimal/None returns, then prints optimal spend x* per channel and reads the exact KKT shadow price mu* from budget_constraint.dual_value!",
+    },
+  ]}
+/>
+
+## 4. Case Study 10: Capital Budgeting & Project Selection (ILP)
+
+A CFO selects from $5$ candidate CapEx projects under a `100k USD` budget ($B = 100$):
+
+| Project | Cost $c_p$ (`$k`) | Expected NPV $v_p$ (`$k`) | Business Rules |
+| :--- | ---: | ---: | :--- |
+| **`P1` Core ERP** | `40` | `75` | Standalone |
+| **`P2` Automated Line A** | `35` | `65` | Mutually exclusive with `P4` ($z_2 + z_4 \le 1$) |
+| **`P3` ERP Analytics** | `30` | `60` | **Prerequisite:** requires `P1` ($z_3 \le z_1$) |
+| **`P4` Automated Line B** | `50` | `95` | Mutually exclusive with `P2` ($z_2 + z_4 \le 1$) |
+| **`P5` Rooftop Solar** | `25` | `45` | Standalone |
+
+<WorkedExample title="Hand-Solving Logical Capital Budgeting Dependencies (185k NPV)">
+Check the top combinations under $\sum c_p z_p \le 100, \; z_3 \le z_1, \; z_2 + z_4 \le 1$:
+- `{P4, P1}` costs $50 + 40 = 90\text{k} \implies \text{NPV} = 95 + 75 = 170\text{k}$ (misses `P5` since `90+25=115>100`).
+- `{P1, P3, P5}` satisfies $z_3 \le z_1$, costs $40 + 30 + 25 = 95\text{k} \implies \text{NPV} = 75 + 60 + 45 = 180\text{k}$.
+- **`{P1, P2, P5}`** costs $40 + 35 + 25 = 100\text{k} \le 100$, respects $z_2 + z_4 = 1$, and achieves **maximum NPV $= 75 + 65 + 45 = \mathbf{185\text{k}}$ USD**!
+</WorkedExample>
+
+<PythonCode file="case_study_capital_budgeting.py" />
+
+### Unified Evaluation Metrics (Case Studies 8, 9 & 10)
+
+| Case Study | Evaluation Metric | Baseline / Greedy | Optimal Plan | Operational & SaaS Meaning |
+| :--- | :--- | :--- | :--- | :--- |
+| **<Ref to="APP-15" as="short" /> CS8 (Telecom LP)** | Shared Link Congestion & Min Cost | Naive single-path infeasible | **`61` USD (`A->T 100%`, `A->B 100%`)** | Quantifies congestion spillover cost across fiber links |
+| **<Ref to="APP-15" as="short" /> CS9 (Ad NLP)** | Expected Conversions & Lift | `215.81` (`100%` <Ref to="FND-01" as="short" />) | **`311.11` (`+44.2%`)** | Equalizes marginal conversions per dollar ($R_k' = \mu^* = 0.9730$) |
+| **<Ref to="APP-15" as="short" /> CS10 (CapEx ILP)** | Total Portfolio NPV & Budget Usage | `170k` (`{P1, P4}`, `90%`) | **`185k` (`{P1, P2, P5}`, `100%`)** | Enforces binary prerequisites & mutual exclusivity strictly |
+
+<NumericCheck
+  prompt="In Case Study 9 water-filling (R_1(x1) = 120 ln(1 + 0.02 x1)), what is the marginal conversion rate R_1'(0) at x1 = 0?"
+  answer={2.4}
+  hint="R_1'(x) = alpha_1 * beta_1 / (1 + beta_1 * x). Evaluate at x = 0."
+  explanation="120 * 0.02 / 1 = 2.4 conversions per marginal dollar at x=0."
+/>
+
+<ChapterSummary>
+- **Multi-commodity flow** models telecom & freight networks sharing finite link capacity.
+- **Diminishing-returns ad spend** has an exact KKT water-filling structure solved globally by CVXPY.
+</ChapterSummary>
+
+<QuickCheck
+  question="In the advertising water-filling KKT condition, what happens to channels whose initial marginal return alpha_k * beta_k is below the shadow price mu*?"
+  options={[
+    "They receive negative spend",
+    "They receive x_k* = 0 (complementary slackness on non-negativity)",
+    "They receive the entire budget",
+  ]}
+  correctIndex={1}
+  explanation="Channels whose maximum marginal return at x=0 cannot beat mu* are priced out and receive zero budget."
+/>
+
+## Exercises
+
+<Exercise level="Beginner" title="Capital Budgeting Logic">
+Write the constraint: "If Project A is selected, at least one of Project B or C must be selected."
+<ExpandableSolution>
+
+**1. Operational & Engineering Context**
+In corporate capital budgeting, initiatives rarely stand in isolation: Project A (for example, a customer-facing analytics portal) might depend operationally on having at least one supporting backend infrastructure (Project B or Project C). Without a logical implication constraint, a knapsack ILP maximizes NPV by funding Project A alone and shipping an unusable system.
+
+**2. Symbols, Sets & Units**
+- $z_A, z_B, z_C \in \{0, 1\}$: Binary project-selection indicators ($1$ if the project is funded, $0$ otherwise; dimensionless).
+
+**3. Step-by-Step Logical Derivation & Truth-Table Proof**
+1. **Translate Logic into Linear Inequality:** The statement "$z_A = 1 \implies (z_B = 1 \text{ or } z_C = 1)$" requires that whenever $z_A = 1$, the count of selected supporting projects $z_B + z_C$ must be at least $1$:
+   $$z_A \le z_B + z_C.$$
+2. **Verify All $2^3 = 8$ Binary Combinations:**
+   - **When $z_A = 0$ (Project A rejected):** The constraint becomes $0 \le z_B + z_C$. Because $z_B, z_C \in \{0, 1\}$, $z_B + z_C \in \{0, 1, 2\}$, so all four combinations $(0,0), (1,0), (0,1), (1,1)$ remain feasible—rejecting A imposes no restriction on B or C.
+   - **When $z_A = 1$ (Project A selected):** The constraint tightens to $1 \le z_B + z_C$.
+     - $(z_B, z_C) = (0, 0) \implies 1 \le 0$ (**Infeasible / Blocked!**).
+     - $(z_B, z_C) \in \{(1, 0), (0, 1), (1, 1)\} \implies 1 \le 1, 1, 2$ (**All 3 Permitted!**).
+3. **Comparison with Related Dependencies (Tightness Note):**
+   - If Project A requires *both* B and C, write two separate cuts $z_A \le z_B$ and $z_A \le z_C$ rather than $2 z_A \le z_B + z_C$; both give the same integer points, but the separate cuts are tighter in the LP relaxation (e.g., $z_A = 0.5, z_B = 1, z_C = 0$ satisfies $2(0.5) \le 1$ yet violates $z_A \le z_C$).
+
+**4. Dimensional & Boundary Sanity Check**
+Every term is a dimensionless binary count. Notice that if B and C are *also* mutually exclusive ($z_B + z_C \le 1$), pairing that with $z_A \le z_B + z_C$ forces *exactly* one of B or C whenever A runs.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Equalizing Marginal Ad Returns">
+Two channels have $R_1(x_1) = 100 \ln(1 + 0.04 x_1)$ and $R_2(x_2) = 100 \ln(1 + 0.01 x_2)$ with total budget $x_1 + x_2 = 150$. Find $x_1^*$ and $x_2^*$ via KKT!
+<ExpandableSolution>
+
+**1. Operational & Engineering Context**
+Logarithmic response curves capture advertising saturation: initial dollars buy cheap high-intent clicks, while heavy spending hits diminishing returns. KKT optimality guarantees that at the optimal split, the *last dollar* spent in every active channel yields the exact same marginal conversion rate $\mu^*$; otherwise shifting one dollar from the lower-return channel to the higher-return channel would create free conversions.
+
+**2. Symbols, Sets & Units**
+- $x_1, x_2 \ge 0$: Budget allocated to Channels 1 and 2 (same currency/budget units as total budget $B = 150$).
+- $\alpha_1 = \alpha_2 = 100$ (conversions), $\beta_1 = 0.04$, $\beta_2 = 0.01$ (saturation rates, inverse budget units).
+- $\mu \ge 0$: KKT multiplier (shadow price) on total budget $x_1 + x_2 \le 150$ (conversions per unit budget).
+- $\nu_1, \nu_2 \ge 0$: KKT multipliers on non-negativity $x_1, x_2 \ge 0$.
+
+**3. Step-by-Step KKT Derivation & Numerical Solve**
+1. **Check Initial Slopes at $x = 0$ (Activity Screening):**
+   $$R_1'(x_1) = \frac{100(0.04)}{1 + 0.04 x_1} = \frac{4}{1 + 0.04 x_1}, \qquad R_2'(x_2) = \frac{100(0.01)}{1 + 0.01 x_2} = \frac{1}{1 + 0.01 x_2}.$$
+   At zero spend, $R_1'(0) = 4.0$ and $R_2'(0) = 1.0$. To see whether Channel 1 saturates down to $R_2'(0) = 1.0$ before exhausting the budget $B = 150$, solve:
+   $$\frac{4}{1 + 0.04 x_1} = 1.0 \implies 1 + 0.04 x_1 = 4 \implies x_1 = \frac{3}{0.04} = 75 < 150.$$
+   Because $75 < 150$, Channel 1 reaches $1.0$ with half the budget remaining, so **both channels receive positive spend** ($x_1^* > 0, \; x_2^* > 0$).
+2. **Form the Lagrangian & Apply KKT Stationarity:** Minimize $-\left[R_1(x_1) + R_2(x_2)\right]$ subject to $x_1 + x_2 \le 150$ and $x_1, x_2 \ge 0$:
+   $$\mathcal{L}(x, \mu, \nu) = -100\ln(1 + 0.04 x_1) - 100\ln(1 + 0.01 x_2) + \mu(x_1 + x_2 - 150) - \nu_1 x_1 - \nu_2 x_2.$$
+   Since $x_1^*, x_2^* > 0$, complementary slackness gives $\nu_1^* = \nu_2^* = 0$, and stationarity ($\nabla_x \mathcal{L} = 0$) equalizes marginal returns:
+   $$\frac{4}{1 + 0.04 x_1^*} = \mu^* = \frac{1}{1 + 0.01 x_2^*}.$$
+3. **Solve the Coupled Linear System:** Cross-multiply the equalized marginal returns:
+   $$4(1 + 0.01 x_2^*) = 1 + 0.04 x_1^* \implies 4 + 0.04 x_2^* = 1 + 0.04 x_1^* \implies 0.04(x_1^* - x_2^*) = 3 \implies x_1^* - x_2^* = 75.$$
+   Combine with the binding budget equation $x_1^* + x_2^* = 150$:
+   - Add both equations: $2 x_1^* = 150 + 75 = 225 \implies \mathbf{x_1^* = 112.5}$.
+   - Substitute back: $\mathbf{x_2^* = 150 - 112.5 = 37.5}$.
+4. **Verify Shadow Price $\mu^*$ and Total Conversions:**
+   $$\mu^* = \frac{4}{1 + 0.04(112.5)} = \frac{4}{1 + 4.5} = \frac{4}{5.5} = \frac{8}{11} \approx 0.7273, \qquad \frac{1}{1 + 0.01(37.5)} = \frac{1}{1.375} = \frac{8}{11} \approx 0.7273.$$
+   Total conversions equal $100\ln(5.5) + 100\ln(1.375) = 100\ln(7.5625) \approx 202.32$.
+
+**4. Dimensional & Boundary Sanity Check**
+- **Strict concavity guarantee:** Because $R_k''(x_k) < 0$ for all $x_k \ge 0$, the KKT point $(112.5, 37.5)$ is the unique global maximum.
+- **Low-budget boundary check:** Notice that if total budget were $B = 50 < 75$, Channel 1 would take the entire budget ($x_1^* = 50, x_2^* = 0$) with $R_1'(50) = 4/3 \approx 1.333 > R_2'(0) = 1.0$ and dual $\nu_2^* = 1/3 > 0$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Telecom Link Failure Resilience">
+In <Ref to="#multicommodity-flow" />, how do you prevent a single fiber link $(u, v)$ from carrying more than $50\%$ of any commodity $k$'s traffic?
+<ExpandableSolution>
+
+**1. Operational & Engineering Context**
+An unrestrained minimum-cost network flow LP concentrates $100\%$ of commodity $k$'s traffic onto its single lowest-cost path. If one fiber link along that path suffers a physical cut or router outage, the entire origin-destination service goes dark. Capping each link at $50\%$ of demand $d_k$ forces multipath splitting so that at least half of every commodity's bandwidth survives any single-link failure.
+
+**2. Symbols, Sets & Units**
+- $(u, v) \in E$: Directed fiber links in the telecom backbone; $k \in \{1, \dots, K\}$: origin-destination commodities ($s_k \to t_k$).
+- $f_{uv}^k \ge 0$: Traffic flow of commodity $k$ routed over link $(u, v)$ (Gbps).
+- $d_k > 0$: Required traffic demand of commodity $k$ (Gbps).
+- $C_{uv} > 0$: Shared physical bandwidth capacity of link $(u, v)$ (Gbps); $w_{uv} \ge 0$: routing cost weight per Gbps.
+
+**3. Step-by-Step Formulation & Network Effect**
+1. **Add Per-Link Commodity Diversification Bounds:** For every link $(u, v) \in E$ and every commodity $k \in \{1, \dots, K\}$, add the linear upper bound:
+   $$f_{uv}^k \le 0.5 \, d_k \quad \forall (u, v) \in E, \; \forall k \in \{1, \dots, K\}.$$
+2. **Why Multipath Splitting Automatically Emerges (No Integers Needed):** At source node $s_k$, flow conservation requires net outflow $\sum_{v: (s_k, v) \in E} f_{s_k v}^k - \sum_{u: (u, s_k) \in E} f_{u s_k}^k = d_k$. Because every single outgoing arc satisfies $f_{s_k v}^k \le 0.5\, d_k$, at least $\lceil d_k / (0.5\, d_k) \rceil = 2$ outgoing links must carry flow—and across the entire graph, the max-flow min-cut theorem guarantees traffic splits across at least two edge-disjoint paths (or edge-disjoint bottlenecks).
+3. **Preservation of LP Structure:** Every added constraint is a simple variable upper bound, so the model remains a pure **Linear Program (LP)** solvable in milliseconds—while shared link limits $\sum_{k=1}^K f_{uv}^k \le C_{uv}$ continue to coordinate capacity across commodities.
+
+**4. Dimensional & Boundary Sanity Check**
+- **Units:** Both $f_{uv}^k$ and $0.5\, d_k$ are measured in $\text{Gbps}$.
+- **Topological feasibility check:** By the max-flow min-cut theorem, adding $f_{uv}^k \le 0.5\, d_k$ requires every $s_k$–$t_k$ cut in the graph to contain at least $2$ links (i.e., $2$-edge-connectivity between $s_k$ and $t_k$). If a node is attached by a single-fiber spur ("bridge" link), the LP immediately becomes infeasible—exposing a physical single point of failure in the network topology.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Advanced" title="Optimal Pricing under Linear Demand">
+Suppose demand is $D(p) = 1000 - 20p$ and unit cost is $10$ USD. Maximize profit $(p - 10)(1000 - 20p)$ over $p \ge 10$.
+<ExpandableSolution>
+
+**1. Operational & Engineering Context**
+Setting prices involves a fundamental margin-versus-volume trade-off: charging close to unit cost ($p \approx 10$ USD) maximizes sales volume but earns near-zero margin per unit, while charging near the choke price ($p = 50$ USD) wipes out customer demand. Formulating profit as a quadratic function of price lets us locate the exact profit-maximizing price analytically.
+
+**2. Symbols, Sets & Units**
+- $p$: Unit selling price (USD/unit), constrained by $p \ge 10$ (at or above unit cost) and physical non-negative demand $D(p) \ge 0$.
+- $c = 10\text{ USD/unit}$: Constant unit manufacturing/fulfillment cost.
+- $D(p) = 1000 - 20p$: Linear demand function (units).
+- $\Pi(p) = (p - 10) D(p)$: Total profit (USD).
+
+**3. Step-by-Step Calculus Derivation & Geometric Verification**
+1. **Identify the Valid Price Interval:** Non-negative margin requires $p \ge 10$, and non-negative demand requires $1000 - 20p \ge 0 \implies p \le 50$. Thus, the feasible domain is $10 \le p \le 50$ USD.
+2. **Expand the Quadratic Profit Function:**
+   $$\Pi(p) = (p - 10)(1000 - 20p) = 1000p - 20p^2 - 10{,}000 + 200p = -20p^2 + 1200p - 10{,}000.$$
+3. **First-Order Condition (Zero Derivative):** Differentiate with respect to $p$ and set $\Pi'(p) = 0$:
+   $$\Pi'(p) = -40p + 1200 = 0 \implies 40p^* = 1200 \implies \mathbf{p^* = 30\text{ USD}}.$$
+   *(Geometric check)*: Because $\Pi(p)$ is a symmetric downward-opening parabola with roots at $p = 10$ (zero margin) and $p = 50$ (zero demand), its peak lies exactly at the midpoint $(10 + 50)/2 = 30$ USD.
+4. **Second-Order Concavity Check:**
+   $$\Pi''(p) = -40 < 0,$$
+   confirming $\Pi(p)$ is **strictly concave** everywhere, so $p^* = 30$ USD is the unique global maximizer and sits strictly inside $[10, 50]$.
+5. **Compute Optimal Volume and Maximum Profit:**
+   - **Demand:** $D(30) = 1000 - 20(30) = 1000 - 600 = \mathbf{400\text{ units}}$.
+   - **Unit margin:** $p^* - c = 30 - 10 = 20\text{ USD/unit}$.
+   - **Profit:** $\Pi(30) = 20 \times 400 = \mathbf{8{,}000\text{ USD}}$ (verified via expanded quadratic: $-20(30)^2 + 1200(30) - 10{,}000 = -18{,}000 + 36{,}000 - 10{,}000 = 8{,}000$ USD).
+
+**4. Dimensional & Boundary Sanity Check**
+- **Units:** $(p - c)$ in $\text{USD/unit}$ multiplied by $D(p)$ in $\text{units}$ gives $\Pi(p)$ in $\text{USD}$.
+- **Boundary & Elasticity Check:** At both domain endpoints, profit collapses to zero ($\Pi(10) = 0$ and $\Pi(50) = 0$). At $p^* = 30$, the price elasticity of demand is $\epsilon = \frac{dD}{dp}\cdot \frac{p^*}{D(p^*)} = -20 \cdot \frac{30}{400} = -1.5$, satisfying the microeconomic Lerner identity $\frac{p^* - c}{p^*} = \frac{20}{30} = \frac{2}{3} = \frac{1}{|\epsilon|}$.
+
+</ExpandableSolution>
+</Exercise>

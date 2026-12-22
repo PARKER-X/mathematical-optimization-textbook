@@ -1,0 +1,202 @@
+---
+id: IP-03
+title: "Integer Programming Formulations"
+slug: "integer-programming-formulations"
+description: "Canonical ILP/MILP templates: Knapsack, Set Covering, Set Packing, Set Partitioning, Assignment, Facility Location, Lot Sizing, and Capital Budgeting."
+learningObjectives:
+  - "Formulate Knapsack, Set Covering, Assignment, and Fixed-Charge Facility Location."
+  - "Distinguish Set Covering (>= 1), Set Packing (<= 1), and Set Partitioning (= 1)."
+  - "Implement a complete Facility Location MILP in Python."
+prerequisites:
+  - "[[IP-02|title]]"
+readingTime: "28 min"
+---
+
+## 1. The Core MILP Archetypes
+
+1. **0-1 Knapsack:** $\max \sum v_i z_i$ s.t. $\sum w_i z_i \le W, \; z_i \in \{0,1\}$.
+2. **Set Covering / Packing / Partitioning:** $\sum_{j : i \in S_j} z_j \ge 1$ (cover), $\le 1$ (pack), $= 1$ (partition).
+3. **Capacitated Facility Location:**
+
+<EquationBlock
+  tex="\min \sum_i f_i y_i + \sum_{i,j} c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_i x_{ij} = d_j, \quad \sum_j x_{ij} \le K_i y_i, \quad y_i \in \{0,1\}"
+  label="facility-location"
+  caption="Capacitated Facility Location MILP."
+/>
+
+> **Connecting Knapsack & Facility Location:** Notice how **Knapsack** and **Facility Location** share the exact same binary backbone: both choose binary selection switches $y_i \in \{0, 1\}$ under capacity limits, while <Ref to="#facility-location" /> attaches continuous freight flows $x_{ij} \ge 0$ gated by $K_i y_i$ (solved end-to-end in Python in <Ref to="SOL-03" /> and Case Study <Ref to="APP-06" />).
+
+## 2. Worked Examples & Python Solver
+
+<WorkedExample title="Set Covering Fire Stations">
+A city has 4 neighborhoods ($N_1 \dots N_4$) and 3 candidate station sites covering subsets $S_1 = \{N_1, N_2\}$, $S_2 = \{N_2, N_3, N_4\}$, $S_3 = \{N_1, N_4\}$ with costs $10, 14, 9$. Minimize $\sum c_j z_j$ s.t. $z_1 + z_3 \ge 1$, $z_1 + z_2 \ge 1$, $z_2 \ge 1$, $z_2 + z_3 \ge 1$. Since $z_2 \ge 1 \implies z_2 = 1$, only $N_1$ remains uncovered: pick $z_3 = 1$ (cost $9 < 10$) for total cost $14 + 9 = 23$!
+</WorkedExample>
+
+<WorkedExample label="lot-sizing" title="Multi-Period Lot-Sizing MILP from Scratch">
+#### 1. Operational Problem
+A manufacturer plans production over $T$ weeks to meet known demand $d_t$ at minimum setup ($K_t$), unit production ($c_t$), and inventory holding ($h_t$) cost.
+
+#### 2. Step-by-Step Formulation
+1. **Decision Variables:** $x_t \ge 0$ (units made in week $t$), $I_t \ge 0$ (ending inventory), and $y_t \in \{0, 1\}$ ($1$ if factory line runs in week $t$).
+2. **Inventory Flow Balance:** Ending inventory equals prior inventory plus production minus demand: $I_t = I_{t-1} + x_t - d_t$.
+3. **Tight Setup Linking:** You can only produce if $y_t = 1$, and never more than total remaining demand: $x_t \le \left(\sum_{k=t}^T d_k\right) y_t$.
+</WorkedExample>
+
+<PythonCode file="knapsack_pulp.py" />
+
+<WorkedExample title="Capacitated Facility Location Instance (Eq. [[#facility-location|number]])">
+Suppose $3$ candidate warehouses have fixed opening costs $f = [400, 350, 450]$ USD and capacities $K = [60, 50, 70]$ units, serving $4$ customers with demands $d = [25, 30, 20, 25]$ (total demand $100$) and unit shipping costs $c_{ij}$. Opening Warehouses $0$ and $1$ ($y^* = [1, 1, 0]$, fixed cost $400 + 350 = 750$) provides capacity $60 + 50 = 110 \ge 100$; shipping $(25, 25)$ from Warehouse $0$ to Customers $\{0, 3\}$ ($25(4) + 25(5) = 225$) and $(30, 20)$ from Warehouse $1$ to Customers $\{1, 2\}$ ($30(3) + 20(5) = 190$) yields total minimum cost **$750 + 415 = 1165$ USD** (beating $\{1, 2\}$ at $800 + 375 = 1175$ and $\{0, 2\}$ at $850 + 385 = 1235$).
+</WorkedExample>
+
+<PythonCode file="facility_location_pulp.py" />
+
+<NumericCheck
+  prompt="In knapsack_pulp.py above (values=[60, 100, 120], weights=[10, 20, 30], capacity=50), what is the optimal 0-1 Knapsack value?"
+  answer={220}
+  hint="Compare {0,1} (160), {0,2} (180), and {1,2} (weight 20+30=50)."
+  explanation="Items 1 and 2 have weight 20 + 30 = 50 <= 50 and total value 100 + 120 = 220."
+/>
+
+<ChapterSummary>
+- Recognizing canonical templates (Knapsack, Set Cover, Facility Location, Lot Sizing) lets you formulate complex business problems rapidly.
+</ChapterSummary>
+
+<QuickCheck
+  question="In airline crew scheduling, every flight leg must be covered by AT LEAST one crew (with deadheading allowed). Which template is this?"
+  options={["Set Packing", "Set Covering", "Assignment"]}
+  correctIndex={1}
+  explanation="At least one (>= 1) is Set Covering; exactly one (= 1) is Set Partitioning; at most one (<= 1) is Set Packing."
+/>
+
+## Exercises
+
+<Exercise level="Beginner" title="Set Partitioning vs Covering">
+In airline crew pairing, every flight leg must be flown by **exactly one** crew. Which template is this?
+<ExpandableSolution>
+
+**1. Intuition & First-Principles Motivation:**
+Set Covering, Set Packing, and Set Partitioning share the exact same $0$-$1$ incidence matrix $A$ ($a_{ij} = 1$ if leg $i$ belongs to crew pairing $j$, $0$ otherwise), differing solely in whether rows require $\ge 1$, $\le 1$, or $= 1$. Requiring **exactly one** active crew per flight leg prohibits both uncovered flights ($0$) and duplicate crews ($2$ or more), which partitions the set of flight legs into disjoint subsets.
+
+**2. Variables & Parameters:**
+- $I$: set of flight legs; $J$: set of candidate crew pairings, where pairing $j$ covers leg subset $S_j \subseteq I$ at cost $c_j$.
+- $z_j \in \{0, 1\}$ (binary): $1$ if crew pairing $j$ is selected, $0$ otherwise.
+
+**3. Algebraic Formulation & Case Check:**
+$$\min \sum_{j \in J} c_j z_j \quad \text{s.t.} \quad \sum_{j : i \in S_j} z_j = 1 \;\; \forall i \in I, \qquad z_j \in \{0, 1\} \;\; \forall j \in J.$$
+This is **Set Partitioning**. For any leg $i \in I$:
+- Sum $= 0$ means leg $i$ is unstaffed (forbidden).
+- Sum $\ge 2$ means two selected pairings fly leg $i$ simultaneously (forbidden).
+- Sum $= 1$ guarantees leg $i$ is covered by **exactly one** pairing, so the chosen sets $\{S_j : z_j = 1\}$ form a mathematical partition of $I$.
+
+**4. Bound & Structural Verification:**
+Because equality constraints $= 1$ are strictly narrower than Set Covering inequalities $\ge 1$ (which allow deadheading / over-coverage), every Set Partitioning solution is feasible for Set Covering on the same matrix, so $Z_{\text{Partition}}^* \ge Z_{\text{Cover}}^*$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Beginner" title="Assignment Model">
+3 workers must be assigned 1-to-1 to 3 tasks with cost matrix $c_{ij}$. Write the linear constraints.
+<ExpandableSolution>
+
+**1. Intuition & First-Principles Motivation:**
+A $1$-to-$1$ assignment between $3$ workers and $3$ tasks corresponds to choosing a $3 \times 3$ permutation matrix—each row has a single $1$ and each column has a single $1$. Because the constraint matrix is the node-arc incidence matrix of a bipartite graph, it is Totally Unimodular (the Birkhoff–von Neumann theorem), so the LP relaxation automatically yields integer $0$-$1$ assignments without needing Branch and Bound!
+
+**2. Variables & Parameters:**
+- Indices $i \in \{1, 2, 3\}$ (workers) and $j \in \{1, 2, 3\}$ (tasks).
+- $x_{ij} \in \{0, 1\}$ (binary): $1$ if worker $i$ is assigned to task $j$, $0$ otherwise.
+- $c_{ij}$: cost of assigning worker $i$ to task $j$.
+
+**3. Complete Linear Constraints & Verification:**
+$$\min \sum_{i=1}^3 \sum_{j=1}^3 c_{ij} x_{ij}$$
+subject to:
+1. **Worker assignment (each worker gets exactly one task):**
+   $$\sum_{j=1}^3 x_{ij} = 1 \qquad \text{for } i = 1, 2, 3.$$
+2. **Task coverage (each task gets exactly one worker):**
+   $$\sum_{i=1}^3 x_{ij} = 1 \qquad \text{for } j = 1, 2, 3.$$
+3. **Integrality:** $x_{ij} \in \{0, 1\}$ for all $i, j \in \{1, 2, 3\}$.
+
+Checking feasibility: Row 1 chooses $1$ of $3$ tasks, Row 2 chooses $1$ of the $2$ remaining tasks, and Row 3 takes the last task, giving exactly $3! = 6$ feasible assignment matrices.
+
+**4. Bound & Integrality Verification:**
+Even if $x_{ij} \in \{0, 1\}$ is relaxed to $x_{ij} \ge 0$ (noting $x_{ij} \le 1$ is automatically implied by $\sum_j x_{ij} = 1$), the resulting Birkhoff polytope has only the $6$ permutation matrices as extreme points, yielding $Z_{\text{LP}}^* = Z_{\text{ILP}}^*$ ($0\%$ integrality gap).
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Fixed-Charge Production">
+Product $A$ has setup cost $500$, unit cost $10$, and demand $100$. Formulate minimizing total cost using $x \ge 0$ and $y \in \{0,1\}$.
+<ExpandableSolution>
+
+**1. Intuition & First-Principles Motivation:**
+A fixed-charge cost function jumps discontinuously at zero: $\text{Cost}(x) = 0$ if $x = 0$, and $500 + 10x$ if $x > 0$. A linear objective cannot create a jump at $x = 0$ on its own, so we pair continuous quantity $x$ with a binary setup switch $y \in \{0, 1\}$ and link them with the tightest valid Big-$M$ bound ($M = 100$).
+
+**2. Variables & Units:**
+- $x \ge 0$ (continuous, in units): quantity of product $A$ produced.
+- $y \in \{0, 1\}$ (dimensionless binary): $1$ if production setup is paid, $0$ otherwise.
+- Parameters: setup cost $K = 500$ USD, unit cost $c = 10$ USD/unit, demand $d = 100$ units.
+
+**3. Algebraic Formulation & Case Check:**
+$$\min \; 500y + 10x \quad \text{s.t.} \quad x \ge 100 \;\; (\text{or } x = 100), \quad x \le 100y, \quad x \ge 0, \quad y \in \{0, 1\}.$$
+Verify both binary states:
+- **Case $y = 0$:** $x \le 0$ contradicts $x \ge 100$ (**infeasible**—cannot meet demand without setting up).
+- **Case $y = 1$:** $x \ge 100$ and $x \le 100$ force $x = 100$, giving minimum total cost $500(1) + 10(100) = 1500$ USD.
+
+**4. LP Relaxation & Tightness Verification:**
+In the continuous LP relaxation ($0 \le y \le 1$), $x \ge 100$ and $x \le 100y$ force $y \ge x/100 \ge 1$, so $y_{\text{LP}}^* = 1$ and $Z_{\text{LP}}^* = 1500$ USD (**$0\%$ integrality gap**). By contrast, using a loose bound like $M = 10{,}000$ would let the LP pick $y = 100/10{,}000 = 0.01$ and pay only $5$ USD of the $500$ USD setup cost!
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Tight Big-M in Lot Sizing">
+In <Ref to="#lot-sizing" />, if remaining demands from period $t$ to $T$ sum to $\sum_{k=t}^T d_k = 340$, what is the tightest valid Big-$M_t$ for $x_t \le M_t y_t$?
+<ExpandableSolution>
+
+**1. Intuition & First-Principles Motivation:**
+In uncapacitated lot sizing without backlogging or salvage value, production $x_t$ in week $t$ can only serve demands in weeks $t, t+1, \dots, T$. Making more than the entire remaining future demand would force wasted leftover inventory $I_T > 0$ at the end of the horizon, strictly increasing production and holding costs. Thus the sum of remaining future demands is the exact upper ceiling on $x_t$.
+
+**2. Variables & Parameters:**
+- $x_t \ge 0$: units produced in period $t$.
+- $I_t \ge 0$: ending inventory after period $t$, obeying flow balance $I_t = I_{t-1} + x_t - d_t$.
+- $y_t \in \{0, 1\}$: $1$ if a setup occurs in period $t$, $0$ otherwise.
+- Remaining demand parameter: $\sum_{k=t}^T d_k = 340$ units.
+
+**3. Algebraic Proof of Validity and Tightness:**
+1. Sum the flow balance equations $x_k = d_k + I_k - I_{k-1}$ from $k = t$ to $T$:
+   $$\sum_{k=t}^T x_k = \sum_{k=t}^T d_k + I_T - I_{t-1}.$$
+2. At any optimal solution (with non-negative costs $c_k, h_k \ge 0$), no excess inventory is kept past the horizon, so $I_T = 0$. Since $x_k \ge 0$ for $k > t$ and $I_{t-1} \ge 0$:
+   $$x_t \le \sum_{k=t}^T x_k = \sum_{k=t}^T d_k - I_{t-1} \le \sum_{k=t}^T d_k = 340.$$
+3. Hence **$M_t = 340$** is valid for $x_t \le M_t y_t$. Furthermore, if $I_{t-1} = 0$ and a single setup in week $t$ supplies weeks $t \dots T$, we actually need $x_t = 340$, proving no smaller horizon bound $M_t < 340$ can be valid in general.
+
+**4. Bound Verification:**
+Setting $M_t = 340$ prevents artificial LP fractionality relative to a global constant like $M = \sum_{k=1}^T d_k$, because $M_t$ shrinks monotonically as $t$ approaches $T$. (For an even stronger ideal formulation, one disaggregates $x_t = \sum_{k=t}^T w_{tk}$ with $w_{tk} \le d_k y_t$.)
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Advanced" title="Multi-Choice Knapsack">
+Extend 0-1 Knapsack so items are partitioned into disjoint groups $G_1, \dots, G_m$, and **at most one** item may be picked from each group.
+<ExpandableSolution>
+
+**1. Intuition & First-Principles Motivation:**
+Standard $0$-$1$ Knapsack allows any subset of items within weight budget $W$. Partitioning the items into disjoint groups $G_1, \dots, G_m$ (for example, choosing at most one server tier per category) restricts the feasible hypercube by intersecting it with $m$ non-overlapping Generalized Upper Bound (GUB) cardinality hyperplanes, preventing more than one pick per group.
+
+**2. Variables & Parameters:**
+- Disjoint item groups $G_1, \dots, G_m$ partitioning item set $N = \bigsqcup_{k=1}^m G_k$.
+- $z_i \in \{0, 1\}$ (binary): $1$ if item $i$ is selected, $0$ otherwise.
+- Parameters: item values $v_i$, item weights $w_i \ge 0$, knapsack capacity $W$.
+
+**3. Complete Formulation & Cardinality Verification:**
+$$\max \sum_{k=1}^m \sum_{i \in G_k} v_i z_i$$
+subject to:
+1. **Global knapsack budget:** $\sum_{k=1}^m \sum_{i \in G_k} w_i z_i \le W$.
+2. **At most one item per group (GUB / SOS1 constraints):**
+   $$\sum_{i \in G_k} z_i \le 1 \qquad \text{for every } k = 1, \dots, m.$$
+3. **Binary domain:** $z_i \in \{0, 1\}$ for all $i \in N$.
+
+Check any group $G_k$: because $z_i \in \{0, 1\}$, $\sum_{i \in G_k} z_i$ counts selected items in $G_k$. Values $0$ and $1$ satisfy $\le 1$, whereas picking $2$ or more items in $G_k$ violates the constraint. (If *exactly* one item were required per group, change $\le 1$ to $= 1$.)
+
+**4. LP Relaxation Verification:**
+Notice that in the continuous LP relaxation ($0 \le z_i \le 1$), adding $\sum_{i \in G_k} z_i \le 1$ stops the LP from assigning $z_i = 1$ to multiple attractive items in the same group, tightly capping each group's total fractional weight at $1$.
+
+</ExpandableSolution>
+</Exercise>

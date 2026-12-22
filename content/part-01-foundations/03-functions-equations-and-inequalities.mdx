@@ -1,0 +1,262 @@
+---
+id: FND-01
+title: "Functions, Equations and Inequalities"
+slug: "functions-equations-and-inequalities"
+description: "Why the mathematical shape of your objective and constraints—linear, quadratic, exponential, or logarithmic—determines which optimization solver can solve your problem."
+learningObjectives:
+  - "Distinguish linear, quadratic, polynomial, exponential, and logarithmic functions."
+  - "Interpret equations as boundaries and inequalities as feasible regions."
+  - "Identify why different function classes lead to LP, QP, or general NLP."
+prerequisites:
+  - "[[START-02|title]]"
+readingTime: "22 min"
+---
+
+## 1. Opening Problem: Pricing vs. Production
+
+A factory's **cost** for producing $x$ units at constant unit cost $c$ is linear: $C(x) = cx$. But when the marketing team models **advertising conversions** as a function of spend $s$, doubling the ad budget does *not* double sales—it follows a diminishing-returns curve such as $R(s) = \alpha \ln(1 + \beta s)$. Meanwhile, holding risk across stocks scales quadratically as $w^T \Sigma w$.
+
+Why does this distinction matter? Because the **shape** of the functions in your model dictates whether your problem solves in milliseconds (LP) or requires iterative calculus (NLP).
+
+## 2. Taxonomy of Functions in Optimization
+
+<Definition label="linear-function" title="Linear vs. Nonlinear Functions">
+- **Linear (Affine):** $f(x) = a_1 x_1 + \dots + a_n x_n + b$. Constant slope everywhere; no products $x_1 x_2$, powers $x^2$, or logs.
+- **Quadratic:** $f(x) = \frac{1}{2} x^T Q x + c^T x$ (e.g., portfolio variance or squared tracking error). Intuitively, the diagonal entries of $Q$ capture squared self-effects (how steep a single variable bends, such as diminishing returns or overtime penalties), while off-diagonal entries $Q_{ij}$ capture pairwise interactions or correlations between variables $x_i$ and $x_j$.
+- **Exponential & Logarithmic:** $e^{ax}$, $\ln(1 + bx)$ (diminishing returns, entropy, survival models).
+</Definition>
+
+## 3. Equations, Inequalities, and Feasible Regions
+
+An **equality** $g(x) = b$ restricts decisions to a thin surface (e.g., flow conservation: inflow = outflow). An **inequality** $g(x) \le b$ carves out a solid half-space or volume (e.g., capacity limits). The intersection of all constraints is the **feasible region** $\mathcal{F}$:
+
+<EquationBlock
+  tex="\mathcal{F} = \{ x \in \mathbb{R}^n : g_i(x) \le b_i \;\forall i, \quad h_j(x) = d_j \;\forall j \}"
+  caption="General feasible region defined by inequalities and equalities."
+/>
+
+## 4. Worked Examples & Interactive Activity
+
+<WorkedExample title="Classifying Models by Algebraic Structure">
+#### 1. Why Classification Comes First
+Before choosing a solver, inspect every term in the objective and constraints:
+1. **$\min \; 3x_1 + 5x_2$ s.t. $x_1 + 2x_2 \ge 10$:** Every term is degree-1 ($c_1 x_1 + c_2 x_2$). Constant slope everywhere $\implies$ **Linear Program (LP)** solved globally by HiGHS.
+2. **$\min \; x_1^2 + 4x_2^2$ s.t. $x_1 + x_2 = 1$:** Squared terms with positive coefficients ($Q = \text{diag}(2, 8) \succ 0$) over a linear plane $\implies$ **Convex Quadratic Program (QP)** solved globally by CVXPY/Clarabel.
+3. **$\min \; \sin(x_1) + x_2^2$ s.t. $x_1^2 + x_2^2 \le 4$:** Oscillating $\sin(x_1)$ creates multiple local valleys $\implies$ **Nonconvex NLP**, where gradient solvers only certify local optima.
+</WorkedExample>
+
+<WorkedExample title="Turning a Nonlinear Ratio into a Linear Program">
+#### 1. The Operational Problem
+A logistics planner wants to maximize **profit per labor hour** across two routes:
+$$\max_{x_1, x_2 \ge 0} \; \frac{40x_1 + 50x_2}{2x_1 + x_2 + 10} \quad \text{subject to} \quad x_1 + x_2 \le 20.$$
+
+#### 2. Step-by-Step Charnes-Cooper Linearization
+As written, dividing by $2x_1 + x_2 + 10$ makes the objective nonlinear. Yet we can rescue linearity from first principles:
+1. Define the scaling factor $t = \frac{1}{2x_1 + x_2 + 10} > 0$ and scaled variables $z_1 = t x_1, \; z_2 = t x_2$.
+2. By definition of $t$, $2z_1 + z_2 + 10t = 1$.
+3. Multiply $x_1 + x_2 \le 20$ by $t > 0$: $z_1 + z_2 \le 20t \implies z_1 + z_2 - 20t \le 0$.
+4. The problem becomes a pure **Linear Program**: $\max \; 40z_1 + 50z_2$ s.t. $2z_1 + z_2 + 10t = 1$, $z_1 + z_2 - 20t \le 0$, $z_1, z_2, t \ge 0$! Recover $x_i^* = z_i^* / t^*$.
+</WorkedExample>
+
+<WorkedExample title="How Logarithms Enforce Strict Positivity">
+#### 1. Problem Setup
+Suppose an allocation model maximizes utility $U(x_1, x_2) = \ln(x_1) + \ln(x_2)$ subject to $x_1 + x_2 \le 10$.
+
+#### 2. First-Principles Domain Analysis
+Unlike $x_1 + x_2$, $\ln(x_i)$ is only defined for $x_i > 0$. As $x_1 \to 0^+$, $\ln(x_1) \to -\infty$, acting as a natural mathematical barrier that forces diversification ($x_1^* = x_2^* = 5$) and forbids shutting off either channel completely.
+</WorkedExample>
+
+Test how changing equality and inequality bounds alters feasibility interactively:
+
+<ConstraintBuilderLab />
+
+<NumericCheck
+  prompt="Evaluate the quadratic cost f(x1, x2) = 2*x1^2 + 3*x2^2 - 4*x1 at (x1, x2) = (3, 2)."
+  answer={18}
+  hint="2*(3^2) + 3*(2^2) - 4*(3) = 18 + 12 - 12."
+  explanation="2(9) + 3(4) - 12 = 18 + 12 - 12 = 18."
+/>
+
+<ChapterSummary>
+- Function structure determines solver choice: linear functions yield **LP**, quadratic yield **QP**, smooth curves yield **NLP**.
+- Inequalities define **volumes**; equalities define **surfaces**.
+- Watch out for cross-products ($x_1 x_2$) and ratios ($x_1 / x_2$): both make models nonlinear.
+</ChapterSummary>
+
+<QuickCheck
+  question="Which function is linear (affine) in decision variables (x1, x2)?"
+  options={[
+    "f(x1, x2) = 5*x1 - 3*x2 + 12",
+    "f(x1, x2) = 5*x1*x2 + 12",
+    "f(x1, x2) = 5*x1^2 - 3*x2",
+  ]}
+  correctIndex={0}
+  explanation="5*x1 - 3*x2 + 12 has only degree-1 terms plus a constant; x1*x2 and x1^2 are nonlinear."
+/>
+
+## Exercises
+
+<Exercise level="Beginner" title="Linearity Check">
+Is $f(x_1, x_2) = 3x_1 - 2x_1 x_2 + 5$ a linear function? Why or why not?
+<ExpandableSolution>
+
+**1. Intuition & What Is Happening**
+A linear (or affine) function has a **constant slope** everywhere: increasing $x_1$ by $1$ unit must always change $f$ by the exact same amount, no matter what $x_2$ happens to be. In $f(x_1, x_2) = 3x_1 - 2x_1 x_2 + 5$, the cross-product $-2x_1 x_2$ couples the two variables together so the slope in $x_1$ changes as $x_2$ varies.
+
+**2. Define Every Symbol & Unit**
+- $x = (x_1, x_2)^T \in \mathbb{R}^2$: vector of two real decision variables (dimensionless).
+- $f : \mathbb{R}^2 \to \mathbb{R}$: scalar function $f(x_1, x_2) = 3x_1 - 2x_1 x_2 + 5$.
+- Linear/affine form (<Ref to="#linear-function" />): $a_1 x_1 + a_2 x_2 + b$ with constants $a_1, a_2, b \in \mathbb{R}$.
+
+**3. Full Step-by-Step Verification**
+1. **Check the Slope (Partial Derivative) in $x_1$:**
+   $$\frac{\partial f}{\partial x_1} = 3 - 2x_2$$
+   Because $\frac{\partial f}{\partial x_1}$ depends on $x_2$, the slope is **not constant**: at $x_2 = 0$ the slope is $3$, whereas at $x_2 = 5$ the slope is $3 - 2(5) = -7$.
+2. **Verify Directly by Stepping Along a Straight Line:**
+   Take three evenly spaced points $p_0 = (0, 0)$, $p_1 = (1, 1)$, and $p_2 = (2, 2)$ along the line $x_1 = x_2$:
+   - $f(0, 0) = 3(0) - 2(0)(0) + 5 = 5$
+   - $f(1, 1) = 3(1) - 2(1)(1) + 5 = 3 - 2 + 5 = 6$ (change from $p_0$ to $p_1$: $6 - 5 = +1$)
+   - $f(2, 2) = 3(2) - 2(2)(2) + 5 = 6 - 8 + 5 = 3$ (change from $p_1$ to $p_2$: $3 - 6 = -3$)
+   For any linear/affine function, equal vector steps ($p_1 - p_0 = p_2 - p_1 = (1, 1)$) must produce equal changes in $f$. Here $+1 \neq -3$.
+3. **Conclusion:** **No.** The cross-product $-2x_1 x_2$ multiplies two variables together, making $f$ **bilinear** (a degree-$2$ polynomial), hence **nonlinear**.
+
+**4. Geometric Picture & Sanity Check**
+- A linear/affine function graphs as a **flat plane** with parallel straight contour lines. Because of $-2x_1 x_2$, the graph of $f(x_1, x_2)$ twists into a **warped saddle surface** whose contours are hyperbolas.
+- Notice also that $f$ is separately linear in $x_1$ (if $x_2$ is frozen) and in $x_2$ (if $x_1$ is frozen)—that is why it is called *bilinear*—but it is **not** jointly linear in $(x_1, x_2)$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Beginner" title="Domain of Logarithmic Utility">
+For $U(x_1, x_2) = \ln(x_1 - 2) + \ln(10 - x_2)$, what open interval must $(x_1, x_2)$ belong to?
+<ExpandableSolution>
+
+**1. Intuition & What Is Happening**
+In real-valued optimization, the natural logarithm $\ln(z)$ acts as a steep mathematical fence: it only exists when its input $z$ is strictly positive ($z > 0$). As $z$ creeps down toward $0^+$, $\ln(z)$ plunges to $-\infty$, and for $z \le 0$ it is undefined in $\mathbb{R}$. So each logarithm in $U(x_1, x_2)$ imposes a strict open bound on one coordinate.
+
+**2. Define Every Symbol & Unit**
+- $x_1, x_2 \in \mathbb{R}$: scalar decision variables (dimensionless).
+- $U : \mathcal{D} \to \mathbb{R}$: logarithmic utility function defined on its natural domain $\mathcal{D} \subseteq \mathbb{R}^2$.
+- $\ln(\cdot)$: natural logarithm (base $e$), defined exclusively on the open interval $(0, +\infty)$.
+
+**3. Full Step-by-Step Domain Derivation**
+1. **Require Strict Positivity of the First Argument:**
+   $$x_1 - 2 > 0 \implies x_1 > 2 \implies x_1 \in (2, +\infty)$$
+2. **Require Strict Positivity of the Second Argument:**
+   $$10 - x_2 > 0 \implies 10 > x_2 \implies x_2 < 10 \implies x_2 \in (-\infty, 10)$$
+3. **Intersect Both Conditions:**
+   For $U(x_1, x_2)$ to be defined and finite, **both** logarithms must be valid simultaneously:
+   $$x_1 \in (2, +\infty) \quad \text{and} \quad x_2 \in (-\infty, 10)$$
+   Equivalently, $(x_1, x_2)$ must belong to the open Cartesian product $(2, +\infty) \times (-\infty, 10) \subset \mathbb{R}^2$.
+
+**4. Geometric Picture & Sanity Check**
+- Geometrically, the valid region is an **open shifted quadrant** in the $(x_1, x_2)$-plane lying strictly to the right of the vertical boundary line $x_1 = 2$ and strictly below the horizontal boundary line $x_2 = 10$ (with the dashed boundaries excluded).
+- **Test points:**
+  - Interior point $(3, 9)$: $U(3, 9) = \ln(3 - 2) + \ln(10 - 9) = \ln(1) + \ln(1) = 0 + 0 = 0$ (well-defined).
+  - Boundary point $(2, 9)$: $\ln(2 - 2) = \ln(0)$ is undefined ($-\infty$).
+  - Outside point $(3, 11)$: $\ln(10 - 11) = \ln(-1)$ is undefined in $\mathbb{R}$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Linearizing an Absolute Value Objective">
+Rewrite $\min \; |x - 5|$ (subject to $0 \le x \le 10$) as a purely linear program.
+<ExpandableSolution>
+
+**1. Intuition & What Is Happening**
+The absolute value $|x - 5|$ has a sharp V-shaped corner at $x = 5$, so it cannot be entered directly as a single linear expression $c^T x$. We turn the V-shape into a pure Linear Program using the **epigraph trick**: introduce an auxiliary variable $t$ constrained to stay *above* both straight arms of the V ($x - 5$ and $5 - x$), and then ask the LP to minimize $t$ so it settles right onto the V!
+
+**2. Define Every Symbol & Unit**
+- $x \in [0, 10]$: original decision variable (dimensionless).
+- $t \in \mathbb{R}$: auxiliary epigraph variable representing an upper bound on $|x - 5|$ (same units as $x$).
+
+**3. Full Step-by-Step Linearization**
+1. **Express $|x - 5|$ as a Pointwise Maximum of Two Linear Functions:**
+   $$|x - 5| = \max\{x - 5,\; -(x - 5)\} = \max\{x - 5,\; 5 - x\}$$
+2. **Replace the Maximum with Two Linear Inequalities:**
+   A number $t$ satisfies $t \ge \max\{x - 5,\; 5 - x\}$ if and only if it beats **both** branches individually:
+   $$t \ge x - 5 \qquad \text{and} \qquad t \ge 5 - x$$
+   *(Notice that adding these two inequalities gives $2t \ge (x - 5) + (5 - x) = 0 \implies t \ge 0$ automatically, though including $t \ge 0$ explicitly is helpful for standard form.)*
+3. **Verify Equivalence at Optimality:**
+   For any fixed feasible $x \in [0, 10]$, the feasible values of $t$ are all $t \ge |x - 5|$. Since we are **minimizing** $t$, the solver will push $t$ all the way down to the tightest active lower bound:
+   $$t^* = \max\{x^* - 5,\; 5 - x^*\} = |x^* - 5|$$
+4. **Write the Pure Linear Program in Standard Inequality Form:**
+   $$\min_{x, t} \; t \quad \text{subject to} \quad \begin{aligned} x - t &\le 5 \\ -x - t &\le -5 \\ 0 \le x &\le 10, \quad t \ge 0 \end{aligned}$$
+
+**4. Geometric Picture & Sanity Check**
+- In the $(x, t)$-plane, the two half-planes $t \ge x - 5$ and $t \ge 5 - x$ intersect to form a V-shaped wedge (the **epigraph** of $|x - 5|$) clipped between $x = 0$ and $x = 10$. Minimizing $t$ drops a horizontal line downward until it touches the bottom tip of the V at $(x^*, t^*) = (5, 0)$.
+- **Sanity check at $x = 8$:** The inequalities demand $t \ge 8 - 5 = 3$ and $t \ge 5 - 8 = -3$, so the lowest feasible $t$ is $3 = |8 - 5|$. At $x = 5$, they demand $t \ge 0$ and $t \ge 0$, giving $t^* = 0$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Equality vs. Inequality Degrees of Freedom">
+In $\mathbb{R}^3$, you have constraints $x_1 + x_2 + x_3 = 10$ and $x_1, x_2, x_3 \ge 0$. Geometrically, what shape is this feasible region?
+<ExpandableSolution>
+
+**1. Intuition & What Is Happening**
+In $\mathbb{R}^3$ you begin with $3$ degrees of freedom. Adding one linear equality pins you onto a flat $2$-dimensional plane—removing $1$ full dimension. Then the three non-negativity inequalities chop that infinite plane down into a bounded $2$-dimensional triangle hovering symmetrically in the positive octant.
+
+**2. Define Every Symbol & Unit**
+- $x = (x_1, x_2, x_3)^T \in \mathbb{R}^3$: vector of three non-negative quantities summing to $10$ (dimensionless).
+- $\mathcal{F} = \{x \in \mathbb{R}^3 : x_1 + x_2 + x_3 = 10,\; x_1 \ge 0,\; x_2 \ge 0,\; x_3 \ge 0\}$: feasible region.
+
+**3. Full Step-by-Step Geometric & Algebraic Derivation**
+1. **Dimension Count from the Equality Constraint:**
+   The equation $x_1 + x_2 + x_3 = 10$ defines a $2$-dimensional **hyperplane** in $\mathbb{R}^3$ with normal vector $a = [1, 1, 1]^T$. Once $x_1$ and $x_2$ are chosen, $x_3 = 10 - x_1 - x_2$ is uniquely fixed, leaving $3 - 1 = 2$ degrees of freedom.
+2. **Find the Three Vertices (Extreme Points):**
+   Each boundary edge occurs where one variable hits $0$. Setting **two** variables to $0$ yields the three corners:
+   - $x_2 = 0,\; x_3 = 0 \implies x_1 = 10 \implies v_1 = (10, 0, 0)$
+   - $x_1 = 0,\; x_3 = 0 \implies x_2 = 10 \implies v_2 = (0, 10, 0)$
+   - $x_1 = 0,\; x_2 = 0 \implies x_3 = 10 \implies v_3 = (0, 0, 10)$
+3. **Write $\mathcal{F}$ as a Convex Hull:**
+   For any $x \in \mathcal{F}$, define $\lambda_i = x_i / 10$. Then $\lambda_i \ge 0$ and $\lambda_1 + \lambda_2 + \lambda_3 = (x_1 + x_2 + x_3)/10 = 1$, and:
+   $$x = \lambda_1 (10, 0, 0) + \lambda_2 (0, 10, 0) + \lambda_3 (0, 0, 10)$$
+   Thus $\mathcal{F}$ is the convex hull of $\{v_1, v_2, v_3\}$: a **solid 2-dimensional equilateral triangle** (the scaled $2$-simplex) embedded in $\mathbb{R}^3$.
+
+**4. Geometric Picture & Sanity Check**
+- **Check the side lengths:**
+  $$\|v_1 - v_2\|_2 = \sqrt{(10 - 0)^2 + (0 - 10)^2 + (0 - 0)^2} = \sqrt{100 + 100} = 10\sqrt{2}$$
+  By symmetry, $\|v_2 - v_3\|_2 = \|v_1 - v_3\|_2 = 10\sqrt{2}$, confirming all three sides have equal length $10\sqrt{2}$ (an equilateral triangle).
+- **Center sanity check:** The centroid $\frac{1}{3}(v_1 + v_2 + v_3) = (10/3, 10/3, 10/3)$ has all entries $\ge 0$ and sums to $10/3 + 10/3 + 10/3 = 10$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Advanced" title="Proving Bilinear Nonconvexity">
+Show by evaluating $f(x_1, x_2) = x_1 x_2$ along the midpoint between $(1, 1)$ & $(-1, -1)$ and between $(1, -1)$ & $(-1, 1)$ that $x_1 x_2$ is neither convex nor concave on $\mathbb{R}^2$.
+<ExpandableSolution>
+
+**1. Intuition & What Is Happening**
+A convex function always sags *below* (or on) the straight chord connecting any two points on its graph; a concave function always arches *above* (or on) the chord. The bilinear surface $f(x_1, x_2) = x_1 x_2$ behaves like a saddle: along one diagonal it curves upward like a valley ($+x_1^2$), while along the cross-diagonal it curves downward like a ridge ($-x_1^2$). Testing midpoints along both diagonals exposes both violations immediately.
+
+**2. Define Every Symbol & Unit**
+- $f(x_1, x_2) = x_1 x_2$ for $(x_1, x_2) \in \mathbb{R}^2$ (dimensionless scalar function).
+- Midpoint convexity test ($\lambda = \frac{1}{2}$): $f\left(\frac{u + v}{2}\right) \le \frac{1}{2}f(u) + \frac{1}{2}f(v)$ for all $u, v \in \mathbb{R}^2$.
+- Midpoint concavity test ($\lambda = \frac{1}{2}$): $f\left(\frac{u + v}{2}\right) \ge \frac{1}{2}f(u) + \frac{1}{2}f(v)$ for all $u, v \in \mathbb{R}^2$.
+
+**3. Full Step-by-Step Evaluation**
+1. **Test 1 — Along $x_1 = x_2$ (Disproving Concavity):**
+   Let $p_1 = (1, 1)$ and $p_2 = (-1, -1)$.
+   - Endpoint values: $f(p_1) = (1)(1) = 1$ and $f(p_2) = (-1)(-1) = 1$.
+   - Chord height at the midpoint:
+     $$\frac{1}{2}f(p_1) + \frac{1}{2}f(p_2) = \frac{1}{2}(1) + \frac{1}{2}(1) = 1$$
+   - Midpoint coordinates and function value:
+     $$\bar{p} = \frac{p_1 + p_2}{2} = \left(\frac{1 + (-1)}{2},\; \frac{1 + (-1)}{2}\right) = (0, 0), \qquad f(\bar{p}) = (0)(0) = 0$$
+   - Compare: $f(\bar{p}) = 0 < 1 = \frac{1}{2}f(p_1) + \frac{1}{2}f(p_2)$. Because the surface dips strictly *below* the chord, the concavity inequality fails—$f$ is **not concave**.
+
+2. **Test 2 — Along $x_1 = -x_2$ (Disproving Convexity):**
+   Let $q_1 = (1, -1)$ and $q_2 = (-1, 1)$.
+   - Endpoint values: $f(q_1) = (1)(-1) = -1$ and $f(q_2) = (-1)(1) = -1$.
+   - Chord height at the midpoint:
+     $$\frac{1}{2}f(q_1) + \frac{1}{2}f(q_2) = \frac{1}{2}(-1) + \frac{1}{2}(-1) = -1$$
+   - Midpoint coordinates and function value:
+     $$\bar{q} = \frac{q_1 + q_2}{2} = \left(\frac{1 + (-1)}{2},\; \frac{-1 + 1}{2}\right) = (0, 0), \qquad f(\bar{q}) = (0)(0) = 0$$
+   - Compare: $f(\bar{q}) = 0 > -1 = \frac{1}{2}f(q_1) + \frac{1}{2}f(q_2)$. Because the surface bulges strictly *above* the chord, the convexity inequality fails—$f$ is **not convex**.
+
+**4. Geometric Picture & Sanity Check**
+- Along the line $x_2 = x_1$, $f(t, t) = t^2$ (strictly convex parabola); along $x_2 = -x_1$, $f(t, -t) = -t^2$ (strictly concave upside-down parabola).
+- Looking ahead to <Ref to="FND-05" />, the Hessian of $x_1 x_2$ is $H = \begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$ with eigenvalues $+1$ and $-1$—confirming an **indefinite saddle** that is neither convex nor concave on $\mathbb{R}^2$.
+
+</ExpandableSolution>
+</Exercise>

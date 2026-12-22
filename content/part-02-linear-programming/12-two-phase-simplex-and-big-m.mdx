@@ -1,0 +1,313 @@
+---
+id: LP-06
+title: "Two-Phase Simplex and Big-M Method"
+slug: "two-phase-simplex-and-big-m"
+description: "Starting Simplex when the origin is infeasible: artificial variables, Phase I feasibility detection, Big-M numerical hazards, and infeasibility certificates."
+learningObjectives:
+  - "Construct Phase I auxiliary problems with artificial variables."
+  - "Detect infeasibility rigorously when Phase I optimum > 0."
+  - "Compare Two-Phase Simplex against the Big-M method."
+prerequisites:
+  - "[[LP-05|title]]"
+readingTime: "24 min"
+---
+
+## 1. Opening Problem: When $(0, 0)$ Is Infeasible
+
+If a hospital requires at least $6$ nurses on duty ($x_1 + x_2 \ge 6$), setting $x_1 = x_2 = 0$ violates the constraint! Standard Simplex cannot start from the origin. We need a systematic way to either **find** an initial Basic Feasible Solution or **prove** that none exists.
+
+## 2. Two-Phase Simplex
+
+<StepDerivation
+  title="How Two-Phase Simplex Bootstraps Feasibility"
+  steps={[
+    {
+      title: "Add Artificial Variables a_i >= 0",
+      body: "After converting >= and = rows to standard form (with b >= 0), add one artificial variable a_i >= 0 to each row that lacks an identity slack column.",
+      formula: "x1 + x2 - e1 + a1 = 6",
+    },
+    {
+      title: "Phase I: Minimize Total Artificial Violation",
+      body: "Temporarily ignore c^T x and minimize W = sum(a_i) starting from basic artificial variables.",
+      formula: "min W = a1 + ... + ak",
+    },
+    {
+      title: "Test Phase I Optimal Value W*",
+      body: "If W* > 0, no feasible solution exists (certified infeasible). If W* = 0, drop artificial columns and launch Phase II with original c^T x!",
+      formula: "W* == 0  ==>  Valid BFS found for Phase II",
+    },
+  ]}
+/>
+
+<Definition label="tableau-signs" title="Basis Matrix B, Reduced Cost c_bar_j, and the Tableau R0 Sign Convention">
+- **Basis & Basis Matrix ($B$):** At any Simplex corner with $m$ constraints, $m$ active variables are **basic** ($x_B$) and the rest are non-basic ($0$). Collecting the $m$ columns of $A$ belonging to the basic variables forms the invertible $m \times m$ **basis matrix $B$**, so the basic values are $x_B = B^{-1} b \ge 0$ and pivoting performs $B^{-1}$ row reduction on the tableau.
+- **Reduced Cost ($\bar{c}_j$):** For a non-basic variable $x_j$, its **reduced cost** $\bar{c}_j = c_j - c_B^T B^{-1} A_j$ is the net change in the objective ($W$ in Phase I, or $Z$ in Phase II) when $x_j$ increases by $1$ unit and the basic variables adjust to stay feasible. In **minimization**, we want to *decrease* the objective, so a variable improves the solution whenever $\bar{c}_j < 0$.
+- **Why Row 0 ($R_0$) uses $-\bar{c}_j$:** Our minimization tableau writes the objective equation with all variables on the left-hand side:
+  $$Z = Z_0 + \sum_j \bar{c}_j x_j \iff Z - \sum_j \bar{c}_j x_j = Z_0 \quad (R_0).$$
+  Moving $\sum_j \bar{c}_j x_j$ to the left flips every sign to **$-\bar{c}_j$**! Therefore, an attractive negative reduced cost ($\bar{c}_j < 0$) shows up as a **positive** entry ($-\bar{c}_j > 0$) in $R_0$, and optimality is reached when every $R_0$ entry is $\le 0$ ($\bar{c}_j \ge 0$).
+</Definition>
+
+## 3. Worked Examples: Feasible vs. Infeasible
+
+<WorkedExample title="Phase I Finding a Valid BFS">
+Minimize $Z = 2x_1 + 3x_2$ s.t. $x_1 + x_2 \ge 6$, $x_1 \le 4$, $x_1, x_2 \ge 0$.
+Standard form with artificial $a_1$: $x_1 + x_2 - e_1 + a_1 = 6$, $x_1 + s_2 = 4$.
+Phase I minimizes $W = a_1 = 6 - x_1 - x_2 + e_1$. Pivoting $x_1$ in gives $(4, 0, s_2=0, a_1=2, W=2)$; pivoting $x_2$ in gives $(4, 2, s_2=0, a_1=0, W=0)$. Phase I succeeds with BFS $(4, 2)$! In Phase II, substituting $x_1 = 4 - s_2$ and $x_2 = 2 + s_2 + e_1$ into $Z = 2x_1 + 3x_2$ gives $Z = 14 + s_2 + 3e_1$: both non-basic reduced costs are strictly positive ($\bar{c}_{s_2} = +1 > 0, \; \bar{c}_{e_1} = +3 > 0$), certifying that **$(4, 2)$ with $Z^* = 14$** is already optimal for minimization!
+</WorkedExample>
+
+<WorkedExample label="infeasibility-certificate" title="Phase I Infeasibility Certificate from First Principles">
+#### 1. Contradictory Constraints
+Suppose a scheduling rule demands $x_1 + x_2 \ge 6$ (at least 6 workers) while budget caps $x_1 + x_2 \le 4$ (at most 4 workers).
+
+#### 2. Step-by-Step Phase I Proof
+1. Standardize with slack $s_2 \ge 0$, surplus $e_1 \ge 0$, and artificial $a_1 \ge 0$:
+   $$x_1 + x_2 + s_2 = 4, \qquad x_1 + x_2 - e_1 + a_1 = 6.$$
+2. Subtract row 1 from row 2 to solve for $a_1$: $a_1 = 2 + s_2 + e_1$.
+3. Because $s_2 \ge 0$ and $e_1 \ge 0$, the Phase I objective satisfies $W = a_1 \ge 2 > 0$ everywhere! Thus $W^* = 2 > 0$ **proves mathematically** that no feasible schedule exists.
+</WorkedExample>
+
+<WorkedExample title="Why Oversized Big-M Causes Floating-Point Failure">
+#### 1. Numerical Ill-Conditioning Counterexample
+In the Big-M method ($\min \; c^T x + M a_1$), engineers often set $M = 10^{12}$ "to be safe." When combined with real unit costs $c_j \approx 10^{-3}$, the ratio $M / c_j = 10^{15}$ approaches IEEE-754 double precision ($10^{16}$), erasing significant digits during $B^{-1}$ Gaussian elimination and falsely declaring feasible LPs infeasible! **Two-Phase Simplex** keeps Phase I coefficients near $1.0$ and avoids this trap.
+</WorkedExample>
+
+<WorkedExample title="Complete Two-Phase Simplex Tableau Trace (Two Artificials)">
+#### 1. Problem & Standard Form
+Minimize $Z = 5x_1 + 2x_2$ subject to $x_1 + x_2 \ge 4$, $2x_1 + x_2 = 6$, and $x_1, x_2 \ge 0$.
+Introduce surplus $e_1 \ge 0$ and two artificial variables $a_1, a_2 \ge 0$:
+$$x_1 + x_2 - e_1 + a_1 = 4 \quad (R_1), \qquad 2x_1 + x_2 + a_2 = 6 \quad (R_2).$$
+
+#### 2. Phase I — Minimize $W = a_1 + a_2$
+Start with basic variable set $\{a_1, a_2\}$ (so the initial basis matrix is $B = [A_{a_1}, A_{a_2}] = I_2$). Using the $R_0$ convention from <Ref to="#tableau-signs" />—where $W + \sum (-\bar{c}_j) x_j = W_0$ means a **positive** entry in $R_0$ signals $\bar{c}_j < 0$ (which lowers $W$)—substitute $a_1 = 4 - x_1 - x_2 + e_1$ and $a_2 = 6 - 2x_1 - x_2$ into $W = a_1 + a_2$:
+$$W = 10 - 3x_1 - 2x_2 + e_1 \iff W + 3x_1 + 2x_2 - e_1 = 10 \quad (R_0).$$
+
+**Phase I — Tableau 0 ($B = \{a_1, a_2\}$, $W = 10$):**
+
+| Basic | $x_1$ | $x_2$ | $e_1$ | $a_1$ | $a_2$ | RHS | Ratio |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| $W$ ($R_0$) | $3$ | $2$ | $-1$ | $0$ | $0$ | $10$ | — |
+| $a_1$ ($R_1$) | $1$ | $1$ | $-1$ | $1$ | $0$ | $4$ | $4 / 1 = 4$ |
+| $a_2$ ($R_2$) | **$2$** | $1$ | $0$ | $0$ | $1$ | $6$ | $6 / 2 = 3$ |
+
+- Pivot $x_1$ in ($+3$ most positive in $R_0$), $a_2$ leaves ($R_2$): divide $R_2$ by $2$, then $R_1 \leftarrow R_1 - R_2^{\text{new}}$ and $R_0 \leftarrow R_0 - 3R_2^{\text{new}}$.
+
+**Phase I — Tableau 1 ($B = \{a_1, x_1\}$, $W = 1$):**
+
+| Basic | $x_1$ | $x_2$ | $e_1$ | $a_1$ | $a_2$ | RHS | Ratio |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| $W$ ($R_0$) | $0$ | $1/2$ | $-1$ | $0$ | $-3/2$ | $1$ | — |
+| $a_1$ ($R_1$) | $0$ | **$1/2$** | $-1$ | $1$ | $-1/2$ | $1$ | $1 / (1/2) = 2$ |
+| $x_1$ ($R_2$) | $1$ | $1/2$ | $0$ | $0$ | $1/2$ | $3$ | $3 / (1/2) = 6$ |
+
+- Pivot $x_2$ in ($+1/2$ in $R_0$), $a_1$ leaves ($R_1$): multiply $R_1$ by $2$, then $R_2 \leftarrow R_2 - \frac{1}{2}R_1^{\text{new}}$ and $R_0 \leftarrow R_0 - \frac{1}{2}R_1^{\text{new}}$.
+
+**Phase I — Tableau 2 ($B = \{x_2, x_1\}$, $W^* = 0$):**
+
+| Basic | $x_1$ | $x_2$ | $e_1$ | $a_1$ | $a_2$ | RHS |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| $W$ ($R_0$) | $0$ | $0$ | $0$ | $-1$ | $-1$ | $0$ |
+| $x_2$ ($R_1$) | $0$ | $1$ | $-2$ | $2$ | $-1$ | $2$ |
+| $x_1$ ($R_2$) | $1$ | $0$ | $1$ | $-1$ | $1$ | $2$ |
+
+All $R_0$ entries are $\le 0$ and $W^* = 0$! We found a valid BFS $(x_1, x_2, e_1) = (2, 2, 0)$.
+
+#### 3. Phase II — Drop $a_1, a_2$ and Optimize $Z = 5x_1 + 2x_2$
+Price out basic $x_2 = 2 + 2e_1$ and $x_1 = 2 - e_1$ in $Z - 5x_1 - 2x_2 = 0$ (add $2R_1 + 5R_2$):
+$$Z + e_1 = 14 \quad (R_0).$$
+
+**Phase II — Tableau 0 $\to$ Tableau 1 (Pivot $e_1$ in, $x_1$ leaves):**
+
+| Stage | Basic | $x_1$ | $x_2$ | $e_1$ | RHS | Operation |
+| :--- | :--- | ---: | ---: | ---: | ---: | :--- |
+| Iter 0 | $Z$ ($R_0$) | $0$ | $0$ | $1$ | $14$ | $\bar{c}_{e_1} = -1 < 0 \implies e_1$ enters |
+| Iter 0 | $x_2$ ($R_1$) | $0$ | $1$ | $-2$ | $2$ | Negative pivot col ($-2 \le 0$) |
+| Iter 0 | $x_1$ ($R_2$) | $1$ | $0$ | **$1$** | $2$ | Ratio $2/1 = 2 \implies x_1$ leaves |
+| **Opt** | $Z$ ($R_0$) | $-1$ | $0$ | $0$ | **$12$** | $Z = 12 + x_1$ (all $R_0 \le 0$, **Optimal!**) |
+| **Opt** | $x_2$ ($R_1$) | $2$ | $1$ | $0$ | $6$ | $x_2^* = 6$ |
+| **Opt** | $e_1$ ($R_2$) | $1$ | $0$ | $1$ | $2$ | $e_1^* = 2$ ($x_1^* = 0$) |
+
+**Verified optimum:** $(x_1^*, x_2^*) = (0, 6)$ with $0 + 6 = 6 \ge 4$, $2(0) + 6 = 6$, and $Z^* = 5(0) + 2(6) = 12$.
+</WorkedExample>
+
+<WorkedExample title="Numerical Big-M Trace on the Same LP (M = 100)">
+Solve $\min \; Z_M = 5x_1 + 2x_2 + 100 a_1 + 100 a_2$ on the same constraints. Pricing out $a_1, a_2$ ($R_0 \leftarrow R_0 + 100R_1 + 100R_2$) gives:
+$$Z_M + 295 x_1 + 198 x_2 - 100 e_1 = 1000.$$
+
+| Step | Basis | $R_0$ ($x_1, x_2, e_1, a_1, a_2$) | RHS ($Z_M$) | Pivot Choice |
+| :--- | :--- | :--- | ---: | :--- |
+| Iter 0 | $\{a_1, a_2\}$ | $[295, \; 198, \; -100, \; 0, \; 0]$ | $1000$ | $x_1$ enters ($295$), $a_2$ leaves ($\min\{4, 3\}$) |
+| Iter 1 | $\{a_1, x_1\}$ | $[0, \; 101/2, \; -100, \; 0, \; -295/2]$ | $115$ | $x_2$ enters ($50.5$), $a_1$ leaves ($\min\{2, 6\}$) |
+| Iter 2 | $\{x_2, x_1\}$ | $[0, \; 0, \; 1, \; -101, \; -97]$ | $14$ | $e_1$ enters ($+1$), $x_1$ leaves (ratio $2$) |
+| **Iter 3** | $\{x_2, e_1\}$ | $[-1, \; 0, \; 0, \; -100, \; -98]$ | **$12$** | All $R_0 \le 0 \implies$ **Optimal $(0, 6)$**! |
+
+Notice how Big-M performs the exact same sequence of basis pivots as Phase I + Phase II combined, while carrying $M = 100$ inside every objective entry.
+</WorkedExample>
+
+<PythonCode file="two_phase_big_m.py" />
+
+<NumericCheck
+  prompt="In [[#infeasibility-certificate]] (x1 + x2 >= 6 and x1 + x2 <= 4), what is the minimum possible Phase I objective W* = a1?"
+  answer={2}
+  hint="Substitute x1 + x2 = 4 - s2 into a1 = 6 - (x1 + x2)."
+  explanation="a1 = 6 - (4 - s2) = 2 + s2 >= 2, so W* = 2 > 0."
+/>
+
+<ChapterSummary>
+- **Phase I** separates finding feasibility ($W^* = 0$) from optimizing cost (**Phase II**).
+- **Two-Phase Simplex** avoids the numerical ill-conditioning of arbitrary Big-$M$ penalties.
+</ChapterSummary>
+
+<QuickCheck
+  question="What happens if Phase I ends with W* = 0 and an artificial variable a_1 remains in the basis at value 0?"
+  options={[
+    "The problem is infeasible",
+    "This is a degenerate feasible basis; we can pivot a_1 out (or lock it at 0) before Phase II",
+    "We must switch to nonlinear programming",
+  ]}
+  correctIndex={1}
+  explanation="W* = 0 guarantees all artificial variables equal 0, so the solution is feasible; keeping a_1 locked <= 0 prevents it from turning positive in Phase II."
+/>
+
+## Exercises
+
+<Exercise level="Beginner" title="Phase I Interpretation">
+Suppose Phase I terminates with $W^* = 2.5$ and $a_1 = 2.5$. What do you conclude about the original LP?
+<ExpandableSolution>
+
+#### 1. Intuition & Geometric Meaning
+Artificial variables $a_i \ge 0$ act as temporary "violation slack" allowing Simplex to start even when $(0, 0)$ violates $\ge$ or $=$ constraints. Geometrically, Phase I asks: *What is the minimum total distance $W = \sum_i a_i$ needed to pull our constraints together until they overlap?* If the polytope is non-empty, that minimum distance shrinks all the way to $W^* = 0$. Terminating with $W^* = 2.5 > 0$ means even the closest possible non-negative point still leaves a $2.5$-unit violation gap!
+
+#### 2. Symbols & Units
+- $a_1 \ge 0$ (artificial violation variable on Constraint 1, in constraint units); $W = \sum_i a_i \ge 0$ (total artificial violation).
+- $W^* = 2.5$ (global minimum of the Phase I auxiliary LP).
+
+#### 3. Step-by-Step Logical Deduction
+1. Every feasible point $x \ge 0$ of the original LP satisfies all constraints with zero artificial assistance ($a_i = 0$ for all $i$), so its Phase I objective equals $W = 0$.
+2. Because Phase I minimized $W = \sum_i a_i$ globally over $x \ge 0, a \ge 0$ and terminated with optimal value $W^* = 2.5 > 0$, we have:
+   $$\sum_i a_i \ge W^* = 2.5 > 0 \quad \text{for every } x \ge 0.$$
+3. In particular, $a_1 = 2.5 > 0$ cannot be driven to $0$ without violating another constraint or non-negativity. Therefore, **no $x \ge 0$ satisfies all original constraints simultaneously: the original LP is infeasible**, and Phase II is not run.
+
+#### 4. Verification
+By Strong Duality on the Phase I LP, $W^* = 2.5 > 0$ guarantees the existence of Phase I dual weights $y^*$ giving a strict Farkas infeasibility certificate ($y^{*T} b \neq 0$ separating the contradictory constraints).
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Beginner" title="Counting Artificial Variables">
+How many artificial variables are needed for constraints: (1) $x_1 + x_2 \le 10$, (2) $2x_1 - x_2 = 5$, (3) $x_1 + 3x_2 \ge 8$?
+<ExpandableSolution>
+
+#### 1. Intuition & Algebraic Meaning
+To start Simplex without solving a linear system first, we need an $m \times m$ identity matrix $I_m$ embedded inside $A$ so that setting all other variables to $0$ gives $x_B = b \ge 0$ directly. When $b_i \ge 0$:
+- A $\le$ constraint gives $+s_i$—an identity column **for free**!
+- An $=$ constraint has no slack variable at all, so it lacks an identity column.
+- A $\ge$ constraint has $-e_i$ (coefficient $-1$, not $+1$), which at $x = 0$ would force $e_i = -b_i < 0$ (infeasible!).
+Hence every $=$ and $\ge$ row with $b_i \ge 0$ needs one artificial variable $+a_i$.
+
+#### 2. Symbols & Units
+- $x_1, x_2 \ge 0$ (decision variables); $s_1 \ge 0$ (slack for Row 1); $e_3 \ge 0$ (surplus for Row 3).
+- $a_2, a_3 \ge 0$ (artificial variables for Rows 2 and 3).
+
+#### 3. Step-by-Step Row Standardization
+Check RHS signs first: $10 \ge 0$, $5 \ge 0$, $8 \ge 0$ (all non-negative). Now convert each row:
+1. **Row (1):** $x_1 + x_2 \le 10 \implies x_1 + x_2 + s_1 = 10$ ($s_1 \ge 0$). Column of $s_1$ is $[1, 0, 0]^T$: **0 artificials needed**.
+2. **Row (2):** $2x_1 - x_2 = 5 \implies 2x_1 - x_2 + a_2 = 5$ ($a_2 \ge 0$). Column of $a_2$ is $[0, 1, 0]^T$: **1 artificial ($a_2$) needed**.
+3. **Row (3):** $x_1 + 3x_2 \ge 8 \implies x_1 + 3x_2 - e_3 + a_3 = 8$ ($e_3, a_3 \ge 0$). Column of $a_3$ is $[0, 0, 1]^T$: **1 artificial ($a_3$) needed**.
+
+Total count: **$2$ artificial variables** ($a_2$ and $a_3$).
+
+#### 4. Verification
+The columns of $B = \{s_1, a_2, a_3\}$ form the exact $3 \times 3$ identity matrix:
+$$B = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \end{bmatrix} = I_3 \implies x_B = \begin{bmatrix} s_1 \\ a_2 \\ a_3 \end{bmatrix} = \begin{bmatrix} 10 \\ 5 \\ 8 \end{bmatrix} \ge 0,$$
+confirming a valid starting Phase I BFS at $(x_1, x_2, e_3) = (0, 0, 0)$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Writing the Phase I Objective">
+Write the Phase I problem in terms of $x_1, x_2, e_1$ (and artificials $a_1, a_2$) for: $x_1 + x_2 \ge 5$, $2x_1 + x_2 = 8$, $x_1, x_2 \ge 0$.
+<ExpandableSolution>
+
+#### 1. Intuition & Algebraic Meaning
+In Phase I, we want to minimize total violation $W = a_1 + a_2$ starting from the initial basis $\{a_1, a_2\}$. Before Simplex can read reduced costs $\bar{c}_j$, we must **price out** the basic variables $a_1, a_2$ from $W$ so that the objective is expressed purely in terms of the non-basic variables! (Notice that Constraint 2 is an exact equality $=$, so it has no slack variable—only surplus $e_1$ appears from Constraint 1.)
+
+#### 2. Symbols & Units
+- $x_1, x_2 \ge 0$ (decision variables); $e_1 \ge 0$ (surplus for Row 1); $a_1, a_2 \ge 0$ (artificial variables for Rows 1 and 2).
+- Phase I objective $W = a_1 + a_2 \ge 0$ (total artificial violation).
+
+#### 3. Step-by-Step Phase I Construction
+1. **Standardize both rows and add artificials $a_1, a_2 \ge 0$:**
+   $$x_1 + x_2 - e_1 + a_1 = 5 \qquad (1)$$
+   $$2x_1 + x_2 + a_2 = 8 \qquad (2)$$
+2. **Solve for basic variables $a_1, a_2$ in terms of non-basics $(x_1, x_2, e_1)$:**
+   $$a_1 = 5 - x_1 - x_2 + e_1, \qquad a_2 = 8 - 2x_1 - x_2.$$
+3. **Substitute into $W = a_1 + a_2$:**
+   $$W = (5 - x_1 - x_2 + e_1) + (8 - 2x_1 - x_2) = 13 - 3x_1 - 2x_2 + e_1.$$
+4. **Complete Phase I LP:**
+   $$\min \; W = 13 - 3x_1 - 2x_2 + e_1 \quad \text{s.t.} \quad x_1 + x_2 - e_1 + a_1 = 5, \;\; 2x_1 + x_2 + a_2 = 8, \;\; x_1, x_2, e_1, a_1, a_2 \ge 0.$$
+   For minimization, the initial non-basic reduced costs are $\bar{c}_{x_1} = -3 < 0$, $\bar{c}_{x_2} = -2 < 0$, and $\bar{c}_{e_1} = +1 > 0$, so $x_1$ enters first.
+
+#### 4. Verification
+At the initial Phase I BFS $(x_1, x_2, e_1, a_1, a_2) = (0, 0, 0, 5, 8)$, the formula gives $W = 13 - 0 - 0 + 0 = 13$, matching $a_1 + a_2 = 5 + 8 = 13$. Furthermore, $(x_1, x_2) = (3, 2)$ satisfies $3 + 2 = 5$ and $2(3) + 2 = 8$ with $e_1 = a_1 = a_2 = 0$, confirming $W^* = 0$ (feasible).
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Big-M Formulation">
+Formulate the Big-M objective for $\min \; 4x_1 + 7x_2$ subject to $x_1 + x_2 = 10$ using artificial $a_1 \ge 0$.
+<ExpandableSolution>
+
+#### 1. Intuition & Economic Meaning
+Instead of running two separate optimization phases, the **Big-M method** attaches a massive penalty price $M \gg 7$ to every unit of artificial violation $a_1$ directly inside the cost function. Because $M$ dwarfs the real unit costs ($4$ and $7$), any optimizer minimizing total cost will squeeze $a_1$ down to $0$ before worrying about trading $x_1$ against $x_2$—leaving $a_1 > 0$ only if the problem is infeasible.
+
+#### 2. Symbols & Units
+- $x_1, x_2 \ge 0$ (decision quantities, in units); unit costs $c_1 = 4, \; c_2 = 7$ ($\text{USD/unit}$).
+- $a_1 \ge 0$ (artificial variable for the equality constraint); $M \gg 7$ (penalty parameter, in $\text{USD/unit}$).
+- $Z_M$ (penalized objective, in $\text{USD}$).
+
+#### 3. Step-by-Step Formulation & Pricing Out
+1. **Constraint with artificial $a_1 \ge 0$:**
+   $$x_1 + x_2 + a_1 = 10, \qquad x_1, x_2, a_1 \ge 0.$$
+2. **Big-M minimization objective** (add $+M a_1$ when minimizing; subtract $-M a_1$ when maximizing):
+   $$\min \; Z_M = 4x_1 + 7x_2 + M a_1.$$
+3. **Price out basic $a_1 = 10 - x_1 - x_2$ to inspect reduced costs at initial BFS $(0, 0, a_1=10)$:**
+   $$Z_M = 4x_1 + 7x_2 + M(10 - x_1 - x_2) = 10M + (4 - M)x_1 + (7 - M)x_2.$$
+   Since $M \gg 7$, both $(4 - M) < 0$ and $(7 - M) < 0$, and $4 - M < 7 - M$ (most negative), so $x_1$ enters immediately!
+
+#### 4. Verification
+Pivoting $x_1$ in replaces $a_1$ ($10/1 = 10$) to give $x_1 = 10 - x_2 - a_1$. Substituting into $Z_M$ yields:
+$$Z_M = 4(10 - x_2 - a_1) + 7x_2 + M a_1 = 40 + 3x_2 + (M - 4)a_1.$$
+Since $3 > 0$ and $M - 4 > 0$, $(x_1^*, x_2^*, a_1^*) = (10, 0, 0)$ is certified optimal with $Z^* = 40\text{ USD}$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Advanced" title="Farkas Certificate from Phase I">
+When Phase I ends with $W^* > 0$, the dual variables $y^*$ of Phase I satisfy $y^T A \ge 0$ and $y^T b < 0$. Verify this certificate for $x_1 \ge 5, \; x_1 \le 3$.
+<ExpandableSolution>
+
+#### 1. Intuition & Geometric Meaning
+Farkas' Lemma gives a concrete algebraic "proof by contradiction" whenever $Ax \le b$ is empty: we find non-negative weights $y \ge 0$ on the rows such that combining the inequalities cancels out all variables $x$ (or yields $y^T A \ge 0$) while forcing a strictly negative right-hand side ($y^T b < 0$). Geometrically, $y$ combines opposing half-spaces $x_1 \ge 5$ and $x_1 \le 3$ to expose their empty overlap: $0 \le -2$.
+
+#### 2. Symbols & Units
+- $x_1 \ge 0$ (decision variable); constraint matrix $A \in \mathbb{R}^{2 \times 1}$ and RHS $b \in \mathbb{R}^2$ in $Ax \le b$ form.
+- Farkas dual certificate vector $y = [y_1, y_2]^T \ge 0$.
+
+#### 3. Step-by-Step Verification
+1. **Rewrite both inequalities in $Ax \le b$ form:**
+   $$(-1)x_1 \le -5 \quad (\text{from } x_1 \ge 5), \qquad (+1)x_1 \le 3 \quad (\text{from } x_1 \le 3).$$
+   Thus $A = \begin{bmatrix} -1 \\ 1 \end{bmatrix}$ and $b = \begin{bmatrix} -5 \\ 3 \end{bmatrix}$.
+2. **Choose non-negative weights $y = \begin{bmatrix} 1 \\ 1 \end{bmatrix} \ge 0$ and test both Farkas inequalities:**
+   - Check $y^T A \ge 0$:
+     $$y^T A = \begin{bmatrix} 1 & 1 \end{bmatrix} \begin{bmatrix} -1 \\ 1 \end{bmatrix} = (-1) + (1) = 0 \ge 0.$$
+   - Check $y^T b < 0$:
+     $$y^T b = \begin{bmatrix} 1 & 1 \end{bmatrix} \begin{bmatrix} -5 \\ 3 \end{bmatrix} = -5 + 3 = -2 < 0.$$
+3. **Contradiction for any $x_1 \ge 0$:** Multiplying $Ax \le b$ on the left by $y^T \ge 0$ preserves $\le$:
+   $$0 = (y^T A) x_1 \le y^T b = -2 \implies 0 \le -2,$$
+   which is impossible!
+
+#### 4. Verification via Phase I Simplex
+Standardizing the original pair with surplus $e_1 \ge 0$, slack $s_2 \ge 0$, and artificial $a_1 \ge 0$ gives $x_1 - e_1 + a_1 = 5$ and $x_1 + s_2 = 3$. Subtracting row 2 from row 1 gives $a_1 = 2 + e_1 + s_2 \ge 2$, so Phase I terminates at $W^* = 2 > 0$, matching $|y^T b| = 2$!
+
+</ExpandableSolution>
+</Exercise>

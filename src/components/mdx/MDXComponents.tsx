@@ -1,4 +1,5 @@
 import React from "react";
+import Link from "next/link";
 import { EquationBlock } from "./EquationBlock";
 import {
   ChapterSummary,
@@ -36,17 +37,6 @@ import { FastApiConsoleSection } from "@/components/interactive/FastApiConsoleSe
 import { DataFlowMatrixSection } from "@/components/interactive/DataFlowMatrixSection";
 import { TwelveLessonCourse } from "@/components/interactive/TwelveLessonCourse";
 import { LiveLabSimulator } from "@/components/interactive/LiveLabSimulator";
-import { slugifyHeading } from "@/lib/content";
-
-function extractText(children: React.ReactNode): string {
-  if (typeof children === "string") return children;
-  if (typeof children === "number") return String(children);
-  if (Array.isArray(children)) return children.map(extractText).join("");
-  if (React.isValidElement<{ children?: React.ReactNode }>(children)) {
-    return extractText(children.props.children);
-  }
-  return "";
-}
 
 export const mdxComponents = {
   EquationBlock,
@@ -84,30 +74,33 @@ export const mdxComponents = {
   DataFlowMatrixSection,
   TwelveLessonCourse,
   LiveLabSimulator,
-  h2: ({ children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) => {
-    const id = slugifyHeading(extractText(children));
-    return (
-      <h2
-        id={id}
-        className="mt-10 mb-4 scroll-mt-20 border-b border-hairline pb-2 text-2xl font-bold tracking-tight text-ink"
-        {...props}
-      >
+  h2: ({ children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) => (
+    <h2
+      className="mt-10 mb-4 scroll-mt-20 border-b border-hairline pb-2 text-2xl font-bold tracking-tight text-ink"
+      {...props}
+    >
+      {children}
+    </h2>
+  ),
+  h3: ({ children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) => (
+    <h3
+      className="mt-7 mb-3 scroll-mt-20 text-xl font-semibold tracking-tight text-ink"
+      {...props}
+    >
+      {children}
+    </h3>
+  ),
+  // Prefetch is off because a chapter can link to dozens of others.
+  a: ({ href = "", children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) =>
+    href.startsWith("/") ? (
+      <Link href={href} prefetch={false} {...props}>
         {children}
-      </h2>
-    );
-  },
-  h3: ({ children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) => {
-    const id = slugifyHeading(extractText(children));
-    return (
-      <h3
-        id={id}
-        className="mt-7 mb-3 scroll-mt-20 text-xl font-semibold tracking-tight text-ink"
-        {...props}
-      >
+      </Link>
+    ) : (
+      <a href={href} {...props}>
         {children}
-      </h3>
-    );
-  },
+      </a>
+    ),
   table: ({ children, ...props }: React.TableHTMLAttributes<HTMLTableElement>) => (
     <div className="my-6 overflow-x-auto rounded-lg border border-hairline">
       <table className="min-w-full divide-y divide-hairline text-sm" {...props}>

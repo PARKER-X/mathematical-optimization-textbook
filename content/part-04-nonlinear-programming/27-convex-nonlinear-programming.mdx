@@ -1,0 +1,208 @@
+---
+id: NLP-07
+title: "Convex Nonlinear Programming"
+slug: "convex-nonlinear-programming"
+description: "Quadratic Programming (QP), Second-Order Cone Programming (SOCP), Geometric Programming, and Semidefinite Programming (SDP) in industry."
+learningObjectives:
+  - "Recognize QP, QCQP, SOCP, GP, and SDP formulations."
+  - "Explain why KKT conditions are both necessary and sufficient under convexity."
+prerequisites:
+  - "[[NLP-05|title]]"
+readingTime: "24 min"
+---
+
+## 1. Problem Statement & The Hierarchy of Convex Optimization
+
+Why do quantitative funds, energy dispatchers, and robotics teams work hard to cast problems inside **Convex Optimization**? Because in general nonconvex NLP, gradient descent can stall in a poor local valley with zero proof of how far away the true optimum lies. In convex NLP ($f, g_i$ convex, $h_j$ affine), **<Ref to="FND-06" />** and **<Ref to="NLP-05" />** separate KKT theory into two distinct pillars:
+- **KKT Sufficiency (Convexity + Differentiability):** Whenever $f$ and all $g_i$ are convex and differentiable and $h_j$ are affine, any point satisfying the KKT conditions is **guaranteed to be globally optimal** (no constraint qualification required for sufficiency).
+- **KKT Necessity (Slater's Condition):** Conversely, if **Slater's condition** holds (there exists a strictly feasible interior point $\tilde{x}$ with $g_i(\tilde{x}) < 0$ for nonlinear convex inequalities and $h_j(\tilde{x}) = 0$) and the functions are differentiable at a global optimum $x^*$, then KKT multipliers must exist at $x^*$ (and strong duality holds). *(Note: Euclidean norm constraints $\|A_i x + b_i\|_2 \le c_i^T x + d_i$ in SOCP are **non-differentiable at the cone tip** $A_i x + b_i = 0$, where smooth KKT gradients are replaced by subgradients or conic/Lorentz-cone duality.)*
+- **Nested Hierarchy ($\text{LP} \subset \text{Convex QP} \subset \text{Convex QCQP} \subset \text{SOCP} \subset \text{SDP}$):** Every simpler convex family sits inside the next more expressive convex cone (whereas nonconvex QPs and QCQPs fall outside this hierarchy and are NP-hard in general).
+- **Convex QP (`w^T Sigma w`):** Powers Markowitz portfolio variance minimization (**Case Study 7, <Ref to="APP-12" as="short" />**) and Model Predictive Control.
+- **SOCP (`||A_i x + b_i||_2 <= c_i^T x + d_i`):** Encodes Euclidean norm balls, geometric distance bounds, and **ellipsoidal uncertainty sets** (**<Ref to="UNC-02" />**).
+- **Solver Guarantee Metric:** Always verify Disciplined Convex Programming (`prob.is_dcp()`) and `prob.status in (OPTIMAL, OPTIMAL_INACCURATE)` in `CVXPY` (`Clarabel`/`OSQP`/`SCS`).
+
+## 2. Worked Examples & CVXPY
+
+<WorkedExample title="Box-Constrained Least Squares as a Convex QP">
+#### 1. Operational Context
+Suppose we estimate non-negative blending proportions $x \in [0, 1]^n$ matching target sensor measurements $b \approx Ax$ by minimizing squared error $\|Ax - b\|_2^2$.
+
+#### 2. Proving Convexity via Expansion
+Expand the squared Euclidean norm:
+$$\|Ax - b\|_2^2 = (Ax - b)^T(Ax - b) = x^T (A^T A) x - 2(A^T b)^T x + b^T b.$$
+For any vector $d \in \mathbb{R}^n$, $d^T (A^T A) d = \|Ad\|_2^2 \ge 0$, proving the Hessian $Q = 2A^T A \succeq 0$ is **always positive semidefinite**! Thus box-constrained regression is a **convex QP** solved globally.
+</WorkedExample>
+
+<WorkedExample title="Robust Linear Constraint as a Second-Order Cone (SOCP)">
+#### 1. Operational Context
+In portfolio or supply planning, a constraint $a^T x \le b$ has uncertain coefficients $a$ lying in an ellipsoid around nominal $\bar{a}$: $a = \bar{a} + r u$ with $\|u\|_2 \le 1$.
+
+#### 2. Deriving the Exact SOCP Reformulation
+To guarantee feasibility for *every* perturbation $\|u\|_2 \le 1$, maximize the LHS over $u$:
+$$\max_{\|u\|_2 \le 1} (\bar{a} + r u)^T x = \bar{a}^T x + r \max_{\|u\|_2 \le 1} u^T x = \bar{a}^T x + r \|x\|_2 \le b.$$
+Wait—by Cauchy-Schwarz, the worst-case $u$ aligns with $x / \|x\|_2$, giving a single deterministic **Second-Order Cone (SOCP)** constraint $\bar{a}^T x + r \|x\|_2 \le b$!
+</WorkedExample>
+
+<PythonCode file="socp_cvxpy.py" />
+
+<WorkedExample title="Geometric Programming (Posynomial to Convex Log-Exp)">
+#### 1. Nonconvex Posynomial Form
+Minimize enclosure perimeter $f_0(w, h) = 2w + 8h$ subject to minimum area $w h \ge 4$ (in standard posynomial form: $4 w^{-1} h^{-1} \le 1$) with $w, h > 0$. Notice $4 w^{-1} h^{-1}$ is nonconvex in $(w, h)$!
+
+> **Posynomial vs. Signomial Restriction:** Standard Geometric Programming (GP) requires the objective and all upper-bounded inequality constraints ($g_i(x) \le 1$) to be **posynomials** (sums of monomials with strictly **positive** coefficients $c_k > 0$), and equality constraints to be single-term **monomials**. Allowing any negative coefficient creates a **signomial**, which turns the log-exp transform into a difference-of-convex program that is **nonconvex** in general.
+
+#### 2. Exact Log-Exp Convexification
+Substitute $y_1 = \ln w$ and $y_2 = \ln h$ ($w = e^{y_1}, \; h = e^{y_2}$) and take logarithms of both objective and constraint:
+$$\min_{y_1, y_2} \; \ln\!\left(2e^{y_1} + 8e^{y_2}\right) = \operatorname{LSE}(y_1 + \ln 2, \; y_2 + \ln 8) \quad \text{s.t.} \quad \ln(4) - y_1 - y_2 \le 0.$$
+Log-sum-exp ($\operatorname{LSE}$) is strictly convex and $\ln(4) - y_1 - y_2 \le 0$ is affine! By KKT stationarity, $2e^{y_1} = 8e^{y_2} \implies w = 4h$; binding $wh = 4$ gives $4h^2 = 4 \implies h^* = 1, \; w^* = 4$ ($y^* = [\ln 4, 0]$), with exact optimal cost **$f_0^* = 2(4) + 8(1) = 16$**.
+</WorkedExample>
+
+<WorkedExample title="Semidefinite Programming (Eigenvalue & LMI Bound)">
+#### 1. Linear Matrix Inequality (LMI) Problem
+Minimize $4x_1 + x_2$ subject to the symmetric $2 \times 2$ positive semidefinite cone constraint:
+$$X(x_1, x_2) = \begin{bmatrix} x_1 & 2 \\ 2 & x_2 \end{bmatrix} \succeq 0 \quad (\text{every eigenvalue } \lambda_k(X) \ge 0).$$
+
+#### 2. Exact Algebraic Solution & Slater's Condition ($X \succ 0$)
+For an SDP, **strong duality** (zero duality gap and dual attainment) relies on **Slater's condition**: existence of a strictly feasible point $\tilde{x}$ making the LMI matrix **strictly positive definite** ($X(\tilde{x}) \succ 0$, all eigenvalues strictly positive). Here $\tilde{x} = (3, 3)$ yields $X(3, 3) = \begin{bmatrix} 3 & 2 \\ 2 & 3 \end{bmatrix}$ with eigenvalues $\{1, 5\} > 0$, so $X(3,3) \succ 0$ and Slater's condition holds!
+
+By Sylvester's criterion, a symmetric $2 \times 2$ matrix is positive semidefinite iff $x_1 \ge 0$, $x_2 \ge 0$, and $\det(X) = x_1 x_2 - 4 \ge 0$ ($x_1 x_2 \ge 4$). Applying AM-GM:
+$$4x_1 + x_2 \ge 2\sqrt{4 x_1 x_2} \ge 2\sqrt{16} = 8,$$
+with equality when $4x_1 = x_2$ and $x_1 x_2 = 4 \implies \mathbf{x^* = (1, 4)}$ and **$Z^* = 8$**. Check eigenvalues of $X^* = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$: $\operatorname{tr}(X^*) = 5$ and $\det(X^*) = 0 \implies \lambda(X^*) = \{0, 5\} \ge 0$.
+</WorkedExample>
+
+<PythonCode file="gp_and_sdp.py" />
+
+<NumericCheck
+  prompt="In socp_cvxpy.py (min -3*x1 - 4*x2 s.t. x1^2 + x2^2 <= 25), what is the optimal value of 3*x1 + 4*x2?"
+  answer={25}
+  hint="By Cauchy-Schwarz, |[3, 4] . x| <= ||[3,4]||_2 * ||x||_2 = 5 * 5."
+  explanation="The vector x* = (3, 4) has norm 5 and aligns with [3, 4], attaining 3(3) + 4(4) = 25 (so min = -25)."
+/>
+
+<ChapterSummary>
+- Convex NLP solves reliably to **certified global optimality** in polynomial time.
+- **CVXPY** automates Disciplined Convex Programming (DCP) verification and conic reformulation.
+</ChapterSummary>
+
+<QuickCheck
+  question="Under Slater's condition for a differentiable convex optimization problem, what holds for KKT points and global optima?"
+  options={[
+    "A KKT point may only be a local saddle point",
+    "KKT conditions are both necessary (via Slater's condition) and sufficient for global optimality",
+    "The optimum must lie at a vertex",
+  ]}
+  correctIndex={1}
+  explanation="For differentiable convex programs, KKT conditions are sufficient for global optimality, and under Slater's condition they are also necessary."
+/>
+
+## Exercises
+
+<Exercise level="Beginner" title="Convexity of QP">
+When is $\min \frac{1}{2} x^T Q x + c^T x$ s.t. $Ax \le b$ a convex QP?
+<ExpandableSolution>
+
+**Intuition & Geometry:** Each linear inequality $a_i^T x \le b_i$ cuts out a flat half-space, so the intersection $Ax \le b$ is always a convex polyhedron. Therefore, whether the QP is convex depends entirely on the curvature of the quadratic surface $f(x) = \frac{1}{2}x^T Q x + c^T x$: if the surface curves upward (a bowl) or stays flat (a trough) along every direction, it is convex; if it bends downward along even one direction (a saddle or dome), nonconvex local traps appear.
+
+**Symbols & Conditions:** Let $f(x) = \frac{1}{2}x^T Q x + c^T x$ (without loss of generality taking symmetric $Q = Q^T$, since $x^T Q x = x^T \frac{Q + Q^T}{2} x$) and linear inequality constraints $Ax \le b$. Compute the gradient and Hessian:
+$$\nabla f(x) = Q x + c, \qquad \nabla^2 f(x) = Q.$$
+
+**Step-by-Step Calculus & Convexity Proof:**
+1. **Second-Order Convexity Criterion:** A twice-differentiable function on $\mathbb{R}^n$ is convex if and only if its Hessian is positive semidefinite everywhere:
+   $$d^T \nabla^2 f(x) \, d = d^T Q d \ge 0 \quad \forall d \in \mathbb{R}^n \iff Q \succeq 0.$$
+2. **Direct Definition Check (Chord Above Function):** For any $x, y \in \mathbb{R}^n$ and $\theta \in [0, 1]$, expanding the convexity gap gives:
+   $$\theta f(x) + (1 - \theta) f(y) - f\big(\theta x + (1 - \theta)y\big) = \frac{1}{2}\theta(1 - \theta)(x - y)^T Q (x - y).$$
+   Because $\theta(1 - \theta) \ge 0$, this difference is non-negative for all $x, y$ if and only if $v^T Q v \ge 0$ for all $v = x - y \in \mathbb{R}^n$, i.e., **$Q \succeq 0$** (every eigenvalue $\lambda_i(Q) \ge 0$).
+
+**Sanity & Second-Order Verification:** When $Q \succeq 0$, any KKT point is automatically a **global minimum** (linear constraints automatically satisfy Abadie/linearity constraint qualification, so KKT is both necessary and sufficient). Specifically, if $Q \succ 0$ ($\lambda_{\min}(Q) > 0$), $f$ is strictly convex and the global minimum is unique; if $Q \succeq 0$ is singular (some $\lambda_i = 0$), global minima can form a flat affine segment along $\ker(Q)$; if $\lambda_{\min}(Q) < 0$, the QP is nonconvex and NP-hard in general.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Beginner" title="Norm Ball Convexity">
+Is the feasible set $\{x \in \mathbb{R}^n : \|x\|_2 \le 10\}$ convex?
+<ExpandableSolution>
+
+**Intuition & Geometry:** The set $B = \{x \in \mathbb{R}^n : \|x\|_2 \le 10\}$ is the solid $n$-dimensional Euclidean ball of radius $10$ centered at the origin. Pick any two points inside or on the sphere; the straight line segment connecting them bows inward toward the origin and never bulges outside the sphere, making $B$ convex.
+
+**Symbols & Conditions:** Let $B = \{x \in \mathbb{R}^n : \|x\|_2 \le 10\}$, where $\|x\|_2 = \sqrt{\sum_{i=1}^n x_i^2}$. Equivalently, squaring both sides yields the smooth quadratic inequality $g(x) = x^T x - 100 \le 0$.
+
+**Step-by-Step Proof (Two Complementary Methods):**
+1. **First-Principles Proof via Triangle Inequality:** Take any $x, y \in B$ (so $\|x\|_2 \le 10$ and $\|y\|_2 \le 10$) and any scalar $\theta \in [0, 1]$. Consider the convex combination $z = \theta x + (1 - \theta) y$:
+   $$\|z\|_2 = \|\theta x + (1 - \theta) y\|_2 \le \|\theta x\|_2 + \|(1 - \theta) y\|_2 = \theta \|x\|_2 + (1 - \theta) \|y\|_2 \le 10\theta + 10(1 - \theta) = 10.$$
+   Thus $z \in B$, proving **Yes**, the ball is a convex set. (More generally, every norm is convex by homogeneity and the triangle inequality, so every sublevel set $\{x : \|x\| \le r\}$ of any norm is convex.)
+2. **Hessian Check via Smooth Equivalent Form:** Using $g(x) = x^T x - 100 \le 0$:
+   $$\nabla g(x) = 2x, \qquad \nabla^2 g(x) = 2I \succ 0.$$
+   All $n$ eigenvalues of $\nabla^2 g(x)$ equal $+2 > 0$, confirming $g$ is strictly convex and its sublevel set $B$ is convex.
+
+**Sanity & Second-Order Verification:** Notice $x = \mathbf{0}$ satisfies $\|\mathbf{0}\|_2 = 0 < 10$ (strict Slater feasibility). Moreover, for any distinct $x \neq y$ in $B$ and $\theta \in (0, 1)$, strict convexity of $x^T x$ implies $\|\theta x + (1 - \theta)y\|_2 < 10$—the ball is *strictly* convex (no flat faces on its boundary), so minimizing any non-zero linear objective $c^T x$ over $B$ produces a unique global optimum $x^* = -10\frac{c}{\|c\|_2}$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Checking DCP Rules">
+In CVXPY, why is `cp.sqrt(x) <= 2` rejected as nonconvex while `x >= 0` and `cp.square(x) <= 4` is accepted?
+<ExpandableSolution>
+
+**Intuition & Geometry:** A convex inequality $g(x) \le b$ defines a convex set when $g$ is a **bowl** (convex): slicing a bowl horizontally keeps the region beneath the water line connected and convex. In contrast, $\sqrt{x}$ is an **arch** (concave). While $\sqrt{x} \le 2$ happens in 1D to reduce to $0 \le x \le 4$, Disciplined Convex Programming (DCP) enforces compositional curvature rules without performing algebraic squaring—because in general `concave <= constant` describes the *complement* of a bowl (for example, $-x^2 \le -1 \iff |x| \ge 1$, two disconnected rays!).
+
+**Symbols & Calculus:** Let $g_1(x) = \sqrt{x}$ (on domain $x \ge 0$) and $g_2(x) = x^2$. Compute first and second derivatives:
+$$g_1'(x) = \frac{1}{2} x^{-1/2}, \qquad g_1''(x) = -\frac{1}{4} x^{-3/2} < 0 \quad (x > 0),$$
+$$g_2'(x) = 2x, \qquad g_2''(x) = 2 > 0 \quad (\forall x \in \mathbb{R}).$$
+
+**Step-by-Step DCP Rule Verification:**
+1. **DCP Inequality Rule:** A constraint `LHS <= RHS` is DCP-compliant only if `LHS` is **convex** (or affine) and `RHS` is **concave** (or affine).
+2. **Why `cp.sqrt(x) <= 2` is Rejected:** Since $g_1''(x) < 0$, `cp.sqrt(x)` is **concave**, while `2` is constant (affine). Thus `cp.sqrt(x) <= 2` has curvature form `concave <= constant`, which violates the DCP rule and is flagged as `DCPError` (nonconvex syntax).
+3. **Why `x >= 0` and `cp.square(x) <= 4` is Accepted:**
+   - `x >= 0` is `affine >= constant` (valid linear constraint).
+   - Since $g_2''(x) = 2 > 0$, `cp.square(x)` is **convex**, so `cp.square(x) <= 4` has form `convex <= constant`, which is DCP-compliant.
+
+**Sanity & Algebraic Equivalence Check:** On $x \ge 0$, squaring both sides of $\sqrt{x} \le 2$ preserves the inequality direction and yields $0 \le x \le 4$, which is identically the feasible interval of `x >= 0, cp.square(x) <= 4`. Rewriting constraints into valid DCP form allows CVXPY to reduce the model to a canonical convex/conic program where every local optimum is guaranteed globally optimal.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Slater's Condition Check">
+Does $\min x$ s.t. $x^2 \le 0$ satisfy Slater's condition (strict feasibility)?
+<ExpandableSolution>
+
+**Intuition & Geometry:** Slater's condition asks whether the feasible set has an **interior point**—some point sitting strictly inside the curved inequality walls ($g(x) < 0$), giving enough geometric room that constraint normals do not degenerate. Here the parabola $g(x) = x^2$ touches the $x$-axis at $x = 0$ and never drops below zero, squeezing the feasible region down to a single isolated point with zero interior.
+
+**Symbols & Conditions:** Objective $f(x) = x$ (affine, convex) and inequality constraint $g(x) = x^2 \le 0$ (convex, since $g''(x) = 2 > 0$). Slater's condition for $\min f(x)$ s.t. $g(x) \le 0$ requires the existence of a strictly feasible point $\tilde{x} \in \mathbb{R}$ satisfying:
+$$g(\tilde{x}) < 0.$$
+
+**Step-by-Step Proof & Dual Analysis:**
+1. **Check Strict Feasibility:** Because $x^2 \ge 0$ for all $x \in \mathbb{R}$, there is **no** $\tilde{x} \in \mathbb{R}$ with $\tilde{x}^2 < 0$. The feasible set is the singleton $\mathcal{F} = \{0\}$, where $g(0) = 0$ holds only with equality. Hence **No**, Slater's condition fails.
+2. **Consequence for KKT & Dual Attainment:** At the unique primal optimum $x^* = 0$ ($p^* = 0$), KKT stationarity fails ($1 + \mu(2 \cdot 0) = 1 \neq 0$). Checking the Lagrange dual function $q(\mu) = \inf_{x \in \mathbb{R}} (x + \mu x^2)$ for $\mu \ge 0$:
+   - For $\mu = 0$: $q(0) = \inf_x x = -\infty$.
+   - For $\mu > 0$: differentiating gives $1 + 2\mu x = 0 \implies x = -\frac{1}{2\mu}$, so $q(\mu) = -\frac{1}{2\mu} + \mu\left(\frac{1}{4\mu^2}\right) = -\frac{1}{4\mu}$.
+   Thus $d^* = \sup_{\mu \ge 0} q(\mu) = \lim_{\mu \to +\infty} \left(-\frac{1}{4\mu}\right) = 0 = p^*$, but **no finite optimal dual multiplier $\mu^*$ exists**!
+
+**Sanity & Second-Order Verification:** Even though $f$ and $g$ are both convex, failure of Slater's condition breaks KKT necessity and prevents finite dual attainment. Rewriting the identical feasible set $\{0\}$ as the affine equality $x = 0$ satisfies the affine Slater condition (no nonlinear inequalities) and immediately restores finite Lagrange multiplier attainment ($\lambda^* = -1$).
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Advanced" title="Quadratic-over-Linear Perspective">
+Show that $f(x, t) = x^2 / t$ ($t > 0$) is convex in $(x, t)$ by computing its $2 \times 2$ Hessian.
+<ExpandableSolution>
+
+**Intuition & Geometry:** Fix $t > 0$ and the slice $f(x, t) = x^2/t$ is a convex parabola whose stiffness $2/t$ softens as $t$ grows. Along any straight ray through the origin $(x, t) = \alpha(x_0, t_0)$ ($\alpha > 0$), $f(\alpha x_0, \alpha t_0) = \alpha (x_0^2 / t_0)$ scales *linearly*—zero curvature radially! Thus $f$ is the **perspective** of $x^2$: strictly curving upward across rays and completely flat along rays, never bending downward.
+
+**Symbols & Conditions:** Let $D = \{(x, t) \in \mathbb{R}^2 : t > 0\}$ (an open convex half-plane) and $f(x, t) = x^2 t^{-1}$. Convexity on $D$ holds if and only if the $2 \times 2$ Hessian $H = \nabla^2 f(x, t) \succeq 0$ for all $(x, t) \in D$.
+
+**Step-by-Step Calculus & Matrix Factorization:**
+1. **First Partial Derivatives (Gradient):**
+   $$\frac{\partial f}{\partial x} = \frac{2x}{t}, \qquad \frac{\partial f}{\partial t} = -\frac{x^2}{t^2}.$$
+2. **Second Partial Derivatives (Hessian):**
+   $$\frac{\partial^2 f}{\partial x^2} = \frac{2}{t}, \qquad \frac{\partial^2 f}{\partial x \partial t} = \frac{\partial}{\partial t}\left(2x t^{-1}\right) = -\frac{2x}{t^2}, \qquad \frac{\partial^2 f}{\partial t^2} = \frac{\partial}{\partial t}\left(-x^2 t^{-2}\right) = \frac{2x^2}{t^3}.$$
+   Factoring out $\frac{2}{t^3} > 0$ exposes a rank-one outer product:
+   $$H = \nabla^2 f(x, t) = \begin{bmatrix} \frac{2}{t} & -\frac{2x}{t^2} \\[4pt] -\frac{2x}{t^2} & \frac{2x^2}{t^3} \end{bmatrix} = \frac{2}{t^3} \begin{bmatrix} t^2 & -tx \\ -tx & x^2 \end{bmatrix} = \frac{2}{t^3} \begin{bmatrix} t \\ -x \end{bmatrix} \begin{bmatrix} t & -x \end{bmatrix}.$$
+3. **Positive Semidefiniteness Verification (Quadratic Form & Eigenvalues):**
+   - For any perturbation vector $v = [v_1, v_2]^T \in \mathbb{R}^2$ and any $t > 0$:
+     $$v^T H v = \frac{2}{t^3} \left(t v_1 - x v_2\right)^2 \ge 0.$$
+   - Equivalently, since $H$ has rank $1$, its eigenvalues are $\lambda_1 = \text{trace}(H) = \frac{2(t^2 + x^2)}{t^3} > 0$ and $\lambda_2 = 0 \ge 0$ (and $\det(H) = \frac{4x^2}{t^4} - \frac{4x^2}{t^4} = 0$, with $H_{11} = \frac{2}{t} > 0, \; H_{22} = \frac{2x^2}{t^3} \ge 0$).
+
+**Sanity & Second-Order Verification:** Since $H \succeq 0$ everywhere on the convex domain $t > 0$, **$f(x, t) = x^2 / t$ is convex**. Notice why $\lambda_2 = 0$ (not strictly convex): setting $v = [x, t]^T$ (moving radially along the ray from the origin) gives $t v_1 - x v_2 = tx - xt = 0$, confirming linear homogeneity along rays. In conic optimization, the epigraph $x^2 / t \le s$ ($t, s > 0$) becomes the rotated second-order cone $x^2 \le ts$, powering `cp.quad_over_lin(x, t)`.
+
+</ExpandableSolution>
+</Exercise>

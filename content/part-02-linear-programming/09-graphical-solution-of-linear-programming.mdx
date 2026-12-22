@@ -1,0 +1,261 @@
+---
+id: LP-03
+title: "Graphical Solution of Linear Programming"
+slug: "graphical-solution-of-linear-programming"
+description: "Constructing 2D feasible regions, sliding iso-profit lines, evaluating vertices, and exploring graphical sensitivity to objective and RHS changes."
+learningObjectives:
+  - "Plot constraints and identify the feasible polygon."
+  - "Use iso-profit lines to locate the optimal vertex."
+  - "Observe how changing RHS bounds or profit weights shifts the optimum."
+prerequisites:
+  - "[[LP-01|title]]"
+readingTime: "24 min"
+---
+
+## 1. Sliding the Iso-Profit Line
+
+For any target profit $Z_0$, $c_1 x_1 + c_2 x_2 = Z_0$ is a straight **iso-profit line**. Increasing $Z_0$ slides the line parallel to itself in direction $(c_1, c_2)$. The **last point** of the feasible polygon it touches is the optimal solution!
+
+<LPFeasibleRegionViz />
+
+## 2. Worked Examples & Exceptional Cases
+
+<WorkedExample label="furniture" title="Full Vertex Enumeration of the Furniture LP">
+#### 1. Problem Setup
+Maximize $Z = 40x_1 + 30x_2$ subject to $2x_1 + x_2 \le 10$, $x_1 + 2x_2 \le 11$, and $x_1, x_2 \ge 0$.
+
+#### 2. Finding All Four Extreme Points (Corners)
+1. **Origin:** $(0, 0) \implies Z = 0$.
+2. **Carpentry $x_1$-intercept ($x_2 = 0$):** $2x_1 = 10 \implies (5, 0) \implies Z = 40(5) = 200$.
+3. **Finishing $x_2$-intercept ($x_1 = 0$):** $2x_2 = 11 \implies (0, 5.5) \implies Z = 30(5.5) = 165$.
+4. **Intersection of both lines:** Multiply $x_1 + 2x_2 = 11$ by $2$: $2x_1 + 4x_2 = 22$. Subtract $2x_1 + x_2 = 10 \implies 3x_2 = 12 \implies x_2^* = 4$, and $x_1^* = 11 - 2(4) = 3$. Profit: $Z^* = 40(3) + 30(4) = 240$ USD!
+</WorkedExample>
+
+<WorkedExample label="unbounded-region" title="Cost Minimization over an Unbounded Feasible Region">
+#### 1. Problem Setup
+Minimize $Z = 6x_1 + 4x_2$ subject to $x_1 + x_2 \ge 5$, $2x_1 + x_2 \ge 7$, and $x_1, x_2 \ge 0$.
+
+#### 2. Why an Unbounded Region Still Has a Finite Minimum
+Since all constraints are $\ge$, $(x_1, x_2)$ can grow arbitrarily large upward and to the right. Yet because costs $6 > 0$ and $4 > 0$ pull *downward* toward the origin, the minimum must occur on the lower boundary vertices:
+1. $x_1 = 0$ on $2x_1 + x_2 = 7$: $(0, 7) \implies Z = 4(7) = 28$.
+2. $x_2 = 0$ on $x_1 + x_2 = 5$: $(5, 0) \implies Z = 6(5) = 30$.
+3. Intersection of $x_1 + x_2 = 5$ and $2x_1 + x_2 = 7$: subtract to get $x_1^* = 2$, $x_2^* = 3 \implies Z^* = 6(2) + 4(3) = 24$!
+</WorkedExample>
+
+<WorkedExample title="Multiple Optima Along a Binding Edge">
+#### 1. Scenario
+Change the objective in <Ref to="#furniture" /> to $\max \; 20x_1 + 40x_2$. Notice the objective gradient $[20, 40] = 20[1, 2]$ is an exact scalar multiple of the Finishing constraint normal $[1, 2]$!
+
+#### 2. Consequence
+At $(3, 4)$, $Z = 20(3) + 40(4) = 220$. At $(0, 5.5)$, $Z = 20(0) + 40(5.5) = 220$. Therefore, **every point** $\lambda(3, 4) + (1 - \lambda)(0, 5.5)$ for $\lambda \in [0, 1]$ along that edge is optimal with $Z^* = 220$!
+</WorkedExample>
+
+<WorkedExample label="infeasible" title="Infeasible LP (Empty Feasible Polytope)">
+#### 1. Problem Setup
+Maximize $Z = 3x_1 + 2x_2$ subject to:
+$$x_1 + x_2 \le 4, \qquad 2x_1 + 2x_2 \ge 12, \qquad x_1, x_2 \ge 0.$$
+
+#### 2. Geometric & Algebraic Contradiction
+1. **Parallel Disjoint Half-Spaces:** Dividing the second inequality by $2$ gives $x_1 + x_2 \ge 6$. The first constraint restricts $(x_1, x_2)$ to the triangle on or below the line $x_1 + x_2 = 4$, whereas the second requires $(x_1, x_2)$ to lie on or above the parallel line $x_1 + x_2 = 6$.
+2. **Algebraic Infeasibility Certificate:** Multiply the first inequality by $+1$ ($x_1 + x_2 \le 4$) and the second by $-\frac{1}{2}$ ($-x_1 - x_2 \le -6$), then add them:
+   $$0 \le -2.$$
+   No $(x_1, x_2)$ can satisfy both constraints simultaneously. The feasible polytope is **empty** ($\mathcal{F} = \emptyset$), so the LP is **infeasible**.
+</WorkedExample>
+
+<WorkedExample label="unbounded-objective" title="Unbounded Objective LP (Recession Ray)">
+#### 1. Problem Setup
+Maximize $Z = 2x_1 + 3x_2$ subject to:
+$$-x_1 + x_2 \le 2, \qquad x_1 - 2x_2 \le 2, \qquad x_1, x_2 \ge 0.$$
+
+#### 2. Constructing an Explicit Recession Ray
+1. **Anchor Vertex:** Setting $x_2 = 0$ gives $x_1 \le 2$, so $x^{(0)} = (2, 0)$ is feasible with $Z = 2(2) + 3(0) = 4$.
+2. **Recession Direction:** Consider the ray $x(t) = x^{(0)} + t d$ with direction $d = (1, 1)^T$ and $t \ge 0$, so $x(t) = (2 + t, \; t)$.
+3. **Verify Feasibility for Every $t \ge 0$:**
+   - Non-negativity: $2 + t \ge 0$ and $t \ge 0$.
+   - Constraint 1: $-(2 + t) + t = -2 \le 2$ (holds for all $t \ge 0$).
+   - Constraint 2: $(2 + t) - 2t = 2 - t \le 2$ (holds for all $t \ge 0$).
+4. **Objective Explosion:** Along this feasible ray,
+   $$Z(t) = 2(2 + t) + 3t = 4 + 5t \xrightarrow{t \to +\infty} +\infty.$$
+   Because the objective strictly increases along a feasible **recession ray** $d = (1, 1)^T$, no finite maximum exists and the LP is **unbounded**.
+</WorkedExample>
+
+<PythonCode file="graphical_lp.py" />
+
+<NumericCheck
+  prompt="Evaluate Z = 6*x1 + 4*x2 at vertex (2, 3) in [[#unbounded-region]]."
+  answer={24}
+  hint="6*2 + 4*3"
+  explanation="6(2) + 4(3) = 12 + 12 = 24."
+/>
+
+<ChapterSummary>
+- Graphical LP makes the Fundamental Theorem of LP visible: optimal points always touch a vertex (or edge) of the feasible polytope.
+- Unbounded feasible regions can still have finite minima when minimizing positive costs.
+</ChapterSummary>
+
+<QuickCheck
+  question="When does a 2D Linear Program have infinitely many optimal solutions?"
+  options={[
+    "Whenever two constraints intersect",
+    "When the iso-profit line is parallel to a binding edge at the optimal boundary",
+    "Whenever all variables are non-negative",
+  ]}
+  correctIndex={1}
+  explanation="If the objective line matches the slope of the optimal boundary face, every convex combination on that face attains the same optimal value."
+/>
+
+## Exercises
+
+<Exercise level="Beginner" title="Slope Sensitivity">
+In <Ref to="#furniture" />, if profit on $x_1$ drops from $40$ to $10$ while $x_2$ stays at $30$, which vertex becomes optimal?
+<ExpandableSolution>
+
+#### 1. Intuition & Geometric / Economic Meaning
+Dropping Desk profit from $40$ to $10$ USD tilts the iso-profit line $10x_1 + 30x_2 = Z_0$ to a much flatter slope of $-10/30 = -1/3$, which is flatter than the Finishing line $x_1 + 2x_2 = 11$ (slope $-1/2$). Geometrically, sliding the flat iso-profit line outward in direction $(10, 30)$ leaves the feasible polygon last at the top-left corner $(0, 5.5)$. Economically, Desks no longer earn enough per Finishing hour ($10/1 = 10\text{ USD/hr}$) to compete with Tables ($30/2 = 15\text{ USD/hr}$), so the workshop shifts $100\%$ of production to Tables!
+
+#### 2. Symbols & Units
+- $x_1$ (desks), $x_2$ (tables); updated profit $Z = 10x_1 + 30x_2$ ($\text{USD}$).
+- Slacks $s_1 \ge 0$ (Carpentry $\text{hr}$), $s_2 \ge 0$ (Finishing $\text{hr}$); dual shadow prices $y_1^*, y_2^*$ ($\text{USD/hr}$).
+
+#### 3. Step-by-Step Vertex Enumeration
+Evaluate the new objective $Z = 10x_1 + 30x_2$ at all four extreme points from <Ref to="#furniture" />:
+1. **Origin $(0, 0)$:** $Z = 10(0) + 30(0) = 0\text{ USD}$.
+2. **Carpentry $x_1$-intercept $(5, 0)$:** $Z = 10(5) + 30(0) = 50\text{ USD}$.
+3. **Intersection $(3, 4)$:** $Z = 10(3) + 30(4) = 30 + 120 = 150\text{ USD}$.
+4. **Finishing $x_2$-intercept $(0, 5.5)$:** $Z = 10(0) + 30(5.5) = 165\text{ USD}$.
+
+Comparing all four corner values ($0, 50, 150, 165$), the optimal vertex shifts from $(3, 4)$ to **$(x_1^*, x_2^*) = (0, 5.5)$** with $Z^* = 165\text{ USD}$.
+
+#### 4. Verification & Geometric Preview of Shadow Prices
+- **Primal feasibility at $(0, 5.5)$:** Only the Finishing line ($x_1 + 2x_2 = 11$) touches $(0, 5.5)$ ($s_2 = 0\text{ hr}$, binding), while Carpentry stops short at $5.5 \le 10$ ($s_1 = 4.5\text{ hr} > 0$, non-binding).
+- **Marginal value check (preview of Duality & Complementary Slackness in <Ref to="LP-08" />):** Because Carpentry still has $4.5$ idle hours, extra Carpentry time has zero marginal value ($y_1^* = 0\text{ USD/hr}$), whereas each extra Finishing hour adds $y_2^* = 15\text{ USD/hr}$ (so $10(0) + 11(15) = 165\text{ USD} = Z^*$, while each Desk has negative reduced cost $10 - 15 = -5\text{ USD}$).
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Beginner" title="Finding Intercepts">
+Plot the line $3x_1 + 5x_2 = 30$. What are its $x_1$- and $x_2$-intercepts?
+<ExpandableSolution>
+
+#### 1. Intuition & Geometric Meaning
+A straight line in 2D is completely pinned down by two points—and the easiest pair of points to compute are the **axes intercepts**. Economically, if $3x_1 + 5x_2 = 30$ represents a $30$-unit resource budget, the $x_1$-intercept asks *"What is the maximum $x_1$ we can afford if we spend the entire budget on $x_1$ ($x_2 = 0$)?"*, and the $x_2$-intercept asks the symmetric question when $x_1 = 0$.
+
+#### 2. Symbols & Units
+- $x_1, x_2$ (decision activity levels, in units); coefficients $3, 5$ (resource units per unit of $x_1, x_2$); total budget $30$ (resource units).
+
+#### 3. Step-by-Step Algebra
+1. **Find the $x_1$-intercept (set $x_2 = 0$):**
+   $$3x_1 + 5(0) = 30 \implies 3x_1 = 30 \implies x_1 = \frac{30}{3} = 10.$$
+   So the $x_1$-intercept is **$(10, 0)$**.
+2. **Find the $x_2$-intercept (set $x_1 = 0$):**
+   $$3(0) + 5x_2 = 30 \implies 5x_2 = 30 \implies x_2 = \frac{30}{5} = 6.$$
+   So the $x_2$-intercept is **$(0, 6)$**.
+3. **Slope-intercept check:** Solving for $x_2$ gives $x_2 = 6 - \frac{3}{5} x_1$, showing vertical intercept $6$ and slope $-\frac{3}{5} = -\frac{6}{10}$.
+
+#### 4. Verification
+Substitute both intercepts back into $3x_1 + 5x_2$:
+- At $(10, 0)$: $3(10) + 5(0) = 30 + 0 = 30$.
+- At $(0, 6)$: $3(0) + 5(6) = 0 + 30 = 30$.
+Any convex combination along the segment connecting them—such as the midpoint $(5, 3)$—also satisfies $3(5) + 5(3) = 15 + 15 = 30$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Detecting Unboundedness">
+Consider $\max \; 3x_1 + 2x_2$ subject to $x_1 - x_2 \le 2$ and $x_1, x_2 \ge 0$. Is this LP bounded?
+<ExpandableSolution>
+
+#### 1. Intuition & Geometric Meaning
+Rewrite the single constraint as $x_1 \le x_2 + 2$. Notice what this boundary says: it only caps how far $x_1$ can outpace $x_2$, placing **zero** upper limit on $x_2$ or on $x_1$ and $x_2$ growing together! Geometrically, the feasible region is an open, unbounded wedge extending infinitely far into the northeast quadrant, and the profit gradient $[3, 2]^T$ points straight into that open direction.
+
+#### 2. Symbols & Units
+- $x_1, x_2 \ge 0$ (decision quantities, in units); slack $s_1 = 2 - x_1 + x_2 \ge 0$; objective $Z = 3x_1 + 2x_2$ (objective units).
+- Ray parameter $t \ge 0$ (step distance along an unbounded feasible ray).
+
+#### 3. Step-by-Step Proof of Unboundedness
+1. **Construct an infinite feasible ray:** Set $x_1(t) = t$ and $x_2(t) = t$ for any $t \ge 0$ (equivalently, $(x_1, x_2) = (2 + t, t)$ or $(0, t)$ also works).
+2. **Verify feasibility for every $t \ge 0$:**
+   - Non-negativity: $x_1(t) = t \ge 0$ and $x_2(t) = t \ge 0$.
+   - Constraint: $x_1(t) - x_2(t) = t - t = 0 \le 2$, leaving positive slack $s_1(t) = 2 - 0 = 2 \ge 0$ for all $t \ge 0$.
+3. **Evaluate the objective along the ray:**
+   $$Z(t) = 3x_1(t) + 2x_2(t) = 3t + 2t = 5t.$$
+   As $t \to +\infty$, $Z(t) = 5t \to +\infty$. Therefore, the LP is **unbounded** (no finite maximum exists).
+
+#### 4. Verification via Duality
+Write the Dual LP of $\max \; 3x_1 + 2x_2$ s.t. $x_1 - x_2 \le 2, \; x_1, x_2 \ge 0$:
+$$\min_{y_1 \ge 0} \; 2y_1 \quad \text{s.t.} \quad y_1 \ge 3, \quad -y_1 \ge 2 \iff y_1 \le -2.$$
+No scalar $y_1$ can simultaneously satisfy $y_1 \ge 3$ and $y_1 \le -2$, so the Dual is **infeasible**—which by Weak Duality confirms the Primal cannot have a finite optimum!
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise label="graphical-solve" level="Intermediate" title="Complete Graphical Solve">
+Solve graphically: $\max \; 5x_1 + 4x_2$ s.t. $x_1 + x_2 \le 6$, $2x_1 + x_2 \le 9$, $x_1, x_2 \ge 0$.
+<ExpandableSolution>
+
+#### 1. Intuition & Geometric Meaning
+In the first quadrant ($x_1, x_2 \ge 0$), the two inequalities $x_1 + x_2 \le 6$ (slope $-1$) and $2x_1 + x_2 \le 9$ (slope $-2$) carve out a $4$-corner convex polygon. The iso-profit line $5x_1 + 4x_2 = Z_0$ has slope $-5/4 = -1.25$, which lies strictly between $-2$ and $-1$. Sliding the iso-profit line outward in direction $(5, 4)$ therefore makes its last contact at the intersection corner where *both* constraints are binding!
+
+#### 2. Symbols & Units
+- $x_1, x_2 \ge 0$ (activity units); slacks $s_1 = 6 - x_1 - x_2 \ge 0$ and $s_2 = 9 - 2x_1 - x_2 \ge 0$; profit $Z = 5x_1 + 4x_2$ (profit units).
+- Dual shadow prices $y_1, y_2 \ge 0$ (marginal objective value per unit of Constraints 1 and 2).
+
+#### 3. Step-by-Step Vertex Calculation
+1. **Origin ($x_1 = 0, x_2 = 0$):**
+   $$(0, 0): \quad 0 \le 6, \; 0 \le 9 \text{ (feasible)}, \qquad Z = 5(0) + 4(0) = 0.$$
+2. **$x_1$-axis corner ($x_2 = 0$):**
+   Constraint 1 gives $x_1 \le 6$; Constraint 2 gives $2x_1 \le 9 \implies x_1 \le 4.5$. The tighter bound is $(4.5, 0)$:
+   $$(4.5, 0): \quad 4.5 \le 6, \; 2(4.5) = 9 \le 9 \text{ (feasible)}, \qquad Z = 5(4.5) + 4(0) = 22.5.$$
+3. **$x_2$-axis corner ($x_1 = 0$):**
+   Constraint 1 gives $x_2 \le 6$; Constraint 2 gives $x_2 \le 9$. The tighter bound is $(0, 6)$:
+   $$(0, 6): \quad 6 \le 6, \; 6 \le 9 \text{ (feasible)}, \qquad Z = 5(0) + 4(6) = 24.$$
+4. **Intersection of $x_1 + x_2 = 6$ and $2x_1 + x_2 = 9$:**
+   Subtract the first equation from the second:
+   $$(2x_1 + x_2) - (x_1 + x_2) = 9 - 6 \implies x_1^* = 3.$$
+   Substitute $x_1^* = 3$ back into $x_1 + x_2 = 6$:
+   $$3 + x_2^* = 6 \implies x_2^* = 3.$$
+   Evaluate $Z$ at $(3, 3)$:
+   $$Z^* = 5(3) + 4(3) = 15 + 12 = 27.$$
+
+Comparing $0, 22.5, 24, 27$, the unique optimal solution is **$(x_1^*, x_2^*) = (3, 3)$** with **$Z^* = 27$**.
+
+#### 4. Verification & Dual Check
+- **Primal feasibility:** $3 + 3 = 6 \le 6$ ($s_1 = 0$), $2(3) + 3 = 9 \le 9$ ($s_2 = 0$), and $x_1^*, x_2^* \ge 0$.
+- **Dual optimality via Complementary Slackness:** Since $x_1^* > 0$ and $x_2^* > 0$, both dual constraints hold with equality: $y_1^* + 2y_2^* = 5$ and $y_1^* + y_2^* = 4$. Subtracting gives $y_2^* = 1 \ge 0$ and $y_1^* = 3 \ge 0$. Strong Duality check: $b^T y^* = 6(3) + 9(1) = 18 + 9 = 27 = c^T x^*$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Advanced" title="Objective Slope Range">
+In <Ref to="#graphical-solve" />, keep $c_2 = 4$. For what range of $c_1$ does $(3, 3)$ remain optimal?
+<ExpandableSolution>
+
+#### 1. Intuition & Geometric / Economic Meaning
+Think of balancing a straight iso-profit ruler on the optimal corner $(3, 3)$. Two walls meet at $(3, 3)$: $x_1 + x_2 = 6$ (slope $-1$, normal $[1, 1]^T$) and $2x_1 + x_2 = 9$ (slope $-2$, normal $[2, 1]^T$). As long as the iso-profit line's slope $-c_1 / 4$ stays trapped between $-2$ and $-1$ (equivalently, the objective gradient $[c_1, 4]^T$ lies inside the cone spanned by the two constraint normals), $(3, 3)$ remains the last corner touched. Tilt flatter than $-1$ and the optimum slides to $(0, 6)$; tilt steeper than $-2$ and it slides to $(4.5, 0)$.
+
+#### 2. Symbols & Units
+- $c_1$ (objective weight on $x_1$, allowed to vary); $c_2 = 4$ (fixed objective weight on $x_2$).
+- Adjacent corners to $(3, 3)$: $(0, 6)$ and $(4.5, 0)$; dual variables $y_1, y_2 \ge 0$.
+
+#### 3. Step-by-Step Derivations (Three Equivalent Methods)
+1. **Method 1 — Iso-Profit Slope Sandwich:**
+   The iso-profit line $c_1 x_1 + 4x_2 = Z_0$ has slope $-c_1 / 4$. Requiring it to stay between the slopes of $2x_1 + x_2 = 9$ (slope $-2$) and $x_1 + x_2 = 6$ (slope $-1$):
+   $$-2 \le -\frac{c_1}{4} \le -1.$$
+   Multiply all parts by $-4$ (which reverses both inequalities):
+   $$4 \le c_1 \le 8.$$
+2. **Method 2 — Direct Vertex Comparison:**
+   For $(3, 3)$ to achieve at least as much profit as both neighboring corners:
+   - Beat $(0, 6)$: $3c_1 + 4(3) \ge 0\cdot c_1 + 4(6) \implies 3c_1 + 12 \ge 24 \implies 3c_1 \ge 12 \implies c_1 \ge 4$.
+   - Beat $(4.5, 0)$: $3c_1 + 12 \ge 4.5 c_1 + 4(0) \implies 1.5 c_1 \le 12 \implies c_1 \le 8$.
+3. **Method 3 — Dual Feasibility Cone ($A^T y = c, \; y \ge 0$):**
+   Solve $y_1 + 2y_2 = c_1$ and $y_1 + y_2 = 4$: subtracting gives $y_2 = c_1 - 4$ and $y_1 = 8 - c_1$. Dual feasibility requires $y_1 \ge 0$ ($c_1 \le 8$) and $y_2 \ge 0$ ($c_1 \ge 4$).
+
+All three derivations yield **$4 \le c_1 \le 8$**.
+
+#### 4. Verification at Both Endpoints
+- At $c_1 = 4$: $Z(3, 3) = 4(3) + 4(3) = 24$ and $Z(0, 6) = 4(0) + 4(6) = 24$ (tie along the $x_1 + x_2 = 6$ edge, $y_1 = 4, y_2 = 0$).
+- At $c_1 = 8$: $Z(3, 3) = 8(3) + 4(3) = 36$ and $Z(4.5, 0) = 8(4.5) + 4(0) = 36$ (tie along the $2x_1 + x_2 = 9$ edge, $y_1 = 0, y_2 = 4$).
+- At nominal $c_1 = 5$ (<Ref to="#graphical-solve" as="short" />): $y_1 = 8 - 5 = 3 > 0$ and $y_2 = 5 - 4 = 1 > 0$, confirming $(3, 3)$ is strictly optimal inside $(4, 8)$.
+
+</ExpandableSolution>
+</Exercise>

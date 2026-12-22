@@ -1,0 +1,253 @@
+---
+id: LP-01
+title: "Introduction to Linear Programming"
+slug: "introduction-to-linear-programming"
+description: "Deriving the classical production planning LP from scratch: decision variables, resource limits, binding constraints, slack, surplus, and pathological cases."
+learningObjectives:
+  - "Formulate multi-product resource allocation LPs from scratch."
+  - "Compute slack and surplus to classify binding vs. non-binding constraints."
+  - "Recognize redundant constraints, infeasibility, and unboundedness."
+prerequisites:
+  - "[[part:foundations|title]]"
+readingTime: "24 min"
+---
+
+## 1. Opening Problem: Production Planning
+
+A furniture maker produces **Desks ($x_1$)** and **Tables ($x_2$)** using Carpentry ($2x_1 + x_2 \le 10$) and Finishing ($x_1 + 2x_2 \le 11$) hours, earning $40$ USD per desk and $30$ USD per table.
+
+<EquationBlock
+  tex="\max_{x_1, x_2 \ge 0} \; 40x_1 + 30x_2 \quad \text{s.t.} \quad 2x_1 + x_2 \le 10, \quad x_1 + 2x_2 \le 11"
+  label="two-product-lp"
+  caption="Classical two-product LP."
+/>
+
+## 2. Notation, Slack, Surplus, and Binding Constraints
+
+Before analyzing constraints, let's unpack the compact shorthand used throughout Linear Programming:
+- **Parameters $(c, A, b)$:** Fixed problem data from <Ref to="#two-product-lp" />—the unit profit vector $c = [40, 30]^T$, the resource-usage matrix $A = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ (one row per constraint), and the right-hand-side capacity vector $b = [10, 11]^T$.
+- **Row inequality $a_i^T x \le b_i$:** Here $a_i^T = [a_{i1}, a_{i2}, \dots, a_{in}]$ is the $i$-th row of matrix $A$ and $x = [x_1, x_2, \dots, x_n]^T$ is the column of decision variables. Multiplying row by column ($a_i^T x = a_{i1} x_1 + \dots + a_{in} x_n$) sums total usage of resource $i$, which must stay at or below capacity $b_i$.
+- **Optimal superscript ($^*$):** A star superscript—such as $x_1^*$, $x^*$, or $Z^*$—always marks an **optimal** decision or optimal objective value (never multiplication).
+
+For any $\le$ constraint $a_i^T x \le b_i$, **slack** is $s_i = b_i - a_i^T x \ge 0$ (unused capacity). For a $\ge$ constraint $a_i^T x \ge b_i$, **surplus** is $e_i = a_i^T x - b_i \ge 0$ (amount above the minimum floor). When $s_i = 0$ (or $e_i = 0$), the constraint is **binding**—it actively restricts the solution.
+
+### Four Core Assumptions of Linear Programming
+Before trusting an LP model, check that your problem satisfies four structural assumptions:
+1. **Proportionality:** Making $2\times$ as many desks consumes exactly $2\times$ the carpentry hours and earns $2\times$ the profit (no setup fees or diminishing returns).
+2. **Additivity:** Total resource use and total profit equal the exact sum across individual products (no cross-product synergy terms like $x_1 x_2$).
+3. **Divisibility:** Fractional outputs such as $3.5$ hours or $2.7$ liters are allowed; indivisible items need Integer Programming (<Ref to="part:integer-programming" />).
+4. **Certainty:** Parameters ($c, A, b$) are treated as known deterministic constants rather than uncertain random variables.
+
+## 3. Worked Examples & Interactive Sandbox
+
+<WorkedExample title="Slack, Surplus & Binding Constraints in Action">
+#### 1. Problem Setup
+Start with <Ref to="#two-product-lp" />: $\max \; 40x_1 + 30x_2$ s.t. $2x_1 + x_2 \le 10$ (Carpentry), $x_1 + 2x_2 \le 11$ (Finishing), and add a minimum total output contract $x_1 + x_2 \ge 5$.
+
+#### 2. Finding the Corner Vertex $(3, 4)$ & Evaluating Constraints
+To find where both Carpentry and Finishing run at $100\%$ capacity simultaneously, solve their boundary lines as a $2 \times 2$ linear system:
+1. Set $2x_1 + x_2 = 10$ (Carpentry) and $x_1 + 2x_2 = 11$ (Finishing).
+2. From the first equation, $x_2 = 10 - 2x_1$. Substitute into the second:
+   $$x_1 + 2(10 - 2x_1) = 11 \implies 20 - 3x_1 = 11 \implies 3x_1 = 9 \implies x_1^* = 3.$$
+3. Back-substitute to get $x_2^* = 10 - 2(3) = 4$. Thus the two walls intersect at vertex $(x_1^*, x_2^*) = (3, 4)$.
+
+Now evaluate slack, surplus, and profit at $(3, 4)$:
+1. **Carpentry slack:** $s_1 = 10 - (2(3) + 4) = 10 - 10 = 0\text{ hr}$. Because $s_1 = 0$, Carpentry is **binding** ($100\%$ utilized).
+2. **Finishing slack:** $s_2 = 11 - (3 + 2(4)) = 11 - 11 = 0\text{ hr}$. Also **binding**.
+3. **Order surplus:** $e_3 = (3 + 4) - 5 = 7 - 5 = 2\text{ units} > 0$. Because $e_3 > 0$, the minimum contract is **non-binding** (we exceed it by $2$ units).
+4. **Total Optimal Profit ($Z^*$):** $Z^* = 40(3) + 30(4) = 120 + 120 = 240$ USD.
+</WorkedExample>
+
+<WorkedExample title="How to Spot a Redundant Constraint">
+#### 1. Scenario
+Suppose a new safety rule limits Desks to $x_1 \le 8$. Does this change our optimal plan $(3, 4)$?
+
+#### 2. First-Principles Proof
+From the Carpentry constraint $2x_1 + x_2 \le 10$ and non-negativity $x_2 \ge 0$, we already know $2x_1 \le 10 \implies x_1 \le 5$. Every feasible point already satisfies $x_1 \le 5 < 8$, so $x_1 \le 8$ never touches the feasible region—it is **redundant** and has zero impact on $Z^*$.
+</WorkedExample>
+
+<WorkedExample title="Refinery Blending Cost Minimization (Complete Solve)">
+#### 1. Operational Problem
+A refinery blends **Crude A ($x_1$ barrels)** and **Crude B ($x_2$ barrels)** to produce an exact $100$-barrel batch with average octane $\ge 72\%$.
+- Crude A: $30$ USD/bbl, $80\%$ octane.
+- Crude B: $20$ USD/bbl, $60\%$ octane.
+
+#### 2. Formulating & Solving Step by Step
+1. **Objective (USD):** $\min \; C = 30x_1 + 20x_2$.
+2. **Batch volume:** $x_1 + x_2 = 100 \implies x_2 = 100 - x_1$.
+3. **Octane blend:** $\frac{80x_1 + 60x_2}{100} \ge 72 \implies 0.80 x_1 + 0.60 x_2 \ge 72$.
+4. **Substitute $x_2 = 100 - x_1$:**
+   $$0.80 x_1 + 0.60(100 - x_1) \ge 72 \implies 60 + 0.20 x_1 \ge 72 \implies x_1 \ge 60.$$
+5. **Economic choice:** Since Crude A ($30$ USD) is more expensive than Crude B ($20$ USD), we use the **minimum** required Crude A: $x_1^* = 60\text{ bbl}$, $x_2^* = 40\text{ bbl}$, for minimum cost $30(60) + 20(40) = 1800 + 800 = 2600$ USD!
+</WorkedExample>
+
+Toggle constraints on/off below to test how binding limits, infeasibility, and unboundedness arise:
+
+<ConstraintBuilderLab />
+
+<NumericCheck
+  prompt="Given the Finishing constraint x1 + 2*x2 <= 11 hours, if a workshop produces (x1, x2) = (2, 3), how many hours of Finishing slack s2 = 11 - (x1 + 2*x2) remain?"
+  answer={3}
+  unit="hours"
+  hint="11 - (2 + 2*3) = 11 - 8."
+  explanation="2 + 2(3) = 8 hours used out of 11, leaving s2 = 3 hours of slack."
+/>
+
+<ChapterSummary>
+- LP assumes proportionality, additivity, divisibility (continuous variables), and certainty.
+- Slack ($s_i$) measures unused capacity; surplus ($e_i$) measures excess above a $\ge$ requirement.
+- Unbounded LPs in practice always signal a missing capacity or demand limit.
+</ChapterSummary>
+
+<QuickCheck
+  question="If constraint 2x1 + x2 <= 10 has slack s1 = 4 at an optimal plan, what does this mean?"
+  options={[
+    "The constraint is violated by 4 units",
+    "The constraint is non-binding and 4 hours remain unused",
+    "The constraint must be removed",
+  ]}
+  correctIndex={1}
+  explanation="Positive slack (s1 > 0) means the resource limit is not tight—4 units of capacity sit idle."
+/>
+
+## Exercises
+
+<Exercise level="Beginner" title="Slack Calculation">
+At $(x_1, x_2) = (3, 4)$ in <Ref to="#two-product-lp" />, compute the slack on both constraints and the profit.
+<ExpandableSolution>
+
+#### 1. Intuition & Geometric Meaning
+Geometrically, $(x_1, x_2) = (3, 4)$ sits right at the corner where the Carpentry boundary line $2x_1 + x_2 = 10$ meets the Finishing boundary line $x_1 + 2x_2 = 11$. Economically, **slack** measures idle workshop capacity: when $s_i = 0$, the workshop has $0$ unused hours in department $i$, meaning that resource is a **bottleneck** running at $100\%$ utilization.
+
+#### 2. Symbols & Units
+- $x_1 = 3\text{ desks}$, $x_2 = 4\text{ tables}$ (decision variables).
+- $s_1 \ge 0$ (unused Carpentry hours, in $\text{hr}$); $s_2 \ge 0$ (unused Finishing hours, in $\text{hr}$).
+- $Z$ (total profit, in $\text{USD}$), with margins $c_1 = 40\text{ USD/desk}$ and $c_2 = 30\text{ USD/table}$.
+
+#### 3. Step-by-Step Calculations
+1. **Carpentry slack ($s_1$):** Rewrite $2x_1 + x_2 \le 10$ as $2x_1 + x_2 + s_1 = 10$:
+   $$s_1 = 10 - (2x_1 + x_2) = 10 - \bigl(2(3) + 4\bigr) = 10 - (6 + 4) = 0\text{ hr}.$$
+   Since $s_1 = 0$, Carpentry is **binding** ($100\%$ utilized).
+2. **Finishing slack ($s_2$):** Rewrite $x_1 + 2x_2 \le 11$ as $x_1 + 2x_2 + s_2 = 11$:
+   $$s_2 = 11 - (x_1 + 2x_2) = 11 - \bigl(3 + 2(4)\bigr) = 11 - (3 + 8) = 0\text{ hr}.$$
+   Since $s_2 = 0$, Finishing is also **binding**.
+3. **Total Profit ($Z$):**
+   $$Z = 40x_1 + 30x_2 = 40(3) + 30(4) = 120 + 120 = 240\text{ USD}.$$
+
+#### 4. Verification
+All non-negativity conditions hold ($x_1 = 3 \ge 0$, $x_2 = 4 \ge 0$, $s_1 = 0 \ge 0$, $s_2 = 0 \ge 0$), and plugging back into the equality forms confirms $2(3) + 4 + 0 = 10$ and $3 + 2(4) + 0 = 11$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Beginner" title="Surplus Calculation">
+Given $3x_1 + 2x_2 \ge 18$ at $(x_1, x_2) = (4, 5)$, compute the surplus $e$.
+<ExpandableSolution>
+
+#### 1. Intuition & Geometric Meaning
+A $\ge$ constraint acts as a **floor** (such as a minimum production quota or dietary requirement). Geometrically, $(4, 5)$ lies strictly inside the feasible half-space $3x_1 + 2x_2 \ge 18$, away from the boundary line $3x_1 + 2x_2 = 18$. Economically, **surplus** measures how far our plan over-achieves above the required minimum.
+
+#### 2. Symbols & Units
+- $x_1 = 4$, $x_2 = 5$ (activity levels, in units).
+- Left-hand side coefficients $a_1 = 3$, $a_2 = 2$ (requirement units per unit of $x_1, x_2$); right-hand side $b = 18$ (minimum required units).
+- $e \ge 0$ (surplus above the $18$-unit floor, in requirement units).
+
+#### 3. Step-by-Step Calculations
+1. **Convert the $\ge$ inequality to equality form:** Subtract the non-negative surplus $e \ge 0$:
+   $$3x_1 + 2x_2 - e = 18 \implies e = (3x_1 + 2x_2) - 18.$$
+2. **Evaluate the left-hand side at $(4, 5)$:**
+   $$3(4) + 2(5) = 12 + 10 = 22\text{ units}.$$
+3. **Compute the surplus:**
+   $$e = 22 - 18 = 4\text{ units}.$$
+
+#### 4. Verification
+Checking the equality form gives $3(4) + 2(5) - 4 = 22 - 4 = 18$, and $e = 4 > 0$ confirms the constraint is feasible and **non-binding** (exceeded by $4$ units).
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Detecting Infeasibility">
+Is the LP $\max \; x_1 + x_2$ subject to $x_1 + x_2 \le 4$, $x_1 \ge 3$, $x_2 \ge 2$ feasible? Explain.
+<ExpandableSolution>
+
+#### 1. Intuition & Geometric Meaning
+In the $(x_1, x_2)$-plane, $x_1 + x_2 \le 4$ restricts us to the lower-left triangle below the line $x_1 + x_2 = 4$, whereas $x_1 \ge 3$ and $x_2 \ge 2$ restrict us to the upper-right quadrant anchored at $(3, 2)$. Because the corner $(3, 2)$ already sits strictly above the line $x_1 + x_2 = 4$ (since $3 + 2 = 5 > 4$), the two regions do not overlap at all—their intersection is empty! Economically, the minimum commitments ($3$ and $2$) demand more total resources ($5$) than the available budget ($4$).
+
+#### 2. Symbols & Units
+- $x_1, x_2 \ge 0$ (decision quantities, in units).
+- Slack $s_1 \ge 0$ for $x_1 + x_2 + s_1 = 4$; surpluses $e_2, e_3 \ge 0$ for $x_1 - e_2 = 3$ and $x_2 - e_3 = 2$.
+
+#### 3. Step-by-Step Algebraic Proof
+1. **Direct inequality contradiction:** Add the two lower-bound constraints together:
+   $$x_1 \ge 3 \quad \text{and} \quad x_2 \ge 2 \implies x_1 + x_2 \ge 3 + 2 = 5.$$
+   Comparing this with the upper-bound constraint $x_1 + x_2 \le 4$ forces:
+   $$5 \le x_1 + x_2 \le 4 \implies 5 \le 4,$$
+   which is impossible.
+2. **Slack/Surplus algebraic proof:** Subtract $x_1 - e_2 = 3$ and $x_2 - e_3 = 2$ from $x_1 + x_2 + s_1 = 4$:
+   $$(x_1 + x_2 + s_1) - (x_1 - e_2) - (x_2 - e_3) = 4 - 3 - 2 \implies s_1 + e_2 + e_3 = -1.$$
+   Because $s_1, e_2, e_3 \ge 0$, their sum must be $\ge 0$, contradicting $-1$.
+
+#### 4. Verification
+Combining the three constraints in plain algebra—taking $1 \times (\text{budget cap})$ minus $1 \times (\text{each minimum quota})$—eliminates $x_1$ and $x_2$ completely and leaves $0 \le 4 - 3 - 2 = -1$. This simple weighted combination serves as an ironclad proof that no valid plan exists (in <Ref to="LP-08" />, we formalize such proofs as **Farkas infeasibility certificates** via LP Duality): the LP is **infeasible**.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Transportation Model Formulation">
+Two plants (supplies $50, 70$) ship to two stores (demands $40, 80$) at unit costs $c_{11}=4, c_{12}=6, c_{21}=5, c_{22}=3$. Formulate the LP.
+<ExpandableSolution>
+
+#### 1. Intuition & Network Meaning
+Each shipping lane $(i, j)$ from Plant $i$ to Store $j$ carries a flow $x_{ij}$ that consumes capacity at Plant $i$ and satisfies demand at Store $j$. Notice that total supply ($50 + 70 = 120$ units) equals total demand ($40 + 80 = 120$ units): the network is **balanced**, meaning every plant will ship $100\%$ of its supply in any feasible schedule.
+
+#### 2. Symbols & Units
+- Decision variables: $x_{ij} \ge 0$ (units shipped from Plant $i \in \{1, 2\}$ to Store $j \in \{1, 2\}$).
+- Unit shipping costs: $c_{11} = 4$, $c_{12} = 6$, $c_{21} = 5$, $c_{22} = 3$ ($\text{USD/unit}$).
+- Total shipping cost: $Z$ ($\text{USD}$); plant supplies $50, 70$ ($\text{units}$); store demands $40, 80$ ($\text{units}$).
+
+#### 3. Step-by-Step Formulation
+1. **Objective Function (minimize total shipping cost in USD):**
+   $$\min \; Z = 4x_{11} + 6x_{12} + 5x_{21} + 3x_{22}.$$
+2. **Plant Supply Constraints (cannot ship more than available supply):**
+   $$x_{11} + x_{12} \le 50 \quad (\text{Plant 1}), \qquad x_{21} + x_{22} \le 70 \quad (\text{Plant 2}).$$
+3. **Store Demand Constraints (must meet exact store demand):**
+   $$x_{11} + x_{21} = 40 \quad (\text{Store 1}), \qquad x_{12} + x_{22} = 80 \quad (\text{Store 2}).$$
+4. **Non-Negativity:**
+   $$x_{11}, \, x_{12}, \, x_{21}, \, x_{22} \ge 0.$$
+
+#### 4. Verification & Sample Optimal Check
+Summing the two demand equalities gives total flow $x_{11} + x_{12} + x_{21} + x_{22} = 40 + 80 = 120$, while summing the supply limits gives $\le 50 + 70 = 120$, confirming both supply slacks must equal $0$ ($s_1 = s_2 = 0$). Routing via the cheapest arcs—$x_{11} = 40$, $x_{12} = 10$, $x_{21} = 0$, $x_{22} = 70$—satisfies all four row balances ($40 + 10 = 50$, $0 + 70 = 70$, $40 + 0 = 40$, $10 + 70 = 80$) with $x_{ij} \ge 0$ and total cost $4(40) + 6(10) + 5(0) + 3(70) = 160 + 60 + 210 = 430\text{ USD}$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Advanced" title="Multiple Optimal Solutions Condition">
+In <Ref to="#two-product-lp" />, if profit changes to $40x_1 + c_2 x_2$, what value of $c_2$ makes the entire Carpentry edge $2x_1 + x_2 = 10$ optimal?
+<ExpandableSolution>
+
+#### 1. Intuition & Geometric / Economic Meaning
+Think of a line of constant profit $40x_1 + c_2 x_2 = Z_0$ (an **iso-profit line**) sliding outward across the feasible region as target profit $Z_0$ rises. For the **entire** Carpentry edge $2x_1 + x_2 = 10$ to tie for maximum profit, the iso-profit line must lie completely flush against that edge—meaning both lines have the **exact same slope** (and profit increases outward away from $(0,0)$, requiring $c_2 > 0$). Economically, every Carpentry hour must earn the exact same profit whether spent on Desks or Tables, so trading Desks for Tables along the Carpentry frontier leaves total profit unchanged!
+
+#### 2. Symbols & Units
+- $x_1$ (desks), $x_2$ (tables), $c_1 = 40\text{ USD/desk}$, $c_2$ ($\text{USD/table}$).
+- Carpentry boundary: $2x_1 + x_2 = 10$ ($\text{hr}$).
+- Iso-profit line: $40x_1 + c_2 x_2 = Z_0$ ($\text{USD}$).
+
+#### 3. Step-by-Step Calculations
+1. **Rewrite both lines in slope-intercept form ($x_2 = m x_1 + k$):**
+   - Carpentry edge: $x_2 = 10 - 2x_1 \implies \text{slope} = -2$.
+   - Iso-profit line: $x_2 = \frac{Z_0}{c_2} - \frac{40}{c_2} x_1 \implies \text{slope} = -\frac{40}{c_2}$.
+2. **Match slopes (with $c_2 > 0$ so higher $x_1, x_2$ increases profit):**
+   $$-\frac{40}{c_2} = -2 \implies c_2 = 20\text{ USD/table}.$$
+3. **Economic sanity check (profit per Carpentry hour):** Desks earn $40 / 2 = 20\text{ USD/Carpentry hr}$ and Tables earn $20 / 1 = 20\text{ USD/Carpentry hr}$. Because both products pay identically per hour of the bottleneck, any mix along $2x_1 + x_2 = 10$ earns the exact same profit! (In vector terms, the objective coefficients $[40, c_2]$ are proportional to the Carpentry row $[2, 1]$ with multiplier $20\text{ USD/hr}$, the Carpentry shadow price we will explore in <Ref to="LP-08" />.)
+
+#### 4. Verification
+With $Z = 40x_1 + 20x_2$, evaluate all four corners of <Ref to="#two-product-lp" />:
+- Origin $(0, 0)$: $Z = 0\text{ USD}$.
+- Carpentry intercept $(5, 0)$: $Z = 40(5) + 20(0) = 200\text{ USD}$ (Carpentry $10 \le 10$, Finishing $5 \le 11$).
+- Intersection $(3, 4)$: $Z = 40(3) + 20(4) = 120 + 80 = 200\text{ USD}$ (Carpentry $10 \le 10$, Finishing $11 \le 11$).
+- Finishing intercept $(0, 5.5)$: $Z = 40(0) + 20(5.5) = 110\text{ USD}$.
+Both endpoints $(5, 0)$ and $(3, 4)$ tie for the maximum $Z^* = 200\text{ USD}$, so every point $\theta(5, 0) + (1 - \theta)(3, 4)$ for $\theta \in [0, 1]$ along the Carpentry edge is optimal!
+
+</ExpandableSolution>
+</Exercise>

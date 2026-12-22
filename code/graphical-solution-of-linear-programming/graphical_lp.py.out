@@ -1,0 +1,4 @@
+# Saved by "npm run code". Do not edit. 2fa4a1705b56b1ef
+Optimal:   status=0, x*=[3. 4.], Z*=240.00
+Infeasible: status=2 (The problem is infeasible. (HiGHS Status 8: model_status is Infeasible; primal_status is None))
+Unbounded:  status=3 (The problem is unbounded. (HiGHS Status 10: model_status is Unbounded; primal_status is Feasible))

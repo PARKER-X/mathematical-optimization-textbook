@@ -1,0 +1,310 @@
+---
+id: APP-03
+title: "Project A: Manufacturing Production Optimization & SaaS"
+slug: "project-production-and-manufacturing"
+description: "Complete end-to-end case study and SaaS project: multi-product manufacturing mix with machine capacities, discrete machine setups (MILP), shadow-price bottleneck analysis, line-by-line Python walkthrough, and FastAPI SaaS blueprint."
+learningObjectives:
+  - "Formulate both continuous LP and fixed-setup MILP production planning models."
+  - "Solve a hand-worked numerical manufacturing example and verify net profit."
+  - "Follow the complete Python PuLP/CBC model line by line and explore capacity/setup trade-offs interactively."
+prerequisites:
+  - "[[part:python-solvers|title]]"
+readingTime: "38 min"
+---
+
+## 1. Business Background & Modeling Challenges
+
+A mid-sized precision manufacturer produces $P$ distinct product families (**Valves**, **Pumps**, **Control Manifolds**) across shared work centers (**CNC Machining**, **Heat Treatment**, **Assembly**). Understanding why this problem resists rules of thumb requires looking at both floor realities and mathematical structure:
+- **Competing Operational Pressures:** Sales prioritizes high-margin Manifolds (`75` USD/unit profit), whereas Assembly supervisors point out that Manifolds consume `2.5` Assembly hours per unit plus `6` CNC setup hours and `450` USD in weekly tooling changeover before the first unit can be cut. Meanwhile, Finance insists on maximizing net margin after honoring contracted batch minimums ($D_p^{\min}$).
+- **From LP to Semi-Continuous MILP (<Ref to="START-02, LP-01, IP-02, IP-05" as="short" />):** Continuous product mixes solve directly as LPs. Here, fixed weekly setups $F_p$ introduce discrete binary switches ($y_p \in \{0, 1\}$) paired with minimum batch rules ($D_p^{\min} \le x_p \le D_p^{\max}$ whenever active), requiring tight Big-$M$ bounds.
+- **Scale & Post-Optimality Diagnostics (<Ref to="LP-08" as="short" />):** Across `30` SKUs there are $2^{30} \approx 1.07 \times 10^9$ activation combinations, making manual spreadsheet trial-and-error impossible. Production solvers enforce strict `timeLimit`/`gapRel` bounds, verify integer solutions independently, and re-solve continuously with $y^*$ fixed to recover machine **shadow prices**.
+
+## 2. Data Requirements & Units (Synthetic Dataset)
+
+| Parameter | Symbol | Unit | Source System |
+| :--- | :--- | :--- | :--- |
+| Unit contribution margin | $r_p$ | USD / unit | ERP Cost Accounting |
+| Fixed weekly setup cost | $F_p$ | USD / week | Operations / Tooling |
+| Machine time per unit | $a_{mp}$ | hr / unit | Bill of Routing (BOM) |
+| Setup time on machine | $s_{mp}$ | hr / setup | Changeover Logs |
+| Weekly machine capacity | $C_m$ | hr / week | Shift Calendar |
+| Active batch bounds | $D_p^{\min}, D_p^{\max}$ | units / week | Sales Contracts |
+
+## 3. First-Principles Mathematical Formulation
+
+Define integer batch quantities $x_p \in \mathbb{Z}_{\ge 0}$ and binary setup switches $y_p \in \{0, 1\}$ ($1$ if product line $p$ is activated this week):
+
+<EquationBlock
+  tex="\max_{x, y} \sum_{p \in P} \left( r_p x_p - F_p y_p \right)"
+  label="net-profit"
+  caption="Weekly gross profit minus fixed changeover setup costs."
+/>
+
+Every constraint exists for one explicit physical or contractual reason:
+
+<EquationBlock
+  tex="\sum_{p \in P} \left( a_{mp} x_p + s_{mp} y_p \right) \le C_m \;\forall m \in M, \qquad D_p^{\min} y_p \le x_p \le D_p^{\max} y_p \;\forall p \in P"
+  label="capacity-and-linking"
+  caption="Machine-hour capacity (production + setup) and semi-continuous tight Big-M linking."
+/>
+
+Notice why $D_p^{\max}$ is the **tightest valid Big-$M$**: when $y_p = 0$, $0 \le x_p \le 0$ forces zero production; when $y_p = 1$, $D_p^{\min} \le x_p \le D_p^{\max}$ enforces contract bounds.
+
+## 4. Hand-Worked Synthetic Numerical Example
+
+<WorkedExample label="setup-combinations" title="Manual Evaluation of Setup Combinations (2 Products)">
+#### 1. Synthetic Given Data
+Two products ($P_1$ Valve, $P_2$ Pump), Machining ($C_1 = 100\text{ hr}$, usage $a_{11}=2, a_{12}=1$), Assembly ($C_2 = 80\text{ hr}$, usage $a_{21}=1, a_{22}=2$), zero setup hours ($s_{mp} = 0$), setup costs $F_1 = 200$ USD, $F_2 = 150$ USD, margins $r_1 = 40$ USD, $r_2 = 50$ USD, $D_p^{\min} = 0$, and $D_1^{\max} = 60, D_2^{\max} = 50$.
+
+#### 2. Comparing All Feasible Setup Decisions
+1. **Activate both ($y_1 = 1, y_2 = 1$):** Solving $2x_1 + x_2 \le 100$ and $x_1 + 2x_2 \le 80$ gives $(40, 20)$. Gross profit $= 40(40) + 50(20) = 2600$ USD. Subtract setups $200 + 150 = 350$ USD $\implies$ **Net Profit $= 2250$ USD**.
+2. **Only Valves ($y_1 = 1, y_2 = 0$):** Max $x_1 = \min(100/2, 80/1, 60) = 50$. Net Profit $= 40(50) - 200 = 1800$ USD.
+3. **Only Pumps ($y_1 = 0, y_2 = 1$):** Max $x_2 = \min(100/1, 80/2, 50) = 40$. Net Profit $= 50(40) - 150 = 1850$ USD.
+
+#### 3. Sanity Check & Full 3-Product Benchmark (`project_a_production_milp.py`)
+Running both lines at $(40, 20)$ earns $+400$ USD more than the best single-line plan even after paying both setup fees!
+
+Now trace what happens on the **full 3-product factory (`Valves`, `Pumps`, `Manifolds`)** in `project_a_production_milp.py` below:
+1. **Why Greedy Fails on Manifolds:** Manifolds earn the highest margin (`75` USD/unit), yet require `2.5` Assembly hours/unit (`75 / 2.5 = 30 USD/Asm-hr`), `2` hours of Assembly setup, and `450` USD cash fee—whereas Valves earn `40 / 1.0 = 40 USD/Asm-hr`!
+2. **Exact MILP Optimum:** CBC proves **`y* = (Valves=1, Pumps=1, Manifolds=0)`** with batch quantities **`x* = (42 Valves, 28 Pumps, 0 Manifolds)`** yielding **`2,730` USD net profit** (`40*42 + 50*28 - (200 + 150) = 1680 + 1400 - 350 = 2,730` USD)!
+3. **Capacity Audit:** CNC uses $4+3 + 2(42)+28 = \mathbf{119/120\text{ hr}}$ (`99.2%`), HeatTreat uses $1+1 + 42+1.5(28) = \mathbf{86/90\text{ hr}}$ (`95.6%`), and Assembly hits $1+1 + 42+2(28) = \mathbf{100/100\text{ hr}}$ (**`100%` binding bottleneck!**).
+</WorkedExample>
+
+### Evaluation Metrics & Production Audit (Case Study 1)
+
+| Metric Category | Specific Metric | Computed Benchmark Value | Why Practitioners Monitor It |
+| :--- | :--- | :--- | :--- |
+| **Business Financial KPI** | Net Contribution Profit ($Z^*$) & Profit Lift | `2,730` USD (`+22%` vs. greedy Manifolds) | Proves hard dollar ROI after subtracting fixed setups ($F_p$) |
+| **Operational Bottleneck** | Work-Center Utilization (%) & Slack | Assembly `100%` (`0 hr`), CNC `99.2%` (`1 hr`) | Pinpoints where weekend overtime or capex should target |
+| **Model Tightness** | Tight Big-$M$ ($D_p^{\max}$) Root Integrality Gap | $< 2\%$ with $D_p^{\max}$ (vs $>35\%$ if $M=10^6$) | Measures whether formulation cuts keep Branch-and-Bound fast |
+| **Post-Solve Economics** | Conditional LP Shadow Price ($y_m^* \mid y = y^*$) | Assembly dominates marginal value once $y^*$ is locked | Answers CFO *"what is +1 hr of Assembly overtime worth?"* |
+| **Solver Integrity** | Status Gate & `int(round(...))` Feasibility | `Optimal`, max constraint residual $\le 10^{-6}$ | Prevents floating-point `0.999999` truncation errors |
+
+## 5. Interactive Case Study 1 Simulator
+
+Test how changing **CNC Capacity**, **Manifold Setup Fee**, or **Valve Margin** flips discrete setup activations $y_p \in \{0,1\}$ and net profit:
+
+<CaseStudySandbox mode="production" />
+
+## 6. Line-by-Line Python Implementation
+
+Click any card in the **Line-by-Line Code & Math Guide** on the right (or click any line in the code) to trace how every mathematical variable and constraint maps directly to Python + PuLP:
+
+<AnnotatedCodeExplorer
+  file="project_a_production_milp.py"
+  guides={[
+    {
+      lines: "L1-L10",
+      startLine: 1,
+      endLine: 10,
+      title: "Sets, Margins, Setup Fees & Bounds",
+      explanation: "Defines the product index P, machine index M, unit profits r_p, fixed setup fees F_p, contract limits [D_min, D_max], and machine capacities C_m.",
+    },
+    {
+      lines: "L12-L21",
+      startLine: 12,
+      endLine: 21,
+      title: "BOM Usage & Changeover Setup Hours",
+      explanation: "Stores unit processing times a_mp (hr/unit) and fixed changeover hours s_mp consumed whenever line p activates.",
+    },
+    {
+      lines: "L24-L29",
+      startLine: 24,
+      endLine: 29,
+      title: "Variables & Net-Profit Objective (Eq. [[#net-profit|number]])",
+      explanation: "Creates integer batch quantities x[p] >= 0 and binary switches y[p] in {0,1}, then maximizes sum(r_p x_p - F_p y_p).",
+    },
+    {
+      lines: "L31-L35",
+      startLine: 31,
+      endLine: 35,
+      title: "Machine Capacity Constraints",
+      explanation: "Ensures total unit processing time plus setup changeover hours on each work center m stays within C_m.",
+    },
+    {
+      lines: "L37-L39",
+      startLine: 37,
+      endLine: 39,
+      title: "Semi-Continuous Tight Linking (Eq. [[#capacity-and-linking|number]])",
+      explanation: "Enforces D_min * y_p <= x_p <= D_max * y_p. If y_p = 0, x_p is forced to 0; if y_p = 1, x_p stays in contracted bounds.",
+    },
+    {
+      lines: "L41-L48",
+      startLine: 41,
+      endLine: 48,
+      title: "Bounded Branch-and-Cut Solve & Status Gate",
+      explanation: "Invokes CBC with timeLimit=30 and gapRel=0.01, guards against non-optimal outcomes via m.status != pulp.LpStatusOptimal before reading .varValue, and prints each product's batch.",
+    },
+  ]}
+/>
+
+## 7. Computational Challenges, Limitations & SaaS Conversion
+
+<MermaidDiagram label="workflow"
+  chart={`flowchart LR
+    CSV["Upload BOM and Machine CSV"] --> VAL["Pydantic Schema Validator"]
+    VAL --> ENG["Production MILP Builder"]
+    ENG --> SOL["CBC / HiGHS Worker Container"]
+    SOL --> KPI["Net Profit and Bottleneck Utilization"]
+    KPI --> UI["What-If Overtime Scenario Dashboard"]`}
+  caption="End-to-end Production Optimization SaaS workflow."
+/>
+
+- **Limitations:** A single-week model ignores inventory carry-over and sequence-dependent cleanups ($S_{pq}$).
+- **SaaS Conversion:** Fix the binary $y_p^*$ from the MILP solve and re-solve the continuous LP to display **machine shadow prices** (*"10 hours of CNC overtime adds +280 USD net profit"*).
+
+<NumericCheck
+  prompt="In [[#setup-combinations]] (margins 40 and 50, setups 200 and 150, capacities 100 and 80), what is the net optimal profit after subtracting both setup costs?"
+  answer={2250}
+  unit="USD"
+  hint="40(40) + 50(20) - (200 + 150)"
+  explanation="Gross profit 2600 - setup costs 350 = 2250 USD."
+/>
+
+<ChapterSummary>
+- Separating discrete **setup activation ($y_p$)** from integer **production volume ($x_p$)** captures real factory economics.
+- Using $D_p^{\max}$ as Big-$M$ keeps the LP relaxation tight and Branch-and-Bound fast.
+</ChapterSummary>
+
+<QuickCheck
+  question="In [[#capacity-and-linking]], why do we write x_p <= D_p^max * y_p instead of x_p <= 10^9 * y_p?"
+  options={[
+    "Because 10^9 causes integer overflow in Python",
+    "Tight Big-M bounds shrink the LP relaxation gap and speed up Branch-and-Bound",
+    "Because D_p^max is always 1",
+  ]}
+  correctIndex={1}
+  explanation="Oversized Big-M values allow tiny fractional y_p in the LP relaxation to support large x_p without paying the fixed setup cost F_p."
+/>
+
+## Exercises
+
+<Exercise level="Beginner" title="Setup Linking Logic">
+Why does $x_p \le D_p^{\max} y_p$ enforce $x_p = 0$ when $y_p = 0$?
+<ExpandableSolution>
+
+**1. Operational & Engineering Context**
+In discrete manufacturing, activating a production line $p$ incurs an indivisible weekly changeover cost $F_p$ (USD/week) and consumes tooling setup hours $s_{mp}$ (hr/setup) before the first unit can be produced. If the model did not mathematically couple the continuous/integer batch size $x_p$ to the binary activation switch $y_p$, the solver could set $y_p = 0$ to evade $F_p$ and $s_{mp}$ while still producing $x_p > 0$—a physically impossible "free setup."
+
+**2. Symbols, Sets & Units**
+- $p \in P$: Product family index (Valves, Pumps, Manifolds).
+- $x_p \in \mathbb{Z}_{\ge 0}$: Weekly production quantity for product $p$ (units/week).
+- $y_p \in \{0, 1\}$: Binary line-activation indicator ($1$ if product $p$ is set up, $0$ otherwise; dimensionless).
+- $D_p^{\min}, D_p^{\max} \ge 0$: Contractual minimum and maximum weekly batch bounds when active (units/week).
+- $F_p \ge 0$: Fixed weekly setup cost for product $p$ (USD/week).
+
+**3. Step-by-Step Mathematical Proof & Tight Big-$M$ Reasoning**
+Start from the semi-continuous linking constraint in <Ref to="#capacity-and-linking" /> together with non-negativity $x_p \ge 0$:
+
+$$D_p^{\min} y_p \le x_p \le D_p^{\max} y_p, \qquad x_p \in \mathbb{Z}_{\ge 0}.$$
+
+- **Case 1 (Line inactive, $y_p = 0$):** Substituting $y_p = 0$ collapses both bounds to zero:
+  $$D_p^{\min}(0) \le x_p \le D_p^{\max}(0) \implies 0 \le x_p \le 0 \implies x_p = 0.$$
+  By the squeeze property on inequalities, the only integer (or real) number simultaneously $\ge 0$ and $\le 0$ is $x_p = 0$.
+- **Case 2 (Line active, $y_p = 1$):** Substituting $y_p = 1$ restores the full contractual production window:
+  $$D_p^{\min} \le x_p \le D_p^{\max}.$$
+- **Why $D_p^{\max}$ is the tightest valid Big-$M$ (LP Relaxation Geometry):** Inside Branch-and-Cut, the solver first relaxes $y_p \in [0, 1]$. Rearranging $x_p \le M y_p$ gives $y_p \ge x_p / M$. If an arbitrary oversized constant $M = 10^9$ were used instead of $D_p^{\max} = 45$ (Valves), producing $x_p = 40$ units would require only $y_p \ge 40 / 10^9 = 4 \times 10^{-8}$—allowing the LP relaxation to dodge $99.999996\%$ of $F_p$. Using the tightest physical upper bound $M = D_p^{\max} = 45$ forces $y_p \ge 40 / 45 \approx 0.889$, charging nearly $89\%$ of the fixed setup cost even before branching.
+
+**4. Dimensional & Boundary Sanity Check**
+Every term in $D_p^{\min} y_p \le x_p \le D_p^{\max} y_p$ has units of $\text{units/week}$ (since $y_p$ is dimensionless). Notice also that setting $D_p^{\max} < D_p^{\min}$ makes $y_p = 1$ infeasible, correctly forcing $y_p = x_p = 0$.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Adding Overtime Capacity">
+Modify <Ref to="#capacity-and-linking" /> so machine $m$ can buy up to $O_m^{\max}$ hours of overtime $o_m \ge 0$ at cost $w_m$ USD/hr.
+<ExpandableSolution>
+
+**1. Operational & Engineering Context**
+A rigid regular-shift limit $C_m$ can force the factory to reject profitable orders or drop below contractual minimums when a single work center (such as CNC machining) bottlenecks. Allowing bounded overtime models the real shop-floor trade-off: paying an overtime wage and utility premium $w_m$ to unlock extra machine hours whenever the marginal contribution of additional units exceeds $w_m$.
+
+**2. Symbols, Sets & Units**
+- $m \in M$: Machine work center index (CNC, HeatTreat, Assembly); $p \in P$: product family index.
+- $x_p \in \mathbb{Z}_{\ge 0}$ (units/week), $y_p \in \{0, 1\}$ (unitless): existing batch and setup variables.
+- $o_m \in \mathbb{R}_{\ge 0}$: Overtime hours purchased on machine $m$ (hr/week).
+- $O_m^{\max} \ge 0$: Maximum allowable weekly overtime on machine $m$ (hr/week).
+- $w_m > 0$: Marginal cost of one overtime hour on machine $m$ (USD/hr).
+- $C_m$ (hr/week), $a_{mp}$ (hr/unit), $s_{mp}$ (hr/setup), $r_p$ (USD/unit), $F_p$ (USD/week): parameters from <Ref to="#net-profit..#capacity-and-linking" />.
+
+**3. Step-by-Step Formulation & Economic Interpretation**
+1. **Update the Objective Function (Eq. <Ref to="#net-profit" as="number" />):** Subtract total overtime expenditure across all machines from weekly net profit:
+   $$\max_{x, y, o} \sum_{p \in P} \left( r_p x_p - F_p y_p \right) - \sum_{m \in M} w_m o_m.$$
+   Because $w_m > 0$ enters with a negative sign in a maximization objective, the solver never purchases "phantom" overtime when regular capacity $C_m$ still has slack.
+2. **Relax the Machine Capacity Constraint (Eq. <Ref to="#capacity-and-linking" as="number" />):** Add $o_m$ to the right-hand side of machine $m$'s available hours and enforce the overtime cap:
+   $$\sum_{p \in P} \left( a_{mp} x_p + s_{mp} y_p \right) \le C_m + o_m, \qquad 0 \le o_m \le O_m^{\max} \quad \forall m \in M.$$
+   The semi-continuous linking constraints $D_p^{\min} y_p \le x_p \le D_p^{\max} y_p$ remain unchanged.
+3. **Shadow-Price Optimality Condition (Why Overtime Triggers):** Fix the discrete setups $y_p^*$ and let $\lambda_m \ge 0$ (USD/hr) be the dual shadow price on machine $m$'s capacity row. Purchasing an additional overtime hour earns $\lambda_m$ in extra contribution margin while costing $w_m$. Hence, by LP complementarity, $o_m^* > 0$ only if $\lambda_m \ge w_m$; whenever $\lambda_m < w_m$, overtime stays at $o_m^* = 0$.
+
+**4. Dimensional & Boundary Sanity Check**
+- **Units:** In the capacity row, both sides have units of $\text{hr/week}$. In the objective, $w_m o_m$ has units $(\text{USD/hr}) \cdot (\text{hr/week}) = \text{USD/week}$, matching $r_p x_p$ and $F_p y_p$.
+- **Boundary behavior:** If $O_m^{\max} = 0$, then $o_m = 0$ and the model collapses identically to <Ref to="#capacity-and-linking" />. Conversely, omitting $O_m^{\max}$ or setting $w_m = 0$ would imply infinite free overtime, breaking physical and financial realism.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Setup-Time Opportunity Cost">
+In `project_a_production_milp.py` (`cap["CNC"] = 120`, `setup_hrs["CNC"] = {4, 3, 6}`), how many CNC hours remain for unit production if all three lines are activated?
+<ExpandableSolution>
+
+**1. Operational & Engineering Context**
+Changeovers do not just cost money ($F_p$); they physically tie up spindle and operator time ($s_{mp}$) during which zero salable parts are cut. Every hour spent re-tooling the CNC center shrinks the remaining production budget and carries an opportunity cost equal to the contribution margin that hour could have generated.
+
+**2. Symbols, Sets & Units**
+- $m = \text{CNC}$: Bottleneck machining center with capacity $C_{\text{CNC}} = 120\text{ hr/week}$.
+- $P = \{\text{Valves}, \text{Pumps}, \text{Manifolds}\}$: Product families, all activated ($y_{\text{Valves}} = y_{\text{Pumps}} = y_{\text{Manifolds}} = 1$).
+- Setup times: $s_{\text{CNC}, \text{Valves}} = 4.0\text{ hr}$, $s_{\text{CNC}, \text{Pumps}} = 3.0\text{ hr}$, $s_{\text{CNC}, \text{Manifolds}} = 6.0\text{ hr}$.
+- Unit CNC machining times: $a_{\text{CNC}, \text{Valves}} = 2.0\text{ hr/unit}$, $a_{\text{CNC}, \text{Pumps}} = 1.0\text{ hr/unit}$, $a_{\text{CNC}, \text{Manifolds}} = 3.0\text{ hr/unit}$.
+
+**3. Step-by-Step Numerical Walkthrough**
+1. **Write the CNC Capacity Inequality from <Ref to="#capacity-and-linking" />:**
+   $$\sum_{p \in P} a_{\text{CNC}, p} x_p + \sum_{p \in P} s_{\text{CNC}, p} y_p \le C_{\text{CNC}}.$$
+2. **Compute Total Changeover Hours Consumed:** Since all three lines are active ($y_p = 1$ for all $p \in P$), total setup time on CNC is:
+   $$\sum_{p \in P} s_{\text{CNC}, p} y_p = 4.0(1) + 3.0(1) + 6.0(1) = 13.0\text{ hr/week}.$$
+3. **Subtract from Total Shift Capacity:** Moving setup hours to the right-hand side isolates the net CNC time available for cutting parts:
+   $$\sum_{p \in P} a_{\text{CNC}, p} x_p \le 120 - 13 = 107\text{ hr/week}.$$
+   Explicitly, the remaining CNC budget constrains batch volumes via:
+   $$2.0\, x_{\text{Valves}} + 1.0\, x_{\text{Pumps}} + 3.0\, x_{\text{Manifolds}} \le 107.$$
+4. **Opportunity Cost & Contractual Minimum Check:** In `project_a_production_milp.py`, active minimums are `d_min = {10, 10, 5}`, which immediately lock in $2.0(10) + 1.0(10) + 3.0(5) = 20 + 10 + 15 = 45\text{ hr}$ of CNC production, leaving $107 - 45 = 62\text{ hr}$ of discretionary CNC capacity. Furthermore, if the post-solve CNC shadow price is $\lambda_{\text{CNC}}$ (USD/hr), those $13$ setup hours carry an implicit opportunity cost of $13\lambda_{\text{CNC}}$ USD in foregone throughput on top of the $200 + 150 + 450 = 800$ USD direct setup fees.
+
+**4. Dimensional & Boundary Sanity Check**
+All terms are measured in $\text{hr/week}$. Exactly $13 / 120 \approx 10.83\%$ of weekly CNC capacity is consumed by setups, leaving $107 / 120 \approx 89.17\%$ ($107\text{ hr}$) for unit production. Even with all three lines active, $107\text{ hr} \ge 45\text{ hr}$, so contractual minimums remain feasible on CNC.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Advanced" title="Multi-Period Inventory Extension">
+Extend <Ref to="#capacity-and-linking" /> to a $T$-week horizon where weekly demand $d_{pt}$ can be met from current production $x_{pt}$ or prior inventory $I_{p, t-1}$ (holding cost $h_p$).
+<ExpandableSolution>
+
+**1. Operational & Engineering Context**
+A single-week model forces production and sales to match in every period, preventing the plant from pre-building inventory during quiet weeks to absorb demand spikes or consolidate batches and avoid paying weekly setup fees $F_p$ every single week. Extending to $T$ weeks couples periods via an inventory balance while keeping each week's machine capacity distinct.
+
+**2. Symbols, Sets & Units**
+- $t \in \{1, \dots, T\}$: Planning weeks; $p \in P$: product families; $m \in M$: machines.
+- $x_{pt} \in \mathbb{Z}_{\ge 0}$: Units of product $p$ produced in week $t$ (units/week).
+- $y_{pt} \in \{0, 1\}$: Binary setup activation for product $p$ in week $t$ (unitless).
+- $I_{pt} \ge 0$: Ending inventory of product $p$ at the close of week $t$ (units), with initial stock $I_{p,0} \ge 0$ given.
+- $d_{pt} \ge 0$: Weekly demand of product $p$ in week $t$ (units/week).
+- $h_p \ge 0$: Weekly holding cost per unit stored (USD/unit/week).
+- $C_{mt}$: Machine $m$ capacity in week $t$ (hr/week); $r_p$ (USD/unit), $F_p$ (USD/setup), $a_{mp}$ (hr/unit), $s_{mp}$ (hr/setup), $D_p^{\min}, D_p^{\max}$ (units/week).
+
+**3. Step-by-Step Multi-Period Formulation**
+1. **Multi-Period Objective Function:** Maximize cumulative weekly contribution minus setup fees and end-of-week inventory holding costs:
+   $$\max_{x, y, I} \sum_{t=1}^T \sum_{p \in P} \left( r_p x_{pt} - F_p y_{pt} - h_p I_{pt} \right).$$
+   Here $-h_p I_{pt}$ penalizes carrying stock across weeks, trading off holding expense against the fixed changeover fee $F_p$ saved by batching two weeks of demand into one setup. (In an exact-fulfillment model with $I_{p,T} = 0$, total production satisfies $\sum_t x_{pt} = \sum_t d_{pt} - I_{p,0}$, so revenue is fixed and the solver minimizes setup plus holding cost.)
+2. **Inventory Flow-Balance (Conservation Equation) for $\forall p \in P, \; t \in \{1, \dots, T\}$:**
+   $$I_{pt} = I_{p, t-1} + x_{pt} - d_{pt}, \qquad I_{pt} \ge 0.$$
+   Physically, **ending inventory = starting inventory + production - demand**. Enforcing $I_{pt} \ge 0$ guarantees all demand is met on time without backorders.
+3. **Per-Week Machine Capacity for $\forall m \in M, \; t \in \{1, \dots, T\}$:**
+   $$\sum_{p \in P} \left( a_{mp} x_{pt} + s_{mp} y_{pt} \right) \le C_{mt}.$$
+   Capacity cannot be banked across weeks, so each week $t$ gets its own machine-hour constraint.
+4. **Per-Week Setup Linking for $\forall p \in P, \; t \in \{1, \dots, T\}$:**
+   $$D_p^{\min} y_{pt} \le x_{pt} \le M_{pt} y_{pt},$$
+   where a tight Big-$M_{pt}$ accounts for multi-week pre-building (since a single week's run may cover future weeks' demand): $M_{pt} = \min\left( \min_m \left\lfloor \frac{C_{mt} - s_{mp}}{a_{mp}} \right\rfloor, \; \sum_{\tau=t}^T d_{p\tau} \right)$ when $I_{p,T}=0$ (or $D_p^{\max}$ if $D_p^{\max}$ is a hard weekly line cap).
+
+**4. Dimensional & Boundary Sanity Check**
+- **Telescoping conservation check:** Summing $I_{pt} - I_{p, t-1} = x_{pt} - d_{pt}$ from $t=1$ to $T$ yields $I_{p,T} - I_{p,0} = \sum_{t=1}^T x_{pt} - \sum_{t=1}^T d_{pt}$, verifying zero phantom inventory creation.
+- **Boundary behavior:** If $y_{pt} = 0$ in week $t$, then $x_{pt} = 0$ and $I_{pt} = I_{p,t-1} - d_{pt}$, which remains feasible if and only if prior stock covers week $t$'s demand ($I_{p,t-1} \ge d_{pt}$).
+
+</ExpandableSolution>
+</Exercise>

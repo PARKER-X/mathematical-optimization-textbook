@@ -1,0 +1,191 @@
+---
+id: BIG-09
+title: "Choosing the Right Optimization Model"
+slug: "choosing-the-right-optimization-model"
+description: "Bridging LP, ILP, MILP, NLP, MIQP, and MINLP: how to select the simplest mathematical family that captures operational reality."
+learningObjectives:
+  - "Compare LP, ILP, MILP, QP, NLP, and MINLP across tractability and solver guarantees."
+  - "Avoid unnecessary nonlinearity or integrality when a simpler model suffices."
+prerequisites:
+  - "[[part:linear-programming..part:nonlinear-programming]]"
+readingTime: "22 min"
+---
+
+## 1. How to Diagnose and Classify Any Optimization Model
+
+Choosing the wrong mathematical family can inflate solve times by $10{,}000\times$ or lose global optimality certificates. Before writing solver code, answer three foundational questions:
+1. **Nature of the Decisions:** Can you order `2.7` trucks or turn on `0.4` factories? If *no*, discrete variables (**ILP/MILP**) are mandatory; if decisions involve large bulk flows (`50,000` liters), keep variables continuous (**LP**) for $100\times$ speed.
+2. **Shape of Objective & Constraints:** Does every rule have constant slope, or do quadratic risk terms ($w^T \Sigma w$), diminishing returns ($\ln(1+x)$), or bilinear products ($x_1 x_2$) appear? Always reformulate hidden linearizable expressions (`|x|`, `min max`, `y * x` binary $\times$ continuous) down into **LP/MILP** whenever exact!
+3. **Optimality Guarantees Required:** Does the application require a **certified global optimum** (`LP`, `MILP`, `Convex QP/SOCP`) or accept fast multi-start local solutions (`Nonconvex NLP`)?
+
+| Family | Variables | Functions | Global Proof? | Typical Scale |
+| :--- | :--- | :--- | :--- | :--- |
+| **LP** | Continuous | Linear | Yes (polynomial/Simplex) | $10^6+$ vars |
+| **ILP / MILP** | Discrete + Cont. | Linear | Yes (Branch & Cut) | $10^3\text{--}10^5$ binaries |
+| **Convex QP/SOCP** | Continuous | Convex Quadratic / Cone | Yes (KKT / IPM) | $10^4\text{--}10^5$ vars |
+| **Nonconvex NLP** | Continuous | General Smooth | Local only (unless Spatial B&B) | $10^2\text{--}10^4$ vars |
+| **MINLP** | Discrete + Cont. | Nonlinear | Hardest class | $10^1\text{--}10^3$ vars |
+
+### Essential Reformulation Cheat-Sheet (Simplifying Up/Down)
+- **Minimax Peak Shaving ($\min \max_t g_t$):** Introduce scalar $P_{\max}$ with $g_t \le P_{\max}$ $\to$ pure **LP** (**Case Study 6, <Ref to="APP-12" as="short" />**).
+- **$\ell_1$ Turnover Penalty ($\min \sum |w_i - w_i^{\text{prev}}|$):** Split $w_i - w_i^{\text{prev}} = b_i - s_i$ with $b_i, s_i \ge 0$ $\to$ pure **LP/QP**.
+- **Binary $\times$ Bounded Continuous ($w = y \cdot x$):** Apply exact McCormick bounds (**<Ref to="#binary-times-continuous" />**) $\to$ **MILP**.
+
+## 2. Worked Examples: Reformulating Up or Down
+
+<WorkedExample label="binary-times-continuous" title="Exact Linearization of Binary x Continuous (MINLP -> MILP)">
+#### 1. Operational Problem
+Suppose a generator can either be off ($y = 0$) or on ($y = 1$), producing power $0 \le x \le U$. Its fuel cost includes a product term $w = y \cdot x$, which looks like an MINLP!
+
+#### 2. Step-by-Step Exact Reformulation
+Replace $y \cdot x$ with a new continuous variable $w$ and four linear inequalities:
+$$0 \le w \le U y, \qquad x - U(1 - y) \le w \le x.$$
+- **Check $y = 0$:** First pair forces $0 \le w \le 0 \implies w = 0 = 0 \cdot x$. Second pair reads $x - U \le 0 \le x$ (always true!).
+- **Check $y = 1$:** Second pair forces $x \le w \le x \implies w = x = 1 \cdot x$. First pair reads $0 \le x \le U$ (always true!).
+We eliminated the nonlinearity with **zero approximation error**!
+</WorkedExample>
+
+<WorkedExample title="When Continuous LP Beats Unnecessary Integer Modeling">
+#### 1. Operational Rule
+A fuel distributor ships $50,000$ liters of diesel across $30$ regional depots. A junior engineer marks every $x_{ij}$ as `cat="Integer"`. Because liters are tiny relative to $50,000$, forcing integers triggers expensive Branch-and-Bound for zero business benefit—keeping $x_{ij} \ge 0$ continuous solves as an **LP** $100\times$ faster!
+</WorkedExample>
+
+<LPFeasibleRegionViz />
+
+<NumericCheck
+  prompt="In [[#binary-times-continuous]] (0 <= x <= 100, y in {0,1}), if y = 1 and x = 42, what unique value does w = x*y take under 0 <= w <= 100*y and x - 100*(1-y) <= w <= x?"
+  answer={42}
+  hint="When y = 1, the second pair gives x <= w <= x."
+  explanation="When y = 1, 42 - 0 <= w <= 42 forces w = 42."
+/>
+
+<ChapterSummary>
+- Always choose the **simplest** model class (LP before MILP, convex QP before general NLP) that faithfully represents the business decision.
+- Exact binary-times-continuous linearization turns many apparent MINLPs into clean MILPs.
+</ChapterSummary>
+
+<QuickCheck
+  question="You have a discrete routing decision (y_ij in {0, 1}) AND a bilinear term (y_ij * flow_ij) where 0 <= flow_ij <= 500. Which approach solves fastest to certified global optimality?"
+  options={[
+    "Feed y_ij * flow_ij directly to a nonconvex MINLP solver",
+    "Linearize w_ij = y_ij * flow_ij using w_ij <= 500*y_ij and solve as an MILP",
+    "Drop all constraints",
+  ]}
+  correctIndex={1}
+  explanation="Exact McCormick linearization of binary * bounded-continuous turns the MINLP into a linear MILP solved cleanly by Branch-and-Cut."
+/>
+
+## Exercises
+
+<Exercise level="Beginner" title="Model Simplification">
+A shipping problem has integer truck counts and linear fuel costs. Should you model it as MINLP or MILP?
+<ExpandableSolution>
+
+**Intuition & Geometry:** Always choose the simplest optimization class that faithfully captures the problem. All constraints and fuel costs here are flat hyperplanes—there is zero curvature anywhere in the equations, only discrete integer truck counts. Feeding a flat integer problem into an MINLP solver forces unnecessary nonlinear branch-and-bound machinery, whereas an MILP solver exploits ultra-fast simplex LP relaxations and integer cutting planes.
+
+**Symbols & Mathematical Formulation:** Let $x_{ij} \in \mathbb{Z}_{\ge 0}$ denote the integer number of trucks dispatched on lane $(i, j)$, $c_{ij} > 0$ the constant fuel cost per truck, and $Ax \le b$ the linear capacity and demand-balance constraints:
+$$\min_{x \in \mathbb{Z}_{\ge 0}^n} \; f(x) = c^T x \qquad \text{subject to} \quad Ax \le b.$$
+
+**Step-by-Step Structural Classification:**
+1. **Objective Curvature Check:** $\nabla f(x) = c$ (constant) and $\nabla^2 f(x) = \mathbf{0}$ — purely linear (zero nonlinear terms).
+2. **Constraint Curvature Check:** Each constraint $g_k(x) = a_k^T x - b_k \le 0$ has $\nabla^2 g_k(x) = \mathbf{0}$ — purely linear half-spaces forming a convex polyhedron before integrality.
+3. **Variable Domain:** Integer variables $x \in \mathbb{Z}_{\ge 0}^n$ (potentially alongside continuous flow variables).
+Because there are discrete integer variables and **zero nonlinearities**, the exact problem class is **MILP (Mixed-Integer Linear Programming)**, not MINLP.
+
+**Sanity & Solver Verification:** Under MILP, every node of the Branch-and-Cut tree is a convex LP whose KKT optimality is exact and warm-starts in microseconds via dual simplex, guaranteeing a **certified global optimum** orders of magnitude faster than general MINLP solvers.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Beginner" title="Convex QP Identification">
+Portfolio allocation minimizes $w^T \Sigma w$ ($\Sigma \succ 0$) with continuous weights $w \ge 0$ and linear budget constraints. Which family is this?
+<ExpandableSolution>
+
+**Intuition & Geometry:** In Markowitz portfolio optimization, variance $f(w) = w^T \Sigma w$ forms a smooth, strictly upward-curving elliptical bowl centered at the origin (since covariance $\Sigma \succ 0$ ensures no redundant riskless asset combination). Meanwhile, the budget constraint $\mathbf{1}^T w = 1$ and long-only bounds $w \ge \mathbf{0}$ carve out a flat simplex (a triangle in $3$ assets). Finding the minimum-variance portfolio means finding the lowest point where an expanding risk ellipsoid kisses the flat simplex—a clean convex geometry with no local traps.
+
+**Symbols & Conditions:** Let $w \in \mathbb{R}^n$ be continuous portfolio weights, $\Sigma = \Sigma^T \succ 0$ the $n \times n$ covariance matrix, objective $f(w) = w^T \Sigma w$ (written in standard QP form as $\frac{1}{2}w^T Q w$ with $Q = 2\Sigma$), and linear constraints $A_{\text{eq}} w = b_{\text{eq}}, \; w \ge \mathbf{0}$ (e.g., $\mathbf{1}^T w = 1, \; \mu^T w \ge R_{\min}$).
+
+**Step-by-Step Calculus & Convexity Verification:**
+1. **Gradient and Hessian of Objective:**
+   $$\nabla f(w) = 2\Sigma w, \qquad \nabla^2 f(w) = 2\Sigma.$$
+2. **Eigenvalue / Definiteness Test:** Since $\Sigma \succ 0$, all eigenvalues of $\Sigma$ are strictly positive ($\lambda_i(\Sigma) > 0$), so every eigenvalue of $\nabla^2 f(w) = 2\Sigma$ satisfies $2\lambda_i(\Sigma) > 0$. Thus $\nabla^2 f(w) \succ 0$ everywhere—$f$ is **strictly convex**.
+3. **Constraint & Variable Check:** All variables $w$ are continuous (no integers) and every constraint is affine ($\nabla^2 g_i = \mathbf{0}$), defining a convex polyhedron.
+Therefore, this problem belongs to **Convex Quadratic Programming (Convex QP)**.
+
+**Sanity & Second-Order Verification:** Because $\nabla^2 f = 2\Sigma \succ 0$ on a non-empty convex polyhedron (and affine constraints satisfy linearity constraint qualification), KKT conditions are both necessary and sufficient, and the global minimum $w^*$ is **unique**—solvable to machine precision in milliseconds via interior-point or active-set QP solvers.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Exact Binary-Continuous Check">
+Verify what happens in <Ref to="#binary-times-continuous" /> when $y = 0$ and $x = 42$.
+<ExpandableSolution>
+
+**Intuition & Geometry:** <Ref to="#binary-times-continuous" /> replaces the nonconvex bilinear switch-times-flow product $w = x \cdot y$ (with $0 \le x \le 100$ and $y \in \{0, 1\}$) by four linear inequalities acting like a two-state logic gate. When the binary switch is OFF ($y = 0$), the first pair of bounds slams shut around $w = 0$, while the second pair must open wide enough that $x = 42$ (or any $x \in [0, 100]$) never causes an artificial conflict.
+
+**Symbols & Linearization Constraints (from <Ref to="#binary-times-continuous" /> with $U = 100$):**
+$$(1)\; w \ge 0, \qquad (2)\; w \le 100 y, \qquad (3)\; w \ge x - 100(1 - y), \qquad (4)\; w \le x.$$
+
+**Step-by-Step Algebraic Verification at $y = 0, \; x = 42$:**
+1. **First Pair (Bounds (1) and (2) Pin $w$):** Substituting $y = 0$:
+   $$0 \le w \le 100(0) \implies 0 \le w \le 0 \implies w = 0.$$
+   This exactly recovers $w = x \cdot y = 42 \cdot 0 = 0$ with zero error.
+2. **Second Pair (Bounds (3) and (4) Remain Non-Binding):** Substituting $y = 0, \; x = 42, \; w = 0$:
+   - Inequality (3): $42 - 100(1 - 0) = 42 - 100 = -58 \le 0$ (**satisfied with slack $58$**).
+   - Inequality (4): $0 \le 42$ (**satisfied with slack $42$**).
+   In general, for any $x \in [0, 100]$, $x - 100 \le 0 \le x$ holds automatically!
+
+**Sanity & Convex Envelope Verification:** Notice that these exact four inequalities are the **McCormick envelope** of $w = xy$ on the rectangle $[0, 100] \times [0, 1]$. Because binary $y \in \{0, 1\}$ is restricted to the endpoints $y = 0$ and $y = 1$ (edges of the box where McCormick envelopes have zero relaxation gap), the bilinear nonlinearity is eliminated with **zero approximation error**, upgrading an MINLP directly into a globally exact **MILP**.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Piecewise Linear vs NLP">
+When would you approximate a nonlinear cost curve $f(x)$ with SOS2 breakpoints inside an MILP instead of solving an MINLP?
+<ExpandableSolution>
+
+**Intuition & Geometry:** Imagine a massive industrial scheduling or supply-chain network already packed with thousands of binary on/off variables inside an MILP, plus one or two curved 1D functions $f(x)$ (such as generator heat-rate curves, pump efficiency, or volume-discount pricing). Switching the whole model to an MINLP solver forces expensive nonlinear subproblems at every branch-and-bound node. Instead, tracing $f(x)$ with straight chords between breakpoints (SOS2 piecewise-linear approximation) keeps the entire problem inside one fast, mature MILP solver!
+
+**Symbols & SOS2 Formulation:** Partition $[x^L, x^U]$ with breakpoints $b_1 < b_2 < \dots < b_K$ and introduce continuous convex-combination weights $\lambda_1, \dots, \lambda_K \ge 0$:
+$$x = \sum_{k=1}^K \lambda_k b_k, \qquad \hat{f}(x) = \sum_{k=1}^K \lambda_k f(b_k), \qquad \sum_{k=1}^K \lambda_k = 1, \qquad \{\lambda_1, \dots, \lambda_K\} \in \text{SOS2}.$$
+The SOS2 (Specially Ordered Set of Type 2) condition restricts at most **two adjacent** weights $\lambda_k, \lambda_{k+1}$ to be non-zero, tracing the polygonal curve segment-by-segment even when $f$ is nonconvex.
+
+**Step-by-Step Model Selection Criteria:**
+1. **Choose SOS2-MILP When:**
+   - The problem is **already dominated by an MILP** (unit commitment, network design, logistics), so staying in MILP preserves dual-simplex warm-starts, cutting planes, and global gap proofs.
+   - The nonlinearities are **separable and 1D** ($f_i(x_i)$); high-dimensional coupled terms like $\sin(x_1 x_2 x_3)$ cannot be gridded cleanly without combinatorial explosion.
+   - A small discretization error $\max_x |\hat{f}(x) - f(x)| \le \frac{1}{8}\max |f''| (\Delta b)^2$ is acceptable within operational tolerances.
+2. **Choose MINLP / NLP Instead When:** Coupled multivariable physics (AC optimal power flow, chemical reactor kinetics) dominate, or exact machine-precision smooth feasibility is required.
+
+**Sanity & Convex Shortcut:** Note that if you are *minimizing* a **convex** 1D curve $f(x)$ ($f''(x) \ge 0$), you do not even need SOS2 branching! Standard LP optimality automatically selects at most two adjacent breakpoints for $\lambda_k \ge 0, \; \sum \lambda_k = 1$, keeping the model a pure LP (or avoiding extra branching entirely inside an MILP).
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Advanced" title="Maximin Linearization">
+Convert $\max_{x \in P} \min_{k=1..3} c_k^T x$ into a standard LP.
+<ExpandableSolution>
+
+**Intuition & Geometry:** The inner function $g(x) = \min(c_1^T x, c_2^T x, c_3^T x)$ is the lower envelope of three tilted hyperplanes—visually a concave "tent roof" with sharp, non-differentiable creases where two planes meet. Direct gradient methods jam on those creases. By lifting the problem into one extra dimension with a scalar floor variable $t$, maximizing $g(x)$ becomes equivalent to raising a flat floor $t$ as high as possible while remaining *below* all three planes simultaneously—turning the sharp creases into three smooth linear inequalities!
+
+**Symbols & Hypograph Reformulation:** Let $x \in P \subseteq \mathbb{R}^n$ be a polyhedron ($P = \{x \in \mathbb{R}^n : Ax \le b\}$), $c_1, c_2, c_3 \in \mathbb{R}^n$, and introduce auxiliary scalar variable $t \in \mathbb{R}$.
+
+**Step-by-Step Equivalence Proof:**
+1. **Expand the Inner Minimum:** For any fixed $x \in P$, the scalar $t$ satisfies $t \le \min_{k=1..3} c_k^T x$ if and only if $t$ is bounded above by *each* of the three linear functions individually:
+   $$t \le c_1^T x, \qquad t \le c_2^T x, \qquad t \le c_3^T x.$$
+2. **Standard LP Formulation:** Maximize $t$ jointly over $(x, t) \in \mathbb{R}^n \times \mathbb{R}$:
+   $$
+   \begin{aligned}
+   \max_{x, \, t} \quad & t \\
+   \text{subject to} \quad & t - c_1^T x \le 0, \\
+   & t - c_2^T x \le 0, \\
+   & t - c_3^T x \le 0, \\
+   & x \in P \quad (\text{i.e., } Ax \le b).
+   \end{aligned}
+   $$
+3. **Verify Exact Equivalence:** At any optimal LP solution $(x^*, t^*)$, maximizing $t$ pushes $t^*$ upward until at least one of the three constraints $t \le c_k^T x^*$ holds with equality, guaranteeing $t^* = \min_{k=1..3} c_k^T x^*$. Conversely, any $x \in P$ paired with $t = \min_{k=1..3} c_k^T x$ is LP-feasible with the same objective value.
+
+**Sanity & Second-Order Verification:** Why is this globally exact? Because the pointwise minimum of affine functions $g(x) = \min_k c_k^T x$ is **concave**, maximizing it over a convex polyhedron $P$ has no spurious local maxima. The hypograph lifting removes all non-smooth kinks and produces a pure **Linear Program (LP)**, solvable to exact global optimality by simplex or interior-point LP methods.
+
+</ExpandableSolution>
+</Exercise>

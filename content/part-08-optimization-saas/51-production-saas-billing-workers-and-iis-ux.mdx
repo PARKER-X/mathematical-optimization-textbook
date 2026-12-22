@@ -1,0 +1,250 @@
+---
+id: PROD-05
+title: "Production Optimization SaaS: Multi-Tenant Auth, Billing Meters, Workers & IIS UX"
+slug: "production-saas-billing-workers-and-iis-ux"
+description: "Production engineering manual for multi-tenant Optimization SaaS: HMAC-SHA-256 API key auth, Postgres Row-Level Security (RLS), atomic concurrency semaphores, idempotent Stripe Billing Meters, tiered ARQ worker pools with RLIMIT_AS subprocess isolation, heartbeat reapers, job cancellation, SSE Branch-and-Bound streaming, Phase-I Elastic-Slack IIS UX, and structured scenario diffing."
+learningObjectives:
+  - "Enforce zero-leak multi-tenant isolation using HMAC-SHA-256 API keys, Postgres Row-Level Security (RLS), and atomic Redis/Postgres concurrency semaphores."
+  - "Implement idempotent compute metering (usage_events with UNIQUE(job_id)) and Stripe Billing Meters for solve_seconds, peak_memory_mb, and num_vars."
+  - "Operate tiered Redis/ARQ worker pools with RLIMIT_AS solver subprocesses, heartbeat reapers, job cancellation, and live SSE Branch-and-Bound gap streaming."
+  - "Turn primal infeasibility into planner action cards via Phase-I Elastic-Slack relaxation and compute structured scenario diffs with allowable RHS bounds."
+prerequisites:
+  - "[[PROD-03]] (opt_saas/ Architecture)"
+  - "[[SOL-08]] (Solver Engineering and Debugging)"
+readingTime: "60 min"
+---
+
+## 1. From Local Prototype to Hardened Multi-Tenant Control Plane
+
+<Ref to="PROD-03" /> built the core `opt_saas/` architecture: Pydantic ingress contracts, pure HiGHS/PuLP/CVXPY math kernels, an independent `1e-6` feasibility validator, and an asynchronous `202 Accepted` API. Moving from a single-tenant demo to a commercial multi-tenant SaaS introduces four hard production requirements:
+
+1. **Tenant Isolation & Burst Protection:** One customer's API key must never read another customer's schedules or starve shared solver CPUs.
+2. **Exact Idempotent Billing:** Retried jobs must never double-bill, and compute usage (`solve_seconds`, `peak_memory_mb`, `num_vars`) must reconcile cleanly with Stripe invoices.
+3. **Crash-Safe Subprocess Execution & Live Observability:** An out-of-memory Branch-and-Bound tree must die cleanly inside an isolated child process without killing the worker loop, while browsers receive live `incumbent` / `best_bound` / `gap_pct` progress via Server-Sent Events (SSE) and can cancel runaway jobs cleanly.
+4. **Actionable Solver UX:** Planners cannot debug `"Status: Infeasible"` or guess whether `+10 hr` breaks a shadow-price basis—your UI must surface exact Phase-I Elastic-Slack shortfalls and structured scenario diffs.
+
+<MermaidDiagram label="control-plane"
+  chart={`flowchart LR
+    Client["Next.js / API Client"] -->|"X-API-Key + JSON"| GW["FastAPI Gateway"]
+    GW -->|"HMAC-SHA-256 Lookup"| PG[("Postgres + RLS")]
+    GW -->|"Atomic INCR / FOR UPDATE"| SEM["Concurrency Semaphore"]
+    GW -->|"Tier Route"| RQ["Redis Tiered Queues"]
+    RQ -->|"queue:starter / pro / enterprise"| ARQ["ARQ Worker Pool"]
+    ARQ -->|"spawn + RLIMIT_AS"| SUB["Isolated Solver Subprocess"]
+    SUB -->|"15s Heartbeat + B&B Events"| PUB["Redis Pub/Sub -> SSE"]
+    ARQ -->|"UNIQUE job_id"| METER["Stripe Billing Meter"]`}
+  caption="Hardened production control plane separating auth/RLS, atomic semaphores, tiered ARQ pools, RLIMIT_AS subprocesses, SSE progress, and Stripe metering."
+/>
+
+## 2. Multi-Tenant Auth, Postgres Row-Level Security & Atomic Semaphores
+
+### Constant-Time HMAC-SHA-256 API Key Authentication
+
+Never store plaintext API keys in `organizations`, and never hash raw keys with an unsalted SHA-256 digest if keys could ever be guessed. Prefix customer keys for fast support triage (for example, `opt_live_...`), derive a keyed digest using a server-side secret `API_KEY_PEPPER` (`hmac.new(..., hashlib.sha256).hexdigest()`), and enforce constant-time comparison where applicable.
+
+### Defense-in-Depth with Postgres Row-Level Security (RLS)
+
+Application `WHERE org_id = :org_id` filters fail silently the day an engineer writes a new SQL query and forgets the `WHERE` clause. Enabling **Postgres Row-Level Security (RLS)** enforces tenant isolation inside the database engine itself:
+
+- At the start of every request transaction, FastAPI executes `SET LOCAL app.current_org_id = '<uuid>'`.
+- Even if a developer writes `SELECT * FROM optimization_jobs;`, Postgres silently filters rows using the active RLS policy (`USING (org_id = NULLIF(current_setting('app.current_org_id', true), '')::uuid)`).
+- Always attach `FORCE ROW LEVEL SECURITY` if the app connects as the table owner, and use a non-superuser role (`optsaas_app`) in production so RLS can never be bypassed accidentally.
+
+### Atomic Concurrency Semaphores (Preventing Parallel Burst Races)
+
+Suppose a Starter tenant has `max_concurrent_jobs = 1` and fires $5$ parallel `POST /v1/jobs` requests within $2\text{ ms}$. A naive `SELECT COUNT(*)` without locking lets all $5$ requests see `count = 0` and enqueue $5$ concurrent solves. You prevent this race condition in two complementary ways:
+
+1. **Postgres Row Lock (`FOR UPDATE`):** Lock the tenant row in `organizations` (`SELECT max_concurrent_jobs, plan_tier FROM organizations WHERE id = :org_id FOR UPDATE`), count active rows where `status IN ('QUEUED', 'RUNNING')`, and either insert the new `QUEUED` row or abort with HTTP `429 Too Many Requests`.
+2. **Redis Atomic Lua Semaphore:** For ultra-high-throughput API gateways, execute an atomic Redis Lua script that checks `GET sem:{org_id}`, increments only if below `limit`, and attaches a safety TTL so a crashed worker never permanently locks out a tenant's slot.
+
+<PythonCode file="opt_saas/schema_rls.sql" />
+
+<PythonCode file="opt_saas/auth_rls.py" />
+
+<ImportantNote title="Always Release Semaphores in `finally:`">
+Every acquired Redis slot (`sem:org:{org_id}`) must be decremented cleanly (`DECR`, clamped at zero) inside the worker's `finally:` block **and** inside the `POST /v1/jobs/{id}/cancel` and heartbeat-reaper paths. Attaching a generous TTL (such as `max_tier_timeout + 300` seconds) acts as a final safety net if an entire node loses power.
+</ImportantNote>
+
+## 3. Idempotent Usage Metering & Stripe Billing Meters
+
+### Why Solver Billing Needs `solve_seconds`, `peak_memory_mb`, and `num_vars`
+
+Billing purely per API request breaks unit economics in optimization SaaS: a trivial 2-variable LP finishes in $2\text{ ms}$ on $30\text{ MB}$ of RAM, whereas a 40,000-variable MILP can occupy $4\text{ GB}$ of worker memory for $10\text{ minutes}$. A transparent **Compute Unit (CU)** meter scales smoothly across all three dimensions:
+
+<EquationBlock
+  tex="U_j = \max\!\left(1,\; \lceil T_j \rceil\right) \cdot \left(1 + \frac{M_j}{1024}\right) \cdot \left(1 + \frac{n_j}{50{,}000}\right)"
+  label="compute-units"
+  caption="Deterministic Compute Unit (CU) metering formula combining solve duration T_j (s), peak RSS memory M_j (MB), and decision variable count n_j."
+/>
+
+### Guaranteeing Zero Double-Billing (`UNIQUE(job_id)`)
+
+Distributed queues guarantee **at-least-once** delivery: if a worker finishes a solve, writes `COMPLETED`, and suffers a network blip before acknowledging Redis, ARQ may re-deliver the job. Without idempotency guards, the customer gets billed twice! We enforce double protection:
+
+1. **Database Guard (`UNIQUE(job_id)`):** Insert into `usage_events` using `ON CONFLICT (job_id) DO NOTHING RETURNING id`. If no row is returned, the job was already metered—skip Stripe immediately.
+2. **Stripe Meter Idempotency Key (`identifier`):** Pass `identifier=f"job_{job_id}"` to Stripe's Billing Meter Events API (`v1/billing/meter_events`), which deduplicates identical identifiers on Stripe's side over a 24-hour window.
+
+<WorkedExample title="Monthly Compute-Unit Reconciliation for a Pro Tenant">
+
+Suppose a **Pro** customer executes two workloads during a billing cycle using <Ref to="#compute-units" as="long" />:
+- **Job A (Daily Production LP):** $T_A = 0.4\text{ s}$ ($\lceil 0.4 \rceil = 1$), $M_A = 256\text{ MB}$, $n_A = 2{,}000$ variables.
+- **Job B (Weekly Network MILP):** $T_B = 44.2\text{ s}$ ($\lceil 44.2 \rceil = 45$), $M_B = 2{,}048\text{ MB}$, $n_B = 25{,}000$ variables.
+
+<h4>Step-by-Step Calculation</h4>
+
+1. **Job A Compute Units:**
+   $$U_A = 1 \cdot \left(1 + \frac{256}{1024}\right) \cdot \left(1 + \frac{2{,}000}{50{,}000}\right) = 1 \cdot 1.25 \cdot 1.04 = 1.30\text{ CU}$$
+2. **Job B Compute Units:**
+   $$U_B = 45 \cdot \left(1 + \frac{2{,}048}{1024}\right) \cdot \left(1 + \frac{25{,}000}{50{,}000}\right) = 45 \cdot 3.0 \cdot 1.5 = 202.50\text{ CU}$$
+3. **Total Metered Usage:** At `0.02 USD/CU` overage (beyond a plan's included allowance), Job A costs `0.026 USD` while the heavy MILP costs `4.05 USD`, matching actual cloud container CPU-RAM burn. *(In `billing_meter.py`, fractional CUs are rounded up via `billed_units = math.ceil(...)` before storing and emitting to Stripe so Postgres ledger rows and Stripe integer meter counts reconcile 1:1.)*
+
+</WorkedExample>
+
+<PythonCode file="opt_saas/billing_meter.py" />
+
+## 4. Tiered ARQ Worker Pools, `RLIMIT_AS` Subprocesses, Heartbeats, Cancel & SSE
+
+Running HiGHS or CBC inside the ARQ worker's own Python process creates two fatal risks: (1) an out-of-control Branch-and-Bound tree triggers Linux OOM-killer on the entire worker container, dropping active jobs and metrics, and (2) Python cannot safely interrupt a blocking C++ solver call unless it runs inside an isolated child process.
+
+### Production Worker Mechanics
+- **Tiered Queues:** Route jobs onto `queue:starter` (30s cap, 1 GB RAM), `queue:pro` (180s cap, 4 GB RAM), and `queue:enterprise` (900s cap, 16 GB RAM). Separate ARQ worker deployments consume each queue so Starter bursts never delay Enterprise SLAs.
+- **Subprocess Isolation with `RLIMIT_AS`:** Spawn each solve in a fresh child process (`multiprocessing.get_context("spawn")`) and apply `resource.setrlimit(resource.RLIMIT_AS, (ram_bytes, ram_bytes))` inside the child before importing/running the solver. If the solver exceeds its tier RAM ceiling, the child raises `MemoryError` or receives `SIGKILL` cleanly while the parent ARQ supervisor captures each child's own `peak_memory_mb` (reported via `resource.getrusage(resource.RUSAGE_SELF).ru_maxrss` inside the subprocess rather than cumulative parent `RUSAGE_CHILDREN`) and marks the job `FAILED` with a clear message.
+- **Heartbeat & Reaper Loop:** While waiting for the child process, the parent supervisor refreshes `SET job:{id}:heartbeat 1 EX 15` every $5\text{ s}$. A background reaper task scans Postgres for `status = 'RUNNING'` jobs whose Redis heartbeat key has vanished (indicating a dead container) and safely marks them `FAILED` while decrementing `sem:org:{org_id}`.
+- **Cooperative & Signal Cancellation (`POST /v1/jobs/{id}/cancel`):** The API sets `SET job:{id}:cancel 1 EX 3600` in Redis. The parent supervisor polls that key every $250\text{ ms}$; if triggered, it sends `SIGTERM` to the solver child process (followed by `SIGKILL` after $2\text{ s}$), marks the job `CANCELLED` (or `FAILED` with `"Cancelled by user"`), and releases the semaphore.
+- **SSE Live Branch-and-Bound Gap Streaming (`GET /v1/jobs/{id}/events`):** The solver callback pushes progress snapshots (`incumbent`, `best_bound`, `gap_pct`) over a multiprocessing `Queue` to the parent supervisor, which publishes JSON events onto Redis Pub/Sub channel `job:{id}:events`. FastAPI streams those frames to the browser via `text/event-stream`.
+
+<EquationBlock
+  tex="\text{gap\_pct} = \frac{|z_{\text{best\_bound}} - z_{\text{incumbent}}|}{\max\!\left(10^{-9},\, |z_{\text{incumbent}}|\right)} \times 100\%"
+  label="mip-gap"
+  caption="Relative MIP optimality gap streamed in real time on SSE progress cards during Branch-and-Bound."
+/>
+
+<PythonCode file="opt_saas/worker_pool.py" />
+
+<PythonCode file="opt_saas/sse_cancel_routes.py" />
+
+## 5. Real Phase-I Elastic-Slack IIS UX & Structured Scenario Diffing
+
+### Turning `"Infeasible"` into Action Cards
+
+When a customer uploads conflicting constraints, returning `{"status": "Infeasible"}` forces operations planners to guess which row broke. Instead, run a **Phase-I Elastic-Slack Relaxation** (matching `opt_saas/solvers/diagnostics.py` in <Ref to="PROD-03" />) by introducing non-negative elastic shortfall variables $u_i \ge 0$ on every inequality $a_i^T x \le b_i$:
+
+<EquationBlock
+  tex="\min_{x,\, u \ge 0} \; \sum_{i=1}^{m} w_i u_i \quad \text{s.t.} \quad a_i^T x - u_i \le b_i \;\; \forall i \in \{1,\dots,m\},\quad l \le x \le \bar{x}"
+  label="elastic-relaxation"
+  caption="Phase-I Elastic-Slack relaxation LP identifying the smallest constraint relaxations u_i* > 0 that restore feasibility."
+/>
+
+Every constraint $i$ with $u_i^* > 10^{-6}$ becomes a structured **action card** inside `conflicts[]` containing the exact shortfall (`u_i*`), physical unit (`"hours"`, `"trucks"`, `"units"`), and plain-English remediation text. If the LP relaxation is feasible ($u_i^* = 0$ for all $i$) while the integer model failed, the UX explains that discrete whole-unit rules caused the infeasibility and offers to relax integrality or expand the tightest integer bound.
+
+<WorkedExample title="Phase-I Elastic-Slack Shortfall & Scenario Bottleneck Shift">
+
+Suppose a planner commits to minimum weekly contracts $x_1 \ge 20$ Valves and $x_2 \ge 20$ Pumps, while workshop capacities drop to $b_{\text{mach}} = 50\text{ hr}$ and $b_{\text{asm}} = 40\text{ hr}$.
+
+<h4>1. Phase-I Elastic-Slack Solution (Eq. <Ref to="#elastic-relaxation" as="number" />)</h4>
+- Substituting minimum production $(20, 20)$ gives required Machining $2(20) + 20 = 60\text{ hr}$ and required Assembly $20 + 2(20) = 60\text{ hr}$.
+- Minimizing $u_{\text{mach}} + u_{\text{asm}}$ yields $u_{\text{mach}}^* = 60 - 50 = 10.0\text{ hr}$ and $u_{\text{asm}}^* = 60 - 40 = 20.0\text{ hr}$ (`total_elastic_shortfall = 30.0 hr`).
+- The API converts these into two UI action cards inside `conflicts[]`: *"Add at least 10.00 hr of Machining capacity"* and *"Add at least 20.00 hr of Assembly capacity."*
+
+<h4>2. Structured Scenario Diffing (`allowable_rhs` + `bottleneck_shift`)</h4>
+- On the feasible baseline $(b_1 = 100, b_2 = 80, c_1 = 40, c_2 = 50)$, LP optimum is $(40, 20)$ for `2,600 USD` with both constraints binding and `allowable_rhs = {machining: [40, 160], assembly: [50, 200]}`.
+- Testing `+90 hr` Assembly ($b_2 = 170$) plus `integer_only=True` jumps **outside** Assembly's `[50, 200]` allowable range? No, `170` stays inside `[50, 200]`, Wait—let's check $b_2 = 210$ (`+130 hr`): at $b_1 = 100, b_2 = 210$, $x_1 + 2x_2 \le 210$ ceases to bind (`slack_asm = 10 hr`), so `bottleneck_shift` reports `released: ["assembly"]` and `shadow_prices.assembly_usd_per_hr` drops from `20.0` to `0.0`!
+
+</WorkedExample>
+
+<PythonCode file="opt_saas/iis_and_diff.py" />
+
+<ChapterSummary>
+- Pair **HMAC-SHA-256 API keys** with **Postgres Row-Level Security (`FORCE ROW LEVEL SECURITY`)** and **atomic Redis/Postgres concurrency semaphores** so no tenant can leak data or burst past tier slots.
+- Bill compute fairly across duration, memory, and scale (`solve_seconds`, `peak_memory_mb`, `num_vars`) inside a `usage_events` ledger guarded by `UNIQUE(job_id)` plus deterministic Stripe Meter `identifier`s.
+- Isolate HiGHS/CBC/OR-Tools inside **`spawn` subprocesses capped by `RLIMIT_AS`**, backed by **15s Redis heartbeats**, `POST /v1/jobs/{id}/cancel`, and **SSE Branch-and-Bound `gap_pct` streams**.
+- Replace raw `"Infeasible"` failures with **Phase-I Elastic-Slack `conflicts[]` action cards** and **structured scenario diffs** (`delta_objective`, `bottleneck_shift`, `allowable_rhs`).
+</ChapterSummary>
+
+<QuickCheck
+  question="Why must usage_events enforce UNIQUE(job_id) even when ARQ workers only call Stripe after a job completes?"
+  options={[
+    "Because Postgres requires every foreign key to be unique",
+    "Because distributed queues guarantee at-least-once delivery—if a worker crashes before acking Redis, a retry would double-bill the customer without UNIQUE(job_id)",
+    "To disable Row-Level Security",
+  ]}
+  correctIndex={1}
+  explanation="At-least-once queue semantics mean a job can execute twice across transient network failures; UNIQUE(job_id) + ON CONFLICT DO NOTHING guarantees idempotent billing."
+/>
+
+<NumericCheck
+  prompt="During a live SSE Branch-and-Bound stream for a maximization MILP, the worker reports incumbent = 2400 USD and best_bound = 2520 USD. Compute gap_pct (in %, rounded to 1 decimal place) using [[#mip-gap]]."
+  answer={5}
+  tolerance={0.05}
+  unit="%"
+  hint="Compute |2520 - 2400| / 2400 * 100."
+  explanation="gap_pct = |2520 - 2400| / 2400 * 100 = 120 / 2400 * 100 = 5.0%."
+/>
+
+## Exercises
+
+<Exercise level="Intermediate" title="Postgres RLS Policy Audit">
+An engineer writes a new admin analytics route `GET /v1/jobs/recent` that executes `SELECT id, status, solve_seconds FROM optimization_jobs ORDER BY created_at DESC LIMIT 20;` without a `WHERE org_id = ...` filter. Under `schema_rls.sql`, what happens if (a) `authenticate_tenant` ran `set_config('app.current_org_id', org_id, true)` in that transaction, versus (b) an internal cron script runs the same query on a superuser connection without setting `app.current_org_id`?
+<ExpandableSolution>
+
+1. **Tenant Request with `set_config(..., true)` (Non-Superuser `optsaas_app` Role):**
+   - Postgres evaluates the RLS policy `USING (org_id = NULLIF(current_setting('app.current_org_id', true), '')::uuid)` on every candidate row of `optimization_jobs`.
+   - Even though the SQL string omitted `WHERE org_id = ...`, Postgres only returns the up-to-20 most recent jobs belonging to that authenticated organization—**zero cross-tenant data leakage**.
+2. **Superuser Connection Without `app.current_org_id`:**
+   - In PostgreSQL, `SUPERUSER` and `BYPASSRLS` roles bypass `FORCE ROW LEVEL SECURITY` unconditionally! An internal cron connecting as `postgres` would see rows across all tenants.
+   - If a non-superuser role forgets to run `set_config`, `current_setting('app.current_org_id', true)` returns `NULL` (or empty string depending on session reset), which fails to match any UUID (or raises an invalid UUID cast error if empty string—another reason to store `NULLIF(current_setting('app.current_org_id', true), '')::uuid` in hardened production policies) and returns zero rows rather than leaking data.
+3. **Production Rule:** Application pools must always connect as a restricted `NOSUPERUSER NOBYPASSRLS` role, and the RLS expression should use `NULLIF(current_setting('app.current_org_id', true), '')::uuid` so unset variables cleanly evaluate to `NULL` (zero rows) instead of throwing `invalid input syntax for type uuid: ""`.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Idempotent Billing & Reaper Race">
+Suppose a Pro worker runs a 12-second MILP, finishes solving, and experiences a 20-second GC/network stall before refreshing `job:{id}:heartbeat`. The reaper marks the job `FAILED` and decrements `sem:org:{org_id}`, while the stalled worker wakes up and tries to mark `COMPLETED` and bill Stripe. How do you prevent inconsistent status and phantom charges?
+<ExpandableSolution>
+
+1. **Atomic Conditional Status Transition (Optimistic Fencing):**
+   - Never run an unconditional `UPDATE optimization_jobs SET status = 'COMPLETED' WHERE id = $1`.
+   - Instead, execute a fenced state-machine update:
+     ```sql
+     UPDATE optimization_jobs
+     SET status = 'COMPLETED', result_summary = $2, solve_seconds = $3
+     WHERE id = $1 AND status = 'RUNNING'
+     RETURNING id;
+     ```
+   - If the reaper already moved the job from `'RUNNING'` to `'FAILED'`, the `UPDATE ... WHERE status = 'RUNNING'` returns **zero rows**!
+2. **Gate Billing on Winning the Transition:**
+   - The worker only calls `record_and_emit_usage(...)` if its `UPDATE ... WHERE status = 'RUNNING'` returned the `job_id`. Because the reaper won the race, the stalled worker aborts cleanly without emitting a Stripe Meter event for a job marked `FAILED` in the user's dashboard.
+3. **Preventing Double Semaphore Decrement:**
+   - Notice `sem:org:{org_id}` could also be decremented twice (once by the reaper, once by the worker's `finally:`) if not tracked per job. Replacing the integer counter with a **Redis SET of active `job_id`s** (`SCARD sem:org:{org_id}`, `SADD`, `SREM`) makes releasing a job slot 100% idempotent—calling `SREM sem:org:{org_id} {job_id}` twice only removes that job once!
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Subprocess RLIMIT_AS vs. Container OOM">
+Why is setting `resource.setrlimit(resource.RLIMIT_AS, ...)` inside a `spawn`ed solver child process strictly safer than relying solely on Docker's `mem_limit: 2g` on the ARQ worker container?
+<ExpandableSolution>
+
+1. **Container OOM Kills the Supervisor Process:**
+   - Under `mem_limit: 2g`, if the solver uses `1.95 GB` and the ARQ Python supervisor uses `120 MB`, the Linux kernel OOM-killer terminates the highest-score process—often killing the ARQ worker itself or crashing mid-heartbeat, leaving Postgres rows stuck in `RUNNING` until the reaper fires and losing `peak_memory_mb` telemetry.
+2. **Child `RLIMIT_AS` Isolates the Blast Radius:**
+   - Setting `RLIMIT_AS` inside the `spawn`ed child caps only that solve's virtual address space (for example, `1.5 GB` inside a `2 GB` container, leaving `500 MB` headroom for ARQ + Redis + Postgres clients).
+   - When the Branch-and-Bound tree tries to allocate past `RLIMIT_AS`, the allocator fails inside the child process cleanly; the parent ARQ supervisor stays alive, records `peak_memory_mb` reported by the child via `getrusage(RUSAGE_SELF)`, transitions the job to `FAILED` with `"Solver memory limit exceeded"`, publishes the SSE error frame, and releases the concurrency slot immediately.
+
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Advanced" title="Weighted Phase-I Elastic-Slack Remediation">
+In `opt_saas/`, suppose a custom plant schedule is infeasible because $2x_1 + x_2 \le 50$ (Machining) and $x_1 + 2x_2 \le 40$ (Assembly) clash with contract minimums $x_1 \ge 20, x_2 \ge 20$. Adding weekend Machining overtime costs `18 USD/hr` whereas weekend Assembly overtime costs `30 USD/hr`. How should you modify <Ref to="#elastic-relaxation" as="long" />'s objective weights $w_i$ so the Phase-I IIS UX recommends the **cheapest** feasible repair rather than arbitrary hour reductions?
+<ExpandableSolution>
+
+1. **Cost-Weighted Phase-I Elastic Formulation:**
+   - Replace unit weights $w_i = 1$ in <Ref to="#elastic-relaxation" as="long" /> with actual marginal overtime/penalty rates $w_{\text{mach}} = 18$, $w_{\text{asm}} = 30$:
+     $$\min_{x,\, u \ge 0} \; 18 u_{\text{mach}} + 30 u_{\text{asm}}$$
+     subject to $2x_1 + x_2 - u_{\text{mach}} \le 50$, $x_1 + 2x_2 - u_{\text{asm}} \le 40$, $x_1 \ge 20$, $x_2 \ge 20$.
+2. **Exact Numerical Solution & Remediation Cost:**
+   - Because both constraints only permit $x_1, x_2 \ge 20$ and $18, 30 > 0$, minimizing cost still sets $x_1^* = 20, x_2^* = 20$, yielding $u_{\text{mach}}^* = 10\text{ hr}$ and $u_{\text{asm}}^* = 20\text{ hr}$.
+   - Minimum repair cost $= 18(10) + 30(20) = 180 + 600 = 780\text{ USD}$.
+   - On more general problems with substitutable resources (for instance, two parallel lines where extra hours on Line A can offset Line B), cost-weighting $w_i$ shifts slack $u_i^*$ automatically onto the cheapest machine, turning `conflicts[]` into a **minimum-dollar recovery plan** (`estimated_cost: 780 USD`) rather than merely counting raw constraint units!
+
+</ExpandableSolution>
+</Exercise>

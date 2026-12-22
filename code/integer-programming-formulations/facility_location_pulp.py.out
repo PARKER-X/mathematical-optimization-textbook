@@ -1,0 +1,5 @@
+# Saved by "npm run code". Do not edit. 538fb2960c1e1e36
+Status: Optimal | Total Cost: 1165.0
+Open facilities: [1, 1, 0]
+  Facility 0 flows: {0: 25.0, 3: 25.0}
+  Facility 1 flows: {1: 30.0, 2: 20.0}

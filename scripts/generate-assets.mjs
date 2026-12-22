@@ -1,49 +1,13 @@
 import fs from "fs";
 import path from "path";
-import matter from "gray-matter";
 import PDFDocument from "pdfkit";
+import { loadBook } from "../src/lib/book.mjs";
 
 const ROOT = process.cwd();
-const CONTENT_DIR = path.join(ROOT, "content");
 const PUBLIC_DIR = path.join(ROOT, "public");
 
 if (!fs.existsSync(PUBLIC_DIR)) {
   fs.mkdirSync(PUBLIC_DIR, { recursive: true });
-}
-
-function collectChapters() {
-  const chapters = [];
-  if (!fs.existsSync(CONTENT_DIR)) return chapters;
-
-  const entries = fs.readdirSync(CONTENT_DIR, { withFileTypes: true });
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    const dir = path.join(CONTENT_DIR, entry.name);
-    const files = fs
-      .readdirSync(dir)
-      .filter((f) => f.endsWith(".mdx") || f.endsWith(".md"));
-
-    for (const file of files) {
-      const raw = fs.readFileSync(path.join(dir, file), "utf-8");
-      const { data, content } = matter(raw);
-      chapters.push({
-        title: String(data.title ?? "Untitled"),
-        slug: String(data.slug ?? file.replace(/\.mdx?$/, "")),
-        part: String(data.part ?? entry.name),
-        partTitle: String(data.partTitle ?? "Part"),
-        partNumber: Number(data.partNumber ?? 1),
-        chapterNumber: Number(data.chapterNumber ?? 1),
-        description: String(data.description ?? ""),
-        learningObjectives: Array.isArray(data.learningObjectives)
-          ? data.learningObjectives.map(String)
-          : [],
-        readingTime: String(data.readingTime ?? "20 min"),
-        content,
-      });
-    }
-  }
-
-  return chapters.sort((a, b) => a.chapterNumber - b.chapterNumber);
 }
 
 function stripTex(tex) {
@@ -106,6 +70,7 @@ function stripTex(tex) {
     .replace(/\\lfloor\s*([^\\]*?)\s*\\rfloor/g, "floor($1)")
     .replace(/\\lceil\s*([^\\]*?)\s*\\rceil/g, "ceil($1)")
     .replace(/\\\|/g, "||")
+    .replace(/\\lvert\b\s*|\s*\\rvert\b/g, "|")
     .replace(/\\%/g, "%")
     .replace(/\\\{/g, "SETLBRACE")
     .replace(/\\\}/g, "SETRBRACE")
@@ -138,10 +103,19 @@ function cleanProseLine(text) {
   return out;
 }
 
+/** The file name, code and output that book.mjs put into a listing's tag. */
+function readListingTag(tag) {
+  const value = (name) => JSON.parse(new RegExp(`\\s${name}=\\{("(?:[^"\\\\]|\\\\.)*")\\}`).exec(tag)[1]);
+  return { file: extractAttr(tag, "file"), code: value("code"), output: value("output") };
+}
+
 function cleanMdxForText(mdx) {
   return mdx
     .replace(/<EquationBlock[\s\S]*?tex="([^"]+)"[\s\S]*?\/>/g, (_, t) => ` ${stripTex(t)} `)
-    .replace(/<(?:PythonCode|AnnotatedCodeExplorer)[\s\S]*?filename="([^"]+)"[\s\S]*?code=\{`([\s\S]*?)`\}[\s\S]*?\/>/g, " $1 $2 ")
+    .replace(/<(?:PythonCode|AnnotatedCodeExplorer)\b[\s\S]*?\/>/g, (tag) => {
+      const { file, code, output } = readListingTag(tag);
+      return ` ${file} ${code} ${output} `;
+    })
     .replace(/<StepDerivation[\s\S]*?title="([^"]+)"[\s\S]*?steps=\{(\[[\s\S]*?\])\}[\s\S]*?\/>/g, " $1 $2 ")
     .replace(/<QuickCheck[\s\S]*?question="([^"]+)"[\s\S]*?explanation="([^"]*)"[\s\S]*?\/>/g, " $1 $2 ")
     .replace(/<NumericCheck[\s\S]*?prompt="([^"]+)"[\s\S]*?explanation="([^"]*)"[\s\S]*?\/>/g, " $1 $2 ")
@@ -175,10 +149,9 @@ function formatMdxToPdfBlocks(mdx) {
 
   // 2. PythonCode / AnnotatedCodeExplorer
   s = s.replace(/<(?:PythonCode|AnnotatedCodeExplorer)\b[\s\S]*?\/>/g, (tag) => {
-    const fn = extractAttr(tag, "filename") || "snippet.py";
-    const codeMatch = /code=\{`([\s\S]*?)`\}/.exec(tag);
-    const codeText = codeMatch ? codeMatch[1].trim() : "";
-    return `\n\n:::SUB:::[Code: ${fn}]\n\`\`\`\n${codeText}\n\`\`\`\n\n`;
+    const { file, code, output } = readListingTag(tag);
+    const block = (title, text) => `\n\n:::SUB:::[${title}]\n\`\`\`\n${text}\n\`\`\`\n\n`;
+    return block(`Code: ${file}`, code) + (output && block("Output", output));
   });
 
   // 3. StepDerivation
@@ -538,7 +511,7 @@ function generatePdf(chapters) {
   });
 }
 
-const chapters = collectChapters();
+const chapters = loadBook().map((ch) => ({ ...ch, content: ch.plainContent }));
 generateSearchIndex(chapters);
 await generatePdf(chapters);
 

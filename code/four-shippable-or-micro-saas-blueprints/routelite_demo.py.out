@@ -1,0 +1,4 @@
+# Saved by "npm run code". Do not edit. eb1379a221719800
+Stops dropped: [] | Vans used: 2
+  Van 1: depot 08:00 -> stop 2 08:20
+  Van 2: depot 08:00 -> stop 3 08:20 -> stop 1 08:55

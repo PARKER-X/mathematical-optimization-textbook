@@ -19,12 +19,44 @@ npm run dev
 ```
 
 ## Adding a New Chapter
-1. Create a new `.mdx` file in the appropriate `content/part-XX-.../` directory with frontmatter (`title`, `slug`, `part`, `partTitle`, `partNumber`, `chapterNumber`, `description`, `learningObjectives`, `prerequisites`, `readingTime`).
-2. Run `npm run generate-assets` (or `npm run build`) to regenerate `public/search-index.json` and `public/mathematical-optimization-textbook.pdf`.
+1. Create a new `.mdx` file in a `content/part-XX-.../` directory with frontmatter (`id`, `title`, `slug`, `description`, `learningObjectives`, `prerequisites`, `readingTime`).
+2. Add its `id` to `src/data/book-order.mjs` at the position where it belongs. That list alone sets the order and the numbers; file and folder names do not.
+3. Run `npm run check-content` and fix what it reports.
+4. Run `npm run generate-assets` (or `npm run build`) to regenerate `public/search-index.json` and `public/mathematical-optimization-textbook.pdf`.
+
+## Numbers and References
+Never type a chapter, part, equation, theorem, definition, figure or example number. They are worked out from `src/data/book-order.mjs` and from the order of blocks on the page.
+
+Give a block a label when something refers to it: `<EquationBlock label="net-profit" tex="..." />`. Then refer to it:
+
+| Write | Reader sees |
+| :--- | :--- |
+| `<Ref to="LP-08" />` | Chapter 13, as a link |
+| `<Ref to="LP-08" as="short" />` | Ch. 13 (`as` can be `short`, `long`, `number` or `title`) |
+| `<Ref to="#net-profit" />` | Eq. (45.1), a block in the same chapter |
+| `<Ref to="APP-03#net-profit" />` | Eq. (45.1), a block in another chapter |
+| `<Ref to="LP-01..LP-10, SOL-02" />` | Chapters 8–15 and 41 |
+| `<Ref to="part:linear-programming" />` | Part II |
+
+`<Ref>` works in ordinary text. Inside quoted attributes, diagrams, code and frontmatter, write `[[LP-08]]` or `[[LP-08|short]]`, which gives the same words without a link. In `.ts` and `.tsx` files use `refText("LP-08", "short")` from `src/lib/numbering.mjs`.
+
+An unknown ID or label, a repeated label, or a number typed by hand stops `npm run build` and names the file and line.
+
+## Checking the Content
+`npm run check-content` takes a few seconds and names the file and line of every problem. `npm run build` runs it first and stops if it finds one. It checks:
+
+- **Frontmatter:** every field is present and valid, and there are no others.
+- **Formulas:** every formula can be typeset, and no dollar sign, TeX command or `|x|` in a table has slipped out of one.
+- **Diagrams:** every Mermaid diagram can be drawn.
+- **Links:** every link to a chapter, a place on a page or a file leads somewhere, and no two headings share a link target.
+- **Banned components:** no quizzes, exercises or plain-text derivations. Chapters listed under `NOT_REBUILT` in `scripts/check-content.mjs` may keep theirs until they are rebuilt.
+- **Interface:** no typed chapter numbers or unknown chapter slugs in `src/`.
+
+`npm run check-links` does the same and also opens every external link, so it needs the internet. The build does not run it.
 
 ## Deploying to Vercel
 1. Push this repository to GitHub.
 2. In the [Vercel Dashboard](https://vercel.com/new), import the GitHub repository.
-3. Keep the default Next.js build command (`npm run build`), which automatically generates the static search index, complete book PDF, and all static chapter routes.
+3. Keep the default Next.js build command (`npm run build`), which automatically checks the content and generates the static search index, complete book PDF, and all static chapter routes.
 4. Click **Deploy**.
 

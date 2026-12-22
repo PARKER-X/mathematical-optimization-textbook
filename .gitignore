@@ -1,7 +1,10 @@
 node_modules/
+.venv/
+__pycache__/
 .next/
 out/
 .env*.local
 *.log
+!code/**/*.log
 .DS_Store
 
