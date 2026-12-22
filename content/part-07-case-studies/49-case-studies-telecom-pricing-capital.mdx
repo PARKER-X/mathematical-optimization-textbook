@@ -37,32 +37,7 @@ A regional telecom carrier routes two origin-destination traffic commodities—C
 3. **Optimal Allocation (`f^1` & `f^2`):** Put all $6\text{ Gbps}$ of `k2` direct on `A->T` (`6 * 2 = 12` USD), leaving `9 - 6 = 3` Gbps on `A->T` for `k1` (`3 * 4 = 12` USD). Send the remaining `5` Gbps of `k1` along `S->A->B->T` up to `A->B`'s `3` Gbps cap (`3 * 7 = 21` USD) and the last `2` Gbps along `S->B->T` (`2 * 8 = 16` USD). Total minimal network cost $= 12 + 12 + 21 + 16 = \mathbf{61\text{ USD}}$!
 </WorkedExample>
 
-<PythonCode
-  filename="case_study_telecom_mcf.py"
-  code={`import pulp
-
-nodes = ["S", "A", "B", "T"]
-edges = {("S", "A"): (8, 2), ("S", "B"): (8, 5), ("A", "T"): (9, 2), ("A", "B"): (3, 2), ("B", "T"): (8, 3)}
-demands = {"k1": ("S", "T", 8), "k2": ("A", "T", 6)}
-
-m = pulp.LpProblem("Telecom_MCF", pulp.LpMinimize)
-f = pulp.LpVariable.dicts("flow", [(k, u, v) for k in demands for (u, v) in edges], lowBound=0)
-m += pulp.lpSum(w * f[k, u, v] for k in demands for (u, v), (_, w) in edges.items())
-
-for (u, v), (cap, _) in edges.items():
-    m += pulp.lpSum(f[k, u, v] for k in demands) <= cap, f"Cap_{u}_{v}"
-for k, (src, snk, d_k) in demands.items():
-    for node in nodes:
-        rhs = d_k if node == src else (-d_k if node == snk else 0)
-        out_f = pulp.lpSum(f[k, node, v] for (u, v) in edges if u == node)
-        in_f = pulp.lpSum(f[k, u, node] for (u, v) in edges if v == node)
-        m += out_f - in_f == rhs, f"Bal_{k}_{node}"
-
-m.solve(pulp.PULP_CBC_CMD(msg=False))
-if m.status != pulp.LpStatusOptimal:
-    raise RuntimeError(f"Routing failed: {pulp.LpStatus[m.status]}")
-print("Min Network Cost:", pulp.value(m.objective))`}
-/>
+<PythonCode file="case_study_telecom_mcf.py" />
 
 Explore how capacity bottlenecks trigger spillover routing interactively in the single-commodity flow widget below (same shortest-path saturation logic as <Ref to="NET-01" /> before extending to the 2-commodity telecom backbone above):
 
@@ -98,26 +73,7 @@ Drag the total marketing budget $B$ below to watch KKT water-filling activate ch
 ## 3. Line-by-Line CVXPY Implementation (Case Study 9)
 
 <AnnotatedCodeExplorer
-  filename="case_study_ad_allocation_nlp.py"
-  code={`import cvxpy as cp
-import numpy as np
-
-alpha = np.array([120.0, 90.0, 150.0])
-beta = np.array([0.02, 0.05, 0.01])
-budget = 200.0
-
-x = cp.Variable(3, nonneg=True)
-conversions = cp.sum(cp.multiply(alpha, cp.log(1 + cp.multiply(beta, x))))
-budget_constraint = cp.sum(x) <= budget
-
-prob = cp.Problem(cp.Maximize(conversions), [budget_constraint])
-prob.solve()
-if prob.status not in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE) or x.value is None:
-    raise RuntimeError(f"Optimization failed: {prob.status}")
-
-print("Optimal Spend ($k):", np.round(x.value, 2))
-print("Expected Conversions:", round(prob.value, 2))
-print("Budget Shadow Price mu*:", round(float(budget_constraint.dual_value), 4))`}
+  file="case_study_ad_allocation_nlp.py"
   guides={[
     {
       lines: "L4-L6",
@@ -169,25 +125,7 @@ Check the top combinations under $\sum c_p z_p \le 100, \; z_3 \le z_1, \; z_2 +
 - **`{P1, P2, P5}`** costs $40 + 35 + 25 = 100\text{k} \le 100$, respects $z_2 + z_4 = 1$, and achieves **maximum NPV $= 75 + 65 + 45 = \mathbf{185\text{k}}$ USD**!
 </WorkedExample>
 
-<PythonCode
-  filename="case_study_capital_budgeting.py"
-  code={`import pulp
-
-cost = {"P1": 40, "P2": 35, "P3": 30, "P4": 50, "P5": 25}
-npv = {"P1": 75, "P2": 65, "P3": 60, "P4": 95, "P5": 45}
-m = pulp.LpProblem("Capex_ILP", pulp.LpMaximize)
-z = pulp.LpVariable.dicts("select", cost, cat="Binary")
-
-m += pulp.lpSum(npv[p] * z[p] for p in npv)
-m += pulp.lpSum(cost[p] * z[p] for p in cost) <= 100, "Budget"
-m += z["P3"] <= z["P1"], "Prereq_P3_requires_P1"
-m += z["P2"] + z["P4"] <= 1, "MutuallyExclusive_P2_P4"
-
-m.solve(pulp.PULP_CBC_CMD(msg=False))
-if m.status != pulp.LpStatusOptimal:
-    raise RuntimeError(f"Capital budgeting failed: {pulp.LpStatus[m.status]}")
-print("Max NPV ($k):", pulp.value(m.objective), "Selected:", [p for p in z if (z[p].varValue or 0) > 0.5])`}
-/>
+<PythonCode file="case_study_capital_budgeting.py" />
 
 ### Unified Evaluation Metrics (Case Studies 8, 9 & 10)
 

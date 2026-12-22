@@ -1,0 +1,9 @@
+cvxpy
+fastapi
+highspy
+numpy
+ortools
+pulp
+pydantic
+pyomo
+scipy

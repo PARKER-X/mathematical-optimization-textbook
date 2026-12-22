@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { BookOpen, Check, Copy, Terminal } from "lucide-react";
+import { CodeOutput } from "./CodeOutput";
 
 export interface LineGuide {
   lines: string;
@@ -12,14 +13,18 @@ export interface LineGuide {
 }
 
 interface AnnotatedCodeExplorerProps {
-  filename: string;
+  /** A file in code/<chapter slug>/. */
+  file: string;
+  /** Filled in from the file by src/lib/book.mjs, never typed. */
   code: string;
+  output?: string;
   guides: LineGuide[];
 }
 
 export function AnnotatedCodeExplorer({
-  filename,
+  file,
   code,
+  output,
   guides,
 }: AnnotatedCodeExplorerProps) {
   const [activeIdx, setActiveIdx] = useState(0);
@@ -58,7 +63,7 @@ export function AnnotatedCodeExplorer({
           <div className="flex items-center justify-between gap-2 border-b-[1.5px] border-[var(--border-color)] bg-[var(--bg-subtle)] px-4 py-2.5">
             <div className="flex min-w-0 items-center gap-2 font-mono text-xs font-bold text-ink">
               <Terminal className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{filename}</span>
+              <span className="truncate">{file}</span>
             </div>
             <button
               type="button"
@@ -110,6 +115,7 @@ export function AnnotatedCodeExplorer({
               })}
             </div>
           </div>
+          <CodeOutput output={output} />
         </div>
 
         {/* Right: Line-by-Line Guide */}

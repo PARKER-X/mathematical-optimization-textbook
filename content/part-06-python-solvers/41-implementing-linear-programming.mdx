@@ -20,68 +20,15 @@ Before writing solver syntax, write down the exact **Precision Workshop LP** we 
 
 ### Step-by-Step PuLP & SciPy HiGHS Implementation
 
-<PythonCode
-  filename="lp_pulp.py"
-  code={`import pulp
-
-m = pulp.LpProblem("Workshop_LP", pulp.LpMaximize)
-x1 = pulp.LpVariable("Valves", lowBound=0)
-x2 = pulp.LpVariable("Pumps", lowBound=0)
-
-m += 40 * x1 + 50 * x2, "Total_Profit"
-m += 2 * x1 + x2 <= 100, "Machining"
-m += x1 + 2 * x2 <= 80, "Assembly"
-
-status = m.solve(pulp.PULP_CBC_CMD(msg=False))
-print("Status:", pulp.LpStatus[m.status])
-if status != pulp.LpStatusOptimal:
-    raise RuntimeError(f"Optimization failed: {pulp.LpStatus[m.status]}")
-
-print("Valves:", x1.varValue, "Pumps:", x2.varValue)
-for name, c in m.constraints.items():
-    print(f"{name}: shadow_price={c.pi}, slack={c.slack}")`}
-/>
+<PythonCode file="lp_pulp.py" />
 
 ## 2. Same Model in Pyomo & SciPy (`res.ineqlin.marginals`)
 
 In Pyomo, declare `m.dual = pyo.Suffix(direction=pyo.Suffix.IMPORT)` to import constraint shadow prices, capture `results = pyo.SolverFactory(...).solve(m)`, and verify `results.solver.termination_condition == pyo.TerminationCondition.optimal` before calling `pyo.value(...)` or indexing `m.dual[...]`.
 
-<PythonCode
-  filename="lp_pyomo.py"
-  code={`import pyomo.environ as pyo
+<PythonCode file="lp_pyomo.py" />
 
-m = pyo.ConcreteModel()
-m.x1 = pyo.Var(domain=pyo.NonNegativeReals)
-m.x2 = pyo.Var(domain=pyo.NonNegativeReals)
-m.dual = pyo.Suffix(direction=pyo.Suffix.IMPORT)
-
-m.profit = pyo.Objective(expr=40 * m.x1 + 50 * m.x2, sense=pyo.maximize)
-m.machining = pyo.Constraint(expr=2 * m.x1 + m.x2 <= 100)
-m.assembly = pyo.Constraint(expr=m.x1 + 2 * m.x2 <= 80)
-
-results = pyo.SolverFactory("appsi_highs").solve(m)
-if results.solver.termination_condition != pyo.TerminationCondition.optimal:
-    raise RuntimeError(
-        f"Pyomo solve failed: {results.solver.termination_condition}"
-    )
-
-print("x*:", pyo.value(m.x1), pyo.value(m.x2), "Z*:", pyo.value(m.profit))
-print("Machining dual:", m.dual[m.machining], "Assembly dual:", m.dual[m.assembly])`}
-/>
-
-<PythonCode
-  filename="lp_scipy_duals.py"
-  code={`from scipy.optimize import linprog
-
-res = linprog([-40, -50], A_ub=[[2, 1], [1, 2]], b_ub=[100, 80], method="highs")
-if not res.success:
-    raise RuntimeError(f"SciPy HiGHS failed (status={res.status}): {res.message}")
-
-print("Success:", res.success, "x*:", res.x)
-# Since SciPy minimizes -40x1 - 50x2, negate marginals to get max-profit shadow prices:
-print("Shadow prices (Machining, Assembly):", -res.ineqlin.marginals)
-print("Slacks:", res.slack)`}
-/>
+<PythonCode file="lp_scipy_duals.py" />
 
 Test how resource shifts affect optimal profit and shadow prices interactively:
 

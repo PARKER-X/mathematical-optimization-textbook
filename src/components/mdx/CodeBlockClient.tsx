@@ -2,19 +2,20 @@
 
 import React, { useState } from "react";
 import { Check, Copy, Terminal } from "lucide-react";
+import { CodeOutput } from "./CodeOutput";
 
 interface CodeBlockClientProps {
   html: string;
   rawCode: string;
-  language?: string;
-  filename?: string;
+  filename: string;
+  output?: string;
 }
 
 export function CodeBlockClient({
   html,
   rawCode,
-  language = "python",
   filename,
+  output,
 }: CodeBlockClientProps) {
   const [copied, setCopied] = useState(false);
 
@@ -33,7 +34,7 @@ export function CodeBlockClient({
       <div className="flex items-center justify-between border-b-[1.5px] border-[var(--border-color)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs text-ink">
         <div className="flex items-center gap-2 font-mono font-semibold">
           <Terminal className="h-3.5 w-3.5" />
-          <span>{filename || language}</span>
+          <span>{filename}</span>
         </div>
         <button
           type="button"
@@ -57,6 +58,7 @@ export function CodeBlockClient({
         className="shiki-wrapper overflow-x-auto"
         dangerouslySetInnerHTML={{ __html: html }}
       />
+      <CodeOutput output={output} />
     </div>
   );
 }

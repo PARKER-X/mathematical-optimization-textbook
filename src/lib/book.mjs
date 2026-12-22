@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import matter from "gray-matter";
 import { PARTS } from "../data/book-order.mjs";
+import { readListing } from "./listings.mjs";
 import { chapterNumber, formatRef, refText, resolvePlace } from "./numbering.mjs";
 
 /**
@@ -131,6 +132,31 @@ function numberBlocks(text, chapter, report) {
   return { text: out + text.slice(done), labels };
 }
 
+/**
+ * Puts the code and saved output of each listing into its tag. They go in as one-line
+ * strings, so that line numbers stay the same, and without angle brackets, so that they
+ * are never mistaken for tags.
+ *
+ * @param {string} text
+ * @param {string} slug
+ * @param {(offset: number, message: string) => void} report
+ */
+function insertListings(text, slug, report) {
+  const quote = (/** @type {string} */ value) =>
+    JSON.stringify(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
+  return text.replace(/<(?:PythonCode|AnnotatedCodeExplorer)(?=\s)/g, (tag, offset) => {
+    const file = /\sfile="([^"]+)"/.exec(readAttributes(text, offset + tag.length) ?? "")?.[1];
+    try {
+      if (!file) throw new Error(`${tag}> needs a file="..." from code/${slug}/`);
+      const { code, output } = readListing(slug, file);
+      return `${tag} code={${quote(code)}} output={${quote(output)}}`;
+    } catch (error) {
+      report(offset, /** @type {Error} */ (error).message);
+      return tag;
+    }
+  });
+}
+
 /** Every chapter file as written, with the line number its body starts after. */
 export function readChapters() {
   return fs
@@ -239,6 +265,10 @@ function buildBook() {
         );
     };
 
+    const insert = (/** @type {string} */ input) =>
+      insertListings(input, String(data.slug), (offset, message) =>
+        problems.add(`${file}:${bodyLine + lineAt(input, offset)}: ${message}`)
+      );
     const plain = (/** @type {unknown} */ value) => resolveRefs(String(value), 0);
     const list = (/** @type {unknown} */ value) => (Array.isArray(value) ? value.map(plain) : []);
 
@@ -255,9 +285,9 @@ function buildBook() {
       prerequisites: list(data.prerequisites),
       readingTime: String(data.readingTime ?? "15 min"),
       /** MDX with references as links, for the site. */
-      content: resolveRefs(text, bodyLine, (label, href) => (href ? `[${label}](${href})` : label)),
+      content: insert(resolveRefs(text, bodyLine, (label, href) => (href ? `[${label}](${href})` : label))),
       /** The same MDX with references as plain text, for search and the PDF. */
-      plainContent: resolveRefs(text, bodyLine),
+      plainContent: insert(resolveRefs(text, bodyLine)),
     };
   });
 

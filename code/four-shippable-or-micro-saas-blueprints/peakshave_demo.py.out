@@ -1,0 +1,6 @@
+# Saved by "npm run code". Do not edit. 55eaa3918ca8bdfd
+baseline_cost_usd: 1869.0
+optimized_cost_usd: 1258.0
+savings_usd: 611.0
+peak_grid_kw: 80.0
+grid_kw: [80.0, 80.0, 80.0, 60.0]

@@ -103,10 +103,19 @@ function cleanProseLine(text) {
   return out;
 }
 
+/** The file name, code and output that book.mjs put into a listing's tag. */
+function readListingTag(tag) {
+  const value = (name) => JSON.parse(new RegExp(`\\s${name}=\\{("(?:[^"\\\\]|\\\\.)*")\\}`).exec(tag)[1]);
+  return { file: extractAttr(tag, "file"), code: value("code"), output: value("output") };
+}
+
 function cleanMdxForText(mdx) {
   return mdx
     .replace(/<EquationBlock[\s\S]*?tex="([^"]+)"[\s\S]*?\/>/g, (_, t) => ` ${stripTex(t)} `)
-    .replace(/<(?:PythonCode|AnnotatedCodeExplorer)[\s\S]*?filename="([^"]+)"[\s\S]*?code=\{`([\s\S]*?)`\}[\s\S]*?\/>/g, " $1 $2 ")
+    .replace(/<(?:PythonCode|AnnotatedCodeExplorer)\b[\s\S]*?\/>/g, (tag) => {
+      const { file, code, output } = readListingTag(tag);
+      return ` ${file} ${code} ${output} `;
+    })
     .replace(/<StepDerivation[\s\S]*?title="([^"]+)"[\s\S]*?steps=\{(\[[\s\S]*?\])\}[\s\S]*?\/>/g, " $1 $2 ")
     .replace(/<QuickCheck[\s\S]*?question="([^"]+)"[\s\S]*?explanation="([^"]*)"[\s\S]*?\/>/g, " $1 $2 ")
     .replace(/<NumericCheck[\s\S]*?prompt="([^"]+)"[\s\S]*?explanation="([^"]*)"[\s\S]*?\/>/g, " $1 $2 ")
@@ -140,10 +149,9 @@ function formatMdxToPdfBlocks(mdx) {
 
   // 2. PythonCode / AnnotatedCodeExplorer
   s = s.replace(/<(?:PythonCode|AnnotatedCodeExplorer)\b[\s\S]*?\/>/g, (tag) => {
-    const fn = extractAttr(tag, "filename") || "snippet.py";
-    const codeMatch = /code=\{`([\s\S]*?)`\}/.exec(tag);
-    const codeText = codeMatch ? codeMatch[1].trim() : "";
-    return `\n\n:::SUB:::[Code: ${fn}]\n\`\`\`\n${codeText}\n\`\`\`\n\n`;
+    const { file, code, output } = readListingTag(tag);
+    const block = (title, text) => `\n\n:::SUB:::[${title}]\n\`\`\`\n${text}\n\`\`\`\n\n`;
+    return block(`Code: ${file}`, code) + (output && block("Output", output));
   });
 
   // 3. StepDerivation

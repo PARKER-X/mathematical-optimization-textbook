@@ -47,22 +47,7 @@ When a model returns `Infeasible`:
 
 ## 2. Elastic Slack Debugger in Python
 
-<PythonCode
-  filename="elastic_debugger.py"
-  code={`import pulp
-
-# Conflicting constraints: 2*x <= 8 (x <= 4) AND x >= 6
-m = pulp.LpProblem("Elastic_Debug", pulp.LpMinimize)
-x = pulp.LpVariable("x", lowBound=0)
-s1 = pulp.LpVariable("slack_cap", lowBound=0)
-s2 = pulp.LpVariable("slack_demand", lowBound=0)
-
-m += s1 + s2  # Minimize total constraint violation
-m += 2 * x - s1 <= 8, "Capacity"
-m += x + s2 >= 6, "MinDemand"
-m.solve(pulp.PULP_CBC_CMD(msg=False))
-print("x:", x.varValue, "| cap_violation:", s1.varValue, "| demand_shortfall:", s2.varValue)`}
-/>
+<PythonCode file="elastic_debugger.py" />
 
 <NumericCheck
   prompt="In elastic_debugger.py (2x - s1 <= 8 and x + s2 >= 6), what is the minimum total violation s1 + s2 (choose x = 4 so s1 = 0, s2 = 2)?"
@@ -77,120 +62,11 @@ Elastic slacks show *how much* each constraint must relax, whereas an **Irreduci
 
 Commercial solvers such as Gurobi compute an IIS natively in C via dual Farkas ray analysis and export it to a readable `.ilp` file:
 
-<PythonCode
-  filename="iis_gurobi.py"
-  code={`import gurobipy as gp
-from gurobipy import GRB
-
-m = gp.Model("iis_demo")
-x = m.addVar(lb=0, name="x")
-y = m.addVar(lb=0, name="y")
-m.addConstr(x <= 4, name="Cap_X")
-m.addConstr(y <= 10, name="Cap_Y")
-m.addConstr(x >= 6, name="Min_X")
-m.addConstr(x + y <= 20, name="Sum_Bound")
-
-m.optimize()
-if m.Status == GRB.INFEASIBLE:
-    m.computeIIS()
-    m.write("conflict.ilp")  # Inspect minimal conflict in plain LP format
-    print("IIS constraints:", [c.ConstrName for c in m.getConstrs() if c.IISConstr])
-    for v in m.getVars():
-        if v.IISLB or v.IISUB:
-            print(f"IIS bound: {v.VarName} (LB={v.IISLB}, UB={v.IISUB})")`}
-/>
+<PythonCode file="iis_gurobi.py" />
 
 Open-source solvers such as **HiGHS** and **CBC** do not ship a native LP/MILP IIS command inside PuLP, so you can wrap any solver in a **Deletion-Filter IIS** routine. Starting from all constraints $C$, it tests dropping one constraint $c_i$ at a time: if $C \setminus \{c_i\}$ remains infeasible, $c_i$ is redundant and discarded; if removing $c_i$ restores feasibility, $c_i$ is essential to the conflict and kept.
 
-<PythonCode
-  filename="iis_deletion_filter.py"
-  code={`import math
-import pulp
-
-
-def _default_solver():
-    if hasattr(pulp, "HiGHS"):
-        highs = pulp.HiGHS(msg=False)
-        if highs.available():
-            return highs
-    return pulp.PULP_CBC_CMD(msg=False)
-
-
-def _check_variable_bounds(model: pulp.LpProblem) -> None:
-    for v in model.variables():
-        lb, ub = v.lowBound, v.upBound
-        if lb is not None and ub is not None and lb > ub + 1e-9:
-            raise ValueError(f"Infeasible bounds on {v.name}: [{lb}, {ub}]")
-        if v.cat in (pulp.LpInteger, pulp.LpBinary):
-            lo = math.ceil(lb - 1e-9) if lb is not None else None
-            hi = math.floor(ub + 1e-9) if ub is not None else None
-            if lo is not None and hi is not None and lo > hi:
-                raise ValueError(f"Empty integer interval on {v.name}: [{lb}, {ub}]")
-
-
-def _build_bound_constraints(model: pulp.LpProblem):
-    """Clone variables unconstrained so finite lowBound/upBound can be filtered like constraints."""
-    var_map = {
-        v.name: pulp.LpVariable(v.name, lowBound=None, upBound=None, cat=v.cat)
-        for v in model.variables()
-    }
-    items = {}
-    for cname, con in model.constraints.items():
-        expr = pulp.LpAffineExpression(
-            [(var_map[v.name], coeff) for v, coeff in con.items()],
-            constant=con.constant,
-        )
-        items[cname] = pulp.LpConstraint(expr, sense=con.sense, name=cname, rhs=0)
-    for v in model.variables():
-        lb, ub = v.lowBound, v.upBound
-        if v.cat == pulp.LpBinary:
-            lb = 0 if lb is None else max(0, lb)
-            ub = 1 if ub is None else min(1, ub)
-        if lb is not None:
-            items[f"bound:{v.name}>={lb}"] = var_map[v.name] >= lb
-        if ub is not None:
-            items[f"bound:{v.name}<={ub}"] = var_map[v.name] <= ub
-    return items
-
-
-def _is_feasible(items: dict[str, pulp.LpConstraint], keep_names: set[str], solver) -> bool:
-    if not keep_names:
-        return True
-    sub = pulp.LpProblem("IIS_Check", pulp.LpMinimize)
-    sub += pulp.LpAffineExpression(constant=0)  # Pure feasibility check
-    for name in keep_names:
-        sub += items[name]
-    return sub.solve(solver) == pulp.LpStatusOptimal
-
-
-def deletion_filter_iis(model: pulp.LpProblem, solver=None) -> list[str]:
-    """Isolate a minimal infeasible subset of constraints and variable bounds using any PuLP solver."""
-    _check_variable_bounds(model)
-    solver = solver or _default_solver()
-    items = _build_bound_constraints(model)
-
-    candidate = list(items.keys())
-    if _is_feasible(items, set(candidate), solver):
-        return []  # Full model is already feasible
-
-    for name in list(candidate):
-        trial = [c for c in candidate if c != name]
-        if _is_feasible(items, set(trial), solver):
-            candidate = trial  # Still infeasible without name -> drop name
-    return candidate
-
-
-# Demo: Cap_Y, Sum_Bound, and x >= 0 / y >= 0 bounds are non-essential; only Cap_X and Min_X conflict
-m = pulp.LpProblem("Infeasible_Demo", pulp.LpMinimize)
-x = pulp.LpVariable("x", lowBound=0)
-y = pulp.LpVariable("y", lowBound=0)
-m += x <= 4, "Cap_X"
-m += y <= 10, "Cap_Y"
-m += x >= 6, "Min_X"
-m += x + y <= 20, "Sum_Bound"
-
-print("Minimal IIS:", deletion_filter_iis(m))  # -> ['Cap_X', 'Min_X']`}
-/>
+<PythonCode file="iis_deletion_filter.py" />
 
 *(Tip: Notice how `deletion_filter_iis` clones variables unconstrained and converts finite `lowBound` / `upBound` limits into filterable `bound:...` constraints—so if `x = LpVariable("x", lowBound=6)` clashes with `Cap_X: x <= 4`, it surfaces `['Cap_X', 'bound:x>=6']` instead of leaving hidden variable bounds unexplained! A single deletion pass uses $|C|$ fast feasibility solves; for models with thousands of rows, pair it with binary-splitting / QuickXplain or run Elastic Slack Relaxation first to shrink the suspect set before filtering.)*
 
@@ -198,35 +74,7 @@ print("Minimal IIS:", deletion_filter_iis(m))  # -> ['Cap_X', 'Min_X']`}
 
 Before tuning solver parameters or blaming performance on hardware, read the solver log across its four lifecycle phases—**Presolve**, **Root LP**, **Cuts**, and **Branch-and-Bound**. Below is an annotated **HiGHS** MILP log (for minimization):
 
-<PythonCode
-  lang="text"
-  filename="highs_milp_annotated.log"
-  code={`# [1. PRESOLVE] Tighten bounds, drop redundant rows/cols, check matrix scaling
-Coefficient ranges:
-  Matrix [1e+00, 5e+02]   Cost [2e+00, 5e+02]   Bound [1e+00, 1e+00]   RHS [1e+01, 1e+03]
-Presolving model
-48 rows, 120 cols, 312 nonzeros  0s
-36 rows, 96 cols, 240 nonzeros   0s   # 12 rows & 24 vars eliminated before solving!
-
-# [2. ROOT LP & HEURISTICS] Solve continuous LP relaxation, run primal rounding
-Src: B => Branching; C => Central rounding; H => Heuristic; R => Root/Subproblem LP
-        Nodes      |    B&B Tree     |            Objective Bounds              |  Dynamic Constraints |       Work
-     Proc. InQueue |  Leaves   Expl. | BestBound       BestSol              Gap |   Cuts   InLp Confl. | LpIters     Time
-         0       0         0   0.00%   -inf            inf                  inf        0      0      0         0     0.0s
- R       0       0         0   0.00%   1142.5000       inf                  inf        0      0      0        44     0.0s
- C       0       0         0   0.00%   1142.5000       1310.0000         12.79%        0      0      0        44     0.0s
-
-# [3. CUTTING PLANES] Add valid inequalities at root (node 0) to tighten BestBound
-         0       0         0   0.00%   1188.0000       1245.0000          4.58%       38     19      2        89     0.1s
- H       0       0         0   0.00%   1188.0000       1212.0000          1.98%       38     19      2        89     0.1s
-
-# [4. BRANCH-AND-BOUND] Split fractional binaries, prune subtrees, close Gap % to 0
- B      18       7        10  18.75%   1196.0000       1212.0000          1.32%       52     24     14       412     0.4s
- B      64      12        33  62.50%   1204.0000       1208.0000          0.33%       61     21     31      1180     0.9s
-        91       0        46 100.00%   1208.0000       1208.0000          0.00%       61     18     39      1540     1.2s
-
-Solving report: Status Optimal | Primal bound 1208 | Dual bound 1208 | Gap 0% | Timing 1.21s`}
-/>
+<PythonCode file="highs_milp_annotated.log" />
 
 How every key column maps across **HiGHS** (and **CBC**'s compact `After N nodes, Q on tree, <Incumbent> best solution, best possible <BestBound> (<Time> seconds)` line):
 

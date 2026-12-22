@@ -1,0 +1,4 @@
+# Saved by "npm run code". Do not edit. a5fc58c6e32aa06f
+Game: Mixed Nash Equilibrium | p*=(0.5, 0.5) | q*=[0.6667, 0.3333] | v*=3.0
+Weighted-Sum Winners: ['A', 'C'] | Epsilon-Constraint Winners: ['A', 'B', 'C']
+Best Prior Action: StatusQuo (EMV=54.0) | EVPI=44.00 | EVSI=18.70

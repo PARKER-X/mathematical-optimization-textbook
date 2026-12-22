@@ -144,19 +144,7 @@ In Python, we pass this model to `scipy.optimize.linprog` using standard matrix 
 - **Transpose $c^T x$:** If we stack our unit costs into a vertical column vector $c$ and variables into a column vector $x = [x_1, x_2]^T$, the **transpose** superscript $^T$ simply flips $c$ into a horizontal row so row-times-column multiplication yields a single scalar sum: $c^T x = c_1 x_1 + c_2 x_2$. Because `linprog` **always minimizes** $c^T x$, maximizing profit $40x_1 + 50x_2$ is identical to minimizing $-40x_1 - 50x_2$ (passing `c=[-40, -50]`) and negating `-res.fun` back to $+2600$.
 - **`A_ub` and `b_ub`:** `A_ub` is the matrix of **u**pper-**b**ound ($\le$) constraint coefficients—one row per limit (`[2, 1]` for Machining, `[1, 2]` for Assembly)—and `b_ub` is the list of corresponding **u**pper-**b**ound capacities (`[100, 80]`).
 
-<PythonCode
-  filename="workshop.py"
-  code={`from scipy.optimize import linprog
-
-res = linprog(
-    c=[-40, -50],
-    A_ub=[[2, 1], [1, 2]],
-    b_ub=[100, 80],
-    bounds=[(0, None), (0, None)],
-    method="highs",
-)
-print("Optimal (Valves, Pumps):", res.x, "Max Profit:", -res.fun)`}
-/>
+<PythonCode file="workshop.py" />
 
 <CommonMistake title="Confusing Parameters with Variables">
 Never put a fixed input (like unit profit) in the decision-variable vector, and never hardcode a decision (like production quantity) as a constant. Ask: *"Does the solver choose this number?"*

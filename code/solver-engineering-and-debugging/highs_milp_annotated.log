@@ -1,0 +1,26 @@
+# Not run: a shortened log written by hand to show the four phases, not a real solve.
+# [1. PRESOLVE] Tighten bounds, drop redundant rows/cols, check matrix scaling
+Coefficient ranges:
+  Matrix [1e+00, 5e+02]   Cost [2e+00, 5e+02]   Bound [1e+00, 1e+00]   RHS [1e+01, 1e+03]
+Presolving model
+48 rows, 120 cols, 312 nonzeros  0s
+36 rows, 96 cols, 240 nonzeros   0s   # 12 rows & 24 vars eliminated before solving!
+
+# [2. ROOT LP & HEURISTICS] Solve continuous LP relaxation, run primal rounding
+Src: B => Branching; C => Central rounding; H => Heuristic; R => Root/Subproblem LP
+        Nodes      |    B&B Tree     |            Objective Bounds              |  Dynamic Constraints |       Work
+     Proc. InQueue |  Leaves   Expl. | BestBound       BestSol              Gap |   Cuts   InLp Confl. | LpIters     Time
+         0       0         0   0.00%   -inf            inf                  inf        0      0      0         0     0.0s
+ R       0       0         0   0.00%   1142.5000       inf                  inf        0      0      0        44     0.0s
+ C       0       0         0   0.00%   1142.5000       1310.0000         12.79%        0      0      0        44     0.0s
+
+# [3. CUTTING PLANES] Add valid inequalities at root (node 0) to tighten BestBound
+         0       0         0   0.00%   1188.0000       1245.0000          4.58%       38     19      2        89     0.1s
+ H       0       0         0   0.00%   1188.0000       1212.0000          1.98%       38     19      2        89     0.1s
+
+# [4. BRANCH-AND-BOUND] Split fractional binaries, prune subtrees, close Gap % to 0
+ B      18       7        10  18.75%   1196.0000       1212.0000          1.32%       52     24     14       412     0.4s
+ B      64      12        33  62.50%   1204.0000       1208.0000          0.33%       61     21     31      1180     0.9s
+        91       0        46 100.00%   1208.0000       1208.0000          0.00%       61     18     39      1540     1.2s
+
+Solving report: Status Optimal | Primal bound 1208 | Dual bound 1208 | Gap 0% | Timing 1.21s

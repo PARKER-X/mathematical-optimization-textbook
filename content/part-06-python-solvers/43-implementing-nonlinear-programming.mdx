@@ -18,71 +18,17 @@ Why can't we use linear programming (`PuLP`/`linprog`) to balance portfolio risk
 - **Synthetic Problem Statement:** Allocate $100\%$ weight ($w \ge 0, \sum w_i = 1$) across $3$ assets with expected returns $\mu = [8\%, 12\%, 15\%]$ and covariance matrix $\Sigma$ (diagonal variances $[0.02, 0.04, 0.07]$ plus positive correlations), achieving **at least $11\%$ expected return** at minimum volatility $\sqrt{w^T \Sigma w}$.
 - **Golden Safety Rule:** Whenever a nonlinear objective and constraint set satisfy Disciplined Convex Programming (DCP) rules, CVXPY compiles the model to a conic/QP solver and guarantees global optimality—provided you verify `prob.status` before reading `w.value` (since unreachable targets like $25\%$ make `w.value == None`)!
 
-<PythonCode
-  filename="cvxpy_portfolio.py"
-  code={`import cvxpy as cp
-import numpy as np
-
-mu = np.array([0.08, 0.12, 0.15])
-Sigma = np.array([[0.02, 0.005, 0.002], [0.005, 0.04, 0.01], [0.002, 0.01, 0.07]])
-w = cp.Variable(3)
-
-prob = cp.Problem(
-    cp.Minimize(cp.quad_form(w, Sigma)),
-    [mu @ w >= 0.11, cp.sum(w) == 1, w >= 0],
-)
-prob.solve()
-if prob.status not in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE):
-    raise RuntimeError(f"CVXPY solve failed with status: {prob.status}")
-
-print("Weights:", np.round(w.value, 4), "Min Std:", np.sqrt(prob.value).round(4))`}
-/>
+<PythonCode file="cvxpy_portfolio.py" />
 
 ## 2. Analytical Gradients & Multi-Start for Nonconvex NLP
 
 Providing an exact analytical gradient (`jac=...`) avoids finite-difference numerical noise and speeds up `BFGS` / `SLSQP` by $n\times$. For nonconvex objectives, loop over multiple `x0` seeds and keep the lowest objective value, or use Pyomo with IPOPT for sparse large-scale NLPs via automatic differentiation. Because local interior-point solvers like IPOPT leave the final trial iterate in `m.x` even after restoration failure or iteration limits, always capture `results` and verify `results.solver.termination_condition == pyo.TerminationCondition.optimal` before reading `pyo.value(...)` or `m.dual[...]`:
 
-<PythonCode
-  filename="nonconvex_pyomo_ipopt.py"
-  code={`import pyomo.environ as pyo
-
-m = pyo.ConcreteModel()
-m.x = pyo.Var(bounds=(-3.5, 3.5), initialize=-0.5)
-m.obj = pyo.Objective(
-    expr=0.12 * m.x**2 + 1.1 * pyo.cos(1.6 * m.x) + 0.15 * m.x + 1.5,
-    sense=pyo.minimize,
-)
-
-results = pyo.SolverFactory("ipopt").solve(m)
-if results.solver.termination_condition != pyo.TerminationCondition.optimal:
-    raise RuntimeError(
-        f"IPOPT terminated without optimality: {results.solver.termination_condition}"
-    )
-
-print("Local optimum x*:", round(pyo.value(m.x), 4), "f*:", round(pyo.value(m.obj), 4))`}
-/>
+<PythonCode file="nonconvex_pyomo_ipopt.py" />
 
 For pure Python environments without an external `ipopt` binary installed, pair **`scipy.optimize.minimize(..., method="SLSQP")`** with analytical Jacobians (`jac=grad_f`) and deterministic multi-start sampling over `rng.uniform`:
 
-<PythonCode
-  filename="scipy_slsqp_multistart.py"
-  code={`import numpy as np
-from scipy.optimize import minimize, check_grad
-
-f = lambda x: 0.12 * x[0]**2 + 1.1 * np.cos(1.6 * x[0]) + 0.15 * x[0] + 1.5
-grad_f = lambda x: np.array([0.24 * x[0] - 1.76 * np.sin(1.6 * x[0]) + 0.15])
-assert check_grad(f, grad_f, np.array([-0.5])) < 1e-5
-
-rng = np.random.default_rng(42)
-best = None
-for seed_x0 in rng.uniform(-3.5, 3.5, size=(12, 1)):
-    res = minimize(f, seed_x0, jac=grad_f, method="L-BFGS-B", bounds=[(-3.5, 3.5)])
-    if res.success and (best is None or res.fun < best.fun):
-        best = res
-if best is None:
-    raise RuntimeError("No multi-start trajectory converged")
-print("Best local optimum:", np.round(best.x, 4), "f*:", round(best.fun, 4))`}
-/>
+<PythonCode file="scipy_slsqp_multistart.py" />
 
 <NewtonVsGradient2D />
 

@@ -1,0 +1,6 @@
+# Saved by "npm run code". Do not edit. b7f864418cdacb69
+x* = [3. 4.], Z* = 240.00, shadow prices y* = [16.6667  6.6667]
+b1 (Carpentry): [5.50, 22.00] (dec=4.50, inc=12.00)
+b2 (Finishing): [5.00, 20.00] (dec=6.00, inc=9.00)
+c1 (Desk): [15.00, 60.00] (dec=25.00, inc=20.00)
+c2 (Table): [20.00, 80.00] (dec=10.00, inc=50.00)
