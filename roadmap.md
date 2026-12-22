@@ -16,7 +16,7 @@ Measured from the 52 chapters in `content/` on 22 December 2026.
 | Formal proofs | 1 `<Proof>` block in the book | Results such as strong duality are stated, not shown |
 | Derivations | 18 `<StepDerivation>` widgets print formulas as plain text (`c_bar_j = c_j - c_B^T B^(-1) a_j`) and hide later steps behind clicks | The most important mathematics is the hardest to read |
 | Visualizations | 22 chapters have none | Duality, branch and bound, queues, DP and routing have nothing to explore |
-| Real vs. canned widgets | `SimplexVertexViz` and `LPRelaxationBranchBoundViz` replay three hard-coded states each | The reader cannot try their own problem |
+| Real vs. canned widgets | Most widgets compute from the engine in `src/lib/or/` since P5. Four of the five modes of `CaseStudySandbox` still carry their own code | Two methods in two places can disagree |
 | Sources | 1 chapter links to a source in its teaching text | Historical and savings claims cannot be checked |
 
 **Classic topics that are missing or only named in passing:** simulation, forecasting, reliability and maintenance, continuous-time Markov chains, queueing networks, parametric LP, cycling examples, network simplex, approximation algorithms, bin packing, constraint programming theory, separable programming, first-order and splitting methods, optimal stopping, optimal control, multistage stochastic programming, distributionally robust optimization, nonzero-sum and cooperative games, bilevel models, auctions, AHP and TOPSIS, data envelopment analysis, revenue management, unit commitment, and anything about getting hired.
@@ -35,7 +35,6 @@ Measured from the 52 chapters in `content/` on 22 December 2026.
 | Chapter 10 | The title promises canonical form, but the chapter never defines it | Define it |
 | Chapter 13 | Strong duality is stated without proof | Prove it, from simplex termination and from Farkas' lemma |
 | Chapter 37 | M/M/1 and Erlang C formulas appear without derivation | Derive them from birth–death balance |
-| `LPRelaxationBranchBoundViz` in chapter 16 | Maximizes 5x₁ + 3x₂ while the chapter's example maximizes 5x₁ + 4x₂ over the same region | Widgets read the same data as the text |
 
 This is what turned up while planning. It is not a full audit: every old chapter still gets checked line by line when it is rebuilt.
 
@@ -703,7 +702,8 @@ Update this table in the same commit as the chapter. States: `planned`, `draftin
 | P2 | done | | `scripts/check-content.mjs`, run first by `npm run build`. The 52 old chapters may keep their quizzes until each is rebuilt; its `NOT_REBUILT` list tracks them |
 | P3 | done | | Listings in `code/`, run by `npm run code`, rules in the README. Not moved yet: the 17 `opt_saas` files that the page of PROD-03 shows from `src/data/optSaasProject.ts`, which move when that chapter is rebuilt, and the 16 short snippets inside the exercises of SOL-01 to SOL-04 and SOL-08, which go when those are |
 | P4 | done | | `verify/`, run by `npm run verify`, rules in the README. The build requires it for every rebuilt chapter. Tried on the old text of LP-05, whose script can be reused in the pilot |
-| P5–P10 | planned | | Wave 0 |
+| P5 | done | | `src/lib/or/`, tested by `npm test` against answers from `npm run trusted`, described in the README. It has what the interactives of today and LP-05 need; each later chapter adds its own algorithms. `CaseStudySandbox` uses it only for the facility network, and its other modes move when their chapters are rebuilt |
+| P6–P10 | planned | | Wave 0 |
 | LP-05 | planned | `simplex-algorithm-first-principles` | Pilot |
 | STO-03 | planned | | Pilot; new slug, since `markov-chains-queuing-and-mdps` stays with STO-01 |
 | PROD-03 | planned | `end-to-end-optimization-saas-project` | Pilot |

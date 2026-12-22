@@ -4,6 +4,7 @@ import os from "os";
 import path from "path";
 import { readChapters } from "../src/lib/book.mjs";
 import { isNotRun, listings } from "../src/lib/listings.mjs";
+import { savedRuns } from "../src/lib/saved-runs.mjs";
 import { saveCheck, savedCheck, verification } from "../src/lib/verification.mjs";
 
 /**
@@ -13,9 +14,11 @@ import { saveCheck, savedCheck, verification } from "../src/lib/verification.mjs
  *   npm run verify            the chapters whose numbers may have changed since they were last checked
  *   npm run code -- --all     every listing, and reports any output that is no longer the same
  *   npm run verify -- --all   the same for every chapter that has a script in verify/
+ *   npm run trusted           the answers of trusted solvers that the tests of src/lib/or/ compare with
  */
 
 const PYTHON = path.resolve(process.platform === "win32" ? ".venv/Scripts/python.exe" : ".venv/bin/python");
+const trusted = savedRuns("tests/or", "npm run trusted");
 const AT_ONCE = Math.max(2, Math.floor(os.availableParallelism() / 2));
 const TIME_LIMIT = 120_000;
 
@@ -44,6 +47,16 @@ const jobs = {
         save: (output) => saveCheck(data.slug, raw, output),
       }));
   },
+
+  trusted: () => [
+    {
+      name: "tests/or/trusted.py",
+      folder: "tests/or",
+      args: ["trusted.py"],
+      saved: () => trusted.savedOutput("trusted.py"),
+      save: (output) => trusted.saveOutput("trusted.py", output),
+    },
+  ],
 };
 
 /** @returns {Promise<{ ok: boolean, output: string, errors: string }>} */

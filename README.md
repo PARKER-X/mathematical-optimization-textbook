@@ -12,6 +12,8 @@
 - **PDFKit** build-time complete textbook PDF + `@media print` chapter PDF/print
 
 ## Local Development
+Needs Node 22.18 or newer.
+
 ```bash
 npm install
 npm run generate-assets
@@ -85,8 +87,34 @@ The build stops if a rebuilt chapter has no script, or if the chapter or its scr
 
 `verify/simplex-algorithm-first-principles.py` is a complete example. The comment at the top of `verify/book.py` has all the rules and lists what is not covered: numbers written as words, subscripts, exponents, and what interactives show. Read those by eye.
 
+## The OR Engine
+The interactives do not contain answers. They compute them with the algorithms in `src/lib/or/`, most of them in exact fractions, so the page shows 20/3 where the text says 20/3.
+
+| File | What it does |
+| :--- | :--- |
+| `fraction.ts` | Exact fractions of any size |
+| `simplex.ts` | Linear programs in two phases, with every tableau, the shadow prices, and a proof for each answer: optimal, unbounded or infeasible |
+| `value-curve.ts` | How the best value changes with one right-hand side, and over which range a shadow price holds |
+| `plane.ts` | Corners and region of a problem with two variables |
+| `branch-and-bound.ts` | Whole-number problems, with the full search tree |
+| `min-cost-flow.ts` | Cheapest flow through a network with capacities |
+| `smooth.ts` | Gradient descent, Newton's method and the closest point under a linear limit, in ordinary decimals |
+| `workshop.ts` | The Apex workshop problem, in the format of the API lessons |
+| `notation.ts`, `explain.ts` | Read a problem as the reader types it, and say in words why each step was taken |
+
+It is made for teaching: variables are zero or more, and problems are small. Later chapters add their own algorithms here.
+
+Two interactives take any problem, so a chapter can open them on its own example:
+
+```mdx
+<SimplexVertexViz problem="max 40x1 + 30x2; 2x1 + x2 <= 10; x1 + 2x2 <= 11" />
+<LPRelaxationBranchBoundViz problem="max 5x1 + 4x2; x1 + x2 <= 4.5; 2x1 + x2 <= 7.2" />
+```
+
+`npm test` compares the engine with trusted solvers on 1,000 saved problems and takes a few seconds. `npm run build` runs it too. The saved answers come from `tests/or/trusted.py`, which uses HiGHS, OR-Tools, CVXPY and NumPy. When you add an algorithm, add problems for it there, run `npm run trusted` (it uses the same `.venv` as the code listings), and commit `trusted.py.out` with it.
+
 ## Checking the Content
-`npm run check-content` takes a few seconds and names the file and line of every problem. `npm run build` runs it first and stops if it finds one. It checks:
+`npm run check-content` takes a few seconds and names the file and line of every problem. `npm run build` runs it first, then the engine tests, and stops if either finds a problem. It checks:
 
 - **Frontmatter:** every field is present and valid, and there are no others.
 - **Formulas:** every formula can be typeset, and no dollar sign, TeX command or `|x|` in a table has slipped out of one.
@@ -102,6 +130,6 @@ The build stops if a rebuilt chapter has no script, or if the chapter or its scr
 ## Deploying to Vercel
 1. Push this repository to GitHub.
 2. In the [Vercel Dashboard](https://vercel.com/new), import the GitHub repository.
-3. Keep the default Next.js build command (`npm run build`), which automatically checks the content and generates the static search index, complete book PDF, and all static chapter routes.
+3. Keep the default Next.js build command (`npm run build`), which automatically checks the content, tests the engine and generates the static search index, complete book PDF, and all static chapter routes.
 4. Click **Deploy**.
 

@@ -52,6 +52,11 @@ same(ratios(T0, 0), [5, 11])
 same(ratios(T1, 1), [10, 4])
 assert all(v >= 0 for v in T2[R0]), "the last tableau is optimal"
 
+# --- The interactive opens on the same problem
+(a11, a12), (a21, a22) = A
+assert a12 == a21 == 1
+says('problem="max #x1 + #x2; #x1 + x2 <= #; x1 + #x2 <= #"', *c, a11, b[0], a22, b[1])
+
 # --- The method
 given("$n=1000$", "a size chosen as an example")
 given("B^(-1)", "the inverse of B, written as plain text")

@@ -1,34 +1,24 @@
 "use client";
 
 import React, { useState } from "react";
+import { explainProof } from "@/lib/or/explain";
+import { dot } from "@/lib/or/fraction";
+import { show, showConstraint, showPoint } from "@/lib/or/notation";
+import { linearProgram, type LinearProgram, simplex, type Solution } from "@/lib/or/simplex";
+import { LpPicture, PlanDot } from "./LpPicture";
+
+const ALL = linearProgram("max", [40, 30], [
+  [[2, 1], "<=", 10],
+  [[1, 2], "<=", 11],
+  [[1, 0], ">=", 6],
+]);
+const MEANING = ["Machining", "Assembly", "Minimum contract"];
 
 export function ConstraintBuilderLab() {
-  const [useCap1, setUseCap1] = useState(true); // 2x1 + x2 <= 10
-  const [useCap2, setUseCap2] = useState(true); // x1 + 2x2 <= 11
-  const [useMinX1, setUseMinX1] = useState(false); // x1 >= 6 (triggers infeasibility with cap1!)
-
-  // Objective: max 40*x1 + 30*x2
-  let status = "Unique Optimal Vertex";
-  let opt = "(3.0, 4.0) · Z* = 240";
-  let detail = "Both capacity half-spaces bound the feasible polytope cleanly.";
-
-  if (useMinX1 && useCap1) {
-    status = "Infeasible (Empty Set)";
-    opt = "None";
-    detail = "x₁ ≥ 6 requires 2x₁ ≥ 12 > 10, contradicting 2x₁ + x₂ ≤ 10.";
-  } else if (!useCap1 && !useCap2) {
-    status = "Unbounded (Z → ∞)";
-    opt = "∞";
-    detail = "Without upper resource caps, x₁, x₂ can grow forever while 40x₁ + 30x₂ → ∞.";
-  } else if (!useCap1 && useCap2) {
-    status = "Bounded by Assembly Only";
-    opt = "(11.0, 0.0) · Z* = 440";
-    detail = "With Machining uncapped, we spend all 11 Assembly hours on x₁ (higher profit/hr).";
-  } else if (useCap1 && !useCap2) {
-    status = "Bounded by Machining Only";
-    opt = "(0.0, 10.0) · Z* = 300";
-    detail = "With Assembly uncapped, x₂ yields $30 per Machining hour vs $20 for x₁.";
-  }
+  const [used, setUsed] = useState([true, true, false]);
+  const problem = { ...ALL, constraints: ALL.constraints.filter((_, i) => used[i]) };
+  const solution = simplex(problem);
+  const names = MEANING.filter((_, i) => used[i]);
 
   return (
     <div className="not-prose brutal-card my-7 p-4 sm:p-5 space-y-4">
@@ -41,46 +31,44 @@ export function ConstraintBuilderLab() {
             Toggle constraints on/off for max 40x₁ + 30x₂ (x₁, x₂ ≥ 0) to observe feasible, infeasible, and unbounded regimes.
           </p>
         </div>
-        <span className="rounded border border-[var(--border-color)] bg-[#5eead4] px-2.5 py-1 font-mono text-[11px] font-bold text-slate-950">
-          {status}
+        <span className="rounded border border-[var(--border-color)] bg-[#5eead4] px-2.5 py-1 font-mono text-[11px] font-bold capitalize text-slate-950">
+          {solution.status}
         </span>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3 text-xs font-mono">
-        <label className="flex items-center gap-2 rounded-md border border-hairline bg-paper/70 p-2.5 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={useCap1}
-            onChange={(e) => setUseCap1(e.target.checked)}
-            className="h-4 w-4 accent-accent"
-          />
-          <span>2x₁ + x₂ ≤ 10 (Machining)</span>
-        </label>
-        <label className="flex items-center gap-2 rounded-md border border-hairline bg-paper/70 p-2.5 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={useCap2}
-            onChange={(e) => setUseCap2(e.target.checked)}
-            className="h-4 w-4 accent-accent"
-          />
-          <span>x₁ + 2x₂ ≤ 11 (Assembly)</span>
-        </label>
-        <label className="flex items-center gap-2 rounded-md border border-hairline bg-paper/70 p-2.5 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={useMinX1}
-            onChange={(e) => setUseMinX1(e.target.checked)}
-            className="h-4 w-4 accent-accent"
-          />
-          <span>x₁ ≥ 6 (Min Contract)</span>
-        </label>
+        {ALL.constraints.map((constraint, i) => (
+          <label key={i} className="flex items-center gap-2 rounded-md border border-hairline bg-paper/70 p-2.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={used[i]}
+              onChange={(e) => setUsed(used.map((value, k) => (k === i ? e.target.checked : value)))}
+              className="h-4 w-4 accent-accent"
+            />
+            <span>{showConstraint(constraint, ALL.names)} ({MEANING[i]})</span>
+          </label>
+        ))}
       </div>
 
-      <div className="rounded-lg border border-hairline bg-[var(--bg-subtle)]/70 p-3 text-xs space-y-1">
-        <div className="font-mono font-bold text-ink">Optimum: {opt}</div>
-        <p className="text-muted">{detail}</p>
+      <LpPicture problem={problem} label="The region that satisfies the chosen constraints, and the best plan in it." lines={names}>
+        {(scale) => solution.status === "optimal" && <PlanDot scale={scale} at={solution.x!} label={showPoint(solution.x!)} />}
+      </LpPicture>
+
+      <div aria-live="polite" className="rounded-lg border border-hairline bg-[var(--bg-subtle)]/70 p-3 text-xs space-y-1">
+        <div className="font-mono font-bold text-ink">
+          Optimum: {solution.status === "optimal" ? `${showPoint(solution.x!)} · Z* = ${show(solution.value!)}` : "none"}
+        </div>
+        <p className="text-muted">{describe(problem, solution, names)}</p>
       </div>
     </div>
   );
 }
 
+function describe(problem: LinearProgram, { status, x, direction, proof }: Solution, names: string[]) {
+  if (status === "infeasible") return explainProof(problem, proof!);
+  if (status === "unbounded") {
+    return `From ${showPoint(x!)} you can move in the direction ${showPoint(direction!)} for ever. Each such step adds ${show(dot(problem.objective, direction!))} to Z and breaks no constraint.`;
+  }
+  const binding = names.filter((_, i) => dot(problem.constraints[i].coefficients, x!).equals(problem.constraints[i].rhs));
+  return `Used up completely: ${binding.join(" and ")}. Any plan with a higher Z would need more of ${binding.length > 1 ? "them" : "it"}.`;
+}

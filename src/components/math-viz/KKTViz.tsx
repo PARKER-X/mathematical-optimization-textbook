@@ -1,19 +1,15 @@
 "use client";
 
 import React, { useState } from "react";
+import { closestPoint } from "@/lib/or/smooth";
 
 export function KKTViz() {
   const [b, setB] = useState(2.2);
 
   // Minimize f(x1, x2) = (x1 - 3)^2 + (x2 - 2.5)^2
   // Subject to g(x1, x2) = x1 + x2 - b <= 0
-  // Unconstrained optimum: (3, 2.5) -> x1+x2 = 5.5
-  // If b >= 5.5: constraint inactive (mu = 0), x* = (3, 2.5)
-  // If b < 5.5: projection onto x1 + x2 = b -> delta = (5.5 - b)/2
-  const active = b < 5.5;
-  const xStar = active ? 3 - (5.5 - b) / 2 : 3;
-  const yStar = active ? 2.5 - (5.5 - b) / 2 : 2.5;
-  const mu = active ? 5.5 - b : 0;
+  const { x: [xStar, yStar], multiplier: mu } = closestPoint([3, 2.5], [1, 1], b);
+  const active = mu > 0;
 
   const width = 380;
   const height = 260;

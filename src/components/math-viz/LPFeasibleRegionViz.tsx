@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { solveWorkshopExact } from "@/data/optSaasProject";
+import { dot } from "@/lib/or/fraction";
+import { corners } from "@/lib/or/plane";
+import { solveWorkshop, workshop } from "@/lib/or/workshop";
 
 interface Point {
   x: number;
@@ -21,61 +23,18 @@ export function LPFeasibleRegionViz() {
   const [c1, setC1] = useState(40);
   const [c2, setC2] = useState(50);
 
-  const solved = useMemo(
-    () =>
-      solveWorkshopExact({
-        machining_hours: b1,
-        assembly_hours: b2,
-        profit_valve: c1,
-        profit_pump: c2,
-        integer_only: false,
-      }),
-    [b1, b2, c1, c2]
-  );
-
-  const { vertices, optimalPoints, maxZ } = useMemo(() => {
-    const candidates: Point[] = [
-      { x: 0, y: 0 },
-      { x: b1 / 2, y: 0 },
-      { x: 0, y: b1 },
-      { x: b2, y: 0 },
-      { x: 0, y: b2 / 2 },
-      { x: (2 * b1 - b2) / 3, y: (2 * b2 - b1) / 3 },
-    ];
-
-    const scale = Math.max(1, b1, b2);
-    const eps = 1e-9 * scale;
-    const feasible = candidates.filter(
-      (p) =>
-        p.x >= -eps &&
-        p.y >= -eps &&
-        2 * p.x + p.y <= b1 + eps &&
-        p.x + 2 * p.y <= b2 + eps
-    );
-
-    const unique: Point[] = [];
-    for (const p of feasible) {
-      if (!unique.some((u) => Math.hypot(u.x - p.x, u.y - p.y) < 1e-5 * scale)) {
-        unique.push({ x: Math.max(0, p.x), y: Math.max(0, p.y) });
-      }
-    }
-
-    const cx = unique.reduce((s, p) => s + p.x, 0) / Math.max(1, unique.length);
-    const cy = unique.reduce((s, p) => s + p.y, 0) / Math.max(1, unique.length);
-    unique.sort(
-      (a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx)
-    );
-
-    let bestZ = -Infinity;
-    for (const p of unique) {
-      const z = c1 * p.x + c2 * p.y;
-      if (z > bestZ) bestZ = z;
-    }
-    const tied = unique.filter(
-      (p) => Math.abs(c1 * p.x + c2 * p.y - bestZ) <= 1e-5 * Math.max(1, bestZ)
-    );
-
-    return { vertices: unique, optimalPoints: tied, maxZ: bestZ };
+  const { solved, vertices, optimalPoints, maxZ } = useMemo(() => {
+    const request = { machining_hours: b1, assembly_hours: b2, profit_valve: c1, profit_pump: c2 };
+    const problem = workshop(request);
+    const points = corners(problem).map((corner) => ({ corner, z: dot(problem.objective, corner) }));
+    const best = points.reduce((a, b) => (b.z.compare(a.z) > 0 ? b : a)).z;
+    const toPoint = ({ corner: [x, y] }: (typeof points)[number]): Point => ({ x: x.toNumber(), y: y.toNumber() });
+    return {
+      solved: solveWorkshop(request),
+      vertices: points.map(toPoint),
+      optimalPoints: points.filter(({ z }) => z.equals(best)).map(toPoint),
+      maxZ: best.toNumber(),
+    };
   }, [b1, b2, c1, c2]);
 
   const optimal = optimalPoints[0] || { x: 0, y: 0 };

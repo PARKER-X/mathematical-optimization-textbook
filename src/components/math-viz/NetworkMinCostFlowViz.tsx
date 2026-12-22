@@ -1,17 +1,24 @@
 "use client";
 
 import React, { useState } from "react";
+import { minCostFlow } from "@/lib/or/min-cost-flow";
 
 export function NetworkMinCostFlowViz() {
-  // 4-node network: S (supply +D) -> A, B -> T (demand -D)
-  // Path 1: S -> A -> T: cost = 2 + 3 = 5/unit, cap(S->A) = uSA
-  // Path 2: S -> B -> T: cost = 4 + 3 = 7/unit, uncapacitated
   const [supply, setSupply] = useState(8);
   const [capSA, setCapSA] = useState(5);
 
-  const flowSA = Math.min(supply, capSA);
-  const flowSB = supply - flowSA;
-  const cost = 5 * flowSA + 7 * flowSB;
+  const {
+    flow: [flowSA, , flowSB],
+    cost,
+  } = minCostFlow(
+    [
+      { from: "S", to: "A", cost: 2, capacity: capSA },
+      { from: "A", to: "T", cost: 3 },
+      { from: "S", to: "B", cost: 4 },
+      { from: "B", to: "T", cost: 3 },
+    ],
+    { S: supply, T: -supply }
+  );
 
   return (
     <div className="not-prose brutal-card my-7 p-4 sm:p-5 space-y-4">

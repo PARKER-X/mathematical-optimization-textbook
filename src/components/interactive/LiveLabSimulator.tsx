@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { AlertTriangle, Play, RotateCcw, StepForward } from "lucide-react";
-import { solveWorkshopExact } from "@/data/optSaasProject";
+import { solveWorkshop } from "@/lib/or/workshop";
 
 interface LiveLabSimulatorProps {
   embedded?: boolean;
@@ -24,7 +24,7 @@ export function LiveLabSimulator({ embedded = false }: LiveLabSimulatorProps) {
 
   const solved = useMemo(
     () =>
-      solveWorkshopExact({
+      solveWorkshop({
         machining_hours: bMach,
         assembly_hours: bAsm,
         profit_valve: cValve,
@@ -36,7 +36,7 @@ export function LiveLabSimulator({ embedded = false }: LiveLabSimulatorProps) {
 
   const lpSolved = useMemo(
     () =>
-      solveWorkshopExact({
+      solveWorkshop({
         machining_hours: bMach,
         assembly_hours: bAsm,
         profit_valve: cValve,

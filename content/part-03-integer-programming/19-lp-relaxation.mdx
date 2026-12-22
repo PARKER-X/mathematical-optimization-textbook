@@ -18,7 +18,7 @@ Discrete optimization problems cannot use Simplex directly because their feasibl
 - **Why Beginners Need It:** The LP relaxation solves in milliseconds and provides a **provable optimistic bound**—for maximization, the integer optimum can *never* exceed $Z_{\text{LP}}^*$ (and for minimization, can never drop below $Z_{\text{LP}}^*$).
 - **Why SaaS Engineers Care About Gap Tightness:** The difference $|Z_{\text{LP}}^* - Z_{\text{MILP}}^*|$ is the **integrality gap**. Weak Big-$M$ constants create huge gaps (`90%+`), forcing **Branch-and-Bound (<Ref to="IP-06" />)** and **Case Study 2 (<Ref to="APP-06" />)** to explore millions of nodes; tight formulations cut solve times from hours to milliseconds!
 
-<LPRelaxationBranchBoundViz />
+<LPRelaxationBranchBoundViz problem="max x1 + 2x2; 2x1 + 2x2 <= 7; -x1 + 2x2 <= 2" />
 
 <Theorem title="LP Relaxation Bound, Meyer's Theorem & Monotonic Tightening">
 Let $F_{\text{MILP}} = \{(x, y) \in \mathbb{R}^n \times \mathbb{Z}^p : Ax + Gy \le b\}$ and let $P_{\text{LP}} = \{(x, y) \in \mathbb{R}^{n+p} : Ax + Gy \le b\}$ be its LP relaxation, with $(A, G, b)$ having **rational data**. Assume $F_{\text{MILP}} \neq \emptyset$ and the objective $c^T x + d^T y$ is **bounded** on $P_{\text{LP}}$ (or use the extended-real convention $\max \emptyset = -\infty$, $\min \emptyset = +\infty$). For maximizing $c^T x + d^T y$:

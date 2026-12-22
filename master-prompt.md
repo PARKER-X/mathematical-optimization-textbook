@@ -149,7 +149,7 @@ Before building one, write down:
 
 **Requirements**
 
-- It runs a real algorithm from `src/lib/or/`, or a real solver in the browser. Results are never typed in.
+- It runs a real algorithm from `src/lib/or/`, or a real solver in the browser. Results are never typed in. The README lists what the engine already has. A new algorithm gets problems with trusted answers in `tests/or/trusted.py` and a test that compares them.
 - It opens on the same data as the worked example beside it, so the numbers match the text.
 - The reader can enter their own problem, and can reach the hard cases: infeasible, unbounded, tied, degenerate, overloaded.
 - It shows the algebra and the picture together, and both update at once.
@@ -250,11 +250,11 @@ Use the running cases from `roadmap.md` with exactly the data given there. Intro
 1. **Read** what section 2 lists.
 2. **Plan.** Write a short plan: what the reader knows at the start and can do at the end, the opening problem, the chain of ideas, the examples and their data, each interactive with its question, the persona questions, and what you keep, fix or drop from the old chapter. Check it against every topic in the roadmap entry.
 3. **Verify first.** Write and run the verification script, so the numbers exist before the prose.
-4. **Build the engine and interactives,** with tests against a trusted solver or a known answer.
+4. **Build the engine and interactives.** Add the algorithm to `src/lib/or/`, test it against a trusted solver as in `tests/or/`, and only then draw it.
 5. **Write** the whole chapter in order. Do not write sections separately and join them.
 6. **Review** as each person in section 4, and fix what they find.
 7. **Read it once more from the top** as a stranger. Cut repetition, repair jumps, and check that the opening problem was answered.
-8. **Test.** Run `npm run verify`, `npm run code`, the type check and `npm run build`. Open the page in a browser, use every interactive including its hard cases, and check a phone width, dark mode and print.
+8. **Test.** Run `npm run verify`, `npm run code`, `npm test`, the type check and `npm run build`. Open the page in a browser, use every interactive including its hard cases, and check a phone width, dark mode and print.
 9. **Record.** Update the status table in `roadmap.md`, and fix links and references elsewhere that pointed to the old chapter.
 10. **Report,** following section 14.
 
