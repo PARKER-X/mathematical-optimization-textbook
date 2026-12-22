@@ -54,7 +54,7 @@ In the **Gilmore–Gomory Column Generation** formulation, each feasible cutting
 A shop stocks $L = 100\text{ in}$ steel bars and receives an order for $d = (3, 4, 5)$ pieces of lengths $w = (45, 36, 31)\text{ in}$.
 
 1. **Naive Single-Width Cutting:** Cutting only one part type per bar yields $\lfloor 100/45 \rfloor = 2$, $\lfloor 100/36 \rfloor = 2$, and $\lfloor 100/31 \rfloor = 3$ pieces per bar, consuming $\lceil 3/2 \rceil + \lceil 4/2 \rceil + \lceil 5/3 \rceil = 2 + 2 + 2 = 6$ bars ($600\text{ in}$ total, $166\text{ in}$ waste = $27.7\%$).
-2. **Column Generation + Pattern MILP:** Total required length is $3(45) + 4(36) + 5(31) = 434\text{ in}$, giving a hard lower bound of $\lceil 434 / 100 \rceil = 5$ bars. Solving <Ref to="#cutting-stock" as="long" /> selects:
+2. **Column Generation + Pattern MILP:** Total required length is $3(45) + 4(36) + 5(31) = 434\text{ in}$, giving a hard lower bound of $\lceil 434 / 100 \rceil = 5$ bars. One plan that reaches it is:
    - $2$ bars of pattern `(1x45, 1x36, 0x31)` (used $81\text{ in}$, trim waste $19\text{ in}$ each);
    - $1$ bar of pattern `(1x45, 0x36, 1x31)` (used $76\text{ in}$, trim waste $24\text{ in}$);
    - $2$ bars of pattern `(0x45, 1x36, 2x31)` (used $98\text{ in}$, trim waste $2\text{ in}$ each).
@@ -62,101 +62,15 @@ A shop stocks $L = 100\text{ in}$ steel bars and receives an order for $d = (3, 
 
 </WorkedExample>
 
-<PythonCode
-  filename="cutopt_service.py"
-  lang="python"
-  code={`from typing import List
-import numpy as np
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
-from scipy.optimize import Bounds, LinearConstraint, linprog, milp
+<PythonCode file="cutopt_service.py" />
 
-class CutItem(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    sku: str
-    length: float = Field(gt=0)
-    demand: int = Field(gt=0, le=100_000)
+Running it on the worked example above:
 
-class CutOptRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    stock_length: float = Field(gt=0, le=100_000)
-    kerf_width: float = Field(default=0.0, ge=0.0)
-    items: List[CutItem] = Field(min_length=1, max_length=200)
+<PythonCode file="cutopt_demo.py" />
 
-def _solve_knapsack_pricing(duals: np.ndarray, lengths: np.ndarray, stock_len: float) -> tuple[float, np.ndarray]:
-    m = len(lengths)
-    res = milp(
-        c=-duals,
-        integrality=np.ones(m, dtype=int),
-        bounds=Bounds(0, np.floor(stock_len / lengths + 1e-9)),
-        constraints=LinearConstraint(lengths.reshape(1, -1), -np.inf, stock_len),
-    )
-    if not res.success or res.x is None:
-        return 0.0, np.zeros(m, dtype=int)
-    pattern = np.round(res.x).astype(int)
-    return float(duals @ pattern), pattern
+The program finds a different plan from the one above, also with 5 bars. Several plans tie.
 
-def solve_cutopt(req: CutOptRequest) -> dict:
-    kerf = req.kerf_width
-    eff_L = req.stock_length + kerf
-    lengths = np.array([it.length + kerf for it in req.items], dtype=float)
-    demands = np.array([it.demand for it in req.items], dtype=float)
-    if np.any(lengths > eff_L + 1e-9):
-        raise ValueError("One or more part lengths exceed stock_length")
-
-    m = len(lengths)
-    # Seed identity-like single-item patterns
-    patterns = [np.eye(1, m, i, dtype=int).ravel() * int((eff_L + 1e-9) // lengths[i]) for i in range(m)]
-
-    for _ in range(100):
-        A = np.column_stack(patterns).astype(float)
-        c = np.ones(len(patterns), dtype=float)
-        lp = linprog(c, A_ub=-A, b_ub=-demands, bounds=(0, None), method="highs")
-        duals = np.maximum(0.0, -lp.ineqlin.marginals)
-        val, new_pat = _solve_knapsack_pricing(duals, lengths, eff_L)
-        if val <= 1.0 + 1e-6 or any(np.array_equal(new_pat, p) for p in patterns):
-            break
-        patterns.append(new_pat)
-
-    A = np.column_stack(patterns).astype(float)
-    res = milp(
-        c=np.ones(len(patterns)),
-        integrality=np.ones(len(patterns), dtype=int),
-        bounds=Bounds(0, np.inf),
-        constraints=LinearConstraint(A, demands, np.inf),
-        options={"time_limit": 15.0, "mip_rel_gap": 0.0},
-    )
-    if res.x is None:
-        raise RuntimeError(f"CutOpt MILP failed: {res.message}")
-
-    counts = np.round(res.x).astype(int)
-    plan = []
-    total_bars = int(counts.sum())
-    used_material = float(sum(it.length * it.demand for it in req.items))
-    for cnt, pat in zip(counts, patterns):
-        if cnt > 0:
-            cuts = {req.items[i].sku: int(pat[i]) for i in range(m) if pat[i] > 0}
-            kerf_loss = max(0, int(pat.sum()) - 1) * req.kerf_width
-            waste = round(req.stock_length - sum(req.items[i].length * pat[i] for i in range(m)) - kerf_loss, 3)
-            plan.append({"bars": int(cnt), "cuts": cuts, "trim_waste": max(0.0, waste)})
-    total_stock = total_bars * req.stock_length
-    return {
-        "total_bars": total_bars,
-        "scrap_pct": round(100.0 * (total_stock - used_material) / total_stock, 2),
-        "patterns": plan,
-    }
-
-app = FastAPI(title="CutOpt Micro-SaaS")
-
-@app.post("/v1/cutopt/solve")
-def api_cutopt(req: CutOptRequest):
-    try:
-        return solve_cutopt(req)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
-    except RuntimeError as exc:
-        raise HTTPException(status_code=500, detail=str(exc))`}
-/>
+The last step matters. Column generation finds the patterns that the LP needs, and the LP may cut fractions of a bar. Here it stops with four patterns, and the best whole-number plan using only those four takes 6 bars. Letting the final MILP choose from every full pattern brings it down to 5, which the lower bound proves is the fewest possible.
 
 | CutOpt Tier | Monthly Price | Included Quotas | Target Buyer |
 | :--- | :--- | :--- | :--- |
@@ -192,88 +106,11 @@ Consider $4$ clinicians (`E0..E3`), $D = 2$ days, $2$ shifts per day (`morning =
 
 </WorkedExample>
 
-<PythonCode
-  filename="rosterpulse_service.py"
-  lang="python"
-  code={`from typing import Dict, List
-from fastapi import FastAPI, HTTPException
-from ortools.sat.python import cp_model
-from pydantic import BaseModel, ConfigDict, Field
+<PythonCode file="rosterpulse_service.py" />
 
-class EmployeeSpec(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    id: str
-    max_hours: int = Field(default=40, gt=0, le=80)
-    avoid_night: bool = False
+Running it on the worked example above:
 
-class ShiftDemand(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    day: int = Field(ge=0, le=30)
-    shift: str = Field(pattern="^(morning|night)$")
-    required: int = Field(ge=0, le=500)
-
-class RosterRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    days: int = Field(ge=1, le=31)
-    shift_hours: int = Field(default=8, gt=0, le=16)
-    employees: List[EmployeeSpec] = Field(min_length=1)
-    demands: List[ShiftDemand]
-
-def solve_roster(req: RosterRequest) -> dict:
-    model = cp_model.CpModel()
-    shifts = ("morning", "night")
-    x = {
-        (e.id, d, s): model.NewBoolVar(f"x_{e.id}_{d}_{s}")
-        for e in req.employees
-        for d in range(req.days)
-        for s in shifts
-    }
-    demand_map: Dict[tuple, int] = {(dm.day, dm.shift): dm.required for dm in req.demands}
-    for d in range(req.days):
-        for s in shifts:
-            model.Add(sum(x[e.id, d, s] for e in req.employees) >= demand_map.get((d, s), 0))
-
-    emp_hours = []
-    for e in req.employees:
-        for d in range(req.days):
-            model.Add(x[e.id, d, "morning"] + x[e.id, d, "night"] <= 1)
-            if d + 1 < req.days:
-                model.Add(x[e.id, d, "night"] + x[e.id, d + 1, "morning"] <= 1)
-        worked = sum(req.shift_hours * x[e.id, d, s] for d in range(req.days) for s in shifts)
-        model.Add(worked <= e.max_hours)
-        hv = model.NewIntVar(0, e.max_hours, f"hrs_{e.id}")
-        model.Add(hv == worked)
-        emp_hours.append(hv)
-
-    max_h = model.NewIntVar(0, 80, "max_h")
-    min_h = model.NewIntVar(0, 80, "min_h")
-    model.AddMaxEquality(max_h, emp_hours)
-    model.AddMinEquality(min_h, emp_hours)
-    pref_pen = sum(5 * x[e.id, d, "night"] for e in req.employees if e.avoid_night for d in range(req.days))
-    model.Minimize(10 * (max_h - min_h) + pref_pen)
-
-    solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = 10.0
-    status = solver.Solve(model)
-    if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        raise ValueError(f"Infeasible roster: {solver.StatusName(status)}")
-
-    assignments = [
-        {"employee_id": e.id, "day": d, "shift": s}
-        for e in req.employees for d in range(req.days) for s in shifts
-        if solver.Value(x[e.id, d, s]) == 1
-    ]
-    return {"status": solver.StatusName(status), "fairness_spread_hrs": solver.Value(max_h - min_h), "assignments": assignments}
-
-app = FastAPI(title="RosterPulse Micro-SaaS")
-
-@app.post("/v1/roster/solve")
-def api_roster(req: RosterRequest):
-    try:
-        return solve_roster(req)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))`}
-/>
+<PythonCode file="rosterpulse_demo.py" />
 
 | RosterPulse Tier | Monthly Price | Included Quotas | Target Buyer |
 | :--- | :--- | :--- | :--- |
@@ -304,93 +141,15 @@ Suppose a depot (`node 0`) dispatches vans of capacity $Q = 10$ units to $3$ sto
 - **Stop 2:** window `[08:00, 08:45]`
 - **Stop 3:** window `[08:15, 08:45]`
 
-Even though total cargo $3+3+3 = 9 \le 10$ fits on **one** van, serving Stop 2 at `08:20` + `15 min` service + `20 min` drive reaches Stop 3 at `08:55`, missing `[08:15, 08:45]` by $10\text{ min}$! The VRPTW solver automatically assigns **Van 1: Depot -> Stop 2 -> Stop 1 -> Depot** and **Van 2: Depot -> Stop 3 -> Depot**, keeping $100\%$ of SLAs intact.
+Even though total cargo $3+3+3 = 9 \le 10$ fits on **one** van, serving Stop 2 at `08:20` + `15 min` service + `20 min` drive reaches Stop 3 at `08:55`, missing `[08:15, 08:45]` by $10\text{ min}$! Trying Stop 3 first fails the same way. So Stops 2 and 3 need **one van each**, and Stop 1, with its wide window, can ride with either.
 
 </WorkedExample>
 
-<PythonCode
-  filename="routelite_service.py"
-  lang="python"
-  code={`from typing import List, Tuple
-from fastapi import FastAPI, HTTPException
-from ortools.constraint_solver import pywrapcp, routing_enums_pb2
-from pydantic import BaseModel, ConfigDict, Field
+<PythonCode file="routelite_service.py" />
 
-class RouteRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    time_matrix: List[List[int]]
-    time_windows: List[Tuple[int, int]]
-    demands: List[int]
-    vehicle_capacities: List[int] = Field(min_length=1)
-    drop_penalty: int = Field(default=100_000, gt=0)
+Running it on the worked example above:
 
-def solve_vrptw(req: RouteRequest) -> dict:
-    n = len(req.time_matrix)
-    if n == 0 or len(req.time_windows) != n or len(req.demands) != n:
-        raise ValueError("time_matrix, time_windows, and demands must share non-zero length")
-    if any(len(row) != n for row in req.time_matrix):
-        raise ValueError("time_matrix must be square (N x N)")
-    if any(v < 0 for row in req.time_matrix for v in row) or any(d < 0 for d in req.demands):
-        raise ValueError("time_matrix and demands must be non-negative")
-    if any(low > high for low, high in req.time_windows):
-        raise ValueError("Each time_window must satisfy low <= high")
-
-    manager = pywrapcp.RoutingIndexManager(n, len(req.vehicle_capacities), 0)
-    routing = pywrapcp.RoutingModel(manager)
-
-    def time_cb(from_idx, to_idx):
-        return req.time_matrix[manager.IndexToNode(from_idx)][manager.IndexToNode(to_idx)]
-
-    t_idx = routing.RegisterTransitCallback(time_cb)
-    routing.SetArcCostEvaluatorOfAllVehicles(t_idx)
-    routing.AddDimension(t_idx, 1440, 1440, False, "Time")
-    time_dim = routing.GetDimensionOrDie("Time")
-    for node, (low, high) in enumerate(req.time_windows):
-        time_dim.CumulVar(manager.NodeToIndex(node)).SetRange(low, high)
-
-    def demand_cb(from_idx):
-        return req.demands[manager.IndexToNode(from_idx)]
-
-    d_idx = routing.RegisterUnaryTransitCallback(demand_cb)
-    routing.AddDimensionWithVehicleCapacity(d_idx, 0, req.vehicle_capacities, True, "Capacity")
-
-    for node in range(1, n):
-        routing.AddDisjunction([manager.NodeToIndex(node)], req.drop_penalty)
-
-    search = pywrapcp.DefaultRoutingSearchParameters()
-    search.first_solution_strategy = routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC
-    search.local_search_metaheuristic = routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH
-    search.time_limit.FromSeconds(10)
-
-    sol = routing.SolveWithParameters(search)
-    if not sol:
-        raise ValueError("No feasible VRPTW solution found")
-
-    dropped_nodes = [
-        node
-        for node in range(1, n)
-        if sol.Value(routing.NextVar(manager.NodeToIndex(node))) == manager.NodeToIndex(node)
-    ]
-    routes = []
-    for v in range(len(req.vehicle_capacities)):
-        idx = routing.Start(v)
-        stops = []
-        while not routing.IsEnd(idx):
-            stops.append({"node": manager.IndexToNode(idx), "arrival_min": sol.Min(time_dim.CumulVar(idx))})
-            idx = sol.Value(routing.NextVar(idx))
-        if len(stops) > 1:
-            routes.append({"vehicle": v, "stops": stops})
-    return {"total_objective": sol.ObjectiveValue(), "dropped_nodes": dropped_nodes, "routes": routes}
-
-app = FastAPI(title="RouteLite Micro-SaaS")
-
-@app.post("/v1/routes/optimize")
-def api_route(req: RouteRequest):
-    try:
-        return solve_vrptw(req)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))`}
-/>
+<PythonCode file="routelite_demo.py" />
 
 | RouteLite Tier | Monthly Price | Included Quotas | Target Buyer |
 | :--- | :--- | :--- | :--- |
@@ -440,97 +199,11 @@ Consider a $T = 4\text{ hr}$ depot schedule ($\Delta t = 1\text{ hr}$) with buil
 
 </WorkedExample>
 
-<PythonCode
-  filename="peakshave_service.py"
-  lang="python"
-  code={`from typing import Annotated, List
-import numpy as np
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
-from scipy.optimize import linprog
+<PythonCode file="peakshave_service.py" />
 
-class PeakShaveRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    load_kw: List[Annotated[float, Field(ge=0)]] = Field(min_length=1, max_length=2880)
-    tou_price_usd_kwh: List[Annotated[float, Field(ge=0)]] = Field(min_length=1, max_length=2880)
-    dt_hours: float = Field(default=1.0, gt=0, le=24)
-    demand_charge_usd_kw: float = Field(default=15.0, ge=0)
-    battery_kwh: float = Field(gt=0)
-    max_power_kw: float = Field(gt=0)
-    eta_charge: float = Field(default=0.95, gt=0, le=1.0)
-    eta_discharge: float = Field(default=0.95, gt=0, le=1.0)
-    soc_init_kwh: float = Field(default=0.0, ge=0)
-    soc_end_kwh: float = Field(default=0.0, ge=0)
+Running it on the worked example above:
 
-def solve_peakshave(req: PeakShaveRequest) -> dict:
-    T = len(req.load_kw)
-    if len(req.tou_price_usd_kwh) != T:
-        raise ValueError("load_kw and tou_price_usd_kwh must have equal length")
-    if req.soc_init_kwh > req.battery_kwh or req.soc_end_kwh > req.battery_kwh:
-        raise ValueError("Initial/end SoC cannot exceed battery_kwh")
-
-    # Variables: [g_0..g_{T-1}, c_0..c_{T-1}, d_0..d_{T-1}, E_1..E_T, P_peak]
-    n_vars = 4 * T + 1
-    c_vec = np.zeros(n_vars)
-    c_vec[:T] = np.array(req.tou_price_usd_kwh) * req.dt_hours
-    c_vec[-1] = req.demand_charge_usd_kw
-
-    A_eq = np.zeros((2 * T, n_vars))
-    b_eq = np.zeros(2 * T)
-    for t in range(T):
-        # Load balance: g_t - c_t + d_t = L_t
-        A_eq[t, t] = 1.0
-        A_eq[t, T + t] = -1.0
-        A_eq[t, 2 * T + t] = 1.0
-        b_eq[t] = req.load_kw[t]
-        # SoC transition: E_{t+1} - E_t - eta_c*dt*c_t + (dt/eta_d)*d_t = 0
-        row = T + t
-        A_eq[row, 3 * T + t] = 1.0
-        if t > 0:
-            A_eq[row, 3 * T + t - 1] = -1.0
-        else:
-            b_eq[row] = req.soc_init_kwh
-        A_eq[row, T + t] = -req.eta_charge * req.dt_hours
-        A_eq[row, 2 * T + t] = req.dt_hours / req.eta_discharge
-
-    # Demand ratchet: g_t - P_peak <= 0
-    A_ub = np.zeros((T, n_vars))
-    b_ub = np.zeros(T)
-    for t in range(T):
-        A_ub[t, t] = 1.0
-        A_ub[t, -1] = -1.0
-
-    bounds = (
-        [(0.0, None)] * T
-        + [(0.0, req.max_power_kw)] * T
-        + [(0.0, req.max_power_kw)] * T
-        + [(0.0, req.battery_kwh)] * (T - 1)
-        + [(req.soc_end_kwh, req.battery_kwh)]
-        + [(0.0, None)]
-    )
-
-    res = linprog(c_vec, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq, bounds=bounds, method="highs")
-    if not res.success or res.x is None:
-        raise ValueError(f"PeakShave LP failed: {res.message}")
-
-    baseline = float(sum(l * p * req.dt_hours for l, p in zip(req.load_kw, req.tou_price_usd_kwh))) + max(req.load_kw) * req.demand_charge_usd_kw
-    return {
-        "baseline_cost_usd": round(baseline, 2),
-        "optimized_cost_usd": round(float(res.fun), 2),
-        "savings_usd": round(baseline - float(res.fun), 2),
-        "peak_grid_kw": round(float(res.x[-1]), 2),
-        "grid_kw": [round(float(v), 2) for v in res.x[:T]],
-    }
-
-app = FastAPI(title="PeakShave Micro-SaaS")
-
-@app.post("/v1/peakshave/optimize")
-def api_peakshave(req: PeakShaveRequest):
-    try:
-        return solve_peakshave(req)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))`}
-/>
+<PythonCode file="peakshave_demo.py" />
 
 | PeakShave Tier | Monthly Price | Included Quotas | Target Buyer |
 | :--- | :--- | :--- | :--- |

@@ -1,0 +1,5 @@
+# Saved by "npm run code". Do not edit. ba04782d3b0f5ec4
+NN Tour: [0, 1, 2, 3, 4, 0] Cost: 13
+2-Opt Tour: [0, 1, 4, 3, 2, 0] Cost: 12
+SA Tour: [0, 1, 4, 3, 2, 0] Cost: 12
+CW + 2-Opt Routes: [[0, 1, 2, 0], [0, 3, 4, 0]] Total Dist: 60

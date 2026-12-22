@@ -8,6 +8,7 @@
     "build": "npm run check-content && npm run generate-assets && next build",
     "start": "next start",
     "lint": "next lint",
+    "code": "node scripts/run-code.mjs",
     "check-content": "node scripts/check-content.mjs",
     "check-links": "node scripts/check-content.mjs --external",
     "generate-assets": "node scripts/generate-assets.mjs"

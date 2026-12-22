@@ -168,120 +168,7 @@ With the updated basis $\{(1,1), (1,4), (2,2), (2,3), (3,2), (3,4)\}$ and $u_1 =
 Every reduced cost is strictly positive, proving **$743$ USD** ($x_{11}=5, x_{14}=2, x_{22}=2, x_{23}=7, x_{32}=6, x_{34}=12$) is the **unique global optimum**!
 </WorkedExample>
 
-<PythonCode
-  filename="transportation_lp.py"
-  code={`def solve_transportation_vam_modi(costs, supply, demand):
-    """Exact pure-Python Transportation solver using VAM + MODI + Stepping-Stone."""
-    m, n = len(supply), len(demand)
-    if sum(supply) != sum(demand):
-        raise ValueError("Balance supply and demand with a dummy row/col first.")
-    s, d = supply[:], demand[:]
-    alloc = [[0] * n for _ in range(m)]
-    active_r, active_c = [True] * m, [True] * n
-    basis = []
-
-    # 1. Vogel's Approximation Method (VAM)
-    while any(active_r) and any(active_c):
-        r_pen = {}
-        for i in range(m):
-            if active_r[i]:
-                vals = sorted(costs[i][j] for j in range(n) if active_c[j])
-                r_pen[i] = (vals[1] - vals[0]) if len(vals) >= 2 else vals[0]
-        c_pen = {}
-        for j in range(n):
-            if active_c[j]:
-                vals = sorted(costs[i][j] for i in range(m) if active_r[i])
-                c_pen[j] = (vals[1] - vals[0]) if len(vals) >= 2 else vals[0]
-
-        best_r = max(r_pen.items(), key=lambda x: x[1])
-        best_c = max(c_pen.items(), key=lambda x: x[1])
-        if best_r[1] >= best_c[1]:
-            i = best_r[0]
-            j = min((jj for jj in range(n) if active_c[jj]), key=lambda jj: costs[i][jj])
-        else:
-            j = best_c[0]
-            i = min((ii for ii in range(m) if active_r[ii]), key=lambda ii: costs[ii][j])
-
-        qty = min(s[i], d[j])
-        alloc[i][j] = qty
-        basis.append((i, j))
-        s[i] -= qty
-        d[j] -= qty
-        if s[i] == 0 and d[j] == 0:
-            if sum(active_r) > 1:
-                active_r[i] = False
-            else:
-                active_c[j] = False
-        elif s[i] == 0:
-            active_r[i] = False
-        else:
-            active_c[j] = False
-
-    def total_cost():
-        return sum(alloc[i][j] * costs[i][j] for i in range(m) for j in range(n))
-
-    def find_cycle(start):
-        bset = set(basis)
-        def dfs(curr, path, horiz):
-            r, c = curr
-            if len(path) >= 4 and ((horiz and r == start[0]) or (not horiz and c == start[1])):
-                return path
-            candidates = (
-                [(r, nc) for nc in range(n) if nc != c and (r, nc) in bset]
-                if horiz else
-                [(nr, c) for nr in range(m) if nr != r and (nr, c) in bset]
-            )
-            for nxt in candidates:
-                if nxt not in path:
-                    res = dfs(nxt, path + [nxt], not horiz)
-                    if res is not None:
-                        return res
-            return None
-        return dfs(start, [start], True) or dfs(start, [start], False)
-
-    vam_cost = total_cost()
-
-    # 2. MODI dual pricing & Stepping-Stone pivots
-    pivots = 0
-    while True:
-        u, v = [None] * m, [None] * n
-        u[0] = 0
-        while None in u or None in v:
-            for i, j in basis:
-                if u[i] is not None and v[j] is None:
-                    v[j] = costs[i][j] - u[i]
-                elif v[j] is not None and u[i] is None:
-                    u[i] = costs[i][j] - v[j]
-
-        entering, best_rc = None, 0
-        for i in range(m):
-            for j in range(n):
-                if (i, j) not in basis:
-                    rc = costs[i][j] - u[i] - v[j]
-                    if rc < best_rc:
-                        best_rc = rc
-                        entering = (i, j)
-        if entering is None:
-            break
-
-        cycle = find_cycle(entering)
-        minus_cells = [cycle[k] for k in range(1, len(cycle), 2)]
-        theta = min(alloc[i][j] for i, j in minus_cells)
-        leaving = min(minus_cells, key=lambda cell: alloc[cell[0]][cell[1]])
-        for k, (i, j) in enumerate(cycle):
-            alloc[i][j] += theta if k % 2 == 0 else -theta
-        basis.append(entering)
-        basis.remove(leaving)
-        pivots += 1
-
-    return vam_cost, total_cost(), pivots, alloc
-
-costs = [[19, 30, 50, 10], [70, 30, 40, 60], [40, 8, 70, 20]]
-vam_c, opt_c, pivs, plan = solve_transportation_vam_modi(costs, [7, 9, 18], [5, 8, 7, 14])
-print(f"VAM Cost: {vam_c} -> Optimal Cost after {pivs} MODI pivot(s): {opt_c}")
-for row in plan:
-    print(" ", row)`}
-/>
+<PythonCode file="transportation_lp.py" />
 
 ---
 
@@ -372,26 +259,7 @@ $$
    - **Total Optimal Cost** $= 0 + 2 + 2 + 3 = \mathbf{7\text{ USD}}$. **Strong Duality Check:** The total dual shift subtracted from the matrix equals $(2 + 0 + 2 + 0) + 2 + 1 = \mathbf{7\text{ USD}}$ (row minimums $4$, column minimum $2$, plus net $\epsilon$-shift $1$), matching the primal assignment cost to the penny!
 </WorkedExample>
 
-<PythonCode
-  filename="hungarian_assignment.py"
-  code={`import numpy as np
-from scipy.optimize import linear_sum_assignment
-
-cost_matrix = np.array([
-    [8, 4, 2, 6],
-    [0, 9, 5, 5],
-    [3, 8, 9, 2],
-    [4, 3, 1, 0],
-])
-
-# O(n^3) exact Hungarian (Jonker-Volgenant) solver in SciPy
-row_ind, col_ind = linear_sum_assignment(cost_matrix)
-total_cost = cost_matrix[row_ind, col_ind].sum()
-
-for r, c in zip(row_ind, col_ind):
-    print(f"Tech {r + 1} -> Call {c + 1} (cost = {cost_matrix[r, c]})")
-print("Optimal Assignment Cost:", total_cost)`}
-/>
+<PythonCode file="hungarian_assignment.py" />
 
 ---
 
@@ -427,27 +295,7 @@ Ship $10$ units from Origin $S$ ($b_S = +10$) to Destination $T$ ($b_T = -10$) a
 3. Check conservation: total shipped $= 3 + 3 + 4 = 10$ units; `x = (x_SA=6, x_SB=4, x_AB=3, x_AT=3, x_BT=7)` $\implies$ Optimal Cost $= 2(6)+4(4)+1(3)+5(3)+3(7) = 12+16+3+15+21 = \mathbf{67\text{ USD}}$! Every arc flow is automatically **pure integer** thanks to Total Unimodularity.
 </WorkedExample>
 
-<PythonCode
-  filename="min_cost_flow.py"
-  code={`import pulp
-
-nodes = {"S": 10, "A": 0, "B": 0, "T": -10}
-arcs = {("S", "A"): (2, 6), ("S", "B"): (4, 8), ("A", "B"): (1, 3), ("A", "T"): (5, 4), ("B", "T"): (3, 7)}
-
-m = pulp.LpProblem("Min_Cost_Flow", pulp.LpMinimize)
-x = {e: pulp.LpVariable(f"x_{e[0]}_{e[1]}", lowBound=0, upBound=cap) for e, (_, cap) in arcs.items()}
-m += pulp.lpSum(cost * x[e] for e, (cost, _) in arcs.items())
-
-for i, b_i in nodes.items():
-    out_flow = pulp.lpSum(x[i, j] for (u, j) in arcs if u == i)
-    in_flow = pulp.lpSum(x[k, i] for (k, v) in arcs if v == i)
-    m += out_flow - in_flow == b_i, f"Node_{i}"
-
-m.solve(pulp.PULP_CBC_CMD(msg=False))
-if m.status != pulp.LpStatusOptimal:
-    raise RuntimeError(f"Flow solve failed: {pulp.LpStatus[m.status]}")
-print("Min Cost:", pulp.value(m.objective), "Flows:", {e: var.varValue for e, var in x.items()})`}
-/>
+<PythonCode file="min_cost_flow.py" />
 
 <NumericCheck
   prompt="In the Interactive Min-Cost Network Flow widget above (where S->A->T costs 5 USD/unit with capacity u_SA = 5 and uncapacitated A->T, S->B->T costs 7 USD/unit uncapacitated, and there is no A->B arc), what is the minimum cost to ship D = 9 units?"

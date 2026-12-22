@@ -42,65 +42,13 @@ A manufacturer plans production over $T$ weeks to meet known demand $d_t$ at min
 3. **Tight Setup Linking:** You can only produce if $y_t = 1$, and never more than total remaining demand: $x_t \le \left(\sum_{k=t}^T d_k\right) y_t$.
 </WorkedExample>
 
-<PythonCode
-  filename="knapsack_pulp.py"
-  code={`import pulp
-
-values = [60, 100, 120]
-weights = [10, 20, 30]
-cap = 50
-
-m = pulp.LpProblem("Knapsack", pulp.LpMaximize)
-z = [pulp.LpVariable(f"z_{i}", cat="Binary") for i in range(3)]
-m += pulp.lpSum(values[i] * z[i] for i in range(3))
-m += pulp.lpSum(weights[i] * z[i] for i in range(3)) <= cap
-m.solve(pulp.PULP_CBC_CMD(msg=False))
-print("Selected:", [pulp.value(v) for v in z], "Value:", pulp.value(m.objective))`}
-/>
+<PythonCode file="knapsack_pulp.py" />
 
 <WorkedExample title="Capacitated Facility Location Instance (Eq. [[#facility-location|number]])">
 Suppose $3$ candidate warehouses have fixed opening costs $f = [400, 350, 450]$ USD and capacities $K = [60, 50, 70]$ units, serving $4$ customers with demands $d = [25, 30, 20, 25]$ (total demand $100$) and unit shipping costs $c_{ij}$. Opening Warehouses $0$ and $1$ ($y^* = [1, 1, 0]$, fixed cost $400 + 350 = 750$) provides capacity $60 + 50 = 110 \ge 100$; shipping $(25, 25)$ from Warehouse $0$ to Customers $\{0, 3\}$ ($25(4) + 25(5) = 225$) and $(30, 20)$ from Warehouse $1$ to Customers $\{1, 2\}$ ($30(3) + 20(5) = 190$) yields total minimum cost **$750 + 415 = 1165$ USD** (beating $\{1, 2\}$ at $800 + 375 = 1175$ and $\{0, 2\}$ at $850 + 385 = 1235$).
 </WorkedExample>
 
-<PythonCode
-  filename="facility_location_pulp.py"
-  code={`import pulp
-
-fixed_cost = [400, 350, 450]
-capacity = [60, 50, 70]
-demand = [25, 30, 20, 25]
-ship_cost = [
-    [4, 6, 8, 5],  # Facility 0 -> Customers 0..3
-    [7, 3, 5, 6],  # Facility 1 -> Customers 0..3
-    [5, 4, 3, 4],  # Facility 2 -> Customers 0..3
-]
-F, C = range(len(fixed_cost)), range(len(demand))
-
-prob = pulp.LpProblem("Capacitated_Facility_Location", pulp.LpMinimize)
-y = [pulp.LpVariable(f"open_{i}", cat="Binary") for i in F]
-x = {(i, j): pulp.LpVariable(f"ship_{i}_{j}", lowBound=0) for i in F for j in C}
-
-prob += pulp.lpSum(fixed_cost[i] * y[i] for i in F) + pulp.lpSum(
-    ship_cost[i][j] * x[i, j] for i in F for j in C
-)
-
-for j in C:
-    prob += pulp.lpSum(x[i, j] for i in F) == demand[j], f"Demand_{j}"
-
-for i in F:
-    prob += pulp.lpSum(x[i, j] for j in C) <= capacity[i] * y[i], f"Cap_{i}"
-    for j in C:
-        # Disaggregated valid inequalities tighten the LP relaxation
-        prob += x[i, j] <= min(capacity[i], demand[j]) * y[i], f"Link_{i}_{j}"
-
-prob.solve(pulp.PULP_CBC_CMD(msg=False))
-print("Status:", pulp.LpStatus[prob.status], "| Total Cost:", pulp.value(prob.objective))
-print("Open facilities:", [int(pulp.value(y[i])) for i in F])
-for i in F:
-    flows = {j: pulp.value(x[i, j]) for j in C if pulp.value(x[i, j]) > 1e-6}
-    if flows:
-        print(f"  Facility {i} flows:", flows)`}
-/>
+<PythonCode file="facility_location_pulp.py" />
 
 <NumericCheck
   prompt="In knapsack_pulp.py above (values=[60, 100, 120], weights=[10, 20, 30], capacity=50), what is the optimal 0-1 Knapsack value?"

@@ -84,17 +84,7 @@ Minimize $f(x) = x^4 - 6x^2 + 4x$ starting from $x_0 = 2$.
 3. **Newton's Step (Scale-Invariant):** $x_1^{\text{N}} = 2 - \frac{f'(2)}{f''(2)} = 2 - \frac{12}{36} = \frac{5}{3} \approx 1.667$, automatically dividing by local curvature $36$ without tuning $\eta$!
 </WorkedExample>
 
-<PythonCode
-  filename="bfgs_vs_gd.py"
-  code={`from scipy.optimize import minimize
-
-def rosenbrock(v):
-    x, y = v
-    return (1 - x) ** 2 + 100 * (y - x**2) ** 2
-
-res = minimize(rosenbrock, x0=[-1.2, 1.0], method="BFGS")
-print("BFGS nit:", res.nit, "x*:", res.x, "f(x*):", res.fun)`}
-/>
+<PythonCode file="bfgs_vs_gd.py" />
 
 <NumericCheck
   prompt="For f(x) = 3x^2 - 12x + 5, starting at x0 = 5 with learning rate eta = 0.1, what is x1 after one Gradient Descent step?"

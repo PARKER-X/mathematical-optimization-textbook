@@ -80,51 +80,7 @@ Scale total demand or change North warehouse's lease cost below to observe the o
 Inspect every line of `project_b_facility_location.py` alongside its mathematical meaning:
 
 <AnnotatedCodeExplorer
-  filename="project_b_facility_location.py"
-  code={`import pulp
-
-warehouses = ["North", "South", "Central"]
-customers = ["C1", "C2", "C3", "C4"]
-fixed_cost = {"North": 50000, "South": 42000, "Central": 48000}
-cap = {"North": 1200, "South": 1000, "Central": 1100}
-demand = {"C1": 400, "C2": 550, "C3": 350, "C4": 450}
-ship_cost = {
-    ("North", "C1"): 4, ("North", "C2"): 6, ("North", "C3"): 9, ("North", "C4"): 7,
-    ("South", "C1"): 8, ("South", "C2"): 5, ("South", "C3"): 3, ("South", "C4"): 6,
-    ("Central", "C1"): 5, ("Central", "C2"): 4, ("Central", "C3"): 5, ("Central", "C4"): 4,
-}
-
-
-def solve_facility_location():
-    m = pulp.LpProblem("Facility_Location_Strong", pulp.LpMinimize)
-    y = pulp.LpVariable.dicts("open", warehouses, cat="Binary")
-    x = pulp.LpVariable.dicts("ship", [(i, j) for i in warehouses for j in customers], lowBound=0)
-
-    m += (
-        pulp.lpSum(fixed_cost[i] * y[i] for i in warehouses)
-        + pulp.lpSum(ship_cost[i, j] * x[i, j] for i in warehouses for j in customers)
-    )
-
-    for j in customers:
-        m += pulp.lpSum(x[i, j] for i in warehouses) == demand[j], f"Demand_{j}"
-
-    for i in warehouses:
-        m += pulp.lpSum(x[i, j] for j in customers) <= cap[i] * y[i], f"Cap_{i}"
-        for j in customers:
-            m += x[i, j] <= demand[j] * y[i], f"TightCut_{i}_{j}"
-
-    m.solve(pulp.PULP_CBC_CMD(msg=False, timeLimit=30, gapRel=0.01))
-    if m.status != pulp.LpStatusOptimal:
-        return {"status": pulp.LpStatus[m.status]}
-
-    print("Optimal Network Cost:", pulp.value(m.objective))
-    for i in warehouses:
-        if y[i].varValue > 0.5:
-            print(f"  OPEN {i}:", {j: x[i, j].varValue for j in customers if x[i, j].varValue > 0})
-    return {"status": pulp.LpStatus[m.status], "cost": pulp.value(m.objective)}
-
-
-solve_facility_location()`}
+  file="project_b_facility_location.py"
   guides={[
     {
       lines: "L3-L12",
@@ -243,52 +199,7 @@ Before deploying any logistics router into an operations SaaS, evaluate solution
 | **Subtour Integrity** | MTZ Odometer Monotonicity & Disconnected Cycles | Check required | **`0` subtours ($u_{4,0}=6, u_{3,1}=6$)** | Proves all customers connect back to Depot `0` |
 
 <AnnotatedCodeExplorer
-  filename="project_b_cvrp_routing.py"
-  code={`import pulp
-
-nodes = [0, 1, 2, 3, 4]  # 0 = Depot, 1..4 = Customers
-customers = [1, 2, 3, 4]
-vehicles = [0, 1]
-Q = 6
-q = {1: 2, 2: 3, 3: 3, 4: 4}
-dist = [
-    [0, 3, 5, 6, 4],
-    [3, 0, 2, 6, 4],
-    [5, 2, 0, 4, 6],
-    [6, 6, 4, 0, 8],
-    [4, 4, 6, 8, 0],
-]
-
-m = pulp.LpProblem("CVRP_MTZ", pulp.LpMinimize)
-arcs = [(i, j, k) for k in vehicles for i in nodes for j in nodes if i != j]
-x = pulp.LpVariable.dicts("arc", arcs, cat="Binary")
-u = pulp.LpVariable.dicts("load", [(i, k) for k in vehicles for i in customers], lowBound=0, upBound=Q)
-
-m += pulp.lpSum(100.0 * x[0, j, k] for k in vehicles for j in customers) + pulp.lpSum(dist[i][j] * x[i, j, k] for (i, j, k) in arcs)  # $100 fixed truck dispatch + distance
-
-for j in customers:
-    m += pulp.lpSum(x[i, j, k] for k in vehicles for i in nodes if i != j) == 1
-for k in vehicles:
-    m += pulp.lpSum(x[0, j, k] for j in customers) <= 1
-    for h in nodes:
-        m += (
-            pulp.lpSum(x[i, h, k] for i in nodes if i != h)
-            == pulp.lpSum(x[h, j, k] for j in nodes if j != h)
-        )
-    for i in customers:
-        m += u[i, k] >= q[i]
-        for j in customers:
-            if i != j:
-                m += u[j, k] >= u[i, k] + q[j] - Q * (1 - x[i, j, k])
-
-m.solve(pulp.PULP_CBC_CMD(msg=False, timeLimit=30))
-if m.status != pulp.LpStatusOptimal:
-    raise RuntimeError(f"CVRP failed: {pulp.LpStatus[m.status]}")
-total_miles = sum(dist[i][j] * (x[i, j, k].varValue or 0) for (i, j, k) in arcs)
-print("Total Dispatch + Distance Cost:", pulp.value(m.objective), "| Optimal Miles:", total_miles)
-for k in vehicles:
-    route = [(i, j) for i in nodes for j in nodes if i != j and (x[i, j, k].varValue or 0) > 0.5]
-    print(f"  Truck {k}: {route}")`}
+  file="project_b_cvrp_routing.py"
   guides={[
     {
       lines: "L3-L14",

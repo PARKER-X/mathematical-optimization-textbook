@@ -68,50 +68,7 @@ Adjust **Initial Inventory $I_0$**, **Safety Stock**, and **Fixed Order Fee $K$*
 ## 5. Line-by-Line Python Implementation (Project C)
 
 <AnnotatedCodeExplorer
-  filename="project_c_inventory_milp.py"
-  code={`import pulp
-
-T = [1, 2, 3, 4]
-demand = {1: 120, 2: 180, 3: 150, 4: 200}
-I0 = 160
-safety_stock = 30
-lead_time = 1
-fixed_order_cost = 250
-unit_cost = 12
-holding_cost = 1.5
-moq = 80
-max_order = 400
-
-
-def solve_inventory_plan():
-    m = pulp.LpProblem("Inventory_Replenishment", pulp.LpMinimize)
-    q = pulp.LpVariable.dicts("order_qty", T, lowBound=0)
-    z = pulp.LpVariable.dicts("place_order", T, cat="Binary")
-    inv = pulp.LpVariable.dicts("inventory", T, lowBound=safety_stock)
-
-    m += pulp.lpSum(
-        fixed_order_cost * z[t] + unit_cost * q[t] + holding_cost * inv[t]
-        for t in T
-    )
-
-    for t in T:
-        prev_inv = I0 if t == 1 else inv[t - 1]
-        arriving = q[t - lead_time] if t - lead_time >= 1 else 0
-        m += inv[t] == prev_inv + arriving - demand[t], f"Balance_{t}"
-        m += q[t] >= moq * z[t], f"MOQ_{t}"
-        m += q[t] <= max_order * z[t], f"MaxOrd_{t}"
-
-    m.solve(pulp.PULP_CBC_CMD(msg=False, timeLimit=30, gapRel=0.01))
-    if m.status != pulp.LpStatusOptimal:
-        return {"status": pulp.LpStatus[m.status]}
-
-    print("Status:", pulp.LpStatus[m.status], "| Total Cost:", pulp.value(m.objective))
-    for t in T:
-        print(f"  Week {t}: order={q[t].varValue:.0f}, end_inv={inv[t].varValue:.0f}")
-    return {"status": pulp.LpStatus[m.status], "cost": pulp.value(m.objective)}
-
-
-solve_inventory_plan()`}
+  file="project_c_inventory_milp.py"
   guides={[
     {
       lines: "L3-L12",
@@ -176,30 +133,7 @@ A regional fulfillment center operates `16` hours daily across four 4-hour block
    - **Option 2 (Trade 1 Midday for 1 cheaper Morning shift):** Set $x_M = 3, \; x_D = 2, \; x_A = 2$. Check every block: `B1 = 3 >= 2`, `B2 = 3 + 2 = 5 >= 5`, `B3 = 2 + 2 = 4 >= 4`, `B4 = 2 >= 2`. Total Cost: $160(3) + 170(2) + 180(2) = 480 + 340 + 360 = \mathbf{1180\text{ USD}}$ (strictly cheaper and exact!).
 </WorkedExample>
 
-<PythonCode
-  filename="case_study_workforce_ilp.py"
-  code={`import pulp
-
-shifts = {"Morning": 160, "Midday": 170, "Afternoon": 180}
-req = {"B1": 2, "B2": 5, "B3": 4, "B4": 2}
-cover = {
-    ("B1", "Morning"): 1, ("B1", "Midday"): 0, ("B1", "Afternoon"): 0,
-    ("B2", "Morning"): 1, ("B2", "Midday"): 1, ("B2", "Afternoon"): 0,
-    ("B3", "Morning"): 0, ("B3", "Midday"): 1, ("B3", "Afternoon"): 1,
-    ("B4", "Morning"): 0, ("B4", "Midday"): 0, ("B4", "Afternoon"): 1,
-}
-
-m = pulp.LpProblem("Workforce_Shifts", pulp.LpMinimize)
-x = pulp.LpVariable.dicts("staff", shifts, lowBound=0, cat="Integer")
-m += pulp.lpSum(shifts[s] * x[s] for s in shifts)
-for t, need in req.items():
-    m += pulp.lpSum(cover[t, s] * x[s] for s in shifts) >= need, f"Cover_{t}"
-
-m.solve(pulp.PULP_CBC_CMD(msg=False, timeLimit=30))
-if m.status != pulp.LpStatusOptimal:
-    raise RuntimeError(f"Shift scheduling failed: {pulp.LpStatus[m.status]}")
-print("Min Payroll:", pulp.value(m.objective), "Headcount:", {s: int(round(x[s].varValue)) for s in shifts})`}
-/>
+<PythonCode file="case_study_workforce_ilp.py" />
 
 Rest-period labor laws in per-employee rosters (no morning shift right after a night shift) map to $x_{e,\text{night},d} + x_{e,\text{morning},d+1} \le 1$, which powers **HR & Workforce SaaS** compliance engines cleanly.
 

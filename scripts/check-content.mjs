@@ -10,6 +10,7 @@ import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import { findTypedNumbers, loadBook, readChapters } from "../src/lib/book.mjs";
 import { extractHeadings, remarkHeadingIds } from "../src/lib/headings.mjs";
+import { listCodeFiles, localImports } from "../src/lib/listings.mjs";
 
 /**
  * Checks every chapter before a build and stops it on any mistake a reader would see.
@@ -59,7 +60,10 @@ const FRONTMATTER = {
 };
 
 /** Attributes that hold code or TeX. Every other attribute is shown to readers as it is. */
-const SOURCE_ATTRIBUTES = new Set(["tex", "code", "chart"]);
+const SOURCE_ATTRIBUTES = new Set(["tex", "code", "output", "chart"]);
+
+/** Languages that belong in a file in code/, not in a ``` block. */
+const CODE_LANGUAGES = /^(?:python|py|typescript|ts|javascript|js|sql)$/;
 
 const parser = unified()
   .use(remarkParse)
@@ -94,6 +98,20 @@ function formulaProblem(tex, displayMode) {
   return words && `"${words[0]}" is typeset as a formula; write a dollar amount as \\$40 or 40 USD`;
 }
 
+/** Line guides point at lines of a file, so they can end up past its end when it changes. */
+function checkGuides(node, report) {
+  const attribute = (name) => node.attributes.find((a) => a.name === name)?.value?.data?.estree?.body[0]?.expression;
+  const lineCount = attribute("code")?.value.split("\n").length;
+  for (const guide of attribute("guides")?.elements ?? []) {
+    const { lines, startLine, endLine } = Object.fromEntries(guide.properties.map((p) => [p.key.name, p.value.value]));
+    if (!(startLine >= 1 && startLine <= endLine && endLine <= lineCount)) {
+      report(`the guide for ${lines} points outside the file, which has ${lineCount} lines`);
+    } else if (lines !== `L${startLine}-L${endLine}` && lines !== `L${startLine}`) {
+      report(`the guide says ${lines} but highlights lines ${startLine} to ${endLine}`);
+    }
+  }
+}
+
 function checkFrontmatter(data, report) {
   for (const [field, [isValid, expected]] of Object.entries(FRONTMATTER)) {
     if (!isValid(data[field])) report(1, `frontmatter "${field}" must be ${expected}`);
@@ -103,7 +121,7 @@ function checkFrontmatter(data, report) {
   }
 }
 
-function checkChapter(chapter, source, targets, diagrams) {
+function checkChapter(chapter, source, targets, diagrams, shownFiles) {
   const { content, id } = chapter;
   const report = (line, message) => problems.push(`${source.file}:${line}: ${message}`);
   checkFrontmatter(source.data, report);
@@ -142,6 +160,10 @@ function checkChapter(chapter, source, targets, diagrams) {
       if (/(?<!\\)\$/.test(raw())) report(line, "a $ that is not part of a formula; write \\$ for dollars");
       const command = /\\[a-zA-Z]{2,}/.exec(node.value);
       if (command) report(line, `${command[0]} is outside a formula`);
+    } else if (node.type === "code") {
+      if (!NOT_REBUILT.has(id) && CODE_LANGUAGES.test(node.lang ?? "")) {
+        report(line, `put this code in a file in code/${chapter.slug}/ and show it with <PythonCode file="..." />`);
+      }
     } else if (node.type === "table") {
       for (const row of node.children) {
         if (row.children.length !== node.children[0].children.length) {
@@ -166,8 +188,10 @@ function checkChapter(chapter, source, targets, diagrams) {
         bannedCount++;
         if (!NOT_REBUILT.has(id)) report(line, `<${node.name}> is not allowed in a chapter: it ${BANNED[node.name]}`);
       }
+      if (node.name === "AnnotatedCodeExplorer") checkGuides(node, (message) => report(line, message));
       for (const attribute of node.attributes) {
         const text = attributeText(attribute);
+        if (attribute.name === "file") shownFiles.add(`${chapter.slug}/${text}`);
         if (attribute.name === "id" && text) addAnchor(text);
         if (attribute.name === "tex") {
           const problem = text === undefined ? "tex must be plain text" : formulaProblem(text, true);
@@ -209,6 +233,18 @@ function checkLinks(targets, anchorsBySlug) {
     const anchors = anchorsBySlug.get(page ? page.slice("/chapters/".length) : slug);
     if (!anchors) report(`${url} does not exist`);
     else if (anchor && !anchors.has(anchor)) report(`nothing on that page has the link target #${anchor}`);
+  }
+}
+
+/** Every file in code/ is shown in its chapter or used by one that is, and has no typed numbers. */
+function checkCodeFiles(shownFiles) {
+  const used = new Set(shownFiles);
+  for (const file of used) for (const other of localImports(file)) used.add(other);
+  for (const file of listCodeFiles()) {
+    if (!used.has(file.replace(/\.out$/, ""))) problems.push(`code/${file}:1: no page shows this file`);
+    for (const { line, match } of findTypedNumbers(fs.readFileSync(`code/${file}`, "utf-8"))) {
+      problems.push(`code/${file}:${line}: "${match}" is a typed number; describe the example in words`);
+    }
   }
 }
 
@@ -261,11 +297,17 @@ try {
   const book = loadBook();
   const targets = [];
   const diagrams = [];
-  const checked = book.map((chapter) => checkChapter(chapter, sources.get(chapter.id), targets, diagrams));
+  const shownFiles = new Set();
+  const checked = book.map((chapter) =>
+    checkChapter(chapter, sources.get(chapter.id), targets, diagrams, shownFiles)
+  );
   const anchorsBySlug = new Map(book.map(({ slug }, i) => [slug, checked[i]?.anchors]));
 
-  // A page that cannot be read has no known link targets, so links wait until every page can.
-  if (!checked.includes(null)) checkLinks(targets, anchorsBySlug);
+  // A page that cannot be read has no known links or listings, so these wait until every page can.
+  if (!checked.includes(null)) {
+    checkLinks(targets, anchorsBySlug);
+    checkCodeFiles(shownFiles);
+  }
   checkInterface(anchorsBySlug);
   await checkDiagrams(diagrams);
   if (process.argv.includes("--external")) await checkExternalLinks();

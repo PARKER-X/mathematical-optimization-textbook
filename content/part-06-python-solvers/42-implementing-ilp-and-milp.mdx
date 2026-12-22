@@ -22,64 +22,9 @@ Before copying code, map each mathematical building block cleanly from **Formula
 
 Below is the **exact same 2-warehouse, 3-customer Facility Location MILP** written in algebraic **PuLP** vs. vectorized **SciPy `milp`**:
 
-<PythonCode
-  filename="facility_milp.py"
-  code={`import pulp
+<PythonCode file="facility_milp.py" />
 
-warehouses = ["North", "South"]
-customers = ["C1", "C2", "C3"]
-fixed = {"North": 500, "South": 400}
-cap = {"North": 100, "South": 80}
-demand = {"C1": 40, "C2": 50, "C3": 30}
-cost = {
-    ("North", "C1"): 4, ("North", "C2"): 6, ("North", "C3"): 9,
-    ("South", "C1"): 7, ("South", "C2"): 5, ("South", "C3"): 3,
-}
-
-m = pulp.LpProblem("Facility", pulp.LpMinimize)
-y = pulp.LpVariable.dicts("open", warehouses, cat="Binary")
-x = pulp.LpVariable.dicts("ship", [(i, j) for i in warehouses for j in customers], lowBound=0)
-
-m += pulp.lpSum(fixed[i] * y[i] for i in warehouses) + pulp.lpSum(cost[i, j] * x[i, j] for i in warehouses for j in customers)
-for j in customers:
-    m += pulp.lpSum(x[i, j] for i in warehouses) == demand[j]
-for i in warehouses:
-    m += pulp.lpSum(x[i, j] for j in customers) <= cap[i] * y[i]
-    for j in customers:
-        m += x[i, j] <= demand[j] * y[i]  # Disaggregate tightening cut
-
-m.solve(pulp.PULP_CBC_CMD(msg=False, gapRel=0.01, timeLimit=30))
-if m.status != pulp.LpStatusOptimal:
-    raise RuntimeError(f"Optimization failed: {pulp.LpStatus[m.status]}")
-print("Total Cost:", pulp.value(m.objective))`}
-/>
-
-<PythonCode
-  filename="facility_scipy_milp.py"
-  code={`import numpy as np
-from scipy.optimize import milp, LinearConstraint, Bounds
-
-# Variables: [y_N, y_S, x_N1, x_N2, x_N3, x_S1, x_S2, x_S3]
-c = np.array([500, 400, 4, 6, 9, 7, 5, 3], dtype=float)
-integrality = np.array([1, 1, 0, 0, 0, 0, 0, 0])
-lb = np.zeros(8)
-ub = np.array([1, 1, np.inf, np.inf, np.inf, np.inf, np.inf, np.inf])
-
-A = np.array([
-    [0, 0, 1, 0, 0, 1, 0, 0],     # C1 demand == 40
-    [0, 0, 0, 1, 0, 0, 1, 0],     # C2 demand == 50
-    [0, 0, 0, 0, 1, 0, 0, 1],     # C3 demand == 30
-    [-100, 0, 1, 1, 1, 0, 0, 0],  # North cap <= 100 * y_N
-    [0, -80, 0, 0, 0, 1, 1, 1],   # South cap <= 80 * y_S
-], dtype=float)
-bl = np.array([40, 50, 30, -np.inf, -np.inf])
-bu = np.array([40, 50, 30, 0, 0])
-
-res = milp(c=c, integrality=integrality, bounds=Bounds(lb, ub), constraints=LinearConstraint(A, bl, bu))
-if not res.success or res.x is None:
-    raise RuntimeError(f"MILP failed: {res.message}")
-print("Status:", res.message, "Total Cost:", res.fun, "Open:", res.x[:2])`}
-/>
+<PythonCode file="facility_scipy_milp.py" />
 
 ## 2. Supplier Selection & Transportation Example
 

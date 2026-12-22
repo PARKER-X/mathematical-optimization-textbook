@@ -34,23 +34,7 @@ Never confuse the **modeling API** (which builds matrices) with the **solver eng
 
 ## 2. Worked Example: Same LP in SciPy vs. PuLP
 
-<PythonCode
-  filename="compare_apis.py"
-  code={`# 1. Matrix-form via SciPy + HiGHS
-from scipy.optimize import linprog
-res = linprog([-40, -50], A_ub=[[2, 1], [1, 2]], b_ub=[100, 80], method="highs")
-print("SciPy HiGHS:", res.x, -res.fun)
-
-# 2. Algebraic-form via PuLP
-import pulp
-m = pulp.LpProblem("Workshop", pulp.LpMaximize)
-x1, x2 = pulp.LpVariable("Valves", 0), pulp.LpVariable("Pumps", 0)
-m += 40 * x1 + 50 * x2
-m += 2 * x1 + x2 <= 100
-m += x1 + 2 * x2 <= 80
-m.solve(pulp.PULP_CBC_CMD(msg=False))
-print("PuLP CBC:", x1.varValue, x2.varValue, pulp.value(m.objective))`}
-/>
+<PythonCode file="compare_apis.py" />
 
 <NumericCheck
   prompt="Both SciPy HiGHS and PuLP CBC in compare_apis.py solve the exact same Workshop LP. What maximum profit do both return?"
@@ -64,41 +48,9 @@ print("PuLP CBC:", x1.varValue, x2.varValue, pulp.value(m.objective))`}
 
 Beyond LP/MILP APIs, two other open-source tools belong in every OR engineer's belt: **CVXPY** for convex quadratic/conic models and **OR-Tools CP-SAT** for integer scheduling and combinatorial logic.
 
-<PythonCode
-  filename="cvxpy_quickstart.py"
-  code={`import cvxpy as cp
-import numpy as np
+<PythonCode file="cvxpy_quickstart.py" />
 
-# Minimize portfolio variance w^T Sigma w subject to >= 11% return
-mu = np.array([0.07, 0.14])
-Sigma = np.diag([0.02, 0.08])
-w = cp.Variable(2)
-
-prob = cp.Problem(
-    cp.Minimize(cp.quad_form(w, Sigma)),
-    [mu @ w >= 0.11, cp.sum(w) == 1, w >= 0],
-)
-assert prob.is_dcp()
-prob.solve()
-print("Status:", prob.status, "| Weights:", np.round(w.value, 4), "| StdDev:", round(float(np.sqrt(prob.value)), 4))`}
-/>
-
-<PythonCode
-  filename="ortools_quickstart.py"
-  code={`from ortools.sat.python import cp_model
-
-# Integer Workshop ILP: max 40*x1 + 30*x2 s.t. 2*x1 + x2 <= 10.5 (x2 = 2x+y scaled by 2)
-model = cp_model.CpModel()
-x1 = model.NewIntVar(0, 10, "valves")
-x2 = model.NewIntVar(0, 10, "pumps")
-model.Add(4 * x1 + 2 * x2 <= 21)   # 2*x1 + x2 <= 10.5 scaled by 2 (CP-SAT uses integers)
-model.Add(x1 + 2 * x2 <= 11)
-model.Maximize(40 * x1 + 30 * x2)
-
-solver = cp_model.CpSolver()
-status = solver.Solve(model)
-print("Status:", solver.StatusName(status), "| Valves:", solver.Value(x1), "| Pumps:", solver.Value(x2), "| Profit:", solver.ObjectiveValue())`}
-/>
+<PythonCode file="ortools_quickstart.py" />
 
 <ChapterSummary>
 - **PuLP / Pyomo** target LP & MILP; **CVXPY** targets Convex NLP; **OR-Tools** excels at Vehicle Routing & CP-SAT.

@@ -79,43 +79,7 @@ $$-x_1 + x_2 \le 2, \qquad x_1 - 2x_2 \le 2, \qquad x_1, x_2 \ge 0.$$
    Because the objective strictly increases along a feasible **recession ray** $d = (1, 1)^T$, no finite maximum exists and the LP is **unbounded**.
 </WorkedExample>
 
-<PythonCode
-  filename="graphical_lp.py"
-  code={`from scipy.optimize import linprog
-
-# SciPy minimizes c @ x subject to A_ub @ x <= b_ub, x >= 0.
-# For maximization, negate c and negate res.fun.
-
-# 1. Optimal LP ([[#furniture]]): max 40*x1 + 30*x2
-res_opt = linprog(
-    c=[-40, -30],
-    A_ub=[[2, 1], [1, 2]],
-    b_ub=[10, 11],
-    bounds=(0, None),
-    method="highs",
-)
-print(f"Optimal:   status={res_opt.status}, x*={res_opt.x}, Z*={-res_opt.fun:.2f}")
-
-# 2. Infeasible LP ([[#infeasible]]): x1 + x2 <= 4 and 2*x1 + 2*x2 >= 12
-res_inf = linprog(
-    c=[-3, -2],
-    A_ub=[[1, 1], [-2, -2]],
-    b_ub=[4, -12],
-    bounds=(0, None),
-    method="highs",
-)
-print(f"Infeasible: status={res_inf.status} ({res_inf.message})")
-
-# 3. Unbounded LP ([[#unbounded-objective]]): max 2*x1 + 3*x2 s.t. -x1+x2<=2, x1-2*x2<=2
-res_unb = linprog(
-    c=[-2, -3],
-    A_ub=[[-1, 1], [1, -2]],
-    b_ub=[2, 2],
-    bounds=(0, None),
-    method="highs",
-)
-print(f"Unbounded:  status={res_unb.status} ({res_unb.message})")`}
-/>
+<PythonCode file="graphical_lp.py" />
 
 <NumericCheck
   prompt="Evaluate Z = 6*x1 + 4*x2 at vertex (2, 3) in [[#unbounded-region]]."
