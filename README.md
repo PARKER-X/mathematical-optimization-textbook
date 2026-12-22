@@ -21,8 +21,9 @@ npm run dev
 ## Adding a New Chapter
 1. Create a new `.mdx` file in a `content/part-XX-.../` directory with frontmatter (`id`, `title`, `slug`, `description`, `learningObjectives`, `prerequisites`, `readingTime`).
 2. Add its `id` to `src/data/book-order.mjs` at the position where it belongs. That list alone sets the order and the numbers; file and folder names do not.
-3. Run `npm run check-content` and fix what it reports.
-4. Run `npm run generate-assets` (or `npm run build`) to regenerate `public/search-index.json` and `public/mathematical-optimization-textbook.pdf`.
+3. Write `verify/<slug>.py` and run `npm run verify` until every number is accounted for.
+4. Run `npm run check-content` and fix what it reports.
+5. Run `npm run generate-assets` (or `npm run build`) to regenerate `public/search-index.json` and `public/mathematical-optimization-textbook.pdf`.
 
 ## Numbers and References
 Never type a chapter, part, equation, theorem, definition, figure or example number. They are worked out from `src/data/book-order.mjs` and from the order of blocks on the page.
@@ -67,6 +68,23 @@ The build stops if a file or its saved output was changed without running it aga
 - **Code that cannot be run here,** such as SQL or anything that needs a commercial solver, says so on its first line, where readers see it: `# Not run: needs Gurobi, a commercial solver with its own licence.` Use `--` or `//` where the language needs it.
 - **No numbers of chapters or examples** in code files. Describe the example in words.
 
+## Checking the Numbers
+Every number printed in a rebuilt chapter is worked out by `verify/<chapter slug>.py`, which also says where the number stands on the page:
+
+```python
+from book import given, same, says
+
+says("a profit of # USD", 40 * x1 + 30 * x2)              # each # is a number on the page
+given("In 1947", "from Dantzig's own account, see Sources")  # copied, not worked out
+same([x1, x2], solver.x)                                    # two ways of working it out agree
+```
+
+`npm run verify` runs the scripts of the chapters that changed. It fails if a number is wrong or badly rounded, and also if there is any number on the page that no line of the script accounts for. It names the file and line each time. `npm run verify -- --all` runs all of them. Both use the same `.venv` as the code listings.
+
+The build stops if a rebuilt chapter has no script, or if the chapter or its script was changed without checking again. Like the listings, the results are saved in the repository, so building needs no Python.
+
+`verify/simplex-algorithm-first-principles.py` is a complete example. The comment at the top of `verify/book.py` has all the rules and lists what is not covered: numbers written as words, subscripts, exponents, and what interactives show. Read those by eye.
+
 ## Checking the Content
 `npm run check-content` takes a few seconds and names the file and line of every problem. `npm run build` runs it first and stops if it finds one. It checks:
 
@@ -75,6 +93,7 @@ The build stops if a file or its saved output was changed without running it aga
 - **Diagrams:** every Mermaid diagram can be drawn.
 - **Links:** every link to a chapter, a place on a page or a file leads somewhere, and no two headings share a link target.
 - **Code:** every listing was run since it last changed, and every line guide points at lines that exist.
+- **Numbers:** every rebuilt chapter had its numbers checked since it last changed.
 - **Banned components:** no quizzes, exercises or plain-text derivations. Chapters listed under `NOT_REBUILT` in `scripts/check-content.mjs` may keep theirs until they are rebuilt.
 - **Interface:** no typed chapter numbers or unknown chapter slugs in `src/`, and no typed numbers in `code/`.
 

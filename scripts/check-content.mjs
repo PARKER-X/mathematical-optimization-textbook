@@ -10,7 +10,8 @@ import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import { findTypedNumbers, loadBook, readChapters } from "../src/lib/book.mjs";
 import { extractHeadings, remarkHeadingIds } from "../src/lib/headings.mjs";
-import { listCodeFiles, localImports } from "../src/lib/listings.mjs";
+import { listings } from "../src/lib/listings.mjs";
+import { savedCheck, verification } from "../src/lib/verification.mjs";
 
 /**
  * Checks every chapter before a build and stops it on any mistake a reader would see.
@@ -236,16 +237,34 @@ function checkLinks(targets, anchorsBySlug) {
   }
 }
 
-/** Every file in code/ is shown in its chapter or used by one that is, and has no typed numbers. */
-function checkCodeFiles(shownFiles) {
-  const used = new Set(shownFiles);
+/** Every file in code/ and verify/ has a use, directly or through a file that does, and has no typed numbers. */
+function checkPythonFiles(folder, { list, read, localImports }, usedFiles, unused) {
+  const used = new Set(usedFiles);
   for (const file of used) for (const other of localImports(file)) used.add(other);
-  for (const file of listCodeFiles()) {
-    if (!used.has(file.replace(/\.out$/, ""))) problems.push(`code/${file}:1: no page shows this file`);
-    for (const { line, match } of findTypedNumbers(fs.readFileSync(`code/${file}`, "utf-8"))) {
-      problems.push(`code/${file}:${line}: "${match}" is a typed number; describe the example in words`);
+  for (const file of list()) {
+    if (!used.has(file.replace(/\.out$/, ""))) problems.push(`${folder}/${file}:1: ${unused}`);
+    for (const { line, match } of findTypedNumbers(read(file))) {
+      problems.push(`${folder}/${file}:${line}: "${match}" is a typed number; describe the example in words`);
     }
   }
+}
+
+/** The numbers in a rebuilt chapter were checked after its last change. An old chapter may have a script too. */
+function checkNumbers(sources) {
+  const files = verification.list();
+  const scripts = [];
+  for (const { file, data, raw } of sources) {
+    const script = `${data.slug}.py`;
+    if (files.includes(script)) {
+      scripts.push(script);
+      if (savedCheck(data.slug, raw) === null) {
+        problems.push(`${file}:1: its numbers have not been checked since it or verify/${script} changed; run "npm run verify"`);
+      }
+    } else if (!NOT_REBUILT.has(data.id)) {
+      problems.push(`${file}:1: a rebuilt chapter needs verify/${script}, which checks every number in it`);
+    }
+  }
+  checkPythonFiles("verify", verification, scripts, "no chapter has this slug and no script uses it");
 }
 
 /** Mermaid shows no error on the page, so a broken diagram would never finish loading. */
@@ -306,8 +325,9 @@ try {
   // A page that cannot be read has no known links or listings, so these wait until every page can.
   if (!checked.includes(null)) {
     checkLinks(targets, anchorsBySlug);
-    checkCodeFiles(shownFiles);
+    checkPythonFiles("code", listings, shownFiles, "no page shows this file");
   }
+  checkNumbers(sources.values());
   checkInterface(anchorsBySlug);
   await checkDiagrams(diagrams);
   if (process.argv.includes("--external")) await checkExternalLinks();
