@@ -134,21 +134,23 @@ function numberBlocks(text, chapter, report) {
 
 /**
  * Puts the code and saved output of each listing into its tag. They go in as one-line
- * strings, so that line numbers stay the same, and without angle brackets, so that they
- * are never mistaken for tags.
+ * strings, so that line numbers stay the same. Brackets and braces are escaped, so that
+ * they are never mistaken for tags.
  *
  * @param {string} text
  * @param {string} slug
+ * @param {Map<string, ReturnType<typeof readListing>>} listings those already read
  * @param {(offset: number, message: string) => void} report
  */
-function insertListings(text, slug, report) {
+function insertListings(text, slug, listings, report) {
   const quote = (/** @type {string} */ value) =>
-    JSON.stringify(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
+    JSON.stringify(value).replace(/[<>{}]/g, (c) => `\\u00${c.charCodeAt(0).toString(16)}`);
   return text.replace(/<(?:PythonCode|AnnotatedCodeExplorer)(?=\s)/g, (tag, offset) => {
     const file = /\sfile="([^"]+)"/.exec(readAttributes(text, offset + tag.length) ?? "")?.[1];
     try {
       if (!file) throw new Error(`${tag}> needs a file="..." from code/${slug}/`);
-      const { code, output } = readListing(slug, file);
+      const { code, output } = listings.get(file) ?? readListing(slug, file);
+      listings.set(file, { code, output });
       return `${tag} code={${quote(code)}} output={${quote(output)}}`;
     } catch (error) {
       report(offset, /** @type {Error} */ (error).message);
@@ -265,8 +267,9 @@ function buildBook() {
         );
     };
 
+    const listings = new Map();
     const insert = (/** @type {string} */ input) =>
-      insertListings(input, String(data.slug), (offset, message) =>
+      insertListings(input, String(data.slug), listings, (offset, message) =>
         problems.add(`${file}:${bodyLine + lineAt(input, offset)}: ${message}`)
       );
     const plain = (/** @type {unknown} */ value) => resolveRefs(String(value), 0);

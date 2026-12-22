@@ -702,7 +702,8 @@ Update this table in the same commit as the chapter. States: `planned`, `draftin
 | :--- | :--- | :--- | :--- |
 | P1 | done | | Order and IDs in `src/data/book-order.mjs`, numbers and references in `src/lib/`, syntax in the README |
 | P2 | done | | `scripts/check-content.mjs`, run first by `npm run build`. The 52 old chapters may keep their quizzes until each is rebuilt; its `NOT_REBUILT` list tracks them |
-| P3–P10 | planned | | Wave 0 |
+| P3 | done | | Listings in `code/`, run by `npm run code`, rules in the README. Not moved yet: the 17 `opt_saas` files that the page of PROD-03 shows from `src/data/optSaasProject.ts`, which move when that chapter is rebuilt, and the 16 short snippets inside the exercises of SOL-01 to SOL-04 and SOL-08, which go when those are |
+| P4–P10 | planned | | Wave 0 |
 | LP-05 | planned | `simplex-algorithm-first-principles` | Pilot |
 | STO-03 | planned | | Pilot; new slug, since `markov-chains-queuing-and-mdps` stays with STO-01 |
 | PROD-03 | planned | `end-to-end-optimization-saas-project` | Pilot |

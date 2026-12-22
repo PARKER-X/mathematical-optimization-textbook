@@ -42,6 +42,31 @@ Give a block a label when something refers to it: `<EquationBlock label="net-pro
 
 An unknown ID or label, a repeated label, or a number typed by hand stops `npm run build` and names the file and line.
 
+## Code Listings
+The code a reader sees is a file that was run, shown with what it printed. Each listing is a file in `code/<chapter slug>/`, and the page only names it:
+
+```mdx
+<PythonCode file="workshop.py" />
+```
+
+To add or change one:
+
+1. Install the Python packages once, into `.venv` in this folder. This needs Python 3.11 and downloads about 130 MB.
+   ```bash
+   python -m venv .venv
+   .venv/Scripts/python -m pip install -r code/requirements.txt    # on macOS and Linux: .venv/bin/python
+   ```
+2. Write the file and name it in the chapter.
+3. Run `npm run code`. It runs the files that changed and saves what each one printed beside it, as `workshop.py.out`. Commit both.
+
+`npm run code -- --all` runs every file again and marks any output that is no longer the same as `CHANGED`. Use it after changing a package version.
+
+The build stops if a file or its saved output was changed without running it again, and if a file is missing, prints nothing or is shown nowhere. Reading and building the book needs no Python, because the outputs are saved in the repository.
+
+- **A file that only defines functions** prints nothing, so put a small demo beside it that imports it and prints a result.
+- **Code that cannot be run here,** such as SQL or anything that needs a commercial solver, says so on its first line, where readers see it: `# Not run: needs Gurobi, a commercial solver with its own licence.` Use `--` or `//` where the language needs it.
+- **No numbers of chapters or examples** in code files. Describe the example in words.
+
 ## Checking the Content
 `npm run check-content` takes a few seconds and names the file and line of every problem. `npm run build` runs it first and stops if it finds one. It checks:
 
@@ -49,8 +74,9 @@ An unknown ID or label, a repeated label, or a number typed by hand stops `npm r
 - **Formulas:** every formula can be typeset, and no dollar sign, TeX command or `|x|` in a table has slipped out of one.
 - **Diagrams:** every Mermaid diagram can be drawn.
 - **Links:** every link to a chapter, a place on a page or a file leads somewhere, and no two headings share a link target.
+- **Code:** every listing was run since it last changed, and every line guide points at lines that exist.
 - **Banned components:** no quizzes, exercises or plain-text derivations. Chapters listed under `NOT_REBUILT` in `scripts/check-content.mjs` may keep theirs until they are rebuilt.
-- **Interface:** no typed chapter numbers or unknown chapter slugs in `src/`.
+- **Interface:** no typed chapter numbers or unknown chapter slugs in `src/`, and no typed numbers in `code/`.
 
 `npm run check-links` does the same and also opens every external link, so it needs the internet. The build does not run it.
 
