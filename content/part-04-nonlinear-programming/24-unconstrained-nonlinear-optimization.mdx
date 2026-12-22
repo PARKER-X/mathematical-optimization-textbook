@@ -1,16 +1,13 @@
 ---
+id: NLP-02
 title: "Unconstrained Nonlinear Optimization"
 slug: "unconstrained-nonlinear-optimization"
-part: "part-04-nonlinear-programming"
-partTitle: "Part IV: Nonlinear Programming"
-partNumber: 4
-chapterNumber: 24
 description: "First- and second-order optimality conditions for unconstrained NLP: stationary points, local minima, maxima, and saddle points."
 learningObjectives:
   - "Find stationary points by solving grad f(x) = 0."
   - "Classify stationary points using Hessian eigenvalues (positive definite, negative definite, indefinite)."
 prerequisites:
-  - "Chapter 23: Why Nonlinear Programming?"
+  - "[[NLP-01|title]]"
 readingTime: "24 min"
 ---
 
@@ -47,7 +44,7 @@ generalizes $\frac{d}{dx}\left(\frac{1}{2} q x^2 - bx + c\right) = qx - b$ clean
 
 ## 2. Worked Examples & Interactive Descent
 
-<WorkedExample number="24.1" title="Solving and Certifying a 2D Quadratic Bowl">
+<WorkedExample title="Solving and Certifying a 2D Quadratic Bowl">
 #### 1. Problem Setup
 Minimize $f(x_1, x_2) = x_1^2 + 2x_2^2 - 4x_1 - 8x_2 + 15$ over $\mathbb{R}^2$.
 
@@ -58,7 +55,7 @@ Minimize $f(x_1, x_2) = x_1^2 + 2x_2^2 - 4x_1 - 8x_2 + 15$ over $\mathbb{R}^2$.
 3. **Evaluate Optimal Value:** $f(2, 2) = 4 + 2(4) - 4(2) - 8(2) + 15 = 4 + 8 - 8 - 16 + 15 = 3$.
 </WorkedExample>
 
-<WorkedExample number="24.2" title="Counterexample: Flat Inflection Point (f'' = 0)">
+<WorkedExample title="Counterexample: Flat Inflection Point (f'' = 0)">
 #### 1. Why $f'(x^*) = 0$ and $f''(x^*) \ge 0$ Are Not Sufficient
 Test $f(x) = x^3$ at $x = 0$: $f'(0) = 3(0)^2 = 0$ and $f''(0) = 6(0) = 0$. Yet $f(-0.1) = -0.001 < 0 = f(0) < +0.001 = f(+0.1)$: sliding left strictly lowers $f$, so $x = 0$ is an **inflection point**, not a minimum! Compare with $g(x) = x^4$ ($g''(0) = 0$ too, yet $g(x) \ge 0$ everywhere—a minimum). You must check higher-order derivatives when $f''(x^*) = 0$.
 </WorkedExample>
@@ -89,7 +86,7 @@ Test $f(x) = x^3$ at $x = 0$: $f'(0) = 3(0)^2 = 0$ and $f''(0) = 6(0) = 0$. Yet 
 
 ## Exercises
 
-<Exercise number="24.1" level="Beginner" title="1D Stationary Points">
+<Exercise level="Beginner" title="1D Stationary Points">
 Find all stationary points of $f(x) = x^3 - 6x^2 + 9x + 1$ and classify them.
 <ExpandableSolution>
 
@@ -112,7 +109,7 @@ Find all stationary points of $f(x) = x^3 - 6x^2 + 9x + 1$ and classify them.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="24.2" level="Intermediate" title="Stationary Point Test">
+<Exercise level="Intermediate" title="Stationary Point Test">
 Find and classify the stationary point of $f(x, y) = x^2 - 4x + y^2 + 6y$.
 <ExpandableSolution>
 
@@ -132,7 +129,7 @@ Find and classify the stationary point of $f(x, y) = x^2 - 4x + y^2 + 6y$.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="24.3" level="Intermediate" title="2D Saddle Point Detection">
+<Exercise level="Intermediate" title="2D Saddle Point Detection">
 Classify $(0, 0)$ for $f(x, y) = x^2 + 4xy + y^2$.
 <ExpandableSolution>
 
@@ -157,7 +154,7 @@ Classify $(0, 0)$ for $f(x, y) = x^2 + 4xy + y^2$.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="24.4" level="Intermediate" title="Least-Squares Linear Regression">
+<Exercise level="Intermediate" title="Least-Squares Linear Regression">
 Given points $(1, 2)$ and $(3, 4)$, find slope $w$ minimizing $L(w) = (w \cdot 1 - 2)^2 + (w \cdot 3 - 4)^2$.
 <ExpandableSolution>
 
@@ -179,7 +176,7 @@ Given points $(1, 2)$ and $(3, 4)$, find slope $w$ minimizing $L(w) = (w \cdot 1
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="24.5" level="Advanced" title="Multiple Local Minima">
+<Exercise level="Advanced" title="Multiple Local Minima">
 Show that $f(x) = x^4 - 4x^2 + x$ has two local minima and one local maximum.
 <ExpandableSolution>
 

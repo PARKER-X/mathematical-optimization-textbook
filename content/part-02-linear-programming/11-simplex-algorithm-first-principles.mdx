@@ -1,17 +1,14 @@
 ---
+id: LP-05
 title: "Simplex Algorithm — First Principles"
 slug: "simplex-algorithm-first-principles"
-part: "part-02-linear-programming"
-partTitle: "Part II: Linear Programming"
-partNumber: 2
-chapterNumber: 11
 description: "Deriving the Simplex algorithm from Basic Feasible Solutions, reduced costs, minimum ratio tests, pivot operations, degeneracy, and Bland's rule."
 learningObjectives:
   - "Identify Basic Feasible Solutions (BFS) and basis matrices B."
   - "Compute reduced costs and perform Simplex pivots by hand."
   - "Explain degeneracy, cycling, and Bland's anti-cycling rule."
 prerequisites:
-  - "Chapter 10: Standard Form and Canonical Form"
+  - "[[LP-04|title]]"
 readingTime: "30 min"
 ---
 
@@ -29,7 +26,7 @@ Substituting into $Z = c_B^T x_B + c_N^T x_N$ gives:
 
 <EquationBlock
   tex="Z = c_B^T B^{-1}b + \left(c_N^T - c_B^T B^{-1} N\right) x_N"
-  number="11.1"
+  label="reduced-cost"
   caption="Simplex objective in terms of non-basic variables; the coefficient vector is the reduced cost."
 />
 
@@ -56,7 +53,7 @@ Substituting into $Z = c_B^T x_B + c_N^T x_N$ gives:
 
 ## 3. Manual Worked Simplex Tableaus
 
-<WorkedExample number="11.1" title="Step-by-Step 2x2 Simplex Pivots">
+<WorkedExample label="pivots" title="Step-by-Step 2x2 Simplex Pivots">
 Maximize $Z = 40x_1 + 30x_2$ subject to:
 $$2x_1 + x_2 + s_1 = 10 \quad (R_1), \qquad x_1 + 2x_2 + s_2 = 11 \quad (R_2), \qquad x_1, x_2, s_1, s_2 \ge 0.$$
 Write the objective equation as $R_0:\; Z - 40x_1 - 30x_2 = 0$. In this $Z$-row convention, the $R_0$ coefficient of variable $j$ equals $-\bar{c}_j$, so a **negative** entry in $R_0$ signals a positive reduced cost ($\bar{c}_j > 0$) that improves $Z$.
@@ -114,7 +111,7 @@ Basic solution: $(x_1^*, x_2^*, s_1^*, s_2^*) = (3, 4, 0, 0)$, $Z^* = 240$.
 - **Dual & $B^{-1}$ bonus check:** Reading the slack columns $(s_1, s_2)$ in $R_1, R_2$ gives $B^{-1} = \begin{bmatrix} 2/3 & -1/3 \\ -1/3 & 2/3 \end{bmatrix}$, and reading $R_0$ under $(s_1, s_2)$ directly yields the dual shadow prices $y_1^* = 50/3, \; y_2^* = 20/3$ (matching $2y_1 + y_2 = 40, \; y_1 + 2y_2 = 30$). Feasibility & objective check: $2(3) + 4 = 10$, $3 + 2(4) = 11$, $Z^* = 40(3) + 30(4) = 240$.
 </WorkedExample>
 
-<WorkedExample number="11.2" title="Degeneracy Counterexample (Zero Step Size Pivot)">
+<WorkedExample title="Degeneracy Counterexample (Zero Step Size Pivot)">
 #### 1. How Degeneracy Occurs Geometrically
 Suppose three 2D constraint lines intersect at the exact same corner $(4, 0)$: $x_1 \le 4$, $x_1 + x_2 \le 4$, and $2x_1 + x_2 \le 8$.
 
@@ -123,7 +120,7 @@ At vertex $(4, 0)$, both $s_1 = 0$ and $s_2 = 0$, yet one of them stays in the b
 </WorkedExample>
 
 <NumericCheck
-  prompt="In Worked Example 11.1 at BFS (5, 0) where x1 = 5 - 0.5*x2 - 0.5*s1, what is the reduced cost c_bar_2 of x2 (c2 = 30, c1 = 40)?"
+  prompt="In [[#pivots]] at BFS (5, 0) where x1 = 5 - 0.5*x2 - 0.5*s1, what is the reduced cost c_bar_2 of x2 (c2 = 30, c1 = 40)?"
   answer={10}
   hint="Substitute x1 = 5 - 0.5*x2 into Z = 40*x1 + 30*x2."
   explanation="Z = 40(5 - 0.5*x2) + 30*x2 = 200 + (30 - 20)*x2 = 200 + 10*x2, so c_bar_2 = +10."
@@ -148,12 +145,12 @@ At vertex $(4, 0)$, both $s_1 = 0$ and $s_2 = 0$, yet one of them stays in the b
 
 ## Exercises
 
-<Exercise number="11.1" level="Beginner" title="Entering Variable Selection">
+<Exercise level="Beginner" title="Entering Variable Selection">
 In a maximization tableau, non-basic reduced costs are $\bar{c}_2 = -4$, $\bar{c}_3 = +7$, $\bar{c}_4 = +2$. Which variable enters under Dantzig's largest-coefficient rule vs. Bland's rule?
 <ExpandableSolution>
 
 #### 1. Intuition & Geometric Meaning
-From Eq. (11.1), the objective written in terms of the non-basic variables is $Z = Z_0 + \bar{c}_2 x_2 + \bar{c}_3 x_3 + \bar{c}_4 x_4$. For maximization, moving along edge $x_j$ increases profit if and only if $\bar{c}_j > 0$. Here $\bar{c}_2 = -4 < 0$ is a **downhill** edge (losing $4$ profit units per unit of $x_2$), while $x_3$ and $x_4$ are both **uphill** edges. **Dantzig's rule** greedily picks the steepest per-unit uphill slope, whereas **Bland's rule** picks the lowest index among uphill edges to guarantee finite termination without cycling.
+From <Ref to="#reduced-cost" />, the objective written in terms of the non-basic variables is $Z = Z_0 + \bar{c}_2 x_2 + \bar{c}_3 x_3 + \bar{c}_4 x_4$. For maximization, moving along edge $x_j$ increases profit if and only if $\bar{c}_j > 0$. Here $\bar{c}_2 = -4 < 0$ is a **downhill** edge (losing $4$ profit units per unit of $x_2$), while $x_3$ and $x_4$ are both **uphill** edges. **Dantzig's rule** greedily picks the steepest per-unit uphill slope, whereas **Bland's rule** picks the lowest index among uphill edges to guarantee finite termination without cycling.
 
 #### 2. Symbols & Units
 - Non-basic variables: $x_2, x_3, x_4$ (activity units, currently $0$).
@@ -177,7 +174,7 @@ Increasing $x_3$ from $0$ to $\theta > 0$ while keeping $x_2 = x_4 = 0$ changes 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="11.2" level="Intermediate" title="Ratio Test Execution">
+<Exercise level="Intermediate" title="Ratio Test Execution">
 Basic variables are $x_B = [12, 8, 15]^T$ and the entering column is $d = B^{-1} a_j = [3, -2, 5]^T$. Compute $\theta^*$ and identify the leaving row.
 <ExpandableSolution>
 
@@ -209,7 +206,7 @@ Row 3 hits $0$ exactly while Rows 1 and 2 remain strictly positive ($3$ and $14$
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="11.3" level="Intermediate" title="Unboundedness in Simplex">
+<Exercise level="Intermediate" title="Unboundedness in Simplex">
 During a Simplex pivot for maximization, $\bar{c}_j > 0$, but every entry of $d = B^{-1}a_j$ is $\le 0$. What does this mean?
 <ExpandableSolution>
 
@@ -238,7 +235,7 @@ By Weak Duality, if any dual feasible solution $y$ existed ($A^T y \ge c$), then
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="11.4" level="Intermediate" title="Complete Manual Simplex Solve">
+<Exercise level="Intermediate" title="Complete Manual Simplex Solve">
 Solve by hand: $\max \; 3x_1 + 2x_2$ s.t. $x_1 + x_2 \le 4$, $x_1 \le 2$, $x_1, x_2 \ge 0$.
 <ExpandableSolution>
 
@@ -284,7 +281,7 @@ $$x_1 + x_2 + s_1 = 4 \quad (\text{Row 1}), \qquad x_1 + s_2 = 2 \quad (\text{Ro
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="11.5" level="Advanced" title="Computing c_bar Matrix Formula">
+<Exercise level="Advanced" title="Computing c_bar Matrix Formula">
 Given basis $B = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$, $c_B = [40, 30]^T$, and non-basic slack column $a_{s_1} = [1, 0]^T$ ($c_{s_1} = 0$), compute $\bar{c}_{s_1} = 0 - c_B^T B^{-1} a_{s_1}$.
 <ExpandableSolution>
 

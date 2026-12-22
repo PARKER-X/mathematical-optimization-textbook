@@ -1,17 +1,14 @@
 ---
+id: IP-07
 title: "Cutting Plane Methods"
 slug: "cutting-plane-methods"
-part: "part-03-integer-programming"
-partTitle: "Part III: Integer and Mixed-Integer Programming"
-partNumber: 3
-chapterNumber: 21
 description: "Slicing off fractional LP vertices without removing integer solutions: valid inequalities, Gomory cuts, knapsack cover cuts, and Branch-and-Cut."
 learningObjectives:
   - "Define valid inequalities and separation problems."
   - "Derive a knapsack cover inequality and Gomory fractional cut."
   - "Explain how Branch-and-Cut powers modern MILP engines."
 prerequisites:
-  - "Chapter 20: Branch and Bound"
+  - "[[IP-06|title]]"
 readingTime: "24 min"
 ---
 
@@ -44,7 +41,7 @@ Instead of branching immediately, a **cutting plane** is a linear inequality $a^
 
 ## 2. Worked Examples: Cover Cuts & Gomory Cuts
 
-<WorkedExample number="21.1" title="Knapsack Cover Inequality from First Principles">
+<WorkedExample title="Knapsack Cover Inequality from First Principles">
 #### 1. Problem Setup
 Suppose a cargo drone has capacity $10\text{ kg}$ and three parcels weighing $[6, 6, 5]\text{ kg}$:
 $$6z_1 + 6z_2 + 5z_3 \le 10, \qquad z_1, z_2, z_3 \in \{0, 1\}.$$
@@ -56,7 +53,7 @@ $$6z_1 + 6z_2 + 5z_3 \le 10, \qquad z_1, z_2, z_3 \in \{0, 1\}.$$
 3. Evaluate at the fractional LP point $(1, 2/3, 0)$: $1 + 2/3 = 1.67 > 1$ (violated!), slicing off the fractional vertex without deleting a single integer solution!
 </WorkedExample>
 
-<WorkedExample number="21.2" title="Deriving a Gomory Fractional Cut from a Simplex Row">
+<WorkedExample label="gomory-cut" title="Deriving a Gomory Fractional Cut from a Simplex Row">
 #### 1. Given Optimal Simplex Tableau Row
 Suppose an LP relaxation terminates with $x_1 \in \mathbb{Z}_{\ge 0}$ basic and non-basic slacks $s_1, s_2 \ge 0$:
 $$x_1 + 0.4 s_1 + 0.7 s_2 = 3.6.$$
@@ -71,7 +68,7 @@ $$x_1 + 0.4 s_1 + 0.7 s_2 = 3.6.$$
 
 ## 3. Gomory Mixed-Integer (GMI) & Mixed-Integer Rounding (MIR) Cuts
 
-Pure-integer Gomory cuts (like Worked Example 21.2) fail on general MILPs for two reasons:
+Pure-integer Gomory cuts (like <Ref to="#gomory-cut" />) fail on general MILPs for two reasons:
 1. **Continuous non-basic variables ($s_j \ge 0$):** Unlike integer variables, a continuous variable's integer part $\lfloor \bar{a}_j \rfloor s_j$ is *not* an integer, so it cannot be moved to the integer left-hand side.
 2. **Negative tableau coefficients ($\bar{a}_j < 0$):** If a row contains $-0.5 s_2$ on the LHS, moving it to the RHS adds $+0.5 s_2$, which prevents bounding the RHS above by $f_0 < 1$.
 
@@ -112,7 +109,7 @@ Because every term on both left-hand sides is non-negative and at least one of t
 $$\sum_{\substack{j \in N_{\mathcal{I}} \\ f_j \le f_0}} \frac{f_j}{f_0} x_j + \sum_{\substack{j \in N_{\mathcal{I}} \\ f_j > f_0}} \frac{1 - f_j}{1 - f_0} x_j + \sum_{\substack{j \in N_{\mathcal{C}} \\ \bar{a}_j \ge 0}} \frac{\bar{a}_j}{f_0} s_j + \sum_{\substack{j \in N_{\mathcal{C}} \\ \bar{a}_j < 0}} \frac{-\bar{a}_j}{1 - f_0} s_j \ge 1.$$
 At the current Simplex basis ($x_j = s_j = 0$ for all non-basics), the LHS equals $0 < 1$, slicing off the fractional vertex! Equivalently, applying the MIR inequality directly to the row as $\le \bar{b}_0$ and substituting out $x_0$ using the equality row reproduces the exact same GMI cut.
 
-<WorkedExample number="21.3" title="GMI & MIR Cut on a Mixed-Integer Tableau Row with Negative Coefficient">
+<WorkedExample title="GMI & MIR Cut on a Mixed-Integer Tableau Row with Negative Coefficient">
 #### 1. Given Optimal Simplex Row
 Suppose basic variable $x_1 \in \mathbb{Z}_{\ge 0}$, non-basic integer variables $x_2, x_3 \in \mathbb{Z}_{\ge 0}$, and continuous non-basic slacks $s_1, s_2 \ge 0$ satisfy:
 $$x_1 + 0.2 x_2 + 1.8 x_3 + 0.6 s_1 - 0.5 s_2 = 2.4.$$
@@ -160,7 +157,7 @@ Substituting $x_1 = 2.4 - 0.2 x_2 - 1.8 x_3 - 0.6 s_1 + 0.5 s_2$ yields $0.2 x_2
 
 ## Exercises
 
-<Exercise number="21.1" level="Beginner" title="Chvátal-Gomory Rounding">
+<Exercise level="Beginner" title="Chvátal-Gomory Rounding">
 If $2x_1 + 2x_2 \le 5$ and $x_1, x_2 \in \mathbb{Z}$, what valid inequality follows?
 <ExpandableSolution>
 
@@ -184,7 +181,7 @@ When $x_1$ and $x_2$ are integers, $2x_1 + 2x_2 = 2(x_1 + x_2)$ is always an *ev
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="21.2" level="Beginner" title="Minimal Cover Identification">
+<Exercise level="Beginner" title="Minimal Cover Identification">
 For $5z_1 + 4z_2 + 3z_3 \le 6$ ($z_i \in \{0,1\}$), list all minimal cover inequalities.
 <ExpandableSolution>
 
@@ -212,7 +209,7 @@ Notice that in the LP relaxation at $(z_1, z_2, z_3) = (1, 0.25, 0)$ (weight $5 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="21.3" level="Intermediate" title="Lifted Cover Cut">
+<Exercise level="Intermediate" title="Lifted Cover Cut">
 In $7z_1 + 5z_2 + 4z_3 + 3z_4 \le 11$ ($z_i \in \{0, 1\}$), $\{1, 2\}$ is a minimal cover ($z_1 + z_2 \le 1$). Can this cover inequality be lifted to include $z_3$ with a positive integer coefficient ($z_1 + z_2 + \alpha_3 z_3 \le 1, \; \alpha_3 \ge 1$)?
 <ExpandableSolution>
 
@@ -243,7 +240,7 @@ Sequential lifting strengthens a cover inequality $z_1 + z_2 \le 1$ by asking: "
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="21.4" level="Intermediate" title="Gomory Cut Construction">
+<Exercise level="Intermediate" title="Gomory Cut Construction">
 Derive the Gomory cut from the optimal Simplex row $x_2 + 0.25 s_1 + 0.5 s_2 = 2.75$ ($x_2 \in \mathbb{Z}$).
 <ExpandableSolution>
 
@@ -272,7 +269,7 @@ At the optimal Simplex tableau vertex, non-basic variables sit at $s_1 = s_2 = 0
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="21.5" level="Advanced" title="Separation Problem Meaning">
+<Exercise level="Advanced" title="Separation Problem Meaning">
 Why do solvers not add *all* $2^n$ cover inequalities upfront?
 <ExpandableSolution>
 

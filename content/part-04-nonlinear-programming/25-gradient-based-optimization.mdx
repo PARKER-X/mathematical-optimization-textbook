@@ -1,17 +1,14 @@
 ---
+id: NLP-03
 title: "Gradient-Based Optimization"
 slug: "gradient-based-optimization"
-part: "part-04-nonlinear-programming"
-partTitle: "Part IV: Nonlinear Programming"
-partNumber: 4
-chapterNumber: 25
 description: "Gradient descent, backtracking line search, momentum intuition, Newton's method, BFGS / L-BFGS quasi-Newton methods, and trust-region algorithms."
 learningObjectives:
   - "Derive Gradient Descent and Newton's step from Taylor approximations."
   - "Diagnose step-size oscillation and divergence interactively."
   - "Compare O(n) gradient descent vs. O(n^3) Newton vs. BFGS/L-BFGS."
 prerequisites:
-  - "Chapter 24: Unconstrained Nonlinear Optimization"
+  - "[[NLP-02|title]]"
 readingTime: "28 min"
 ---
 
@@ -25,11 +22,11 @@ Merely requiring $f(x_k + \alpha d_k) < f(x_k)$ is too weak—tiny reductions ca
 
 <EquationBlock
   tex="f(x_k + \alpha d_k) \le f(x_k) + c_1 \alpha \nabla f(x_k)^T d_k"
-  number="25.1"
+  label="armijo"
   caption="Armijo sufficient-decrease condition for step size alpha > 0."
 />
 
-**Backtracking algorithm:** Start from a trial step $\alpha = \alpha_0$ (typically $\alpha_0 = 1$ for Newton/BFGS) and repeatedly shrink $\alpha \leftarrow \rho \alpha$ ($\rho \in (0, 1)$, e.g., $\rho = 0.5$) until Equation (24.1) holds. Because $c_1 < 1$ and $\nabla f(x_k)^T d_k < 0$,
+**Backtracking algorithm:** Start from a trial step $\alpha = \alpha_0$ (typically $\alpha_0 = 1$ for Newton/BFGS) and repeatedly shrink $\alpha \leftarrow \rho \alpha$ ($\rho \in (0, 1)$, e.g., $\rho = 0.5$) until <Ref to="#armijo" as="long" /> holds. Because $c_1 < 1$ and $\nabla f(x_k)^T d_k < 0$,
 $$\lim_{\alpha \to 0^+} \frac{f(x_k + \alpha d_k) - f(x_k)}{\alpha} = \nabla f(x_k)^T d_k < c_1 \nabla f(x_k)^T d_k,$$
 so the $o(\alpha)$ curvature error vanishes faster than the linear gap $(1 - c_1)\alpha |\nabla f(x_k)^T d_k|$, guaranteeing finite termination at every non-stationary point. Explore step size $\eta$ in 1D below:
 
@@ -41,7 +38,6 @@ In narrow elliptical valleys ($f(x, y) = 0.5x^2 + 5y^2$), the gradient points mo
 
 <EquationBlock
   tex="x_{k+1} = x_k - \left[\nabla^2 f(x_k)\right]^{-1} \nabla f(x_k)"
-  number="25.2"
   caption="Newton's step using inverse Hessian curvature."
 />
 
@@ -61,7 +57,6 @@ To build a local quadratic model $m_{k+1}(d) = f(x_{k+1}) + \nabla f(x_{k+1})^T 
 
 <EquationBlock
   tex="B_{k+1} s_k = y_k \qquad \Longleftrightarrow \qquad H_{k+1} y_k = s_k"
-  number="25.3"
   caption="Quasi-Newton secant equation enforcing curvature consistency along step s_k."
 />
 
@@ -77,7 +72,7 @@ For very large $n$, **L-BFGS** drops the $O(n^2)$ matrix $H_k$ entirely and comp
 
 ## 4. Worked Examples & Python BFGS
 
-<WorkedExample number="25.1" title="Gradient Descent vs. Newton Step Side by Side">
+<WorkedExample title="Gradient Descent vs. Newton Step Side by Side">
 #### 1. Problem Setup
 Minimize $f(x) = x^4 - 6x^2 + 4x$ starting from $x_0 = 2$.
 
@@ -90,7 +85,7 @@ Minimize $f(x) = x^4 - 6x^2 + 4x$ starting from $x_0 = 2$.
 </WorkedExample>
 
 <PythonCode
-  filename="ch25_bfgs_vs_gd.py"
+  filename="bfgs_vs_gd.py"
   code={`from scipy.optimize import minimize
 
 def rosenbrock(v):
@@ -126,7 +121,7 @@ print("BFGS nit:", res.nit, "x*:", res.x, "f(x*):", res.fun)`}
 
 ## Exercises
 
-<Exercise number="25.1" level="Beginner" title="Step-Size Limit">
+<Exercise level="Beginner" title="Step-Size Limit">
 For $f(x) = \frac{1}{2} L x^2$, for what learning rates $\eta$ does $x_{k+1} = x_k - \eta L x_k = (1 - \eta L) x_k$ converge?
 <ExpandableSolution>
 
@@ -151,7 +146,7 @@ For $f(x) = \frac{1}{2} L x^2$, for what learning rates $\eta$ does $x_{k+1} = x
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="25.2" level="Beginner" title="Exact Line Search Step">
+<Exercise level="Beginner" title="Exact Line Search Step">
 For $f(x) = (x - 3)^2$, starting at $x_0 = 7$, what step size $\eta$ reaches $x^* = 3$ in 1 gradient step?
 <ExpandableSolution>
 
@@ -173,7 +168,7 @@ For $f(x) = (x - 3)^2$, starting at $x_0 = 7$, what step size $\eta$ reaches $x^
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="25.3" level="Intermediate" title="Newton Step in 2D">
+<Exercise level="Intermediate" title="Newton Step in 2D">
 Minimize $f(x_1, x_2) = 2x_1^2 + 8x_2^2$ starting at $(4, 2)$. Compute the Newton step $d = -H^{-1}\nabla f(4, 2)$.
 <ExpandableSolution>
 
@@ -196,7 +191,7 @@ $$\nabla f(\mathbf{x}) = \begin{bmatrix} \frac{\partial f}{\partial x_1} \\ \fra
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="25.4" level="Intermediate" title="Armijo Backtracking Condition">
+<Exercise level="Intermediate" title="Armijo Backtracking Condition">
 At $x = 2$ with $f(2) = 10$, $f'(2) = -4$, descent direction $d = +1$, and $c_1 = 0.1$, does trial step $\eta = 1$ with $f(3) = 9.8$ pass Armijo sufficient decrease $f(x + \eta d) \le f(x) + c_1 \eta f'(x) d$?
 <ExpandableSolution>
 
@@ -217,7 +212,7 @@ $$f(x + \eta d) \le f(x) + c_1 \eta f'(x) d.$$
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="25.5" level="Advanced" title="Newton on Nonconvex Saddle">
+<Exercise level="Advanced" title="Newton on Nonconvex Saddle">
 If $\nabla^2 f(x_k)$ has a negative eigenvalue, what goes wrong with pure Newton $x_{k+1} = x_k - H^{-1}\nabla f$?
 <ExpandableSolution>
 

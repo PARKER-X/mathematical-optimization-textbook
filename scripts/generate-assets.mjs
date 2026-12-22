@@ -1,49 +1,28 @@
 import fs from "fs";
 import path from "path";
-import matter from "gray-matter";
 import PDFDocument from "pdfkit";
+import { findTypedNumbers, loadBook } from "../src/lib/book.mjs";
 
 const ROOT = process.cwd();
-const CONTENT_DIR = path.join(ROOT, "content");
 const PUBLIC_DIR = path.join(ROOT, "public");
 
 if (!fs.existsSync(PUBLIC_DIR)) {
   fs.mkdirSync(PUBLIC_DIR, { recursive: true });
 }
 
-function collectChapters() {
-  const chapters = [];
-  if (!fs.existsSync(CONTENT_DIR)) return chapters;
-
-  const entries = fs.readdirSync(CONTENT_DIR, { withFileTypes: true });
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    const dir = path.join(CONTENT_DIR, entry.name);
-    const files = fs
-      .readdirSync(dir)
-      .filter((f) => f.endsWith(".mdx") || f.endsWith(".md"));
-
-    for (const file of files) {
-      const raw = fs.readFileSync(path.join(dir, file), "utf-8");
-      const { data, content } = matter(raw);
-      chapters.push({
-        title: String(data.title ?? "Untitled"),
-        slug: String(data.slug ?? file.replace(/\.mdx?$/, "")),
-        part: String(data.part ?? entry.name),
-        partTitle: String(data.partTitle ?? "Part"),
-        partNumber: Number(data.partNumber ?? 1),
-        chapterNumber: Number(data.chapterNumber ?? 1),
-        description: String(data.description ?? ""),
-        learningObjectives: Array.isArray(data.learningObjectives)
-          ? data.learningObjectives.map(String)
-          : [],
-        readingTime: String(data.readingTime ?? "20 min"),
-        content,
-      });
-    }
+/** Interface text gets its numbers from book-order.mjs too, so none may be typed there. */
+function checkInterfaceText() {
+  const typed = fs
+    .readdirSync(path.join(ROOT, "src"), { recursive: true })
+    .filter((file) => /\.tsx?$/.test(file))
+    .flatMap((file) =>
+      findTypedNumbers(fs.readFileSync(path.join(ROOT, "src", file), "utf-8")).map(
+        ({ line, match }) => `src/${file.replaceAll("\\", "/")}:${line}: "${match}"`
+      )
+    );
+  if (typed.length > 0) {
+    throw new Error(`Use refText() instead of typed numbers:\n  ${typed.join("\n  ")}`);
   }
-
-  return chapters.sort((a, b) => a.chapterNumber - b.chapterNumber);
 }
 
 function stripTex(tex) {
@@ -538,7 +517,8 @@ function generatePdf(chapters) {
   });
 }
 
-const chapters = collectChapters();
+checkInterfaceText();
+const chapters = loadBook().map((ch) => ({ ...ch, content: ch.plainContent }));
 generateSearchIndex(chapters);
 await generatePdf(chapters);
 

@@ -1,10 +1,7 @@
 ---
+id: START-01
 title: "The History, Applications & Landscape of Operations Research"
 slug: "history-of-operations-research"
-part: "part-01-foundations"
-partTitle: "Part I: Mathematical Foundations"
-partNumber: 1
-chapterNumber: 1
 description: "The complete origin story of Operations Research—from Erlang, Kantorovich, WWII radar rooms, and Dantzig's Simplex to modern MIP and SaaS—plus flagship industry applications, a map of classical OR problems and algorithms, how they connect, and the modern solver and literature ecosystem."
 learningObjectives:
   - "Trace the historical evolution of Operations Research from 1909–1939 industrial roots and WWII 'Blackett's Circus' to modern cloud solvers."
@@ -23,10 +20,10 @@ readingTime: "34 min"
 ### Era I: Pre-OR Industrial & Mathematical Roots (1909–1939)
 Long before the name "Operations Research" was coined, four pioneers laid its mathematical cornerstones while solving concrete operational problems:
 
-- **1909–1917 — Agner Krarup Erlang (Queuing Theory):** Working at the Copenhagen Telephone Company, Danish engineer A. K. Erlang derived the exact probability formulas (**Erlang-B** and **Erlang-C**) predicting how many callers wait when switchboard operators are busy—founding **Queuing Theory** (still used in call centers, hospital ERs, and cloud autoscaling today; Chapter 37).
-- **1913 — Ford Whitman Harris (Economic Order Quantity):** In a four-page article in *Factory, The Magazine of Management*, Harris balanced fixed machine setup costs against warehouse holding costs to derive the **Economic Order Quantity (EOQ)** square-root law, $Q^* = \sqrt{2KD/h}$—the birth of scientific **Inventory Optimization** (Chapter 32).
-- **1928 — John von Neumann (Minimax Game Theory):** Von Neumann proved the Minimax Theorem for two-player zero-sum games, establishing the duality between opposing decision-makers (Chapter 38).
-- **1939 — Leonid Kantorovich (Linear Resource Allocation & Dual Multipliers):** In his landmark monograph *The Mathematical Method of Production Planning and Organization*, Soviet mathematician Leonid Kantorovich formulated linear optimization models for plywood peeling mills, metal cutting, and freight routing. Crucially, he invented **"resolving multipliers"**—the earliest form of **dual shadow prices** (Chapter 13)—earning the 1975 Nobel Memorial Prize in Economic Sciences alongside Tjalling Koopmans.
+- **1909–1917 — Agner Krarup Erlang (Queuing Theory):** Working at the Copenhagen Telephone Company, Danish engineer A. K. Erlang derived the exact probability formulas (**Erlang-B** and **Erlang-C**) predicting how many callers wait when switchboard operators are busy—founding **Queuing Theory** (still used in call centers, hospital ERs, and cloud autoscaling today; <Ref to="STO-01" />).
+- **1913 — Ford Whitman Harris (Economic Order Quantity):** In a four-page article in *Factory, The Magazine of Management*, Harris balanced fixed machine setup costs against warehouse holding costs to derive the **Economic Order Quantity (EOQ)** square-root law, $Q^* = \sqrt{2KD/h}$—the birth of scientific **Inventory Optimization** (<Ref to="APP-01" />).
+- **1928 — John von Neumann (Minimax Game Theory):** Von Neumann proved the Minimax Theorem for two-player zero-sum games, establishing the duality between opposing decision-makers (<Ref to="GAM-04" />).
+- **1939 — Leonid Kantorovich (Linear Resource Allocation & Dual Multipliers):** In his landmark monograph *The Mathematical Method of Production Planning and Organization*, Soviet mathematician Leonid Kantorovich formulated linear optimization models for plywood peeling mills, metal cutting, and freight routing. Crucially, he invented **"resolving multipliers"**—the earliest form of **dual shadow prices** (<Ref to="LP-08" />)—earning the 1975 Nobel Memorial Prize in Economic Sciences alongside Tjalling Koopmans.
 
 ### Era II: World War II & the Birth of "Operational Research" (1939–1945)
 Operations Research emerged as an organized discipline in Britain during the existential crisis of World War II:
@@ -40,20 +37,20 @@ Operations Research emerged as an organized discipline in Britain during the exi
 ### Era III: The Golden Age of Mathematical Programming (1947–1959)
 After WWII, peacetime airlines, oil refineries, manufacturers, and governments realized that the exact same mathematical tools could optimize factories, supply chains, and power grids:
 
-- **1947 — George Dantzig & the Simplex Method:** Working in the U.S. Air Force's Project SCOOP, George Dantzig formulated general **Linear Programming (LP)** and invented the **Simplex Method** (Chapters 11–12). For the first time, planners could solve multi-hundred-variable allocation problems—including George Stigler's 1945 minimum-cost diet benchmark and the massive logistics of the 1948–1949 **Berlin Airlift**—systematically on early computers.
-- **1948–1951 — Activity Analysis & KKT Conditions:** Tjalling Koopmans connected LP to economic equilibrium, while Harold Kuhn and Albert Tucker (1951)—building on William Karush's unpublished 1939 master's thesis—derived the **Karush–Kuhn–Tucker (KKT)** optimality conditions for nonlinear constraints (Chapter 26).
-- **1953–1957 — Richard Bellman & Dynamic Programming:** At the RAND Corporation, Richard Bellman formalized **Dynamic Programming (DP)**, the **Principle of Optimality**, and **Markov Decision Processes (MDPs)** (Chapters 36–37), laying the mathematical backbone for both sequential OR and modern reinforcement learning.
+- **1947 — George Dantzig & the Simplex Method:** Working in the U.S. Air Force's Project SCOOP, George Dantzig formulated general **Linear Programming (LP)** and invented the **Simplex Method** (<Ref to="LP-05..LP-06" />). For the first time, planners could solve multi-hundred-variable allocation problems—including George Stigler's 1945 minimum-cost diet benchmark and the massive logistics of the 1948–1949 **Berlin Airlift**—systematically on early computers.
+- **1948–1951 — Activity Analysis & KKT Conditions:** Tjalling Koopmans connected LP to economic equilibrium, while Harold Kuhn and Albert Tucker (1951)—building on William Karush's unpublished 1939 master's thesis—derived the **Karush–Kuhn–Tucker (KKT)** optimality conditions for nonlinear constraints (<Ref to="NLP-05" />).
+- **1953–1957 — Richard Bellman & Dynamic Programming:** At the RAND Corporation, Richard Bellman formalized **Dynamic Programming (DP)**, the **Principle of Optimality**, and **Markov Decision Processes (MDPs)** (<Ref to="DYN-01..STO-01" />), laying the mathematical backbone for both sequential OR and modern reinforcement learning.
 - **1954–1958 — Networks, Hungarian Matching, Cutting Planes & Dynamic Lot-Sizing:** Within five extraordinary years:
   - **1954:** Dantzig, Fulkerson, and Johnson solved a 49-city **Traveling Salesman Problem (TSP)** to proven optimality using linear programming and cutting planes.
-  - **1955:** Harold Kuhn published the **$O(n^3)$ Hungarian Algorithm** for one-to-one assignment, building on Dénes Kőnig and Jenő Egerváry (Chapter 31).
-  - **1956:** Lester Ford and Delbert Fulkerson proved the **Max-Flow Min-Cut Theorem** and launched modern **Network Flow** optimization (Chapter 31).
-  - **1958:** Ralph Gomory invented the first finite **Cutting-Plane Algorithm** for integer programming (Chapter 21), and Harvey Wagner and Thomson Whitin published their $O(T^2)$ **Dynamic Lot-Sizing** DP algorithm (Chapter 32).
+  - **1955:** Harold Kuhn published the **$O(n^3)$ Hungarian Algorithm** for one-to-one assignment, building on Dénes Kőnig and Jenő Egerváry (<Ref to="NET-01" />).
+  - **1956:** Lester Ford and Delbert Fulkerson proved the **Max-Flow Min-Cut Theorem** and launched modern **Network Flow** optimization (<Ref to="NET-01" />).
+  - **1958:** Ralph Gomory invented the first finite **Cutting-Plane Algorithm** for integer programming (<Ref to="IP-07" />), and Harvey Wagner and Thomson Whitin published their $O(T^2)$ **Dynamic Lot-Sizing** DP algorithm (<Ref to="APP-01" />).
 
 ### Era IV: Complexity, Interior-Point & the Modern MIP + SaaS Revolution (1960–Present)
-- **1960–1964 — Branch-and-Bound & Vehicle Routing:** Ailsa Land and Alison Doig (1960) introduced **Branch-and-Bound** (Chapter 20), and Geoff Clarke and John Wright (1964) introduced the **Savings Algorithm** for Vehicle Routing (Chapter 39).
+- **1960–1964 — Branch-and-Bound & Vehicle Routing:** Ailsa Land and Alison Doig (1960) introduced **Branch-and-Bound** (<Ref to="IP-06" />), and Geoff Clarke and John Wright (1964) introduced the **Savings Algorithm** for Vehicle Routing (<Ref to="BIG-06" />).
 - **1971–1972 — NP-Completeness (Cook & Karp):** Stephen Cook and Richard Karp proved that Knapsack, Set Cover, Scheduling, and TSP belong to the **NP-complete** class—explaining mathematically why network flows and LPs scale smoothly in polynomial time while integer routing/scheduling problems require tight formulations and clever branching.
-- **1979 & 1984 — Polynomial-Time LP (Khachiyan & Karmarkar):** Leonid Khachiyan proved LP is theoretically polynomial-time via the Ellipsoid Method (1979), and Narendra Karmarkar unveiled the practical **Interior-Point Method** (1984) that cuts through the interior of the feasible region rather than walking along polytope edges (Chapter 15).
-- **1990s–Present — The Million-Fold MIP Speedup & Optimization SaaS:** Combining presolve reductions, strong cutting planes, primal heuristics, conflict analysis, and parallel Branch-and-Cut delivered an estimated **million-fold algorithmic speedup** independent of faster CPUs! Today, permissive open-source solvers like **HiGHS** (inside Python's `scipy.optimize`), **Google OR-Tools**, and **CVXPY** empower software engineers to embed industrial-grade OR directly inside cloud **Optimization SaaS** products (Parts VI–VIII).
+- **1979 & 1984 — Polynomial-Time LP (Khachiyan & Karmarkar):** Leonid Khachiyan proved LP is theoretically polynomial-time via the Ellipsoid Method (1979), and Narendra Karmarkar unveiled the practical **Interior-Point Method** (1984) that cuts through the interior of the feasible region rather than walking along polytope edges (<Ref to="LP-10" />).
+- **1990s–Present — The Million-Fold MIP Speedup & Optimization SaaS:** Combining presolve reductions, strong cutting planes, primal heuristics, conflict analysis, and parallel Branch-and-Cut delivered an estimated **million-fold algorithmic speedup** independent of faster CPUs! Today, permissive open-source solvers like **HiGHS** (inside Python's `scipy.optimize`), **Google OR-Tools**, and **CVXPY** empower software engineers to embed industrial-grade OR directly inside cloud **Optimization SaaS** products (<Ref to="part:python-solvers..part:optimization-saas" />).
 
 ---
 
@@ -63,14 +60,14 @@ Every major physical and digital industry relies on Operations Research to turn 
 
 | Industry | Core Decision Problem | Classical OR Model & Algorithm | Real-World Impact |
 | :--- | :--- | :--- | :--- |
-| **Aviation & Airlines** | Match aircraft fleets to legs, build legal pilot/crew pairings, and price seats dynamically | **Set Partitioning MILP + Column Generation** (`Ch. 35`), Dynamic Pricing DP | Airlines routinely save `$50M–$300M+` per year on fuel, crew overtime, and seat yield. |
-| **Parcel & Last-Mile Logistics** | Route delivery vans with time windows, capacities, and pickup/drop-off rules | **VRPTW, Clarke–Wright, 2-Opt, ALNS** (`Ch. 39, 46`) | **UPS ORION** saves roughly `100M` miles and `10M` gallons of fuel annually. |
-| **Ride-Hailing & Dispatch** | Pair live drivers with riders or technicians to service calls in milliseconds | **Bipartite Matching / Hungarian & Min-Cost Flow** (`Ch. 31`) | Cuts empty deadhead driving and keeps rider wait times predictable. |
-| **Manufacturing & Fabrication** | Mix products under CNC/labor caps, sequence jobs, cut steel/wood bars with minimal scrap | **LP, Disjunctive Scheduling MILP, Cutting Stock Column Gen** (`Ch. 33, 35, 52`) | Reduces material scrap by `5%–15%` and raises machine throughput without new CapEx. |
-| **Retail & Supply Chain** | Decide warehouse locations, reorder quantities $(Q, R)$, and multi-echelon safety stock | **Facility Location MILP, EOQ, Newsvendor, Wagner-Whitin** (`Ch. 32, 46, 47`) | Cuts stockouts while freeing `15%–30%` of working capital trapped in excess inventory. |
-| **Energy & EV Fleets** | Commit power plants day-ahead, balance AC/DC transmission grids, shave battery peaks | **Unit Commitment MILP, OPF (SOCP/NLP), Peak-Shaving LP** (`Ch. 48, 52`) | Prevents blackouts, integrates wind/solar, and slashes commercial kW demand charges. |
-| **Healthcare & Public Sector** | Build kidney-exchange transplant chains, schedule operating rooms, place ambulances | **Cycle-Packing MILP, Nurse Rostering CP-SAT, Set Cover** (`Ch. 18, 52`) | Generates thousands of additional living-donor transplants and reduces ER wait times. |
-| **Finance, Ads & Cloud SaaS** | Optimize portfolio risk (Markowitz/CVaR), pace ad budgets, pack containers onto VMs | **Convex QP / CVaR LP, KKT Water-Filling, Bin-Packing MILP** (`Ch. 27, 48, 49`) | Controls tail risk, boosts conversion ROI, and lowers cloud server spend. |
+| **Aviation & Airlines** | Match aircraft fleets to legs, build legal pilot/crew pairings, and price seats dynamically | **Set Partitioning MILP + Column Generation** (<Ref to="BIG-01" as="short" />), Dynamic Pricing DP | Airlines routinely save `$50M–$300M+` per year on fuel, crew overtime, and seat yield. |
+| **Parcel & Last-Mile Logistics** | Route delivery vans with time windows, capacities, and pickup/drop-off rules | **VRPTW, Clarke–Wright, 2-Opt, ALNS** (<Ref to="BIG-06, APP-06" as="short" />) | **UPS ORION** saves roughly `100M` miles and `10M` gallons of fuel annually. |
+| **Ride-Hailing & Dispatch** | Pair live drivers with riders or technicians to service calls in milliseconds | **Bipartite Matching / Hungarian & Min-Cost Flow** (<Ref to="NET-01" as="short" />) | Cuts empty deadhead driving and keeps rider wait times predictable. |
+| **Manufacturing & Fabrication** | Mix products under CNC/labor caps, sequence jobs, cut steel/wood bars with minimal scrap | **LP, Disjunctive Scheduling MILP, Cutting Stock Column Gen** (<Ref to="APP-04, BIG-01, PROD-09" as="short" />) | Reduces material scrap by `5%–15%` and raises machine throughput without new CapEx. |
+| **Retail & Supply Chain** | Decide warehouse locations, reorder quantities $(Q, R)$, and multi-echelon safety stock | **Facility Location MILP, EOQ, Newsvendor, Wagner-Whitin** (<Ref to="APP-01, APP-06, APP-09" as="short" />) | Cuts stockouts while freeing `15%–30%` of working capital trapped in excess inventory. |
+| **Energy & EV Fleets** | Commit power plants day-ahead, balance AC/DC transmission grids, shave battery peaks | **Unit Commitment MILP, OPF (SOCP/NLP), Peak-Shaving LP** (<Ref to="APP-12, PROD-09" as="short" />) | Prevents blackouts, integrates wind/solar, and slashes commercial kW demand charges. |
+| **Healthcare & Public Sector** | Build kidney-exchange transplant chains, schedule operating rooms, place ambulances | **Cycle-Packing MILP, Nurse Rostering CP-SAT, Set Cover** (<Ref to="IP-03, PROD-09" as="short" />) | Generates thousands of additional living-donor transplants and reduces ER wait times. |
+| **Finance, Ads & Cloud SaaS** | Optimize portfolio risk (Markowitz/CVaR), pace ad budgets, pack containers onto VMs | **Convex QP / CVaR LP, KKT Water-Filling, Bin-Packing MILP** (<Ref to="NLP-07, APP-12, APP-15" as="short" />) | Controls tail risk, boosts conversion ROI, and lowers cloud server spend. |
 
 ---
 
@@ -80,44 +77,44 @@ To read any OR paper—or architect an Optimization SaaS—you must recognize th
 
 | Problem Family | Canonical Question | Core Mathematical Structure | Classical Algorithms | Complexity | Book Chapters |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **1. Linear Programming (LP)** | How to blend or allocate continuous resources? | Linear objective + linear inequalities ($Ax \le b, x \ge 0$) | **Simplex**, **Dual Simplex**, **Interior-Point (Barrier)** | Polynomial ($P$) | `Ch. 8–15, 41` |
-| **2. Network Flows & Matching** | How to route shortest paths, max flow, freight, or 1-to-1 pairs? | Graphs + **Totally Unimodular (TUM)** incidence matrices | **Dijkstra**, **Bellman-Ford**, **Edmonds-Karp**, **Kruskal/Prim**, **MODI/UV**, **Hungarian $O(n^3)$** | Polynomial ($P$) | `Ch. 31` |
-| **3. Integer & MILP** | Which yes/no sites to open, routes to drive, or batches to run? | Linear constraints + discrete $x \in \mathbb{Z}^n$ or $\{0, 1\}^n$ | **LP Relaxation**, **Branch-and-Bound**, **Gomory/Valid Cuts**, **CP-SAT** | NP-hard | `Ch. 16–22, 42` |
-| **4. Inventory & Lot-Sizing** | When and how much stock to order under fixed fees & demand risk? | Square-root cost trade-offs + time-indexed balance | **EOQ / EPQ**, **Newsvendor Critical Fractile**, **$(Q,R)$ Safety Stock**, **Wagner-Whitin DP** | $P$ (uncap.) / NP-hard (cap.) | `Ch. 32, 47` |
-| **5. Scheduling & Project Networks** | In what order to run jobs or crash tasks on shared machines? | Precedence DAGs + disjunctive non-overlap switches | **SPT / WSPT / EDD**, **Moore-Hodgson**, **Johnson's $F_2$**, **PERT/CPM**, **Disjunctive MILP** | $P$ (simple) / NP-hard | `Ch. 33` |
-| **6. Dynamic Programming (DP)** | How to make sequential decisions across stages over time? | Stage/state/action transitions ($V_t(s) = \max_a \{r + V_{t+1}\}$) | **Backward / Forward DP Recursion**, **Bellman Equation** | Poly in states (Curse of Dim.) | `Ch. 36` |
-| **7. Markov, Queuing & MDPs** | How long are waits, and how to control a random system over time? | Transition matrices $P$, Poisson/general arrivals, Bellman control | **Steady-State $\pi P = \pi$**, **Erlang-C**, **Value/Policy Iteration**, **MDP Dual LP** | Polynomial ($P$) | `Ch. 37` |
-| **8. Nonlinear & Conic (NLP)** | How to optimize curved physics, risk variance, or diminishing returns? | Smooth/convex curves ($\nabla f, \nabla^2 f$) or cones (QP/SOCP/SDP/GP) | **Gradient Descent**, **Newton / L-BFGS**, **KKT**, **Log-Barrier**, **SQP** | $P$ (Convex) / NP-hard (Nonconvex) | `Ch. 23–30, 43` |
-| **9. Uncertainty, Scale & Heuristics** | How to hedge unknown demand or solve million-variable routes fast? | Scenario recourse, uncertainty sets, block-angular structure | **SAA**, **CVaR LP**, **Bertsimas-Sim**, **Column Gen**, **Benders**, **2-Opt**, **SA / Tabu / ALNS** | Varies | `Ch. 34–35, 38–39` |
+| **1. Linear Programming (LP)** | How to blend or allocate continuous resources? | Linear objective + linear inequalities ($Ax \le b, x \ge 0$) | **Simplex**, **Dual Simplex**, **Interior-Point (Barrier)** | Polynomial ($P$) | <Ref to="LP-01..LP-10, SOL-02" as="short" /> |
+| **2. Network Flows & Matching** | How to route shortest paths, max flow, freight, or 1-to-1 pairs? | Graphs + **Totally Unimodular (TUM)** incidence matrices | **Dijkstra**, **Bellman-Ford**, **Edmonds-Karp**, **Kruskal/Prim**, **MODI/UV**, **Hungarian $O(n^3)$** | Polynomial ($P$) | <Ref to="NET-01" as="short" /> |
+| **3. Integer & MILP** | Which yes/no sites to open, routes to drive, or batches to run? | Linear constraints + discrete $x \in \mathbb{Z}^n$ or $\{0, 1\}^n$ | **LP Relaxation**, **Branch-and-Bound**, **Gomory/Valid Cuts**, **CP-SAT** | NP-hard | <Ref to="IP-01..IP-08, SOL-03" as="short" /> |
+| **4. Inventory & Lot-Sizing** | When and how much stock to order under fixed fees & demand risk? | Square-root cost trade-offs + time-indexed balance | **EOQ / EPQ**, **Newsvendor Critical Fractile**, **$(Q,R)$ Safety Stock**, **Wagner-Whitin DP** | $P$ (uncap.) / NP-hard (cap.) | <Ref to="APP-01, APP-09" as="short" /> |
+| **5. Scheduling & Project Networks** | In what order to run jobs or crash tasks on shared machines? | Precedence DAGs + disjunctive non-overlap switches | **SPT / WSPT / EDD**, **Moore-Hodgson**, **Johnson's $F_2$**, **PERT/CPM**, **Disjunctive MILP** | $P$ (simple) / NP-hard | <Ref to="APP-04" as="short" /> |
+| **6. Dynamic Programming (DP)** | How to make sequential decisions across stages over time? | Stage/state/action transitions ($V_t(s) = \max_a \{r + V_{t+1}\}$) | **Backward / Forward DP Recursion**, **Bellman Equation** | Poly in states (Curse of Dim.) | <Ref to="DYN-01" as="short" /> |
+| **7. Markov, Queuing & MDPs** | How long are waits, and how to control a random system over time? | Transition matrices $P$, Poisson/general arrivals, Bellman control | **Steady-State $\pi P = \pi$**, **Erlang-C**, **Value/Policy Iteration**, **MDP Dual LP** | Polynomial ($P$) | <Ref to="STO-01" as="short" /> |
+| **8. Nonlinear & Conic (NLP)** | How to optimize curved physics, risk variance, or diminishing returns? | Smooth/convex curves ($\nabla f, \nabla^2 f$) or cones (QP/SOCP/SDP/GP) | **Gradient Descent**, **Newton / L-BFGS**, **KKT**, **Log-Barrier**, **SQP** | $P$ (Convex) / NP-hard (Nonconvex) | <Ref to="NLP-01..BIG-09, SOL-04" as="short" /> |
+| **9. Uncertainty, Scale & Heuristics** | How to hedge unknown demand or solve million-variable routes fast? | Scenario recourse, uncertainty sets, block-angular structure | **SAA**, **CVaR LP**, **Bertsimas-Sim**, **Column Gen**, **Benders**, **2-Opt**, **SA / Tabu / ALNS** | Varies | <Ref to="UNC-02..BIG-01, GAM-04..BIG-06" as="short" /> |
 
 ---
 
 ## 4. How All OR Problems Connect: The Structural Family Tree
 
-Beginners often see OR as dozens of unrelated formulas. In reality, **every major OR problem grows out of one unified mathematical tree** (`Figure 1.1`):
+Beginners often see OR as dozens of unrelated formulas. In reality, **every major OR problem grows out of one unified mathematical tree** (<Ref to="#or-map" />):
 
-<MermaidDiagram
+<MermaidDiagram label="or-map"
   chart={`flowchart TD
-    LP["1. Linear Programming (LP)\nSimplex & Interior-Point (Ch. 8-15)"] --> NET["2. Network Flows & Hungarian\nTUM Incidence Graphs = Free Integers! (Ch. 31)"]
-    LP --> MILP["3. Integer & MILP\nAdd Binary/Integer Decisions (Ch. 16-22)"]
-    LP --> CONIC["4. Convex & Conic NLP\nAdd Curves: QP, SOCP, GP, SDP (Ch. 23-30)"]
-    LP --> UNCERT["5. Stochastic, Robust & Games\nAdd Scenarios, CVaR, Zero-Sum Duals (Ch. 34, 38)"]
+    LP["1. Linear Programming (LP)\nSimplex & Interior-Point ([[LP-01..LP-10|short]])"] --> NET["2. Network Flows & Hungarian\nTUM Incidence Graphs = Free Integers! ([[NET-01|short]])"]
+    LP --> MILP["3. Integer & MILP\nAdd Binary/Integer Decisions ([[IP-01..IP-08|short]])"]
+    LP --> CONIC["4. Convex & Conic NLP\nAdd Curves: QP, SOCP, GP, SDP ([[NLP-01..BIG-09|short]])"]
+    LP --> UNCERT["5. Stochastic, Robust & Games\nAdd Scenarios, CVaR, Zero-Sum Duals ([[UNC-02, GAM-04|short]])"]
     NET -->|"Add side constraints / multiple commodities"| MILP
-    MILP -->|"Scale to millions of routes/patterns"| DECOMP["6. Decomposition & Matheuristics\nColumn Gen, Benders, Branch-and-Price, ALNS (Ch. 35, 39)"]
-    DP["7. Dynamic Programming & MDPs\nSequential Bellman Recursion (Ch. 36-37)"] -->|"Pricing Subproblems & Lot-Sizing"| DECOMP
+    MILP -->|"Scale to millions of routes/patterns"| DECOMP["6. Decomposition & Matheuristics\nColumn Gen, Benders, Branch-and-Price, ALNS ([[BIG-01, BIG-06|short]])"]
+    DP["7. Dynamic Programming & MDPs\nSequential Bellman Recursion ([[DYN-01..STO-01|short]])"] -->|"Pricing Subproblems & Lot-Sizing"| DECOMP
     DP -->|"Control under Uncertainty"| UNCERT
-    NET -->|"VRP, Facility & Scheduling"| SaaS["8. Python Solvers & Production OR SaaS\nHiGHS, OR-Tools, CVXPY, FastAPI, 4 Micro-SaaS (Ch. 40-52)"]
+    NET -->|"VRP, Facility & Scheduling"| SaaS["8. Python Solvers & Production OR SaaS\nHiGHS, OR-Tools, CVXPY, FastAPI, 4 Micro-SaaS ([[SOL-01..PROD-09|short]])"]
     DECOMP --> SaaS
     CONIC --> SaaS
     UNCERT --> SaaS`}
-  caption="Figure 1.1: How every classical OR problem connects—from polynomial-time LPs and TUM networks to MILP, Dynamic Programming, Uncertainty, Decomposition, and Production SaaS."
+  caption="How every classical OR problem connects—from polynomial-time LPs and TUM networks to MILP, Dynamic Programming, Uncertainty, Decomposition, and Production SaaS."
 />
 
 Notice the four **golden bridges** that unify the entire field:
-1. **Duality (`Ch. 13`):** Links LP shadow prices to Max-Flow Min-Cut (`Ch. 31`), Zero-Sum Game equilibria (`Ch. 38`), Bertsimas-Sim Robust counterparts (`Ch. 34`), Benders cuts, and Column Generation pricing (`Ch. 35`).
-2. **Total Unimodularity (`Ch. 31`):** Explains why Shortest Path, Max-Flow, Transportation, and Hungarian Assignment give exact $0$-$1$ integers at LP speed—until you add a budget side constraint or multiple commodities, crossing straight into MILP (`Ch. 16–22`)!
-3. **Relaxation & Convexity (`Ch. 7, 19, 27`):** Dropping integrality turns an NP-hard MILP into a fast LP lower bound, while convexity guarantees that local optima equal global optima in QP, SOCP, GP, SDP, and CVaR models.
-4. **Software Abstraction (`Ch. 40–52`):** In production SaaS, one reusable architecture (`FastAPI + Pydantic + Postgres + Redis Worker + Validator`) powers any OR kernel—whether it optimizes factory production, cutting stock, staff rosters, vehicle routes, or battery dispatch.
+1. **Duality (<Ref to="LP-08" as="short" />):** Links LP shadow prices to Max-Flow Min-Cut (<Ref to="NET-01" as="short" />), Zero-Sum Game equilibria (<Ref to="GAM-04" as="short" />), Bertsimas-Sim Robust counterparts (<Ref to="UNC-02" as="short" />), Benders cuts, and Column Generation pricing (<Ref to="BIG-01" as="short" />).
+2. **Total Unimodularity (<Ref to="NET-01" as="short" />):** Explains why Shortest Path, Max-Flow, Transportation, and Hungarian Assignment give exact $0$-$1$ integers at LP speed—until you add a budget side constraint or multiple commodities, crossing straight into MILP (<Ref to="IP-01..IP-08" as="short" />)!
+3. **Relaxation & Convexity (<Ref to="FND-06, IP-05, NLP-07" as="short" />):** Dropping integrality turns an NP-hard MILP into a fast LP lower bound, while convexity guarantees that local optima equal global optima in QP, SOCP, GP, SDP, and CVaR models.
+4. **Software Abstraction (<Ref to="SOL-01..PROD-09" as="short" />):** In production SaaS, one reusable architecture (`FastAPI + Pydantic + Postgres + Redis Worker + Validator`) powers any OR kernel—whether it optimizes factory production, cutting stock, staff rosters, vehicle routes, or battery dispatch.
 
 ---
 
@@ -128,11 +125,11 @@ When building OR software, separate the **Modeling API** (where you write variab
 
 | Layer | Open-Source Tools (Permissive for SaaS) | Commercial Benchmarks | Best Use Case |
 | :--- | :--- | :--- | :--- |
-| **Python Modeling APIs** | **SciPy (`linprog`/`milp`)**, **PuLP**, **Pyomo**, **CVXPY**, **Google OR-Tools** | `gurobipy`, `docplex`, `AMPL`, `GAMS` | Write clean algebraic models (`Ch. 40–44`) |
+| **Python Modeling APIs** | **SciPy (`linprog`/`milp`)**, **PuLP**, **Pyomo**, **CVXPY**, **Google OR-Tools** | `gurobipy`, `docplex`, `AMPL`, `GAMS` | Write clean algebraic models (<Ref to="SOL-01..SOL-08" as="short" />) |
 | **LP / MILP Solvers** | **HiGHS** (`MIT`, default in SciPy), **CBC** (`EPL`), **GLPK**, **SCIP** (`Apache 2.0`) | **Gurobi**, **IBM CPLEX**, **FICO Xpress** | Resource allocation, network design, scheduling, cutting stock |
 | **Constraint Programming & VRP** | **OR-Tools CP-SAT** & **Routing (`pywrapcp`)** (`Apache 2.0`) | IBM CP Optimizer | Staff rostering, job shops, time-window vehicle routing |
 | **Convex / Conic & Nonlinear** | **Clarabel** (`Apache 2.0`), **OSQP**, **SCS**, **IPOPT** (`EPL`), **SciPy `minimize`** | **MOSEK**, **KNITRO** | Markowitz portfolio QP, SOCP, GP, SDP, engineering physics |
-| **Production SaaS Stack** | **FastAPI + Pydantic v2 + PostgreSQL (RLS) + Redis/ARQ + Docker** | Managed cloud queues / K8s | Multi-tenant async solver execution (`Ch. 50–52`) |
+| **Production SaaS Stack** | **FastAPI + Pydantic v2 + PostgreSQL (RLS) + Redis/ARQ + Docker** | Managed cloud queues / K8s | Multi-tenant async solver execution (<Ref to="PROD-03..PROD-09" as="short" />) |
 
 ### B. Authoritative Textbooks, Benchmarks & Communities
 Once you master this interactive book, these canonical references form the gold-standard library of Operations Research:
@@ -149,19 +146,19 @@ Once you master this interactive book, these canonical references form the gold-
 
 ## 6. Worked Example & First Python Preview
 
-<WorkedExample number="1.1" title="One Company, Five Connected OR Lenses">
+<WorkedExample title="One Company, Five Connected OR Lenses">
 Suppose **Apex Regional Logistics** runs a fulfillment hub in a major city. Notice how five different teams inside the *same* startup use five different OR families from the map above:
-1. **Truck-to-Dock Assignment (`Ch. 31` Hungarian Algorithm):** Match $20$ arriving trailers to $20$ unloading doors minimizing cross-dock walking distance ($O(n^3)$, polynomial time).
-2. **Inventory Replenishment (`Ch. 32` EOQ & Newsvendor):** Decide how many pallets of each SKU to reorder from factories and how much safety stock to hold against uncertain demand.
-3. **Last-Mile Courier Dispatch (`Ch. 39, 46` VRPTW & 2-Opt):** Sequence $300$ customer stops across $18$ delivery vans before strict evening time windows (NP-hard routing + metaheuristics).
-4. **Shift Rostering (`Ch. 33, 52` CP-SAT / ILP):** Schedule warehouse pickers across morning and night shifts without illegal back-to-back shifts.
-5. **EV Depot Charging (`Ch. 48, 52` Peak-Shaving LP):** Charge electric delivery vans during cheap off-peak hours and discharge stationary batteries during peak utility spikes!
+1. **Truck-to-Dock Assignment (<Ref to="NET-01" as="short" /> Hungarian Algorithm):** Match $20$ arriving trailers to $20$ unloading doors minimizing cross-dock walking distance ($O(n^3)$, polynomial time).
+2. **Inventory Replenishment (<Ref to="APP-01" as="short" /> EOQ & Newsvendor):** Decide how many pallets of each SKU to reorder from factories and how much safety stock to hold against uncertain demand.
+3. **Last-Mile Courier Dispatch (<Ref to="BIG-06, APP-06" as="short" /> VRPTW & 2-Opt):** Sequence $300$ customer stops across $18$ delivery vans before strict evening time windows (NP-hard routing + metaheuristics).
+4. **Shift Rostering (<Ref to="APP-04, PROD-09" as="short" /> CP-SAT / ILP):** Schedule warehouse pickers across morning and night shifts without illegal back-to-back shifts.
+5. **EV Depot Charging (<Ref to="APP-12, PROD-09" as="short" /> Peak-Shaving LP):** Charge electric delivery vans during cheap off-peak hours and discharge stationary batteries during peak utility spikes!
 </WorkedExample>
 
 Below is a quick, runnable Python preview showing how **one clean library (`scipy.optimize`)** solves both a classical **Hungarian Assignment** problem (matching 3 drivers to 3 delivery zones) and a **Linear Program** in under $15$ lines of code:
 
 <PythonCode
-  filename="ch01_or_landscape_preview.py"
+  filename="or_landscape_preview.py"
   code={`import numpy as np
 from scipy.optimize import linear_sum_assignment, linprog
 
@@ -177,7 +174,7 @@ print("LP Max Profit:", -res.fun, "USD at x* =", res.x.tolist())`}
 />
 
 <NumericCheck
-  prompt="In ch01_or_landscape_preview.py above, what is the minimum total travel time (in minutes) when assigning Driver 1 -> Route 3 (9 min), Driver 2 -> Route 2 (10 min), and Driver 3 -> Route 1 (8 min)?"
+  prompt="In or_landscape_preview.py above, what is the minimum total travel time (in minutes) when assigning Driver 1 -> Route 3 (9 min), Driver 2 -> Route 2 (10 min), and Driver 3 -> Route 1 (8 min)?"
   answer={27}
   unit="mins"
   hint="Add 9 + 10 + 8."
@@ -203,7 +200,7 @@ print("LP Max Profit:", -res.fun, "USD at x* =", res.x.tolist())`}
 
 ## Exercises
 
-<Exercise number="1.1" level="Beginner" title="Historical Milestone Match">
+<Exercise level="Beginner" title="Historical Milestone Match">
 Which 1947–1958 pioneers introduced (a) the **Simplex Method** for LP, (b) the **Principle of Optimality** for sequential Dynamic Programming, and (c) **Cutting Planes** for Integer Programming?
 <ExpandableSolution>
 
@@ -214,7 +211,7 @@ Which 1947–1958 pioneers introduced (a) the **Simplex Method** for LP, (b) the
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="1.2" level="Beginner" title="Prediction vs. Simulation vs. Optimization">
+<Exercise level="Beginner" title="Prediction vs. Simulation vs. Optimization">
 A retail startup has built an ML model predicting next week's SKU demand ($420 \pm 40$ units) and a spreadsheet calculating the cost of ordering $450$ units. What question does **Operations Research** answer that neither the ML model nor the spreadsheet answers?
 <ExpandableSolution>
 
@@ -225,35 +222,35 @@ A retail startup has built an ML model predicting next week's SKU demand ($420 \
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="1.3" level="Intermediate" title="Classifying Real Business Problems into OR Families">
+<Exercise level="Intermediate" title="Classifying Real Business Problems into OR Families">
 Classify each business scenario into its exact OR family from Section 3 and state whether the core model is typically **polynomial-time ($P$)** or **NP-hard**:
 1. Matching $50$ arriving delivery drivers 1-to-1 to $50$ pickup orders at minimum total wait time.
 2. Routing $12$ refrigerated vans across $240$ grocery stores with strict morning delivery windows.
 3. Choosing portfolio weights across $100$ stocks to minimize variance $\mathbf{w}^T \Sigma \mathbf{w}$ for a target expected return.
 <ExpandableSolution>
 
-1. **1-to-1 Driver-Order Matching:** **Bipartite Assignment Problem** (Network Flow / TUM), solved in **$O(n^3)$ polynomial time ($P$)** via the Hungarian Algorithm (Chapter 31).
-2. **12-Van Grocery Routing with Time Windows:** **Capacitated Vehicle Routing Problem with Time Windows (VRPTW)**, an **NP-hard** MILP/combinatorial problem solved via Branch-and-Cut or OR-Tools/ALNS metaheuristics (Chapters 39 & 46).
-3. **Portfolio Variance Minimization:** **Convex Quadratic Programming (QP)**, solved in **polynomial time ($P$)** via Interior-Point / conic solvers like Clarabel/CVXPY (Chapters 27 & 48).
+1. **1-to-1 Driver-Order Matching:** **Bipartite Assignment Problem** (Network Flow / TUM), solved in **$O(n^3)$ polynomial time ($P$)** via the Hungarian Algorithm (<Ref to="NET-01" />).
+2. **12-Van Grocery Routing with Time Windows:** **Capacitated Vehicle Routing Problem with Time Windows (VRPTW)**, an **NP-hard** MILP/combinatorial problem solved via Branch-and-Cut or OR-Tools/ALNS metaheuristics (<Ref to="BIG-06, APP-06" />).
+3. **Portfolio Variance Minimization:** **Convex Quadratic Programming (QP)**, solved in **polynomial time ($P$)** via Interior-Point / conic solvers like Clarabel/CVXPY (<Ref to="NLP-07, APP-12" />).
 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="1.4" level="Intermediate" title="Why Network Structure Matters (TUM vs. Side Constraints)">
+<Exercise level="Intermediate" title="Why Network Structure Matters (TUM vs. Side Constraints)">
 An engineer models a pure warehouse-to-store **Transportation** problem ($500$ factories, $2{,}000$ stores) as a continuous LP and gets exact integer shipments automatically. Next week, they add one constraint capping the total number of distinct trucks across all lanes with binary indicators. Why does solve time jump dramatically?
 <ExpandableSolution>
 
-A pure bipartite Transportation matrix is **Totally Unimodular (TUM)**, so every vertex of the continuous LP relaxation is automatically integer—solvable in polynomial time via Simplex or Network Simplex. Adding binary truck-activation indicators or arbitrary side constraints **breaks Total Unimodularity**, turning the problem into an **NP-hard Mixed-Integer Linear Program (MILP)** that requires Branch-and-Cut search over discrete combinations (Chapter 31).
+A pure bipartite Transportation matrix is **Totally Unimodular (TUM)**, so every vertex of the continuous LP relaxation is automatically integer—solvable in polynomial time via Simplex or Network Simplex. Adding binary truck-activation indicators or arbitrary side constraints **breaks Total Unimodularity**, turning the problem into an **NP-hard Mixed-Integer Linear Program (MILP)** that requires Branch-and-Cut search over discrete combinations (<Ref to="NET-01" />).
 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="1.5" level="Advanced" title="Designing Your First OR-SaaS Stack">
+<Exercise level="Advanced" title="Designing Your First OR-SaaS Stack">
 Suppose you are launching a **zero-royalty B2B Optimization SaaS** for small manufacturers scheduling jobs with sequence-dependent changeovers and strict delivery due dates. Which modeling API, solver backend, and production architecture would you choose from Section 5, and why?
 <ExpandableSolution>
 
 1. **Modeling API & Solver (`Apache 2.0` / `MIT`, zero royalties):** Use **Google OR-Tools CP-SAT** (`ortools.sat.python.cp_model`) for disjunctive interval scheduling and sequence-dependent setups (often outperforming pure Big-$M$ MILPs on job-shop symmetry), or **SciPy/HiGHS** (`MIT`) for linear/time-indexed relaxations.
-2. **Production SaaS Architecture (`Ch. 50–52`):** Expose a **FastAPI + Pydantic v2** gateway returning `202 Accepted` immediately, persist immutable input snapshots in **PostgreSQL** (with tenant Row-Level Security), execute solves inside isolated **Redis/ARQ worker subprocesses** with memory/time limits, and translate infeasibilities into actionable bottleneck messages instead of raw solver status codes.
+2. **Production SaaS Architecture (<Ref to="PROD-03..PROD-09" as="short" />):** Expose a **FastAPI + Pydantic v2** gateway returning `202 Accepted` immediately, persist immutable input snapshots in **PostgreSQL** (with tenant Row-Level Security), execute solves inside isolated **Redis/ARQ worker subprocesses** with memory/time limits, and translate infeasibilities into actionable bottleneck messages instead of raw solver status codes.
 
 </ExpandableSolution>
 </Exercise>

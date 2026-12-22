@@ -1,18 +1,15 @@
 ---
+id: APP-04
 title: "Scheduling and Production Optimization"
 slug: "scheduling-and-production-optimization"
-part: "part-05-advanced-or"
-partTitle: "Part V: Advanced Operations Research"
-partNumber: 5
-chapterNumber: 33
 description: "Graham alpha|beta|gamma scheduling taxonomy, SPT/EDD/Moore-Hodgson dispatching rules, Johnson's 2-machine flow-shop algorithm, PERT/CPM & LP time-cost project crashing, disjunctive & time-indexed job-shop MILP, sequence-dependent setups, and capacitated lot-sizing."
 learningObjectives:
   - "Classify scheduling problems using Graham's alpha | beta | gamma notation and choose exact polynomial rules when available."
   - "Apply Johnson's Rule for 2-machine flow shops and PERT/CPM with LP crashing for project networks."
   - "Formulate disjunctive Big-M, time-indexed, and setup-aware scheduling MILPs."
 prerequisites:
-  - "Chapter 17: Binary Decision Variables"
-  - "Chapter 31: Network Optimization"
+  - "[[IP-02|title]]"
+  - "[[NET-01|title]]"
 readingTime: "38 min"
 ---
 
@@ -49,7 +46,7 @@ Every job $j$ must pass through Machine 1 ($a_j$ hours) and then Machine 2 ($b_j
 3. If the minimum is on **Machine 2 ($b_j$)**, place job $j$ as **late** as possible at the back of the sequence.
 4. Remove job $j$ and repeat until all jobs are sequenced.
 
-<WorkedExample number="33.1" title="Johnson's 2-Machine Flow Shop Walkthrough (Makespan = 24)">
+<WorkedExample title="Johnson's 2-Machine Flow Shop Walkthrough (Makespan = 24)">
 #### 1. Four Jobs Across CNC Milling ($a_j$) -> Coating ($b_j$)
 `J1: (5, 2)`, `J2: (1, 6)`, `J3: (9, 7)`, `J4: (3, 8)`.
 1. Global min is `J2` on $M_1$ ($a_2 = 1$) $\implies$ put **J2 first**: `[J2, _, _, _]`.
@@ -76,7 +73,6 @@ If task $j$ can be accelerated by $y_j \in [0, u_j]$ days (with maximum crash bo
 
 <EquationBlock
   tex="\min_{s \ge 0,\, y} \sum_{j} c_j y_j \quad \text{s.t.} \quad 0 \le y_j \le u_j \le p_j \;\forall j, \qquad s_k \ge s_j + (p_j - y_j) \;\forall (j \prec k), \qquad s_j + (p_j - y_j) \le D"
-  number="33.1"
   caption="PERT/CPM Project Crashing LP with non-negative crashed durations u_j <= p_j (duals reveal which critical activities to expedite)."
 />
 
@@ -91,14 +87,14 @@ When multiple jobs contend for shared machines with release dates $r_j$, due dat
 - **Time-Indexed MILP ($x_{jt} \in \{0, 1\}$):** Discretize time into slots $t = 0, \dots, T-1$ and enforce $\sum_{j} \sum_{\tau = \max(0,\, t - p_j + 1)}^t x_{j\tau} \le 1$. Eliminates Big-$M$ weakness when $T$ is moderate!
 - **Extending to a Full Job Shop ($J_m$):** Replace single-machine job variables $s_j$ with **operation-level variables $s_{j,m}$** (start time of job $j$ on machine $m$, duration $p_{j,m}$), enforce each job's internal routing order $s_{j,m'} \ge s_{j,m} + p_{j,m}$ for consecutive operations $(m \prec_j m')$, and create disjunctive binaries $z_{j,k,m} \in \{0, 1\}$ for every pair $(j, k)$ sharing machine $m$.
 
-<WorkedExample number="33.2" title="3-Job Release & Due-Date Sequence Trace (Total Tardiness = 2)">
+<WorkedExample title="3-Job Release & Due-Date Sequence Trace (Total Tardiness = 2)">
 One bottleneck machine processes `3` jobs: `J1 (p=3, r=0, d=4)`, `J2 (p=4, r=1, d=7)`, `J3 (p=2, r=3, d=6)`.
 - **Sequence `1 -> 3 -> 2`:** `J1 (0..3, T_1=0)` $\to$ `J3 (r_3=3, 3..5, T_3=0)` $\to$ `J2 (5..9, T_2 = 9 - 7 = 2)` $\implies$ Total tardiness $= \mathbf{2\text{ hours}}$ ($C_{\max} = 9$).
 - **Sequence `1 -> 2 -> 3`:** `J1 (0..3, T=0)` $\to$ `J2 (3..7, T=0)` $\to$ `J3 (7..9, T_3 = 9 - 6 = 3 > 2)`. Notice `1 -> 3 -> 2` beats naive `1 -> 2 -> 3`!
 </WorkedExample>
 
 <PythonCode
-  filename="ch33_scheduling_milp.py"
+  filename="scheduling_milp.py"
   code={`import pulp
 
 p = {1: 3, 2: 4, 3: 2}
@@ -152,7 +148,7 @@ print("Min Tardiness:", pulp.value(m.objective), "Starts:", {j: s[j].varValue fo
 
 ## Exercises
 
-<Exercise number="33.1" level="Beginner" title="Precedence Constraint">
+<Exercise level="Beginner" title="Precedence Constraint">
 Job 4 (duration $6$) cannot start until BOTH Job 1 (duration $3$) and Job 2 (duration $5$) finish. Write the precedence inequalities.
 <ExpandableSolution>
 
@@ -164,7 +160,7 @@ If $s_1 = s_2 = 0$, Job 4 starts at $s_4 = 5$ and finishes at $C_4 = 5 + 6 = 11$
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="33.2" level="Beginner" title="Smith's WSPT Rule">
+<Exercise level="Beginner" title="Smith's WSPT Rule">
 Three compute jobs have $(w_j, p_j)$: Job 1 $(10, 2)$, Job 2 $(12, 4)$, Job 3 $(9, 3)$. Which order minimizes $\sum w_j C_j$?
 <ExpandableSolution>
 
@@ -178,7 +174,7 @@ By WSPT, run **Job 1 first**, followed by **Job 2 and Job 3** in either order (`
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="33.3" level="Intermediate" title="Tight Big-M for Scheduling">
+<Exercise level="Intermediate" title="Tight Big-M for Scheduling">
 If all jobs finish by horizon $H = 100$, what is a tight Big-$M$ for $s_k \ge s_j + p_j - M(1 - z_{jk})$?
 <ExpandableSolution>
 
@@ -188,7 +184,7 @@ Setting $z_{jk} = 0$ requires $M \ge (s_j + p_j) - s_k$. Since $s_j + p_j \le H 
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="33.4" level="Intermediate" title="Parallel Machine Load Balancing">
+<Exercise level="Intermediate" title="Parallel Machine Load Balancing">
 Two identical machines must process jobs of durations $[4, 5, 6, 3, 2]$. What is the minimum possible makespan $C_{\max}$?
 <ExpandableSolution>
 
@@ -198,7 +194,7 @@ Fluid lower bound: $C_{\max} \ge \max\{\max_j p_j, \frac{1}{2}\sum p_j\} = \max\
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="33.5" level="Intermediate" title="Sequence-Dependent Setup Time">
+<Exercise level="Intermediate" title="Sequence-Dependent Setup Time">
 If switching from job $j$ to job $k$ requires $S_{jk}$ extra setup hours, how does $s_k \ge s_j + p_j - M(1 - z_{jk})$ change?
 <ExpandableSolution>
 
@@ -209,7 +205,7 @@ $$s_k \ge s_j + p_j + S_{jk} - M_{jk}(1 - z_{jk}), \qquad M_{jk} \ge H + S_{jk}.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="33.6" level="Advanced" title="Modeling Tardiness Linearly">
+<Exercise level="Advanced" title="Modeling Tardiness Linearly">
 If job $j$ finishes at $C_j = s_j + p_j$ and has due date $d_j$, formulate minimizing total tardiness $\sum_j \max(0, C_j - d_j)$ without binaries.
 <ExpandableSolution>
 

@@ -1,18 +1,15 @@
 ---
+id: APP-01
 title: "Inventory Optimization & Classical Replenishment Policies"
 slug: "inventory-optimization"
-part: "part-05-advanced-or"
-partTitle: "Part V: Advanced Operations Research"
-partNumber: 5
-chapterNumber: 32
 description: "EOQ, EPQ, quantity discounts, multi-item Lagrangian EOQ, Newsvendor critical fractile, continuous-review (Q, R) safety stock & fill rate, Wagner-Whitin dynamic lot-sizing DP, (s, S) policies, and multi-echelon risk pooling."
 learningObjectives:
   - "Derive Economic Order Quantity (EOQ), Economic Production Quantity (EPQ), and Multi-Item Lagrangian EOQ."
   - "Compute optimal safety stock and reorder points under Cycle Service Level (Type I) and Fill Rate (Type II)."
   - "Solve time-varying lot-sizing using the Wagner-Whitin DP recursion and connect classical OR policies to SaaS replenishment."
 prerequisites:
-  - "Chapter 6: Calculus for Optimization"
-  - "Chapter 18: Integer Programming Formulations"
+  - "[[FND-05|title]]"
+  - "[[IP-03|title]]"
 readingTime: "38 min"
 ---
 
@@ -25,7 +22,6 @@ Under steady demand rate $D$ (units/year), fixed setup cost $K$ (USD/order), hol
 
 <EquationBlock
   tex="TC(Q) = \frac{K D}{Q} + \frac{h Q}{2} \implies \frac{d(TC)}{dQ} = -\frac{K D}{Q^2} + \frac{h}{2} = 0 \implies Q^* = \sqrt{\frac{2 K D}{h}}"
-  number="32.1"
   caption="Classical Harris-Wilson EOQ formula (square-root law of batch sizing)."
 />
 
@@ -58,7 +54,7 @@ $$
 
 and binary search (bisection) on $\lambda \ge 0$ until $\sum_i w_i Q_i(\lambda) = W$ solves $10{,}000$-SKU warehouse budgeting in milliseconds!
 
-<WorkedExample number="32.1" title="EOQ, Pallet Rounding & Warehouse-Constrained Multiplier">
+<WorkedExample title="EOQ, Pallet Rounding & Warehouse-Constrained Multiplier">
 #### 1. Single-SKU EOQ
 A distribution center sells $D = 12{,}000$ units/year, pays $K = 150$ USD per purchase order, and carries holding cost $h = 4$ USD/unit/year.
 $$Q^* = \sqrt{\frac{2 (150)(12{,}000)}{4}} = \sqrt{900{,}000} \approx \mathbf{948.7\text{ units}}.$$
@@ -77,7 +73,6 @@ Balancing marginal expected profit against marginal expected loss gives the **Cr
 
 <EquationBlock
   tex="F(Q^*) = \Pr(D \le Q^*) = \frac{c_u}{c_u + c_o} = \frac{p - c}{p - v}"
-  number="32.2"
   caption="Newsvendor Critical Fractile balancing underage vs. overage risk."
 />
 
@@ -99,7 +94,7 @@ Assuming **full backordering** of unmet demand, **independent** daily demand and
    $$1 - \beta = \frac{\mathbb{E}[\text{Shortage per Cycle}]}{Q} = \frac{\sigma_{\text{LT}} \cdot L(z)}{Q},$$
    where $L(z) = \phi(z) - z(1 - \Phi(z))$ is the **Standard Normal Loss Function**. Notice that larger batches $Q$ reduce order frequency and thus require **smaller $z$** to hit the same $98\%$ unit fill rate!
 
-<WorkedExample number="32.2" title="Safety Stock with Both Demand and Lead-Time Uncertainty">
+<WorkedExample title="Safety Stock with Both Demand and Lead-Time Uncertainty">
 #### 1. Operational Inputs
 Daily demand is $\mu_d = 50$ units/day ($\sigma_d = 12$). Supplier transit takes $\mu_L = 4$ days ($\sigma_L = 1.5$ days). Target Cycle Service Level is $95\%$ ($z = 1.645$).
 
@@ -121,14 +116,13 @@ This collapses an exponential search into an exact **$O(T^2)$ Dynamic Programmin
 
 <EquationBlock
   tex="F(t) = \min_{1 \le k \le t} \left\{ F(k-1) + K_k + c_k \sum_{r=k}^{t} d_r + \sum_{r=k}^{t-1} h_r \sum_{m=r+1}^{t} d_m \right\}, \qquad F(0) = 0"
-  number="32.3"
   caption="Wagner-Whitin exact DP recursion (F(t) = min cost to satisfy periods 1..t)."
 />
 
-Under **stochastic** periodic-review demand with fixed setup cost $K$, Herbert Scarf proved that optimal policies take the **$(s, S)$** form: whenever inventory drops to or below reorder point $s$, order up to $S$ ($q = S - I$). When capacities or Minimum Order Quantities (MOQs) enter (as in Project C, Chapter 47), ZIO can fail and we switch to the **MILP setup-linking formulation** $x_t \le M_t y_t$.
+Under **stochastic** periodic-review demand with fixed setup cost $K$, Herbert Scarf proved that optimal policies take the **$(s, S)$** form: whenever inventory drops to or below reorder point $s$, order up to $S$ ($q = S - I$). When capacities or Minimum Order Quantities (MOQs) enter (as in Project C, <Ref to="APP-09" />), ZIO can fail and we switch to the **MILP setup-linking formulation** $x_t \le M_t y_t$.
 
 <PythonCode
-  filename="ch32_inventory_policies.py"
+  filename="inventory_policies.py"
   code={`import math
 
 def wagner_whitin(demands, setup_cost, holding_cost):
@@ -223,7 +217,7 @@ This **Square-Root Law of Risk Pooling** explains why e-commerce SaaS engines se
 
 ## Exercises
 
-<Exercise number="32.1" level="Beginner" title="EOQ Sensitivity to Holding Cost">
+<Exercise level="Beginner" title="EOQ Sensitivity to Holding Cost">
 If warehouse storage costs double ($h_{\text{new}} = 2h$) while $K$ and $D$ remain constant, by what factor does the optimal EOQ $Q^*$ change?
 <ExpandableSolution>
 
@@ -235,7 +229,7 @@ Doubling holding cost reduces optimal batch size by $\sim 29.3\%$, not $50\%$, b
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="32.2" level="Beginner" title="EPQ vs. EOQ Peak Inventory">
+<Exercise level="Beginner" title="EPQ vs. EOQ Peak Inventory">
 Why is $Q_{\text{EPQ}}^*$ always strictly larger than $Q_{\text{EOQ}}^*$ for the same $(K, D, h)$ whenever finite production rate $p > D$?
 <ExpandableSolution>
 
@@ -245,7 +239,7 @@ Because items are consumed at rate $D$ *while* the line produces at rate $p$, st
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="32.3" level="Intermediate" title="Wagner-Whitin Two-Period Choice">
+<Exercise level="Intermediate" title="Wagner-Whitin Two-Period Choice">
 Weekly demands are $d_1 = 60, d_2 = 50$, with setup cost $K = 200$ USD and holding cost $h = 3$ USD/unit/week (zero initial stock). Should you order once in Week 1 for both weeks, or place two separate orders?
 <ExpandableSolution>
 
@@ -257,7 +251,7 @@ Consolidating saves $50$ USD, so $F(2) = 350$ USD with $q_1 = 110, q_2 = 0$.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="32.4" level="Intermediate" title="Risk Pooling Savings">
+<Exercise level="Intermediate" title="Risk Pooling Savings">
 A retailer consolidates $9$ identical independent regional depots ($\sigma = 40$ units/day each, $L = 4$ days, $z = 1.96$) into $1$ central warehouse. Compute total safety stock before and after pooling.
 <ExpandableSolution>
 
@@ -268,7 +262,7 @@ A retailer consolidates $9$ identical independent regional depots ($\sigma = 40$
 </ExpandableSolution>
 </Exercise>
 
-<Exercise number="32.5" level="Advanced" title="Why ZIO Fails Under Capacity Caps">
+<Exercise level="Advanced" title="Why ZIO Fails Under Capacity Caps">
 Give a minimal $2$-period example showing why Wagner-Whitin's Zero-Inventory Ordering ($I_{t-1} x_t = 0$) can fail when production capacity $C_t$ is capped.
 <ExpandableSolution>
 
