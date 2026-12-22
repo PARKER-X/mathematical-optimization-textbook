@@ -170,7 +170,7 @@ This book must be safe to learn from and to cite.
 - Before drafting, write `verify/<slug>.py`. It computes every number the chapter will use and asserts it. Use exact fractions wherever the text does.
 - Check important results in two different ways: by hand formula and by solver, by primal and by dual, by formula and by simulation.
 - For simulations, fix the seed, give a confidence interval, and state the sample size.
-- Printed listings come from files in `code/<slug>/` that were run, with their real output. Never write output from memory.
+- Printed listings are files in `code/<slug>/` that `npm run code` has run, and the page shows what they really printed. Never write output from memory. Then read every output against the text: a program that runs can still disagree with the page.
 
 **Mathematics**
 
@@ -231,13 +231,13 @@ Use the running cases from `roadmap.md` with exactly the data given there. Intro
 
 - `StepDerivation` prints its formulas as plain text and hides later steps. Until task P8 replaces it, write derivations as ordinary typeset mathematics.
 - A new component must be registered in `MDXComponents.tsx`. Until task P10 replaces the PDF script, new widgets must also be added to the list in `scripts/generate-assets.mjs`.
-- Inside `PythonCode`'s `code={`…`}`, backslashes, backticks and `${` need escaping. In a quoted attribute such as `tex="\frac{a}{b}"`, they do not.
+- Never paste code into a page. Put it in `code/<slug>/`, show it with `<PythonCode file="name.py" />`, and run `npm run code`. Editing the file or its saved output afterwards stops the build until it is run again. The README has the rules for code that cannot be run.
 - In MDX prose, a bare `<` or `{` is read as code. Put mathematics between dollar signs.
 - Two identical headings in one chapter produce the same link target, which stops the build. Name what each section is about.
 - Put each `$$` of a multi-line formula on a line of its own. Inside a table, write `\lvert x \rvert`, because `|` starts a new cell. Write dollar amounts as `\$40` or `40 USD`.
 - Run `npm run check-content` while writing. It takes a few seconds and names the file and line of each problem. When a chapter is rebuilt, take its ID out of `NOT_REBUILT` in `scripts/check-content.mjs`; from then on its quizzes, exercises and `StepDerivation` blocks stop the build. Never add an ID to that list.
 - `src/components/home/HomeClient.tsx` works out chapter numbers from IDs, but its slugs are typed. Check them whenever a chapter is split.
-- The machine's Python may lack SciPy and the solver libraries. Use a virtual environment with pinned versions, and ask before installing anything.
+- Run Python from `.venv`, which holds the exact package versions in `code/requirements.txt`. The machine's own Python lacks the solver libraries. Ask before installing anything that is not in that file.
 
 **Design.** Follow the look already in `src/app/globals.css` and the existing components. Do not redesign while writing.
 
@@ -269,7 +269,7 @@ A chapter is done when all of these are true. Check each one; do not assume it.
 - [ ] Every theorem states its assumptions and has a proof or a cited reference
 - [ ] The three kinds of worked example are present
 - [ ] The verification script passes and covers every number in the text
-- [ ] Every listing was run and shows its real output
+- [ ] Every listing was run, shows its real output, and that output agrees with the text
 - [ ] Every interactive computes, matches the text, handles hard cases, and works by keyboard, on a phone, in dark mode and in print
 - [ ] Every fact about the world has a source that was opened
 - [ ] No quizzes, exercises, persona labels, hype or undefined terms

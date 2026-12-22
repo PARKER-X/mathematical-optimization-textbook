@@ -15,11 +15,6 @@ function read(file) {
   return fs.readFileSync(path.join(CODE_DIR, file), "utf-8").replace(/\r\n/g, "\n").trimEnd();
 }
 
-/** @param {string} file */
-function exists(file) {
-  return fs.existsSync(path.join(CODE_DIR, file));
-}
-
 /** Every code file, as a path inside code/. */
 export function listCodeFiles() {
   if (!fs.existsSync(CODE_DIR)) return [];
@@ -30,39 +25,50 @@ export function listCodeFiles() {
     .sort();
 }
 
-/** The Python files beside this one that it imports. */
-export function localImports(/** @type {string} */ file) {
+/** The other Python files in the same folder. */
+function siblings(/** @type {string} */ file) {
+  const folder = path.posix.dirname(file);
+  return fs
+    .readdirSync(path.join(CODE_DIR, folder))
+    .filter((name) => name.endsWith(".py"))
+    .map((name) => `${folder}/${name}`)
+    .filter((other) => other !== file);
+}
+
+/** The Python files in the same folder that this one imports. */
+export function localImports(/** @type {string} */ file, code = read(file)) {
   if (!file.endsWith(".py")) return [];
-  return [...read(file).matchAll(/^\s*(?:from|import)\s+(\w+)/gm)]
-    .map(([, name]) => path.posix.join(path.posix.dirname(file), `${name}.py`))
-    .filter((other) => other !== file && exists(other));
+  const modules = [...code.matchAll(/^\s*(?:from|import)\s+(\w+)/gm)].map((match) => `${match[1]}.py`);
+  return siblings(file).filter((other) => modules.includes(path.posix.basename(other)));
 }
 
 /** Code that cannot be run for the book says why on its first line, where readers see it. */
-export function isNotRun(/** @type {string} */ file) {
-  return /^(?:#|--|\/\/) Not run: \S/.test(read(file));
+export function isNotRun(/** @type {string} */ file, code = read(file)) {
+  return /^(?:#|--|\/\/) Not run: \S/.test(code);
 }
 
-/** @param {string} file @param {string} output */
-function fingerprint(file, output) {
-  const files = new Set([file]);
-  for (const name of files) for (const other of localImports(name)) files.add(other);
+/** @param {string} file @param {string} code @param {string} output */
+function fingerprint(file, code, output) {
+  const files = new Map([[file, code]]);
+  for (const [name, text] of files) {
+    for (const other of localImports(name, text)) if (!files.has(other)) files.set(other, read(other));
+  }
   const hash = createHash("sha256");
-  for (const name of [...files].sort()) hash.update(`${name}\0${read(name)}\0`);
+  for (const name of [...files.keys()].sort()) hash.update(`${name}\0${files.get(name)}\0`);
   return hash.update(output).digest("hex").slice(0, 16);
 }
 
 /** What the file printed when it was last run, or null if it or the output changed since. */
-export function savedOutput(/** @type {string} */ file) {
-  if (!exists(`${file}.out`)) return null;
+export function savedOutput(/** @type {string} */ file, code = read(file)) {
+  if (!fs.existsSync(path.join(CODE_DIR, `${file}.out`))) return null;
   const [first, ...lines] = read(`${file}.out`).split("\n");
   const output = lines.join("\n");
-  return first.endsWith(` ${fingerprint(file, output)}`) ? output : null;
+  return first.endsWith(` ${fingerprint(file, code, output)}`) ? output : null;
 }
 
 /** @param {string} file @param {string} output */
 export function saveOutput(file, output) {
-  const header = `# Saved by "npm run code". Do not edit. ${fingerprint(file, output)}`;
+  const header = `# Saved by "npm run code". Do not edit. ${fingerprint(file, read(file), output)}`;
   fs.writeFileSync(path.join(CODE_DIR, `${file}.out`), `${header}\n${output}\n`);
 }
 
@@ -75,16 +81,17 @@ export function saveOutput(file, output) {
  */
 export function readListing(slug, name) {
   const file = `${slug}/${name}`;
-  if (!exists(file)) throw new Error(`code/${file} does not exist`);
-  if (isNotRun(file)) return { code: read(file), output: "" };
+  if (!fs.existsSync(path.join(CODE_DIR, file))) throw new Error(`code/${file} does not exist`);
+  const code = read(file);
+  if (isNotRun(file, code)) return { code, output: "" };
   if (!file.endsWith(".py")) {
     throw new Error(`code/${file} is not Python, so its first line must be a comment such as "-- Not run: needs PostgreSQL"`);
   }
 
-  const output = savedOutput(file);
+  const output = savedOutput(file, code);
   if (output === null) throw new Error(`code/${file} has not been run since it changed; run "npm run code"`);
-  if (output === "" && !listCodeFiles().some((other) => localImports(other).includes(file) && savedOutput(other))) {
+  if (output === "" && !siblings(file).some((other) => localImports(other).includes(file) && savedOutput(other))) {
     throw new Error(`code/${file} prints nothing; add a small file beside it that uses it and prints the result`);
   }
-  return { code: read(file), output };
+  return { code, output };
 }

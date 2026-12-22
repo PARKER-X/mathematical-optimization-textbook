@@ -8,7 +8,7 @@ assert check_grad(f, grad_f, np.array([-0.5])) < 1e-5
 rng = np.random.default_rng(42)
 best = None
 for seed_x0 in rng.uniform(-3.5, 3.5, size=(12, 1)):
-    res = minimize(f, seed_x0, jac=grad_f, method="L-BFGS-B", bounds=[(-3.5, 3.5)])
+    res = minimize(f, seed_x0, jac=grad_f, method="SLSQP", bounds=[(-3.5, 3.5)])
     if res.success and (best is None or res.fun < best.fun):
         best = res
 if best is None:

@@ -35,7 +35,7 @@ function run(file) {
         errors += "the output contains a path from this computer";
         code = 1;
       }
-      resolve({ ok: code === 0, output, errors: errors.trim() });
+      resolve({ ok: code === 0, output, errors: errors.replace(/\r\n/g, "\n").trim() });
     });
   });
 }
@@ -60,7 +60,7 @@ async function work() {
       console.error(`FAILED  code/${file}\n${errors.replace(/^/gm, "        ")}`);
       continue;
     }
-    saveOutput(file, output);
+    if (before !== output) saveOutput(file, output);
     console.log(`${before === null ? "ran    " : before === output ? "same   " : "CHANGED"} code/${file}`);
     if (errors) console.log(errors.replace(/^/gm, "        "));
   }
