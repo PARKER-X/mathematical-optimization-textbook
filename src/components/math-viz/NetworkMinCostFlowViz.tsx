@@ -1,159 +1,107 @@
 "use client";
 
 import React, { useState } from "react";
+import clsx from "clsx";
+import { Slider } from "@/components/kit/Controls";
+import { BLUE, BLUE_FILL, HALO, ORANGE, ORANGE_FILL } from "@/components/kit/Plot";
+import { Columns, Facts, Remark, Widget } from "@/components/kit/Widget";
 import { minCostFlow } from "@/lib/or/min-cost-flow";
 
-export function NetworkMinCostFlowViz() {
-  const [supply, setSupply] = useState(8);
-  const [capSA, setCapSA] = useState(5);
+const PLACE = { S: [44, 96], A: [190, 40], B: [190, 152], T: [336, 96] } as const;
+type Node = keyof typeof PLACE;
+interface Arc {
+  from: Node;
+  to: Node;
+  cost: number;
+  capacity?: number;
+}
 
-  const {
-    flow: [flowSA, , flowSB],
-    cost,
-  } = minCostFlow(
-    [
-      { from: "S", to: "A", cost: 2, capacity: capSA },
-      { from: "A", to: "T", cost: 3 },
-      { from: "S", to: "B", cost: 4 },
-      { from: "B", to: "T", cost: 3 },
-    ],
-    { S: supply, T: -supply }
-  );
+const START = { supply: 8, capacity: 5 };
+
+export function NetworkMinCostFlowViz() {
+  const [{ supply, capacity }, set] = useState(START);
+  const arcs: Arc[] = [
+    { from: "S", to: "A", cost: 2, capacity },
+    { from: "A", to: "T", cost: 3 },
+    { from: "S", to: "B", cost: 4 },
+    { from: "B", to: "T", cost: 3 },
+  ];
+  const { flow, cost } = minCostFlow(arcs, { S: supply, T: -supply });
+  const [upper, , lower] = flow;
+  const [cheap, dear] = [arcs[0].cost + arcs[1].cost, arcs[2].cost + arcs[3].cost];
 
   return (
-    <div className="not-prose brutal-card my-7 p-4 sm:p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-2.5">
-        <div>
-          <h4 className="font-serif text-base font-bold text-ink">
-            Interactive Min-Cost Network Flow &amp; Total Unimodularity
-          </h4>
-          <p className="text-xs text-muted">
-            Cheap upper route S → A → T costs 5 USD/unit (capped at u_SA). Overflow spills to lower route S → B → T (7 USD/unit). Every flow stays an exact integer!
-          </p>
+    <Widget
+      title="The cheapest way through a network"
+      about={`Send goods from S to T. The upper route costs ${cheap} USD per unit, but its first arc has a capacity. The lower route costs ${dear} USD.`}
+      result={`Cost ${cost} USD`}
+      onReset={() => set(START)}
+      tries={[
+        "Raise the supply above the capacity. Each extra unit has to take the lower route.",
+        "Set the capacity to 0. Everything goes the dearer way.",
+        "Look for a setting with a fractional flow. There is none: with whole supplies and capacities, some cheapest flow is always whole, and this method finds it.",
+      ]}
+    >
+      <Columns>
+        <Network arcs={arcs} flow={flow} supply={supply} />
+        <div className="space-y-3">
+          <Slider label="Supply at S" value={supply} shown={`${supply} units`} min={1} max={12} onChange={(value) => set({ supply: value, capacity })} />
+          <Slider label="Capacity from S to A" value={capacity} shown={`${capacity} units`} min={0} max={12} onChange={(value) => set({ supply, capacity: value })} />
+          <Facts
+            items={[
+              { label: "Upper route", value: `${upper} units`, note: `${upper} × ${cheap} = ${upper * cheap} USD` },
+              { label: "Lower route", value: `${lower} units`, note: `${lower} × ${dear} = ${lower * dear} USD` },
+            ]}
+          />
         </div>
-        <span className="rounded border border-[var(--border-color)] bg-[#86efac] px-2.5 py-1 font-mono text-[11px] font-bold text-slate-950">
-          Min Cost: {cost} USD
-        </span>
-      </div>
+      </Columns>
+      <Remark>
+        {upper < capacity
+          ? `The upper route has room for ${capacity - upper} more, so one more unit would cost ${cheap} USD.`
+          : `The upper route has no room left. One more unit would cost ${dear} USD. One more unit of capacity ${lower > 0 ? `would save ${dear - cheap} USD` : "would save nothing yet, because nothing uses the lower route"}.`}
+      </Remark>
+    </Widget>
+  );
+}
 
-      <div className="grid gap-4 md:grid-cols-[1.25fr_0.9fr] items-center">
-        <div className="rounded-lg border border-hairline bg-paper/70 p-3">
-          <svg viewBox="0 0 380 185" className="w-full max-w-[400px] mx-auto select-none">
-            <defs>
-              <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488" />
-              </marker>
-              <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309" />
-              </marker>
-            </defs>
-
-            {/* S -> A */}
+function Network({ arcs, flow, supply }: { arcs: Arc[]; flow: number[]; supply: number }) {
+  const label = arcs.map(({ from, to }, i) => `${flow[i]} from ${from} to ${to}`).join(", ");
+  return (
+    <svg viewBox="0 0 380 192" role="img" aria-label={`Flow in units: ${label}.`} className="mx-auto w-full max-w-[440px] select-none">
+      {arcs.map(({ from, to, cost, capacity }, i) => {
+        const [[x1, y1], [x2, y2]] = [PLACE[from], PLACE[to]];
+        const length = Math.hypot(x2 - x1, y2 - y1);
+        const [dx, dy] = [(x2 - x1) / length, (y2 - y1) / length];
+        // Where the arrow ends, just outside the circle
+        const [endX, endY] = [x2 - 22 * dx, y2 - 22 * dy];
+        const upper = i < 2;
+        return (
+          <g key={i}>
             <line
-              x1="60"
-              y1="86"
-              x2="170"
-              y2="46"
-              stroke="#0d9488"
-              strokeWidth={flowSA > 0 ? Math.min(5, 1.8 + flowSA * 0.3) : 1.5}
-              strokeOpacity={flowSA > 0 ? 1 : 0.3}
-              markerEnd="url(#arrow-teal)"
+              x1={x1 + 24 * dx} y1={y1 + 24 * dy} x2={endX - 9 * dx} y2={endY - 9 * dy}
+              strokeWidth={flow[i] > 0 ? 1.5 + flow[i] * 0.35 : 1.25}
+              strokeDasharray={flow[i] > 0 ? undefined : "4 4"}
+              className={upper ? BLUE : ORANGE}
             />
-            <text x="108" y="54" textAnchor="middle" className="fill-ink text-[10px] font-mono font-bold">
-              {flowSA}/{capSA} · 2 USD
+            <polygon
+              points={[[endX, endY], [endX - 11 * dx - 5 * dy, endY - 11 * dy + 5 * dx], [endX - 11 * dx + 5 * dy, endY - 11 * dy - 5 * dx]].join(" ")}
+              className={upper ? BLUE_FILL : ORANGE_FILL}
+            />
+            <text x={(x1 + x2) / 2 + (i % 2 === 0 ? -12 : 12)} y={(y1 + y2) / 2 + (upper ? -14 : 24)} textAnchor={i % 2 === 0 ? "end" : "start"} className={clsx("fill-ink font-mono text-[10px] font-semibold", HALO)}>
+              {flow[i]}{capacity === undefined ? "" : ` of ${capacity}`} · {cost} USD
             </text>
-
-            {/* A -> T */}
-            <line
-              x1="212"
-              y1="46"
-              x2="320"
-              y2="86"
-              stroke="#0d9488"
-              strokeWidth={flowSA > 0 ? Math.min(5, 1.8 + flowSA * 0.3) : 1.5}
-              strokeOpacity={flowSA > 0 ? 1 : 0.3}
-              markerEnd="url(#arrow-teal)"
-            />
-            <text x="272" y="54" textAnchor="middle" className="fill-ink text-[10px] font-mono font-bold">
-              {flowSA} · 3 USD
-            </text>
-
-            {/* S -> B */}
-            <line
-              x1="60"
-              y1="100"
-              x2="170"
-              y2="140"
-              stroke="#b45309"
-              strokeWidth={flowSB > 0 ? Math.min(5, 1.8 + flowSB * 0.3) : 1.5}
-              strokeOpacity={flowSB > 0 ? 1 : 0.3}
-              markerEnd="url(#arrow-amber)"
-            />
-            <text x="108" y="138" textAnchor="middle" className="fill-ink text-[10px] font-mono font-bold">
-              {flowSB} · 4 USD
-            </text>
-
-            {/* B -> T */}
-            <line
-              x1="212"
-              y1="140"
-              x2="320"
-              y2="100"
-              stroke="#b45309"
-              strokeWidth={flowSB > 0 ? Math.min(5, 1.8 + flowSB * 0.3) : 1.5}
-              strokeOpacity={flowSB > 0 ? 1 : 0.3}
-              markerEnd="url(#arrow-amber)"
-            />
-            <text x="272" y="138" textAnchor="middle" className="fill-ink text-[10px] font-mono font-bold">
-              {flowSB} · 3 USD
-            </text>
-
-            {/* Nodes */}
-            <circle cx="42" cy="93" r="19" fill="#5eead4" stroke="#141413" strokeWidth="1.8" />
-            <text x="42" y="91" textAnchor="middle" className="fill-slate-950 text-[11px] font-bold font-mono">S</text>
-            <text x="42" y="103" textAnchor="middle" className="fill-slate-950 text-[9px] font-mono">+{supply}</text>
-
-            <circle cx="190" cy="40" r="18" fill="#fffdf8" stroke="#141413" strokeWidth="1.8" />
-            <text x="190" y="44" textAnchor="middle" className="fill-slate-950 text-[11px] font-bold font-mono">A</text>
-
-            <circle cx="190" cy="146" r="18" fill="#fffdf8" stroke="#141413" strokeWidth="1.8" />
-            <text x="190" y="150" textAnchor="middle" className="fill-slate-950 text-[11px] font-bold font-mono">B</text>
-
-            <circle cx="338" cy="93" r="19" fill="#86efac" stroke="#141413" strokeWidth="1.8" />
-            <text x="338" y="91" textAnchor="middle" className="fill-slate-950 text-[11px] font-bold font-mono">T</text>
-            <text x="338" y="103" textAnchor="middle" className="fill-slate-950 text-[9px] font-mono">-{supply}</text>
-          </svg>
-        </div>
-
-        <div className="space-y-3 text-xs font-mono">
-          <div>
-            <div className="mb-1 text-ink">Source Supply D = {supply} units</div>
-            <input
-              type="range"
-              min={1}
-              max={12}
-              value={supply}
-              onChange={(e) => setSupply(Number(e.target.value))}
-              className="w-full accent-accent"
-            />
-          </div>
-          <div>
-            <div className="mb-1 text-ink">Arc Capacity u(S → A) = {capSA}</div>
-            <input
-              type="range"
-              min={0}
-              max={12}
-              value={capSA}
-              onChange={(e) => setCapSA(Number(e.target.value))}
-              className="w-full accent-accent"
-            />
-          </div>
-          <div className="rounded border border-hairline bg-paper/70 p-2.5 text-[11px] space-y-0.5 text-muted">
-            <div><span className="inline-block w-2.5 h-0.5 bg-[#0d9488] mr-1.5 align-middle" />Upper S→A→T: {flowSA}u × 5 = {5 * flowSA} USD</div>
-            <div><span className="inline-block w-2.5 h-0.5 bg-[#b45309] mr-1.5 align-middle" />Lower S→B→T: {flowSB}u × 7 = {7 * flowSB} USD</div>
-          </div>
-        </div>
-      </div>
-    </div>
+          </g>
+        );
+      })}
+      {(Object.keys(PLACE) as Node[]).map((node) => (
+        <g key={node}>
+          <circle cx={PLACE[node][0]} cy={PLACE[node][1]} r={19} strokeWidth={1.75} className="fill-surface stroke-ink" />
+          <text x={PLACE[node][0]} y={PLACE[node][1] + (node === "S" || node === "T" ? -1 : 4)} textAnchor="middle" className="fill-ink font-mono text-[11px] font-bold">{node}</text>
+          {(node === "S" || node === "T") && (
+            <text x={PLACE[node][0]} y={PLACE[node][1] + 11} textAnchor="middle" className="fill-ink font-mono text-[10px]">{node === "S" ? "+" : "−"}{supply}</text>
+          )}
+        </g>
+      ))}
+    </svg>
   );
 }

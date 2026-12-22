@@ -2,10 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import { PanelLeftOpen, X } from "lucide-react";
-import type { HeadingItem, PartGroup } from "@/types/book";
+import type { PartGroup } from "@/types/book";
 import { SiteHeader } from "./SiteHeader";
 import { LeftSidebar } from "./LeftSidebar";
-import { RightSidebar } from "./RightSidebar";
+import { RightSidebar, type SidebarHeading } from "./RightSidebar";
 import { SearchModal } from "@/components/search/SearchModal";
 import { useTheme } from "./ThemeProvider";
 import { setLastRead } from "@/lib/progress";
@@ -13,7 +13,7 @@ import { setLastRead } from "@/lib/progress";
 interface ReadingShellProps {
   parts: PartGroup[];
   currentSlug: string;
-  headings: HeadingItem[];
+  headings: SidebarHeading[];
   children: React.ReactNode;
 }
 

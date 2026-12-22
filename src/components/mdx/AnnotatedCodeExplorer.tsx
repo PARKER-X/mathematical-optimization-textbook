@@ -68,7 +68,7 @@ export function AnnotatedCodeExplorer({
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--border-color)] bg-surface px-2.5 py-1 font-mono text-[11px] font-semibold text-ink hover:bg-[#5eead4] hover:text-slate-950 transition-colors"
+              className="no-print inline-flex shrink-0 items-center gap-1 rounded border border-[var(--border-color)] bg-surface px-2.5 py-1 font-mono text-[11px] font-semibold text-ink hover:bg-[#5eead4] hover:text-slate-950 transition-colors"
             >
               {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
               <span>{copied ? "Copied" : "Copy"}</span>
@@ -77,9 +77,9 @@ export function AnnotatedCodeExplorer({
 
           <div
             ref={codeContainerRef}
-            className="max-h-[430px] overflow-auto p-3 font-mono text-xs leading-relaxed"
+            className="max-h-[430px] overflow-auto p-3 font-mono text-xs leading-relaxed print:max-h-none print:overflow-visible"
           >
-            <div className="w-max min-w-full">
+            <div className="w-max min-w-full print:w-auto">
               {lines.map((line, i) => {
                 const ln = i + 1;
                 const isHighlighted =
@@ -107,7 +107,7 @@ export function AnnotatedCodeExplorer({
                     <span className="w-6 shrink-0 select-none text-right text-muted">
                       {ln}
                     </span>
-                    <code className="whitespace-pre font-mono text-ink">
+                    <code className="whitespace-pre font-mono text-ink print:whitespace-pre-wrap">
                       {line || " "}
                     </code>
                   </div>
@@ -125,7 +125,7 @@ export function AnnotatedCodeExplorer({
             <span>Line-by-Line Code &amp; Math Guide</span>
           </div>
 
-          <div className="max-h-[375px] overflow-y-auto space-y-2.5 pr-1">
+          <div className="max-h-[375px] overflow-y-auto space-y-2.5 pr-1 print:max-h-none print:overflow-visible">
             {guides.map((g, idx) => {
               const active = idx === activeIdx;
               return (
@@ -133,7 +133,7 @@ export function AnnotatedCodeExplorer({
                   key={g.lines}
                   type="button"
                   onClick={() => setActiveIdx(idx)}
-                  className={`w-full rounded-lg border p-3 text-left transition-colors ${
+                  className={`w-full rounded-lg border p-3 text-left transition-colors print:break-inside-avoid ${
                     active
                       ? "border-[var(--border-color)] bg-[#fcd34d]/25"
                       : "border-hairline bg-paper/60 hover:border-[var(--border-color)]"

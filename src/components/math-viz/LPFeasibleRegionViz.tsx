@@ -1,353 +1,96 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
+import { Presets, Slider } from "@/components/kit/Controls";
+import { LpPicture, PlanDot } from "@/components/kit/LpPicture";
+import { DASHED_INK, Note, ORANGE } from "@/components/kit/Plot";
+import { Columns, Facts, Remark, Widget } from "@/components/kit/Widget";
+import { usd, usdChange } from "@/lib/format";
 import { dot } from "@/lib/or/fraction";
-import { corners } from "@/lib/or/plane";
+import { showPoint } from "@/lib/or/notation";
+import { corners, type Point } from "@/lib/or/plane";
 import { solveWorkshop, workshop } from "@/lib/or/workshop";
 
-interface Point {
-  x: number;
-  y: number;
-}
+const START = { machining_hours: 100, assembly_hours: 80, profit_valve: 40, profit_pump: 50 };
 
-const LP_PRESETS = [
-  { label: "Workshop Baseline (100h, 80h)", b1: 100, b2: 80, c1: 40, c2: 50 },
-  { label: "Small Scale (10.5h, 11h)", b1: 10.5, b2: 11, c1: 40, c2: 30 },
-  { label: "Tied Edge (Alternative Optima)", b1: 100, b2: 80, c1: 40, c2: 20 },
-  { label: "Degenerate Corner (8h, 16h)", b1: 8, b2: 16, c1: 40, c2: 50 },
+const PRESETS = [
+  { label: "Workshop", request: START },
+  { label: "Small workshop", request: { machining_hours: 10.5, assembly_hours: 11, profit_valve: 40, profit_pump: 30 } },
+  { label: "Two best corners", request: { ...START, profit_pump: 20 } },
+  { label: "Three limits in one corner", request: { ...START, machining_hours: 8, assembly_hours: 16 } },
 ];
 
 export function LPFeasibleRegionViz() {
-  const [b1, setB1] = useState(100);
-  const [b2, setB2] = useState(80);
-  const [c1, setC1] = useState(40);
-  const [c2, setC2] = useState(50);
+  const [request, setRequest] = useState(START);
+  const change = (part: Partial<typeof START>) => setRequest((old) => ({ ...old, ...part }));
+  const { machining_hours, assembly_hours, profit_valve, profit_pump } = request;
 
-  const { solved, vertices, optimalPoints, maxZ } = useMemo(() => {
-    const request = { machining_hours: b1, assembly_hours: b2, profit_valve: c1, profit_pump: c2 };
-    const problem = workshop(request);
-    const points = corners(problem).map((corner) => ({ corner, z: dot(problem.objective, corner) }));
-    const best = points.reduce((a, b) => (b.z.compare(a.z) > 0 ? b : a)).z;
-    const toPoint = ({ corner: [x, y] }: (typeof points)[number]): Point => ({ x: x.toNumber(), y: y.toNumber() });
-    return {
-      solved: solveWorkshop(request),
-      vertices: points.map(toPoint),
-      optimalPoints: points.filter(({ z }) => z.equals(best)).map(toPoint),
-      maxZ: best.toNumber(),
-    };
-  }, [b1, b2, c1, c2]);
+  const problem = workshop(request);
+  const { shadow_prices, slack, directional_duals, degenerate } = solveWorkshop(request);
+  const all = corners(problem).map((corner) => ({ corner, profit: dot(problem.objective, corner) }));
+  const best = all.reduce((a, b) => (b.profit.compare(a.profit) > 0 ? b : a)).profit;
+  const plans = all.filter(({ profit }) => profit.equals(best)).map(({ corner }) => corner);
 
-  const optimal = optimalPoints[0] || { x: 0, y: 0 };
-  const hasAltEdge = optimalPoints.length >= 2;
-  const maxCoord = Math.max(14, Math.ceil((Math.max(b1, b2) * 1.15) / 10) * 10);
-  const gridStep = maxCoord <= 20 ? 2 : 20;
-
-  const width = 420;
-  const height = 320;
-  const pad = 42;
-  const sx = (x: number) => pad + (x / maxCoord) * (width - 2 * pad);
-  const sy = (y: number) => height - pad - (y / maxCoord) * (height - 2 * pad);
-
-  const polygonPoints = vertices.map((p) => `${sx(p.x)},${sy(p.y)}`).join(" ");
-
-  const isoLine = useMemo(() => {
-    if (c1 === 0 && c2 === 0) return null;
-    const pts: Point[] = [];
-    if (c2 !== 0) {
-      pts.push({ x: 0, y: maxZ / c2 });
-      pts.push({ x: maxCoord, y: (maxZ - c1 * maxCoord) / c2 });
-    } else {
-      pts.push({ x: maxZ / c1, y: 0 });
-      pts.push({ x: maxZ / c1, y: maxCoord });
-    }
-    return pts;
-  }, [c1, c2, maxZ, maxCoord]);
-
-  const ticks: number[] = [];
-  for (let v = 0; v <= maxCoord; v += gridStep) ticks.push(v);
-
-  const maxBound = maxCoord <= 20 ? 16 : 140;
-  const stepBound = maxCoord <= 20 ? 0.5 : 5;
+  // Two sizes, so that the axes stand still while a slider moves
+  const small = Math.max(machining_hours, assembly_hours) <= 16;
+  const hours = small ? { min: 4, max: 16, step: 0.5 } : { min: 20, max: 140, step: 5 };
+  const end = small ? 9.5 : 80;
 
   return (
-    <div className="my-7 rounded-xl border border-hairline bg-surface p-4 sm:p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-2.5">
-        <div>
-          <h4 className="text-sm font-semibold text-ink">
-            Workshop LP Geometry &amp; Shadow Price Explorer
-          </h4>
-          <p className="text-xs text-muted">
-            Choose a preset or drag Machining (<code className="font-mono">b₁</code>), Assembly (<code className="font-mono">b₂</code>), and unit profits to see feasible corners, iso-profit slope, and overtime ROI shift.
-          </p>
+    <Widget
+      title="The workshop, its corners and its shadow prices"
+      about="A valve (x₁) needs 2 hours of machining and 1 of assembly, a pump (x₂) needs 1 and 2. Change the hours and the profits."
+      result={`Profit ${usd(best.toNumber())}`}
+      onReset={() => setRequest(START)}
+      tries={[
+        "Lower the profit per pump from 50. The dashed line tilts, but the best corner stays (40, 20) until the profit falls below 20 USD. Then it jumps.",
+        "Choose “Two best corners”. The dashed line lies along an edge, and every plan on that edge earns the same.",
+        "Choose “Three limits in one corner”. An hour more and an hour less of machining are no longer worth the same.",
+      ]}
+    >
+      <Presets items={PRESETS} onPick={({ request }) => setRequest(request)} />
+      <Columns>
+        <LpPicture
+          problem={problem}
+          view={[end, end]}
+          axes={["valves x₁", "pumps x₂"]}
+          lines={["machining", "assembly"]}
+          label={`Feasible plans of the workshop. The best is ${plans.map(showPoint).join(" or ")} with a profit of ${usd(best.toNumber())}.`}
+        >
+          {(scale) => {
+            const same = scale.line(problem.objective, best);
+            return (
+              <>
+                {same.length === 2 && <polyline points={scale.path(same)} strokeWidth={1.5} className={DASHED_INK} />}
+                {plans.length === 2 && <polyline points={scale.path(plans)} strokeWidth={5} strokeLinecap="round" className={ORANGE} />}
+                {all.map(({ corner }, i) => (
+                  <circle key={i} cx={scale.x(corner[0].toNumber())} cy={scale.y(corner[1].toNumber())} r={3.5} strokeWidth={1.5} className="fill-surface stroke-ink" />
+                ))}
+                {plans.map((plan: Point, i) => <PlanDot key={i} scale={scale} at={plan} label={showPoint(plan)} />)}
+                <Note scale={scale} at={[end * 0.98, end * 0.94]} anchor="end">dashed: equal profit</Note>
+              </>
+            );
+          }}
+        </LpPicture>
+        <div className="space-y-3">
+          <Slider label="Machining hours" value={machining_hours} shown={`${machining_hours} h`} {...hours} onChange={(value) => change({ machining_hours: value })} />
+          <Slider label="Assembly hours" value={assembly_hours} shown={`${assembly_hours} h`} {...hours} onChange={(value) => change({ assembly_hours: value })} />
+          <Slider label="Profit per valve" value={profit_valve} shown={`${profit_valve} USD`} min={5} max={80} step={5} onChange={(value) => change({ profit_valve: value })} />
+          <Slider label="Profit per pump" value={profit_pump} shown={`${profit_pump} USD`} min={5} max={80} step={5} onChange={(value) => change({ profit_pump: value })} />
         </div>
-        <div className="rounded-md bg-[var(--bg-subtle)] px-3 py-1.5 font-mono text-xs text-ink">
-          x* = ({optimal.x.toFixed(1)}, {optimal.y.toFixed(1)}) · Z* = ${maxZ.toFixed(1)}
-        </div>
-      </div>
-
-      {/* Presets */}
-      <div className="flex flex-wrap gap-1.5">
-        {LP_PRESETS.map((p) => (
-          <button
-            key={p.label}
-            type="button"
-            onClick={() => {
-              setB1(p.b1);
-              setB2(p.b2);
-              setC1(p.c1);
-              setC2(p.c2);
-            }}
-            className="rounded border border-hairline bg-paper px-2.5 py-1 font-mono text-[11px] font-semibold text-ink hover:border-[var(--border-color)] transition-colors"
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="grid gap-5 md:grid-cols-[1fr_240px] items-center">
-        <div className="overflow-x-auto">
-          <svg
-            viewBox={`0 0 ${width} ${height}`}
-            className="w-full max-w-[440px] mx-auto select-none"
-          >
-            <defs>
-              <clipPath id="lp-plot-clip">
-                <rect
-                  x={pad}
-                  y={pad}
-                  width={width - 2 * pad}
-                  height={height - 2 * pad}
-                />
-              </clipPath>
-            </defs>
-            {ticks.map((v) => (
-              <g key={v}>
-                <line
-                  x1={sx(v)}
-                  y1={sy(0)}
-                  x2={sx(v)}
-                  y2={sy(maxCoord)}
-                  stroke="currentColor"
-                  strokeOpacity={0.08}
-                />
-                <line
-                  x1={sx(0)}
-                  y1={sy(v)}
-                  x2={sx(maxCoord)}
-                  y2={sy(v)}
-                  stroke="currentColor"
-                  strokeOpacity={0.08}
-                />
-                <text
-                  x={sx(v)}
-                  y={sy(0) + 15}
-                  textAnchor="middle"
-                  className="fill-muted text-[10px] font-mono"
-                >
-                  {v}
-                </text>
-                <text
-                  x={sx(0) - 8}
-                  y={sy(v) + 3}
-                  textAnchor="end"
-                  className="fill-muted text-[10px] font-mono"
-                >
-                  {v}
-                </text>
-              </g>
-            ))}
-
-            <line
-              x1={sx(0)}
-              y1={sy(0)}
-              x2={sx(maxCoord)}
-              y2={sy(0)}
-              stroke="currentColor"
-              strokeOpacity={0.4}
-              strokeWidth={1.5}
-            />
-            <line
-              x1={sx(0)}
-              y1={sy(0)}
-              x2={sx(0)}
-              y2={sy(maxCoord)}
-              stroke="currentColor"
-              strokeOpacity={0.4}
-              strokeWidth={1.5}
-            />
-            <text
-              x={sx(maxCoord) - 2}
-              y={sy(0) - 6}
-              textAnchor="end"
-              className="fill-ink text-[10px] font-semibold"
-            >
-              Valves (x₁)
-            </text>
-            <text
-              x={sx(0) + 6}
-              y={sy(maxCoord) + 10}
-              className="fill-ink text-[10px] font-semibold"
-            >
-              Pumps (x₂)
-            </text>
-
-            <g clipPath="url(#lp-plot-clip)">
-              {vertices.length >= 3 && (
-                <polygon
-                  points={polygonPoints}
-                  className="fill-sky-500/20 stroke-sky-600 dark:stroke-sky-400"
-                  strokeWidth={2}
-                />
-              )}
-
-              <line
-                x1={sx(0)}
-                y1={sy(b1)}
-                x2={sx(b1 / 2)}
-                y2={sy(0)}
-                stroke="#1e3a5f"
-                strokeWidth={1.5}
-                strokeDasharray="4 3"
-              />
-              <line
-                x1={sx(0)}
-                y1={sy(b2 / 2)}
-                x2={sx(b2)}
-                y2={sy(0)}
-                stroke="#b45309"
-                strokeWidth={1.5}
-                strokeDasharray="4 3"
-              />
-
-              {isoLine && (
-                <line
-                  x1={sx(isoLine[0].x)}
-                  y1={sy(isoLine[0].y)}
-                  x2={sx(isoLine[1].x)}
-                  y2={sy(isoLine[1].y)}
-                  stroke="#15803d"
-                  strokeWidth={2}
-                />
-              )}
-
-              {hasAltEdge && (
-                <line
-                  x1={sx(optimalPoints[0].x)}
-                  y1={sy(optimalPoints[0].y)}
-                  x2={sx(optimalPoints[optimalPoints.length - 1].x)}
-                  y2={sy(optimalPoints[optimalPoints.length - 1].y)}
-                  stroke="#d97706"
-                  strokeWidth={4}
-                />
-              )}
-            </g>
-
-            {vertices.map((p, i) => (
-              <circle
-                key={i}
-                cx={sx(p.x)}
-                cy={sy(p.y)}
-                r={3.5}
-                className="fill-paper stroke-sky-700 dark:stroke-sky-300"
-                strokeWidth={1.5}
-              />
-            ))}
-
-            {optimalPoints.map((pt, idx) => (
-              <circle
-                key={idx}
-                cx={sx(pt.x)}
-                cy={sy(pt.y)}
-                r={6}
-                fill={hasAltEdge ? "#d97706" : "#15803d"}
-                stroke="#ffffff"
-                strokeWidth={2}
-              />
-            ))}
-          </svg>
-        </div>
-
-        <div className="space-y-3 text-xs">
-          <div>
-            <div className="flex justify-between font-medium text-ink mb-1">
-              <span>CNC Machining (b₁): 2x₁ + x₂ ≤ {b1}h</span>
-            </div>
-            <input
-              type="range"
-              min={maxCoord <= 20 ? 4 : 20}
-              max={maxBound}
-              step={stepBound}
-              value={b1}
-              onChange={(e) => setB1(Number(e.target.value))}
-              className="w-full accent-accent"
-            />
-          </div>
-          <div>
-            <div className="flex justify-between font-medium text-ink mb-1">
-              <span>Assembly Labor (b₂): x₁ + 2x₂ ≤ {b2}h</span>
-            </div>
-            <input
-              type="range"
-              min={maxCoord <= 20 ? 4 : 20}
-              max={maxBound}
-              step={stepBound}
-              value={b2}
-              onChange={(e) => setB2(Number(e.target.value))}
-              className="w-full accent-accent"
-            />
-          </div>
-          <div>
-            <div className="flex justify-between font-medium text-ink mb-1">
-              <span>Valve Profit c₁: ${c1}/unit</span>
-            </div>
-            <input
-              type="range"
-              min={5}
-              max={80}
-              step={5}
-              value={c1}
-              onChange={(e) => setC1(Number(e.target.value))}
-              className="w-full accent-accent"
-            />
-          </div>
-          <div>
-            <div className="flex justify-between font-medium text-ink mb-1">
-              <span>Pump Profit c₂: ${c2}/unit</span>
-            </div>
-            <input
-              type="range"
-              min={5}
-              max={80}
-              step={5}
-              value={c2}
-              onChange={(e) => setC2(Number(e.target.value))}
-              className="w-full accent-accent"
-            />
-          </div>
-
-          <div className="rounded border border-hairline bg-[var(--bg-subtle)]/75 p-2.5 text-[11px] font-mono space-y-1">
-            <div className="text-ink font-semibold">
-              Shadow Prices (Marginal ROI):
-            </div>
-            <div className="text-muted">
-              Machining y₁⁺: <strong className="text-ink">${solved.shadow_prices?.machining_usd_per_hr.toFixed(1)}/hr</strong> · Slack {solved.slack.machining.toFixed(1)}h
-            </div>
-            <div className="text-muted">
-              Assembly y₂⁺: <strong className="text-ink">${solved.shadow_prices?.assembly_usd_per_hr.toFixed(1)}/hr</strong> · Slack {solved.slack.assembly.toFixed(1)}h
-            </div>
-            {hasAltEdge && (
-              <div className="text-amber-700 dark:text-amber-400 font-semibold pt-0.5">
-                Alternative Optima: whole highlighted edge yields ${maxZ.toFixed(1)}!
-              </div>
-            )}
-            {solved.degenerate && (
-              <div className="text-amber-700 dark:text-amber-400 font-semibold pt-0.5">
-                Degenerate Corner: expansion slope y₁⁺=${solved.directional_duals?.machining_plus} vs cut y₁⁻=${solved.directional_duals?.machining_minus}.
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
+      </Columns>
+      <Facts
+        items={[
+          { label: "One more machining hour", value: usdChange(shadow_prices!.machining_usd_per_hr), note: `${slack.machining} h unused` },
+          { label: "One more assembly hour", value: usdChange(shadow_prices!.assembly_usd_per_hr), note: `${slack.assembly} h unused` },
+        ]}
+      />
+      {plans.length === 2 && <Remark>Two corners tie, so every plan on the thick edge between {showPoint(plans[0])} and {showPoint(plans[1])} earns {usd(best.toNumber())}.</Remark>}
+      {degenerate && (
+        <Remark>
+          More limits than needed meet in the best corner. One more machining hour adds {usd(directional_duals!.machining_plus)}, but one hour less costs {usd(directional_duals!.machining_minus)}. For assembly it is {usd(directional_duals!.assembly_plus)} and {usd(directional_duals!.assembly_minus)}.
+        </Remark>
+      )}
+    </Widget>
   );
 }

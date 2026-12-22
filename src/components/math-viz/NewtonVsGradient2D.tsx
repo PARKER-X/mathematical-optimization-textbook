@@ -1,134 +1,87 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
+import { Slider } from "@/components/kit/Controls";
+import { BLUE, Dot, Inside, Key, ORANGE, Plot, type Position } from "@/components/kit/Plot";
+import { Columns, Facts, Remark, Widget } from "@/components/kit/Widget";
+import { fixed } from "@/lib/format";
 import { gradientDescent, newton } from "@/lib/or/smooth";
 
-/** f(x, y) = 0.5 x² + 5 y², which is ten times as steep along y as along x */
+/** f(x, y) = 0.5 x² + 5 y², which is ten times as curved along y as along x */
+const f = ([x, y]: number[]) => 0.5 * x * x + 5 * y * y;
 const gradient = ([x, y]: number[]) => [x, 10 * y];
 const hessian = () => [[1, 0], [0, 10]];
-const START = [4, 1.5];
-const NEWTON = newton(gradient, hessian, START, 1).at(-1)!;
+const FROM = [4, 1.5];
+const NEWTON = newton(gradient, hessian, FROM, 1).at(-1)!;
+
+const START = { size: 0.16, steps: 6 };
 
 export function NewtonVsGradient2D() {
-  const [gdSteps, setGdSteps] = useState(6);
-  const [lr, setLr] = useState(0.16);
-
-  const gdPath = useMemo(() => gradientDescent(gradient, START, lr, gdSteps).map(([x, y]) => ({ x, y })), [gdSteps, lr]);
-
-  const width = 400;
-  const height = 220;
-  const sx = (x: number) => width / 2 + x * 40;
-  const sy = (y: number) => height / 2 - y * 48;
-  const last = gdPath[gdPath.length - 1];
+  const [{ size, steps }, set] = useState(START);
+  const path = gradientDescent(gradient, FROM, size, steps).map(([x, y]): Position => [x, y]);
+  const last = path.at(-1)!;
 
   return (
-    <div className="not-prose brutal-card my-7 p-4 sm:p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-2.5">
-        <div>
-          <h4 className="font-serif text-base font-bold text-ink">
-            Steepest Descent Zig-Zag vs. Newton&rsquo;s Method (2D Contours)
-          </h4>
-          <p className="text-xs text-muted">
-            Minimizing f(x, y) = 0.5x² + 5y². Gradient descent bounces across the steep canyon; Newton lands at (0,0) in 1 step!
-          </p>
-        </div>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-[1fr_220px] items-center">
-        <svg viewBox={`0 0 ${width} ${height}`} className="w-full max-w-[420px] mx-auto select-none">
-          <line x1={12} y1={sy(0)} x2={width - 12} y2={sy(0)} stroke="currentColor" strokeOpacity={0.25} />
-          <line x1={sx(0)} y1={10} x2={sx(0)} y2={height - 10} stroke="currentColor" strokeOpacity={0.25} />
-          <text x={width - 16} y={sy(0) - 5} textAnchor="end" className="fill-muted text-[9px] font-mono">x</text>
-          <text x={sx(0) + 6} y={18} className="fill-muted text-[9px] font-mono">y</text>
-
-          {[0.8, 2.5, 5.5, 10, 19.25].map((c) => (
-            <ellipse
-              key={c}
-              cx={sx(0)}
-              cy={sy(0)}
-              rx={Math.sqrt(2 * c) * 40}
-              ry={Math.sqrt(c / 5) * 48}
-              fill="none"
-              stroke="currentColor"
-              strokeOpacity={c === 19.25 ? 0.3 : 0.18}
-              strokeDasharray="3 3"
-            />
-          ))}
-
-          {/* Newton 1-step line */}
-          <line
-            x1={sx(4.0)}
-            y1={sy(1.5)}
-            x2={sx(NEWTON[0])}
-            y2={sy(NEWTON[1])}
-            stroke="#15803d"
-            strokeWidth={2.2}
-            strokeDasharray="5 3"
-          />
-
-          {/* GD zig-zag */}
-          {gdPath.map((pt, i) => {
-            const nxt = gdPath[i + 1];
-            return (
-              <g key={i}>
-                {nxt && (
-                  <line
-                    x1={sx(pt.x)}
-                    y1={sy(pt.y)}
-                    x2={sx(nxt.x)}
-                    y2={sy(nxt.y)}
-                    stroke="#b45309"
-                    strokeWidth={2}
+    <Widget
+      title="A narrow valley: gradient descent against Newton's method"
+      about="Both look for the lowest point of f(x, y) = 0.5x² + 5y² from (4, 1.5). The rings join points of equal height."
+      result={`After ${steps} ${steps === 1 ? "step" : "steps"}: f = ${f(last).toFixed(3)}`}
+      onReset={() => set(START)}
+      tries={[
+        "Raise the step size to 0.19. The path swings from wall to wall, and each swing is only a tenth smaller than the last.",
+        "Lower it to 0.04. The swings are gone, but the path crawls along the valley floor.",
+        "Find the best step size for 15 steps. No choice gets there in one step, as Newton's method does here.",
+      ]}
+    >
+      <Columns>
+        <Plot x={[-4.6, 4.6]} y={[-1.9, 1.9]} names={["x", "y"]} height={250} label={`Rings of equal height, the path of gradient descent ending at (${last.map((value) => fixed(value, 2)).join(", ")}), and Newton's single step to (0, 0).`}>
+          {(scale) => (
+            <>
+              <Inside scale={scale}>
+                {[0.8, 2.5, 5.5, 10, f(FROM)].map((level) => (
+                  <ellipse
+                    key={level}
+                    cx={scale.x(0)}
+                    cy={scale.y(0)}
+                    rx={scale.x(Math.sqrt(2 * level)) - scale.x(0)}
+                    ry={scale.y(0) - scale.y(Math.sqrt(level / 5))}
+                    strokeOpacity={0.5}
+                    strokeDasharray="3 3"
+                    className="fill-none stroke-muted"
                   />
-                )}
-                <circle cx={sx(pt.x)} cy={sy(pt.y)} r={3.5} fill="#b45309" />
-              </g>
-            );
-          })}
-          <circle cx={sx(4.0)} cy={sy(1.5)} r={4} fill="#6366f1" />
-          <text x={sx(4.0) - 4} y={sy(1.5) - 7} textAnchor="end" className="fill-ink text-[9px] font-mono">
-            x₀=(4, 1.5)
-          </text>
-          <circle cx={sx(0)} cy={sy(0)} r={5} fill="#15803d" />
-          <text x={sx(0) - 8} y={sy(0) + 12} textAnchor="end" className="fill-emerald-800 dark:fill-emerald-300 text-[9px] font-mono">
-            (0, 0)
-          </text>
-        </svg>
-
-        <div className="space-y-3 text-xs font-mono">
-          <div>
-            <div className="mb-1 text-ink">GD Steps: {gdSteps}</div>
-            <input
-              type="range"
-              min={1}
-              max={15}
-              value={gdSteps}
-              onChange={(e) => setGdSteps(Number(e.target.value))}
-              className="w-full accent-accent"
-            />
-          </div>
-          <div>
-            <div className="mb-1 text-ink">Step size η = {lr.toFixed(2)}</div>
-            <input
-              type="range"
-              min={0.04}
-              max={0.19}
-              step={0.01}
-              value={lr}
-              onChange={(e) => setLr(Number(e.target.value))}
-              className="w-full accent-accent"
-            />
-            <div className="mt-0.5 text-[10px] text-muted">Stability limit: η &lt; 2/λ_max = 0.20</div>
-          </div>
-          <div className="rounded border border-hairline bg-paper/70 p-2.5 text-[11px] space-y-1">
-            <div><span className="inline-block w-3 h-0.5 bg-[#b45309] mr-1.5 align-middle" />GD: ({last.x.toFixed(2)}, {last.y.toFixed(2)})</div>
-            <div className="text-emerald-700 dark:text-emerald-400">
-              <span className="inline-block w-3 h-0.5 bg-[#15803d] mr-1.5 align-middle" />Newton 1-step: ({NEWTON.map((value) => value.toFixed(2)).join(", ")})
-            </div>
-          </div>
+                ))}
+              </Inside>
+              <line x1={scale.x(FROM[0])} y1={scale.y(FROM[1])} x2={scale.x(NEWTON[0])} y2={scale.y(NEWTON[1])} strokeWidth={2} strokeDasharray="6 4" className={BLUE} />
+              <polyline points={scale.points(path)} strokeWidth={2} className={`fill-none ${ORANGE}`} />
+              {path.slice(1, -1).map(([x, y], i) => <circle key={i} cx={scale.x(x)} cy={scale.y(y)} r={3} strokeWidth={1.5} className={`fill-surface ${ORANGE}`} />)}
+              <Key
+                scale={scale}
+                at={[-4.4, -1.35]}
+                lines={[
+                  { name: `gradient descent, ${steps} ${steps === 1 ? "step" : "steps"}`, className: ORANGE },
+                  { name: "Newton's method, 1 step", className: `${BLUE} [stroke-dasharray:6_4]` },
+                ]}
+              />
+              <Dot scale={scale} at={[NEWTON[0], NEWTON[1]]} open />
+              <Dot scale={scale} at={[FROM[0], FROM[1]]} label="start" open />
+              <Dot scale={scale} at={last} />
+            </>
+          )}
+        </Plot>
+        <div className="space-y-3">
+          <Slider label="Step size η" value={size} shown={size.toFixed(2)} min={0.04} max={0.19} step={0.01} onChange={(value) => set({ size: value, steps })} />
+          <Slider label="Steps of gradient descent" value={steps} min={1} max={15} onChange={(value) => set({ size, steps: value })} />
+          <Facts
+            items={[
+              { label: "Gradient descent", value: `(${last.map((value) => fixed(value, 2)).join(", ")})` },
+              { label: "Newton's method", value: `(${NEWTON.map((value) => fixed(value, 2)).join(", ")})`, note: "after 1 step" },
+            ]}
+          />
         </div>
-      </div>
-    </div>
+      </Columns>
+      <Remark>
+        A step multiplies x by 1 − η = {fixed(1 - size, 2)} and y by 1 − 10η = {fixed(1 - 10 * size, 2)}. One step size has to serve both directions. Newton's method scales each direction by its own curvature, and on a quadratic function that is exact.
+      </Remark>
+    </Widget>
   );
 }
-

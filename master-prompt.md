@@ -34,7 +34,7 @@ Read in this order, every session:
 1. `roadmap.md`: the entry for your chapter, the running cases, the known errors and the status table.
 2. The old chapters named in the entry, in full, including their exercises.
 3. The finished chapters just before yours, for notation, voice and what the reader already knows.
-4. `src/components/mdx/MDXComponents.tsx`, and the engine and widgets you may reuse.
+4. `src/components/mdx/MDXComponents.tsx` and `src/components/widgets.tsx`, and the engine and the interactive kit, both described in the README.
 
 The code is the truth about how the site works. `product.md`, `design.md` and `engineering.md` are partly out of date: they describe an older look, scripts that no longer exist and features that are being removed.
 
@@ -150,13 +150,14 @@ Before building one, write down:
 **Requirements**
 
 - It runs a real algorithm from `src/lib/or/`, or a real solver in the browser. Results are never typed in. The README lists what the engine already has. A new algorithm gets problems with trusted answers in `tests/or/trusted.py` and a test that compares them.
+- It is built from the parts in `src/components/kit/`, which bring the frame, keyboard use, colours and print version. If a part is missing, add it to the kit.
 - It opens on the same data as the worked example beside it, so the numbers match the text.
 - The reader can enter their own problem, and can reach the hard cases: infeasible, unbounded, tied, degenerate, overloaded.
 - It shows the algebra and the picture together, and both update at once.
 - Algorithm steppers go forward, back and to the end, and explain in a sentence why each step was chosen.
 - It says what to try, in two or three short suggestions, and explains what happens. These are invitations, not questions to be marked.
 - It works by keyboard and touch, in light and dark themes, on a phone, and with reduced motion. In print it becomes a useful still figure.
-- It loads only on the pages that use it. Heavy solvers and Python load when the reader first presses run, and run in a worker so the page never freezes.
+- It loads only on the pages that use it, which the build checks. Heavy solvers and Python load when the reader first presses run, and run in a worker so the page never freezes.
 - Impossible or oversized input gets a helpful message, never a crash.
 
 Every chapter needs at least one interactive that carries its central idea. Most algorithm chapters need two or three. Do not add decoration to reach a number.
@@ -225,14 +226,14 @@ Use the running cases from `roadmap.md` with exactly the data given there. Intro
 
 **Numbers and references.** Never type a chapter, equation, theorem, figure or example number. Label the block and refer to it with `<Ref to="LP-08" />` or `[[LP-08]]`; the README has the full syntax. A broken reference stops the build. When a chapter splits, search for its ID and point each reference at the half that now holds the topic.
 
-**Useful components.** `Definition`, `Theorem`, `Proof`, `WorkedExample`, `NumericalSolution`, `ImportantNote`, `CommonMistake`, `ChapterSummary`, `EquationBlock`, `PythonCode`, `AnnotatedCodeExplorer`, `MermaidDiagram`, and the widgets in `src/components/math-viz/`. Use callout boxes sparingly: a page of boxes has no main line.
+**Useful components.** `Definition`, `Theorem`, `Proof`, `WorkedExample`, `NumericalSolution`, `ImportantNote`, `CommonMistake`, `ChapterSummary`, `EquationBlock`, `PythonCode`, `AnnotatedCodeExplorer`, `MermaidDiagram`, and the interactives in `src/components/widgets.tsx`. Use callout boxes sparingly: a page of boxes has no main line.
 
 **Being removed.** `QuickCheck`, `NumericCheck`, `Exercise`, `ExpandableSolution`, and the quizzes in `ProjectExplorer`, `TwelveLessonCourse` and `src/data/optSaasProject.ts`. Before deleting a chapter's exercises, read the solutions and move any good explanation into the chapter as a worked example. Delete a component only when nothing uses it.
 
 **Things that will catch you out**
 
 - `StepDerivation` prints its formulas as plain text and hides later steps. Until task P8 replaces it, write derivations as ordinary typeset mathematics.
-- A new component must be registered in `MDXComponents.tsx`. Until task P10 replaces the PDF script, new widgets must also be added to the list in `scripts/generate-assets.mjs`.
+- Register a new interactive in `src/components/widgets.tsx`, never in `MDXComponents.tsx`, or every page downloads it. Any other new component goes in `MDXComponents.tsx`.
 - Never paste code into a page. Put it in `code/<slug>/`, show it with `<PythonCode file="name.py" />`, and run `npm run code`. Editing the file or its saved output afterwards stops the build until it is run again. The README has the rules for code that cannot be run.
 - In MDX prose, a bare `<` or `{` is read as code. Put mathematics between dollar signs.
 - Two identical headings in one chapter produce the same link target, which stops the build. Name what each section is about.

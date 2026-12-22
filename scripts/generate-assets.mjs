@@ -5,6 +5,11 @@ import { loadBook } from "../src/lib/book.mjs";
 
 const ROOT = process.cwd();
 const PUBLIC_DIR = path.join(ROOT, "public");
+/** Names of the interactives, which the PDF can only mention */
+const INTERACTIVES = Array.from(
+  fs.readFileSync(path.join(ROOT, "src/components/widgets.tsx"), "utf8").matchAll(/const (\w+) = dynamic\(\(\) => import\("\.\/(?:math-viz|interactive)\//g),
+  (match) => match[1]
+);
 
 if (!fs.existsSync(PUBLIC_DIR)) {
   fs.mkdirSync(PUBLIC_DIR, { recursive: true });
@@ -196,9 +201,8 @@ function formatMdxToPdfBlocks(mdx) {
     const cap = extractAttr(tag, "caption") || "Architecture / Search Tree Diagram";
     return `\n\n:::NOTE:::[Diagram: ${stripTex(cap)}]\n\n`;
   });
-  s = s.replace(/<(?:LPFeasibleRegionViz|GradientDescentViz|ConvexVsNonconvexViz|LPRelaxationBranchBoundViz|SimplexVertexViz|KKTViz|ConstraintBuilderLab|BigMRelaxationGapViz|SensitivityRangeViz|NewtonVsGradient2D|NetworkMinCostFlowViz|CaseStudySandbox|ProjectExplorer|SolverGraphSection|FastApiConsoleSection|DataFlowMatrixSection|TwelveLessonCourse|LiveLabSimulator)\b[\s\S]*?\/>/g, (tag) => {
-    const nameMatch = /^<([A-Za-z0-9]+)/.exec(tag);
-    return `\n\n:::NOTE:::[Interactive Web Component: ${nameMatch ? nameMatch[1] : "Simulator"} — available in online textbook]\n\n`;
+  s = s.replace(new RegExp(`<(${INTERACTIVES.join("|")})\\b[\\s\\S]*?/>`, "g"), (_, name) => {
+    return `\n\n:::NOTE:::[Interactive Web Component: ${name} — available in online textbook]\n\n`;
   });
 
   // 6. Academic container opening/closing tags

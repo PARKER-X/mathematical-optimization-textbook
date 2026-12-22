@@ -19,21 +19,24 @@
   --code-bg: #fffdf8;
 }
 
-.dark {
-  --bg-primary: #111215;
-  --bg-surface: #191b20;
-  --bg-subtle: #22252c;
-  --dot-color: #2c303a;
-  --text-primary: #f4f1ea;
-  --text-muted: #a1a1aa;
-  --border-color: #e4e0d5;
-  --border-soft: #2e323d;
-  --accent-primary: #2dd4bf;
-  --accent-primary-ink: #09090b;
-  --accent-secondary: #f472b6;
-  --shadow-hard: 3px 3px 0px #000000;
-  --shadow-hard-lg: 4px 4px 0px #000000;
-  --code-bg: #15171c;
+/* Paper is always light */
+@media not print {
+  .dark {
+    --bg-primary: #111215;
+    --bg-surface: #191b20;
+    --bg-subtle: #22252c;
+    --dot-color: #2c303a;
+    --text-primary: #f4f1ea;
+    --text-muted: #a1a1aa;
+    --border-color: #e4e0d5;
+    --border-soft: #2e323d;
+    --accent-primary: #2dd4bf;
+    --accent-primary-ink: #09090b;
+    --accent-secondary: #f472b6;
+    --shadow-hard: 3px 3px 0px #000000;
+    --shadow-hard-lg: 4px 4px 0px #000000;
+    --code-bg: #15171c;
+  }
 }
 
 html {
@@ -116,10 +119,12 @@ body {
   background-color: var(--code-bg) !important;
 }
 
-.dark .shiki,
-.dark .shiki span {
-  color: var(--shiki-dark) !important;
-  background-color: transparent !important;
+@media not print {
+  .dark .shiki,
+  .dark .shiki span {
+    color: var(--shiki-dark) !important;
+    background-color: transparent !important;
+  }
 }
 
 /* Reading font size utilities */
@@ -161,6 +166,12 @@ body {
   .brutal-card {
     box-shadow: none !important;
     border: 1px solid #d4d4d8 !important;
+  }
+
+  /* Paper cannot scroll */
+  .shiki-wrapper pre {
+    overflow: visible;
+    white-space: pre-wrap;
   }
 
   article {

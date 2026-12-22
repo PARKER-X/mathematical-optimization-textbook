@@ -6,6 +6,7 @@ import { MDXRemote } from "next-mdx-remote/rsc";
 import remarkMath from "remark-math";
 import remarkGfm from "remark-gfm";
 import rehypeKatex from "rehype-katex";
+import katex from "katex";
 import { ArrowLeft, Clock, Target } from "lucide-react";
 import {
   getAdjacentChapters,
@@ -39,6 +40,15 @@ export async function generateMetadata({
   };
 }
 
+/** A heading with its $formulas$ typeset, for the list beside the chapter. */
+function typeset(heading: string): React.ReactNode {
+  const pieces = heading.split(/\$([^$]+)\$/);
+  if (pieces.length === 1) return heading;
+  return pieces.map((piece, i) =>
+    i % 2 === 0 ? piece : <span key={i} dangerouslySetInnerHTML={{ __html: katex.renderToString(piece, { throwOnError: false }) }} />
+  );
+}
+
 export default async function ChapterPage({ params }: ChapterPageProps) {
   const { slug } = await params;
   const chapter = getChapterBySlug(slug);
@@ -51,7 +61,7 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
     <ReadingShell
       parts={parts}
       currentSlug={slug}
-      headings={chapter.headings}
+      headings={chapter.headings.map(({ id, level, text }) => ({ id, level, label: typeset(text) }))}
     >
       {/* Chapter Header */}
       <header className="mb-8 border-b-[1.5px] border-[var(--border-color)] pb-6">

@@ -1,6 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
+import clsx from "clsx";
+import { Slider } from "@/components/kit/Controls";
+import { BLUE, Dot, HALO, Plot, type Position } from "@/components/kit/Plot";
+import { Columns, Facts, Remark, Widget } from "@/components/kit/Widget";
+import { number, usd, usdChange } from "@/lib/format";
 import { showPoint } from "@/lib/or/notation";
 import { linearProgram, simplex } from "@/lib/or/simplex";
 import { shadowPrices, slope, valueCurve } from "@/lib/or/value-curve";
@@ -9,122 +14,67 @@ import { shadowPrices, slope, valueCurve } from "@/lib/or/value-curve";
 const workshop = (hours: number) => linearProgram("max", [40, 30], [[[2, 1], "<=", 10], [[1, 2], "<=", hours]]);
 const RESOURCE = 1;
 const CURVE = valueCurve(workshop(0), RESOURCE, 0, 25)!;
-const CORNERS = CURVE.slice(1, -1);
+const LINE = CURVE.map(({ at, value }): Position => [at.toNumber(), value.toNumber()]);
 
 export function SensitivityRangeViz() {
-  const [b2, setB2] = useState(11);
+  const [hours, setHours] = useState(11);
 
-  const solution = simplex(workshop(b2), "largest");
-  const [x1, x2] = solution.x!;
-  const z = solution.value!.toNumber();
-  const { more, less } = shadowPrices(workshop(b2), RESOURCE)!;
-  const [y2Plus, y2Minus] = [more!.price.toDecimal(2), less!.price.toDecimal(2)];
-  const kink = y2Plus !== y2Minus;
+  const solution = simplex(workshop(hours), "largest");
+  const { more, less } = shadowPrices(workshop(hours), RESOURCE)!;
+  const [gain, loss] = [more!.price.toNumber(), less!.price.toNumber()];
   // The straight piece of the curve that b2 is on, taking the one to the right at a corner
-  const start = CURVE.findLast((point, i) => i < CURVE.length - 1 && point.at.compare(b2) <= 0)!;
-  const range = `[${start.at}, ${more!.until ?? "∞"}${more!.until ? "]" : ")"}`;
-  const regime = kink
-    ? `Kink at b₂ = ${b2}: one hour less costs ${y2Minus} USD, but one hour more adds only ${y2Plus} USD. Two different bases meet here.`
-    : `Between b₂ = ${start.at} and ${more!.until ?? "infinity"} every extra hour is worth ${y2Plus} USD.${y2Plus === "0.00" ? " Finishing/Assembly has hours to spare, so more of them add nothing." : ""}`;
-
-  // Piecewise-linear concave profit curve Z*(b2) for SVG
-  const w = 380;
-  const h = 140;
-  const px = 38;
-  const py = 20;
-  const sx = (val: number) => px + (val / 25) * (w - 2 * px);
-  const sy = (profit: number) => h - py - (profit / 330) * (h - 2 * py);
+  const start = CURVE.findLast((point, i) => i < CURVE.length - 1 && point.at.compare(hours) <= 0)!;
+  const end = more!.until;
 
   return (
-    <div className="not-prose brutal-card my-7 p-4 sm:p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-2.5">
-        <div>
-          <h4 className="font-serif text-base font-bold text-ink">
-            RHS Sensitivity &amp; Allowable Basis Range Explorer
-          </h4>
-          <p className="text-xs text-muted">
-            Vary Resource 2 capacity b₂ (Finishing/Assembly) in max 40x₁ + 30x₂ s.t. 2x₁ + x₂ ≤ 10, x₁ + 2x₂ ≤ b₂.
-          </p>
+    <Widget
+      title="What is one more assembly hour worth?"
+      about="Maximize 40x₁ + 30x₂ with 2x₁ + x₂ ≤ 10 machining hours and x₁ + 2x₂ ≤ b₂ assembly hours. Change b₂."
+      result={`Shadow price ${number(gain)} USD/h`}
+      onReset={() => setHours(11)}
+      tries={[
+        "Move b₂ anywhere between 5 and 20. Profit changes, but the price of an hour stays 6.67 USD: the same two constraints decide the plan.",
+        "Stop exactly at 5 or 20. At a corner of the curve, one hour more and one hour less have different prices.",
+        "Go past 20. Assembly is no longer scarce, so more hours are worth nothing.",
+      ]}
+    >
+      <Columns>
+        <Plot x={[0, 25]} y={[0, 340]} names={["assembly hours b₂", "best profit Z (USD)"]} height={260} label={`Best profit for each number of assembly hours. At ${hours} hours it is ${usd(solution.value!.toNumber())}.`}>
+          {(scale) => (
+            <>
+              <polyline points={scale.points(LINE)} strokeWidth={2} className={clsx("fill-none", BLUE)} />
+              {LINE.slice(1).map(([x, y], i) => {
+                const [fromX, fromY] = LINE[i];
+                return (
+                  <text key={x} x={scale.x((fromX + x) / 2) + (i === 0 ? 8 : 0)} y={scale.y((fromY + y) / 2) + (i === 0 ? 4 : 20)} textAnchor={i === 0 ? "start" : "middle"} className={clsx("fill-ink text-[10px]", HALO)}>
+                    slope {number(slope(CURVE, i).toNumber())}
+                  </text>
+                );
+              })}
+              {LINE.slice(1, -1).map(([x, y]) => <circle key={x} cx={scale.x(x)} cy={scale.y(y)} r={3.5} strokeWidth={1.5} className={clsx("fill-surface", BLUE)} />)}
+              <Dot scale={scale} at={[hours, solution.value!.toNumber()]} />
+            </>
+          )}
+        </Plot>
+        <div className="space-y-3">
+          <Slider label="Assembly hours b₂" value={hours} shown={`${hours} h`} min={2} max={25} step={0.5} onChange={setHours} />
+          <Facts
+            items={[
+              { label: "Best profit", value: usd(solution.value!.toNumber()) },
+              { label: "Best plan (x₁, x₂)", value: showPoint(solution.x!) },
+              { label: "One hour more", value: usdChange(gain) },
+              { label: "One hour less", value: usdChange(-loss) },
+            ]}
+          />
         </div>
-        <span className="rounded border border-[var(--border-color)] bg-[#c4b5fd] px-2.5 py-1 font-mono text-[11px] font-bold text-slate-950">
-          y₂* = {y2Plus} USD/hr
-        </span>
-      </div>
-
-      {/* Piecewise-Linear Concave Optimal Profit Curve Z*(b2) */}
-      <svg viewBox={`0 0 ${w} ${h}`} className="w-full max-w-[460px] mx-auto select-none">
-        <line x1={sx(0)} y1={sy(0)} x2={sx(25)} y2={sy(0)} stroke="currentColor" strokeOpacity={0.3} />
-        <line x1={sx(0)} y1={sy(0)} x2={sx(0)} y2={sy(320)} stroke="currentColor" strokeOpacity={0.3} />
-        {CORNERS.map(({ at, value }) => (
-          <line key={`${at}`} x1={sx(at.toNumber())} y1={sy(0)} x2={sx(at.toNumber())} y2={sy(value.toNumber())} stroke="currentColor" strokeOpacity={0.2} strokeDasharray="3 3" />
-        ))}
-
-        <polyline
-          fill="none"
-          stroke="#1e3a5f"
-          className="dark:stroke-sky-400"
-          strokeWidth={2.2}
-          points={CURVE.map(({ at, value }) => `${sx(at.toNumber())},${sy(value.toNumber())}`).join(" ")}
-        />
-        {CORNERS.map(({ at, value }) => (
-          <circle key={`${at}`} cx={sx(at.toNumber())} cy={sy(value.toNumber())} r={3.5} fill="#b45309" />
-        ))}
-        <circle cx={sx(b2)} cy={sy(z)} r={5.5} fill="#15803d" stroke="#ffffff" strokeWidth={1.8} />
-
-        {CURVE.map(({ at }) => at.toNumber()).map((tick) => (
-          <text key={tick} x={sx(tick)} y={sy(0) + 12} textAnchor="middle" className="fill-muted text-[9px] font-mono">
-            {tick}
-          </text>
-        ))}
-        {CURVE.slice(1).map(({ at, value }, i) => (
-          <text
-            key={`${at}`}
-            x={sx((CURVE[i].at.toNumber() + at.toNumber()) / 2) + (i === 0 ? 8 : 0)}
-            y={sy((CURVE[i].value.toNumber() + value.toNumber()) / 2) - (i === 0 ? 0 : 8)}
-            textAnchor={i === 0 ? "start" : "middle"}
-            className="fill-ink text-[9px] font-mono"
-          >
-            slope {`${slope(CURVE, i)}`}
-          </text>
-        ))}
-      </svg>
-
-      <div className="space-y-1.5 text-xs font-mono">
-        <div className="flex justify-between text-ink font-semibold">
-          <span>Resource 2 Hours b₂ = {b2}</span>
-          <span>This price holds on {range}</span>
-        </div>
-        <input
-          type="range"
-          min={2}
-          max={25}
-          step={0.5}
-          value={b2}
-          onChange={(e) => setB2(Number(e.target.value))}
-          className="w-full accent-accent"
-        />
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3 font-mono text-xs">
-        <div className="rounded border border-hairline bg-paper/70 p-2.5">
-          <div className="text-[10px] text-muted uppercase">Optimal Plan</div>
-          <div className="font-bold text-ink mt-0.5">
-            {showPoint([x1, x2])}
-          </div>
-        </div>
-        <div className="rounded border border-hairline bg-paper/70 p-2.5">
-          <div className="text-[10px] text-muted uppercase">Optimal Profit Z*</div>
-          <div className="font-bold text-ink mt-0.5">{z.toFixed(2)} USD</div>
-        </div>
-        <div className="rounded border border-hairline bg-paper/70 p-2.5">
-          <div className="text-[10px] text-muted uppercase">Shadow Price (Expand / Cut)</div>
-          <div className="font-bold text-ink mt-0.5">
-            {y2Plus} / {y2Minus} USD/hr
-          </div>
-        </div>
-      </div>
-
-      <p className="text-xs text-muted">{regime}</p>
-    </div>
+      </Columns>
+      <Remark>
+        {gain !== loss
+          ? `Corner at b₂ = ${hours}: one hour less costs ${usd(loss)}, but one hour more adds only ${usd(gain)}. Two different bases meet here.`
+          : end
+            ? `Between b₂ = ${start.at} and ${end} every extra hour is worth ${usd(gain)}.`
+            : `From b₂ = ${start.at} on, extra hours are worth nothing, because assembly has hours to spare.`}
+      </Remark>
+    </Widget>
   );
 }

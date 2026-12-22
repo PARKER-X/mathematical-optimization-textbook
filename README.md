@@ -113,6 +113,33 @@ Two interactives take any problem, so a chapter can open them on its own example
 
 `npm test` compares the engine with trusted solvers on 1,000 saved problems and takes a few seconds. `npm run build` runs it too. The saved answers come from `tests/or/trusted.py`, which uses HiGHS, OR-Tools, CVXPY and NumPy. When you add an algorithm, add problems for it there, run `npm run trusted` (it uses the same `.venv` as the code listings), and commit `trusted.py.out` with it.
 
+## The Interactives
+Interactives are in `src/components/math-viz/`, and those of one case study or the product chapters in `src/components/interactive/`. They compute with the engine, or for a case study with its own model in `src/lib/cases/`, and are built from the parts in `src/components/kit/`, so that all of them look and work alike:
+
+| File | What it has |
+| :--- | :--- |
+| `Widget.tsx` | The frame: title, explanation, main result, and two or three things to try. `Columns` puts a picture beside its controls, `Facts` shows small results, `Remark` says what they mean |
+| `Controls.tsx` | `Slider`, `Choice`, `Checkbox`, and `Presets` for ready-made examples |
+| `Steps.tsx` | Walks through an algorithm one step at a time. `AtStep` shows the picture that belongs to the step |
+| `Plot.tsx` | A picture with two axes, with `Curve`, `Dot`, `Note` and `Key`, and the two colours that colour-blind readers can tell apart |
+| `LpPicture.tsx` | The feasible region of a problem with two variables |
+| `ProblemEditor.tsx` | Lets readers type their own problem |
+| `Bars.tsx` | How much of something is used |
+
+To add one:
+
+1. Write it with these parts, in a file that starts with `"use client"` and exports a component of the same name.
+2. Add a line for it to `src/components/widgets.tsx`. Chapters can then use it, and only the pages that show it download it.
+3. Use it in a chapter: `<MyInteractive />`.
+
+`npm run build` ends with `scripts/check-pages.mjs`, which stops if a page downloads an interactive it does not show. That happens when something every page uses imports one directly.
+
+- **On paper** the kit leaves out what can only be clicked, keeps the chosen values and lists every step. Printing is always in light colours. Give your own buttons the class `print:hidden`, and look at the print preview.
+- **Do not use `useId`** in an interactive. React gives other ids in the browser than on the server when a part of the page loads later.
+- **The interactives of the case studies** must give the same answers as the Python listings beside them. `npm test` compares them.
+
+Not built from the kit yet: the sections that the end-to-end product chapter shows, which change when that chapter is rebuilt.
+
 ## Checking the Content
 `npm run check-content` takes a few seconds and names the file and line of every problem. `npm run build` runs it first, then the engine tests, and stops if either finds a problem. It checks:
 
@@ -130,6 +157,6 @@ Two interactives take any problem, so a chapter can open them on its own example
 ## Deploying to Vercel
 1. Push this repository to GitHub.
 2. In the [Vercel Dashboard](https://vercel.com/new), import the GitHub repository.
-3. Keep the default Next.js build command (`npm run build`), which automatically checks the content, tests the engine and generates the static search index, complete book PDF, and all static chapter routes.
+3. Keep the default Next.js build command (`npm run build`), which automatically checks the content, tests the engine, generates the static search index, complete book PDF, and all static chapter routes, and checks what each page downloads.
 4. Click **Deploy**.
 

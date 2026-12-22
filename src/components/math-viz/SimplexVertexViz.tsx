@@ -2,13 +2,16 @@
 
 import React, { useMemo, useState } from "react";
 import clsx from "clsx";
+import { Choice } from "@/components/kit/Controls";
+import { LpPicture, PlanDot, type Scale } from "@/components/kit/LpPicture";
+import { DASHED_INK, ORANGE } from "@/components/kit/Plot";
+import { type Preset, ProblemEditor, useProblem } from "@/components/kit/ProblemEditor";
+import { AtStep, Steps } from "@/components/kit/Steps";
+import { Columns, Widget } from "@/components/kit/Widget";
 import { explainStep } from "@/lib/or/explain";
 import type { Fraction } from "@/lib/or/fraction";
 import { show, showName, showPoint } from "@/lib/or/notation";
 import { type LinearProgram, planOf, type Rule, simplex, type Solution } from "@/lib/or/simplex";
-import { LpPicture, OBJECTIVE, PATH, PlanDot, type Scale } from "./LpPicture";
-import { type Preset, ProblemEditor, useProblem } from "./ProblemEditor";
-import { Stepper } from "./Stepper";
 
 const WORKSHOP = "max 40x1 + 30x2; 2x1 + x2 <= 10; x1 + 2x2 <= 11";
 
@@ -31,57 +34,69 @@ export function SimplexVertexViz({ problem: initial = WORKSHOP }: { problem?: st
   const solution = useMemo(() => problem && simplex(problem, rule), [problem, rule]);
 
   if (!problem || !solution) throw new Error(`SimplexVertexViz cannot read its problem: ${start}`);
-  const at = Math.min(step, solution.steps.length - 1);
-  const now = solution.steps[at];
-  const plan = planOf(now, problem.names.length);
+  const last = solution.steps.length - 1;
+  const at = Math.min(step, last);
 
   return (
-    <div className="not-prose my-7 space-y-4 rounded-xl border border-hairline bg-surface p-4 sm:p-5">
-      <div>
-        <h4 className="text-sm font-semibold text-ink">The simplex method, step by step</h4>
-        <p className="text-xs text-muted">Change the problem and watch the method walk from corner to corner. All numbers are exact.</p>
-      </div>
-
-      <div className="grid gap-5 md:grid-cols-[1.35fr_1fr]">
-        <div className="space-y-3 md:order-last">
+    <Widget
+      title="The simplex method, step by step"
+      about="Change the problem and watch the method walk from corner to corner. All numbers are exact."
+      tries={[
+        "Type your own problem, or change one number in this one and step through it again.",
+        "Choose “Step of length zero”. In the second step the basis changes, but the point stays where it is.",
+        "Choose “Cycling” and go to the end: the method would go round for ever. Then switch to Bland's rule, which reaches the optimum.",
+      ]}
+    >
+      <Columns>
+        <div className="space-y-3 md:order-last print:order-last">
           <ProblemEditor text={text} error={error} presets={PRESETS} onEdit={(value) => { edit(value); setStep(0); }} />
-          <label className="flex flex-wrap items-center gap-2 text-xs text-ink">
-            Column that enters
-            <select
-              value={rule}
-              onChange={(event) => { setRule(event.target.value as Rule); setStep(0); }}
-              className="rounded border border-hairline bg-paper px-2 py-1 text-xs"
-            >
-              <option value="largest">largest reduced cost (Dantzig)</option>
-              <option value="first">first that improves (Bland)</option>
-            </select>
-          </label>
+          <Choice
+            label="Which column enters?"
+            value={rule}
+            options={{ largest: "Largest reduced cost (Dantzig)", first: "First that improves (Bland)" }}
+            onChange={(value: Rule) => { setRule(value); setStep(0); }}
+          />
         </div>
         {problem.names.length === 2 ? (
-          <LpPicture
-            problem={problem}
-            label={`The feasible region and the steps so far. The method is at ${showPoint(plan)}.`}
-            lines={problem.constraints.map(({ relation }, i) => (relation === "=" ? null : `${showName(`${relation === "<=" ? "s" : "e"}${i + 1}`)} = 0`))}
-          >
-            {(scale) => <Walk scale={scale} problem={problem} solution={solution} step={at} />}
-          </LpPicture>
+          <AtStep step={at} last={last}>
+            {(step) => (
+              <LpPicture
+                problem={problem}
+                label={`The feasible region and the steps so far. The method is at ${showPoint(planOf(solution.steps[step], 2))}.`}
+                lines={problem.constraints.map(({ relation }, i) => (relation === "=" ? null : `${showName(`${relation === "<=" ? "s" : "e"}${i + 1}`)} = 0`))}
+              >
+                {(scale) => <Walk scale={scale} problem={problem} solution={solution} step={step} />}
+              </LpPicture>
+            )}
+          </AtStep>
         ) : (
           <p className="self-center rounded-md bg-[var(--bg-subtle)] p-4 text-xs text-muted">
             With {problem.names.length} variables there is no flat picture. The tableau below works the same way.
           </p>
         )}
-      </div>
+      </Columns>
 
-      <Stepper step={at} last={solution.steps.length - 1} onStep={setStep} />
-      <div aria-live="polite" className="space-y-1 text-[13px] leading-relaxed text-ink">
-        <p className="font-mono text-xs font-semibold">
-          {now.phase === 1 ? `Phase one: W = ${show(now.value)}` : `Z = ${show(now.value)}`} at {problem.names.length > 1 ? `(${problem.names.map(showName).join(", ")})` : showName(problem.names[0])} = {problem.names.length > 1 ? showPoint(plan) : show(plan[0])}
-        </p>
-        <p>{explainStep(problem, solution, at)}</p>
-      </div>
-      <Tableau problem={problem} solution={solution} step={at} />
-    </div>
+      <Steps
+        step={at}
+        last={last}
+        onStep={setStep}
+        explain={(step) => (
+          <>
+            <p className="font-mono text-xs font-semibold">{where(problem, solution, step)}</p>
+            <p>{explainStep(problem, solution, step)}</p>
+          </>
+        )}
+      />
+      <AtStep step={at} last={last}>{(step) => <Tableau problem={problem} solution={solution} step={step} />}</AtStep>
+    </Widget>
   );
+}
+
+function where({ names }: LinearProgram, { steps }: Solution, step: number) {
+  const { phase, value } = steps[step];
+  const plan = planOf(steps[step], names.length);
+  const goal = phase === 1 ? `Phase one: W = ${show(value)}` : `Z = ${show(value)}`;
+  return names.length === 1 ? `${goal} at ${showName(names[0])} = ${show(plan[0])}` : `${goal} at (${names.map(showName).join(", ")}) = ${showPoint(plan)}`;
 }
 
 function Walk({ scale, problem, solution, step }: { scale: Scale; problem: LinearProgram; solution: Solution; step: number }) {
@@ -91,13 +106,13 @@ function Walk({ scale, problem, solution, step }: { scale: Scale; problem: Linea
   const objective = phase === 2 ? scale.line(problem.objective, value) : [];
   return (
     <>
-      {objective.length === 2 && <polyline points={scale.path(objective)} strokeWidth={1.5} className={OBJECTIVE} />}
-      <polyline points={scale.path(visited)} strokeWidth={3} strokeLinejoin="round" className={clsx("fill-none", PATH)} />
+      {objective.length === 2 && <polyline points={scale.path(objective)} strokeWidth={1.5} className={DASHED_INK} />}
+      <polyline points={scale.path(visited)} strokeWidth={3} strokeLinejoin="round" className={clsx("fill-none", ORANGE)} />
       {move.kind === "unbounded" && (
-        <polyline points={scale.path([here, edgeOfView(scale, here, solution.direction!)])} strokeWidth={3} strokeDasharray="2 6" strokeLinecap="round" className={PATH} />
+        <polyline points={scale.path([here, edgeOfView(scale, here, solution.direction!)])} strokeWidth={3} strokeDasharray="2 6" strokeLinecap="round" className={ORANGE} />
       )}
       {visited.slice(0, -1).map((point, i) => (
-        <circle key={i} cx={scale.x(point[0].toNumber())} cy={scale.y(point[1].toNumber())} r={4} strokeWidth={1.5} className={clsx("fill-surface", PATH)} />
+        <circle key={i} cx={scale.x(point[0].toNumber())} cy={scale.y(point[1].toNumber())} r={4} strokeWidth={1.5} className={clsx("fill-surface", ORANGE)} />
       ))}
       <PlanDot scale={scale} at={here} label={showPoint(here)} />
     </>
@@ -124,7 +139,7 @@ function Tableau({ problem, solution, step }: { problem: LinearProgram; solution
   const chosen = "bg-[#f47230]/15 dark:bg-[#e76624]/20";
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1.5 print:break-inside-avoid">
       <div className="overflow-x-auto" tabIndex={0} role="group" aria-label="Tableau of this step">
         <table className="w-full min-w-max border-collapse font-mono text-xs text-ink">
           <thead>

@@ -1,13 +1,18 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import katex from "katex";
 import { CheckCircle2, Circle, Download, Printer } from "lucide-react";
-import type { HeadingItem } from "@/types/book";
 import { loadProgress, toggleChapterComplete } from "@/lib/progress";
 
+export interface SidebarHeading {
+  id: string;
+  level: 2 | 3;
+  /** Already typeset */
+  label: React.ReactNode;
+}
+
 interface RightSidebarProps {
-  headings: HeadingItem[];
+  headings: SidebarHeading[];
   slug: string;
   onNavigate?: () => void;
 }
@@ -127,18 +132,7 @@ export function RightSidebar({
                         : "border-transparent text-muted hover:text-ink"
                     }`}
                   >
-                    {h.text.split(/\$([^$]+)\$/).map((piece, i) =>
-                      i % 2 === 0 ? (
-                        piece
-                      ) : (
-                        <span
-                          key={i}
-                          dangerouslySetInnerHTML={{
-                            __html: katex.renderToString(piece, { throwOnError: false }),
-                          }}
-                        />
-                      )
-                    )}
+                    {h.label}
                   </a>
                 </li>
               );

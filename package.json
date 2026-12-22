@@ -8,7 +8,7 @@
   "description": "Mathematical Optimization: First Principles of Linear, Integer, Mixed-Integer and Nonlinear Programming — Interactive Textbook Platform",
   "scripts": {
     "dev": "next dev",
-    "build": "npm run check-content && npm test && npm run generate-assets && next build",
+    "build": "npm run check-content && npm test && npm run generate-assets && next build && node scripts/check-pages.mjs",
     "start": "next start",
     "lint": "next lint",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"tests/**/*.test.ts\"",

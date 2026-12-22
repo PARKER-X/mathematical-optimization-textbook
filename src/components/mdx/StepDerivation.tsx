@@ -22,7 +22,6 @@ export function StepDerivation({
   const [showAll, setShowAll] = useState(false);
 
   if (!steps || steps.length === 0) return null;
-  const visibleSteps = showAll ? steps : steps.slice(0, idx + 1);
 
   return (
     <div className="not-prose brutal-card my-7 p-4 sm:p-5 space-y-4">
@@ -31,7 +30,7 @@ export function StepDerivation({
           <ListOrdered className="h-4 w-4 text-[#1e3a5f] dark:text-[#5eead4]" />
           <span>{title}</span>
         </div>
-        <div className="flex items-center gap-1.5 font-mono text-[11px]">
+        <div className="no-print flex items-center gap-1.5 font-mono text-[11px]">
           <button
             type="button"
             onClick={() => {
@@ -68,10 +67,10 @@ export function StepDerivation({
       </div>
 
       <div className="space-y-3">
-        {visibleSteps.map((st, i) => (
+        {steps.map((st, i) => (
           <div
             key={i}
-            className={`rounded-lg border p-3.5 transition-colors ${
+            className={`${showAll || i <= idx ? "" : "hidden print:block"} rounded-lg border p-3.5 transition-colors print:break-inside-avoid ${
               !showAll && i === idx
                 ? "border-[var(--border-color)] bg-[#fcd34d]/20"
                 : "border-hairline bg-paper/60"

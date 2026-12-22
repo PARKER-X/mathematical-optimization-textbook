@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
+import { Checkbox } from "@/components/kit/Controls";
+import { LpPicture, PlanDot } from "@/components/kit/LpPicture";
+import { Columns, Remark, Widget } from "@/components/kit/Widget";
 import { explainProof } from "@/lib/or/explain";
 import { dot } from "@/lib/or/fraction";
 import { show, showConstraint, showPoint } from "@/lib/or/notation";
 import { linearProgram, type LinearProgram, simplex, type Solution } from "@/lib/or/simplex";
-import { LpPicture, PlanDot } from "./LpPicture";
 
 const ALL = linearProgram("max", [40, 30], [
   [[2, 1], "<=", 10],
@@ -21,46 +23,30 @@ export function ConstraintBuilderLab() {
   const names = MEANING.filter((_, i) => used[i]);
 
   return (
-    <div className="not-prose brutal-card my-7 p-4 sm:p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-2.5">
-        <div>
-          <h4 className="font-serif text-base font-bold text-ink">
-            Interactive Feasibility &amp; Boundedness Lab
-          </h4>
-          <p className="text-xs text-muted">
-            Toggle constraints on/off for max 40x₁ + 30x₂ (x₁, x₂ ≥ 0) to observe feasible, infeasible, and unbounded regimes.
-          </p>
+    <Widget
+      title="Optimal, infeasible or unbounded?"
+      about="Maximize 40x₁ + 30x₂ with x₁, x₂ ≥ 0. Switch constraints on and off and watch the region."
+      result={solution.status === "optimal" ? `Optimal: Z = ${show(solution.value!)}` : solution.status === "infeasible" ? "Infeasible" : "Unbounded"}
+      tries={[
+        "Switch all three on. The contract asks for more than machining allows, so the region disappears and the text below proves it.",
+        "Switch machining and assembly off. Nothing limits the plan any more, so Z can grow for ever.",
+        "Switch only assembly off. The best corner moves to where machining alone is used up.",
+      ]}
+    >
+      <Columns>
+        <LpPicture problem={problem} view={[12, 12]} label="The region that satisfies the chosen constraints, and the best plan in it." lines={names}>
+          {(scale) => solution.status === "optimal" && <PlanDot scale={scale} at={solution.x!} label={showPoint(solution.x!)} />}
+        </LpPicture>
+        <div className="space-y-2.5">
+          {ALL.constraints.map((constraint, i) => (
+            <Checkbox key={i} checked={used[i]} onChange={(checked) => setUsed(used.map((value, k) => (k === i ? checked : value)))}>
+              {MEANING[i]}: <span className="font-mono">{showConstraint(constraint, ALL.names)}</span>
+            </Checkbox>
+          ))}
         </div>
-        <span className="rounded border border-[var(--border-color)] bg-[#5eead4] px-2.5 py-1 font-mono text-[11px] font-bold capitalize text-slate-950">
-          {solution.status}
-        </span>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3 text-xs font-mono">
-        {ALL.constraints.map((constraint, i) => (
-          <label key={i} className="flex items-center gap-2 rounded-md border border-hairline bg-paper/70 p-2.5 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={used[i]}
-              onChange={(e) => setUsed(used.map((value, k) => (k === i ? e.target.checked : value)))}
-              className="h-4 w-4 accent-accent"
-            />
-            <span>{showConstraint(constraint, ALL.names)} ({MEANING[i]})</span>
-          </label>
-        ))}
-      </div>
-
-      <LpPicture problem={problem} label="The region that satisfies the chosen constraints, and the best plan in it." lines={names}>
-        {(scale) => solution.status === "optimal" && <PlanDot scale={scale} at={solution.x!} label={showPoint(solution.x!)} />}
-      </LpPicture>
-
-      <div aria-live="polite" className="rounded-lg border border-hairline bg-[var(--bg-subtle)]/70 p-3 text-xs space-y-1">
-        <div className="font-mono font-bold text-ink">
-          Optimum: {solution.status === "optimal" ? `${showPoint(solution.x!)} · Z* = ${show(solution.value!)}` : "none"}
-        </div>
-        <p className="text-muted">{describe(problem, solution, names)}</p>
-      </div>
-    </div>
+      </Columns>
+      <Remark>{describe(problem, solution, names)}</Remark>
+    </Widget>
   );
 }
 

@@ -25,13 +25,15 @@ import { SearchModal } from "@/components/search/SearchModal";
 import { partNumber, refText } from "@/lib/numbering.mjs";
 import { loadProgress } from "@/lib/progress";
 import { SPONSORS, UPCOMING_SPONSOR_SLOTS } from "@/data/sponsors";
-import { LPFeasibleRegionViz } from "@/components/math-viz/LPFeasibleRegionViz";
-import { ProjectExplorer } from "@/components/interactive/ProjectExplorer";
-import { SolverGraphSection } from "@/components/interactive/SolverGraphSection";
-import { FastApiConsoleSection } from "@/components/interactive/FastApiConsoleSection";
-import { DataFlowMatrixSection } from "@/components/interactive/DataFlowMatrixSection";
-import { TwelveLessonCourse } from "@/components/interactive/TwelveLessonCourse";
-import { LiveLabSimulator } from "@/components/interactive/LiveLabSimulator";
+import {
+  DataFlowMatrixSection,
+  FastApiConsoleSection,
+  LPFeasibleRegionViz,
+  LiveLabSimulator,
+  ProjectExplorer,
+  SolverGraphSection,
+  TwelveLessonCourse,
+} from "@/components/widgets";
 
 interface HomeClientProps {
   parts: PartGroup[];

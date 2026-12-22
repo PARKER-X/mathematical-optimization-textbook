@@ -6,7 +6,6 @@ import {
   CommonMistake,
   Definition,
   Exercise,
-  ExpandableSolution,
   ImportantNote,
   NumericalSolution,
   Proof,
@@ -15,28 +14,7 @@ import {
 } from "./AcademicBlocks";
 import { PythonCode } from "./PythonCode";
 import { MermaidDiagram } from "./MermaidDiagram";
-import { LPFeasibleRegionViz } from "@/components/math-viz/LPFeasibleRegionViz";
-import { GradientDescentViz } from "@/components/math-viz/GradientDescentViz";
-import { ConvexVsNonconvexViz } from "@/components/math-viz/ConvexVsNonconvexViz";
-import { LPRelaxationBranchBoundViz } from "@/components/math-viz/LPRelaxationBranchBoundViz";
-import { SimplexVertexViz } from "@/components/math-viz/SimplexVertexViz";
-import { KKTViz } from "@/components/math-viz/KKTViz";
-import { ConstraintBuilderLab } from "@/components/math-viz/ConstraintBuilderLab";
-import { BigMRelaxationGapViz } from "@/components/math-viz/BigMRelaxationGapViz";
-import { SensitivityRangeViz } from "@/components/math-viz/SensitivityRangeViz";
-import { NewtonVsGradient2D } from "@/components/math-viz/NewtonVsGradient2D";
-import { NetworkMinCostFlowViz } from "@/components/math-viz/NetworkMinCostFlowViz";
-import { QuickCheck } from "./QuickCheck";
-import { StepDerivation } from "./StepDerivation";
-import { NumericCheck } from "./NumericCheck";
-import { AnnotatedCodeExplorer } from "./AnnotatedCodeExplorer";
-import { CaseStudySandbox } from "@/components/interactive/CaseStudySandbox";
-import { ProjectExplorer } from "@/components/interactive/ProjectExplorer";
-import { SolverGraphSection } from "@/components/interactive/SolverGraphSection";
-import { FastApiConsoleSection } from "@/components/interactive/FastApiConsoleSection";
-import { DataFlowMatrixSection } from "@/components/interactive/DataFlowMatrixSection";
-import { TwelveLessonCourse } from "@/components/interactive/TwelveLessonCourse";
-import { LiveLabSimulator } from "@/components/interactive/LiveLabSimulator";
+import * as widgets from "@/components/widgets";
 
 export const mdxComponents = {
   EquationBlock,
@@ -49,31 +27,9 @@ export const mdxComponents = {
   CommonMistake,
   ChapterSummary,
   Exercise,
-  ExpandableSolution,
   PythonCode,
   MermaidDiagram,
-  LPFeasibleRegionViz,
-  GradientDescentViz,
-  ConvexVsNonconvexViz,
-  LPRelaxationBranchBoundViz,
-  SimplexVertexViz,
-  KKTViz,
-  ConstraintBuilderLab,
-  BigMRelaxationGapViz,
-  SensitivityRangeViz,
-  NewtonVsGradient2D,
-  NetworkMinCostFlowViz,
-  QuickCheck,
-  StepDerivation,
-  NumericCheck,
-  AnnotatedCodeExplorer,
-  CaseStudySandbox,
-  ProjectExplorer,
-  SolverGraphSection,
-  FastApiConsoleSection,
-  DataFlowMatrixSection,
-  TwelveLessonCourse,
-  LiveLabSimulator,
+  ...widgets,
   h2: ({ children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) => (
     <h2
       className="mt-10 mb-4 scroll-mt-20 border-b border-hairline pb-2 text-2xl font-bold tracking-tight text-ink"

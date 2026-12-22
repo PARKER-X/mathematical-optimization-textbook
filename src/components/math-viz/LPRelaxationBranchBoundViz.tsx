@@ -2,15 +2,17 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
+import { LpPicture, PlanDot, Region, type Scale } from "@/components/kit/LpPicture";
+import { DASHED_INK, HALO, ORANGE } from "@/components/kit/Plot";
+import { type Preset, ProblemEditor, useProblem } from "@/components/kit/ProblemEditor";
+import { AtStep, Steps } from "@/components/kit/Steps";
+import { Columns, Remark, Widget } from "@/components/kit/Widget";
 import { branchAndBound, type TreeNode, type TreeSearch, withBounds } from "@/lib/or/branch-and-bound";
 import { explainNode } from "@/lib/or/explain";
 import { Fraction } from "@/lib/or/fraction";
 import { show, showName, showPoint } from "@/lib/or/notation";
 import { regionInside } from "@/lib/or/plane";
 import { isFeasible, type LinearProgram } from "@/lib/or/simplex";
-import { HALO, LpPicture, OBJECTIVE, PlanDot, Region, type Scale } from "./LpPicture";
-import { type Preset, ProblemEditor, useProblem } from "./ProblemEditor";
-import { Stepper } from "./Stepper";
 
 const EXAMPLE = "max 5x1 + 4x2; x1 + x2 <= 4.5; 2x1 + x2 <= 7.2";
 const NODE_LIMIT = 60;
@@ -30,47 +32,58 @@ export function LPRelaxationBranchBoundViz({ problem: initial = EXAMPLE }: { pro
   const search = useMemo(() => problem && branchAndBound(problem, { nodeLimit: NODE_LIMIT }), [problem]);
 
   if (!problem || !search) throw new Error(`LPRelaxationBranchBoundViz cannot read its problem: ${start}`);
-  const at = Math.min(step, search.nodes.length - 1);
-  const node = search.nodes[at];
+  const last = search.nodes.length - 1;
+  const at = Math.min(step, last);
 
   return (
-    <div className="not-prose my-7 space-y-4 rounded-xl border border-hairline bg-surface p-4 sm:p-5">
-      <div>
-        <h4 className="text-sm font-semibold text-ink">Finding the best whole-number plan</h4>
-        <p className="text-xs text-muted">
-          The dots are the whole plans. Each step solves the problem without the whole-number rule, then splits the region where that leaves a fraction.
-        </p>
-      </div>
-
-      <div className="grid gap-5 md:grid-cols-[1.35fr_1fr]">
-        <div className="md:order-last">
+    <Widget
+      title="Finding the best whole-number plan"
+      about="The dots are the whole plans. Each step solves the problem without the whole-number rule, then splits the region where that leaves a fraction."
+      tries={[
+        "Choose “Far from the rounded plan”. The first answer is (3.75, 2.25), but the best whole plan is (5, 0).",
+        "Choose “No whole plan”. The region is a line that passes between all the dots, and the search proves that none lies on it.",
+        "Type your own problem with two variables.",
+      ]}
+    >
+      <Columns>
+        <div className="md:order-last print:order-last">
           <ProblemEditor text={text} error={error} presets={PRESETS} onEdit={(value) => { edit(value); setStep(0); }} />
         </div>
-        <LpPicture problem={problem} faint={node.bounds.length > 0} label="The feasible region, the whole plans in it, and the part of the region that this step looks at.">
-          {(scale) => <Node scale={scale} problem={problem} node={node} />}
-        </LpPicture>
-      </div>
+        <AtStep step={at} last={last}>
+          {(step) => (
+            <LpPicture problem={problem} faint={search.nodes[step].bounds.length > 0} label="The feasible region, the whole plans in it, and the part of the region that this step looks at.">
+              {(scale) => <Node scale={scale} problem={problem} node={search.nodes[step]} />}
+            </LpPicture>
+          )}
+        </AtStep>
+      </Columns>
 
       {search.status === "unbounded" ? (
-        <p className="text-[13px] text-ink">
-          Without the whole-number rule this problem is unbounded: Z can improve for ever. Add a constraint that stops it.
-        </p>
+        <Remark>Without the whole-number rule this problem is unbounded: Z can improve for ever. Add a constraint that stops it.</Remark>
       ) : (
         <>
-          <Stepper step={at} last={search.nodes.length - 1} onStep={setStep} />
-          <div aria-live="polite" className="space-y-1 text-[13px] leading-relaxed text-ink">
-            <p className="font-mono text-xs font-semibold">
-              Best whole plan so far: {node.best ? `${showPoint(node.best.x)}, Z = ${show(node.best.value)}` : "none"}
-              {node.bound && ` · Still possible: Z ${problem.goal === "max" ? "≤" : "≥"} ${show(node.bound)}`}
-            </p>
-            <p>{explainNode(problem, search, at)}</p>
-            {at === search.nodes.length - 1 && <p className="font-semibold">{verdict(search)}</p>}
-          </div>
-          <Tree search={search} names={problem.names} step={at} />
+          <Steps
+            step={at}
+            last={last}
+            onStep={setStep}
+            explain={(step) => (
+              <>
+                <p className="font-mono text-xs font-semibold">{progress(problem, search.nodes[step])}</p>
+                <p>{explainNode(problem, search, step)}</p>
+                {step === last && <p className="font-semibold">{verdict(search)}</p>}
+              </>
+            )}
+          />
+          <AtStep step={at} last={last}>{(step) => <Tree search={search} names={problem.names} step={step} />}</AtStep>
         </>
       )}
-    </div>
+    </Widget>
   );
+}
+
+function progress({ goal }: LinearProgram, { best, bound }: TreeNode) {
+  const found = `Best whole plan so far: ${best ? `${showPoint(best.x)}, Z = ${show(best.value)}` : "none"}`;
+  return bound ? `${found} · Still possible: Z ${goal === "max" ? "≤" : "≥"} ${show(bound)}` : found;
 }
 
 function verdict({ status, x, value, nodes }: TreeSearch) {
@@ -87,7 +100,7 @@ function Node({ scale, problem, node }: { scale: Scale; problem: LinearProgram; 
   return (
     <>
       {node.bounds.length > 0 && <Region scale={scale} points={region} />}
-      {objective.length === 2 && <polyline points={scale.path(objective)} strokeWidth={1.5} className={OBJECTIVE} />}
+      {objective.length === 2 && <polyline points={scale.path(objective)} strokeWidth={1.5} className={DASHED_INK} />}
       {wholePoints(scale).map(([x, y]) => {
         const point = [Fraction.of(x), Fraction.of(y)];
         if (!isFeasible(problem, point)) return null;
@@ -135,9 +148,9 @@ function Tree({ search: { nodes }, names, step }: { search: TreeSearch; names: s
   }, [current]);
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1.5 print:break-inside-avoid">
       <div ref={frame} className="overflow-x-auto" tabIndex={0} role="group" aria-label="Search tree so far">
-        <svg viewBox={`0 0 ${place.width} ${place.height}`} width={place.width} height={place.height} className="mx-auto block max-w-none" aria-hidden>
+        <svg viewBox={`0 0 ${place.width} ${place.height}`} width={place.width} height={place.height} className="mx-auto block max-w-none print:h-auto print:max-w-full" aria-hidden>
           {nodes.slice(0, step + 1).map((node) => {
             const [x, y] = center(node);
             const above = node.parent === null ? null : center(nodes[node.parent]);
@@ -155,7 +168,7 @@ function Tree({ search: { nodes }, names, step }: { search: TreeSearch; names: s
                 <rect
                   x={x - 32} y={y - 13} width={64} height={26} rx={6}
                   strokeWidth={node.id === step ? 2.5 : 1}
-                  className={clsx("fill-surface", node.id === step ? "stroke-[#f47230] dark:stroke-[#e76624]" : "stroke-muted")}
+                  className={clsx("fill-surface", node.id === step ? ORANGE : "stroke-muted")}
                 />
                 <text x={x} y={y + 4} textAnchor="middle" className="fill-ink font-mono text-[11px] font-semibold">
                   {mark}

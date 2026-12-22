@@ -1,6 +1,7 @@
-import React, { useId, useState } from "react";
+import React, { useState } from "react";
 import { parseProblem } from "@/lib/or/notation";
 import type { LinearProgram } from "@/lib/or/simplex";
+import { Presets } from "./Controls";
 
 export interface Preset {
   label: string;
@@ -45,36 +46,26 @@ export function ProblemEditor({
   presets: Preset[];
   onEdit: (text: string) => void;
 }) {
-  const id = useId();
+  const help = error ?? "First the objective, then one constraint per line. Every variable is at least zero.";
   return (
     <div className="space-y-2 text-xs">
-      <label htmlFor={id} className="block font-semibold text-ink">Your problem</label>
-      <textarea
-        id={id}
-        value={text}
-        onChange={(event) => onEdit(event.target.value)}
-        rows={Math.max(4, text.split("\n").length)}
-        spellCheck={false}
-        autoCapitalize="off"
-        aria-invalid={error !== null}
-        aria-describedby={`${id}-help`}
-        className="w-full resize-y rounded-md border border-hairline bg-paper px-2.5 py-2 font-mono text-base leading-relaxed text-ink sm:text-[13px]"
-      />
-      <p id={`${id}-help`} aria-live="polite" className={error ? "font-semibold text-red-700 dark:text-red-400" : "text-muted"}>
-        {error ?? "First the objective, then one constraint per line. Every variable is at least zero."}
+      <label className="block font-semibold text-ink">
+        Your problem
+        <textarea
+          value={text}
+          onChange={(event) => onEdit(event.target.value)}
+          rows={Math.max(4, text.split("\n").length)}
+          spellCheck={false}
+          autoCapitalize="off"
+          aria-invalid={error !== null}
+          aria-description={help}
+          className="mt-2 block w-full resize-y rounded-md print:resize-none border border-hairline bg-paper px-2.5 py-2 font-mono text-base font-normal leading-relaxed text-ink sm:text-[13px]"
+        />
+      </label>
+      <p aria-live="polite" className={error ? "font-semibold text-red-700 dark:text-red-400" : "text-muted print:hidden"}>
+        {help}
       </p>
-      <div className="flex flex-wrap gap-1.5">
-        {presets.map((preset) => (
-          <button
-            key={preset.label}
-            type="button"
-            onClick={() => onEdit(preset.text.split("; ").join("\n"))}
-            className="rounded border border-hairline bg-paper px-2 py-1 font-semibold text-ink hover:border-[var(--border-color)]"
-          >
-            {preset.label}
-          </button>
-        ))}
-      </div>
+      <Presets items={presets} onPick={({ text }) => onEdit(text.split("; ").join("\n"))} />
     </div>
   );
 }
