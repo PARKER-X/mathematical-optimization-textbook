@@ -1,13 +1,16 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { gradientDescent } from "@/lib/or/smooth";
 
 // Clean convex quadratic with gentle asymmetry: f(x) = 0.45*(x - 0.5)^2 + 0.6
 function fQuad(x: number): number {
   return 0.45 * (x - 0.5) * (x - 0.5) + 0.6;
 }
+/** The slope changes by this much per unit of x. Steps longer than 2 divided by it move away from the bottom. */
+const CURVATURE = 0.9;
 function dfQuad(x: number): number {
-  return 0.9 * (x - 0.5);
+  return CURVATURE * (x - 0.5);
 }
 
 export function GradientDescentViz() {
@@ -16,14 +19,9 @@ export function GradientDescentViz() {
   const [steps, setSteps] = useState(8);
 
   const trajectory = useMemo(() => {
-    const pts: { x: number; y: number }[] = [{ x: x0, y: fQuad(x0) }];
-    let cur = x0;
-    for (let i = 0; i < steps; i++) {
-      cur = cur - lr * dfQuad(cur);
-      if (!Number.isFinite(cur) || Math.abs(cur) > 20) break;
-      pts.push({ x: cur, y: fQuad(cur) });
-    }
-    return pts;
+    const path = gradientDescent(([x]) => [dfQuad(x)], [x0], lr, steps).map(([x]) => ({ x, y: fQuad(x) }));
+    const lost = path.findIndex(({ x }) => Math.abs(x) > 20);
+    return lost < 0 ? path : path.slice(0, lost);
   }, [lr, x0, steps]);
 
   const width = 420;
@@ -50,9 +48,9 @@ export function GradientDescentViz() {
 
   const last = trajectory[trajectory.length - 1];
   const regime =
-    lr > 2.22
+    lr > 2 / CURVATURE
       ? "Divergent (step size > 2/L)"
-      : lr > 1.11
+      : lr > 1 / CURVATURE
         ? "Oscillating convergence"
         : lr < 0.15
           ? "Slow monotonic descent"

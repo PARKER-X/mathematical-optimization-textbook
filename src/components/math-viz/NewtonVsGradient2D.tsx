@@ -1,26 +1,19 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { gradientDescent, newton } from "@/lib/or/smooth";
+
+/** f(x, y) = 0.5 x² + 5 y², which is ten times as steep along y as along x */
+const gradient = ([x, y]: number[]) => [x, 10 * y];
+const hessian = () => [[1, 0], [0, 10]];
+const START = [4, 1.5];
+const NEWTON = newton(gradient, hessian, START, 1).at(-1)!;
 
 export function NewtonVsGradient2D() {
-  // f(x, y) = 0.5*x^2 + 5*y^2 (condition number 10)
-  // grad = [x, 10*y], H^-1 = diag(1, 0.1)
   const [gdSteps, setGdSteps] = useState(6);
   const [lr, setLr] = useState(0.16);
 
-  const gdPath = useMemo(() => {
-    const pts = [{ x: 4.0, y: 1.5 }];
-    let x = 4.0;
-    let y = 1.5;
-    for (let i = 0; i < gdSteps; i++) {
-      const gx = x;
-      const gy = 10 * y;
-      x = x - lr * gx;
-      y = y - lr * gy;
-      pts.push({ x, y });
-    }
-    return pts;
-  }, [gdSteps, lr]);
+  const gdPath = useMemo(() => gradientDescent(gradient, START, lr, gdSteps).map(([x, y]) => ({ x, y })), [gdSteps, lr]);
 
   const width = 400;
   const height = 220;
@@ -66,8 +59,8 @@ export function NewtonVsGradient2D() {
           <line
             x1={sx(4.0)}
             y1={sy(1.5)}
-            x2={sx(0)}
-            y2={sy(0)}
+            x2={sx(NEWTON[0])}
+            y2={sy(NEWTON[1])}
             stroke="#15803d"
             strokeWidth={2.2}
             strokeDasharray="5 3"
@@ -130,7 +123,7 @@ export function NewtonVsGradient2D() {
           <div className="rounded border border-hairline bg-paper/70 p-2.5 text-[11px] space-y-1">
             <div><span className="inline-block w-3 h-0.5 bg-[#b45309] mr-1.5 align-middle" />GD: ({last.x.toFixed(2)}, {last.y.toFixed(2)})</div>
             <div className="text-emerald-700 dark:text-emerald-400">
-              <span className="inline-block w-3 h-0.5 bg-[#15803d] mr-1.5 align-middle" />Newton 1-step: (0.00, 0.00)
+              <span className="inline-block w-3 h-0.5 bg-[#15803d] mr-1.5 align-middle" />Newton 1-step: ({NEWTON.map((value) => value.toFixed(2)).join(", ")})
             </div>
           </div>
         </div>

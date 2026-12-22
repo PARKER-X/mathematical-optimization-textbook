@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { minCostFlow } from "@/lib/or/min-cost-flow";
 
 type SandboxMode =
   | "production"
@@ -92,90 +93,17 @@ export function CaseStudySandbox({ mode }: CaseStudySandboxProps) {
     const totalDemand = demands.reduce((a, b) => a + b, 0);
 
     const solveMinCostTransport = (openIdx: number[]) => {
-      const m = openIdx.length;
-      const n = demands.length;
-      const source = 0;
-      const sink = 1 + m + n;
-      const totalNodes = sink + 1;
-      interface Edge {
-        to: number;
-        rev: number;
-        cap: number;
-        cost: number;
-        origCap: number;
-      }
-      const graph: Edge[][] = Array.from({ length: totalNodes }, () => []);
-      const addEdge = (u: number, v: number, cap: number, cost: number) => {
-        graph[u].push({ to: v, rev: graph[v].length, cap, cost, origCap: cap });
-        graph[v].push({ to: u, rev: graph[u].length - 1, cap: 0, cost: -cost, origCap: 0 });
-      };
-
-      const depotEdgeIdx: Array<{ id: string; cap: number; edgeIdx: number }> = [];
-      for (let wi = 0; wi < m; wi++) {
-        const wNode = 1 + wi;
-        const wOrig = warehouses[openIdx[wi]];
-        const edgeIdx = graph[source].length;
-        addEdge(source, wNode, wOrig.cap, 0);
-        depotEdgeIdx.push({ id: wOrig.id, cap: wOrig.cap, edgeIdx });
-        for (let ci = 0; ci < n; ci++) {
-          const cNode = 1 + m + ci;
-          addEdge(wNode, cNode, demands[ci], wOrig.costs[ci]);
-        }
-      }
-      for (let ci = 0; ci < n; ci++) {
-        addEdge(1 + m + ci, sink, demands[ci], 0);
-      }
-
-      const routedDemand = Math.min(totalDemand, openIdx.reduce((s, i) => s + warehouses[i].cap, 0));
-      let flow = 0;
-      let totalCost = 0;
-      while (flow < routedDemand) {
-        const dist = new Array(totalNodes).fill(Infinity);
-        const parentNode = new Array(totalNodes).fill(-1);
-        const parentEdge = new Array(totalNodes).fill(-1);
-        const inQueue = new Array(totalNodes).fill(false);
-        dist[source] = 0;
-        const queue: number[] = [source];
-        inQueue[source] = true;
-
-        for (let head = 0; head < queue.length; head++) {
-          const u = queue[head];
-          inQueue[u] = false;
-          for (let ei = 0; ei < graph[u].length; ei++) {
-            const e = graph[u][ei];
-            if (e.cap > 0 && dist[u] + e.cost < dist[e.to] - 1e-9) {
-              dist[e.to] = dist[u] + e.cost;
-              parentNode[e.to] = u;
-              parentEdge[e.to] = ei;
-              if (!inQueue[e.to]) {
-                queue.push(e.to);
-                inQueue[e.to] = true;
-              }
-            }
-          }
-        }
-        if (dist[sink] === Infinity) break;
-
-        let push = routedDemand - flow;
-        for (let v = sink; v !== source; v = parentNode[v]) {
-          const u = parentNode[v];
-          push = Math.min(push, graph[u][parentEdge[v]].cap);
-        }
-        for (let v = sink; v !== source; v = parentNode[v]) {
-          const u = parentNode[v];
-          const e = graph[u][parentEdge[v]];
-          e.cap -= push;
-          graph[v][e.rev].cap += push;
-          totalCost += push * e.cost;
-        }
-        flow += push;
-      }
-
-      const depotUsed = depotEdgeIdx.map((d) => {
-        const used = d.cap - graph[source][d.edgeIdx].cap;
-        return { id: d.id, used, cap: d.cap, pct: Math.round((used / d.cap) * 100) };
-      });
-      return { shipCost: totalCost, depotUsed, shortfall: totalDemand - flow };
+      const open = openIdx.map((i) => warehouses[i]);
+      const customers = demands.map((_, ci) => `Customer ${ci + 1}`);
+      const { flow, cost, unsent } = minCostFlow(
+        [
+          ...open.map(({ id, cap }) => ({ from: "Supplier", to: id, cost: 0, capacity: cap })),
+          ...open.flatMap(({ id, costs }) => customers.map((to, ci) => ({ from: id, to, cost: costs[ci] }))),
+        ],
+        { Supplier: totalDemand, ...Object.fromEntries(customers.map((to, ci) => [to, -demands[ci]])) }
+      );
+      const depotUsed = open.map(({ id, cap }, i) => ({ id, used: flow[i], cap, pct: Math.round((flow[i] / cap) * 100) }));
+      return { shipCost: cost, depotUsed, shortfall: unsent };
     };
 
     let best = {

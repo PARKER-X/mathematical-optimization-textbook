@@ -1,172 +1,172 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import clsx from "clsx";
+import { branchAndBound, type TreeNode, type TreeSearch, withBounds } from "@/lib/or/branch-and-bound";
+import { explainNode } from "@/lib/or/explain";
+import { Fraction } from "@/lib/or/fraction";
+import { show, showName, showPoint } from "@/lib/or/notation";
+import { regionInside } from "@/lib/or/plane";
+import { isFeasible, type LinearProgram } from "@/lib/or/simplex";
+import { HALO, LpPicture, OBJECTIVE, PlanDot, Region, type Scale } from "./LpPicture";
+import { type Preset, ProblemEditor, useProblem } from "./ProblemEditor";
+import { Stepper } from "./Stepper";
 
-type BranchState = "root" | "left" | "right";
+const EXAMPLE = "max 5x1 + 4x2; x1 + x2 <= 4.5; 2x1 + x2 <= 7.2";
+const NODE_LIMIT = 60;
 
-export function LPRelaxationBranchBoundViz() {
-  const [branch, setBranch] = useState<BranchState>("root");
+const PRESETS: Preset[] = [
+  { label: "Rounding fails", text: EXAMPLE },
+  { label: "Far from the rounded plan", text: "max 8x1 + 5x2; x1 + x2 <= 6; 9x1 + 5x2 <= 45" },
+  { label: "Whole at once", text: "max 40x1 + 30x2; 2x1 + x2 <= 10; x1 + 2x2 <= 11" },
+  { label: "No whole plan", text: "max x1 + x2; 4x1 - 4x2 = 2; x1 <= 3" },
+  { label: "Long search", text: "max x1 + x2; 3x1 + 3x2 <= 20; 7x1 - 2x2 >= 1; 2x1 - 7x2 <= 1" },
+];
 
-  // Illustrative MILP:
-  // max 5*x1 + 4*x2
-  // s.t. x1 + x2 <= 4.5
-  //      2*x1 + x2 <= 7.5
-  //      x1, x2 >= 0, integer
-  // Root LP optimum: x1 = 3, x2 = 1.5 -> Z = 21 (Wait: 3+1.5=4.5, 6+1.5=7.5 -> Z=21)
-  // Branch on x2: x2 <= 1 (Z_LP = 5*3.25 + 4*1 = 20.25 -> wait) or x2 >= 2 (x1=2.5, x2=2 -> Z=20.5)
-  // Even cleaner:
-  // max 5*x1 + 6*x2
-  // s.t. x1 + x2 <= 4
-  //      x1 + 2*x2 <= 6.5 -> root opt: x1=1.5, x2=2.5, Z = 22.5
-  // Let's use: max 3*x1 + 4*x2 s.t. 2*x1 + x2 <= 6, x1 + 2*x2 <= 6.5 -> opt at (1.83, 2.33)
-  // Actually simplest exact numbers:
-  // max x1 + 2*x2
-  // s.t. x1 + x2 <= 4.5
-  //      x1 <= 3.2
-  // Let's keep integer lattice points 0..5 x 0..5!
-  const lattice: { x: number; y: number }[] = [];
-  for (let x = 0; x <= 5; x++) {
-    for (let y = 0; y <= 5; y++) {
-      if (x + y <= 4.5 && 2 * x + y <= 7.2) {
-        lattice.push({ x, y });
-      }
-    }
-  }
+/** Branch and bound on the reader's own problem with two whole-number variables: region and tree in step. */
+export function LPRelaxationBranchBoundViz({ problem: initial = EXAMPLE }: { problem?: string }) {
+  const { text, problem, error, start, edit } = useProblem(initial, { variables: [2, 2], constraints: 8 });
+  const [step, setStep] = useState(0);
+  const search = useMemo(() => problem && branchAndBound(problem, { nodeLimit: NODE_LIMIT }), [problem]);
 
-  const width = 380;
-  const height = 280;
-  const pad = 36;
-  const maxC = 5;
-  const sx = (x: number) => pad + (x / maxC) * (width - 2 * pad);
-  const sy = (y: number) => height - pad - (y / maxC) * (height - 2 * pad);
-
-  const info = {
-    root: {
-      title: "Root Node (LP Relaxation)",
-      opt: "(2.70, 1.80)",
-      z: "LP Bound = 18.90",
-      desc: "For max 5x₁ + 3x₂, LP relaxation allows fractional x₁ = 2.70, x₂ = 1.80. We branch on x₁ ≤ 2 vs x₁ ≥ 3.",
-    },
-    left: {
-      title: "Left Branch: x₁ ≤ 2",
-      opt: "(2.00, 2.50)",
-      z: "LP Bound = 17.50 (x₂ fractional)",
-      desc: "Adding x₁ ≤ 2 removes the fractional root optimum and tightens the upper bound for max 5x₁ + 3x₂ to 17.50.",
-    },
-    right: {
-      title: "Right Branch: x₁ ≥ 3",
-      opt: "(3.00, 1.20)",
-      z: "LP Bound = 18.60 · Int (3, 1) → Z = 18",
-      desc: "Adding x₁ ≥ 3 isolates the right subregion; branching further yields integer (3, 1) with Z = 18 > 17.50, pruning Left by bound.",
-    },
-  }[branch];
+  if (!problem || !search) throw new Error(`LPRelaxationBranchBoundViz cannot read its problem: ${start}`);
+  const at = Math.min(step, search.nodes.length - 1);
+  const node = search.nodes[at];
 
   return (
-    <div className="my-7 rounded-xl border border-hairline bg-surface p-4 sm:p-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-2.5">
-        <div>
-          <h4 className="text-sm font-semibold text-ink">
-            LP Relaxation vs. Integer Lattice &amp; Branching
-          </h4>
-          <p className="text-xs text-muted">
-            Objective: max 5x₁ + 3x₂ s.t. x₁ + x₂ ≤ 4.5, 2x₁ + x₂ ≤ 7.2. Inspect how branching partitions the feasible region.
-          </p>
-        </div>
-        <div className="flex gap-1.5 text-xs">
-          {(["root", "left", "right"] as BranchState[]).map((b) => (
-            <button
-              key={b}
-              type="button"
-              onClick={() => setBranch(b)}
-              className={`rounded-md border px-2.5 py-1 font-semibold capitalize ${
-                branch === b
-                  ? "border-[var(--border-color)] bg-[#5eead4] text-slate-950"
-                  : "border-hairline bg-surface text-muted hover:text-ink"
-              }`}
-            >
-              {b === "root" ? "Root LP" : b === "left" ? "x₁ ≤ 2" : "x₁ ≥ 3"}
-            </button>
-          ))}
-        </div>
+    <div className="not-prose my-7 space-y-4 rounded-xl border border-hairline bg-surface p-4 sm:p-5">
+      <div>
+        <h4 className="text-sm font-semibold text-ink">Finding the best whole-number plan</h4>
+        <p className="text-xs text-muted">
+          The dots are the whole plans. Each step solves the problem without the whole-number rule, then splits the region where that leaves a fraction.
+        </p>
       </div>
 
-      <div className="grid gap-5 md:grid-cols-[1fr_220px] items-center">
-        <svg viewBox={`0 0 ${width} ${height}`} className="w-full max-w-[400px] mx-auto">
-          {/* Axes & Ticks */}
-          {[0, 1, 2, 3, 4, 5].map((v) => (
-            <g key={v}>
-              <line x1={sx(v)} y1={sy(0)} x2={sx(v)} y2={sy(maxC)} stroke="currentColor" strokeOpacity={0.06} />
-              <line x1={sx(0)} y1={sy(v)} x2={sx(maxC)} y2={sy(v)} stroke="currentColor" strokeOpacity={0.06} />
-              <text x={sx(v)} y={sy(0) + 12} textAnchor="middle" className="fill-muted text-[9px] font-mono">{v}</text>
-              {v > 0 && <text x={sx(0) - 7} y={sy(v) + 3} textAnchor="end" className="fill-muted text-[9px] font-mono">{v}</text>}
-            </g>
-          ))}
-          <line x1={sx(0)} y1={sy(0)} x2={sx(maxC)} y2={sy(0)} stroke="currentColor" strokeOpacity={0.35} />
-          <line x1={sx(0)} y1={sy(0)} x2={sx(0)} y2={sy(maxC)} stroke="currentColor" strokeOpacity={0.35} />
-          <text x={sx(maxC) - 3} y={sy(0) - 5} textAnchor="end" className="fill-ink text-[10px] font-semibold">x₁</text>
-          <text x={sx(0) + 6} y={sy(maxC) + 9} className="fill-ink text-[10px] font-semibold">x₂</text>
+      <div className="grid gap-5 md:grid-cols-[1.35fr_1fr]">
+        <div className="md:order-last">
+          <ProblemEditor text={text} error={error} presets={PRESETS} onEdit={(value) => { edit(value); setStep(0); }} />
+        </div>
+        <LpPicture problem={problem} faint={node.bounds.length > 0} label="The feasible region, the whole plans in it, and the part of the region that this step looks at.">
+          {(scale) => <Node scale={scale} problem={problem} node={node} />}
+        </LpPicture>
+      </div>
 
-          {/* Root LP feasible region: (0,0), (3.6,0), (2.7,1.8), (0,4.5) */}
-          <polygon
-            points={`${sx(0)},${sy(0)} ${sx(3.6)},${sy(0)} ${sx(2.7)},${sy(1.8)} ${sx(0)},${sy(4.5)}`}
-            className="fill-sky-500/15 stroke-sky-600/60"
-            strokeWidth={1.5}
-          />
-
-          {branch === "left" && (
-            <polygon
-              points={`${sx(0)},${sy(0)} ${sx(2)},${sy(0)} ${sx(2)},${sy(2.5)} ${sx(0)},${sy(4.5)}`}
-              className="fill-emerald-500/20 stroke-emerald-600"
-              strokeWidth={2}
-            />
-          )}
-          {branch === "right" && (
-            <polygon
-              points={`${sx(3)},${sy(0)} ${sx(3.6)},${sy(0)} ${sx(3)},${sy(1.2)}`}
-              className="fill-amber-500/25 stroke-amber-600"
-              strokeWidth={2}
-            />
-          )}
-
-          {/* Integer lattice */}
-          {lattice.map((pt, i) => {
-            const active =
-              branch === "root" ||
-              (branch === "left" && pt.x <= 2) ||
-              (branch === "right" && pt.x >= 3);
-            return (
-              <circle
-                key={i}
-                cx={sx(pt.x)}
-                cy={sy(pt.y)}
-                r={active ? 4 : 2.5}
-                fill={active ? "#1e3a5f" : "#a1a1aa"}
-                className={active ? "dark:fill-sky-300" : ""}
-              />
-            );
-          })}
-
-          {/* LP optimum marker */}
-          <circle
-            cx={sx(branch === "root" ? 2.7 : branch === "left" ? 2.0 : 3.0)}
-            cy={sy(branch === "root" ? 1.8 : branch === "left" ? 2.5 : 1.2)}
-            r={5.5}
-            fill="#b45309"
-            stroke="#ffffff"
-            strokeWidth={1.5}
-          />
-        </svg>
-
-        <div className="space-y-2 text-xs">
-          <div className="font-semibold text-ink">{info.title}</div>
-          <div className="rounded bg-[var(--bg-subtle)] p-2 font-mono text-[11px] text-ink">
-            <div>Optimum: {info.opt}</div>
-            <div className="text-teal-800 dark:text-[#5eead4] font-semibold mt-0.5">{info.z}</div>
+      {search.status === "unbounded" ? (
+        <p className="text-[13px] text-ink">
+          Without the whole-number rule this problem is unbounded: Z can improve for ever. Add a constraint that stops it.
+        </p>
+      ) : (
+        <>
+          <Stepper step={at} last={search.nodes.length - 1} onStep={setStep} />
+          <div aria-live="polite" className="space-y-1 text-[13px] leading-relaxed text-ink">
+            <p className="font-mono text-xs font-semibold">
+              Best whole plan so far: {node.best ? `${showPoint(node.best.x)}, Z = ${show(node.best.value)}` : "none"}
+              {node.bound && ` · Still possible: Z ${problem.goal === "max" ? "≤" : "≥"} ${show(node.bound)}`}
+            </p>
+            <p>{explainNode(problem, search, at)}</p>
+            {at === search.nodes.length - 1 && <p className="font-semibold">{verdict(search)}</p>}
           </div>
-          <p className="text-muted leading-relaxed">{info.desc}</p>
-        </div>
-      </div>
+          <Tree search={search} names={problem.names} step={at} />
+        </>
+      )}
     </div>
   );
 }
 
+function verdict({ status, x, value, nodes }: TreeSearch) {
+  if (status === "optimal") return `No open branch is left, so ${showPoint(x!)} with Z = ${show(value!)} is the best whole plan.`;
+  if (status === "infeasible") return "No open branch is left and no whole plan was found, so there is none.";
+  return `The search stopped here after ${nodes.length} steps${value ? `, so ${showPoint(x!)} may not be the best plan` : ""}.`;
+}
+
+function Node({ scale, problem, node }: { scale: Scale; problem: LinearProgram; node: TreeNode }) {
+  const here = withBounds(problem, node.bounds);
+  const region = regionInside(here, Fraction.of(scale.width), Fraction.of(scale.height));
+  const plan = node.relaxation?.status === "optimal" ? node.relaxation : null;
+  const objective = plan ? scale.line(problem.objective, plan.value!) : [];
+  return (
+    <>
+      {node.bounds.length > 0 && <Region scale={scale} points={region} />}
+      {objective.length === 2 && <polyline points={scale.path(objective)} strokeWidth={1.5} className={OBJECTIVE} />}
+      {wholePoints(scale).map(([x, y]) => {
+        const point = [Fraction.of(x), Fraction.of(y)];
+        if (!isFeasible(problem, point)) return null;
+        return <circle key={`${x},${y}`} cx={scale.x(x)} cy={scale.y(y)} r={3.5} strokeWidth={1.25} className={clsx("stroke-ink", isFeasible(here, point) ? "fill-ink" : "fill-surface")} />;
+      })}
+      {plan && <PlanDot scale={scale} at={plan.x!} label={showPoint(plan.x!)} />}
+    </>
+  );
+}
+
+/** The whole points in view, unless there are too many to tell apart. */
+function wholePoints({ width, height }: Scale): [number, number][] {
+  if (width * height > 900) return [];
+  return Array.from({ length: Math.floor(width) + 1 }, (_, x) =>
+    Array.from({ length: Math.floor(height) + 1 }, (_, y): [number, number] => [x, y])
+  ).flat();
+}
+
+const SPACE = 78;
+const LEVEL = 74;
+
+/** The nodes handled so far. Every node keeps its place from the first step to the last. */
+function Tree({ search: { nodes }, names, step }: { search: TreeSearch; names: string[]; step: number }) {
+  const place = useMemo(() => {
+    const x: number[] = [];
+    let leaves = 0;
+    const visit = (id: number) => {
+      const children = nodes
+        .filter((node) => node.parent === id)
+        .sort((a, b) => Number(a.bounds.at(-1)!.relation === ">=") - Number(b.bounds.at(-1)!.relation === ">="));
+      children.forEach((child) => visit(child.id));
+      x[id] = children.length ? children.reduce((total, child) => total + x[child.id], 0) / children.length : leaves++;
+    };
+    visit(0);
+    return { x, width: leaves * SPACE, height: (Math.max(...nodes.map((node) => node.depth)) + 1) * LEVEL };
+  }, [nodes]);
+  const center = (node: TreeNode) => [(place.x[node.id] + 0.5) * SPACE, node.depth * LEVEL + 34];
+
+  // Keep the current node in view when the tree is wider than the page
+  const frame = useRef<HTMLDivElement>(null);
+  const current = center(nodes[step])[0];
+  useEffect(() => {
+    const box = frame.current;
+    if (box) box.scrollLeft = current - box.clientWidth / 2;
+  }, [current]);
+
+  return (
+    <div className="space-y-1.5">
+      <div ref={frame} className="overflow-x-auto" tabIndex={0} role="group" aria-label="Search tree so far">
+        <svg viewBox={`0 0 ${place.width} ${place.height}`} width={place.width} height={place.height} className="mx-auto block max-w-none" aria-hidden>
+          {nodes.slice(0, step + 1).map((node) => {
+            const [x, y] = center(node);
+            const above = node.parent === null ? null : center(nodes[node.parent]);
+            const added = node.bounds.at(-1);
+            const value = node.relaxation?.value;
+            const mark = { branched: "", whole: "✓ ", infeasible: "✕", "no better": "■ " }[node.outcome];
+            return (
+              <g key={node.id}>
+                {above && <line x1={above[0]} y1={above[1] + 13} x2={x} y2={y - 25} className="stroke-muted" />}
+                {added && (
+                  <text x={x} y={y - 16} textAnchor="middle" className={clsx("fill-ink font-mono text-[10px]", HALO)}>
+                    {showName(names[added.variable])} {added.relation === "<=" ? "≤" : "≥"} {show(added.rhs)}
+                  </text>
+                )}
+                <rect
+                  x={x - 32} y={y - 13} width={64} height={26} rx={6}
+                  strokeWidth={node.id === step ? 2.5 : 1}
+                  className={clsx("fill-surface", node.id === step ? "stroke-[#f47230] dark:stroke-[#e76624]" : "stroke-muted")}
+                />
+                <text x={x} y={y + 4} textAnchor="middle" className="fill-ink font-mono text-[11px] font-semibold">
+                  {mark}
+                  {value ? value.toDecimal(2).replace(/\.?0+$/, "").replace("-", "−") : ""}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <p className="text-[11px] text-muted">Each box shows Z without the whole-number rule. ✓ whole plan · ✕ nothing feasible · ■ closed, cannot beat the best plan</p>
+    </div>
+  );
+}

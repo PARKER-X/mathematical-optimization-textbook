@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Play } from "lucide-react";
-import { solveWorkshopExact } from "@/data/optSaasProject";
+import { solveWorkshop } from "@/lib/or/workshop";
 
 interface FastApiConsoleSectionProps {
   embedded?: boolean;
@@ -156,7 +156,7 @@ export function FastApiConsoleSection({ embedded = false }: FastApiConsoleSectio
     JSON.stringify(DEFAULT_HEALTHY_BODY, null, 2)
   );
   const [activeJob, setActiveJob] = useState<SimulatedJobTicket>(() => {
-    const initialSolved = solveWorkshopExact(DEFAULT_HEALTHY_BODY);
+    const initialSolved = solveWorkshop(DEFAULT_HEALTHY_BODY);
     return {
       jobId: "job-opt-1042",
       orgId: "acme-mfg",
@@ -192,7 +192,7 @@ export function FastApiConsoleSection({ embedded = false }: FastApiConsoleSectio
     )
   );
 
-  const toPipelinePayload = (res: ReturnType<typeof solveWorkshopExact>, isInt: boolean) => {
+  const toPipelinePayload = (res: ReturnType<typeof solveWorkshop>, isInt: boolean) => {
     const duals = res.shadow_prices;
     const rec = !duals
       ? null
@@ -455,9 +455,9 @@ export function FastApiConsoleSection({ embedded = false }: FastApiConsoleSectio
     }
 
     if (selectedEp === "compare") {
-      const lp = solveWorkshopExact({ machining_hours: b1, assembly_hours: b2, profit_valve: c1, profit_pump: c2, integer_only: false });
-      const ilp = solveWorkshopExact({ machining_hours: b1, assembly_hours: b2, profit_valve: c1, profit_pump: c2, integer_only: true });
-      const whatIf = solveWorkshopExact({ machining_hours: b1, assembly_hours: b2 + 10, profit_valve: c1, profit_pump: c2, integer_only: false });
+      const lp = solveWorkshop({ machining_hours: b1, assembly_hours: b2, profit_valve: c1, profit_pump: c2, integer_only: false });
+      const ilp = solveWorkshop({ machining_hours: b1, assembly_hours: b2, profit_valve: c1, profit_pump: c2, integer_only: true });
+      const whatIf = solveWorkshop({ machining_hours: b1, assembly_hours: b2 + 10, profit_valve: c1, profit_pump: c2, integer_only: false });
       setHttpStatusLabel("200 OK");
       setResponseJson(
         JSON.stringify(
@@ -478,7 +478,7 @@ export function FastApiConsoleSection({ embedded = false }: FastApiConsoleSectio
     }
 
     // POST /v1/jobs with idempotency check
-    const solved = solveWorkshopExact({
+    const solved = solveWorkshop({
       machining_hours: b1,
       assembly_hours: b2,
       profit_valve: c1,
