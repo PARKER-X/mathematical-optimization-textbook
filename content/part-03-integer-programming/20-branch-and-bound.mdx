@@ -31,26 +31,35 @@ With $100$ binary variables, there are $2^{100}$ combinations—impossible to en
   caption="Exact Branch-and-Bound search tree for max 5x_1 + 4x_2 showing fractional LP nodes, integer incumbents, and pruning."
 />
 
-<StepDerivation
-  title="The 3 Pruning (Fathoming) Rules in Branch and Bound"
-  steps={[
-    {
-      title: "Rule 1: Prune by Infeasibility",
-      body: "If a node's LP relaxation is infeasible, no integer point can exist inside that subtree. Discard the node immediately.",
-      formula: "LP(node) infeasible  ==>  Fathom",
-    },
-    {
-      title: "Rule 2: Prune by Bound",
-      body: "For maximization, if Z_LP(node) <= Z_incumbent, no integer descendant can beat our existing best integer solution. Discard the node.",
-      formula: "Z_LP(node) <= Z_best  ==>  Fathom",
-    },
-    {
-      title: "Rule 3: Prune by Integrality",
-      body: "If the LP relaxation returns an all-integer solution, it is the best possible integer point in that subtree! Update Z_best if improved and stop branching there.",
-      formula: "x_LP in Z^n  ==>  Update Z_best, Fathom",
-    },
-  ]}
-/>
+At every node, the LP relaxation drops the integer requirement. That can only add points, so for a maximization the LP value is at least as large as the value of the best integer point below the node:
+
+$$
+Z_{\text{IP}}(\text{node}) \le Z_{\text{LP}}(\text{node}).
+$$
+
+This one inequality gives three reasons to discard a node (also called **fathoming** it) without looking at the integer points below it:
+
+<Derivation title="The three pruning rules">
+<Step title="Prune by infeasibility">
+If the LP relaxation has no feasible point, the smaller set of integer points below the node is empty too. There is nothing to find.
+</Step>
+<Step title="Prune by bound">
+Let $Z_{\text{best}}$ be the value of the best integer solution found so far, the **incumbent**. If the node's bound is no better, then nothing below the node is either:
+
+$$
+Z_{\text{IP}}(\text{node}) \le Z_{\text{LP}}(\text{node}) \le Z_{\text{best}}.
+$$
+</Step>
+<Step title="Prune by integrality">
+If the LP solution happens to be all integer, it is one of the integer points below the node, and it reaches the upper bound. No other can beat it:
+
+$$
+Z_{\text{IP}}(\text{node}) = Z_{\text{LP}}(\text{node}).
+$$
+
+If it beats the incumbent, it becomes the new $Z_{\text{best}}$. Either way, stop branching here.
+</Step>
+</Derivation>
 
 ## 2. Manual Worked Walkthrough
 

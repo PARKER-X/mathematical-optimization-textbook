@@ -18,26 +18,39 @@ If a hospital requires at least $6$ nurses on duty ($x_1 + x_2 \ge 6$), setting 
 
 ## 2. Two-Phase Simplex
 
-<StepDerivation
-  title="How Two-Phase Simplex Bootstraps Feasibility"
-  steps={[
-    {
-      title: "Add Artificial Variables a_i >= 0",
-      body: "After converting >= and = rows to standard form (with b >= 0), add one artificial variable a_i >= 0 to each row that lacks an identity slack column.",
-      formula: "x1 + x2 - e1 + a1 = 6",
-    },
-    {
-      title: "Phase I: Minimize Total Artificial Violation",
-      body: "Temporarily ignore c^T x and minimize W = sum(a_i) starting from basic artificial variables.",
-      formula: "min W = a1 + ... + ak",
-    },
-    {
-      title: "Test Phase I Optimal Value W*",
-      body: "If W* > 0, no feasible solution exists (certified infeasible). If W* = 0, drop artificial columns and launch Phase II with original c^T x!",
-      formula: "W* == 0  ==>  Valid BFS found for Phase II",
-    },
-  ]}
-/>
+<Derivation title="How Phase I finds a first corner">
+<Step title="Give every row a variable to start from">
+Write all rows as equations with $b \ge 0$. A slack can start as the basic variable of its $\le$ row. A $\ge$ row has only a surplus with the wrong sign, and an $=$ row has nothing, so each of these gets an **artificial variable** $a_i \ge 0$. The nurse rule becomes:
+
+$$
+x_1 + x_2 - e_1 + a_1 = 6.
+$$
+
+Now $x_1 = x_2 = e_1 = 0$ and $a_1 = 6$ is a corner to start from. It belongs to the enlarged problem, not yet to the real one.
+</Step>
+<Step title="Phase I: drive the artificial variables down">
+Forget the real cost for a moment and minimize the sum of the artificial variables with the simplex method:
+
+$$
+\min \; W = \sum_i a_i.
+$$
+
+$W$ cannot fall below zero, so this problem always has an optimum $W^*$.
+</Step>
+<Step title="Read the answer from the optimum">
+$W = 0$ holds only if every artificial variable is zero, which means that $x$ satisfies the original rows. This gives a complete test:
+
+$$
+\begin{aligned}
+W^* > 0 &\implies \text{the LP is infeasible}, \\
+W^* = 0 &\implies \text{this corner is feasible}.
+\end{aligned}
+$$
+</Step>
+<Step title="Phase II: bring back the real cost">
+An artificial variable can still be basic with the value zero. Pivot it out on any non-zero entry of an original column in its row. If the row has none, it is a combination of the other rows and can be deleted. Then drop the artificial columns, restore $c^T x$, and let the simplex method continue from this corner.
+</Step>
+</Derivation>
 
 <Definition label="tableau-signs" title="Basis Matrix B, Reduced Cost c_bar_j, and the Tableau R0 Sign Convention">
 - **Basis & Basis Matrix ($B$):** At any Simplex corner with $m$ constraints, $m$ active variables are **basic** ($x_B$) and the rest are non-basic ($0$). Collecting the $m$ columns of $A$ belonging to the basic variables forms the invertible $m \times m$ **basis matrix $B$**, so the basic values are $x_B = B^{-1} b \ge 0$ and pivoting performs $B^{-1}$ row reduction on the tableau.

@@ -174,7 +174,8 @@ Not built from the kit yet: the sections that the end-to-end product chapter sho
 - **Links:** every link to a chapter, a place on a page or a file leads somewhere, and no two headings share a link target.
 - **Code:** every listing was run since it last changed, also in the browser's Python, and every line guide points at lines that exist.
 - **Numbers:** every rebuilt chapter had its numbers checked since it last changed.
-- **Banned components:** no quizzes, exercises or plain-text derivations. Chapters listed under `NOT_REBUILT` in `scripts/check-content.mjs` may keep theirs until they are rebuilt.
+- **Derivations:** a `<Derivation>` holds two or more `<Step>` blocks, and every formula in it is typeset.
+- **Banned components:** no quizzes or exercises. Chapters listed under `NOT_REBUILT` in `scripts/check-content.mjs` may keep theirs until they are rebuilt.
 - **Interface:** no typed chapter numbers or unknown chapter slugs in `src/`, and no typed numbers in `code/`.
 
 `npm run check-links` does the same and also opens every external link, so it needs the internet. The build does not run it.

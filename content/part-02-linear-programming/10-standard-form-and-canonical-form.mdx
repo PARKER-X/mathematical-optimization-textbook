@@ -21,31 +21,41 @@ Real models have $\le$, $\ge$, $=$, $\max$, $\min$, and variables that can be ne
   caption="Standard equality form of a Linear Program."
 />
 
-<StepDerivation
-  title="4-Step Standardization Recipe"
-  steps={[
-    {
-      title: "Convert Max to Min",
-      body: "Maximizing c^T x is identical to minimizing -c^T x (just negate the final optimal value).",
-      formula: "max c^T x  <==>  - min (-c^T x)",
-    },
-    {
-      title: "Fix Negative Right-Hand Sides",
-      body: "If any b_i < 0, multiply the entire row by -1 (and flip <= to >= or vice versa).",
-      formula: "a^T x <= -5  ==>  -a^T x >= 5",
-    },
-    {
-      title: "Add Slack (<=) or Subtract Surplus (>=)",
-      body: "Introduce non-negative variables s_i >= 0 (added to <= bounds) or e_i >= 0 (subtracted from >= bounds) so every inequality becomes an exact equality.",
-      formula: "a^T x + s_i = b_i,   a^T x - e_i = b_i",
-    },
-    {
-      title: "Split Free Variables (x_j in R)",
-      body: "Any variable allowed to be negative or positive is replaced by the difference of two non-negative variables.",
-      formula: "x_j = x_j^+ - x_j^-,   x_j^+, x_j^- >= 0",
-    },
-  ]}
-/>
+<Derivation title="Four moves that bring any LP into standard form">
+<Step title="Turn a maximum into a minimum">
+The $x$ that makes $c^T x$ largest also makes $-c^T x$ smallest. Only the sign of the optimal value differs, so change it back at the end:
+
+$$
+\max \; c^T x = -\min \; (-c^T x).
+$$
+</Step>
+<Step title="Make every right-hand side non-negative">
+If $b_i < 0$, multiply the row by $-1$. This reverses an inequality, for example:
+
+$$
+a^T x \le -5 \iff -a^T x \ge 5.
+$$
+</Step>
+<Step title="Turn inequalities into equations">
+A new non-negative variable takes up the difference between the two sides. A **slack** $s_i \ge 0$ fills what is missing in a $\le$ row, and a **surplus** $e_i \ge 0$ removes what is too much in a $\ge$ row:
+
+$$
+\begin{aligned}
+a_i^T x \le b_i &\iff a_i^T x + s_i = b_i, \\
+a_i^T x \ge b_i &\iff a_i^T x - e_i = b_i.
+\end{aligned}
+$$
+</Step>
+<Step title="Split variables that may be negative">
+Every real number is the difference of two non-negative numbers, so a free variable can be replaced by two that obey the sign rule:
+
+$$
+x_j = x_j^+ - x_j^-, \qquad x_j^+, x_j^- \ge 0.
+$$
+
+The split is not unique ($3 = 3 - 0 = 5 - 2$). That does no harm, because only the difference appears in the model.
+</Step>
+</Derivation>
 
 > **Why is surplus $e_i$ *subtracted* rather than added?** Whenever an inequality points $\ge$ (such as $-a^T x \ge 5$ after flipping a negative right-hand side), the left-hand side can *exceed* $b_i$ by an excess $e_i \ge 0$, so you **subtract** that excess ($a^T x - e_i = b_i$) to bring the equation cleanly back down to $b_i$.
 

@@ -71,26 +71,39 @@ When historical probabilities are unreliable, **Robust Optimization** guarantees
 
 <PythonCode file="stochastic_and_robust.py" />
 
-<StepDerivation
-  title="Building a Two-Stage Stochastic Program"
-  steps={[
-    {
-      title: "Separate Here-and-Now (x) from Recourse (y_w)",
-      body: "First-stage variables x are chosen once before uncertainty resolves; recourse variables y_w get one copy per scenario w.",
-      formula: "x (shared),   y_1, y_2, ..., y_S (per scenario)",
-    },
-    {
-      title: "Minimize First-Stage Cost + Expected Recourse Cost",
-      body: "Weight each scenario's recourse cost by its probability p_w.",
-      formula: "min c^T x + sum_w p_w (q_w^T y_w)",
-    },
-    {
-      title: "Enforce Non-Anticipativity & Scenario Feasibility",
-      body: "Every scenario w must satisfy T_w x + W y_w <= h_w using the exact same x.",
-      formula: "T_w x + W y_w <= h_w   for all w in Omega",
-    },
-  ]}
-/>
+<Derivation title="Building a two-stage stochastic program">
+<Step title="Separate what you decide now from what you decide later">
+The first-stage variables $x$ are chosen once, before anyone knows which scenario will happen. The recourse variables are chosen afterwards, so each scenario $\omega \in \Omega$ gets its own copy $y_\omega$.
+</Step>
+<Step title="Write the constraints of every scenario">
+In every scenario $\omega \in \Omega$, the recourse $y_\omega$ has to repair whatever the plan $x$ left open:
+
+$$
+T_\omega x + W y_\omega \le h_\omega, \qquad y_\omega \ge 0.
+$$
+
+The same $x$ appears in all of them. This is called **non-anticipativity**: the plan cannot depend on information that arrives later.
+</Step>
+<Step title="Weight the later costs by their probabilities">
+Add the cost of the plan and the expected cost of the recourse:
+
+$$
+\min_{x \in \mathcal{X},\; y_\omega \ge 0} \; c^T x + \sum_{\omega \in \Omega} p_\omega \, q_\omega^T y_\omega.
+$$
+
+With finitely many scenarios, this is one large deterministic model. If $\mathcal{X}$ is described by linear constraints, it is an ordinary LP.
+</Step>
+<Step title="Recover the recourse function">
+Once $x$ is fixed, the scenarios no longer share anything, so each can be solved alone. The minimum over $y_\omega$ is the function $Q$ from the start of this chapter:
+
+$$
+\begin{aligned}
+Q(x, \omega) = \min_{y \ge 0} \;\; & q_\omega^T y \\
+\text{s.t.} \;\; & Wy \le h_\omega - T_\omega x.
+\end{aligned}
+$$
+</Step>
+</Derivation>
 
 <NumericCheck
   prompt="In [[#newsvendor]] (Newsvendor: cost $2/loaf, sell $5/loaf, D=100 or 200 at 50/50 odds), what is the expected profit at x = 200?"

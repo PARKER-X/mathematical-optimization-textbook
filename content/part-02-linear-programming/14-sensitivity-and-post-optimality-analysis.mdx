@@ -23,26 +23,38 @@ Drag the Assembly capacity $b_2$ slider below to watch the shadow price stay con
 
 <SensitivityRangeViz />
 
-<StepDerivation
-  title="How Basis Inverse B^(-1) Drives All Post-Optimality Sensitivity"
-  steps={[
-    {
-      title: "Primal RHS Sensitivity (Feasibility Cone)",
-      body: "Changing RHS b -> b + Delta b leaves all reduced costs untouched, so the current basis B stays optimal as long as basic variables stay non-negative (yielding a non-zero allowable range under nondegeneracy).",
-      formula: "x_B(Delta b) = B^(-1)(b + Delta b) >= 0",
-    },
-    {
-      title: "Dual Shadow Prices from Basis Inverse",
-      body: "Under nondegeneracy, multiplying basic objective costs c_B^T by B^(-1) immediately gives the unique optimal dual shadow price vector y* (at a degenerate vertex, c_B^T B^(-1) gives one basis-specific dual optimum).",
-      formula: "y*^T = c_B^T B^(-1),   Z* = y*^T b",
-    },
-    {
-      title: "Objective Coefficient Sensitivity (Optimality Cone)",
-      body: "Changing c_B -> c_B + Delta c_B shifts y* and all non-basic reduced costs. For maximization, B stays optimal while every non-basic reduced cost stays <= 0.",
-      formula: "c_bar_j = c_j - (c_B + Delta c_B)^T B^(-1) a_j <= 0",
-    },
-  ]}
-/>
+<Derivation title="How the inverse of the basis answers what-if questions">
+<Step title="Change a right-hand side">
+The reduced costs $\bar{c}_j = c_j - c_B^T B^{-1} a_j$ do not contain $b$. A change from $b$ to $b + \Delta b$ leaves them as they are, so the basis $B$ stays optimal as long as it stays feasible:
+
+$$
+x_B(\Delta b) = B^{-1}(b + \Delta b) \ge 0.
+$$
+
+Solving these inequalities for one $\Delta b_i$ gives its allowable range.
+</Step>
+<Step title="Read the shadow prices">
+Within that range, the optimal value is linear in the right-hand side. With $y^{*T} = c_B^T B^{-1}$:
+
+$$
+\begin{aligned}
+Z^* = c_B^T x_B &= c_B^T B^{-1}(b + \Delta b) \\
+&= y^{*T}(b + \Delta b).
+\end{aligned}
+$$
+
+So $y_i^*$ is what one more unit of $b_i$ is worth. At a degenerate corner, other bases can give other prices.
+</Step>
+<Step title="Change an objective coefficient">
+Now $x_B = B^{-1}b$ does not contain $c$, so the corner stays feasible, but the reduced costs move. For a maximization, $B$ stays optimal while no non-basic variable becomes attractive. For every non-basic $j$ that means:
+
+$$
+\bar{c}_j = c_j - (c_B + \Delta c_B)^T B^{-1} a_j \le 0.
+$$
+
+If the changed coefficient belongs to a non-basic variable, only that variable's own $\bar{c}_j$ moves.
+</Step>
+</Derivation>
 
 ## 2. Worked Examples: RHS Range, Objective Range & New Products
 

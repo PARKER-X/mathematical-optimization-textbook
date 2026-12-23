@@ -17,26 +17,59 @@ readingTime: "24 min"
 - **Revised Simplex:** Stores and updates only $B^{-1}$ via sparse LU factorizations instead of dense full tableaus. Exponential worst-case (Klee-Minty cube), yet blazingly fast in practice and unbeatable for warm-starting MILP nodes.
 - **Primal-Dual Interior-Point Methods (IPM):** Inspired by Karmarkar (1984), IPMs cut straight through the **strict interior** of the polytope following the **central path** via Newton steps on perturbed KKT conditions ($x_i s_i = \mu \to 0$). Runs in **polynomial time** and dominates massive LPs with millions of variables!
 
-<StepDerivation
-  title="How Primal-Dual Interior-Point Solves an LP"
-  steps={[
-    {
-      title: "Write Primal-Dual Optimality Conditions",
-      body: "An LP solution is optimal iff Primal feasibility (Ax = b, x >= 0), Dual feasibility (A^T y + s = c, s >= 0), and Complementary Slackness (x_i s_i = 0) hold.",
-      formula: "Ax = b,   A^T y + s = c,   X S e = 0   (x, s >= 0)",
-    },
-    {
-      title: "Relax Complementary Slackness by Barrier mu > 0",
-      body: "Replace x_i s_i = 0 with x_i s_i = mu > 0 so iterates stay strictly inside the positive orthant (x > 0, s > 0).",
-      formula: "X S e = mu * e",
-    },
-    {
-      title: "Take Damped Newton Steps as mu -> 0",
-      body: "Solve one sparse linear KKT system per iteration, shrink mu toward 0, and finally run 'crossover' if a vertex basis is needed.",
-      formula: "mu_{k+1} = sigma * (x^T s) / n  -->  0",
-    },
-  ]}
-/>
+<Derivation title="How a primal-dual interior-point method solves an LP">
+<Step title="Write down what an optimum has to satisfy">
+Take $\min \; c^T x$ subject to $Ax = b$, $x \ge 0$. A point is optimal exactly when it is primal feasible, dual feasible with reduced costs $s$, and complementary:
+
+$$
+\begin{aligned}
+Ax &= b, \\
+A^T y + s &= c, \\
+x_i s_i &= 0 \quad (i = 1, \dots, n), \\
+x, s &\ge 0.
+\end{aligned}
+$$
+</Step>
+<Step title="Keep every product a little above zero">
+The condition $x_i s_i = 0$ forces one of the two onto its limit, where a method that moves through the interior gets stuck. Ask for a small positive product instead:
+
+$$
+x_i s_i = \mu > 0, \qquad x > 0, \quad s > 0.
+$$
+
+If the primal and the dual both have strictly feasible points, exactly one pair $(x, s)$ does this for each $\mu$. These pairs form the **central path**, and it leads to an optimum as $\mu \to 0$. The number $\mu$ also tells how far away the optimum is:
+
+$$
+\begin{aligned}
+& c^T x - b^T y \\
+&\quad = (A^T y + s)^T x - (Ax)^T y \\
+&\quad = s^T x = n\mu.
+\end{aligned}
+$$
+</Step>
+<Step title="Take a Newton step towards the path">
+Replace $x, y, s$ by $x + \Delta x$, $y + \Delta y$, $s + \Delta s$ and drop the small products $\Delta x_i \, \Delta s_i$. What remains is one sparse linear system:
+
+$$
+\begin{aligned}
+A\,\Delta x &= b - Ax, \\
+A^T \Delta y + \Delta s &= c - A^T y - s, \\
+s_i\,\Delta x_i + x_i\,\Delta s_i &= \mu - x_i s_i.
+\end{aligned}
+$$
+
+Move only part of the way if the full step would make some $x_i$ or $s_i$ zero or negative.
+</Step>
+<Step title="Shrink the target and repeat">
+The average product at the new point is $x^T s / n$. Aim for a fixed share of it next time, with $0 < \sigma < 1$:
+
+$$
+\mu_{k+1} = \sigma \, \frac{x^T s}{n}.
+$$
+
+Stop when the gap $x^T s$ is below the tolerance. If you need a vertex, for example to warm-start the simplex method, a final **crossover** moves from this interior point to a basis.
+</Step>
+</Derivation>
 
 ## 2. Revised Simplex: The 5-Step Sparse Iteration
 

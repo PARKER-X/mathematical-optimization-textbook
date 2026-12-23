@@ -132,31 +132,87 @@ Over a $T = 4$ year horizon, a delivery van starts Year 1 at **age $a = 1$** and
 
 Let $m = \{0: 15,\; 1: 25,\; 2: 45\}$ and $s = \{1: 60,\; 2: 35,\; 3: 15\}$ (thousand USD).
 
-<StepDerivation
-  title="Backward Equipment Replacement DP Trace (4-Year Horizon, Start Age = 1)"
-  steps={[
-    {
-      title: "Terminal Boundary (t = 5)",
-      body: "Credit salvage value of the machine held at the end of Year 4.",
-      formula: "F_5(1) = -60,   F_5(2) = -35,   F_5(3) = -15",
-    },
-    {
-      title: "Year 4 (t = 4)",
-      body: "Compare Keep m(a)+F_5(a+1) vs Replace (100 - s(a) + 15 + F_5(1) = 55 - s(a)). Age 1 keeps (25-35 = -10 <= -5); Age 2 replaces (55-35 = 20 < 45-15 = 30); Age 3 must replace (55-15 = 40).",
-      formula: "F_4(1) = -10 (Keep),  F_4(2) = 20 (Replace),  F_4(3) = 40 (Replace)",
-    },
-    {
-      title: "Year 3 (t = 3)",
-      body: "Replace cost is 115 - s(a) + F_4(1) = 105 - s(a). Age 1 ties Keep (25+20=45) vs Replace (105-60=45); Age 2 replaces (70 < 45+40=85); Age 3 replaces (90).",
-      formula: "F_3(1) = 45 (Keep),   F_3(2) = 70 (Replace),  F_3(3) = 90 (Replace)",
-    },
-    {
-      title: "Year 2 (t = 2) & Year 1 (t = 1, a = 1)",
-      body: "At t=2, Replace = 115 - s(a) + F_3(1) = 160 - s(a): Age 1 keeps (25 + F_3(2) = 25 + 70 = 95 < 160 - 60 = 100); Age 2 replaces (160 - 35 = 125 < 45 + 90 = 135). At t=1 (a=1), Keep = 25 + F_2(2) = 25 + 125 = 150, tying Replace = 115 - 60 + F_2(1) = 55 + 95 = 150!",
-      formula: "F_1(1) = 150  ==>  Optimal Plan: Keep (Yr 1) -> Replace (Yr 2) -> Keep (Yr 3) -> Replace (Yr 4)",
-    },
-  ]}
-/>
+<Derivation title="Working backwards through the four years">
+<Step title="Compare the two choices">
+Let $F_t(a)$ be the lowest net cost from the start of year $t$ to the end, if the van is then $a$ years old. Buying a new van and paying its first maintenance costs $100 + 15 = 115$, so $F_t(a)$ is the smaller of these two costs:
+
+$$
+\begin{aligned}
+\text{keep:} \quad & m(a) + F_{t+1}(a + 1) \\
+\text{replace:} \quad & 115 - s(a) + F_{t+1}(1)
+\end{aligned}
+$$
+
+Only a van younger than 3 years may be kept.
+</Step>
+<Step title="Start at the end">
+After year 4 the van is sold, which counts as a negative cost:
+
+$$
+\begin{aligned}
+F_5(1) &= -60, \\
+F_5(2) &= -35, \\
+F_5(3) &= -15.
+\end{aligned}
+$$
+</Step>
+<Step title="Year 4">
+Keeping costs $25 - 35 = -10$ at age 1 and $45 - 15 = 30$ at age 2. Replacing costs $115 - s(a) - 60 = 55 - s(a)$, which is $-5$, $20$ and $40$ at ages 1, 2 and 3. At age 3 there is no choice:
+
+$$
+\begin{aligned}
+F_4(1) &= \min\{-10, -5\} = -10 && \text{keep} \\
+F_4(2) &= \min\{30, 20\} = 20 && \text{replace} \\
+F_4(3) &= 40 && \text{replace}
+\end{aligned}
+$$
+</Step>
+<Step title="Year 3">
+Keeping costs $25 + 20 = 45$ at age 1 and $45 + 40 = 85$ at age 2. Replacing costs $115 - s(a) - 10 = 105 - s(a)$, which is $45$, $70$ and $90$:
+
+$$
+\begin{aligned}
+F_3(1) &= \min\{45, 45\} = 45 && \text{tie} \\
+F_3(2) &= \min\{85, 70\} = 70 && \text{replace} \\
+F_3(3) &= 90 && \text{replace}
+\end{aligned}
+$$
+</Step>
+<Step title="Year 2">
+The van was 1 year old in year 1, so it can only be 1 or 2 now. Keeping costs $25 + 70 = 95$ at age 1 and $45 + 90 = 135$ at age 2. Replacing costs $115 - s(a) + 45 = 160 - s(a)$, which is $100$ and $125$:
+
+$$
+\begin{aligned}
+F_2(1) &= \min\{95, 100\} = 95 && \text{keep} \\
+F_2(2) &= \min\{135, 125\} = 125 && \text{replace}
+\end{aligned}
+$$
+</Step>
+<Step title="Year 1">
+The van starts at age 1. Keeping it costs $25 + 125 = 150$, because it is then 2 years old in year 2. Replacing it costs $115 - 60 + 95 = 150$:
+
+$$
+F_1(1) = \min\{150, 150\} = 150 \quad \text{tie}
+$$
+</Step>
+<Step title="Read the plan forwards">
+The lowest net cost is 150 thousand USD. This table holds every value and decision. An empty cell is an age that the van cannot have in that year:
+
+| Age | Year 1 | Year 2 | Year 3 | Year 4 | End |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | $150$, tie | $95$, keep | $45$, tie | $-10$, keep | $-60$ |
+| 2 | | $125$, replace | $70$, replace | $20$, replace | $-35$ |
+| 3 | | | $90$, replace | $40$, replace | $-15$ |
+
+If we keep the van at both ties, the plan is **keep, replace, keep, replace**. Its costs are $25$ for each kept year, $115 - 35 = 80$ for each replacement at age 2, and $-60$ for selling a one-year-old van at the end. Their sum confirms the value:
+
+$$
+25 + 80 + 25 + 80 - 60 = 150.
+$$
+
+Because of the ties, two other plans cost the same: keep, replace, replace, keep, and replace, keep, replace, keep.
+</Step>
+</Derivation>
 
 ---
 

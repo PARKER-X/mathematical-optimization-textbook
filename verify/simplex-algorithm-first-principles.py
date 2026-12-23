@@ -59,8 +59,7 @@ says('problem="max #x1 + #x2; #x1 + x2 <= #; x1 + #x2 <= #"', *c, a11, b[0], a22
 
 # --- The method
 given("$n=1000$", "a size chosen as an example")
-given("B^(-1)", "the inverse of B, written as plain text")
-for sign in ("<= 0", "> 0", ">= 0", r"\ge 0", r"\le 0"):
+for sign in ("> 0", r"\ge 0", r"\le 0"):
     given(sign, "a test of the sign")
 given("2x2", "the size of the example")
 for label in ("Iteration", "Tableau"):

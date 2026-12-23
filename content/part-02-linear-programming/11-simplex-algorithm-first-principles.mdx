@@ -30,26 +30,35 @@ Substituting into $Z = c_B^T x_B + c_N^T x_N$ gives:
   caption="Simplex objective in terms of non-basic variables; the coefficient vector is the reduced cost."
 />
 
-<StepDerivation
-  title="One Complete Simplex Pivot Step"
-  steps={[
-    {
-      title: "Check Optimality (Reduced Costs)",
-      body: "For maximization, compute c_bar_j = c_j - c_B^T B^(-1) a_j for every non-basic variable. If all c_bar_j <= 0, STOP: current BFS is globally optimal.",
-      formula: "c_bar_j = c_j - c_B^T B^(-1) a_j",
-    },
-    {
-      title: "Select Entering Variable & Direction d",
-      body: "Pick an entering variable x_j with c_bar_j > 0. Increasing x_j by theta changes basic variables along d = B^(-1) a_j.",
-      formula: "x_B(theta) = x_B - theta * d",
-    },
-    {
-      title: "Minimum Ratio Test (Leaving Variable)",
-      body: "To keep x_B >= 0, stop at the smallest ratio theta* across rows with d_i > 0. If all d_i <= 0, the LP is unbounded!",
-      formula: "theta* = min_{i : d_i > 0} (x_B)_i / d_i",
-    },
-  ]}
-/>
+<Derivation title="One complete simplex pivot">
+<Step title="Check whether this corner is optimal">
+In <Ref to="#reduced-cost" />, the number that multiplies a non-basic variable $x_j$ is its reduced cost, where $a_j$ is its column in $A$:
+
+$$
+\bar{c}_j = c_j - c_B^T B^{-1} a_j.
+$$
+
+It is what one more unit of $x_j$ adds to $Z$ once the basic variables have adjusted. Every non-basic variable is zero now and can only grow. For a maximization, if no $\bar{c}_j$ is positive, no feasible point has a larger $Z$: **stop, this corner is optimal**.
+</Step>
+<Step title="Choose an entering variable and follow it">
+Otherwise pick a variable with $\bar{c}_j > 0$ and raise it from zero to $\theta$, while the other non-basic variables stay at zero. The basic variables have to move so that all equations still hold:
+
+$$
+x_B(\theta) = B^{-1}b - \theta\, d, \quad d = B^{-1}a_j.
+$$
+
+Meanwhile $Z$ grows by $\theta\,\bar{c}_j$, so we want $\theta$ as large as possible.
+</Step>
+<Step title="Stop before a basic variable turns negative">
+Only rows with $d_i > 0$ decrease. Row $i$ reaches zero when $\theta = (B^{-1}b)_i / d_i$, and the first row to get there sets the limit:
+
+$$
+\theta^* = \min_{i \,:\, d_i > 0} \frac{(B^{-1}b)_i}{d_i}.
+$$
+
+The variable of that row leaves the basis and $x_j$ takes its place with the value $\theta^*$. If no $d_i$ is positive, nothing ever stops the growth, and the LP is **unbounded**.
+</Step>
+</Derivation>
 
 ## 3. Manual Worked Simplex Tableaus
 

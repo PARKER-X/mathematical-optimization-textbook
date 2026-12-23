@@ -52,26 +52,34 @@ For any primal feasible $x$ and dual feasible $y$: $c^T x \le y^T A x \le b^T y$
 $$y_i^* (b_i - a_i^T x^*) = 0 \quad \forall i, \qquad x_j^* (a_{\cdot j}^T y^* - c_j) = 0 \quad \forall j.$$
 </Theorem>
 
-<StepDerivation
-  title="3-Line Proof of Weak Duality & Complementary Slackness"
-  steps={[
-    {
-      title: "Start from Dual Feasibility (A^T y >= c) and x >= 0",
-      body: "Since x >= 0, taking the dot product preserves >=.",
-      formula: "c^T x <= (A^T y)^T x = y^T A x",
-    },
-    {
-      title: "Apply Primal Feasibility (Ax <= b) and y >= 0",
-      body: "Since y >= 0, multiplying Ax <= b by y^T preserves <=.",
-      formula: "y^T A x <= y^T b = b^T y  ==>  c^T x <= b^T y",
-    },
-    {
-      title: "Set c^T x* = b^T y* at Strong Duality",
-      body: "Both inequalities become equalities, forcing y^T(b - Ax*) = 0 and x*^T(A^T y* - c) = 0. Since every term is >= 0, each product must be 0!",
-      formula: "y_i*(b_i - a_i^T x*) = 0,   x_j*(a_{.j}^T y* - c_j) = 0",
-    },
-  ]}
-/>
+<Derivation title="Proof of weak duality and complementary slackness">
+<Step title="Use dual feasibility">
+Dual feasibility says $A^T y - c \ge 0$, and primal feasibility includes $x \ge 0$. The product of two non-negative vectors is non-negative, so $x^T(A^T y - c) \ge 0$, which means:
+
+$$
+c^T x \le x^T A^T y = y^T A x.
+$$
+</Step>
+<Step title="Use primal feasibility">
+In the same way, $b - Ax \ge 0$ and $y \ge 0$ give $y^T(b - Ax) \ge 0$. Together with the first step, this proves weak duality:
+
+$$
+c^T x \le y^T A x \le b^T y.
+$$
+</Step>
+<Step title="Let both ends meet at the optimum">
+Strong duality, which we take as given here, says $c^T x^* = b^T y^*$. Then both inequalities must be equalities, so $y^{*T}(b - Ax^*) = 0$ and $x^{*T}(A^T y^* - c) = 0$. Written out as sums:
+
+$$
+\begin{aligned}
+\sum_i y_i^* (b_i - a_i^T x^*) &= 0, \\
+\sum_j x_j^* (a_{\cdot j}^T y^* - c_j) &= 0.
+\end{aligned}
+$$
+
+Every term in these sums is non-negative, and such a sum is zero only if each term is zero. That is complementary slackness.
+</Step>
+</Derivation>
 
 ## 4. Worked Examples
 

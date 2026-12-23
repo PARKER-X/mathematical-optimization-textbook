@@ -55,26 +55,39 @@ $$
 - If $\bar{c}_p < 0$, append $(c_k^T x_p, A_k x_p, e_k)$ to the RMP and re-solve.
 - If $\bar{c}_p \ge 0$ for every block $k$, dual feasibility holds across all exponentially many columns and the RMP solution is **globally LP-optimal**.
 
-<StepDerivation
-  title="How Column Generation Works (Cutting Stock)"
-  steps={[
-    {
-      title: "Solve Restricted Master Problem (RMP)",
-      body: "Start with trivial cutting patterns (columns) and solve the small LP to get dual prices pi_i on each roll width demand constraint.",
-      formula: "min sum_p x_p   s.t.  sum_p a_{ip} x_p >= d_i   (duals pi_i >= 0)",
-    },
-    {
-      title: "Solve the Pricing Subproblem (Integer Knapsack)",
-      body: "Find a new feasible cutting pattern a satisfying roll width W that maximizes dual value sum(pi_i * a_i).",
-      formula: "c_bar = 1 - max { sum_i pi_i a_i : sum_i w_i a_i <= W, a_i in Z_>=0 }",
-    },
-    {
-      title: "Add Pattern or Terminate",
-      body: "If c_bar < 0, append the new column to RMP and repeat. If c_bar >= 0, NO pattern can improve the LP—global optimality is proven!",
-      formula: "c_bar >= 0  ==>  Globally Optimal LP!",
-    },
-  ]}
-/>
+<Derivation title="How column generation solves the cutting-stock problem">
+<Step title="Solve the LP with a few patterns">
+A pattern $p$ cuts $a_{ip}$ pieces of width $w_i$ from one roll, and $x_p$ rolls are cut that way. Start with a few simple patterns $P'$ and solve the restricted master problem:
+
+$$
+\begin{aligned}
+\min_{x \ge 0} \;\; & \sum_{p \in P'} x_p \\
+\text{s.t.} \;\; & \sum_{p \in P'} a_{ip} x_p \ge d_i \quad \text{for all } i.
+\end{aligned}
+$$
+
+The dual price $\pi_i \ge 0$ of row $i$ tells what one more demanded piece of width $w_i$ would cost, measured in rolls.
+</Step>
+<Step title="Search for a pattern worth more than a roll">
+A new pattern $a$ costs one roll and delivers pieces worth $\sum_i \pi_i a_i$, so its reduced cost is $\bar{c}(a) = 1 - \sum_i \pi_i a_i$. There can be millions of patterns, but there is no need to list them. The best one solves an integer knapsack problem over the roll width $W$:
+
+$$
+\begin{aligned}
+z^* = \max \;\; & \sum_i \pi_i a_i \\
+\text{s.t.} \;\; & \sum_i w_i a_i \le W, \\
+& a_i \in \mathbb{Z}_{\ge 0}.
+\end{aligned}
+$$
+</Step>
+<Step title="Add it, or stop with a proof">
+The smallest reduced cost of any pattern is $1 - z^*$.
+
+- If $1 - z^* < 0$, add this pattern as a new column and go back to step 1.
+- If $1 - z^* \ge 0$, no pattern has a negative reduced cost, including all those we never wrote down. The current solution is optimal for the LP with **all** patterns.
+
+The LP may use a fractional number of rolls. Rounding up gives a valid plan. Proving the best whole number of rolls needs branching as well.
+</Step>
+</Derivation>
 
 ---
 

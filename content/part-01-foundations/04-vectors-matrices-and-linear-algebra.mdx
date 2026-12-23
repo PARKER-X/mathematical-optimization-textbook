@@ -39,26 +39,38 @@ Before splitting columns abstractly, look at our $2$-machine workshop ($2x_1 + x
 $$\begin{bmatrix} 2 & 1 & 1 & 0 \\ 1 & 2 & 0 & 1 \end{bmatrix} \begin{bmatrix} x_1 \\ x_2 \\ s_1 \\ s_2 \end{bmatrix} = \begin{bmatrix} 100 \\ 80 \end{bmatrix}.$$
 There are $m = 2$ equations and $n = 4$ unknowns. Picking $2$ active variables (e.g. $x_1, x_2$ or $s_1, s_2$) for the $2 \times 2$ invertible matrix $B$ and setting the remaining $n - m = 2$ non-basic variables in $N$ to zero yields a unique corner point!
 
-<StepDerivation
-  title="From Ax = b to a Basic Feasible Solution"
-  steps={[
-    {
-      title: "Partition columns into Basic (B) and Non-Basic (N)",
-      body: "Given m equations and n > m variables, choose m linearly independent columns for invertible B (m x m) and put the remaining n - m columns in N.",
-      formula: "A x = [B | N] [x_B; x_N] = B x_B + N x_N = b",
-    },
-    {
-      title: "Set non-basic variables to zero",
-      body: "At a corner (vertex), n - m boundary constraints x_j = 0 are active, setting x_N = 0.",
-      formula: "x_N = 0  ==>  B x_B = b",
-    },
-    {
-      title: "Invert B to solve uniquely for x_B",
-      body: "Because B has full rank m, B^(-1) exists and yields a unique Basic Solution. If x_B >= 0, it is a Basic Feasible Solution (BFS)!",
-      formula: "x_B = B^(-1) b",
-    },
-  ]}
-/>
+<Derivation title="From a system of equations to a basic feasible solution">
+<Step title="Split the columns into basic and non-basic">
+Take $m$ equations in $n > m$ unknowns whose rows are linearly independent. Then $A$ has $m$ linearly independent columns. Collect them in an invertible $m \times m$ matrix $B$, put the other $n - m$ columns in $N$, and split $x$ the same way. The product stays the same, because every variable still multiplies its own column:
+
+$$
+\begin{aligned}
+Ax &= \begin{bmatrix} B & N \end{bmatrix} \begin{bmatrix} x_B \\ x_N \end{bmatrix} \\
+&= Bx_B + Nx_N = b.
+\end{aligned}
+$$
+</Step>
+<Step title="Set the non-basic variables to zero">
+At a corner, $n - m$ of the limits $x_j \ge 0$ hold with equality. Let these be the limits of the non-basic variables, so $x_N = 0$. The term $Nx_N$ disappears and leaves $m$ equations in $m$ unknowns:
+
+$$
+Bx_B = b.
+$$
+</Step>
+<Step title="Solve for the basic variables">
+The columns of $B$ are linearly independent, so $B^{-1}$ exists and there is exactly one solution. It is called a **basic solution**:
+
+$$
+x_B = B^{-1}b, \qquad x_N = 0.
+$$
+
+If also $x_B \ge 0$, the point breaks no limit and is a **basic feasible solution (BFS)**. In the workshop, choosing $x_1$ and $x_2$ as the basic variables gives one:
+
+$$
+\begin{bmatrix} x_1 \\ x_2 \end{bmatrix} = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}^{-1} \begin{bmatrix} 100 \\ 80 \end{bmatrix} = \begin{bmatrix} 40 \\ 20 \end{bmatrix}.
+$$
+</Step>
+</Derivation>
 
 ## 4. Matrix Multiplication, Transpose, and Positive Semidefinite Preview
 

@@ -49,6 +49,7 @@
 
 ## 5. Pedagogical Callouts & Components
 - **Definition / Theorem / Proof**: Left-bordered academic blocks with subtle tint, serif/bold header, and Q.E.D. (`\blacksquare`) marker for proofs.
+- **Derivation / Step**: Numbered steps in one card, all visible on screen and on paper, with typeset formulas and the reason for each step in words.
 - **EquationBlock**: Centered display math with right-aligned equation number `(1.1)` and hover-reveal "Copy LaTeX" button.
 - **WorkedExample & NumericalSolution**: Structured step-by-step container with clear "Problem" and "Solution" separation.
 - **Exercise & ExpandableSolution**: Numbered difficulty badge (`Beginner`, `Intermediate`, `Advanced`) with accessible `<details>`-style smooth toggle for solutions.

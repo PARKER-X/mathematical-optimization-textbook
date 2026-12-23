@@ -18,26 +18,35 @@ Instead of branching immediately, a **cutting plane** is a linear inequality $a^
 1. Is **satisfied by every feasible integer solution**, and
 2. **Violates** the current fractional LP optimum $x_{\text{LP}}^*$.
 
-<StepDerivation
-  title="Deriving a Chvátal-Gomory Cut in 3 Steps"
-  steps={[
-    {
-      title: "Take a Non-Negative Combination of Constraints",
-      body: "Combine constraints so all LHS coefficients become fractions you want to round down (or integers).",
-      formula: "2 x1 + 2 x2 <= 5   ==>   x1 + x2 <= 2.5",
-    },
-    {
-      title: "Round Down LHS Coefficients (for x >= 0)",
-      body: "For x >= 0, replacing any coefficient a_j with floor(a_j) produces an integer LHS that is <= the original LHS.",
-      formula: "floor(a_1) x1 + floor(a_2) x2 <= 2.5",
-    },
-    {
-      title: "Round Down the RHS to the Nearest Integer",
-      body: "Since the new LHS is a sum of integer products of integers, the LHS MUST be an integer—so it cannot exceed floor(2.5) = 2!",
-      formula: "x1 + x2 <= 2",
-    },
-  ]}
-/>
+<Derivation title="Deriving a Chvátal–Gomory cut">
+<Step title="Combine the constraints">
+Multiply the rows of $Ax \le b$ by weights $u_i \ge 0$ and add them up. Non-negative weights keep the direction of the inequality, so every feasible point satisfies the result. With the coefficients $\alpha^T = u^T A$ and the right-hand side $\beta = u^T b$ it reads:
+
+$$
+\sum_j \alpha_j x_j \le \beta.
+$$
+
+For example, the single row $2x_1 + 2x_2 \le 5$ with weight $\tfrac{1}{2}$ gives $x_1 + x_2 \le 2.5$.
+</Step>
+<Step title="Round the left side down">
+Since $x_j \ge 0$, replacing each $\alpha_j$ by the whole number $\lfloor \alpha_j \rfloor$ can only make the left side smaller. The inequality still holds:
+
+$$
+\sum_j \lfloor \alpha_j \rfloor x_j \le \sum_j \alpha_j x_j \le \beta.
+$$
+
+In the example the coefficients are whole numbers already, so nothing changes.
+</Step>
+<Step title="Round the right side down">
+So far everything holds for fractional points too. Now use that $x$ is integer: the left side is then a whole number, and a whole number that is at most $\beta$ is at most $\lfloor \beta \rfloor$. This is the cut:
+
+$$
+\sum_j \lfloor \alpha_j \rfloor x_j \le \lfloor \beta \rfloor.
+$$
+
+In the example it reads $x_1 + x_2 \le 2$. It keeps every integer point and removes fractional ones such as $(2.5, 0)$.
+</Step>
+</Derivation>
 
 ## 2. Worked Examples: Cover Cuts & Gomory Cuts
 
