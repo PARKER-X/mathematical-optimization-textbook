@@ -1,4 +1,4 @@
-/** Case study 9: how to split an advertising budget between three channels that all wear out. */
+/** How to split an advertising budget between three channels that all wear out. */
 
 /** Spending x on a channel brings a · ln(1 + b x) conversions */
 export const CHANNELS = [

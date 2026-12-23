@@ -8,40 +8,68 @@
         "scipy"
       ]
     },
-    "case-studies-energy-and-portfolio/case_study_efficient_frontier.py": {
-      "of": "1f200704e6d3350c",
+    "case-studies-energy-and-portfolio/battery.py": {
+      "of": "c0c904f71fcbca90",
       "needs": [
-        "cvxpy",
-        "numpy"
-      ],
-      "differs": [
-        "Target=0.16 -> Std=0.2171, Weights=[-0.     0.091  0.341  0.568]  â†’  Target=0.16 -> Std=0.2171, Weights=[0.    0.091 0.341 0.568]"
+        "highspy"
       ]
     },
-    "case-studies-energy-and-portfolio/case_study_energy_dispatch.py": {
-      "of": "475c9bb09fd0a400",
+    "case-studies-energy-and-portfolio/by_equations.py": {
+      "of": "a754330d1acc6b8d",
       "needs": [
-        "pulp"
-      ]
-    },
-    "case-studies-telecom-pricing-capital/case_study_ad_allocation_nlp.py": {
-      "of": "007a0a7d38cd7b43",
-      "needs": [
-        "cvxpy",
         "numpy"
       ]
     },
-    "case-studies-telecom-pricing-capital/case_study_capital_budgeting.py": {
-      "of": "416c37aa264c1754",
+    "case-studies-energy-and-portfolio/estimates.py": {
+      "of": "249282cf855d8b93",
       "needs": [
-        "pulp"
+        "numpy"
       ]
     },
-    "case-studies-telecom-pricing-capital/case_study_telecom_mcf.py": {
-      "of": "48d1f2e5065f410a",
+    "case-studies-energy-and-portfolio/every_battery_plan.py": {
+      "of": "e23fe315a00bd27b",
+      "needs": []
+    },
+    "case-studies-energy-and-portfolio/with_cvxpy.py": {
+      "of": "9d6b12093d26332c",
       "needs": [
-        "pulp"
+        "cvxpy",
+        "numpy"
       ]
+    },
+    "case-studies-telecom-pricing-capital/curve.py": {
+      "of": "4a55ed1c7ec3ce43",
+      "needs": [
+        "cvxpy",
+        "highspy",
+        "numpy"
+      ]
+    },
+    "case-studies-telecom-pricing-capital/lists.py": {
+      "of": "259c4b14d4287db2",
+      "needs": []
+    },
+    "case-studies-telecom-pricing-capital/split.py": {
+      "of": "96f76bd2bad0b05f",
+      "needs": []
+    },
+    "case-studies-telecom-pricing-capital/three_years.py": {
+      "of": "dff718d487446875",
+      "needs": [
+        "highspy",
+        "numpy"
+      ]
+    },
+    "case-studies-telecom-pricing-capital/traffic.py": {
+      "of": "d084e0a5499cf0c9",
+      "needs": [
+        "highspy",
+        "numpy"
+      ]
+    },
+    "case-studies-telecom-pricing-capital/ways.py": {
+      "of": "25cf71f534b356e5",
+      "needs": []
     },
     "convex-nonlinear-programming/gp_and_sdp.py": {
       "of": "127e0da0c213345a",

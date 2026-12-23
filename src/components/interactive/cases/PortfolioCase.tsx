@@ -26,14 +26,14 @@ export function PortfolioCase() {
 
   return (
     <Widget
-      title="Case study 7: how much risk does a return cost?"
+      title="How much risk does a return cost?"
       about="Four assets. The curve joins the mixes with the least risk for each return. Choose a target return and the largest share that one asset may have."
       result={best ? `Risk ${percent(best.deviation, 2)}` : "Target out of reach"}
       onReset={() => set(START)}
       tries={[
         "Raise the target return from 11% to 16%. Bonds disappear from the mix and the risk almost doubles.",
         "Lower the target to 8%. The mix still earns 9.41%, because the safest mix of all earns more than you ask for.",
-        "Go back to 11% and lower the max weight to 30%. The risk goes up, because the cap forbids the best mix.",
+        "Go back to 11% and lower the largest share to 30%. The risk goes up, because the cap forbids the best mix.",
       ]}
     >
       <Columns>
@@ -58,7 +58,7 @@ export function PortfolioCase() {
         </Plot>
         <div className="space-y-3">
           <Slider label={<>Target return R<sub>min</sub></>} value={Math.round(target * 1000)} shown={percent(target, 1)} min={70} max={170} step={5} onChange={(value) => set({ target: value / 1000, cap })} />
-          <Slider label="Max single-asset weight" value={Math.round(cap * 100)} shown={percent(cap, 0)} min={30} max={100} step={5} onChange={(value) => set({ target, cap: value / 100 })} />
+          <Slider label="Largest share of one fund" value={Math.round(cap * 100)} shown={percent(cap, 0)} min={30} max={100} step={5} onChange={(value) => set({ target, cap: value / 100 })} />
           {best && <Bars items={ASSETS.map(({ name, mean }, i) => ({ label: `${name} (earns ${percent(mean, 0)})`, value: best.weights[i], of: 1, shown: percent(best.weights[i], 2) }))} />}
         </div>
       </Columns>

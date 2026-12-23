@@ -26,9 +26,6 @@ export const LiveQueueViz = dynamic(() => import("./math-viz/LiveQueueViz").then
 export const StaffingViz = dynamic(() => import("./math-viz/StaffingViz").then((file) => file.StaffingViz));
 export const NetworkMinCostFlowViz = dynamic(() => import("./math-viz/NetworkMinCostFlowViz").then((file) => file.NetworkMinCostFlowViz));
 
-export const ProductionCase = dynamic(() => import("./interactive/cases/ProductionCase").then((file) => file.ProductionCase));
-export const FacilityCase = dynamic(() => import("./interactive/cases/FacilityCase").then((file) => file.FacilityCase));
-export const InventoryCase = dynamic(() => import("./interactive/cases/InventoryCase").then((file) => file.InventoryCase));
 export const PortfolioCase = dynamic(() => import("./interactive/cases/PortfolioCase").then((file) => file.PortfolioCase));
 export const AdBudgetCase = dynamic(() => import("./interactive/cases/AdBudgetCase").then((file) => file.AdBudgetCase));
 

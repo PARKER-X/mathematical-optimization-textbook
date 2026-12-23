@@ -1,6 +1,6 @@
 import { solveLinearSystem } from "../or/smooth.ts";
 
-/** Case study 7: the least risky mix of four assets that still earns the target return. */
+/** The least risky mix of four assets that still earns the target return. */
 
 export const ASSETS = [
   { name: "Bonds", mean: 0.07 },

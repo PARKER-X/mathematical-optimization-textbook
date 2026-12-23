@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { CableMap } from "@/components/case-study/CableMap";
 import { Bars } from "@/components/kit/Bars";
 import { button, Checkbox, Slider } from "@/components/kit/Controls";
 import { Columns, Facts, Remark, Widget } from "@/components/kit/Widget";
@@ -43,6 +44,7 @@ export function PlanByHand({ study: name, best }: { study: StudyName; best: { x:
           </button>
         </div>
         <div className="space-y-4">
+          {name === "network" && <CableMap plan={plan} />}
           {bars.length > 0 && <Bars items={bars.map((limit) => ({ label: limit.name, value: Math.max(0, Math.min(limit.used, limit.of)), of: limit.of, shown: `${shown(limit.used)} of ${shown(limit.of)} ${limit.unit ?? ""}` }))} />}
           {hand.watch && <Facts items={hand.watch(plan, data)} />}
         </div>

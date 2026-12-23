@@ -1,0 +1,12 @@
+# Saved by "npm run code". Do not edit. 96f76bd2bad0b05f
+50 thousand: 122.9 orders, the last 1,000 USD bring 1.75
+   step by step {'search': 18.6, 'social media': 31.4, 'television': 0.0}
+   by the price {'search': 18.6, 'social media': 31.4, 'television': 0}
+200 thousand: 311.1 orders, the last 1,000 USD bring 0.97
+   step by step {'search': 73.3, 'social media': 72.5, 'television': 54.2}
+   by the price {'search': 73.3, 'social media': 72.5, 'television': 54.2}
+400 thousand: 466.7 orders, the last 1,000 USD bring 0.63
+   step by step {'search': 140.0, 'social media': 122.5, 'television': 137.5}
+   by the price {'search': 140.0, 'social media': 122.5, 'television': 137.5}
+all in social media: 215.8 orders
+with a film to pay for: 269.9 orders with television, 293.2 without
