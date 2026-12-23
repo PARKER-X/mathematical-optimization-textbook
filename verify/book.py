@@ -47,7 +47,7 @@ BEING_REMOVED = re.compile(r"<(?:QuickCheck|NumericCheck)\b.*?/>|^## Exercises\b
 # Digits that tell the reader nothing that could be worked out.
 NOT_NUMBERS = re.compile(
     r"^(?:id|slug|readingTime):.*"  # frontmatter
-    r"|\[\[.*?\]\]|<Ref\b[^>]*>"  # references
+    r"|\[\[.*?\]\]|<(?:Ref|Cite)\b[^>]*>"  # references and citations
     r"|\b(?:file|label|className)=\"[^\"]*\"|\b(?:lines|startLine|endLine):[^,}]*"
     r"|\]\([^)]*\)|https?://\S+"
     r"|\{/\*[\s\S]*?\*/\}"

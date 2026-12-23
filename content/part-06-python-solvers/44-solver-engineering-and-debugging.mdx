@@ -65,11 +65,11 @@ Turn each positive slack into a sentence that the person who entered the data un
 
 Elastic slacks show *how much* each constraint must relax, whereas an **Irreducible Infeasible Subsystem (IIS)** isolates a *minimal* set of constraints (and variable bounds) that cannot simultaneously hold. Removing any single member of an IIS restores feasibility.
 
-Commercial solvers such as Gurobi compute an IIS natively in C via dual Farkas ray analysis and export it to a readable `.ilp` file:
+Gurobi can compute an IIS for LPs and MILPs itself<Cite source="gurobi-iis" /> and write it to a readable `.ilp` file:
 
 <PythonCode file="iis_gurobi.py" />
 
-Open-source solvers such as **HiGHS** and **CBC** do not ship a native LP/MILP IIS command inside PuLP, so you can wrap any solver in a **Deletion-Filter IIS** routine. Starting from all constraints $C$, it tests dropping one constraint $c_i$ at a time: if $C \setminus \{c_i\}$ remains infeasible, $c_i$ is redundant and discarded; if removing $c_i$ restores feasibility, $c_i$ is essential to the conflict and kept.
+**HiGHS** has an IIS function too, but its documentation says it is still under development and works for LPs only<Cite source="highs-iis" />, and PuLP offers no command for it. A **Deletion-Filter IIS** routine works with any solver. Starting from all constraints $C$, it tests dropping one constraint $c_i$ at a time: if $C \setminus \{c_i\}$ remains infeasible, $c_i$ is redundant and discarded; if removing $c_i$ restores feasibility, $c_i$ is essential to the conflict and kept.
 
 <PythonCode file="iis_deletion_filter.py" />
 

@@ -88,7 +88,7 @@ $$
 From call-center staffing and hospital ER triage to Kubernetes API request queues, **Queuing Theory** explains why congestion explodes nonlinearly long before $100\%$ utilization.
 
 ### Little's Law ($L = \lambda W$)
-John Little (1961) proved a universal conservation law requiring **zero distributional assumptions** (valid for any arrival process, service time distribution, or queue discipline in steady state):
+John Little (1961) proved a law that needs **no assumption about the shape of any distribution**. It holds for any arrival process, service time distribution or queue discipline, as long as the system is in steady state and the three averages are finite<Cite source="little-1961" />:
 
 <EquationBlock
   tex="L = \lambda W, \qquad L_q = \lambda W_q, \qquad W = W_q + \mathbb{E}[S]"
@@ -96,7 +96,7 @@ John Little (1961) proved a universal conservation law requiring **zero distribu
 />
 
 ### Kendall's $A/S/c$ Queuing Notation
-Queues are compactly classified using **Kendall's notation $A/S/c$**:
+Queues are compactly classified using **Kendall's notation $A/S/c$**<Cite source="kendall-1953" />:
 - **$A$** specifies the inter-arrival time distribution ($M$ = Markovian/memoryless Poisson arrivals, $D$ = Deterministic, $G$ = General).
 - **$S$** specifies the service time distribution ($M$ = Exponential, $D$ = Deterministic, $G$ = General).
 - **$c$** specifies the number of identical parallel servers ($1, 2, \dots, c$).
@@ -111,7 +111,7 @@ $$
 **The Hockey-Stick Utilization Trap:** At $\rho = 0.50$, mean system size is $L = 1$ job; at $\rho = 0.75$ ($\lambda = 18/\text{hr}, \mu = 24/\text{hr}$), $L = 3$, $L_q = 2.25$, $W = 10\text{ min}$, and $W_q = 7.5\text{ min}$; push utilization to $\rho = 0.95$, and $L$ explodes to **$19$ jobs**—nearly $20\times$ higher than $\rho = 0.50$!
 
 ### $M/M/c$ & Erlang-C SaaS Staffing
-When $c$ identical agents serve a shared queue (offered traffic $a = \lambda / \mu$, per-agent utilization $\rho = \frac{\lambda}{c\mu} < 1$), an arriving customer waits if and only if all $c$ servers are busy, governed by the **Erlang-C probability**:
+When $c$ identical agents serve a shared queue (offered traffic $a = \lambda / \mu$, per-agent utilization $\rho = \frac{\lambda}{c\mu} < 1$), an arriving customer waits if and only if all $c$ servers are busy, governed by the **Erlang-C probability**<Cite source="mactutor-erlang" />:
 
 $$
 P(\text{wait}) = C(c, a) = \frac{\frac{a^c}{c!\,(1 - \rho)}}{\sum_{k=0}^{c-1} \frac{a^k}{k!} + \frac{a^c}{c!\,(1 - \rho)}}, \qquad L_q = C(c, a)\frac{\rho}{1 - \rho}, \qquad W_q = \frac{L_q}{\lambda}.
@@ -174,7 +174,7 @@ Starting from $V_0 = [0, 0]$:
 </WorkedExample>
 
 ### LP & Dual LP Formulation of MDPs
-Every discounted MDP can also be solved **globally as a single Linear Program** (Manne 1960), enabling hard budget or safety constraints directly inside **Constrained MDPs (CMDPs)**:
+Every discounted MDP can also be solved **globally as a single Linear Program** (Manne 1960<Cite source="manne-1960" />), enabling hard budget or safety constraints directly inside **Constrained MDPs (CMDPs)**:
 
 - **Primal LP (Value Variables $V(s)$):** Given arbitrary positive state weights $\alpha_s > 0$ ($\sum_s \alpha_s = 1$):
   $$\min_{V} \sum_{s \in \mathcal{S}} \alpha_s V(s) \quad \text{s.t.} \quad V(s) - \gamma \sum_{s'} P(s' \mid s, a) V(s') \ge R(s, a) \qquad \forall s \in \mathcal{S},\; a \in \mathcal{A}(s).$$

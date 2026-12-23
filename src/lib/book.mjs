@@ -3,6 +3,7 @@ import path from "path";
 import matter from "gray-matter";
 import { PARTS } from "../data/book-order.mjs";
 import { browserRun } from "./browser-runs.mjs";
+import { citeSources } from "./citations.mjs";
 import { listings as files, readListing } from "./listings.mjs";
 import { chapterNumber, formatRef, refText, resolvePlace } from "./numbering.mjs";
 
@@ -237,12 +238,13 @@ function buildBook() {
       if (!source) return [];
       const report = (/** @type {number} */ offset, /** @type {string} */ message) =>
         problems.add(`${source.file}:${source.bodyLine + lineAt(source.content, offset)}: ${message}`);
-      return [{ id, part, source, ...numberBlocks(source.content, chapterNumber(id), report) }];
+      const { text, labels } = numberBlocks(source.content, chapterNumber(id), report);
+      return [{ id, part, source, labels, cited: citeSources(text, report) }];
     })
   );
   const byId = new Map(numbered.map((chapter) => [chapter.id, chapter]));
 
-  const chapters = numbered.map(({ id, part, source, text, labels }) => {
+  const chapters = numbered.map(({ id, part, source, labels, cited }) => {
     const { data, file, bodyLine } = source;
 
     /** @param {string} target @returns {import("./numbering.mjs").Place} */
@@ -310,9 +312,11 @@ function buildBook() {
       prerequisites: list(data.prerequisites),
       readingTime: String(data.readingTime ?? "15 min"),
       /** MDX with references as links, for the site. */
-      content: insert(resolveRefs(text, bodyLine, (label, href) => (href ? `[${label}](${href})` : label))),
+      content: insert(resolveRefs(cited.site, bodyLine, (label, href) => (href ? `[${label}](${href})` : label))),
       /** The same MDX with references as plain text, for search and the PDF. */
-      plainContent: insert(resolveRefs(text, bodyLine)),
+      plainContent: insert(resolveRefs(cited.plain, bodyLine)),
+      /** The keys of the sources it cites, in the order of its references. */
+      sources: cited.sources,
     };
   });
 

@@ -114,7 +114,7 @@ Adjust capacities and profit weights on the left, toggle **Enforce Integer Varia
 ## 9. Product UX, Licensing & Commercialization
 
 - **Hide Jargon Behind Planner Workflows:** Translate `Primal Infeasible` into *"Region North demand (1,200) exceeds warehouse capacity (900) by 300 units"* and translate duals $y_i^*$ into *"Adding 10 Assembly hours yields +200 USD weekly profit."*
-- **Licensing Economics:** Start with **HiGHS** (`MIT`), **Google OR-Tools** (`Apache 2.0`), and **CVXPY** (`Apache 2.0`) for zero per-seat royalties. Upgrade to commercial OEM licenses (**Gurobi / CPLEX**) only when enterprise customers require maximum speed on massive MILPs.
+- **Licensing Economics:** Start with **HiGHS** (`MIT`<Cite source="highs-license" />), **Google OR-Tools** (`Apache 2.0`<Cite source="ortools-license" />), and **CVXPY** (`Apache 2.0`<Cite source="cvxpy-license" />) for zero per-seat royalties. Upgrade to commercial OEM licenses (**Gurobi / CPLEX**) only when enterprise customers require maximum speed on massive MILPs.
 - **Compute Quotas & Pricing:** Track `solve_seconds` and `peak_memory_mb` per tenant; price by concurrent solver slots, solve-time tiers, and operational scale (warehouses, SKUs, or vehicles managed).
 
 ## 10. Playbook: Build & Launch Your Own Optimization SaaS
@@ -130,16 +130,16 @@ Once you complete Lessons 01–12, you can turn `opt_saas/` into **your own comm
 ## 11. Authoritative References & Further Reading
 
 ### Canonical Optimization Textbooks
-- **Linear & Operations Research Foundations:** Frederick S. Hillier & Gerald J. Lieberman, *Introduction to Operations Research* (McGraw-Hill); Dimitris Bertsimas & John N. Tsitsiklis, *Introduction to Linear Optimization* (Athena Scientific).
-- **Integer & Combinatorial Optimization:** Laurence A. Wolsey, *Integer Programming* (Wiley); George L. Nemhauser & Laurence A. Wolsey, *Integer and Combinatorial Optimization* (Wiley); Michele Conforti, Gérard Cornuéjols, & Giacomo Zambelli, *Integer Programming* (Springer).
-- **Convex & Nonlinear Optimization:** Stephen Boyd & Lieven Vandenberghe, *Convex Optimization* (Cambridge University Press; [stanford.edu/~boyd/cvxbook](https://web.stanford.edu/~boyd/cvxbook/)); Jorge Nocedal & Stephen J. Wright, *Numerical Optimization* (Springer).
+- **Linear & Operations Research Foundations:** Frederick S. Hillier & Gerald J. Lieberman, *Introduction to Operations Research*<Cite source="hillier-lieberman" />; Dimitris Bertsimas & John N. Tsitsiklis, *Introduction to Linear Optimization*<Cite source="bertsimas-tsitsiklis-1997" />.
+- **Integer & Combinatorial Optimization:** Laurence A. Wolsey, *Integer Programming*<Cite source="wolsey-2020" />; Michele Conforti, Gérard Cornuéjols, & Giacomo Zambelli, *Integer Programming*<Cite source="conforti-2014" />.
+- **Convex & Nonlinear Optimization:** Stephen Boyd & Lieven Vandenberghe, *Convex Optimization*, free to read online<Cite source="boyd-vandenberghe-2004" />; Jorge Nocedal & Stephen J. Wright, *Numerical Optimization*<Cite source="nocedal-wright-2006" />.
 
 ### Official Solver & Modeling Documentation
-- **HiGHS (`highspy`, MIT):** [ergo-code.github.io/HiGHS](https://ergo-code.github.io/HiGHS/) — Dual Simplex, Interior-Point, and MIP solver engine powering modern open-source LP/MILP stacks.
+- **HiGHS (`highspy`):** [ergo-code.github.io/HiGHS](https://ergo-code.github.io/HiGHS/) — Dual Simplex, Interior-Point, and MIP solver engine powering modern open-source LP/MILP stacks.
 - **SciPy Optimize (`scipy.optimize.linprog` / `milp`):** [docs.scipy.org/doc/scipy/reference/optimize.html](https://docs.scipy.org/doc/scipy/reference/optimize.html) — Python scientific LP/MILP/NLP bindings built on HiGHS and trust-region/SQP methods.
 - **PuLP (`pulp`):** [coin-or.github.io/pulp](https://coin-or.github.io/pulp/) — Pythonic LP/MILP modeling API with CBC, HiGHS, and commercial solver adapters.
-- **CVXPY (`cvxpy`, Apache 2.0):** [cvxpy.org](https://www.cvxpy.org/) — Disciplined Convex Programming (DCP) framework for QP, SOCP, and SDP models.
-- **Google OR-Tools (`ortools`, Apache 2.0):** [developers.google.com/optimization](https://developers.google.com/optimization) — Production Vehicle Routing (CVRP), Constraint Programming (CP-SAT), and linear optimization suite.
+- **CVXPY (`cvxpy`):** [cvxpy.org](https://www.cvxpy.org/) — Disciplined Convex Programming (DCP) framework for QP, SOCP, and SDP models.
+- **Google OR-Tools (`ortools`):** [developers.google.com/optimization](https://developers.google.com/optimization) — Production Vehicle Routing (CVRP), Constraint Programming (CP-SAT), and linear optimization suite.
 
 <ChapterSummary>
 - Separate **FastAPI web I/O** from **isolated solver workers** with strict timeouts and memory limits.

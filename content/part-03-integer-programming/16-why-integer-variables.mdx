@@ -36,7 +36,7 @@ Maximize $Z = 5x_1 + 4x_2$ subject to $x_1 + x_2 \le 4.5$, $2x_1 + x_2 \le 7.2$,
 
 <WorkedExample title="High-Volume Commodities vs. Capital Equipment">
 #### 1. Practical Engineering Rule
-- **Bolts / Liters ($x \approx 10,000$):** If an LP recommends $10,000.4$ bolts, rounding to $10,000$ changes total cost by $0.004\%$—keep $x$ continuous for $100\times$ faster solves.
+- **Bolts / Liters ($x \approx 10,000$):** If an LP recommends $10,000.4$ bolts, rounding to $10,000$ changes total cost by $0.004\%$—keep $x$ continuous, because an LP is much easier to solve.
 - **Cargo Ships / Warehouses ($y \approx 1.4$):** Rounding $1.4 \to 1$ cuts fleet capacity by $29\%$; rounding $1.4 \to 2$ blows up CapEx by $43\%$—integrality is mandatory!
 </WorkedExample>
 

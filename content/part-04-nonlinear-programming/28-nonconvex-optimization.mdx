@@ -29,7 +29,7 @@ Deterministic global solvers (BARON, SCIP, ANTIGONE) certify global optimality b
 
 To relax arbitrary algebraic formulas, the solver parses every objective and constraint into a **Directed Acyclic Graph (DAG)** of elementary unary and binary operations ($+, -, \times, \div, x^p, \exp, \ln, \sin, \cos$). By introducing **auxiliary lifting variables** $w_k$ for each intermediate nonlinear node, nested nonconvex expressions flatten into linear constraints plus simple 1D or 2D defining equations:
 $$e^{x_1 x_2} + x_1^2 \le 4 \qquad \Longrightarrow \qquad w_1 = x_1 x_2, \quad w_2 = e^{w_1}, \quad w_3 = x_1^2, \quad w_2 + w_3 \le 4.$$
-Each elementary relation $w_k = \phi_k(\cdot)$ is then replaced by its known convex underestimator and concave overestimator over the node's box (for instance, McCormick envelopes for bilinear $w_1 = x_1 x_2$, and tangent underestimators plus secant overestimators for convex univariate $w_2 = e^{w_1}$ and $w_3 = x_1^2$). The result is a linear or convex NLP relaxation $\mathcal{R}(B)$ whose optimum gives a valid global lower bound $L(B)$.
+Each elementary relation $w_k = \phi_k(\cdot)$ is then replaced by its known convex underestimator and concave overestimator over the node's box (for instance, McCormick envelopes<Cite source="mccormick-1976" /> for bilinear $w_1 = x_1 x_2$, and tangent underestimators plus secant overestimators for convex univariate $w_2 = e^{w_1}$ and $w_3 = x_1^2$). The result is a linear or convex NLP relaxation $\mathcal{R}(B)$ whose optimum gives a valid global lower bound $L(B)$.
 
 ### 2. FBBT (Feasibility-Based Bound Tightening)
 
@@ -41,11 +41,11 @@ Because relaxation gaps shrink rapidly as variable boxes narrow (for McCormick e
 
 FBBT inspects one DAG equation at a time and can miss tightening caused by coupled constraints. **OBBT** overcomes this by solving small linear programs over the current convex relaxation $\mathcal{R}(B)$ (optionally including the objective cutoff $f_{\text{relax}}(x, w) \le U$ from the incumbent) to obtain the tightest relaxation-consistent bounds for each variable entering nonconvex terms:
 $$x_i^{L,\text{new}} = \min_{(x, w) \in \mathcal{R}(B)} x_i, \qquad x_i^{U,\text{new}} = \max_{(x, w) \in \mathcal{R}(B)} x_i.$$
-Because OBBT solves up to $2n$ LPs, solvers apply it selectively at the root node and shallow tree depths, often collapsing box widths by orders of magnitude before spatial branching begins.
+Because OBBT<Cite source="gleixner-2017" /> solves up to $2n$ LPs, it is worth its price mostly at the root node and near the top of the tree, where a tighter box helps every node below.
 
 ### 4. $\alpha$-BB Convexification
 
-For general $C^2$-smooth nonconvex functions $f(x)$ over a box $B = \prod_{i=1}^n [x_i^L, x_i^U]$, the **$\alpha$-BB convex underestimator** adds a separable quadratic perturbation that is non-positive inside $B$ and vanishes on every box boundary:
+For general $C^2$-smooth nonconvex functions $f(x)$ over a box $B = \prod_{i=1}^n [x_i^L, x_i^U]$, the **$\alpha$-BB convex underestimator**<Cite source="androulakis-1995" /> adds a separable quadratic perturbation that is non-positive inside $B$ and vanishes on every box boundary:
 $$\breve{f}(x) = f(x) + \alpha \sum_{i=1}^n (x_i^L - x_i)(x_i^U - x_i), \qquad \alpha \ge 0.$$
 Because $(x_i^L - x_i) \le 0$ and $(x_i^U - x_i) \ge 0$ for all $x_i \in [x_i^L, x_i^U]$, we always have $\breve{f}(x) \le f(x)$ on $B$ (with maximum separation $\frac{1}{4}\alpha \sum_{i=1}^n (x_i^U - x_i^L)^2$ at the box center). Differentiating twice gives
 $$\nabla^2 \breve{f}(x) = \nabla^2 f(x) + 2\alpha I.$$

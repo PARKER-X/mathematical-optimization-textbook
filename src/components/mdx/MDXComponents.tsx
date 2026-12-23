@@ -14,6 +14,7 @@ import {
   Theorem,
   WorkedExample,
 } from "./AcademicBlocks";
+import { Cite, References } from "./Citations";
 import { PythonCode } from "./PythonCode";
 import { SolverLab } from "./SolverLab";
 import { MermaidDiagram } from "./MermaidDiagram";
@@ -32,6 +33,8 @@ export const mdxComponents = {
   CommonMistake,
   ChapterSummary,
   Exercise,
+  Cite,
+  References,
   PythonCode,
   SolverLab,
   MermaidDiagram,

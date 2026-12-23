@@ -22,10 +22,10 @@ In classical Operations Research, scheduling problems are classified by three fi
 
 | Problem | Rule / Algorithm | Complexity | Why It Matters in SaaS |
 | :--- | :--- | :--- | :--- |
-| $1 \parallel \sum C_j$ / $\sum w_j C_j$ | **SPT / WSPT** (Smith's Rule) | $O(n \log n)$ | Fast ticket/compute queue prioritization |
+| $1 \parallel \sum C_j$ / $\sum w_j C_j$ | **SPT / WSPT** (Smith's Rule<Cite source="smith-1956" />) | $O(n \log n)$ | Fast ticket/compute queue prioritization |
 | $1 \parallel L_{\max}$ | **EDD** (Jackson's Rule) | $O(n \log n)$ | Minimizing worst SLA breach |
-| $1 \parallel \sum U_j$ | **Moore-Hodgson** Algorithm | $O(n \log n)$ | Maximizing on-time shipments |
-| $F_2 \parallel C_{\max}$ | **Johnson's Algorithm** | $O(n \log n)$ | Two-stage print/pack/kitting lines |
+| $1 \parallel \sum U_j$ | **Moore-Hodgson** Algorithm<Cite source="moore-1968" /> | $O(n \log n)$ | Maximizing on-time shipments |
+| $F_2 \parallel C_{\max}$ | **Johnson's Algorithm**<Cite source="johnson-1954" /> | $O(n \log n)$ | Two-stage print/pack/kitting lines |
 | $1 \mid r_j \mid \sum T_j$, $J_m \parallel C_{\max}$ | **MILP / CP-SAT** | NP-hard | Factory & job-shop scheduling engines |
 
 ---

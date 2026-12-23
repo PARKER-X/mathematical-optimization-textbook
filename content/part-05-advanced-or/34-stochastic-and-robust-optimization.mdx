@@ -32,7 +32,7 @@ A bakery decides how many loaves $x$ to bake at $c = 2$ USD/loaf before knowing 
 
 ## 2. Sample Average Approximation (SAA)
 
-When demand follows a continuous distribution (or $20$ correlated products yield $10^{20}$ scenarios), solving the exact expectation is impossible. **Sample Average Approximation (SAA)** draws $N$ i.i.d. Monte Carlo scenarios $\omega_1, \dots, \omega_N$ with equal weight $1/N$:
+When demand follows a continuous distribution (or $20$ correlated products yield $10^{20}$ scenarios), solving the exact expectation is impossible. **Sample Average Approximation (SAA)**<Cite source="kleywegt-2002" /> draws $N$ i.i.d. Monte Carlo scenarios $\omega_1, \dots, \omega_N$ with equal weight $1/N$:
 
 $$
 \min_{x \in \mathcal{X}} \; c^T x + \frac{1}{N} \sum_{i=1}^{N} Q(x, \omega_i).
@@ -49,7 +49,7 @@ $$
 
 Risk-neutral expectation $\mathbb{E}[\cdot]$ can still leave a $5\%$ catastrophic tail risk. OR provides two ways to control tail risk:
 - **Chance Constraint ($\Pr(D_\omega \le x) \ge 1 - \alpha$):** Across $N$ scenarios with binary indicators $z_\omega \in \{0, 1\}$, require $d_\omega \le x + M_\omega(1 - z_\omega)$ and $\sum_\omega p_\omega z_\omega \ge 1 - \alpha$. Accurate, but nonconvex MILP!
-- **CVaR (Conditional Value at Risk, Rockafellar-Uryasev LP):** Minimizes the **expected loss in the worst $(1-\beta)$ tail** using pure linear variables $(\zeta, u_\omega \ge 0)$:
+- **CVaR (Conditional Value at Risk, Rockafellar-Uryasev LP):**<Cite source="rockafellar-uryasev-2000" /> Minimizes the **expected loss in the worst $(1-\beta)$ tail** using pure linear variables $(\zeta, u_\omega \ge 0)$:
 
 <EquationBlock
   tex="\text{CVaR}_\beta\big(L(x)\big) = \min_{\zeta \in \mathbb{R},\; u_\omega \ge 0} \left\{ \zeta + \frac{1}{1-\beta} \sum_{\omega \in \Omega} p_\omega u_\omega \;\;:\;\; u_\omega \ge L(x, \omega) - \zeta \;\;\forall \omega \right\}"
@@ -63,7 +63,7 @@ Risk-neutral expectation $\mathbb{E}[\cdot]$ can still leave a $5\%$ catastrophi
 When historical probabilities are unreliable, **Robust Optimization** guarantees feasibility for **every** realization inside an uncertainty set $\mathcal{U}$:
 
 1. **Box ($\ell_\infty$) Uncertainty:** $a_j \in [\bar{a}_j - \hat{a}_j, \bar{a}_j + \hat{a}_j]$ with $x \ge 0$ gives the worst-case **LP** $\sum_j (\bar{a}_j + \hat{a}_j) x_j \le b$.
-2. **Bertsimas-Sim Budgeted ($\Gamma$) Uncertainty:** Assuming *every* parameter hits its worst case simultaneously is overly conservative. Cap the total number of parameters allowed to deviate to $\Gamma \in [0, n]$ using continuous deviation weights $\delta_j \in [0, 1]$ with $\sum_{j=1}^n \delta_j \le \Gamma$ (equivalently selecting the $\lfloor\Gamma\rfloor$ largest deviations in a subset $S$ at full weight $1$, plus one remaining element $t \in J \setminus S$ at fractional weight $\Gamma - \lfloor\Gamma\rfloor$ whenever $\Gamma < n$, and reducing cleanly to $\sum_{j=1}^n \hat{a}_j |x_j|$ when $\Gamma = n$):
+2. **Bertsimas-Sim Budgeted ($\Gamma$) Uncertainty:**<Cite source="bertsimas-sim-2004" /> Assuming *every* parameter hits its worst case simultaneously is overly conservative. Cap the total number of parameters allowed to deviate to $\Gamma \in [0, n]$ using continuous deviation weights $\delta_j \in [0, 1]$ with $\sum_{j=1}^n \delta_j \le \Gamma$ (equivalently selecting the $\lfloor\Gamma\rfloor$ largest deviations in a subset $S$ at full weight $1$, plus one remaining element $t \in J \setminus S$ at fractional weight $\Gamma - \lfloor\Gamma\rfloor$ whenever $\Gamma < n$, and reducing cleanly to $\sum_{j=1}^n \hat{a}_j |x_j|$ when $\Gamma = n$):
    $$\sum_{j=1}^n \bar{a}_j x_j + \max_{\delta \in [0, 1]^n :\, \sum_{j=1}^n \delta_j \le \Gamma} \sum_{j=1}^n \delta_j \hat{a}_j |x_j| \le b.$$
    By LP duality on the inner maximization, this dualizes cleanly for all $\Gamma \in [0, n]$ into an **exact LP** with $n+1$ extra continuous variables $(p_j \ge 0, z \ge 0)$:
    $$\sum_j \bar{a}_j x_j + \Gamma z + \sum_j p_j \le b, \qquad z + p_j \ge \hat{a}_j x_j \;\; (x_j \ge 0).$$

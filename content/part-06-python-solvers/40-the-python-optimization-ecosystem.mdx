@@ -17,19 +17,19 @@ Never confuse the **modeling API** (which builds matrices) with the **solver eng
 
 | Tool | Role | Problem Families | License |
 | :--- | :--- | :--- | :--- |
-| **SciPy (`linprog`, `milp`, `minimize`)** | Numerical library | LP, MILP (via HiGHS), small NLP | BSD |
-| **PuLP** | Lightweight Python AML | LP, MILP | MIT |
-| **Pyomo** | Full Algebraic Modeling Language | LP, MILP, NLP, MINLP, Stochastic | BSD |
-| **Google OR-Tools** | Routing, CP-SAT, LP/MILP | VRP, Scheduling, MILP | Apache 2.0 |
-| **CVXPY** | Disciplined Convex Prog. | LP, QP, SOCP, SDP | Apache 2.0 |
-| **HiGHS / CBC / SCIP** | Open-Source Solver Kernels | LP, MILP, MINLP | MIT / EPL / Apache |
-| **IPOPT** | Open-Source NLP Kernel | Large-scale smooth NLP | EPL |
+| **SciPy (`linprog`, `milp`, `minimize`)** | Numerical library | LP, MILP (via HiGHS<Cite source="scipy-highs" />), small NLP | BSD<Cite source="scipy-license" /> |
+| **PuLP** | Lightweight Python AML | LP, MILP | MIT<Cite source="pulp-license" /> |
+| **Pyomo** | Full Algebraic Modeling Language | LP, MILP, NLP, MINLP, Stochastic | BSD<Cite source="pyomo-license" /> |
+| **Google OR-Tools** | Routing, CP-SAT, LP/MILP | VRP, Scheduling, MILP | Apache 2.0<Cite source="ortools-license" /> |
+| **CVXPY** | Disciplined Convex Prog. | LP, QP, SOCP, SDP | Apache 2.0<Cite source="cvxpy-license" /> |
+| **HiGHS / CBC / SCIP** | Open-Source Solver Kernels | LP, MILP, MINLP | MIT<Cite source="highs-license" /> / EPL 2.0<Cite source="cbc-license" /> / Apache 2.0<Cite source="scip-license" /> |
+| **IPOPT** | Open-Source NLP Kernel | Large-scale smooth NLP | EPL 2.0<Cite source="ipopt-license" /> |
 | **Gurobi / CPLEX** | Commercial Solver Engines | Hardest industrial MILP/MIQP | Commercial |
 
 ### Quick Decision Guide: How Beginners & SaaS Teams Pick the Right Stack
-1. **Continuous or Mixed-Integer Linear Models (`Ax <= b`):** Start with **`SciPy linprog/milp` (`HiGHS`)** for matrix speed inside APIs or **`PuLP`** for human-readable algebraic scripts (`MIT`/`BSD`, zero royalties).
-2. **Convex Portfolios, Energy Loss, or Diminishing Returns:** Use **`CVXPY`** (`Apache 2.0`), which mathematically proves convexity (DCP) before invoking Clarabel/OSQP.
-3. **Vehicle Routing (`VRPTW`) or Complex Shift Scheduling (`CP-SAT`):** Use **`Google OR-Tools`** (`Apache 2.0`), which replaces weak $O(N^2 K)$ Big-$M$ matrices with fast permutation/constraint propagation.
+1. **Continuous or Mixed-Integer Linear Models (`Ax <= b`):** Start with **`SciPy linprog/milp` (`HiGHS`)** for matrix speed inside APIs or **`PuLP`** for human-readable algebraic scripts. Their licences (`MIT` and `BSD`) ask for no royalties<Cite source="scipy-license, pulp-license" />.
+2. **Convex Portfolios, Energy Loss, or Diminishing Returns:** Use **`CVXPY`** (`Apache 2.0`<Cite source="cvxpy-license" />), which proves convexity by its own rules (DCP) before calling a solver such as Clarabel or OSQP<Cite source="cvxpy-solvers" />.
+3. **Vehicle Routing (`VRPTW`) or Complex Shift Scheduling (`CP-SAT`):** Use **`Google OR-Tools`** (`Apache 2.0`<Cite source="ortools-license" />), which replaces weak $O(N^2 K)$ Big-$M$ matrices with fast permutation/constraint propagation.
 4. **Never confuse API vs. Solver:** Switching `PuLP` $\to$ `Pyomo` while calling the exact same `CBC` solver will *not* solve your MILP faster; swap the **solver engine** (`HiGHS`, `OR-Tools`, or commercial `Gurobi`).
 
 ## 2. Worked Example: Same LP in SciPy vs. PuLP
@@ -191,7 +191,7 @@ Historically, optimization startups faced an unpleasant choice:
 **2. Solver Internals: Why HiGHS Is Fast**
 
 Integrated natively as the default backend of `scipy.optimize.linprog` and `scipy.optimize.milp`, `HiGHS` implements:
-- **Dual Revised Simplex** with **PAMI** (Parallelization Across Multiple Iterations) and **SIP** (Suboptimization with Independent Pivots), plus **steepest-edge pricing** and **LU basis updates** (Forrest–Tomlin).
+- **Dual Revised Simplex** with **PAMI** (Parallelization Across Multiple Iterations) and **SIP** (Single Iteration Parallelism), plus **steepest-edge pricing** and **LU basis updates** (Forrest–Tomlin).
 - **Interior-Point Method (IPM)** with crossover for huge, sparse LPs where simplex iterations stall.
 - **Aggressive MIP Presolve & Cutting Planes** (probing, clique/knapsack cuts, conflict analysis) integrated directly into C++ memory—eliminating slow `.mps` file disk I/O.
 

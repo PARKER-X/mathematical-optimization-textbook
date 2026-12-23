@@ -8,6 +8,8 @@ import remarkMdx from "remark-mdx";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
+import { SOURCES } from "../src/data/bibliography.mjs";
+import { describeSource } from "../src/lib/citations.mjs";
 import { findTypedNumbers, loadBook, readChapters } from "../src/lib/book.mjs";
 import { extractHeadings, remarkHeadingIds } from "../src/lib/headings.mjs";
 import { listings } from "../src/lib/listings.mjs";
@@ -17,7 +19,7 @@ import { savedCheck, verification } from "../src/lib/verification.mjs";
  * Checks every chapter before a build and stops it on any mistake a reader would see.
  *
  *   npm run check-content     everything that works offline; runs in every build
- *   npm run check-links       the same, and also opens every external link
+ *   npm run check-links       the same, and also opens every external link and every source
  */
 
 /** Not allowed in a chapter, and why. */
@@ -64,6 +66,9 @@ const SOURCE_ATTRIBUTES = new Set(["tex", "code", "output", "run", "chart"]);
 
 /** A formula that was typed as ordinary text, such as x_B = B^(-1) b */
 const PLAIN_FORMULA = /[=^<>≤≥≠≈∈∑√×]|\b[A-Za-z](?:_\w|\*)/;
+
+/** Facts a reader may want to look up: the year of something, and the licence of a program. */
+const NEEDS_SOURCE = /\b(?:1[89]\d\d|20[0-4]\d)s?\b(?![,.]?\d)|\b(?:MIT|BSD|EPL|GPL|Apache)\b/;
 
 /** Languages that belong in a file in code/, not in a ``` block. */
 const CODE_LANGUAGES = /^(?:python|py|typescript|ts|javascript|js|sql)$/;
@@ -115,6 +120,24 @@ function checkGuides(node, report) {
   }
 }
 
+/** The words of a block as readers see them, without formulas and the blocks inside it. */
+function wordsOf(block) {
+  if (block.type === "text" || block.type === "inlineCode") return block.value;
+  if (/[mM]ath|^mdxJsxFlow/.test(block.type)) return " ";
+  return (block.children ?? []).map(wordsOf).join(block.type === "tableRow" ? " " : "");
+}
+
+/** A paragraph or table row that states such a fact also says where it comes from. A list item may cite it in its sub-list. */
+function checkClaims(block, parent, report) {
+  const fact = NEEDS_SOURCE.exec(wordsOf(block));
+  if (!fact) return;
+  let cited = false;
+  visit(parent.type === "listItem" ? parent : block, (node) => {
+    cited ||= node.name === "Cite";
+  });
+  if (!cited) report(`"${fact[0]}" needs a source: add it to src/data/bibliography.mjs and cite it here with <Cite source="..." />`);
+}
+
 /** A derivation is a list of steps, and every formula in it is typeset. */
 function checkDerivation(derivation, report) {
   const isStep = (node) => node.name === "Step";
@@ -163,14 +186,22 @@ function checkChapter(chapter, source, targets, diagrams, shownFiles) {
   const anchors = new Set();
   const pageHeadings = [];
   let bannedCount = 0;
+  /** Exercises go away with the rebuild, so nobody has to find sources for them. */
+  const insideBanned = new Set();
 
   visit(tree, (node, _, parent) => {
+    if (Object.hasOwn(BANNED, node.name ?? "")) insideBanned.add(node);
+    if (insideBanned.has(parent)) insideBanned.add(node);
     const line = source.bodyLine + (node.position?.start.line ?? 1);
     const raw = () => content.slice(node.position.start.offset, node.position.end.offset);
     const addAnchor = (anchor) => {
       if (anchors.has(anchor)) report(line, `two places on this page share the link target #${anchor}`);
       anchors.add(anchor);
     };
+
+    if ((node.type === "paragraph" || node.type === "tableRow") && !insideBanned.has(node)) {
+      checkClaims(node, parent, (message) => report(line, message));
+    }
 
     if (node.type === "math" || node.type === "inlineMath") {
       if (node.meta || node.value.includes("$$")) {
@@ -207,6 +238,7 @@ function checkChapter(chapter, source, targets, diagrams, shownFiles) {
     } else if (node.type === "link" || node.type === "image") {
       targets.push({ url: node.url, slug: chapter.slug, report: (message) => report(line, message) });
     } else if (node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement") {
+      if (node.name === "Cite" && parent?.type === "heading") report(line, "cite the source in the text below, not in a heading");
       if (Object.hasOwn(BANNED, node.name ?? "")) {
         bannedCount++;
         if (!NOT_REBUILT.has(id)) report(line, `<${node.name}> is not allowed in a chapter: it ${BANNED[node.name]}`);
@@ -229,6 +261,7 @@ function checkChapter(chapter, source, targets, diagrams, shownFiles) {
         const shown = text ?? attribute.value?.value ?? "";
         const tex = /\\[a-zA-Z]{3,}|[_^]\{[^}]*\}/.exec(shown);
         if (tex) report(line, `<${node.name}> shows ${tex[0]} to readers as plain text`);
+        if (shown.includes("<Cite")) report(line, `<${node.name}> shows <Cite> to readers as plain text; cite the source in the text`);
       }
     }
   });
@@ -260,6 +293,26 @@ function checkLinks(targets, anchorsBySlug) {
     const anchors = anchorsBySlug.get(page ? page.slice("/chapters/".length) : slug);
     if (!anchors) report(`${url} does not exist`);
     else if (anchor && !anchors.has(anchor)) report(`nothing on that page has the link target #${anchor}`);
+  }
+}
+
+/** Every source can be found again, is listed once and is cited somewhere. */
+function checkSources(cited) {
+  const seenBefore = new Map();
+  for (const [key, source] of Object.entries(SOURCES)) {
+    const report = (message) => problems.push(`src/data/bibliography.mjs: ${key} ${message}`);
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(key)) report("should be lowercase words joined by hyphens");
+    if (!isText(source.by) || !isText(source.title)) report("needs by and title");
+    if (isText(source.doi) === isText(source.url)) report("needs a doi or a url, not both");
+    if (source.doi && !/^10\.\d{4,}\/\S+$/.test(source.doi)) report(`has a doi that should look like 10.1287/opre.9.3.383`);
+    if (source.url && !URL.canParse(source.url)) report("has a url that is not a valid address");
+    if (!["record", "abstract", "text", "page"].includes(source.read)) report("must say in read what was read of it");
+    if ((source.read === "page") !== /^\d{4}-\d\d-\d\d$/.test(source.seen ?? "")) report("needs the day in seen if it is a web page, and only then");
+    if (!cited.has(key)) report("is not cited in any chapter");
+
+    const address = source.doi?.toLowerCase() ?? source.url;
+    if (seenBefore.has(address)) report(`is the same source as ${seenBefore.get(address)}`);
+    seenBefore.set(address, key);
   }
 }
 
@@ -324,17 +377,26 @@ function checkInterface(anchorsBySlug) {
 }
 
 async function checkExternalLinks() {
-  await Promise.all(
-    [...externalLinks].map(async ([url, report]) => {
+  for (const [key, { doi }] of Object.entries(SOURCES)) {
+    // Publishers turn scripts away, so ask the DOI registry whether the paper is registered.
+    const url = doi ? `https://doi.org/api/handles/${encodeURIComponent(doi)}` : describeSource(key).href;
+    externalLinks.set(url, (message) => problems.push(`src/data/bibliography.mjs: ${key}: ${message}`));
+  }
+  const waiting = [...externalLinks];
+  async function openLinks() {
+    for (let next = waiting.shift(); next; next = waiting.shift()) {
+      const [url, report] = next;
       try {
         const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
         if (!response.ok) report(`${url} answers with status ${response.status}`);
       } catch (error) {
         report(`${url} cannot be opened: ${error.cause?.code ?? error.message}`);
       }
-    })
-  );
-  console.log(`Opened ${externalLinks.size} external links`);
+    }
+  }
+  const count = waiting.length;
+  await Promise.all(Array.from({ length: 12 }, openLinks));
+  console.log(`Opened ${count} external links and sources`);
 }
 
 try {
@@ -354,6 +416,7 @@ try {
     checkPythonFiles("code", listings, shownFiles, "no page shows this file");
   }
   checkNumbers(sources.values());
+  checkSources(new Set(book.flatMap(({ sources }) => sources)));
   checkInterface(anchorsBySlug);
   await checkDiagrams(diagrams);
   if (process.argv.includes("--external")) await checkExternalLinks();

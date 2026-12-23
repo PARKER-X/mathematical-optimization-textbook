@@ -25,6 +25,8 @@ Under steady demand rate $D$ (units/year), fixed setup cost $K$ (USD/order), hol
   caption="Classical Harris-Wilson EOQ formula (square-root law of batch sizing)."
 />
 
+Ford W. Harris published this formula in 1913<Cite source="harris-1913, erlenkotter-1990" />.
+
 Notice three structural laws that drive supply-chain SaaS engines:
 1. **Holding = Ordering Balance:** At $Q^*$, annual ordering cost $\frac{K D}{Q^*}$ equals annual holding cost $\frac{h Q^*}{2}$, giving optimal variable cost $TC(Q^*) = \sqrt{2 K D h}$.
 2. **Flatness Robustness:** Because $TC(Q)$ is flat near $Q^*$, ordering $20\%$ off $Q^*$ increases total cost by less than $2\%$ ($\frac{1}{2}(1.2 + 1/1.2) - 1 = 1.67\%$), allowing clean rounding to pallet or carton multiples!
@@ -52,7 +54,7 @@ $$
 Q_i(\lambda) = \sqrt{\frac{2 K_i D_i}{h_i + 2 \lambda w_i}},
 $$
 
-and binary search (bisection) on $\lambda \ge 0$ until $\sum_i w_i Q_i(\lambda) = W$ solves $10{,}000$-SKU warehouse budgeting in milliseconds!
+and binary search (bisection) on $\lambda \ge 0$ until $\sum_i w_i Q_i(\lambda) = W$ solves the budget problem. Each step only evaluates one formula per item, so it stays quick for thousands of items.
 
 <WorkedExample title="EOQ, Pallet Rounding & Warehouse-Constrained Multiplier">
 #### 1. Single-SKU EOQ
@@ -108,7 +110,7 @@ Daily demand is $\mu_d = 50$ units/day ($\sigma_d = 12$). Supplier transit takes
 
 ## 4. Dynamic Lot-Sizing & $(s, S)$ Policies: Wagner-Whitin
 
-When weekly forecasts $d_1, \dots, d_T$ fluctuate sharply (promotions, seasonality), steady-rate EOQ fails. In 1958, Harvey Wagner and Thomson Whitin proved a landmark structural theorem for dynamic lot-sizing under four assumptions—**uncapacitated** ordering, **no backlogging**, non-negative setup and holding costs (**$K_t \ge 0,\; h_t \ge 0$**), and **zero initial inventory ($I_0 = 0$)** (any positive starting stock is netted against early demands first):
+When weekly forecasts $d_1, \dots, d_T$ fluctuate sharply (promotions, seasonality), steady-rate EOQ fails. In 1958, Harvey Wagner and Thomson Whitin<Cite source="wagner-whitin-1958" /> proved a structural theorem for dynamic lot-sizing under four assumptions—**uncapacitated** ordering, **no backlogging**, non-negative setup and holding costs (**$K_t \ge 0,\; h_t \ge 0$**), and **zero initial inventory ($I_0 = 0$)** (any positive starting stock is netted against early demands first):
 
 > **Zero-Inventory Ordering (ZIO) Theorem:** There exists an optimal policy where you place an order in period $t$ **only if entering inventory is zero** ($I_{t-1} x_t = 0$), and every order covers an exact integer number of future periods $d_t + d_{t+1} + \dots + d_j$.
 
@@ -119,7 +121,7 @@ This collapses an exponential search into an exact **$O(T^2)$ Dynamic Programmin
   caption="Wagner-Whitin exact DP recursion (F(t) = min cost to satisfy periods 1..t)."
 />
 
-Under **stochastic** periodic-review demand with fixed setup cost $K$, Herbert Scarf proved that optimal policies take the **$(s, S)$** form: whenever inventory drops to or below reorder point $s$, order up to $S$ ($q = S - I$). When capacities or Minimum Order Quantities (MOQs) enter (as in Project C, <Ref to="APP-09" />), ZIO can fail and we switch to the **MILP setup-linking formulation** $x_t \le M_t y_t$.
+Under **stochastic** periodic-review demand with fixed setup cost $K$, Herbert Scarf proved that optimal policies take the **$(s, S)$** form<Cite source="k-convex" />: whenever inventory drops to or below reorder point $s$, order up to $S$ ($q = S - I$). When capacities or Minimum Order Quantities (MOQs) enter (as in Project C, <Ref to="APP-09" />), ZIO can fail and we switch to the **MILP setup-linking formulation** $x_t \le M_t y_t$.
 
 <PythonCode file="inventory_policies.py" />
 
@@ -133,7 +135,7 @@ $$
 \text{Pooled Safety Stock} = z \sqrt{n} \sigma \sqrt{L} = \frac{1}{\sqrt{n}} \times \text{Decentralized Safety Stock}.
 $$
 
-This **Square-Root Law of Risk Pooling** explains why e-commerce SaaS engines separate **fast-moving A-items** (stocked regionally near customers) from **volatile slow-moving C-items** (pooled centrally at a single national DC using Clark-Scarf echelon-stock logic).
+This **Square-Root Law of Risk Pooling**<Cite source="eppen-1979" /> explains why e-commerce SaaS engines separate **fast-moving A-items** (stocked regionally near customers) from **volatile slow-moving C-items** (pooled centrally at a single national DC using Clark-Scarf echelon-stock logic<Cite source="clark-scarf-1960" />).
 
 <NumericCheck
   prompt="A product has annual demand D = 3,200 units, fixed order cost K = 100 USD, and holding cost h = 8 USD/unit/year. What is the exact EOQ Q*?"

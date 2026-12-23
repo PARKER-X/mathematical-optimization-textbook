@@ -16,7 +16,7 @@ readingTime: "26 min"
 Before copying code, map each mathematical building block cleanly from **Formulation (Eq. <Ref to="IP-03#facility-location" as="number" />) $\to$ Python**:
 1. **Sets & Parameter Dictionaries (`warehouses`, `demand`, `ship_cost`):** Keep input tables cleanly keyed so no matrix column shift bug can occur.
 2. **Typed Variables (`cat="Binary"` vs `lowBound=0`):** Explicitly mark integer/binary variables (forgetting `lowBound=0` in PuLP defaults to unbounded $-\infty$!).
-3. **Capacity + Disaggregate Valid Cuts (`x[i,j] <= demand[j]*y[i]`):** Keep LP relaxations tight so CBC/HiGHS solves in milliseconds instead of minutes.
+3. **Capacity + Disaggregate Valid Cuts (`x[i,j] <= demand[j]*y[i]`):** Keep the LP relaxation tight, so CBC or HiGHS has less to branch on.
 4. **Bounded Execution (`timeLimit=30, gapRel=0.01`):** Protect production API servers from exponential worst-case Branch-and-Bound runtimes.
 5. **Strict Optimality Gate (`m.status == LpStatusOptimal` / `res.success`):** Never index `.varValue` or `res.x` without confirming solver convergence.
 

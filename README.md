@@ -102,7 +102,7 @@ Every number printed in a rebuilt chapter is worked out by `verify/<chapter slug
 from book import given, same, says
 
 says("a profit of # USD", 40 * x1 + 30 * x2)              # each # is a number on the page
-given("In 1947", "from Dantzig's own account, see Sources")  # copied, not worked out
+given("In 1947", "from the source diet-history")            # copied, not worked out
 same([x1, x2], solver.x)                                    # two ways of working it out agree
 ```
 
@@ -111,6 +111,26 @@ same([x1, x2], solver.x)                                    # two ways of workin
 The build stops if a rebuilt chapter has no script, or if the chapter or its script was changed without checking again. Like the listings, the results are saved in the repository, so building needs no Python.
 
 `verify/simplex-algorithm-first-principles.py` is a complete example. The comment at the top of `verify/book.py` has all the rules and lists what is not covered: numbers written as words, subscripts, exponents, and what interactives show. Read those by eye.
+
+## Citing Sources
+Every fact about the world, such as a date, a saving or a licence, says where it comes from. Put `<Cite>` right after the claim, before the full stop:
+
+```mdx
+Nine clerks needed about 120 working days<Cite source="diet-history" />.
+Kuhn's method was later made faster<Cite source="edmonds-karp-1972, tomizawa-1971" />.
+```
+
+The page numbers the sources in the order of their first mention and adds a list of references at its end, with links in both directions. The search index and the PDF get the same list. Do not type a number or write a "References" section yourself.
+
+To add a source, open it, then add it to `src/data/bibliography.mjs`:
+
+```js
+"kuhn-1955": { by: "H. W. Kuhn", title: "The Hungarian method for the assignment problem", in: "Naval Research Logistics Quarterly 2(1–2), 83–97", year: 1955, doi: "10.1002/nav.3800020109", read: "abstract" },
+```
+
+`read` says how much of it you read: `record`, `abstract`, `text`, or `page` for a web page, which also needs the day in `seen`. A claim may not go further than what was read. If you only saw the publisher's record, you may say that Kuhn published the method in 1955, but not how fast it is.
+
+The build stops if a source is unknown, incomplete, listed twice or cited nowhere, and if a paragraph or table row names a year or a licence without a source. It cannot see that a sentence about savings or speed needs one, so check those yourself.
 
 ## The OR Engine
 The interactives do not contain answers. They compute them with the algorithms in `src/lib/or/`, most of them in exact fractions, so the page shows 20/3 where the text says 20/3.
@@ -175,10 +195,11 @@ Not built from the kit yet: the sections that the end-to-end product chapter sho
 - **Code:** every listing was run since it last changed, also in the browser's Python, and every line guide points at lines that exist.
 - **Numbers:** every rebuilt chapter had its numbers checked since it last changed.
 - **Derivations:** a `<Derivation>` holds two or more `<Step>` blocks, and every formula in it is typeset.
+- **Sources:** every source is complete and cited, and no year or licence stands without one. Exercises are left out.
 - **Banned components:** no quizzes or exercises. Chapters listed under `NOT_REBUILT` in `scripts/check-content.mjs` may keep theirs until they are rebuilt.
 - **Interface:** no typed chapter numbers or unknown chapter slugs in `src/`, and no typed numbers in `code/`.
 
-`npm run check-links` does the same and also opens every external link, so it needs the internet. The build does not run it.
+`npm run check-links` does the same and also opens every external link and every source, so it needs the internet. For a paper it asks the DOI registry, because many publishers turn scripts away. The build does not run it.
 
 ## Deploying to Vercel
 1. Push this repository to GitHub.
