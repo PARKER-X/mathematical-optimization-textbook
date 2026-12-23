@@ -6,11 +6,13 @@ import { readChapters } from "../src/lib/book.mjs";
 import { isNotRun, listings } from "../src/lib/listings.mjs";
 import { savedRuns } from "../src/lib/saved-runs.mjs";
 import { saveCheck, savedCheck, verification } from "../src/lib/verification.mjs";
+import { PULP_ARCHIVE } from "../src/lib/python/session.ts";
+import { tryInBrowserPython } from "./browser-python.mjs";
 
 /**
  * Runs the book's Python files and saves what they print.
  *
- *   npm run code              the listings that changed since they were last run
+ *   npm run code              the listings that changed since they were last run, and again in the browser's Python
  *   npm run verify            the chapters whose numbers may have changed since they were last checked
  *   npm run code -- --all     every listing, and reports any output that is no longer the same
  *   npm run verify -- --all   the same for every chapter that has a script in verify/
@@ -113,3 +115,13 @@ async function work() {
 await Promise.all(Array.from({ length: AT_ONCE }, work));
 console.log(`Ran ${total} of ${files.length} files, ${failed} failed.`);
 process.exitCode = failed > 0 ? 1 : 0;
+
+if (process.argv[2] === "code" && failed === 0) {
+  const { ok, output, errors } = await run({ folder: ".", args: ["scripts/pack-pulp.py", `public/${PULP_ARCHIVE}`] });
+  if (output) console.log(output);
+  if (ok) console.log(`Tried ${await tryInBrowserPython(all)} of them in the browser's Python.`);
+  else {
+    console.error(errors);
+    process.exitCode = 1;
+  }
+}

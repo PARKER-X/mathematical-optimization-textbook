@@ -28,9 +28,12 @@ for (const [name, files] of widgets) {
   if (files.length === 0) problems.push(`${name} is part of every page. Import it only in src/components/widgets.tsx.`);
 }
 
+/** Those that chapters use through another component */
+const SHOWN_BY = { SolverView: "SolverLab", PythonCell: "PythonCode" };
+
 const chapters = readChapters();
 for (const { data, content } of chapters) {
-  const used = [...widgets].filter(([name]) => new RegExp(`<${name}\\b`).test(content));
+  const used = [...widgets].filter(([name]) => new RegExp(`<${SHOWN_BY[/** @type {keyof typeof SHOWN_BY} */ (name)] ?? name}\\b`).test(content));
   const expected = new Set(used.flatMap(([, files]) => files));
   const html = fs.readFileSync(path.join(".next/server/app/chapters", `${data.slug}.html`), "utf8");
   for (const [name, files] of widgets) {

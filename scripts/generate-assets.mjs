@@ -2,13 +2,15 @@ import fs from "fs";
 import path from "path";
 import PDFDocument from "pdfkit";
 import { loadBook } from "../src/lib/book.mjs";
+import { buildWorkers } from "./build-workers.mjs";
 
 const ROOT = process.cwd();
 const PUBLIC_DIR = path.join(ROOT, "public");
 /** Names of the interactives, which the PDF can only mention */
 const INTERACTIVES = Array.from(
   fs.readFileSync(path.join(ROOT, "src/components/widgets.tsx"), "utf8").matchAll(/const (\w+) = dynamic\(\(\) => import\("\.\/(?:math-viz|interactive)\//g),
-  (match) => match[1]
+  // The one that chapters use under another name
+  (match) => (match[1] === "SolverView" ? "SolverLab" : match[1])
 );
 
 if (!fs.existsSync(PUBLIC_DIR)) {
@@ -515,6 +517,7 @@ function generatePdf(chapters) {
   });
 }
 
+buildWorkers();
 const chapters = loadBook().map((ch) => ({ ...ch, content: ch.plainContent }));
 generateSearchIndex(chapters);
 await generatePdf(chapters);

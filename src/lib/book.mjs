@@ -2,7 +2,8 @@ import fs from "fs";
 import path from "path";
 import matter from "gray-matter";
 import { PARTS } from "../data/book-order.mjs";
-import { readListing } from "./listings.mjs";
+import { browserRun } from "./browser-runs.mjs";
+import { listings as files, readListing } from "./listings.mjs";
 import { chapterNumber, formatRef, refText, resolvePlace } from "./numbering.mjs";
 
 /**
@@ -139,7 +140,7 @@ function numberBlocks(text, chapter, report) {
  *
  * @param {string} text
  * @param {string} slug
- * @param {Map<string, ReturnType<typeof readListing>>} listings those already read
+ * @param {Map<string, string>} listings the attributes of those already read
  * @param {(offset: number, message: string) => void} report
  */
 function insertListings(text, slug, listings, report) {
@@ -149,14 +150,35 @@ function insertListings(text, slug, listings, report) {
     const file = /\sfile="([^"]+)"/.exec(readAttributes(text, offset + tag.length) ?? "")?.[1];
     try {
       if (!file) throw new Error(`${tag}> needs a file="..." from code/${slug}/`);
-      const { code, output } = listings.get(file) ?? readListing(slug, file);
-      listings.set(file, { code, output });
-      return `${tag} code={${quote(code)}} output={${quote(output)}}`;
+      let attributes = listings.get(file);
+      if (attributes === undefined) {
+        const { code, output } = readListing(slug, file);
+        const values = { code, output, ...inBrowser(`${slug}/${file}`, output) };
+        attributes = Object.entries(values).map(([name, value]) => ` ${name}={${quote(value)}}`).join("");
+        listings.set(file, attributes);
+      }
+      return tag + attributes;
     } catch (error) {
       report(offset, /** @type {Error} */ (error).message);
       return tag;
     }
   });
+}
+
+/**
+ * What a page needs to run a listing in the browser, or what the listing needs that the browser's Python comes without.
+ *
+ * @param {string} file
+ * @param {string} output
+ * @returns {{ run?: string, needs?: string }}
+ */
+function inBrowser(file, output) {
+  // Code that is not run at all says so itself, and a file that prints nothing has nothing to show
+  if (!output) return {};
+  const record = browserRun(file);
+  if (!record) throw new Error(`code/${file} has not been tried in the browser's Python since it or that changed; run "npm run code"`);
+  if (record.needs) return { run: JSON.stringify({ beside: files.beside(file), packages: record.needs }) };
+  return record.cannot ? { needs: record.cannot } : {};
 }
 
 /** Every chapter file as written, with the line number its body starts after. */

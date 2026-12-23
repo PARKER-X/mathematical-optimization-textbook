@@ -22,6 +22,10 @@ Before writing solver syntax, write down the exact **Precision Workshop LP** we 
 
 <PythonCode file="lp_pulp.py" />
 
+Here is the same model again, solved on this page and yours to change. Break it on purpose and see how the solver’s status changes.
+
+<SolverLab model="max 40x1 + 50x2; machining: 2x1 + x2 <= 100; assembly: x1 + 2x2 <= 80" />
+
 ## 2. Same Model in Pyomo & SciPy (`res.ineqlin.marginals`)
 
 In Pyomo, declare `m.dual = pyo.Suffix(direction=pyo.Suffix.IMPORT)` to import constraint shadow prices, capture `results = pyo.SolverFactory(...).solve(m)`, and verify `results.solver.termination_condition == pyo.TerminationCondition.optimal` before calling `pyo.value(...)` or indexing `m.dual[...]`.

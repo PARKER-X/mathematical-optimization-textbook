@@ -13,6 +13,7 @@ import {
   WorkedExample,
 } from "./AcademicBlocks";
 import { PythonCode } from "./PythonCode";
+import { SolverLab } from "./SolverLab";
 import { MermaidDiagram } from "./MermaidDiagram";
 import * as widgets from "@/components/widgets";
 
@@ -28,6 +29,7 @@ export const mdxComponents = {
   ChapterSummary,
   Exercise,
   PythonCode,
+  SolverLab,
   MermaidDiagram,
   ...widgets,
   h2: ({ children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) => (

@@ -38,15 +38,18 @@ export function useProblem(initial: string, limits: Limits) {
 export function ProblemEditor({
   text,
   error,
+  help: rules = "First the objective, then one constraint per line. Every variable is at least zero.",
   presets,
   onEdit,
 }: {
   text: string;
   error: string | null;
+  /** How to write a problem */
+  help?: string;
   presets: Preset[];
   onEdit: (text: string) => void;
 }) {
-  const help = error ?? "First the objective, then one constraint per line. Every variable is at least zero.";
+  const help = error ?? rules;
   return (
     <div className="space-y-2 text-xs">
       <label className="block font-semibold text-ink">

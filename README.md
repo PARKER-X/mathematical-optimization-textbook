@@ -9,6 +9,7 @@
 - **KaTeX** for LaTeX mathematical typesetting
 - **Shiki** for server-side Python syntax highlighting
 - **Mermaid** + custom interactive SVG mathematical visualizations
+- **HiGHS** as WebAssembly and **Pyodide** (Python for browsers), so readers can solve models and run listings on the page
 - **PDFKit** build-time complete textbook PDF + `@media print` chapter PDF/print
 
 ## Local Development
@@ -60,7 +61,7 @@ To add or change one:
    .venv/Scripts/python -m pip install -r code/requirements.txt    # on macOS and Linux: .venv/bin/python
    ```
 2. Write the file and name it in the chapter.
-3. Run `npm run code`. It runs the files that changed and saves what each one printed beside it, as `workshop.py.out`. Commit both.
+3. Run `npm run code`. It runs the files that changed and saves what each one printed beside it, as `workshop.py.out`. Then it tries them in the browser's Python, see [Running in the Browser](#running-in-the-browser). Commit the files, their outputs and `src/data/browser-runs.json`.
 
 `npm run code -- --all` runs every file again and marks any output that is no longer the same as `CHANGED`. Use it after changing a package version.
 
@@ -69,6 +70,30 @@ The build stops if a file or its saved output was changed without running it aga
 - **A file that only defines functions** prints nothing, so put a small demo beside it that imports it and prints a result.
 - **Code that cannot be run here,** such as SQL or anything that needs a commercial solver, says so on its first line, where readers see it: `# Not run: needs Gurobi, a commercial solver with its own licence.` Use `--` or `//` where the language needs it.
 - **No numbers of chapters or examples** in code files. Describe the example in words.
+
+## Running in the Browser
+Readers can solve a model of their own and run the Python listings without installing anything. Both happen in a web worker on their own computer, so nothing they type is sent anywhere and the page never freezes.
+
+**A model to change and solve.** `SolverLab` opens on the model in the chapter, already solved, and readers can change it:
+
+```mdx
+<SolverLab model="max 40x1 + 50x2; machining: 2x1 + x2 <= 100; assembly: x1 + 2x2 <= 80" />
+```
+
+Limits can have names, and a line such as `whole x1, x2`, `yesno y` or `free z` says what kind of variable something is. The solver is HiGHS, the same version that `code/requirements.txt` has for Python. The files in `src/lib/solver/` read the text, solve it, and work out what a solver alone does not say plainly: which limits contradict each other, in which direction a model is unbounded, and how far a stopped search may be from the best value. `npm test` compares it with the saved answers of `npm run trusted`.
+
+**A Run button under a listing.** It appears by itself when `npm run code` could run the listing in Pyodide, the Python for browsers. If the listing needs a package that is not there, the page says so. What the button does was therefore tried before, and the page tells readers whether their run printed the same as the book.
+
+- **Packages:** NumPy, SciPy, CVXPY, highspy and PuLP. PuLP hands its models to the page's own HiGHS, because its usual solver CBC does not run in a browser. OR-Tools and Pyomo are not in Pyodide. To allow another package that Pyodide has, add it to `PACKAGES` in `scripts/browser-python.mjs` and its download size to `src/lib/python/download.ts`.
+- **SciPy's optimizer and highspy in one listing** crash Pyodide 314.0.8. Use one of them, or put them in two listings.
+- **Downloads:** nothing until a reader presses a button. HiGHS (1.4 MB) comes from this site. Python and its packages (6 to 24 MB) come from the public service cdn.jsdelivr.net, and the button says so.
+- **On your computer** the first `npm run code` downloads the same packages, about 18 MB, into `node_modules/.cache/pyodide`.
+
+The workers are not bundled, because Next.js makes workers of an old kind in which Python does not run. `scripts/build-workers.mjs` puts them in `public/workers/` before `npm run dev` and `npm run build`. After changing one, run it again: `node scripts/build-workers.mjs`.
+
+After changing `src/lib/solver/highs.ts`, `src/lib/python/` or the version of Pyodide or HiGHS, run `npm run code`: it tries every listing again, and the build stops until it has. The version of Pyodide is in `package.json` and in `src/lib/python/session.ts`, and a test checks that they agree.
+
+**Licences.** HiGHS and PuLP are under the MIT licence. Their texts are published with them, in `public/workers/highs/` and inside `public/python/pulp-3.3.2.zip`. Pyodide (MPL 2.0) and its packages are not part of this site: readers get them from the public service.
 
 ## Checking the Numbers
 Every number printed in a rebuilt chapter is worked out by `verify/<chapter slug>.py`, which also says where the number stands on the page:
@@ -132,7 +157,7 @@ To add one:
 2. Add a line for it to `src/components/widgets.tsx`. Chapters can then use it, and only the pages that show it download it.
 3. Use it in a chapter: `<MyInteractive />`.
 
-`npm run build` ends with `scripts/check-pages.mjs`, which stops if a page downloads an interactive it does not show. That happens when something every page uses imports one directly.
+`npm run build` ends with `scripts/check-pages.mjs`, which stops if a page downloads an interactive it does not show. An interactive that chapters use under another name goes into `SHOWN_BY` there. That happens when something every page uses imports one directly.
 
 - **On paper** the kit leaves out what can only be clicked, keeps the chosen values and lists every step. Printing is always in light colours. Give your own buttons the class `print:hidden`, and look at the print preview.
 - **Do not use `useId`** in an interactive. React gives other ids in the browser than on the server when a part of the page loads later.
@@ -147,7 +172,7 @@ Not built from the kit yet: the sections that the end-to-end product chapter sho
 - **Formulas:** every formula can be typeset, and no dollar sign, TeX command or `|x|` in a table has slipped out of one.
 - **Diagrams:** every Mermaid diagram can be drawn.
 - **Links:** every link to a chapter, a place on a page or a file leads somewhere, and no two headings share a link target.
-- **Code:** every listing was run since it last changed, and every line guide points at lines that exist.
+- **Code:** every listing was run since it last changed, also in the browser's Python, and every line guide points at lines that exist.
 - **Numbers:** every rebuilt chapter had its numbers checked since it last changed.
 - **Banned components:** no quizzes, exercises or plain-text derivations. Chapters listed under `NOT_REBUILT` in `scripts/check-content.mjs` may keep theirs until they are rebuilt.
 - **Interface:** no typed chapter numbers or unknown chapter slugs in `src/`, and no typed numbers in `code/`.
