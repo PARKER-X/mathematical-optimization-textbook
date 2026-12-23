@@ -1,281 +1,380 @@
 ---
 id: CASE-03
-title: "Project C: Inventory, Supply Chain & Workforce Scheduling"
+title: "Case Study: Orders and Shifts"
 slug: "project-inventory-and-workforce"
-description: "Complete end-to-end Case Studies 3 & 5 + Project C: Multi-period SKU replenishment with lead times, holding/stockout costs, MOQ linking, Workforce Shift Scheduling MILP, line-by-line Python code, and interactive simulator."
+description: "Two messages about time. Plan the orders of four weeks, where each week depends on the one before, and then the people on three shifts. Build and test both models, see what a forecast hides, and turn numbers of people into a roster with names."
 learningObjectives:
-  - "Formulate multi-period inventory flow balance with lead times and safety stock."
-  - "Model fixed order costs and MOQ (Minimum Order Quantities) with binary variables."
-  - "Follow the complete Python replenishment MILP line by line and test lead-time feasibility interactively."
+  - "Connect several weeks with a stock equation and put the time that goods are on the way into it."
+  - "Weigh a cost per order against the cost of keeping goods, first by hand and then with a model."
+  - "Recognize when a plan is impossible before a solver is started, and say what would make it possible."
+  - "Plan people on overlapping shifts, and prove that a plan is the cheapest without any program."
+  - "Go from numbers of people to a roster with rest, days off and fairness."
 prerequisites:
-  - "[[CASE-02|title]]"
-readingTime: "38 min"
+  - "[[CASE-01|title]]"
+  - "[[APP-01|title]]"
+readingTime: "70 min"
 ---
 
-## 1. Multi-Period Inventory Dynamics & Operational Constraints
+## When one week depends on another
 
-A retail chain manages SKUs $s \in S$ across $T$ weeks under supplier lead times $L_s$, fixed order dispatch fees $K_s$, and Minimum Order Quantities ($\text{MOQ}_s$):
-- **Consolidation vs. Lead-Time Stockouts:** Ordering tiny weekly batches triggers repeated `250` USD dispatch and customs fees, while ordering too late misses the $1$-week supplier transit delay (`lead_time = 1`) and breaches safety stock buffers.
-- **Temporal Flows & Semi-Continuous MOQs (<Ref to="IP-02, NET-01" as="short" />):** Multi-period flow balance $I_t = I_{t-1} + q_{t-L} - d_t$ tracks conservation across *time periods* rather than cities, while $\text{MOQ} \cdot z_t \le q_t \le M \cdot z_t$ enforces minimum order sizes using binary switches.
-- **Pre-Solve Freeze-Window Checks (<Ref to="SOL-08" as="short" />):** Validating $I_0 - \sum_{t=1}^L d_t \ge I^{\text{safety}}$ upfront turns silent solver infeasibility into an immediate diagnostic message (*"Raise starting stock by 10 units or adjust safety stock"*).
+In the first two case studies, a plan stood on its own. The workshop planned a week, Sam planned a morning, and the next day began from nothing. Most plans are not like that. What you order today lies on the shelf tomorrow, and a person who works late tonight cannot begin early in the morning.
 
-## 2. Mathematical Formulation (Project C)
+This chapter has two cases in which time matters. In the first, a purchaser orders potting soil for four weeks. In the second, a shift lead has to cover a day, and later a whole week with real people. The two models look different, but they share an idea: *something carries over from one period to the next, and an equation has to say how.*
 
-Let $q_{st} \ge 0$ be the order quantity placed in week $t$, $z_{st} \in \{0, 1\}$ indicate whether an order is placed, and $I_{st} \ge I_s^{\text{safety}}$ track ending inventory:
+## Four weeks of potting soil
 
-<EquationBlock
-  tex="I_{st} = I_{s,t-1} + q_{s, t - L_s} - d_{st}, \qquad \text{MOQ}_s z_{st} \le q_{st} \le M_s z_{st}"
-  label="inventory-balance"
-  caption="Multi-period inventory balance with lead time L_s and Minimum Order Quantity (MOQ)."
-/>
+<CaseMessage study="inventory" />
 
-## 3. Hand-Worked Lead-Time Feasibility Check
+Take a pencil and make a plan before you read on. When would you order, and how much?
 
-<WorkedExample title="Catching a Week-1 Infeasibility Before Solving">
-#### 1. Synthetic Given Data
-Suppose starting inventory is $I_0 = 140$ units, Week 1 demand is $d_1 = 120$, supplier `lead_time = 1` week, and policy mandates `safety_stock = 30` units.
+### What Kim is asking
 
-#### 2. Step-by-Step Flow Balance
-1. Because `lead_time = 1`, even an order placed immediately in Week 1 arrives in **Week 2** ($t + 1 = 2$). Week 1 arrivals $= 0$.
-2. Compute Week 1 ending inventory: $I_1 = I_0 + 0 - d_1 = 140 - 120 = 20$ units.
-3. Compare against safety stock: $20 < 30$ (**Infeasible!**). No solver setting can fix this unless $I_0 \ge 150$ (e.g., $I_0 = 160$), an in-transit order $q_0 \ge 10$ exists, or backorders/lower safety stock are permitted!
-</WorkedExample>
+<CaseSort study="inventory" />
 
-<WorkedExample title="Hand-Solving Feasible 4-Week Replenishment (I0 = 160 -> 7,160 USD)">
-Now raise starting stock to `I0 = 160` matching `project_c_inventory_milp.py` (`d = [120, 180, 150, 200]`, `safety = 30`, `lead = 1`, `K = 250`, `c = 12`, `h = 1.5`, `MOQ = 80`, `max = 400`):
-1. **Fixed Purchase Floor:** Cumulative demand minus usable initial stock requires $I_0 + \sum_{t=1}^3 q_t \ge \sum_{t=1}^4 d_t + 30 \implies \sum_{t=1}^3 q_t \ge (120+180+150+200+30) - 160 = \mathbf{520\text{ units}}$ ($q_4 = 0$ since Week 4 orders arrive in Week 5). Purchase cost $= 12 \times 520 = 6240$ USD under *any* minimal policy! Because `max_order = 400 < 520`, we need **at least 2 orders** ($2 \times 250 = 500$ USD minimum fixed fee).
-2. **Compare 3 Candidate Plans:**
-   - **Plan A (3-Order JIT `[170, 150, 200, 0]`):** Inventories $I = [40, 30, 30, 30]$ $\implies$ Holding $1.5(130) = 195$ + Fixed `750` + Purchase `6240` = **`7,185` USD**.
-   - **Plan B (Early Heavy `[170, 350, 0, 0]`):** Inventories $I = [40, 30, 230, 30]$ $\implies$ Holding $1.5(330) = 495$ + Fixed `500` + Purchase `6240` = **`7,235` USD**.
-   - **Plan C (Optimal Consolidated `[320, 0, 200, 0]`):** Order `320` in Week 1 (covering `d2 + d3`, landing at $I_3 = 30$) + `200` in Week 3 (covering `d4`, landing at $I_4 = 30$). Inventories $I = [40, 180, 30, 30]$ $\implies$ Holding $1.5(280) = 420$ + Fixed `500` + Purchase `6240` = **`7,160` USD OPTIMAL!** (Beats JIT by `25` USD and beats Early Heavy by `75` USD!)
-</WorkedExample>
+In one sentence: *decide for each of four weeks whether to order and how many bags, so that trucks, bags and keeping them cost as little as possible, while every week ends with at least 30 bags and each order has between 80 and 400.*
 
-### Evaluation Metrics & Replenishment Audit (Case Studies 3 & 5)
+### A look before the model
 
-| Metric Category | Metric | Project C Optimal Value | Operational & SaaS Role |
-| :--- | :--- | :--- | :--- |
-| **Total Landed Cost** | Fixed + Unit + Holding (`7,160` USD) | `-75` USD vs Plan B (`-25` vs 3-order JIT) | Balances order dispatch overhead vs warehouse capital |
-| **Safety Margin (%)** | Ending Stock Buffer above `safety_stock` | `W1: +10u`, `W2: +150u`, `W3–W4: 0u (tight)` | Flags tightest weeks at risk of forecast surges |
-| **Freeze-Window Check** | Pre-Solve $I_0 - \sum_{t=1}^L d_t - I^{\text{safety}}$ | `+10` units ($\ge 0$ valid!) | Triggers instant plain-English UX alert if $< 0$ |
-| **Payroll & Compliance** | Case Study 5 Min Labor Cost & Coverage | `1,180` USD (`100%` block coverage) | Verifies legal rest rules ($x_{\text{night},d} + x_{\text{morn},d+1} \le 1$) |
+Ten seconds of arithmetic can save an hour with a solver. What Kim orders on the first Monday arrives in the second week. So nothing Kim decides can change the first week. It ends with $160 - 120 = 40$ bags. That is more than 30, so there is a plan.
 
-## 4. Interactive Project C Simulator
+If there had been 140 bags at the start, the week would end with 20, and no model in the world could help. Checks like this belong at the front of every planning program: *what is already decided, and does it already break a rule?*
 
-Adjust **Initial Inventory $I_0$**, **Safety Stock**, and **Fixed Order Fee $K$** below—try dropping $I_0$ to $140$ with Safety Stock $30$ to watch the exact Week-1 infeasibility alert trigger, then raise $I_0 \ge 160$ to see optimal batching across Weeks 1–4:
+### Names for four weeks
 
-<InventoryCase />
+<CaseNames study="inventory" />
 
-## 5. Line-by-Line Python Implementation (Project C)
+Let $t$ be a week, from 1 to 4.
 
-<AnnotatedCodeExplorer
-  file="project_c_inventory_milp.py"
-  guides={[
-    {
-      lines: "L3-L12",
-      startLine: 3,
-      endLine: 12,
-      title: "Horizon, Demand, Lead Time & Costs",
-      explanation: "Sets 4-week planning horizon T, initial stock I0=160, safety stock floor 30, 1-week supplier lead time, order fee K=250, MOQ=80, and cap=400.",
-    },
-    {
-      lines: "L15-L19",
-      startLine: 15,
-      endLine: 19,
-      title: "Variables with Safety Stock Lower Bound",
-      explanation: "q[t] is order size, z[t] in {0,1} triggers the fixed dispatch fee, and inv[t] enforces inv[t] >= safety_stock directly in its variable bound.",
-    },
-    {
-      lines: "L21-L24",
-      startLine: 21,
-      endLine: 24,
-      title: "Fixed + Purchasing + Holding Objective",
-      explanation: "Minimizes total fixed order fees, unit purchase spend, and weekly warehouse holding cost across all periods.",
-    },
-    {
-      lines: "L26-L31",
-      startLine: 26,
-      endLine: 31,
-      title: "Lead-Time Flow Balance & MOQ Linking",
-      explanation: "L28 lags arrivals by lead_time (q[t - 1]), L29 preserves conservation I_t = I_(t-1) + arriving - d_t, and L30-31 enforce MOQ*z_t <= q_t <= max*z_t.",
-    },
-    {
-      lines: "L33-L40",
-      startLine: 33,
-      endLine: 40,
-      title: "Bounded Solve (30s, 1% Gap) & Status Gate",
-      explanation: "Runs CBC with timeLimit=30 and gapRel=0.01, guards against non-optimal status before reading .varValue, and prints the weekly replenishment plan.",
-    },
-  ]}
-/>
+| Symbol | Meaning | Value |
+| :--- | :--- | :--- |
+| $q_t$ | bags ordered on Monday of week $t$ | decided |
+| $z_t$ | 1 if there is an order in week $t$, 0 if not | decided |
+| $s_t$ | bags in stock at the end of week $t$ | follows |
+| $d_t$ | bags sold in week $t$ | 120, 180, 150, 200 |
+| $s_0$ | bags in stock at the start | 160 |
 
-## 6. Case Study 5: Workforce & Employee Shift Scheduling (ILP)
+The stock $s_t$ is a strange kind of variable. Nobody decides it. We give it a name because two sentences of the message speak about it, the one with the 1.50 USD and the one with the 30 bags. Then we owe the model an equation that says how it comes about.
 
-### 6.1 Concrete Business Scenario & Shift Coverage Data
-A regional fulfillment center operates `16` hours daily across four 4-hour blocks (`B1: 06–10`, `B2: 10–14`, `B3: 14–18`, `B4: 18–22`) with minimum required floor staff $r = [2, 5, 4, 2]$. Managers hire integer headcounts $x_s \in \mathbb{Z}_{\ge 0}$ across three overlapping 8-hour shift templates (or assign individual workers $e \in E$ to binary shifts $x_{es} \in \{0, 1\}$):
+### The equation that connects the weeks
 
-| Shift Template | Hours Active | Covers Blocks (`a_{ts} = 1`) | Cost per Worker (USD/day) |
-| :--- | :--- | :--- | ---: |
-| **`M` Morning** | `06:00 – 14:00` | `B1` (`06–10`), `B2` (`10–14`) | `160` |
-| **`D` Midday** | `10:00 – 18:00` | `B2` (`10–14`), `B3` (`14–18`) | `170` |
-| **`A` Afternoon** | `14:00 – 22:00` | `B3` (`14–18`), `B4` (`18–22`) | `180` |
+<Derivation title="Where stock comes from">
+<Step title="Follow one bag">
+
+A bag that is in stock on Friday was there on the Friday before, or it arrived in between. A bag that was there and is gone has been sold. There is no other way in or out.
+
+</Step>
+<Step title="Write it as a sum">
+
+$$\text{stock at the end} = \text{stock before} + \text{arrived} - \text{sold}.$$
+
+</Step>
+<Step title="Ask what arrived">
+
+In week $t$ arrives what was ordered in week $t - 1$, not what is ordered in week $t$.
+
+</Step>
+<Step title="Treat the first week separately">
+
+In week 1 nothing arrives, because there was no order the week before. If there had been one, it would be a known number and would be added here.
+
+</Step>
+</Derivation>
 
 <EquationBlock
-  tex="\begin{aligned} \min_{x_s \in \mathbb{Z}_{\ge 0}} \quad & \sum_{s \in S} c_s x_s \\ \text{s.t.} \quad & \sum_{s \in S} a_{ts} x_s \ge r_t \quad \forall t \in T \\ & \Big(\text{Individual rosters: } \sum_{s} x_{es} \le 1, \;\; x_{e,\text{night},d} + x_{e,\text{morn},d+1} \le 1\Big) \end{aligned}"
-  label="shift-coverage"
-  caption="Workforce shift coverage ILP plus legal rest-period constraints."
+  tex="s_1 = s_0 - d_1, \qquad s_t = s_{t-1} + q_{t-1} - d_t \quad \text{for } t = 2, 3, 4"
+  label="stock"
+  caption="Stock carries over, and orders arrive one week later."
 />
 
-<WorkedExample title="Hand-Solving the Fulfillment Shift Roster (1,180 USD)">
-1. **Boundary Locks:** Only `Morning` covers `B1` $\implies x_M \ge 2$; only `Afternoon` covers `B4` $\implies x_A \ge 2$.
-2. **Minimum Anchor Cost Check (`x_M = 2, x_A = 2`):** That supplies `2` staff in `B2` (`10–14`, short `5 - 2 = 3`) and `2` staff in `B3` (`14–18`, short `4 - 2 = 2`).
-3. **Compare Filling the Peak Deficit:**
-   - **Option 1 (Fill deficit purely with Midday):** Set $x_D = \max(3, 2) = 3$ so $B2 = 2+3 = 5$ and $B3 = 3+2 = 5 \ge 4$. Cost: $160(2) + 170(3) + 180(2) = 320 + 510 + 360 = 1190\text{ USD}$.
-   - **Option 2 (Trade 1 Midday for 1 cheaper Morning shift):** Set $x_M = 3, \; x_D = 2, \; x_A = 2$. Check every block: `B1 = 3 >= 2`, `B2 = 3 + 2 = 5 >= 5`, `B3 = 2 + 2 = 4 >= 4`, `B4 = 2 >= 2`. Total Cost: $160(3) + 170(2) + 180(2) = 480 + 340 + 360 = \mathbf{1180\text{ USD}}$ (strictly cheaper and exact!).
+If the goods took $L$ weeks, $q_{t-1}$ would become $q_{t-L}$, and the first $L$ weeks would be out of Kim's hands.
+
+The other lines you know from <Ref to="CASE-01" />. A truck is like a setup, and the smallest order is like the smallest batch:
+
+<EquationBlock
+  tex="80 \, z_t \le q_t \le 400 \, z_t, \qquad s_t \ge 30 \qquad \text{for each week } t"
+  label="order-size"
+  caption="An order has 80 to 400 bags or does not happen. The reserve is never touched."
+/>
+
+And the goal adds the three costs of four weeks:
+
+<EquationBlock
+  tex="\text{minimize} \quad \sum_t \left( 250 \, z_t + 12 \, q_t + 1.5 \, s_t \right)"
+  label="month-cost"
+  caption="Trucks, bags, and keeping what is left at the end of each week."
+/>
+
+*Without the stock equation,* the solver sets each $s_t$ to 30 and orders nothing. It pays 180 USD for a month in which 650 bags are sold. The stock is then only a number that somebody has written down. *Without the link to $z_t$,* it orders just what is needed each week and pays for no truck: 6,435 USD. *Without the smallest order,* nothing changes here, because the best orders are large. As in the workshop, the line stays.
+
+### Write the four weeks
+
+Now you. With four weeks there are many lines, but they are the same ones again and again. If you want, write week 1 and week 2 yourself and let the help do the others.
+
+<CaseModel study="inventory" />
+
+A mistake that is made often is $q_t$ where $q_{t-1}$ belongs. Make it on purpose once and see what the test says. We will come back to it, since it is more dangerous than it looks.
+
+### Few trucks or few bags
+
+<CasePlan study="inventory" />
+
+There are two forces. Each truck costs 250 USD, so few large orders are good. Each bag costs 1.50 USD for each week it waits, so many small orders are good. The whole case is about where they balance.
+
+<WorkedExample label="month" title="The best month on paper">
+
+*How many bags?* Until the end of week 4, $120 + 180 + 150 + 200 = 650$ bags are sold, and 30 have to be left. There are 160 at the start. So $650 + 30 - 160 = 520$ bags have to be ordered. They cost $520 \times 12 = 6{,}240$ USD, whatever the plan. More would be a waste, since they would only wait.
+
+*How many trucks?* A truck brings at most 400 bags, so one is not enough. An order in week 4 arrives after the end, so there are at most three.
+
+*Three trucks:* order what the next week needs, and nothing waits longer than it must. The orders are 170, 150 and 200, and the stock at the end of the weeks is 40, 30, 30 and 30, together 130. That is $6{,}240 + 750 + 1.5 \times 130 = 7{,}185$ USD.
+
+*Two trucks:* the first has to come in week 1, or week 2 is short. If the second comes in week 3, the first brings $170 + 150 = 320$ bags, and 150 of them wait one week longer. That saves 250 USD for a truck and costs $150 \times 1.5 = 225$ USD for waiting: 7,160 USD. If the second comes in week 2, the 200 bags for week 4 wait one week longer, which costs 300 USD. That is more than a truck.
+
+So the best plan is 320 bags in week 1 and 200 in week 3, for 7,160 USD.
+
 </WorkedExample>
 
-<PythonCode file="case_study_workforce_ilp.py" />
+The comparison of 225 with 250 contains more than this one answer. If a truck cost less than 225 USD, three trucks would be best. Kim can use this on the phone: a carrier who offers 240 USD changes nothing about the orders, and one who offers 200 USD does.
 
-Rest-period labor laws in per-employee rosters (no morning shift right after a night shift) map to $x_{e,\text{night},d} + x_{e,\text{morning},d+1} \le 1$, which powers **HR & Workforce SaaS** compliance engines cleanly.
+That simple comparison, one more truck against waiting, is the core of a famous method for this problem. Wagner and Whitin published it in 1958<Cite source="wagner-whitin-1958" />, and <Ref to="APP-01" /> derives it. It needs that orders have no smallest or largest size. With them, it is safer to let a solver do the counting.
 
-<NumericCheck
-  prompt="In Project C (starting inventory I0 = 160, Week 1 demand = 120, lead_time = 1 so no Week 1 arrivals), what is ending inventory I1 at the end of Week 1?"
-  answer={40}
-  unit="units"
-  hint="160 + 0 - 120"
-  explanation="160 - 120 = 40 units (safely above safety_stock = 30!)."
+### What to tell Kim
+
+*The plan.* Order 320 bags today and 200 in two weeks. The month costs 7,160 USD, of which 6,240 USD are the bags themselves. At most 920 USD can be influenced, and the difference between a good and a bad plan is a part of that. Be honest about it. If you announce "we optimize a budget of 7,000 dollars", people expect too much.
+
+*How close it is.* Ordering every week costs 25 USD more. If Kim prefers small deliveries, because the storage room is narrow, then that is fine.
+
+*What is behind the 30 bags.* Three of the four weeks end with 40 or 30 bags. The reserve is what holds the plan in place, and it is the number in the message that is the least certain. That is where to look next.
+
+### News for Kim
+
+<CaseChallenges study="inventory" />
+
+The last piece of news shows a weakness of every plan that ends somewhere. For the model, the world stops after week 4. Bags that are left then have cost money and bring nothing, so it leaves as few as it may. In reality the shops sell more in May than ever. The usual cure is to plan more weeks than you need, use only the first one or two of them, and plan again next Monday with fresh numbers. This is called a **rolling horizon**.
+
+### A plan for a forecast that is wrong
+
+The message says that the shops *will* sell 120, 180, 150 and 200 bags. They will not. They will sell about that many. The model takes the forecast as certain, and the reserve of 30 bags has to carry all the uncertainty. Is that enough?
+
+We can try it. Take the plan for each reserve, let a computer invent 100,000 months, and count. In each month the sales of a week differ from the forecast, typically by 20%, up or down.
+
+<PythonCode file="uncertain.py" />
+
+With 30 bags, the shelf is empty at some point in 39% of the months. For a rule that sounded careful, that is a lot. With 90 bags it is 10%.
+
+<WorkedExample label="reserve" title="What a missing bag may cost">
+
+From a reserve of 30 to one of 60, the plan costs $7{,}025 - 6{,}530 = 495$ USD more. But 360 USD of that are 30 bags that are still there at the end. They are not lost. What is lost is the cost of keeping 30 bags for three weeks, $30 \times 3 \times 1.5 = 135$ USD.
+
+For this, 9.0 bags fewer are missing in an average month. So each missing bag that is avoided costs 15 USD. From 60 to 90, the same 135 USD avoid only 4.6 bags, or 29 USD each.
+
+Now the question for Kim is one that a purchaser can answer: "What does it cost us if a customer wants a bag and we have none?" If it is only the margin of a few dollars, 30 bags are plenty. If the customer goes to another shop and fills the cart there, it may be 50 USD, and then 90 bags are cheap.
+
+</WorkedExample>
+
+This is not yet the best way to deal with uncertainty, since the plan itself still knows only one future. <Ref to="UNC-02" /> puts many futures into the model. But the experiment costs ten lines, and it turns an argument about feelings into one about a number.
+
+### The mistake with the week on the way
+
+<WorkedExample label="late" title="The right cost and an empty shop">
+
+A colleague writes $s_t = s_{t-1} + q_t - d_t$. In words: what is ordered this week arrives this week. The solver finds an optimal plan: 320 bags in week 2 and 200 in week 4, for 7,160 USD.
+
+It is exactly the cost of the right plan. A colleague who checks only the cost finds nothing wrong. But follow the plan through the real weeks. In week 2, nothing arrives, because nothing was ordered in week 1. The shops want 180 bags and have 40. So 140 are missing in the week when everybody plants.
+
+The bags ordered in week 4 arrive when the month is over.
+
+</WorkedExample>
+
+You find this mistake by *simulating* the plan: a few lines that know nothing of the model go through the weeks with the orders and count what is on the shelf. The function `follow` in the next listing does it. Every plan over time deserves this check. It is so short that it can hardly be wrong itself.
+
+### The month in Python
+
+First without a solver. At the start of each week, everything that matters about the past is contained in two numbers: the bags in stock and the bags on the way. So we can ask, for each such situation, what the rest of the month costs at best, and build the answer from the end. This is dynamic programming, the subject of <Ref to="DYN-01" />.
+
+<PythonCode file="by_stock.py" />
+
+Now the model, with a solver. The loop has one line for the stock, and `weeks_on_the_way` says how long an order travels.
+
+<PythonCode file="orders.py" />
+
+Which of the two should you use? The first is fast and exact, and it can deal with costs of any shape, for example a discount above 300 bags. But it only works while the situation fits into a few numbers. If Kim orders forty products that share a truck, the situation has eighty numbers, and their combinations are beyond counting. The model just gets forty times as many lines and one that connects them.
+
+## Three shifts in a parcel warehouse
+
+The second message is short.
+
+<CaseMessage study="shifts" />
+
+### What Alex is asking
+
+<CaseSort study="shifts" />
+
+*Choose how many people come to each of three overlapping shifts, so that the pay is as low as possible and enough people are present in each part of the day.*
+
+There are four numbers of people in the message, and the wish is great to make them the variables. That is the trap of this case, and the next step is about it.
+
+### What Alex decides, and what follows
+
+<CaseNames study="shifts" />
+
+*You decide who comes. You do not decide who is there.* From 10 to 14, both the morning and the midday shift are present, so the number there is $m + d$. If you took the four numbers of people present as variables, the cheapest plan would have exactly 2, 5, 4 and 2, together 13 blocks of four hours. With shifts of eight hours, that would be six and a half people. Somebody would have to go home after four hours and somebody else come for only four.
+
+A table says which shift covers which part of the day. A 1 means present.
+
+| | Morning | Midday | Afternoon | Needed |
+| :--- | :--- | :--- | :--- | :--- |
+| 06 to 10 | 1 | 0 | 0 | 2 |
+| 10 to 14 | 1 | 1 | 0 | 5 |
+| 14 to 18 | 0 | 1 | 1 | 4 |
+| 18 to 22 | 0 | 0 | 1 | 2 |
+| Pay | 160 USD | 170 USD | 180 USD | |
+
+Read the table by rows and you have the model:
+
+<EquationBlock
+  tex="\begin{aligned} \text{minimize} \quad & 160 m + 170 d + 180 a \\ \text{so that} \quad & m \ge 2, \quad m + d \ge 5, \quad d + a \ge 4, \quad a \ge 2 \\ & m, d, a \in \{0, 1, 2, \dots\} \end{aligned}"
+  label="day"
+  caption="Each part of the day has enough people."
 />
+
+In general, with $a_{ts} = 1$ if shift $s$ covers part $t$ of the day, it is $\sum_s a_{ts} x_s \ge b_t$ for each $t$. The same model covers call centers with half-hour steps, nurses on wards, and buses on lines. Only the table grows. It is called a covering model, and it is the sibling of the tours in <Ref to="CASE-02" />, where each shop had to be covered exactly once.
+
+### Your turn
+
+This is the shortest model of all the case studies. Try to write it without help.
+
+<CaseModel study="shifts" />
+
+### The day by hand
+
+<CasePlan study="shifts" />
+
+The best plan has 3, 2 and 2 people for 1,180 USD. Can we be sure without a program? Yes, and the way is worth seeing.
+
+<Derivation title="Nobody can do it for less than 1,180 USD">
+<Step title="Split the pay cleverly">
+
+For any plan, the pay can be written in another way:
+
+$$160m + 170d + 180a = 160\,(m + d) + 10\,(d + a) + 170\,a.$$
+
+Check it: $d$ gets $160 + 10$, and $a$ gets $10 + 170$.
+
+</Step>
+<Step title="Put in what is needed">
+
+Each bracket is the number of people in a part of the day. So $m + d \ge 5$, $d + a \ge 4$ and $a \ge 2$.
+
+</Step>
+<Step title="Add up">
+
+$$160 \times 5 + 10 \times 4 + 170 \times 2 = 1{,}180.$$
+
+Every plan that covers the day costs at least this much, and ours costs exactly this much.
+
+</Step>
+</Derivation>
+
+Where do 160, 10 and 170 come from? They are the shadow prices of the four parts of the day, as in <Ref to="LP-08" />, and the one from 06 to 10 is zero. They also answer a question that Alex will certainly ask.
+
+### What one more person costs
+
+Suppose one more person is needed in one part of the day. What does the day cost then?
+
+| One more needed from | Costs | Best plan then |
+| :--- | :--- | :--- |
+| 06 to 10 | 0 USD | (3, 2, 2) |
+| 10 to 14 | 160 USD | (4, 2, 2) |
+| 14 to 18 | 10 USD | (2, 3, 2) |
+| 18 to 22 | 170 USD | (4, 1, 3) |
+
+Look at the third line. One more person from 14 to 18 costs 10 USD and not a whole shift. Nobody is hired. Someone from the morning, where one person too many was present, comes at midday. And the first line costs nothing, since that extra person is there already.
+
+No rule of thumb would have told you this. It is a reason to solve again for each question, and not to multiply.
+
+<PythonCode file="shifts.py" />
+
+### News for Alex
+
+<CaseChallenges study="shifts" />
+
+## From numbers to names
+
+Alex now knows that three, two and two people are needed. The people want to know something else: "When do *I* work?" This is where the real trouble begins, because people are not alike and remember last week.
+
+Suppose the same seven places have to be filled on each of seven days, and Alex has ten people. These rules come up when Alex asks around:
+
+- Nobody works more than one shift a day, or more than five days a week.
+- Whoever works the afternoon until 22 does not begin at 6 the next morning.
+- Each person has named one day that they would like to have free.
+- Late shifts and weekends should be shared fairly.
+
+The variable is now $w_{pds}$, which is 1 if person $p$ works shift $s$ on day $d$. That is $10 \times 7 \times 3 = 210$ yes-or-no variables. The number of people is no longer a result. It is a rule for each day and shift, $\sum_p w_{pds} = b_s$. The rest after a late shift is one line per person and night:
+
+$$w_{p,d,\text{afternoon}} + w_{p,d+1,\text{morning}} \le 1.$$
+
+*Which rules must hold, and which should?* The first two are firm. The other two are wishes, and you cannot promise all wishes. So a wish that is not granted costs points in the goal, and fairness is measured by the person who is worst off: the most late shifts that anyone has, plus the most weekend days that anyone works. Making the largest number small shares the load. Making the *sum* small would do nothing, since the sum is the same in every roster.
+
+<PythonCode file="roster.py" />
+
+One wish is refused, and the program shows which. Is that a weakness of the solver? Count: four people asked for Saturday off. Seven of the ten have to work on Saturday, so three can be free. One of the four must be disappointed, whatever anybody does. If Alex can explain it like this, people accept it. If Alex says "the computer decided", they do not.
+
+The first try, without rest and fairness, has two short nights. On another computer it may be one or none, because nothing in that model cares. It is a valid answer to the question it was asked. It would also have cost Alex some trust in the first week.
+
+<CommonMistake title="Weights that nobody has thought about">
+
+In the listing, a refused wish counts 10 and one more late shift for the person who has the most counts 1. So a wish is worth ten late shifts. Is that what Alex wants? Numbers like these are decisions about people, hidden in a line of code. Show two or three rosters with different weights and let Alex choose, and write down the choice and not only the number.
+
+</CommonMistake>
+
+## In practice
+
+*Start with the stock that is there, not the stock in the system.* The two differ, because of theft, broken bags and wrong counts. If the first number is wrong, all others are. Count the ten most important products by hand before the first plan.
+
+*Ask what "a week" means for the supplier.* If an order placed on Monday at noon counts as Tuesday's, it may arrive a week later. Such an hour can decide whether a plan works.
+
+*Do not plan each product alone if they share something.* A truck with forty products costs one fee. The sum of forty single plans is not a good plan for the truck.
+
+*For people, keep the first version simple and fair.* A roster that is 2% cheaper and seems unjust will be changed by hand until nothing of it is left. Look at what is changed most often: that is the rule you do not know yet.
+
+*Remember last week.* Fairness over one week is hardly possible. Count the late shifts of the last two months for each person, and give those who had many a better place this time.
+
+## In a product
+
+An ordering product is judged each morning by one question: "Why so many?" So show for each suggestion where it comes from: stock today, sales expected until the next delivery, reserve, smallest order. Those are the terms of the stock equation, and a purchaser can check them line by line. If they change the number, ask why, and keep the answer.
+
+Watch what happened to the forecast, too. In most months the plan is as good as its forecast, and a better one is worth more than a better solver.
+
+A roster product is judged by exceptions. On Monday at five somebody calls in sick. Then nobody wants the best roster of the week. They want to know who can come *today*, and who would have to give up what. So the most important function is a second solve with everything fixed except a few people and the next two days, and with a cost for each change. <Ref to="PROD-09" /> sketches such a product.
+
+In both cases, be ready for "no plan". Sort the rules beforehand into those that must hold and those that may give way, and let the second kind be broken for a price. Then the program always has an answer, and the price tells people what is wrong.
+
+## At the whiteboard
+
+*"Plan orders for a product over ten weeks."* "For each week I decide the amount and whether there is an order. Stock at the end is stock before, plus what arrives, minus demand, and what arrives was ordered some weeks ago. The goal is order fees, purchase and holding. I link amount and order with a smallest and a largest size."
+
+*"What do you do about uncertain demand?"* "First a reserve, and I simulate to see what it buys. Then I ask what a missed sale costs. If demand is very uncertain, I use a policy, such as 'order up to a level', or a model with scenarios."
+
+*"And the end of the horizon?"* "A finite plan runs the stock down at the end. I plan further than I need, execute only the first weeks, and plan again."
+
+*"How would you schedule nurses?"* "In two steps, or in one if it is small. First how many are needed when, which is a covering model over shifts. Then who, with a binary per person, day and shift. I separate the rules that must hold from those that are wishes, and I would talk to the nurses before I choose the weights."
+
+*"Your roster has no solution. What now?"* "I check simple counts first: people times days against shifts to fill. Then I let the solver name rules that clash. And I would rather have a model where most rules can be broken at a price, so that I always get a roster and see where it hurts."
+
+## What to remember
 
 <ChapterSummary>
-- Inventory flow balance $I_t = I_{t-1} + q_{t-L} - d_t$ links time periods cleanly inside MILPs.
-- Always test initial inventory $I_0 - \sum_{t=1}^L d_t \ge I^{\text{safety}}$ before running solvers.
+- Stock at the end is stock before, plus what arrives, minus what is sold. This one equation connects the periods.
+- What arrives now was ordered earlier. If the model forgets that, the cost can look right and the shelf is empty.
+- Look first at what is already decided. If it breaks a rule, no plan exists, and you can say so at once.
+- An order fee speaks for few orders and holding cost for many. Compare one truck with the waiting it saves.
+- A plan that ends uses up its stock. Plan further than you need and execute only the beginning.
+- A reserve is a guess about uncertainty. Simulate what it buys and turn it into a price for each missing piece.
+- Decide who comes, not who is present. A table of shifts connects the two.
+- With names, rules divide into those that must hold and wishes with a price. Fairness means making the worst case small.
 </ChapterSummary>
 
-<QuickCheck
-  question="In Project C, if lead_time = 2 weeks, an order q_1 placed in Week 1 arrives in which week?"
-  options={["Week 1", "Week 2", "Week 3"]}
-  correctIndex={2}
-  explanation="Arriving inventory in week t comes from q_(t - L); for t - 2 = 1, t = 3 (Week 3)."
-/>
+## Where to go next
 
-## Exercises
-
-<Exercise label="initial-inventory" level="Beginner" title="Initial Inventory Feasibility">
-In `project_c_inventory_milp.py`, if $I_0 = 140$, $d_1 = 120$, and `lead_time = 1`, why is `safety_stock = 30` infeasible? What is the max feasible `safety_stock`?
-<ExpandableSolution>
-
-**1. Operational & Engineering Context**
-A positive supplier lead time $L$ creates a physical "freeze window" during weeks $1, \dots, L$: no *new* purchase order placed today can arrive in time to protect shelves during those immediate weeks. Checking initial inventory feasibility before calling the MILP solver lets an Optimization SaaS explain *why* a schedule cannot be generated instead of returning an opaque `Infeasible` error.
-
-**2. Symbols, Sets & Units**
-- $t \in \{1, 2, 3, 4\}$: Weekly planning periods; $L = \text{lead\_time} = 1\text{ week}$.
-- $I_0 = 140\text{ units}$: Initial on-hand warehouse inventory at the start of Week 1.
-- $d_1 = 120\text{ units}$: Week 1 customer demand (with $d_2 = 180, d_3 = 150, d_4 = 200$).
-- $q_t \ge 0$: Order placed in week $t$ (units); `arriving` $= q_{t-L}$ if $t - L \ge 1$, else $0$.
-- $I_t$: Ending inventory at the close of week $t$ (units), constrained by $I_t \ge I^{\text{safety}}$.
-
-**3. Step-by-Step Flow Balance & Feasibility Calculation**
-1. **Evaluate Week 1 Arrivals (`project_c_inventory_milp.py`, L26):** At $t = 1$ with `lead_time = 1`, we have $t - L = 1 - 1 = 0 < 1$, so `arriving = 0`. Even if the planner places the maximum possible order $q_1 = 400$ in Week 1, those goods arrive in Week $1 + 1 = 2$, not Week 1.
-2. **Compute Week 1 Ending Inventory (L27):** Substituting `prev_inv = I0 = 140`, `arriving = 0`, and `demand[1] = 120` into the balance equation gives:
-   $$I_1 = I_0 + \text{arriving} - d_1 = 140 + 0 - 120 = 20\text{ units}.$$
-3. **Compare Against Safety Stock Floor:** The variable bound `inv[1] >= safety_stock` requires $I_1 \ge 30$, which yields the contradiction:
-   $$20 \ge 30 \quad (\text{False } \implies \text{Primal Infeasible!}).$$
-4. **Maximum Feasible `safety_stock`:** Because $I_1 = 20$ is completely fixed by $(I_0, d_1)$ and cannot be increased by any decision variable $q_t$, the maximum feasible `safety_stock` is:
-   $$I_{\max}^{\text{safety}} = 20\text{ units}.$$
-   Checking Weeks 2–4 at $I^{\text{safety}} = 20$: ordering $q_1 \ge 180$ in Week 1 delivers in Week 2 so $I_2 = 20 + q_1 - 180 \ge 20$, which is easily within `max_order = 400`. (Alternatively, if an in-transit pipeline order $q_0 \ge 10$ had been placed in Week 0, $I_1 = 140 + q_0 - 120 \ge 30$ would restore feasibility.)
-
-**4. Dimensional & Boundary Sanity Check**
-All quantities are in $\text{units}$. In general, an $L$-week lead time requires the pre-solve invariant $I_0 - \sum_{t=1}^L d_t \ge I^{\text{safety}}$ (assuming no pre-existing pipeline receipts). Raising $I_0$ to $160$ in the script gives $I_1 = 160 - 120 = 40 \ge 30$, restoring feasibility with $10\text{ units}$ of buffer to spare.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="Adding Backorders">
-How would you allow temporary stockouts (backorders $B_{st} \ge 0$) at penalty $p_{\text{bo}}$ instead of hard infeasibility?
-<ExpandableSolution>
-
-**1. Operational & Engineering Context**
-Hard inventory floors ($I_{st} \ge I_s^{\text{safety}}$ or $I_{st} \ge 0$) cause the solver to crash into `Primal Infeasible` during sudden demand surges or supply shocks—returning *no* replenishment schedule at all. Modeling backorders introduces an elastic slack variable $B_{st}$ with a steep penalty $p_{\text{bo}}$, allowing the optimizer to quantify the temporary shortage, pay the penalty, and immediately schedule catch-up shipments.
-
-**2. Symbols, Sets & Units**
-- $s \in S$: SKU index; $t \in T$: weekly planning periods; $L_s \in \mathbb{Z}_{\ge 0}$: supplier lead time (weeks).
-- $I_{st}^+ \ge 0$: Physical on-hand inventory at the end of week $t$ (units).
-- $B_{st} \ge 0$: Unfilled customer backorder backlog at the end of week $t$ (units).
-- $N_{st} = I_{st}^+ - B_{st} \in \mathbb{R}$: Net inventory position (units; positive when stock is on hand, negative when backordered).
-- $p_{\text{bo}} > 0$: Backorder penalty cost per unit per week (USD/unit/week).
-- $K_s$ (USD/order), $c_s$ (USD/unit), $h_s$ (USD/unit/week), $q_{st}$ (units), $z_{st} \in \{0,1\}$, $d_{st}$ (units): parameters and variables from <Ref to="#inventory-balance" /> and Project C.
-
-**3. Step-by-Step Reformulation & Optimality Property**
-1. **Replace Physical Inventory with Net Inventory in Flow Conservation:** Split $I_{st}$ into $I_{st}^+ - B_{st}$ inside <Ref to="#inventory-balance" /> for all $s \in S, \; t \in T$:
-   $$I_{st}^+ - B_{st} = \left(I_{s, t-1}^+ - B_{s, t-1}\right) + q_{s, t - L_s} - d_{st}, \qquad I_{st}^+ \ge 0, \; B_{st} \ge 0.$$
-   Notice why $-B_{s, t-1}$ carries forward on the right-hand side: any demand missed in week $t-1$ remains owed to customers in week $t$ and must be cleared by future arrivals $q_{s, t - L_s}$ before on-hand stock $I_{st}^+$ can become positive (unlike lost sales, where missed demand vanishes).
-2. **Penalize Backorders in the Objective Function:** Add $\sum_{s, t} p_{\text{bo}} B_{st}$ to the total cost minimization:
-   $$\min_{q, z, I^+, B} \sum_{s \in S} \sum_{t \in T} \left( K_s z_{st} + c_s q_{st} + h_s I_{st}^+ + p_{\text{bo}} B_{st} \right).$$
-   If a soft safety-stock buffer is desired instead of a hard floor, drop `lowBound=safety_stock` on $I_{st}^+$ (or penalize buffer shortfalls separately) so $B_{st}$ absorbs deficits cleanly.
-3. **Proof That On-Hand Stock and Backorders Never Coexist ($I_{st}^+ \cdot B_{st} = 0$):** Suppose at some solution both $I_{st}^+ > 0$ and $B_{st} > 0$, with $\delta = \min(I_{st}^+, B_{st}) > 0$. Subtracting $\delta$ from both $I_{st}^+$ and $B_{st}$ leaves net inventory $I_{st}^+ - B_{st}$ completely unchanged in every balance equation while strictly lowering total cost by $(h_s + p_{\text{bo}})\delta > 0$. Thus, as long as $h_s + p_{\text{bo}} > 0$, the LP/MILP optimum automatically guarantees $I_{st}^+ \cdot B_{st} = 0$ with zero extra binary variables.
-
-**4. Dimensional & Boundary Sanity Check**
-- **Units:** $p_{\text{bo}} B_{st}$ evaluates in $(\text{USD/unit/week}) \cdot \text{units} = \text{USD/week}$, matching $h_s I_{st}^+$.
-- **Numerical check on <Ref to="#initial-inventory" />:** If $I_0 = 100$ and $d_1 = 120$ ($L=1$), then $I_1^+ - B_1 = 100 - 120 = -20 \implies I_1^+ = 0, \; B_1 = 20$ units backordered, rescuing feasibility. Set $p_{\text{bo}} \gg h_s$ so the solver never intentionally delays orders merely to dodge holding fees.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="Purchasing Budget Limit">
-Add a weekly purchasing budget $B_t$ across all SKUs $s \in S$ in Project C.
-<ExpandableSolution>
-
-**1. Operational & Engineering Context**
-In single-SKU replenishment, each product orders whenever its own MOQ and holding trade-off dictates. In real procurement, all SKUs $s \in S$ draw from a shared weekly working-capital budget $B_t$ (USD/week): if five SKUs all trigger large minimum orders in the same week, the company breaches its credit line unless the model coordinates order timing across SKUs.
-
-**2. Symbols, Sets & Units**
-- $s \in S$: Set of SKUs; $t \in T$: weekly planning periods.
-- $z_{st} \in \{0, 1\}$: Binary order-placement switch for SKU $s$ in week $t$ (unitless).
-- $q_{st} \ge 0$: Order quantity for SKU $s$ placed in week $t$ (units).
-- $K_s \ge 0$: Fixed supplier dispatch/customs fee per order for SKU $s$ (USD/order).
-- $p_s \ge 0$: Unit purchase price for SKU $s$ (USD/unit; `unit_cost` in `project_c_inventory_milp.py`).
-- $B_t \ge 0$: Maximum total cash outlay allowed across all SKUs in week $t$ (USD/week).
-
-**3. Step-by-Step Formulation & Cross-SKU Coupling**
-1. **Compute Week-$t$ Cash Spend per SKU:** Placing an order for SKU $s$ in week $t$ consumes the fixed order fee $K_s z_{st}$ (paid iff $z_{st} = 1$) plus the variable unit spend $p_s q_{st}$.
-2. **Enforce the Weekly Aggregate Budget Constraint ($\forall t \in T$):** Sum procurement spend across all SKUs $s \in S$:
-   $$\sum_{s \in S} \left( K_s z_{st} + p_s q_{st} \right) \le B_t \quad \forall t \in T.$$
-3. **Structural Impact on the MILP:** Without this constraint, the multi-SKU problem is completely separable—solving $|S|$ independent single-SKU lot-sizing MILPs yields the global optimum. Adding the weekly budget constraint **couples all SKUs together** in period $t$: if Week 3 demand spikes across multiple SKUs, the solver must pre-order some SKUs earlier in Week 1 or 2 (paying extra holding cost $h_s$) to stagger cash outlays under $B_3$.
-4. **Payment-Timing Note:** The formulation above assumes suppliers invoice upon *order placement* in week $t$. If invoices are paid upon *delivery* ($L_s$ weeks later), replace $(z_{st}, q_{st})$ in the budget constraint with $(z_{s, t-L_s}, q_{s, t-L_s})$ for $t - L_s \ge 1$.
-
-**4. Dimensional & Boundary Sanity Check**
-- **Units:** $K_s z_{st}$ has units $(\text{USD/order}) \cdot 1 = \text{USD}$, and $p_s q_{st}$ has units $(\text{USD/unit}) \cdot \text{units} = \text{USD}$, matching $B_t$ (USD/week).
-- **MOQ feasibility bound:** Using `project_c_inventory_milp.py` parameters ($K = 250$ USD, $p = 12$ USD/unit, $\text{MOQ} = 80$ units), the smallest nonzero order for a single SKU costs $250 + 12(80) = 1{,}210$ USD. If $B_t < 1{,}210$ USD in week $t$, that SKU cannot order in week $t$ ($z_{st} = 0$ is forced).
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Advanced" title="Fairness in Workforce Scheduling">
-In <Ref to="#shift-coverage" />, how do you balance overtime shifts fairly across employees so no single worker gets overloaded?
-<ExpandableSolution>
-
-**1. Operational & Engineering Context**
-Pure cost-minimization ($\min \sum_{e,s} c_{es} x_{es}$) tends to pile every extra shift onto the lowest-wage or most flexible employees while leaving others with minimal hours—triggering worker fatigue, union grievances, and high attrition. To enforce equitable schedules without introducing nonlinear `max()` or `min()` operators, we use linear epigraph bounds to penalize the spread between the busiest and least-busy employee.
-
-**2. Symbols, Sets & Units**
-- $e \in E$: Employees; $s \in S$: shift templates (or overtime shifts across the scheduling horizon).
-- $x_{es} \in \{0, 1\}$: Binary assignment ($1$ if employee $e$ is assigned shift $s$, $0$ otherwise).
-- $h_s \ge 0$: Duration (or overtime hours) of shift $s$ (hr).
-- $W_{\max}, W_{\min} \ge 0$: Continuous auxiliary variables representing the maximum and minimum total hours worked across all employees $e \in E$ (hr).
-- $\lambda > 0$: Fairness penalty weight trading off wage cost against hour imbalance (USD/hr).
-- $c_{es}$ (USD), $a_{ts} \in \{0,1\}$, $r_t$ (headcount): parameters from <Ref to="#shift-coverage" />.
-
-**3. Step-by-Step Linear Minimax Spread Formulation**
-1. **Track Each Employee's Total Workload ($W_e$):** Employee $e$'s assigned hours equal $\sum_{s \in S} h_s x_{es}$. Sandwich every employee between the global upper and lower envelope variables:
-   $$W_{\min} \le \sum_{s \in S} h_s x_{es} \le W_{\max} \quad \forall e \in E.$$
-   (If fairness applies strictly to *overtime* shifts $S_{\text{OT}} \subset S$, restrict the sum to $s \in S_{\text{OT}}$.)
-2. **Add the Spread Penalty to <Ref to="#shift-coverage" />'s Objective:**
-   $$\min_{x, W_{\max}, W_{\min}} \sum_{e \in E} \sum_{s \in S} c_{es} x_{es} + \lambda \left( W_{\max} - W_{\min} \right).$$
-3. **Why Linear Optimization Enforces Exact Equality at Optimality:** Because $\lambda > 0$, minimizing $+\lambda W_{\max}$ pushes $W_{\max}$ *down* until it equals the heaviest worker's hours ($\max_{e \in E} \sum_s h_s x_{es}$), while minimizing $-\lambda W_{\min}$ pushes $W_{\min}$ *up* until it equals the lightest worker's hours ($\min_{e \in E} \sum_s h_s x_{es}$). Thus, at optimality, $(W_{\max}^* - W_{\min}^*)$ equals the exact range $\max_e W_e^* - \min_e W_e^*$ using purely linear constraints!
-4. **Alternative $\ell_1$ Mean-Deviation Formulation (When One Worker Is Fixed):** If a single part-time employee is capped at $0$ overtime hours ($W_{\min} = 0$ permanently), minimizing $W_{\max} - W_{\min}$ stops penalizing gaps among the remaining staff. To balance *every* employee simultaneously around a target average $\bar{W}$, introduce deviations $\Delta_e^+, \Delta_e^- \ge 0$ with $\sum_s h_s x_{es} - \bar{W} = \Delta_e^+ - \Delta_e^-$ and penalize $\lambda \sum_{e \in E} (\Delta_e^+ + \Delta_e^-)$.
-
-**4. Dimensional & Boundary Sanity Check**
-- **Units:** $(W_{\max} - W_{\min})$ has units of $\text{hr}$, and $\lambda$ has units of $\text{USD/hr}$, so $\lambda(W_{\max} - W_{\min})$ is in $\text{USD}$, matching $\sum c_{es} x_{es}$.
-- **Boundary behavior:** When $\lambda = 0$, $W_{\max}$ and $W_{\min}$ decouple and the model reduces to pure minimum-cost scheduling; as $\lambda$ increases, the schedule trades slightly higher wage cost for near-identical hours across workers.
-
-</ExpandableSolution>
-</Exercise>
+<Ref to="CASE-04" /> has another stock, energy in a battery, and prices that change by the hour. <Ref to="APP-01" /> has the classic rules for when to order how much, with and without uncertain demand. <Ref to="DYN-01" /> explains the way of thinking behind the first listing. And <Ref to="APP-04" /> plans machines and jobs, where the order in which things happen is the decision.

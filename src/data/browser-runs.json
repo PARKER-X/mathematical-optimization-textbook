@@ -254,16 +254,44 @@
         "scipy"
       ]
     },
-    "project-inventory-and-workforce/case_study_workforce_ilp.py": {
-      "of": "36d6a24ee7fb3384",
+    "project-inventory-and-workforce/by_stock.py": {
+      "of": "8801c32a46a16693",
+      "needs": []
+    },
+    "project-inventory-and-workforce/orders.py": {
+      "of": "9a78d879e6511954",
       "needs": [
-        "pulp"
+        "highspy",
+        "numpy"
       ]
     },
-    "project-inventory-and-workforce/project_c_inventory_milp.py": {
-      "of": "0e12b9645bad167c",
+    "project-inventory-and-workforce/roster.py": {
+      "of": "a024ce2b6ef40b51",
       "needs": [
-        "pulp"
+        "highspy"
+      ],
+      "differs": [
+        "short nights       first try 2, with all rules 0  →  short nights       first try 1, with all rules 0",
+        "Ada   M A - - M A D  →  Ada   M M - D - M A",
+        "Ben   D M D A - - A  →  Ben   A A - M M - D",
+        "Dev   - M - M A D M  →  Dev   M A D - M - D",
+        "Eli   M A - D - D D  →  Eli   D M - M - M M",
+        "Fay   M D M A - - A  →  Fay   A - M A D - M",
+        "Gus   - M A D M M -  →  Gus   - - D - A D A",
+        "Hana  A - A - D M -  →  Hana  - M A D D M -",
+        "Ivo   A - M M A - M  →  Ivo   M - A A - D M",
+        "Jo    D - D - D M M  →  Jo    D D M - A A -"
+      ]
+    },
+    "project-inventory-and-workforce/shifts.py": {
+      "of": "c81ab624a3e30f4c",
+      "needs": []
+    },
+    "project-inventory-and-workforce/uncertain.py": {
+      "of": "7b8f4cc13fceec70",
+      "needs": [
+        "highspy",
+        "numpy"
       ]
     },
     "project-production-and-manufacturing/every_plan.py": {
