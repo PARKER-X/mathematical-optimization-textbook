@@ -39,7 +39,7 @@ export const PARTS = [
   {
     key: "case-studies",
     title: "Real-World Case Studies & Projects",
-    chapters: ["APP-03", "APP-06", "APP-09", "APP-12", "APP-15"],
+    chapters: ["CASE-01", "CASE-02", "CASE-03", "CASE-04", "CASE-05"],
   },
   {
     key: "optimization-saas",

@@ -219,7 +219,7 @@ const PIPELINE_STAGES = [
     detail: "Start with an operational bottleneck—never a bare formula. Separate controllable decisions from fixed parameters.",
     chapters: [
       { label: `${ch("START-02")}: Decisions`, slug: "mathematics-of-decision-making" },
-      { label: `${ch("APP-03")}: Production`, slug: "project-production-and-manufacturing" },
+      { label: `${ch("CASE-01")}: Production`, slug: "project-production-and-manufacturing" },
     ],
   },
   {
@@ -292,8 +292,8 @@ const PIPELINE_STAGES = [
     ],
     detail: "Wrap the reusable optimization engine in FastAPI, Redis queues, versioned Postgres datasets, and scenario comparison views.",
     chapters: [
-      { label: `${ch("APP-06")}: Facility & VRP`, slug: "project-warehouse-location-and-vrp" },
-        { label: `${ch("APP-09")}: Inventory SaaS`, slug: "project-inventory-and-workforce" },
+      { label: `${ch("CASE-02")}: Facility & VRP`, slug: "project-warehouse-location-and-vrp" },
+        { label: `${ch("CASE-03")}: Inventory SaaS`, slug: "project-inventory-and-workforce" },
         { label: `${ch("PROD-03")}: End-to-End SaaS`, slug: "end-to-end-optimization-saas-project" },
         { label: `${ch("PROD-05")}: Billing & Workers`, slug: "production-saas-billing-workers-and-iis-ux" },
       ],
@@ -316,28 +316,28 @@ const LAB_DIRECTORY = [
     accent: "#fcd34d",
   },
   {
-    tag: `${ch("APP-03")} · Manufacturing MILP`,
+    tag: `${ch("CASE-01")} · Manufacturing MILP`,
     title: "Production Mix & Machine Bottlenecks",
     desc: "Tune CNC hours and manifold setup fees across 3 competing products.",
     slug: "project-production-and-manufacturing",
     accent: "#5eead4",
   },
   {
-    tag: `${ch("APP-06")} · Network & VRP`,
+    tag: `${ch("CASE-02")} · Network & VRP`,
     title: "Warehouse Location & 3PL Overflow",
     desc: "Flip depot openings under demand growth and inspect depot capacity utilization.",
     slug: "project-warehouse-location-and-vrp",
     accent: "#86efac",
   },
   {
-    tag: `${ch("APP-12")} · Convex QP`,
+    tag: `${ch("CASE-04")} · Convex QP`,
     title: "Markowitz Efficient Risk Frontier",
     desc: "Balance portfolio volatility against target returns and single-asset caps.",
     slug: "case-studies-energy-and-portfolio",
     accent: "#93c5fd",
   },
   {
-    tag: `${ch("APP-15")} · KKT Water-Filling`,
+    tag: `${ch("CASE-05")} · KKT Water-Filling`,
     title: "Diminishing-Returns Ad Budget NLP",
     desc: "Equalize marginal conversions per $1k across competing media channels.",
     slug: "case-studies-telecom-pricing-capital",
@@ -675,7 +675,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
               className="brutal-card p-4 hover:bg-[#93c5fd]/15 transition-colors space-y-1.5"
             >
               <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-sky-800 dark:text-sky-300">
-                {refText("part:case-studies..part:optimization-saas")} · Applied &amp; SaaS ({ch("APP-03..PROD-09")})
+                {refText("part:case-studies..part:optimization-saas")} · Applied &amp; SaaS ({ch("CASE-01..PROD-09")})
               </div>
               <div className="font-serif text-lg font-bold text-ink">
                 Case Studies &amp; opt_saas/ Studio ↓

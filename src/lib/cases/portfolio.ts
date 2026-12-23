@@ -8,7 +8,7 @@ export const ASSETS = [
   { name: "Growth", mean: 0.14 },
   { name: "Tech", mean: 0.18 },
 ];
-const COVARIANCE = [
+export const COVARIANCE = [
   [0.015, 0.003, 0.002, 0.001],
   [0.003, 0.035, 0.01, 0.008],
   [0.002, 0.01, 0.06, 0.02],

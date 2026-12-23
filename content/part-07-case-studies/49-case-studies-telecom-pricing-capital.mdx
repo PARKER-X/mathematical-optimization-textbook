@@ -1,5 +1,5 @@
 ---
-id: APP-15
+id: CASE-05
 title: "Case Studies: Telecom, Pricing & Capital Budgeting"
 slug: "case-studies-telecom-pricing-capital"
 description: "Deep dive into Case Studies 8, 9 & 10: Multi-commodity Telecommunications Network Routing (LP), Diminishing-Returns Advertising Water-Filling (Convex NLP), Capital Budgeting (Binary ILP), interactive KKT simulator, and line-by-line Python guide."
@@ -8,7 +8,7 @@ learningObjectives:
   - "Solve diminishing-returns advertising allocation analytically via KKT water-filling and in CVXPY."
   - "Model project dependencies and mutual exclusivity in Capital Budgeting ILPs."
 prerequisites:
-  - "[[APP-12|title]]"
+  - "[[CASE-04|title]]"
 readingTime: "34 min"
 ---
 
@@ -133,9 +133,9 @@ Check the top combinations under $\sum c_p z_p \le 100, \; z_3 \le z_1, \; z_2 +
 
 | Case Study | Evaluation Metric | Baseline / Greedy | Optimal Plan | Operational & SaaS Meaning |
 | :--- | :--- | :--- | :--- | :--- |
-| **<Ref to="APP-15" as="short" /> CS8 (Telecom LP)** | Shared Link Congestion & Min Cost | Naive single-path infeasible | **`61` USD (`A->T 100%`, `A->B 100%`)** | Quantifies congestion spillover cost across fiber links |
-| **<Ref to="APP-15" as="short" /> CS9 (Ad NLP)** | Expected Conversions & Lift | `215.81` (`100%` <Ref to="FND-01" as="short" />) | **`311.11` (`+44.2%`)** | Equalizes marginal conversions per dollar ($R_k' = \mu^* = 0.9730$) |
-| **<Ref to="APP-15" as="short" /> CS10 (CapEx ILP)** | Total Portfolio NPV & Budget Usage | `170k` (`{P1, P4}`, `90%`) | **`185k` (`{P1, P2, P5}`, `100%`)** | Enforces binary prerequisites & mutual exclusivity strictly |
+| **<Ref to="CASE-05" as="short" /> CS8 (Telecom LP)** | Shared Link Congestion & Min Cost | Naive single-path infeasible | **`61` USD (`A->T 100%`, `A->B 100%`)** | Quantifies congestion spillover cost across fiber links |
+| **<Ref to="CASE-05" as="short" /> CS9 (Ad NLP)** | Expected Conversions & Lift | `215.81` (`100%` <Ref to="FND-01" as="short" />) | **`311.11` (`+44.2%`)** | Equalizes marginal conversions per dollar ($R_k' = \mu^* = 0.9730$) |
+| **<Ref to="CASE-05" as="short" /> CS10 (CapEx ILP)** | Total Portfolio NPV & Budget Usage | `170k` (`{P1, P4}`, `90%`) | **`185k` (`{P1, P2, P5}`, `100%`)** | Enforces binary prerequisites & mutual exclusivity strictly |
 
 <NumericCheck
   prompt="In Case Study 9 water-filling (R_1(x1) = 120 ln(1 + 0.02 x1)), what is the marginal conversion rate R_1'(0) at x1 = 0?"

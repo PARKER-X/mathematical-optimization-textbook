@@ -214,96 +214,25 @@ Running it on the worked example above:
 | **Portfolio Ops** | `499 USD/mo` | Up to 15 sites, solar PV forecast + battery degradation | Commercial real estate & regional fleets |
 | **Energy OEM** | `1,499 USD/mo` | Real-time EMS dispatch API, automated Stripe metering | Battery integrators & fleet SaaS vendors |
 
+## 6. Three Details That Decide Whether the Plan Is Right
+
+<WorkedExample title="Why the Saw Blade Is Added to the Bar as Well">
+A blade that is $0.25$ in wide turns that much of the bar into dust with every cut. Two pieces of $49.875$ in fit on a bar of $100$ in with one cut between them:
+
+$$
+49.875 + 0.25 + 49.875 = 100.
+$$
+
+A model that adds the blade to every piece asks for $2 \cdot 50.125 = 100.25$ in and rejects this plan. The last piece needs no cut after it. So add the blade to each piece, and once to the bar: $100.25 \le 100 + 0.25$ holds. Two pieces of $50$ in need $100.5$ in, and they are rejected, as they should be.
+</WorkedExample>
+
+*The price for leaving out a stop.* A routing solver may skip a stop if the model gives a penalty for that. If the penalty is $15$ and the detour to the customer costs $25$ minutes, skipping is the better plan for the solver, and it will skip. Set the penalty well above the longest detour. If a stop must not be skipped at all, give it no such choice.
+
+*A battery that charges and discharges at once.* If a battery loses nothing and an hour of power is free, charging and discharging $10$ kW in the same hour costs nothing and changes nothing, so the solver may do it. A small cost for every kilowatt-hour that passes through the battery stops this. It also stands for something real, because use wears a battery out.
+
 <ChapterSummary>
 - **CutOpt:** Gilmore–Gomory Column Generation + pattern MILP turns raw offcut waste into immediate material savings.
 - **RosterPulse:** OR-Tools CP-SAT models hard labor rules (anti-clopening, max weekly hours) alongside soft fairness and staff preferences.
 - **RouteLite:** OR-Tools VRPTW enforces fleet capacity, strict time windows, and drop-penalty disjunctions so urgent SLAs never break silently.
 - **PeakShave:** HiGHS LP jointly optimizes TOU energy arbitrage and monthly `P_peak` demand ratchets without requiring binary charge/discharge switches when `eta_c * eta_d < 1`.
 </ChapterSummary>
-
-<QuickCheck
-  question="In PeakShave (Eq. [[#peak-shaving|number]]), why can a pure Linear Program (no binary charge/discharge variable) prevent simultaneous battery charging and discharging in real-world storage?"
-  options={[
-    "Because HiGHS automatically makes variables binary",
-    "Because when p_t > 0 and round-trip efficiency eta_c * eta_d < 1, simultaneous charge/discharge wastes electricity at positive cost, so any optimal LP solution sets c_t * d_t = 0",
-    "Because demand charges are always zero",
-  ]}
-  correctIndex={1}
-  explanation="Simultaneous charging and discharging loses (1 - eta_c * eta_d) of energy while paying p_t > 0, strictly worsening the LP objective."
-/>
-
-<NumericCheck
-  prompt="In [[#microgrid-peak]] (PeakShave with L = [40, 100, 120, 40] kW, p = [0.10, 0.25, 0.30, 0.10] USD/kWh, D_rate = 15 USD/kW, and 100 kWh / 40 kW ideal battery), compute total dollar savings (baseline_cost - optimized_cost) in USD."
-  answer={611}
-  tolerance={0.5}
-  unit="USD"
-  hint="Baseline = 69 + 1800 = 1869 USD; Optimized (P_peak = 80 kW) = 58 + 1200 = 1258 USD."
-  explanation="Shaving peak grid demand from 120 kW to 80 kW cuts the demand charge by 600 USD and shifts energy out of peak TOU hours for an additional 11 USD savings, totaling 611 USD."
-/>
-
-## Exercises
-
-<Exercise level="Intermediate" title="CutOpt Saw-Kerf Adjustment">
-In `cutopt_service.py`, why do we pass `eff_L = req.stock_length + req.kerf_width` and `lengths = [it.length + req.kerf_width]` into the knapsack constraint instead of only subtracting `kerf_width` per piece against `req.stock_length`? Test numerically with $L = 100\text{ in}$, `kerf_width = 0.25 in`, and $2$ pieces of length $50\text{ in}$ versus $2$ pieces of length $49.875\text{ in}$.
-<ExpandableSolution>
-
-1. **Physical Saw-Kerf Geometry:**
-   - Suppose a bar holds $k$ cut pieces. Making $k$ finished pieces from a bar requires at most $k - 1$ interior saw cuts if the last piece lands flush at the end of the bar (for example, cutting a $100\text{ in}$ bar in half with a `0.25 in` blade leaves two `49.875 in` pieces: $49.875 + 0.25 + 49.875 = 100.0\text{ in}$!).
-   - If you naively checked $k \cdot (w + \text{kerf}) \le L$, then $2 \cdot (49.875 + 0.25) = 100.25 > 100$, falsely rejecting a valid cut!
-2. **Exact Algebraic Equivalence:**
-   - Requiring $\sum_i a_i w_i + \left(\sum_i a_i - 1\right)\cdot \text{kerf} \le L$ for any non-empty pattern ($\sum_i a_i \ge 1$) rearranges cleanly to:
-     $$\sum_i a_i (w_i + \text{kerf}) \le L + \text{kerf} = \text{eff\_L}.$$
-3. **Numerical Check:**
-   - Two `50 in` pieces: $2(50 + 0.25) = 100.50 > 100.25$ $\implies$ correctly **infeasible** on one bar.
-   - Two `49.875 in` pieces: $2(49.875 + 0.25) = 100.25 \le 100.25$ $\implies$ correctly **feasible**!
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="RosterPulse Minimum Rest Extension">
-In `rosterpulse_service.py`, how would you extend the CP-SAT formulation if labor policy requires **at least 1 full calendar day off** whenever an employee works **3 consecutive days** (no 4-day stretches)?
-<ExpandableSolution>
-
-1. **Daily Work Indicator Variable:**
-   - Notice $w_{e,d} = x_{e,d,\text{morning}} + x_{e,d,\text{night}} \in \{0, 1\}$ already equals $1$ if employee $e$ works on day $d$ and $0$ if off (because $\sum_s x_{e,d,s} \le 1$).
-2. **Sliding-Window Linear Constraint (Eq. <Ref to="#clinic-roster" as="number" /> Extension):**
-   - For every employee $e \in \mathcal{E}$ and every starting day $d \in \{0, \dots, D - 4\}$, add one linear inequality over the 4-day sliding window:
-     $$\sum_{\tau = d}^{d + 3} \left(x_{e,\tau,\text{morning}} + x_{e,\tau,\text{night}}\right) \le 3.$$
-   - In Python CP-SAT:
-     ```python
-     for d in range(req.days - 3):
-         model.Add(
-             sum(x[e.id, tau, s] for tau in range(d, d + 4) for s in shifts) <= 3
-         )
-     ```
-   - Any 4 consecutive days contain at least one rest day (`0`), blocking 4-day stretches cleanly with zero extra auxiliary variables.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="RouteLite Disjunction Penalty Calibration">
-In `routelite_service.py`, suppose `time_matrix` is expressed in **minutes** (typical route cost `10–240`) and an engineer accidentally sets `drop_penalty = 15`. What happens during optimization, and how should `drop_penalty` be calibrated?
-<ExpandableSolution>
-
-1. **Failure Mode of Under-Priced Drop Penalties:**
-   - `AddDisjunction([node], drop_penalty)` tells OR-Tools it may leave `node` completely unvisited in exchange for paying `drop_penalty` once in the objective.
-   - If driving out to a customer costs `25` minutes round-trip and `drop_penalty = 15 < 25`, the solver **rationally abandons the customer** to save `10` objective units!
-2. **Safe Production Calibration:**
-   - Set `drop_penalty` strictly larger than the worst-case round-trip detour to any stop (for example, $10 \times \max_{i,j} c_{ij}$ or an explicit SLA breach value in cents/minutes such as `100_000`), and separate hard mandatory deliveries (where omitting `AddDisjunction` forces `Infeasible` $\to$ Phase-I IIS diagnosis) from optional lower-priority stops with explicit per-stop `priority_penalty` weights.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Advanced" title="PeakShave Battery Degradation & Cycling Arbitrage">
-In `peakshave_service.py`, suppose a utility enters an unusual hour with `tou_price = 0.00 USD/kWh` (free overnight wind curtailment) or `eta_c = eta_d = 1.0` in a simplified model. What degenerate behavior can occur inside `solve_peakshave`, and how does adding a small battery throughput degradation term $c_{\text{deg}} (c_t + d_t)\Delta t$ fix it?
-<ExpandableSolution>
-
-1. **Zero-Cost Simultaneous Cycling Degeneracy:**
-   - If $\eta_c = \eta_d = 1.0$ and $p_t = 0$, charging $10\text{ kW}$ and discharging $10\text{ kW}$ in the same hour leaves net grid draw $g_t = L_t$ and battery energy $E_{t+1} = E_t$ unchanged at **zero objective cost**. An LP solver can pick arbitrary non-zero $(c_t, d_t)$ pairs that physically destroy battery cycle life.
-2. **Throughput Degradation Regularizer (Convex & Linear):**
-   - Add a realistic wear cost (for example, `0.02 USD/kWh` throughput for lithium-ion warranties) directly into the linear objective:
-     $$\sum_{t=0}^{T-1} \left[ p_t g_t + c_{\text{deg}}(c_t + d_t) \right] \Delta t + D_{\text{rate}} P_{\text{peak}}.$$
-   - Because $c_{\text{deg}} > 0$, simultaneous charging and discharging incurs $2 c_{\text{deg}} \Delta t > 0$ strictly positive cost even if $p_t = 0$ and $\eta_c = \eta_d = 1.0$, guaranteeing $c_t d_t = 0$ at every optimum while remaining 100% linear for HiGHS!
-
-</ExpandableSolution>
-</Exercise>

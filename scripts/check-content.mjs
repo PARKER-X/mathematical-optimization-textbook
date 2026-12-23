@@ -22,18 +22,28 @@ import { savedCheck, verification } from "../src/lib/verification.mjs";
  *   npm run check-links       the same, and also opens every external link and every source
  */
 
-/** Not allowed in a chapter, and why. */
-const BANNED = {
-  QuickCheck: "is a quiz",
-  NumericCheck: "is a quiz",
-  Exercise: "is an exercise",
-  ExpandableSolution: "belongs to an exercise",
-};
+/** Not allowed in a chapter once it is rebuilt. */
+const QUIZZES = ["QuickCheck", "NumericCheck"];
+/** Allowed only in the chapters below. */
+const EXERCISES = ["Exercise", "ExpandableSolution"];
 
 /**
- * Chapters written before the rebuild, where the banned components are still allowed.
- * Their good explanations are turned into worked examples before anything is deleted.
- * Take an ID out when its chapter is rebuilt. Never add one.
+ * Chapters where readers have to do something with their own hands before they can do it: a calculation, a proof, a
+ * formulation or a program. History, surveys, product chapters and case studies have no exercises.
+ * case-studies-prompt.md gives the reason for each chapter.
+ */
+const WITH_EXERCISES = new Set([
+  "START-02", "FND-01", "FND-02", "FND-04", "FND-05", "FND-06",
+  "LP-01", "LP-03", "LP-04", "LP-06", "LP-08", "LP-09",
+  "IP-02", "IP-03", "IP-05", "IP-06", "IP-07", "IP-08",
+  "NLP-02", "NLP-03", "NLP-05", "NLP-07", "NLP-11", "NLP-09",
+  "NET-01", "APP-01", "APP-04", "UNC-02", "BIG-01", "DYN-01", "STO-01", "GAM-04", "BIG-06",
+  "SOL-02", "SOL-03", "SOL-04",
+]);
+
+/**
+ * Chapters written before the rebuild. Those that have exercises may keep their quizzes until then, and code may
+ * still stand in the text. Take an ID out when its chapter is rebuilt. Never add one.
  */
 const NOT_REBUILT = new Set([
   "START-01", "START-02", "FND-01", "FND-02", "FND-04", "FND-05", "FND-06",
@@ -42,7 +52,7 @@ const NOT_REBUILT = new Set([
   "NLP-01", "NLP-02", "NLP-03", "NLP-05", "NLP-07", "NLP-11", "NLP-09", "BIG-09",
   "NET-01", "APP-01", "APP-04", "UNC-02", "BIG-01", "DYN-01", "STO-01", "GAM-04", "BIG-06",
   "SOL-01", "SOL-02", "SOL-03", "SOL-04", "SOL-08",
-  "APP-03", "APP-06", "APP-09", "APP-12", "APP-15",
+  "CASE-01", "CASE-02", "CASE-03", "CASE-04", "CASE-05",
   "PROD-05", "PROD-09",
 ]);
 
@@ -183,13 +193,12 @@ function checkChapter(chapter, source, targets, diagrams, shownFiles) {
 
   const anchors = new Set();
   const pageHeadings = [];
-  let bannedCount = 0;
-  /** Exercises go away with the rebuild, so nobody has to find sources for them. */
-  const insideBanned = new Set();
+  let quizCount = 0;
+  /** Old exercises are written anew with their chapter, so nobody has to find sources for them. */
+  const insideOldPractice = new Set();
 
   visit(tree, (node, _, parent) => {
-    if (Object.hasOwn(BANNED, node.name ?? "")) insideBanned.add(node);
-    if (insideBanned.has(parent)) insideBanned.add(node);
+    if (insideOldPractice.has(parent) || (NOT_REBUILT.has(id) && [...QUIZZES, ...EXERCISES].includes(node.name))) insideOldPractice.add(node);
     const line = source.bodyLine + (node.position?.start.line ?? 1);
     const raw = () => content.slice(node.position.start.offset, node.position.end.offset);
     const addAnchor = (anchor) => {
@@ -197,7 +206,7 @@ function checkChapter(chapter, source, targets, diagrams, shownFiles) {
       anchors.add(anchor);
     };
 
-    if ((node.type === "paragraph" || node.type === "tableRow") && !insideBanned.has(node)) {
+    if ((node.type === "paragraph" || node.type === "tableRow") && !insideOldPractice.has(node)) {
       checkClaims(node, parent, (message) => report(line, message));
     }
 
@@ -235,15 +244,16 @@ function checkChapter(chapter, source, targets, diagrams, shownFiles) {
         addAnchor(anchor);
         pageHeadings.push(anchor);
       }
-      if (!NOT_REBUILT.has(id) && /^#+\s+exercises?\s*$/i.test(raw())) report(line, "chapters have no exercise section");
+      if (!WITH_EXERCISES.has(id) && /^#+\s+exercises?\s*$/i.test(raw())) report(line, `${id} has no exercises, see WITH_EXERCISES in scripts/check-content.mjs`);
     } else if (node.type === "link" || node.type === "image") {
       targets.push({ url: node.url, slug: chapter.slug, report: (message) => report(line, message) });
     } else if (node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement") {
       if (node.name === "Cite" && parent?.type === "heading") report(line, "cite the source in the text below, not in a heading");
-      if (Object.hasOwn(BANNED, node.name ?? "")) {
-        bannedCount++;
-        if (!NOT_REBUILT.has(id)) report(line, `<${node.name}> is not allowed in a chapter: it ${BANNED[node.name]}`);
+      if (QUIZZES.includes(node.name)) {
+        quizCount++;
+        if (!NOT_REBUILT.has(id) || !WITH_EXERCISES.has(id)) report(line, `<${node.name}> is a quiz, and those are not allowed in this chapter`);
       }
+      if (EXERCISES.includes(node.name) && !WITH_EXERCISES.has(id)) report(line, `${id} has no exercises, see WITH_EXERCISES in scripts/check-content.mjs`);
       if (node.name === "Derivation") {
         checkDerivation(node, (part, message) => report(source.bodyLine + part.position.start.line, message));
       }
@@ -272,10 +282,7 @@ function checkChapter(chapter, source, targets, diagrams, shownFiles) {
     const odd = sidebar.find((anchor, i) => anchor !== pageHeadings[i]) ?? pageHeadings[sidebar.length];
     report(1, `the sidebar and the page disagree about the heading #${odd}`);
   }
-  if (NOT_REBUILT.has(id) && bannedCount === 0) {
-    report(1, `${id} has no quizzes or exercises left; take it out of NOT_REBUILT in scripts/check-content.mjs`);
-  }
-  return { anchors, bannedCount };
+  return { anchors, quizCount };
 }
 
 /** Links may only point to pages, places and files that exist. */
@@ -423,8 +430,8 @@ try {
   if (process.argv.includes("--external")) await checkExternalLinks();
 
   if (problems.length > 0) throw new Error(`Found ${problems.length} problem(s):\n  ${problems.join("\n  ")}`);
-  const left = checked.reduce((sum, { bannedCount }) => sum + bannedCount, 0);
-  console.log(`Checked ${book.length} chapters. Waiting for their rebuild: ${NOT_REBUILT.size}, with ${left} blocks to remove.`);
+  const left = checked.reduce((sum, { quizCount }) => sum + quizCount, 0);
+  console.log(`Checked ${book.length} chapters. Waiting for their rebuild: ${NOT_REBUILT.size}, with ${left} quizzes to remove. With exercises: ${WITH_EXERCISES.size}.`);
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

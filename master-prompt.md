@@ -42,7 +42,7 @@ Treat old chapters as raw material, not as authority. Keep what is right and cle
 
 ## 3. Rules that are never broken
 
-1. **No quizzes, no exercise sections.** No multiple-choice questions, numeric checks, "test yourself" boxes, scores or homework. The space goes to explanation. A chapter teaches through reasoning, worked examples, and things to explore.
+1. **No quizzes, and exercises only where they teach.** No multiple-choice questions, numeric checks, "test yourself" boxes or scores. A chapter teaches through reasoning, worked examples, and things to explore. Exercises are for chapters where the reader has to do something with their own hands: a calculation, a proof, a formulation or a program. The list is in `case-studies-prompt.md`; history, surveys, product chapters and case studies are not on it.
 2. **Nothing appears without a reason.** Before a definition, formula or algorithm, the reader has already met the problem that calls for it.
 3. **Derive it, or say plainly why not.** If a proof is beyond the book, say so, explain the idea behind it, and cite where the full proof is.
 4. **Every number has been computed by code.** Never trust mental arithmetic, yours or the old chapter's.
@@ -252,7 +252,7 @@ The steps number themselves, are always visible and stay whole on paper. Give ea
 
 **Sources.** Put `<Cite source="kuhn-1955" />` after the claim, before the full stop. The references at the end of the page make themselves. Open the source first, then add it to `src/data/bibliography.mjs` and say in `read` how much of it you read. Never claim more than that: a publisher's record shows who published what and when, not a result or a number. If a source says something other than the old chapter, the source wins. A year or licence without a `<Cite>` stops the build; savings, speeds and "first" or "most" do not, so look for those yourself. The README has the full rules.
 
-**Being removed.** `QuickCheck`, `NumericCheck`, `Exercise` and `ExpandableSolution`. Before deleting a chapter's exercises, read the solutions and move any good explanation into the chapter as a worked example. Delete a component only when nothing uses it.
+**Being removed.** `QuickCheck` and `NumericCheck`. `Exercise` and `ExpandableSolution` stay for the chapters in `WITH_EXERCISES`: at most five, each with a full solution. Before deleting exercises, read the solutions and move any good explanation into the chapter as a worked example. Delete a component only when nothing uses it.
 
 **Things that will catch you out**
 
@@ -262,7 +262,7 @@ The steps number themselves, are always visible and stay whole on paper. Give ea
 - In MDX prose, a bare `<` or `{` is read as code. Put mathematics between dollar signs.
 - Two identical headings in one chapter produce the same link target, which stops the build. Name what each section is about.
 - Put each `$$` of a multi-line formula on a line of its own. Inside a table, write `\lvert x \rvert`, because `|` starts a new cell. Write dollar amounts as `\$40` or `40 USD`.
-- Run `npm run check-content` while writing. It takes a few seconds and names the file and line of each problem. When a chapter is rebuilt, take its ID out of `NOT_REBUILT` in `scripts/check-content.mjs`; from then on its quizzes and exercises stop the build. Never add an ID to that list.
+- Run `npm run check-content` while writing. It takes a few seconds and names the file and line of each problem. When a chapter is rebuilt, take its ID out of `NOT_REBUILT` in `scripts/check-content.mjs`; from then on its quizzes stop the build. Exercises stop it in every chapter that is not in `WITH_EXERCISES`. Never add an ID to that list.
 - `src/components/home/HomeClient.tsx` works out chapter numbers from IDs, but its slugs are typed. Check them whenever a chapter is split.
 - Run Python from `.venv`, which holds the exact package versions in `code/requirements.txt`. The machine's own Python lacks the solver libraries. Ask before installing anything that is not in that file, and before allowing another package in the browser.
 
@@ -299,7 +299,7 @@ A chapter is done when all of these are true. Check each one; do not assume it.
 - [ ] Every listing was run, shows its real output, and that output agrees with the text
 - [ ] Every interactive computes, matches the text, handles hard cases, and works by keyboard, on a phone, in dark mode and in print
 - [ ] Every fact about the world has a source that was opened
-- [ ] No quizzes, exercises, persona labels, hype or undefined terms
+- [ ] No quizzes, persona labels, hype or undefined terms, and exercises only if the chapter is in `WITH_EXERCISES`
 - [ ] Notation and running-case data match the rest of the book
 - [ ] The chapter's ID is out of `NOT_REBUILT`, `npm run check-content` passes, and `npm run check-links` opens every source
 - [ ] Known errors listed for this chapter in `roadmap.md` are fixed

@@ -38,7 +38,7 @@ Give a block a label when something refers to it: `<EquationBlock label="net-pro
 | `<Ref to="LP-08" />` | Chapter 13, as a link |
 | `<Ref to="LP-08" as="short" />` | Ch. 13 (`as` can be `short`, `long`, `number` or `title`) |
 | `<Ref to="#net-profit" />` | Eq. (45.1), a block in the same chapter |
-| `<Ref to="APP-03#net-profit" />` | Eq. (45.1), a block in another chapter |
+| `<Ref to="CASE-01#net-profit" />` | Eq. (45.1), a block in another chapter |
 | `<Ref to="LP-01..LP-10, SOL-02" />` | Chapters 8–15 and 41 |
 | `<Ref to="part:linear-programming" />` | Part II |
 
@@ -226,7 +226,7 @@ It writes `public/mathematical-optimization-textbook.pdf`, and `src/data/book-pd
 - **Numbers:** every rebuilt chapter had its numbers checked since it last changed.
 - **Derivations:** a `<Derivation>` holds two or more `<Step>` blocks, and every formula in it is typeset.
 - **Sources:** every source is complete and cited, and no year or licence stands without one. Exercises are left out.
-- **Banned components:** no quizzes or exercises. Chapters listed under `NOT_REBUILT` in `scripts/check-content.mjs` may keep theirs until they are rebuilt.
+- **Quizzes and exercises:** exercises only in the chapters listed under `WITH_EXERCISES` in `scripts/check-content.mjs`, for the reasons in `case-studies-prompt.md`. No quizzes; of those chapters, the ones under `NOT_REBUILT` may keep theirs until they are rebuilt.
 - **Interface:** no typed chapter numbers or unknown chapter slugs in `src/`, and no typed numbers in `code/`.
 
 `npm run check-links` does the same and also opens every external link and every source, so it needs the internet. For a paper it asks the DOI registry, because many publishers turn scripts away. The build does not run it.

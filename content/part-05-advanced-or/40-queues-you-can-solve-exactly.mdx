@@ -578,7 +578,7 @@ Then draw circles for 0, 1, 2 and 3 people, with arrows λ to the right and μ t
 
 *When would you not trust Erlang C?* When people give up, when the arrival rate changes within the period, when service times vary far more or less than an exponential time, or when the system does not stay open long enough to settle.
 
-*How would you staff a call center for tomorrow?* Forecast the calls for each half hour. Estimate the length of a call and the patience. Compute the number of agents for each half hour with Erlang A, using an earlier rate where the load rises quickly. Then cover these numbers with shifts, which is an integer program as in <Ref to="APP-09" />, and check the plan with a simulation of the day.
+*How would you staff a call center for tomorrow?* Forecast the calls for each half hour. Estimate the length of a call and the patience. Compute the number of agents for each half hour with Erlang A, using an earlier rate where the load rises quickly. Then cover these numbers with shifts, which is an integer program as in <Ref to="CASE-03" />, and check the plan with a simulation of the day.
 
 ## What to remember
 
@@ -595,7 +595,7 @@ Then draw circles for 0, 1, 2 and 3 people, with arrows λ to the right and μ t
 
 ## Where to go next
 
-<Ref to="STO-01" /> treats chains with any pattern of steps, and decisions in them. <Ref to="APP-09" /> turns the number of people needed in each part of the day into shifts. <Ref to="APP-01" /> faces the same trade between cost and randomness with goods instead of people. There, too, the buffer pays for uncertainty.
+<Ref to="STO-01" /> treats chains with any pattern of steps, and decisions in them. <Ref to="CASE-03" /> turns the number of people needed in each part of the day into shifts. <Ref to="APP-01" /> faces the same trade between cost and randomness with goods instead of people. There, too, the buffer pays for uncertainty.
 
 For more on the subjects of this chapter:
 

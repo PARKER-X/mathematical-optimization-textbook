@@ -121,7 +121,7 @@ This collapses an exponential search into an exact **$O(T^2)$ Dynamic Programmin
   caption="Wagner-Whitin exact DP recursion (F(t) = min cost to satisfy periods 1..t)."
 />
 
-Under **stochastic** periodic-review demand with fixed setup cost $K$, Herbert Scarf proved that optimal policies take the **$(s, S)$** form<Cite source="k-convex" />: whenever inventory drops to or below reorder point $s$, order up to $S$ ($q = S - I$). When capacities or Minimum Order Quantities (MOQs) enter (as in Project C, <Ref to="APP-09" />), ZIO can fail and we switch to the **MILP setup-linking formulation** $x_t \le M_t y_t$.
+Under **stochastic** periodic-review demand with fixed setup cost $K$, Herbert Scarf proved that optimal policies take the **$(s, S)$** form<Cite source="k-convex" />: whenever inventory drops to or below reorder point $s$, order up to $S$ ($q = S - I$). When capacities or Minimum Order Quantities (MOQs) enter (as in Project C, <Ref to="CASE-03" />), ZIO can fail and we switch to the **MILP setup-linking formulation** $x_t \le M_t y_t$.
 
 <PythonCode file="inventory_policies.py" />
 

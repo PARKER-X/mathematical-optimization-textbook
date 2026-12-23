@@ -16,7 +16,7 @@ readingTime: "24 min"
 
 Discrete optimization problems cannot use Simplex directly because their feasible points sit isolated on the integer grid $\mathbb{Z}^n$ rather than forming a smooth polygon. If we temporarily delete the integer constraint ($z_i \in \{0, 1\} \to 0 \le z_i \le 1$), we obtain the **LP Relaxation**:
 - **Why Beginners Need It:** The LP relaxation is much easier to solve than the integer problem and provides a **provable optimistic bound**—for maximization, the integer optimum can *never* exceed $Z_{\text{LP}}^*$ (and for minimization, can never drop below $Z_{\text{LP}}^*$).
-- **Why SaaS Engineers Care About Gap Tightness:** The difference $|Z_{\text{LP}}^* - Z_{\text{MILP}}^*|$ is the **integrality gap**. Weak Big-$M$ constants create huge gaps (`90%+`), forcing **Branch-and-Bound (<Ref to="IP-06" />)** and **Case Study 2 (<Ref to="APP-06" />)** to explore far more nodes than a tight formulation of the same problem would need.
+- **Why SaaS Engineers Care About Gap Tightness:** The difference $|Z_{\text{LP}}^* - Z_{\text{MILP}}^*|$ is the **integrality gap**. Weak Big-$M$ constants create huge gaps (`90%+`), forcing **Branch-and-Bound (<Ref to="IP-06" />)** and **Case Study 2 (<Ref to="CASE-02" />)** to explore far more nodes than a tight formulation of the same problem would need.
 
 <LPRelaxationBranchBoundViz problem="max x1 + 2x2; 2x1 + 2x2 <= 7; -x1 + 2x2 <= 2" />
 
