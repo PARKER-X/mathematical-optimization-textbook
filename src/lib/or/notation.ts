@@ -22,7 +22,7 @@ export function parseProblem(text: string): { problem: LinearProgram } | { error
   }
 }
 
-class Unreadable extends Error {}
+export class Unreadable extends Error {}
 
 type Terms = { terms: Map<string, Fraction>; constant: Fraction };
 
@@ -71,7 +71,7 @@ function read(text: string): LinearProgram {
   };
 }
 
-function plainSymbols(line: string) {
+export function plainSymbols(line: string) {
   return line
     .replace(/[₀-₉]/g, (digit) => String(digit.charCodeAt(0) - 0x2080))
     .replace(/[−–]/g, "-")
@@ -82,7 +82,7 @@ function plainSymbols(line: string) {
 }
 
 /** Reads a sum such as 2x1 - x2/3 + 4. */
-function readTerms(text: string, line: string): Terms {
+export function readTerms(text: string, line: string): Terms {
   const terms: Terms["terms"] = new Map();
   let constant = ZERO;
   let rest = text.trim();
@@ -112,7 +112,7 @@ function readTerms(text: string, line: string): Terms {
 }
 
 /** x1, x2, x10 by number. Other names in the order they appear. */
-function inOrder(names: string[]) {
+export function inOrder(names: string[]) {
   const parts = names.map((name) => /^([a-z]+)(\d+)$/i.exec(name));
   if (!parts.every((part) => part && part[1] === parts[0]![1])) return names;
   return [...names].sort((a, b) => Number(/\d+$/.exec(a)) - Number(/\d+$/.exec(b)));

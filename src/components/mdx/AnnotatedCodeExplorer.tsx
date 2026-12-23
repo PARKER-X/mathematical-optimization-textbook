@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { BookOpen, Check, Copy, Terminal } from "lucide-react";
 import { CodeOutput } from "./CodeOutput";
+import { RunPanel } from "./RunPanel";
 
 export interface LineGuide {
   lines: string;
@@ -18,6 +19,8 @@ interface AnnotatedCodeExplorerProps {
   /** Filled in from the file by src/lib/book.mjs, never typed. */
   code: string;
   output?: string;
+  /** For a listing that also runs in a browser: what that takes, as JSON */
+  run?: string;
   guides: LineGuide[];
 }
 
@@ -25,6 +28,7 @@ export function AnnotatedCodeExplorer({
   file,
   code,
   output,
+  run,
   guides,
 }: AnnotatedCodeExplorerProps) {
   const [activeIdx, setActiveIdx] = useState(0);
@@ -116,6 +120,7 @@ export function AnnotatedCodeExplorer({
             </div>
           </div>
           <CodeOutput output={output} />
+          {run && <RunPanel file={file} code={code} changed={false} output={output} {...JSON.parse(run)} />}
         </div>
 
         {/* Right: Line-by-Line Guide */}

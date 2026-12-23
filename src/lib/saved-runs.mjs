@@ -69,11 +69,24 @@ export function savedRuns(folder, command) {
     return first.endsWith(` ${fingerprint(file, output, input, code)}`) ? output : null;
   }
 
+  /** Stands for the file, those it imports and its output, or null if anything changed since it was run. */
+  function fingerprintOf(/** @type {string} */ file) {
+    return savedOutput(file) === null ? null : (read(`${file}.out`).split("\n")[0].split(" ").at(-1) ?? null);
+  }
+
+  /** The text of every file beside this one that it needs, by name. */
+  function beside(/** @type {string} */ file) {
+    const files = new Set([file]);
+    for (const name of files) for (const other of localImports(name)) files.add(other);
+    files.delete(file);
+    return Object.fromEntries([...files].map((name) => [path.posix.basename(name), read(name)]));
+  }
+
   /** @param {string} file @param {string} output @param {string} [input] */
   function saveOutput(file, output, input = "") {
     const header = `# Saved by "${command}". Do not edit. ${fingerprint(file, output, input, read(file))}`;
     fs.writeFileSync(path.join(root, `${file}.out`), `${header}\n${output}\n`);
   }
 
-  return { read, list, siblings, localImports, savedOutput, saveOutput };
+  return { read, list, siblings, localImports, beside, savedOutput, fingerprintOf, saveOutput };
 }

@@ -704,7 +704,8 @@ Update this table in the same commit as the chapter. States: `planned`, `draftin
 | P4 | done | | `verify/`, run by `npm run verify`, rules in the README. The build requires it for every rebuilt chapter. Tried on the old text of LP-05, whose script can be reused in the pilot |
 | P5 | done | | `src/lib/or/`, tested by `npm test` against answers from `npm run trusted`, described in the README. It has what the interactives of today and LP-05 need; each later chapter adds its own algorithms. Of the case studies only the facility network uses it, and the others move when their chapters are rebuilt |
 | P6 | done | | Kit in `src/components/kit/`, described in the README. `src/components/widgets.tsx` loads each widget only where it is used, and `scripts/check-pages.mjs` checks that in every build: a typical chapter now downloads 420 KB of uncompressed JavaScript instead of 960. The sections on the page of PROD-03 load the same way but keep their old look until that chapter is rebuilt |
-| P7–P10 | planned | | Wave 0 |
+| P7 | done | | `SolverLab` solves any model a reader types with HiGHS, in `src/lib/solver/`; first shown in SOL-02. Listings get a Run button when `npm run code` could run them in Pyodide: 45 of 52 do. OR-Tools, Pyomo, FastAPI and Pydantic are not offered there. Described in the README under "Running in the Browser" |
+| P8–P10 | planned | | Wave 0 |
 | LP-05 | planned | `simplex-algorithm-first-principles` | Pilot |
 | STO-03 | planned | | Pilot; new slug, since `markov-chains-queuing-and-mdps` stays with STO-01 |
 | PROD-03 | planned | `end-to-end-optimization-saas-project` | Pilot |

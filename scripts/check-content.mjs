@@ -61,7 +61,7 @@ const FRONTMATTER = {
 };
 
 /** Attributes that hold code or TeX. Every other attribute is shown to readers as it is. */
-const SOURCE_ATTRIBUTES = new Set(["tex", "code", "output", "chart"]);
+const SOURCE_ATTRIBUTES = new Set(["tex", "code", "output", "run", "chart"]);
 
 /** Languages that belong in a file in code/, not in a ``` block. */
 const CODE_LANGUAGES = /^(?:python|py|typescript|ts|javascript|js|sql)$/;

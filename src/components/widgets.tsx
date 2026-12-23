@@ -35,6 +35,11 @@ export const DataFlowMatrixSection = dynamic(() => import("./interactive/DataFlo
 export const TwelveLessonCourse = dynamic(() => import("./interactive/TwelveLessonCourse").then((file) => file.TwelveLessonCourse));
 export const LiveLabSimulator = dynamic(() => import("./interactive/LiveLabSimulator").then((file) => file.LiveLabSimulator));
 
+/** Shown by SolverLab in ./mdx, which solves the first model when the site is built */
+export const SolverView = dynamic(() => import("./interactive/SolverView").then((file) => file.SolverView));
+/** Shown by PythonCode in ./mdx for listings that also run in a browser */
+export const PythonCell = dynamic(() => import("./mdx/PythonCell").then((file) => file.PythonCell));
+
 export const AnnotatedCodeExplorer = dynamic(() => import("./mdx/AnnotatedCodeExplorer").then((file) => file.AnnotatedCodeExplorer));
 export const StepDerivation = dynamic(() => import("./mdx/StepDerivation").then((file) => file.StepDerivation));
 export const QuickCheck = dynamic(() => import("./mdx/QuickCheck").then((file) => file.QuickCheck));
