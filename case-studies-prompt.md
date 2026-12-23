@@ -65,6 +65,7 @@ History, surveys, comparisons of tools, and chapters about running a product fai
 | SOL-01 The tools, SOL-08 Solver trouble | none | A survey and a troubleshooting guide |
 | CASE-01 to CASE-05 Case studies | none | The stages above take their place |
 | PROD-03, PROD-05, PROD-09 Products | none | Decisions and working code, not problems with one answer |
+| PROD-14 End-to-end project | stay, with the quizzes | The owner wanted the first version of PROD-03 back exactly as it was |
 | LP-05, STO-03 | none | Already rebuilt, with worked examples and interactives in their place |
 | All other chapters | stay | Each teaches a calculation, a proof, a formulation or a program |
 

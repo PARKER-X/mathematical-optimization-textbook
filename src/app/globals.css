@@ -115,6 +115,17 @@ body {
   font-weight: 500;
 }
 
+/* Lines of a code viewer are not words in a sentence */
+.prose :not(pre) > code.whitespace-pre {
+  background: none;
+  padding: 0;
+}
+
+/* A web address can be longer than a phone is wide */
+.prose a {
+  overflow-wrap: anywhere;
+}
+
 /* Shiki dual-theme support */
 .shiki-wrapper pre {
   margin: 0;

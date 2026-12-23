@@ -37,7 +37,7 @@ export function SiteHeader({
 
   return (
     <header className="no-print sticky top-0 z-40 border-b-[1.5px] border-[var(--border-color)] bg-paper/95 backdrop-blur supports-[backdrop-filter]:bg-paper/85">
-      <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-1.5 sm:gap-2 px-3 sm:px-6">
+      <div className={`mx-auto flex h-14 ${showReadingControls ? "max-w-[1920px] lg:pr-[18px]" : "max-w-[1400px]"} items-center justify-between gap-1.5 sm:gap-2 px-3 sm:px-6`}>
         <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
           {showReadingControls && onOpenLeftDrawer && (
             <button

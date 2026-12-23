@@ -55,7 +55,7 @@ This is what turned up while planning. It is not a full audit: every old chapter
 
 - Every `<QuickCheck>` and `<NumericCheck>`.
 - The exercises of every chapter that has nothing to practice, such as history, surveys of tools, products and case studies. Done: they are gone from 14 chapters and 36 keep them. The rule and the list are in `case-studies-prompt.md`.
-- The quizzes inside `ProjectExplorer`, `TwelveLessonCourse` and `src/data/optSaasProject.ts`. Done: all three went when PROD-03 was rebuilt.
+- The quizzes inside `ProjectExplorer`, `TwelveLessonCourse` and `src/data/optSaasProject.ts`. They went when PROD-03 was rebuilt, and came back with PROD-14, which the owner wanted as it was.
 - Then the two check components and their handling in `scripts/generate-assets.mjs`.
 
 Nothing useful is thrown away. Many of the 256 solutions hold explanations the chapters lack. When a chapter is rebuilt, it keeps at most five exercises, and the good explanations among the others are rewritten as worked examples inside the explanation.
@@ -646,6 +646,10 @@ Battery and fleet charging, using LP-02, UNC-02 and APP-12.
 First pilot and its success test; integrating with ERP and spreadsheets; contracts and responsibility for decisions; growing from one customer; language models as the interface, with the solver as the source of truth.
 *Interactive:* chat request turned into a checked model change.
 
+**PROD-14 · End-to-end optimization SaaS project** (the first version of PROD-03 · done)
+Back at the owner's wish, unchanged: the explorer for every file of `opt_saas/`, the solver graph, the console to try the API, the twelve lessons, the simulator, and its quizzes and exercises. Do not rebuild or remove it without asking.
+*Interactive:* all of the above.
+
 ### Part 15. Career
 
 **CAR-01 · Jobs in operations research** (new · wave 2)
@@ -724,4 +728,5 @@ Update this table in the same commit as the chapter. States: `planned`, `draftin
 | STO-03 | in review | `queues-you-can-solve-exactly` | Pilot. Waits for the owner to read it. New slug, since `markov-chains-queuing-and-mdps` stays with STO-01. Random arrivals and exponential times are introduced briefly here, because STO-02 does not exist yet, and the variability of service times is only mentioned, because it belongs to STO-04. When those exist, add references to them, and to STO-08 for simulation |
 | PROD-03 | in review | `end-to-end-optimization-saas-project` | Pilot. Waits for the owner to read it. The `opt_saas/` service in `code/` is new, and its own programs run it and break it on purpose. The listings of PROD-05 still belong to the old version, with Redis, and must be fitted to this one. The warehouse and portfolio models are no longer in the service, because other chapters already show them |
 | PROD-09 | in review | unchanged | Waits for the owner to read it. The four blueprints gave way to one complete product, `cutopt/` in `code/`, at the owner's wish: Python, FastAPI, Pydantic and React, no Redis, a folder for each part, deployment on Vercel. RosterPulse, RouteLite and PeakShave are short ideas at the end; their old code is in Git. Built and tested here, also with PostgreSQL and `vercel build`, but never deployed to an account |
+| PROD-14 | done | `optimization-saas-from-math-to-production` | The chapter that PROD-03 replaced, restored from Git with its five interactives and `src/data/optSaasProject.ts`. Only its ID, its address and the missing reading time differ |
 | CASE-01 to CASE-05 | in review | unchanged | Waits for the owner to read them. The IDs were APP-03, 06, 09, 12 and 15, which the plan needs for chapters of part 12. Each case is described once as data in `src/lib/cases/studies/`, and the page, the interactives and the tests read it there. The reader's own model is tested exactly for eight of the ten cases. The advertising and portfolio cases have curved goals, which the editor cannot read, so they have a derivation and a curve to explore instead |

@@ -44,6 +44,6 @@ export const PARTS = [
   {
     key: "optimization-saas",
     title: "Building Optimization SaaS",
-    chapters: ["PROD-03", "PROD-05", "PROD-09"],
+    chapters: ["PROD-03", "PROD-05", "PROD-09", "PROD-14"],
   },
 ];

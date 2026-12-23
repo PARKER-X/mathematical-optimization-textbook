@@ -103,7 +103,7 @@ export function ReadingShell({
       </div>
 
       <div
-        className={`mx-auto flex w-full max-w-[1400px] flex-1 px-4 sm:px-6 py-6 print:p-0 ${
+        className={`mx-auto flex w-full max-w-[1920px] flex-1 px-4 sm:px-6 lg:pr-3 py-6 print:p-0 ${
           leftCollapsed ? "gap-3" : "gap-5"
         }`}
       >
@@ -141,7 +141,7 @@ export function ReadingShell({
 
         {/* Desktop Right Sidebar */}
         <aside className="no-print hidden lg:block w-[216px] shrink-0">
-          <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pl-1.5">
+          <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pl-1.5 pr-1.5 [scrollbar-width:thin]">
             <RightSidebar headings={headings} slug={currentSlug} />
           </div>
         </aside>
