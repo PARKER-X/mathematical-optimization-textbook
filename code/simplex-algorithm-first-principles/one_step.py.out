@@ -1,0 +1,13 @@
+# Saved by "npm run code". Do not edit. 89581d7c67437651
+basis: idle machining = 100, idle assembly = 80
+  hours are worth [0. 0.]  profit 0.0
+  reduced costs [40. 50.  0.  0.]
+  pumps enters, d = [1. 2.], step 40, idle assembly leaves
+basis: idle machining = 60, pumps = 40
+  hours are worth [ 0. 25.]  profit 2000.0
+  reduced costs [ 15.   0.   0. -25.]
+  valves enters, d = [1.5 0.5], step 40, idle machining leaves
+basis: valves = 40, pumps = 20
+  hours are worth [10. 20.]  profit 2600.0
+  reduced costs [  0.   0. -10. -20.]
+  nothing improves: optimal

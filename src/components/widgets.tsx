@@ -15,6 +15,7 @@ export const GradientDescentViz = dynamic(() => import("./math-viz/GradientDesce
 export const ConvexVsNonconvexViz = dynamic(() => import("./math-viz/ConvexVsNonconvexViz").then((file) => file.ConvexVsNonconvexViz));
 export const LPRelaxationBranchBoundViz = dynamic(() => import("./math-viz/LPRelaxationBranchBoundViz").then((file) => file.LPRelaxationBranchBoundViz));
 export const SimplexVertexViz = dynamic(() => import("./math-viz/SimplexVertexViz").then((file) => file.SimplexVertexViz));
+export const EdgeWalkViz = dynamic(() => import("./math-viz/EdgeWalkViz").then((file) => file.EdgeWalkViz));
 export const KKTViz = dynamic(() => import("./math-viz/KKTViz").then((file) => file.KKTViz));
 export const ConstraintBuilderLab = dynamic(() => import("./math-viz/ConstraintBuilderLab").then((file) => file.ConstraintBuilderLab));
 export const BigMRelaxationGapViz = dynamic(() => import("./math-viz/BigMRelaxationGapViz").then((file) => file.BigMRelaxationGapViz));

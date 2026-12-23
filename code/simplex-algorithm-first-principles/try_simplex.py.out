@@ -1,0 +1,11 @@
+# Saved by "npm run code". Do not edit. 36398326477bf23c
+Two products: optimal after 2 pivots
+  plan (40, 20)
+  profit 2600, one more hour is worth (10, 20)
+Three products: optimal after 3 pivots
+  plan (30, 25, 0)
+  profit 2450, one more hour is worth (0, 25, 15)
+Overtime without a limit: unbounded after 3 pivots
+  plan (0, 100, 0, 120)
+  keep moving by (0, 1, 1, 2): each time 12 USD more
+Every answer passed its proof
