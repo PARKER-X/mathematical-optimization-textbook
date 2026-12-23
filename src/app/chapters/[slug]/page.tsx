@@ -7,7 +7,7 @@ import remarkMath from "remark-math";
 import remarkGfm from "remark-gfm";
 import rehypeKatex from "rehype-katex";
 import katex from "katex";
-import { ArrowLeft, Clock, Target } from "lucide-react";
+import { ArrowLeft, Target } from "lucide-react";
 import {
   getAdjacentChapters,
   getAllChaptersMeta,
@@ -70,11 +70,6 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
             CH. {String(chapter.chapterNumber).padStart(2, "0")}
           </span>
           <span>{chapter.partTitle}</span>
-          <span>·</span>
-          <span className="inline-flex items-center gap-1">
-            <Clock className="h-3 w-3" />
-            {chapter.readingTime}
-          </span>
         </div>
 
         <h1 className="font-serif text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">

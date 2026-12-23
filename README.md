@@ -22,7 +22,7 @@ npm run dev
 ```
 
 ## Adding a New Chapter
-1. Create a new `.mdx` file in a `content/part-XX-.../` directory with frontmatter (`id`, `title`, `slug`, `description`, `learningObjectives`, `prerequisites`, `readingTime`).
+1. Create a new `.mdx` file in a `content/part-XX-.../` directory with frontmatter (`id`, `title`, `slug`, `description`, `learningObjectives`, `prerequisites`).
 2. Add its `id` to `src/data/book-order.mjs` at the position where it belongs. That list alone sets the order and the numbers; file and folder names do not.
 3. Write `verify/<slug>.py` and run `npm run verify` until every number is accounted for.
 4. Run `npm run check-content` and fix what it reports.

@@ -65,7 +65,6 @@ const FRONTMATTER = {
   description: [isText, "text"],
   learningObjectives: [isList, "a list of text"],
   prerequisites: [isList, "a list of text"],
-  readingTime: [(value) => /^\d+ min$/.test(value), 'a time such as "20 min"'],
 };
 
 /** Attributes that hold code or TeX. Every other attribute is shown to readers as it is. */

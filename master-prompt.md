@@ -223,7 +223,7 @@ Use the running cases from `roadmap.md` with exactly the data given there. Intro
 
 ## 11. Working in this repository
 
-**Chapter files.** `content/part-XX-…/NN-slug.mdx` with frontmatter `id`, `title`, `slug`, `description`, `learningObjectives`, `prerequisites`, `readingTime`. The `id` is the roadmap ID, and its place in `src/data/book-order.mjs` sets the chapter's number. Keep an existing slug when you rebuild a chapter.
+**Chapter files.** `content/part-XX-…/NN-slug.mdx` with frontmatter `id`, `title`, `slug`, `description`, `learningObjectives`, `prerequisites`. No reading times, here or anywhere else. The `id` is the roadmap ID, and its place in `src/data/book-order.mjs` sets the chapter's number. Keep an existing slug when you rebuild a chapter.
 
 **Numbers and references.** Never type a chapter, equation, theorem, figure or example number. Label the block and refer to it with `<Ref to="LP-08" />` or `[[LP-08]]`; the README has the full syntax. A broken reference stops the build. When a chapter splits, search for its ID and point each reference at the half that now holds the topic.
 

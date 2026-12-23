@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
-  Clock,
   Compass,
   Download,
   ExternalLink,
@@ -1039,25 +1038,19 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                             <Link
                               key={ch.slug}
                               href={`/chapters/${ch.slug}`}
-                              className="flex items-start justify-between gap-4 px-5 py-3.5 hover:bg-[var(--bg-subtle)]/70 transition-colors"
+                              className="block px-5 py-3.5 hover:bg-[var(--bg-subtle)]/70 transition-colors"
                             >
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-2">
-                                  {done && (
-                                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                                  )}
-                                  <span className="font-semibold text-sm text-ink">
-                                    Chapter {ch.chapterNumber}: {ch.title}
-                                  </span>
-                                </div>
-                                <p className="mt-1 text-xs text-muted line-clamp-2">
-                                  {ch.description}
-                                </p>
+                              <div className="flex items-center gap-2">
+                                {done && (
+                                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                                )}
+                                <span className="font-semibold text-sm text-ink">
+                                  Chapter {ch.chapterNumber}: {ch.title}
+                                </span>
                               </div>
-                              <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted font-mono">
-                                <Clock className="h-3 w-3" />
-                                {ch.readingTime}
-                              </span>
+                              <p className="mt-1 text-xs text-muted line-clamp-2">
+                                {ch.description}
+                              </p>
                             </Link>
                           );
                         })}
