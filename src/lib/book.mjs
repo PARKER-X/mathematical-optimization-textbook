@@ -4,7 +4,7 @@ import matter from "gray-matter";
 import { PARTS } from "../data/book-order.mjs";
 import { browserRun } from "./browser-runs.mjs";
 import { citeSources } from "./citations.mjs";
-import { listings as files, readListing } from "./listings.mjs";
+import { listings as files, projectOf, readListing } from "./listings.mjs";
 import { chapterNumber, formatRef, refText, resolvePlace } from "./numbering.mjs";
 
 /**
@@ -175,7 +175,7 @@ function insertListings(text, slug, listings, report) {
  */
 function inBrowser(file, output) {
   // Code that is not run at all says so itself, and a file that prints nothing has nothing to show
-  if (!output) return {};
+  if (!output || projectOf(file)) return {};
   const record = browserRun(file);
   if (!record) throw new Error(`code/${file} has not been tried in the browser's Python since it or that changed; run "npm run code"`);
   if (record.needs) return { run: JSON.stringify({ beside: files.beside(file), packages: record.needs }) };

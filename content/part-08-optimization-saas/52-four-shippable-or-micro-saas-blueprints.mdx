@@ -1,237 +1,841 @@
 ---
 id: PROD-09
-title: "Four Shippable OR Micro-SaaS Blueprints: CutOpt, RosterPulse, RouteLite & PeakShave"
+title: "Build a Complete Micro-SaaS: CutOpt, from Problem to Deployment"
 slug: "four-shippable-or-micro-saas-blueprints"
-description: "Four complete, shippable Operations Research Micro-SaaS project blueprints—CutOpt (1D/2D cutting stock via HiGHS column generation), RosterPulse (clinic & field-tech CP-SAT shift scheduling), RouteLite (VRPTW courier dispatch via OR-Tools), and PeakShave (commercial battery & EV fleet demand-ratchet LP)—complete with mathematical formulations, verified worked examples, runnable FastAPI/Pydantic kernels, and SaaS pricing tiers."
+description: "Take one small optimization product all the way: the business problem, the requirements, the architecture, every file of the backend, the frontend and the optimizer, the tests, and the deployment on Vercel. Then pick your own product from a list of ideas."
 learningObjectives:
-  - "Formulate and implement 1D cutting-stock column generation + pattern MILP rounding in HiGHS (CutOpt)."
-  - "Build a constraint-aware shift scheduler with forbidden turnaround rules and fairness penalties using OR-Tools CP-SAT (RosterPulse)."
-  - "Deploy a time-window Vehicle Routing Problem (VRPTW) microservice with vehicle capacities and disjunction drop penalties (RouteLite)."
-  - "Optimize commercial battery dispatch under time-of-use tariffs and monthly demand ratchets via HiGHS LP (PeakShave)."
+  - "Turn a complaint from a workshop into a problem statement, requirements that can be checked, and a list of what to leave out."
+  - "Lay out a small product in folders so that the optimizer, the backend and the frontend can change without each other."
+  - "Build the backend with FastAPI, Pydantic and SQLAlchemy, and the screen with React, and test both."
+  - "Write a cutting optimizer with column generation that proves how good its plan is and checks it before anyone sees it."
+  - "Deploy the whole product as one project on Vercel, with a database, and know what to do when a version is bad."
 prerequisites:
-  - "[[PROD-03]] (opt_saas/ Architecture)"
-  - "[[PROD-05]] (Production Billing, Workers & IIS UX)"
+  - "[[PROD-03|title]]"
+  - "[[IP-03|title]]"
 ---
 
-## 1. Why Vertical Micro-SaaS Wins in Operations Research
+## Saturday at the saw
 
-General-purpose *"send us an LP matrix over REST"* APIs rarely build sustainable businesses—operations managers do not know what a sparse CSC matrix is, and OR engineers already have `scipy` and `ortools` in Python. The highest-margin OR software products wrap **one specific recurring operational pain** inside a domain-native UI while reusing the exact asynchronous `opt_saas/` infrastructure from <Ref to="PROD-03, PROD-05" /> (Pydantic ingress guards, Postgres RLS + `dataset_versions`, tiered ARQ workers, Stripe metering, and Phase-I IIS action cards).
+A workshop with six people builds gates and railings from steel bars. A bar is 20 feet long and costs 64 USD. On Saturday morning the owner stands at the saw with a pencil and a list: six gates, and for each gate a post, two rails, two braces and two feet. They write the longest pieces on the first bars, fit the short ones in where there is room, and count. Seven new bars, and three old offcuts from the rack.
 
-| Blueprint | Vertical & Buyer | Core Engine | Value Metric Sold |
-| :--- | :--- | :--- | :--- |
-| **CutOpt** | Metal fabrication, cabinetry, glass & pipe shops | HiGHS Column Generation + Pattern MILP | Material saved per order |
-| **RosterPulse** | Urgent-care clinics, field-service HVAC/telecom teams | OR-Tools CP-SAT | Zero illegal turnarounds + hours saved weekly |
-| **RouteLite** | Medical couriers, cold-chain vans, last-mile fleets | OR-Tools VRPTW | On-time SLA rate + fleet miles cut |
-| **PeakShave** | Warehouses, EV fleet depots, cold-storage plants | HiGHS LP + Demand Ratchet | Monthly utility peak-demand charge cut (`USD/kW`) |
+Six new bars would have been enough.
 
-<ImportantNote title="Single-File Sync Handlers vs. Production ARQ Workers">
-For single-file readability, each blueprint below exposes a compact synchronous FastAPI endpoint (`def api_*`) so you can run it standalone with `uvicorn`. In production, drop the pure `solve_*` kernel functions straight into <Ref to="PROD-05" />'s asynchronous `202 Accepted` gateway, Postgres RLS audit ledger, and isolated `RLIMIT_AS` ARQ worker pool (`worker_pool.py`).
-</ImportantNote>
+Nobody made a mistake. The owner did what every careful person does, and it took half an hour. But this happens for every job, the steel is paid for by the bar, and the short ends go to the scrap dealer. This chapter builds a product for that owner. It is called CutOpt, and you will see all of it: the reasoning before the first line of code, every file that runs, the tests, and the steps that put it on the internet.
 
----
+We go in the order in which such a product is made:
 
-## 2. Blueprint 1: CutOpt — 1D/2D Sheet & Bar Cutting-Stock Micro-SaaS
+1. What is the problem, and is it worth solving?
+2. What must the product do, and what not?
+3. Which parts does it have, and how do they talk?
+4. Where does each file go?
+5. The backend, then the frontend, then the optimizer.
+6. Tests and deployment.
+7. The first customer who pays.
 
-### CutOpt: Business Pain & Mathematical Formulation
-Fabricators cut standard stock lengths $L$ (for instance, $100\text{ in}$ steel bars or $240\text{ in}$ aluminum extrusions) to fulfill customer order quantities $d_i$ of smaller piece lengths $w_i \le L$. Cutting the pieces in whatever order they arrive leaves offcuts that nobody can use.
+It is a **micro-SaaS**: software as a service, small enough that one or two people can build it, run it and answer every customer. We use Python with FastAPI and Pydantic, React, one database, and nothing else. You should be able to read Python and have seen a little JavaScript. What a linear program is, you know from <Ref to="LP-01" />.
 
-In the **Gilmore–Gomory Column Generation** formulation<Cite source="gilmore-gomory-1961" />, each feasible cutting pattern $p \in \mathcal{P}$ cuts $a_{ip} \in \mathbb{Z}_{\ge 0}$ pieces of item $i$ from one stock bar ($\sum_i w_i a_{ip} \le L$). Let $x_p \ge 0$ be the number of stock bars cut using pattern $p$:
+## The business problem
 
-<EquationBlock
-  tex="\begin{aligned}
-\text{(Master LP)} \quad & \min_{x \ge 0} \sum_{p \in \mathcal{P}} x_p \quad \text{s.t.} \quad \sum_{p \in \mathcal{P}} a_{ip} x_p \ge d_i \;\; \forall i \in \{1,\dots,m\} \\
-\text{(Pricing Subproblem)} \quad & \max_{a \in \mathbb{Z}_{\ge 0}^m} \sum_{i=1}^{m} \pi_i a_i \quad \text{s.t.} \quad \sum_{i=1}^{m} w_i a_i \le L
-\end{aligned}"
-  label="cutting-stock"
-  caption="CutOpt Gilmore–Gomory Master LP and Knapsack Pricing Subproblem; any pattern with reduced cost 1 - sum(pi_i a_i) < 0 enters the basis before final integer MILP rounding."
-/>
+Write the problem down before thinking about a solution. One page is enough, and it answers five questions.
 
-- **Extending to 2D Sheets (Plywood / Glass / Sheet Metal):** Generate 1D horizontal strips of height $h_k$ via the same knapsack pricing loop, then pack strips across sheet height $H$ (**2-stage guillotine cutting**), matching real CNC panel saws cleanly.
+*Who has the problem?* Small metal shops that buy bars, tubes or profiles in fixed lengths and cut them into pieces. The same problem exists for wood, window frames, pipes and cable.
 
-<WorkedExample title="CutOpt Exact Trim Reduction on 100-Inch Steel Bars">
+*What happens today?* Somebody plans the cuts by hand, on paper or in a spreadsheet, usually from the longest piece to the shortest.
 
-A shop stocks $L = 100\text{ in}$ steel bars and receives an order for $d = (3, 4, 5)$ pieces of lengths $w = (45, 36, 31)\text{ in}$.
+*What does it cost them?* Steel that ends as scrap, and the time of a person who could be building gates.
 
-1. **Naive Single-Width Cutting:** Cutting only one part type per bar yields $\lfloor 100/45 \rfloor = 2$, $\lfloor 100/36 \rfloor = 2$, and $\lfloor 100/31 \rfloor = 3$ pieces per bar, consuming $\lceil 3/2 \rceil + \lceil 4/2 \rceil + \lceil 5/3 \rceil = 2 + 2 + 2 = 6$ bars ($600\text{ in}$ total, $166\text{ in}$ waste = $27.7\%$).
-2. **Column Generation + Pattern MILP:** Total required length is $3(45) + 4(36) + 5(31) = 434\text{ in}$, giving a hard lower bound of $\lceil 434 / 100 \rceil = 5$ bars. One plan that reaches it is:
-   - $2$ bars of pattern `(1x45, 1x36, 0x31)` (used $81\text{ in}$, trim waste $19\text{ in}$ each);
-   - $1$ bar of pattern `(1x45, 0x36, 1x31)` (used $76\text{ in}$, trim waste $24\text{ in}$);
-   - $2$ bars of pattern `(0x45, 1x36, 2x31)` (used $98\text{ in}$, trim waste $2\text{ in}$ each).
-3. **Verification:** Delivered pieces equal $(2+1, 2+2, 1+4) = (3, 4, 5)$ using only **5 stock bars** ($500\text{ in}$ total, `66 in` total trim waste = `13.2%`), saving 1 full steel bar (`16.7%` material reduction).
+*What would be better?* They type in the list of pieces, get a plan within seconds, print it and take it to the saw.
 
+*How will we know that it worked?* The shop buys fewer bars for the same jobs, and the plan at the saw is ours and not the pencil's.
+
+### Is it worth paying for?
+
+An idea is not a business until this question has a number. Do not guess it with hopes. Take a cautious estimate of the saving, and look at what it is worth to one shop.
+
+<WorkedExample label="worth" title="What one shop gains in a month">
+Suppose a shop buys 150 bars a month at 64 USD each. That is 9,600 USD of steel. Suppose also that the owner plans 8 hours a month and that an hour of theirs is worth 40 USD.
+
+*Steel.* Against somebody who plans carefully, longest pieces first, our optimizer saves a few percent. We will measure this below, and it is not the thirty percent that some advertisements promise. Take 2%:
+
+$$
+0.02 \cdot 9{,}600 = 192 \text{ USD}.
+$$
+
+*Time.* If typing in a list takes half as long as planning it, 4 hours are saved:
+
+$$
+4 \cdot 40 = 160 \text{ USD}.
+$$
+
+Together that is 352 USD a month. With a price of 49 USD, the shop keeps about seven times what it pays.
+
+*And a smaller shop?* If only the steel counts, the price is earned back from
+
+$$
+\frac{49}{0.02 \cdot 64} \approx 38.3,
+$$
+
+so from 39 bars a month. A shop that buys ten bars a month should keep its pencil. Say so on your website. It saves both of you a disappointment.
 </WorkedExample>
 
-<PythonCode file="cutopt_service.py" />
+The numbers of the shop are made up, but the calculation is the one to do with a real one. Ask five shops for their bills and for one real cutting list each before you write code. If you plan those five lists by hand with a solver and send back the results, you have done your first pilot. If nobody wants to see them, you have saved yourself three months.
 
-Running it on the worked example above:
+## From the problem to requirements
 
-<PythonCode file="cutopt_demo.py" />
+Here is what the owner says when we ask how a good Saturday would look:
 
-The program finds a different plan from the one above, also with 5 bars. Several plans tie.
+> "I'd type in what I need and it tells me how to cut it. I still have offcuts from last time, it should use those first. The saw eats an eighth of an inch every time. My lengths are like fifty-four and three quarters. I want to print it, the computer stays in the office. And I don't want the shop down the road to see my jobs."
 
-The last step matters. Column generation finds the patterns that the LP needs, and the LP may cut fractions of a bar. Here it stops with four patterns, and the best whole-number plan using only those four takes 6 bars. Letting the final MILP choose from every full pattern brings it down to 5, which the lower bound proves is the fewest possible.
+Every sentence holds something the product must do. Turn each into a **requirement**: one statement about the product that somebody else could check.
 
-| CutOpt Tier | Monthly Price | Included Quotas | Target Buyer |
+| | They said | The product must | How we check it |
 | :--- | :--- | :--- | :--- |
-| **Shop Starter** | `49 USD/mo` | 1D bars, up to 50 SKUs/job, PDF shop floor cut tickets | Custom cabinetry & welding shops |
-| **Millwork Pro** | `149 USD/mo` | 1D + 2D guillotine sheets, remnant inventory reuse, CSV/DXF export | Glass, aluminum & panel fabricators |
-| **Factory Enterprise** | `499 USD/mo` | ERP webhook sync, multi-mill stock pooling, 10 concurrent workers | Multi-plant manufacturing groups |
+| R1 | "tells me how to cut it" | give a plan that cuts every piece ordered, at the lowest cost it can find | count the plan again, and compare small orders with trying everything |
+| R2 | "use those first" | cut from several kinds of bars, each with a price and a number in stock | offcuts cost nothing and are used before new bars |
+| R3 | "an eighth of an inch" | count the width of the blade for each cut | two halves of a bar do not fit if the blade needs more than what is left |
+| R4 | "fifty-four and three quarters" | take lengths as people write them, without rounding | every length can be written and read again unchanged |
+| R5 | "print it" | print a page that shows how often to cut which bar, and how | look at the printed page |
+| R6 | "the shop down the road" | show each customer only their own lists | a second customer asks for the first one's list and gets nothing |
 
----
+Some requirements nobody says, because they seem self-evident. They are the ones that hurt later:
 
-## 3. Blueprint 2: RosterPulse — Constraint-Aware Clinic & Field-Tech Scheduler
-
-### RosterPulse: Business Pain & Mathematical Formulation
-Clinic directors and field-service dispatchers spend hours reconciling shift coverage rules, maximum weekly hours, certified skill coverage, and labor regulations forbidding "clopening" (a night shift immediately followed by a morning shift).
-
-Let $x_{e,d,s} \in \{0, 1\}$ equal $1$ if employee $e \in \mathcal{E}$ works shift $s \in \{\text{morning}, \text{night}\}$ on day $d \in \{0, \dots, D-1\}$, with shift length $h_s$ and required headcount $R_{d,s}$:
-
-<EquationBlock
-  tex="\begin{aligned}
-\min_{x \in \{0,1\}} \quad & \sum_{e,d,s} w_{e,d,s}^{\text{pref}} x_{e,d,s} + \lambda \left(H_{\max}^{\text{worked}} - H_{\min}^{\text{worked}}\right) \\
-\text{s.t.} \quad & \sum_{e \in \mathcal{E}} x_{e,d,s} = R_{d,s} \;\;\forall d,s, \qquad \sum_{s} x_{e,d,s} \le 1 \;\;\forall e,d \\
-& x_{e,d,\text{night}} + x_{e,d+1,\text{morning}} \le 1 \;\;\forall e,\, d \le D-2 \\
-& \sum_{d,s} h_s x_{e,d,s} \le H_{\text{cap}} \;\;\forall e
-\end{aligned}"
-  label="clinic-roster"
-  caption="RosterPulse CP-SAT integer formulation balancing exact shift coverage, single-shift-per-day, anti-clopening rest, weekly hour caps, and fairness spread."
-/>
-
-Coverage is an equality for a reason. With $\ge$, the model could schedule people nobody needs, because extra hours cost nothing in this objective: a roster where everyone works twice as long is just as fair. The equality never rules out a workable roster, since taking an extra person off a shift breaks none of the other constraints.
-
-<WorkedExample title="2-Day Clinic Roster with Forbidden Night-to-Morning Turnaround">
-
-Consider $4$ clinicians (`E0..E3`), $D = 2$ days, $2$ shifts per day (`morning = 8 hr`, `night = 8 hr`), demand $R_{d,s} = 1$ clinician per shift ($4$ total shift-slots), and weekly cap $H_{\text{cap}} = 16\text{ hr}$.
-
-- Suppose `E0` works `Day 0 night`. The turnaround constraint $x_{0,0,\text{night}} + x_{0,1,\text{morning}} \le 1$ blocks `E0` from `Day 1 morning`.
-- Assigning `E0 -> Day 0 night`, `E1 -> Day 0 morning`, `E2 -> Day 1 morning`, and `E3 -> Day 1 night` covers all $4$ shift-slots, gives every clinician exactly $8\text{ hr}$ ($H_{\max}^{\text{worked}} - H_{\min}^{\text{worked}} = 0$ fairness spread!), and guarantees zero clopenings.
-
-</WorkedExample>
-
-<PythonCode file="rosterpulse_service.py" />
-
-Running it on the worked example above:
-
-<PythonCode file="rosterpulse_demo.py" />
-
-| RosterPulse Tier | Monthly Price | Included Quotas | Target Buyer |
+| | Nobody said it, but | The product must | How we check it |
 | :--- | :--- | :--- | :--- |
-| **Single Clinic** | `79 USD/mo` | Up to 25 staff, 31-day horizon, ICS calendar sync | Dental, PT & urgent-care clinics |
-| **Regional Ops** | `249 USD/mo` | Up to 150 technicians, skill tags, shift swap solver | Field HVAC, plumbing & broadband dispatch |
-| **Health System** | `799 USD/mo` | Multi-site labor compliance, payroll export, RLS + SSO | Multi-hospital staffing teams |
+| R7 | they will not wait long | answer within about 10 seconds, whatever the list | plan the largest lists that we allow |
+| R8 | they will trust it | say whether the plan is proven to be the best, or how much better one could be at most | the statement comes from a bound, not from hope |
+| R9 | bars run out | name the pieces that are missing, and not only say that it is impossible | plan an order with too few bars |
+| R10 | they work in two windows | never overwrite a change that somebody has not seen | save the same list twice |
 
----
+*What we leave out.* A list of things not to build is as useful as the requirements, because it can be read out when somebody asks "could we quickly add this?". Version one has no sheets of metal or wood, which need cuts in two directions, no connection to accounting software, no app for the phone, no teams with several users, and no automatic payment. Each may come when three customers have asked for it.
 
-## 4. Blueprint 3: RouteLite — Time-Window Last-Mile Dispatch Optimizer (VRPTW)
+## The architecture
 
-### RouteLite: Business Pain & Mathematical Formulation
-Same-day medical labs, cold-chain bakeries, and furniture fleets face strict delivery time windows $[a_i, b_i]$ alongside van payload capacities $Q$. Minimizing total travel time plus unserved-stop drop penalties $P_i$:
+Requirements say what. The architecture says which parts there are, what each one knows, and how they talk. Four decisions make almost all of it.
 
-<EquationBlock
-  tex="\begin{aligned}
-\min_{x,\, t,\, u,\, z} \quad & \sum_{k \in \mathcal{K}} \sum_{(i,j) \in \mathcal{A}} c_{ij} x_{ijk} + \sum_{i \in \mathcal{N}} P_i z_i \\
-\text{s.t.} \quad & \sum_{k \in \mathcal{K}} \sum_{j} x_{ijk} + z_i = 1 \;\; \forall i \in \mathcal{N}, \qquad \sum_{i \in \mathcal{N}} q_i \sum_{j} x_{ijk} \le Q_k \;\; \forall k \\
-& t_{jk} \ge t_{ik} + s_i + \tau_{ij} - M(1 - x_{ijk}), \qquad a_i \le t_{ik} \le b_i \;\; \forall i, k
-\end{aligned}"
-  caption="RouteLite Vehicle Routing with Time Windows (VRPTW) and soft disjunction drop variables z_i in {0, 1}."
-/>
+### Which parts?
 
-<WorkedExample title="Why Overlapping Time Windows Force a Second Courier Van">
+<CutOptMap />
 
-Suppose a depot (`node 0`) dispatches vans of capacity $Q = 10$ units to $3$ stops (`1`, `2`, `3`), each needing $q_i = 3$ units and $15\text{ min}$ service time, with $20\text{ min}$ travel between every pair of stops:
-- **Stop 1:** window `[08:00, 12:00]`
-- **Stop 2:** window `[08:00, 08:45]`
-- **Stop 3:** window `[08:15, 08:45]`
+*The screen* runs in the customer's browser and is made with React. It knows how people write lengths, and nothing about cutting.
 
-Even though total cargo $3+3+3 = 9 \le 10$ fits on **one** van, serving Stop 2 at `08:20` + `15 min` service + `20 min` drive reaches Stop 3 at `08:55`, missing `[08:15, 08:45]` by $10\text{ min}$! Trying Stop 3 first fails the same way. So Stops 2 and 3 need **one van each**, and Stop 1, with its wide window, can ride with either.
+*The backend* is a program written with FastAPI. It knows who you are and which lists are yours. It checks everything that comes in, saves it, and asks the optimizer for a plan.
 
-</WorkedExample>
+*The optimizer* is a folder of plain Python. A job goes in, a plan comes out. It has never heard of customers, databases or the web. That is why it can be tested in a second and used from a script.
 
-<PythonCode file="routelite_service.py" />
+*The database* is PostgreSQL on the server. On your own computer it is SQLite, a database in a single file, and you have nothing to install.
 
-Running it on the worked example above:
+### Where does the optimizer run?
 
-<PythonCode file="routelite_demo.py" />
+<Ref to="PROD-03" /> spends a whole chapter on the reasons why a solver should not run inside a web request, and builds a job table and workers instead. We now do the opposite, and it is worth saying why that is allowed. The exception named there was a solve that is certain to be short. Ours is, by construction: the optimizer gets 10 seconds and then returns the best plan it has. A request that ends after 10 seconds at the latest needs no queue, no worker and no second kind of program. If one day customers need solves of minutes, the job table from that chapter goes between the backend and the optimizer, and neither of the two changes much.
 
-| RouteLite Tier | Monthly Price | Included Quotas | Target Buyer |
-| :--- | :--- | :--- | :--- |
-| **Local Fleet** | `99 USD/mo` | Up to 10 vans, 150 stops/day, driver mobile links | Same-day florists, bakeries & couriers |
-| **Regional Dispatch** | `299 USD/mo` | Up to 50 vans, 1,000 stops/day, live traffic matrix | Cold-chain & medical specimen fleets |
-| **Dispatch API** | `899 USD/mo` | Multi-depot, custom webhooks, dedicated ARQ pool | Third-party logistics (3PL) platforms |
+You will read that such a product needs Redis, a task queue, containers and more. It may, at some size. For the first hundred customers, each of these is one more thing that can stop at night. Add a part when you can name the measurement that asks for it.
 
----
+### In which numbers do we count?
 
-## 5. Blueprint 4: PeakShave — Commercial Battery & EV Fleet Tariff Optimizer
+Computers store 54.75 exactly, but not 0.1 and not 3.2. With such numbers, three pieces that fit exactly may seem too long by a billionth of a millimeter. So we choose the smallest step that a saw can be set to, 1/64 of an inch or a tenth of a millimeter, and count in whole steps. The post of 81 inches is 5,184 steps, and the blade of 1/8 inch is 8. Prices are whole cents. Only the screen knows what a fraction is. Behind it there are no rounding errors, because there is no rounding.
 
-### PeakShave: Business Pain & Mathematical Formulation
-Commercial warehouses and EV fleet depots pay two separate electric utility charges: (1) a **time-of-use (TOU) energy price** $p_t$ (`USD/kWh`), and (2) a **monthly peak-demand charge** $D_{\text{rate}}$ (in `USD/kW`) multiplied by the single highest 15-minute or 1-hour grid power draw $P_{\text{peak}} = \max_t g_t$ over the entire month. A 2017 survey of U.S. tariffs estimated that nearly 5 million commercial customers could be on a tariff that charges more than 15 USD per kW<Cite source="mclaren-2017" />. At that rate, one 200 kW charging spike adds more than 3,000 USD to the month's bill.
+### What is a job, and what is a plan?
 
-Let $g_t \ge 0$ be grid import (`kW`), $c_t, d_t \ge 0$ be battery charge/discharge (`kW`), $E_t$ be stored energy (`kWh`), and $P_{\text{peak}} \ge 0$ be peak grid demand:
+The backend and the optimizer will be written separately. So we write down first what they hand each other. This is the first file, and the only one that both sides need to know.
 
-<EquationBlock
-  tex="\begin{aligned}
-\min_{g, c, d, E, P_{\text{peak}} \ge 0} \quad & \sum_{t=0}^{T-1} p_t g_t \Delta t + D_{\text{rate}} P_{\text{peak}} \\
-\text{s.t.} \quad & g_t + d_t - c_t = L_t, \qquad g_t \le P_{\text{peak}} \;\; \forall t \\
-& E_{t+1} = E_t + \eta_c c_t \Delta t - \frac{1}{\eta_d} d_t \Delta t \\
-& 0 \le E_t \le E_{\max}, \quad 0 \le c_t, d_t \le P_{\max}, \quad E_T \ge E_{\text{end}}
-\end{aligned}"
-  label="peak-shaving"
-  caption="PeakShave Linear Program jointly optimizing TOU energy arbitrage and monthly demand-ratchet shaving via HiGHS."
-/>
+<PythonCode file="cutopt/optimization/job.py" />
 
-Note that whenever $p_t > 0$ and round-trip efficiency $\eta_c \eta_d < 1$ (realistic lithium-ion batteries), no optimal LP solution ever charges and discharges simultaneously ($c_t d_t = 0$) because simultaneous cycling burns energy for zero benefit—no binary variables required!
+Read it slowly, because every other file uses these words. A `Job` is the question: pieces, bars, and the width of the blade. A `Pattern` is one way to cut one bar, for example a post, two rails, a brace and two feet from a new bar. A `Plan` says how many bars to cut with each pattern, what is missing, what it costs, and the lowest cost that any plan could have. If the two costs are equal, the plan is proven to be the best.
 
-<WorkedExample label="microgrid-peak" title="4-Hour Microgrid Peak-Demand Shaving Verification">
+The two short functions `room` and `takes` are requirement R3.
 
-Consider a $T = 4\text{ hr}$ depot schedule ($\Delta t = 1\text{ hr}$) with building + EV load $L = [40, 100, 120, 40]\text{ kW}$, TOU prices $p = [0.10, 0.25, 0.30, 0.10]\text{ USD/kWh}$, and demand charge $D_{\text{rate}} = 15\text{ USD/kW}$. The site has a $100\text{ kWh}$ / $40\text{ kW}$ battery starting and ending at $E_0 = E_4 = 20\text{ kWh}$ (ideal $\eta_c = \eta_d = 1.0$).
-
-1. **Baseline (No Battery):**
-   - Energy bill $= 40(0.10) + 100(0.25) + 120(0.30) + 40(0.10) = 4 + 25 + 36 + 4 = 69\text{ USD}$.
-   - Demand charge $= 120\text{ kW} \times 15\text{ USD/kW} = 1{,}800\text{ USD}$.
-   - **Total Baseline Bill** $= 1{,}869\text{ USD}$.
-2. **Optimal PeakShave Schedule ($P_{\text{peak}}^* = 80\text{ kW}$):**
-   - $t = 0$: charge $c_0 = 40\text{ kW}$ $\implies g_0 = 40 + 40 = 80\text{ kW}$, $E_1 = 20 + 40 = 60\text{ kWh}$.
-   - $t = 1$: discharge $d_1 = 20\text{ kW}$ $\implies g_1 = 100 - 20 = 80\text{ kW}$, $E_2 = 60 - 20 = 40\text{ kWh}$.
-   - $t = 2$: discharge $d_2 = 40\text{ kW}$ $\implies g_2 = 120 - 40 = 80\text{ kW}$, $E_3 = 40 - 40 = 0\text{ kWh}$.
-   - $t = 3$: charge $c_3 = 20\text{ kW}$ $\implies g_3 = 40 + 20 = 60\text{ kW}$, $E_4 = 0 + 20 = 20\text{ kWh}$.
-3. **Optimized Cost & Exact Savings:**
-   - Energy bill $= 80(0.10) + 80(0.25) + 80(0.30) + 60(0.10) = 8 + 20 + 24 + 6 = 58\text{ USD}$.
-   - Demand charge $= 80\text{ kW} \times 15\text{ USD/kW} = 1{,}200\text{ USD}$.
-   - **Total Optimized Bill** $= 1{,}258\text{ USD}$, delivering **exact savings of `611 USD`**!
-
-</WorkedExample>
-
-<PythonCode file="peakshave_service.py" />
-
-Running it on the worked example above:
-
-<PythonCode file="peakshave_demo.py" />
-
-| PeakShave Tier | Monthly Price | Included Quotas | Target Buyer |
-| :--- | :--- | :--- | :--- |
-| **Single Depot** | `149 USD/mo` | 1 site, 15-min tariff library, SCADA CSV upload | Cold storage & small EV delivery hubs |
-| **Portfolio Ops** | `499 USD/mo` | Up to 15 sites, solar PV forecast + battery degradation | Commercial real estate & regional fleets |
-| **Energy OEM** | `1,499 USD/mo` | Real-time EMS dispatch API, automated Stripe metering | Battery integrators & fleet SaaS vendors |
-
-## 6. Three Details That Decide Whether the Plan Is Right
-
-<WorkedExample title="Why the Saw Blade Is Added to the Bar as Well">
-A blade that is $0.25$ in wide turns that much of the bar into dust with every cut. Two pieces of $49.875$ in fit on a bar of $100$ in with one cut between them:
+<WorkedExample label="blade" title="Why the blade is added to the bar as well">
+A blade that is 1/4 inch wide turns that much of the bar into dust with every cut. Two pieces of 49 7/8 inches fit on a bar of 100 inches with one cut between them:
 
 $$
 49.875 + 0.25 + 49.875 = 100.
 $$
 
-A model that adds the blade to every piece asks for $2 \cdot 50.125 = 100.25$ in and rejects this plan. The last piece needs no cut after it. So add the blade to each piece, and once to the bar: $100.25 \le 100 + 0.25$ holds. Two pieces of $50$ in need $100.5$ in, and they are rejected, as they should be.
+A model that adds the blade to every piece asks for $2 \cdot 50.125 = 100.25$ inches and rejects this plan. The last piece needs no cut after it. So add the blade to each piece, and once to the bar: $100.25 \le 100 + 0.25$ holds. Two pieces of 50 inches need $100.5$ inches, and they are rejected, as they should be.
 </WorkedExample>
 
-*The price for leaving out a stop.* A routing solver may skip a stop if the model gives a penalty for that. If the penalty is $15$ and the detour to the customer costs $25$ minutes, skipping is the better plan for the solver, and it will skip. Set the penalty well above the longest detour. If a stop must not be skipped at all, give it no such choice.
+## The files
 
-*A battery that charges and discharges at once.* If a battery loses nothing and an hour of power is free, charging and discharging $10$ kW in the same hour costs nothing and changes nothing, so the solver may do it. A small cost for every kilowatt-hour that passes through the battery stops this. It also stands for something real, because use wears a battery out.
+A new developer, or you in a year, should find each thing where they look for it. We make one folder for each part and a few for what surrounds them.
+
+<FileTree
+  folder="cutopt"
+  files={[
+    ["optimization/", "Turns a job into a plan. Knows nothing about the web."],
+    ["optimization/job.py", "The words that everything uses: piece, bar, job, pattern, plan"],
+    ["optimization/by_hand.py", "Longest pieces first, as a careful person does it"],
+    ["optimization/patterns.py", "Ways to cut one bar: the most valuable, or all of them"],
+    ["optimization/columns.py", "Column generation, which finds the useful patterns and the bound"],
+    ["optimization/leftovers.py", "More patterns, for plans in whole bars"],
+    ["optimization/whole_bars.py", "The integer program that makes the plan"],
+    ["optimization/check.py", "Counts the finished plan again"],
+    ["optimization/planner.py", "make_plan, the one function that the backend calls"],
+    ["optimization/tests/", ""],
+    ["optimization/tests/test_planner.py", "Compares small orders with trying everything"],
+    ["backend/", "Accounts, saved lists, and the way from a request to a plan"],
+    ["backend/settings.py", "What differs between your computer and the server"],
+    ["backend/database.py", "The four tables"],
+    ["backend/shapes.py", "What may come in and what goes out"],
+    ["backend/accounts.py", "Sign up, sign in, sign out"],
+    ["backend/cut_lists.py", "Save, open and plan a list"],
+    ["backend/main.py", "Puts the parts together"],
+    ["backend/tests/", ""],
+    ["backend/tests/test_api.py", "Uses the backend as a browser would"],
+    ["frontend/", "What the customer sees"],
+    ["frontend/package.json", "The packages of the frontend and its commands"],
+    ["frontend/tsconfig.json", "How strictly TypeScript checks"],
+    ["frontend/vite.config.js", "The tool that builds the frontend"],
+    ["frontend/index.html", "The empty page that React fills"],
+    ["frontend/src/", ""],
+    ["frontend/src/main.tsx", "Starts the app"],
+    ["frontend/src/App.tsx", "Who is signed in, and which list is open"],
+    ["frontend/src/SignIn.tsx", "The first screen"],
+    ["frontend/src/Editor.tsx", "One list: the form, the buttons, the plan"],
+    ["frontend/src/Rows.tsx", "A small table to type into or paste into"],
+    ["frontend/src/PlanView.tsx", "The plan, on the screen and on paper"],
+    ["frontend/src/api.ts", "The only file that talks to the backend"],
+    ["frontend/src/lengths.ts", "From 54 3/4 to steps and back"],
+    ["frontend/src/lengths.test.ts", ""],
+    ["frontend/src/drafts.ts", "From the text in the boxes to a job"],
+    ["frontend/src/drafts.test.ts", ""],
+    ["frontend/src/example.ts", "The six gates, which a new list starts with"],
+    ["frontend/src/app.css", "How it looks"],
+    ["scripts/", "Small programs for you, not for customers"],
+    ["scripts/build.py", "Builds the frontend during a deployment"],
+    ["scripts/create_tables.py", "Prepares a new database"],
+    ["scripts/mark_paid.py", "Records a paid invoice"],
+    ["scripts/show_six_gates.py", "Plans the six gates in the terminal"],
+    ["scripts/show_benchmark.py", "Measures the optimizer"],
+    ["docs/", ""],
+    ["docs/decisions.md", "Why it is built this way, and what would change it"],
+    [".github/", ""],
+    [".github/workflows/", ""],
+    [".github/workflows/test.yml", "Runs all tests on every push"],
+    [".env.example", "The settings, without any secret"],
+    [".gitignore", "What must not be committed"],
+    ["pyproject.toml", "The packages of the backend, and how to deploy it"],
+    ["vercel.json", "Region, time limit, and what to leave behind"],
+    ["README.md", "How to start"],
+  ]}
+/>
+
+The most important thing about this tree is the direction of the arrows between the folders. `backend` imports `optimization`. `optimization` imports nothing of ours. `frontend` talks to `backend` over HTTP and to nothing else. As long as this holds, you can rewrite any one of the three without reading the other two.
+
+The larger projects you find on the internet add folders such as `infra` for servers and `ml` for forecasts. Create a folder when the first file for it exists.
+
+*Where to start?* With something that works from one end to the other, however little it does. The first version of `planner.py` can be three lines that return the plan made by hand. Then the backend and the frontend can be built and shown to a customer while the optimizer is still being written. That is the order we follow.
+
+## The backend
+
+The backend does four things with every request: find out who sends it, check what they send, do the work, and answer in a form that the screen understands. We go through its files from the inside out.
+
+### Settings
+
+<PythonCode file="cutopt/backend/settings.py" />
+
+The same code runs on your computer and on the server. What differs is read from **environment variables**, which are named values that a program gets from whoever starts it. So no password ever stands in the code, and none ends up in Git.
+
+Look at the `RuntimeError`. If the database is missing on the server, the program refuses to start. It could use a file as it does at home, and everything would seem fine until the next deployment, when all customers' lists are gone. A program that stops at once with a clear sentence is the kinder one.
+
+### The tables
+
+<PythonCode file="cutopt/backend/database.py" />
+
+SQLAlchemy is a library that writes the SQL for us, so the same classes work with SQLite and PostgreSQL. There are four tables:
+
+- `accounts` holds the customers. Their passwords are not in it, only a value computed from each.
+- `sign_ins` holds one row for each browser that is signed in.
+- `cut_lists` holds the job as the customer typed it, and beside it the plan for exactly this job.
+- `plans_made` gets one row for each plan. It pays off twice. It tells us how many free plans a customer has used, and how long the optimizer took and how far from proven its plans were. When you want to improve the optimizer, this table tells you where.
+
+Job and plan are saved as JSON in one column each. A table for pieces and another for bars would be the textbook answer. But we never ask the database for "all pieces longer than 50 inches". A job is written as a whole and read as a whole, so it is stored as a whole.
+
+The last function looks dull and prevents two real failures. On the server, many copies of the program may run at the same time, and each would like to keep connections open. The database can run out of them. So the database service keeps a pool of connections and lends them out, and `NullPool` tells our side not to keep any. Such a pool may lend out a different connection for every transaction<Cite source="neon-pooling" />. The driver, psycopg, by itself prepares statements that it runs often, and expects to find them on the same connection later. Its documentation advises to switch this off behind a pool that does not support it<Cite source="psycopg-prepare" />, which is what `prepare_threshold` does.
+
+### What may come in
+
+<PythonCode file="cutopt/backend/shapes.py" />
+
+Pydantic turns these classes into checks. A request that does not fit never reaches our code. Three kinds of rules are worth telling apart.
+
+*Rules of form.* A quantity is a whole number of at least 1. `strict=True` means that the text "6" is not accepted for the number 6, and 10.5 steps are refused.
+
+*Rules of sense.* A piece must fit on at least one bar. This depends on several fields, so it stands in a function of its own, and its message is a sentence that the customer will read.
+
+*Rules of size.* At most 60 kinds of pieces and 5,000 pieces in all. They protect requirement R7. Without them, one enormous list could keep the server busy for minutes, whether it was sent by accident or on purpose.
+
+`PlanOut` also carries the cost of the plan made by hand. The customer sees what the product saved them each time they use it. No advertisement does that better.
+
+### Who is there
+
+<PythonCode file="cutopt/backend/accounts.py" />
+
+This is the file where mistakes are most expensive, so here is the reason for each unusual line.
+
+*Passwords are not saved.* We save the result of a function called scrypt, which is slow and needs 32 MB of memory for every try. For one customer who signs in, that is a short moment. A thief who has stolen the table and wants to try millions of passwords pays that time and memory for each of them. The three numbers are one of the settings that OWASP, an organization that publishes security advice, recommends<Cite source="owasp-passwords" />. Each password gets its own random salt, so two customers with the same password have different values in the table.
+
+*The sign-in is a random text in a cookie.* It has 32 random bytes, so guessing it is hopeless. The table holds only its hash. Someone who reads the table cannot sign in with what they find.
+
+*The cookie has three properties.* With `httponly`, no script in the page can read it. With `secure`, the browser sends it only over an encrypted connection. With `samesite="lax"`, other websites cannot send requests in the customer's name that change something. These are also the advice of OWASP<Cite source="owasp-sessions" />.
+
+*An unknown address takes as long as a wrong password.* Without the line with `NOBODY`, the answer for an unknown address would come faster, and a stranger could find out who our customers are.
+
+*Ten wrong passwords lock the account for 15 minutes.* This has a price: somebody who knows your address can lock you out for a while. For a tool that plans cuts, that is the better of the two evils.
+
+What is missing is a way to reset a forgotten password. That needs a service that sends email, and until you have one, your customers write to you. It is the first thing to add after the launch.
+
+### Lists and plans
+
+<PythonCode file="cutopt/backend/cut_lists.py" />
+
+Everything else is preparation for this file. Four things in it deserve a second look.
+
+*Whose list is it?* The function `find` asks for the list and the customer together. So requirement R6 is not a check that a developer must remember. There is no function that finds a list without it. For a list of somebody else the answer is "there is no such cut list", the same as for one that does not exist, because "you may not see this" would already tell too much.
+
+*Two windows.* Each list has a version number. A change says which version it was made from, and the statement changes the row only if that version is still the current one. The database does both in one step, so two changes at the same moment cannot both succeed. The second one gets status 409 and a sentence, and nothing is lost. This is requirement R10.
+
+*A plan belongs to one job.* When the job changes, the old plan is removed in the same statement. A plan for five gates beside a list for six is worse than no plan.
+
+*No connection is held while the optimizer works.* The line `db.close()` gives it back before the 10 seconds begin. Then the version is checked again when the plan is saved, because the customer may have changed the list in the meantime.
+
+The functions are written with `def`, not `async def`. FastAPI then runs each on a thread of its own<Cite source="fastapi-async" />, and other requests go on while one plan is being computed. <Ref to="PROD-03" /> shows what happens otherwise.
+
+### Putting it together
+
+<PythonCode file="cutopt/backend/main.py" />
+
+`create_app` gets its settings as an argument, so a test can create an application with a database of its own. Its last lines serve the finished frontend, to every address that no function above answers. Screen and API have the same address, so the cookie works without further settings.
+
+The function `not_valid` replaces FastAPI's detailed error report by one sentence. The report is made for developers. "job pieces 1 length: Input should be a valid integer" is not poetry either, but the screen checks everything before it sends, so a customer should never see it.
+
+### Is it right?
+
+We test the backend as a browser would use it: with requests, and without looking inside.
+
+<PythonCode file="cutopt/backend/tests/test_api.py" />
+
+Read the names of the tests from top to bottom. They are the requirements again. The one that matters most is `test_nobody_touches_the_list_of_somebody_else`. If you write only one test for a product with customers, write that one. The most instructive is `test_a_list_changed_while_it_is_planned`: it puts a function in the place of the optimizer that changes the list in the middle of the work, and so produces at will what would otherwise happen once in a thousand times.
+
+The tests use SQLite, which needs no installation. With `TEST_DATABASE_URL` they use PostgreSQL. Do this at least before every deployment, because the two differ in details. We ran them with both.
+
+## The frontend
+
+The screen has one job: to stay out of the way between the list on paper and the plan at the saw. A person with sawdust on their fingers types 54 3/4, not 54.75, and certainly not 3504.
+
+It is built with React and TypeScript. Vite puts the files together. The settings for the three are short:
+
+<PythonCode file="cutopt/frontend/package.json" />
+
+<PythonCode file="cutopt/frontend/tsconfig.json" />
+
+<PythonCode file="cutopt/frontend/vite.config.js" />
+
+While you work, two programs run: Vite, which shows every change of the React code at once, and the backend. The setting `proxy` makes them look like one address, as they will be on the server. Two more small files start the app:
+
+<PythonCode file="cutopt/frontend/index.html" />
+
+<PythonCode file="cutopt/frontend/src/main.tsx" />
+
+### The way to the backend
+
+<PythonCode file="cutopt/frontend/src/api.ts" />
+
+All requests are in this one file. The screens get an object of the type `Api` and do not know that there is a server. It costs nothing, and we will use it in a moment.
+
+The types repeat what `shapes.py` says. That is a duplication, and a deliberate one: there are only a few. If you have eighty, let a program write them from the description that FastAPI publishes at `/api/openapi.json`.
+
+### From 54 3/4 to steps
+
+<PythonCode file="cutopt/frontend/src/lengths.ts" />
+
+This is requirement R4 in 40 lines. A length that is not a whole number of steps, such as 1/3 of an inch, is refused and not rounded. The person at the saw decides which length they can really cut.
+
+Code like this looks right long before it is right. So its test tries what people write, what they mistype, and then every length below 700 steps in both units, written and read again:
+
+<PythonCode file="cutopt/frontend/src/lengths.test.ts" />
+
+### From the form to a job
+
+<PythonCode file="cutopt/frontend/src/drafts.ts" />
+
+A common mistake in forms is to turn text into numbers at every key. Type "54 " on the way to "54 3/4", and the program removes the space, because 54 is the number it understood. Here the boxes hold text and nothing else. The text becomes a job only when it is needed, and then there is either a job or one sentence that names the piece and what is wrong with it.
+
+The function `paste` is small and may decide whether a shop uses the product at all. Their lists are in spreadsheets already. Copy the cells, click into the first box, paste, and the table is full.
+
+<PythonCode file="cutopt/frontend/src/drafts.test.ts" />
+
+<PythonCode file="cutopt/frontend/src/example.ts" />
+
+A new list is not empty. It starts with the six gates, so a visitor presses one button and sees a plan. An empty form asks the visitor to work before they know what for.
+
+### The screens
+
+First the table that is used twice, for pieces and for bars:
+
+<PythonCode file="cutopt/frontend/src/Rows.tsx" />
+
+Every box has a name that a screen reader can say, such as "Length, in of piece 3". The form can be used without a mouse.
+
+Then the plan. It is the page that goes to the saw, so it must be clear on paper, without color, and to somebody who has never seen the program:
+
+<PythonCode file="cutopt/frontend/src/PlanView.tsx" />
+
+The function `verdict` is requirement R8. It has four sentences for four situations, and each is true. "No plan can be cheaper. This is proven." appears only if the plan costs exactly as much as the lowest cost possible. If the optimizer has a bound and did not reach it, the customer reads how much is at stake at most. If that is 3 USD, they go and cut.
+
+Now the form around both:
+
+<PythonCode file="cutopt/frontend/src/Editor.tsx" />
+
+If the list has changed since the plan was made, the plan disappears. You cannot print a plan that belongs to an older list. The button to make a plan saves first, because the backend plans what is saved and nothing else.
+
+The last two screens are the door and the house:
+
+<PythonCode file="cutopt/frontend/src/SignIn.tsx" />
+
+<PythonCode file="cutopt/frontend/src/App.tsx" />
+
+There is no library for navigation, none for state and none for forms. The app has two screens. When it has ten, you will know which of these you miss.
+
+<PythonCode file="cutopt/frontend/src/app.css" />
+
+The colors are defined once, in pairs for light and dark. The last block is for paper: navigation and form go, the plan stays, and no bar is split between two pages.
+
+### Try it
+
+Because the screens get their `Api` as an argument, we can hand them another one. Here they run inside this page. In the place of the server stands a small object that keeps your list in memory and works out the plan in your browser.
+
+<CutOptScreen />
+
+Change the list as a customer would. Watch the sentence below the price, which says how certain the plan is.
+
+## The optimizer
+
+Backend and frontend work, and `make_plan` could still be the pencil of the owner. Now we replace it. This folder is the reason why customers pay, so we go slowly: first the plan made by hand, then a better idea on a small example, then the code.
+
+### The plan to beat
+
+<PythonCode file="cutopt/optimization/by_hand.py" />
+
+`plan_by_hand` does what the owner does. It takes the longest piece first and puts it on the first bar that has room. It has three uses. It is the yardstick, because a plan must be compared with something. It is a first set of patterns for the better method. And it is the plan we return if everything else fails.
+
+The function `tidy` comes from the other direction. It takes a plan that cuts a few pieces too many and removes them. We will need it at the end.
+
+How bad can longest first be?
+
+<WorkedExample label="tables" title="Fifty tables, and seventeen bars too many">
+A shop makes 50 tables. Each needs 2 rails of 39 inches and 4 legs of 30 inches, cut from bars of 100 inches with a blade of 1/8 inch. In all, that is 100 rails and 200 legs.
+
+*Longest first.* Two rails fit on a bar and leave less than 22 inches, too little for a leg. That is 50 bars. Then 3 legs fit on each further bar, so the 200 legs need $\lceil 200/3 \rceil = 67$ bars. Together: 117 bars.
+
+*Another way.* One rail and two legs need
+
+$$
+39 + 30 + 30 + 2 \cdot 0.125 = 99.25 \text{ inches}.
+$$
+
+They fit. A hundred bars cut this way give 100 rails and 200 legs. That is 17 bars less.
+</WorkedExample>
+
+Placing the rails looked good at every single step, and spoiled the whole. What helped was to think about whole bars instead of single pieces.
+
+### Think in patterns
+
+There are two ways to model this. One asks for each piece which bar it is cut from. With 300 pieces and 117 bars these are 35,100 yes-or-no decisions, and because all bars are alike, every plan appears again and again with the bars in another order. A solver drowns in such copies. <Ref to="IP-03" /> explains why.
+
+The other way asks how often each pattern is used. A pattern, as in `job.py`, says how many of each piece come out of one bar. For the tables, three patterns leave no room for another piece: two rails, one rail with two legs, or three legs. So there are three decisions instead of thousands.
+
+Let us write this down for any job. The pieces are $i = 1, \dots, m$, with length $\ell_i$ and quantity $q_i$. The bars are $b$, with length $L_b$, price $c_b$ and stock $s_b$. The blade is $w$ wide. A pattern $p$ belongs to one kind of bar $b(p)$ and cuts $a_{ip}$ pieces of kind $i$. It is possible if
+
+$$
+\sum_{i=1}^{m} (\ell_i + w)\, a_{ip} \le L_{b(p)} + w .
+$$
+
+Let $x_p$ be the number of bars cut with pattern $p$, and $u_i$ the number of pieces that stay uncut. Then we want
+
+$$
+\begin{aligned}
+\text{minimize}\quad & \sum_p c_{b(p)}\, x_p + F \sum_i u_i \\
+\text{subject to}\quad & \sum_p a_{ip}\, x_p + u_i \ge q_i && \text{for each piece } i, \\
+& \sum_{p:\, b(p) = b} x_p \le s_b && \text{for each kind of bar } b, \\
+& x_p,\, u_i \ge 0 \text{ and whole.}
+\end{aligned}
+$$
+
+The first condition says that every piece is cut or counted as missing. The second is requirement R2, the number of bars in stock. If there is no limit, the condition is left out.
+
+The number $F$ is a fine for each piece that is not cut, and it is requirement R9. Without $u_i$, an order that needs more bars than there are would only give the answer "infeasible". With it, there is always a plan, and it says what is missing. $F$ must be larger than the price of the dearest bar. Then it is always cheaper to cut a piece from a bar of its own than to leave it out.
+
+### Too many patterns
+
+The tables have three patterns. A real list with thirty kinds of pieces can have millions. We cannot write them all down, and we do not need to: a plan uses at most a few dozen of them. The question is which.
+
+Paul Gilmore and Ralph Gomory found the answer in 1961<Cite source="gilmore-gomory-1961" />. Start with a few patterns. Solve the problem with them, allowing fractions of bars. Then ask whether any pattern in the world would make this plan cheaper. If so, add it and repeat. If not, stop. The method is called **column generation**, because each pattern is a column in the table of the linear program.
+
+How can one ask about all patterns without listing them? With the shadow prices from <Ref to="LP-08" />.
+
+<Derivation title="When is a new pattern worth adding?">
+<Step title="Read the value of each piece from the plan so far">
+Solve the linear program with the patterns known so far. For each piece $i$ it gives a shadow price $\pi_i \ge 0$: what one more piece of this kind would cost in the present plan. For each kind of bar with a limit it gives a price $\mu_b \le 0$: what one more bar in stock would change.
+</Step>
+<Step title="Offer the plan a new pattern">
+Use a new pattern $p$ once. It costs the bar, $c_{b(p)}$, and uses one from the stock, which is worth $-\mu_{b(p)}$. In return, the plan no longer has to provide the pieces $a_{ip}$ in the old way, which saves $\sum_i \pi_i a_{ip}$. The cost of the plan changes by
+
+$$
+c_{b(p)} - \mu_{b(p)} - \sum_{i} \pi_i\, a_{ip} .
+$$
+</Step>
+<Step title="Look for the best offer">
+The pattern helps only if this is negative. So for each kind of bar $b$ we look for the pattern whose pieces are worth the most:
+
+$$
+\max \sum_i \pi_i a_i \quad\text{subject to}\quad \sum_i (\ell_i + w)\, a_i \le L_b + w, \quad a_i \le q_i, \quad a_i \ge 0 \text{ and whole.}
+$$
+
+This is a knapsack problem: fill one bar with the most valuable pieces.
+</Step>
+<Step title="Know when to stop">
+If even the most valuable pattern is worth no more than $c_b - \mu_b$, for every kind of bar, then no pattern in the world helps. The plan is the cheapest one among all patterns, including the millions that we never wrote down.
+</Step>
+</Derivation>
+
+<WorkedExample label="round" title="Two rounds by hand">
+Take the 100 rails and 200 legs again, and count in bars, so that each bar costs 1. We begin with the two patterns that everybody thinks of: two rails, or three legs.
+
+*First round.* The plan with fractions uses $100/2 = 50$ and $200/3 \approx 66.7$ bars, together about 116.7. Two rails are worth one bar, so $\pi_{\text{rail}} = 1/2$. In the same way $\pi_{\text{leg}} = 1/3$. What is the most valuable way to fill a bar? One rail and two legs are worth
+
+$$
+\frac{1}{2} + 2 \cdot \frac{1}{3} = \frac{7}{6} > 1.
+$$
+
+They are worth more than the bar costs. Add this pattern.
+
+*Second round.* Now the best plan uses only the new pattern, 100 times, and costs 100. The shadow prices are, for example, $\pi_{\text{rail}} = \pi_{\text{leg}} = 1/3$. One rail and two legs are worth exactly 1, three legs also 1, two rails only $2/3$. No pattern is worth more than a bar. We stop.
+
+And we have more than a plan. Since even with fractions no plan costs less than 100 bars, no plan with whole bars does either. Our plan has whole bars and costs 100. It is proven to be the best.
+</WorkedExample>
+
+That last thought is requirement R8. The lowest cost with fractions is a floor under all plans. It is what allows the screen to say "This is proven".
+
+### The most valuable pattern
+
+<PythonCode file="cutopt/optimization/patterns.py" />
+
+The class `BestPattern` solves the knapsack problem with dynamic programming, as in <Ref to="DYN-01" />. The list `best` answers for every length $r$: what are the most valuable pieces that fit into $r$? At first no piece is allowed, and every entry is 0. Then one piece after another may be used, and each entry becomes the better of two values: without this piece, or with it and what fits in the rest.
+
+Three ideas make it fast.
+
+*One table for all bars.* The entry for 240 inches and the entry for 71 1/2 inches are in the same list. A rack with ten kinds of offcuts costs hardly more work than a single kind of bar.
+
+*Bundles.* If 13 feet are needed, the program does not offer a single foot 13 times. It offers bundles of 1, 2, 4 and 6. Every number from 0 to 13 is a sum of some of these. For 5,000 equal pieces, 13 bundles are enough.
+
+*Strides.* If every length is a multiple of 1/8 inch, there is no need to look at every 1/64. The greatest common divisor of the lengths tells how far one can step.
+
+The function `full_patterns` is for small orders. It lists every pattern that has no room for one more piece, and gives up when there are too many.
+
+### The two rounds, as a program
+
+<PythonCode file="cutopt/optimization/columns.py" />
+
+Compare `improve` with the example above. It solves the linear program with HiGHS, reads the shadow prices, asks for the best pattern for each kind of bar, and adds those that are worth more than they cost. When none is, it returns the lowest cost.
+
+The function `round_up` squeezes a little more out of that number. If every bar costs 64 USD, every plan costs a multiple of 64 USD. A floor of 350 USD is then really a floor of 384. When all bars cost the same, this step is what usually turns "probably the best" into "proven".
+
+### Whole bars
+
+The plan from column generation may say "cut 12.4 bars like this". Rounding up is safe and wastes bars. So we let a solver choose again among the patterns, now with whole numbers only. That is an integer program, as in <Ref to="IP-06" />.
+
+<PythonCode file="cutopt/optimization/whole_bars.py" />
+
+There is a catch, and many descriptions of the method leave it out. Column generation finds the patterns that are best *with fractions*. The best plan in whole bars may need a pattern that was never worth adding. Then the solver chooses the best from an incomplete list, and the result can be a bar too many. We do two things about it.
+
+If the order is small, we list all patterns, and the solver chooses from everything there is. If it finishes, its plan is proven, whatever the floor says.
+
+If the order is large, we look for more patterns where they are missing:
+
+<PythonCode file="cutopt/optimization/leftovers.py" />
+
+Suppose the plan says 12.4 bars of one pattern and 3.7 of another. Cut 12 and 3. What remains is a small order of its own, and its best patterns are often different ones, because they need to fit the last few pieces. Plan it in the same way, collect its patterns, and repeat until nothing is left.
+
+### Never trust, count again
+
+<PythonCode file="cutopt/optimization/check.py" />
+
+The plan goes to a saw, and a wrong cut cannot be undone. So before anybody sees a plan, this file counts it again: does each bar hold its pieces, with the cuts between them? Is every piece cut as often as ordered? It uses only the order and the plan. It does not import anything that helped to make the plan, because two programs that share a mistake agree with each other. It also adds up the lengths in the direct way, with one cut less than there are pieces, and not with the trick from `job.py`.
+
+### All together
+
+<PythonCode file="cutopt/optimization/planner.py" />
+
+Read `make_plan` from top to bottom. A plan by hand, a floor, and if the two do not meet, the integer program. It keeps the cheaper of the plans, and checks it. If the check fails, the customer gets an error and no plan. That is unpleasant for us and harmless for them.
+
+The time is divided as well: at most half for column generation, at most a fifth for more patterns, and the rest for the integer program. The plan made by hand is always there. So whatever happens, the backend gets a plan after about 10 seconds. That is requirement R7, and the promise that allowed us to work without a queue.
+
+<PythonCode file="cutopt/scripts/show_six_gates.py" />
+
+This is the owner's Saturday. Every new bar is cut in the same way and gives one gate, except for one brace. The missing braces come from the offcuts. Seven new bars become six, and six different patterns become two, so the owner sets the stop of the saw less often.
+
+### Is it right, and is it good?
+
+These are two questions. Whether it is *right* can be tested without mercy:
+
+<PythonCode file="cutopt/optimization/tests/test_planner.py" />
+
+The heart of it is `cheapest`. This function tries everything. It is slow, short, and written without any of the ideas of this chapter, so it cannot share their mistakes. On 40 small random orders, some with too few bars, both must agree on the cost to the cent.
+
+Whether it is *good* must be measured:
+
+<PythonCode file="cutopt/scripts/show_benchmark.py" />
+
+Each line is about five random orders. Read it like a customer who distrusts you.
+
+*It saves between 1% and 4%* against somebody who works carefully by hand. Not thirty. The random orders are not those of your customers, so measure again with theirs. Against somebody who cuts in the order of the list, the difference is larger, but then you compare yourself with nobody's best.
+
+*It is proven to be the best plan* in most of the 25 orders. With one kind of bar the floor is nearly always reached. With two kinds it is harder, because prices of 64 and 41 USD combine to many different totals, and the floor between them is seldom reached exactly. Even then the plans are on average about 1% above the floor, or less.
+
+*The time limit matters.* We gave each order 4 seconds. The hard ones use all of it, so the last two columns change a little with the speed of the computer and with what else it is doing. The product gives them 10.
+
+## Start it
+
+You need Python 3.12 or newer, Node.js, and uv, a program that installs Python packages. Two files describe what is needed. This one is for Python:
+
+<PythonCode file="cutopt/pyproject.toml" />
+
+In the first terminal, install the packages and start the backend:
+
+```bash
+uv sync
+uv run uvicorn backend.main:app --reload
+```
+
+In the second, do the same for the frontend:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open the address that Vite prints, create an account, and press "Make the plan". Your lists are in the file `cutopt.db`. Delete it to begin again. `uv sync` and `npm install` each write a file with the exact versions they chose, `uv.lock` and `package-lock.json`. Commit both. Then the server gets the versions that you have tested, and not those that came out last night.
+
+These files belong to the project as well. The settings that you may change, without any secret in them, and what Git must leave out:
+
+<PythonCode file="cutopt/.env.example" />
+
+<PythonCode file="cutopt/.gitignore" />
+
+### Let a machine run the tests
+
+You will forget to run the tests on the day when it matters. So let every push run them:
+
+<PythonCode file="cutopt/.github/workflows/test.yml" />
+
+GitHub reads this file. It starts a fresh machine with a PostgreSQL database beside it, installs everything, runs the tests of backend and optimizer against that database, then tests and builds the frontend. If anything fails, you get a message, and the version should not be deployed.
+
+And write down why things are as they are. In a year, somebody will want to "clean up" the second count of the plan, and it may be you:
+
+<PythonCode file="cutopt/docs/decisions.md" />
+
+## Put it on the internet with Vercel
+
+Vercel runs web applications without giving you a server to look after. You hand it your repository, it builds the project and starts copies of your program when requests come in. For a product with one or two developers, that removes a large part of the work. What you give up is control over the machine, and whatever does not fit its limits.
+
+### Does CutOpt fit?
+
+Check this before you build for any platform, not after. These are the limits that matter for an optimization product:
+
+| What | Vercel's limit | CutOpt |
+| :--- | :--- | :--- |
+| Size of the program with all packages | 500 MB for Python<Cite source="vercel-limits" /> | about 107 MB, most of it NumPy and HiGHS |
+| Time for one request | 300 seconds by default; up to 800 on the Pro plan<Cite source="vercel-duration" /> | about 10 seconds, and we set the limit to 60 |
+| Size of a request | 4.5 MB by default<Cite source="vercel-limits" /> | a few kilobytes for the longest list |
+| Memory | 2 GB by default<Cite source="vercel-limits" /> | the largest table needs about 84 MB |
+| Who may use the free plan | only personal or non-commercial use<Cite source="vercel-terms" /> | free to try, but a paid plan from the first customer on |
+
+The last line is easily missed. The free plan, called Hobby, is fine while you build. When customers pay you, you must pay Vercel.
+
+### Three settings
+
+*Which program?* Vercel looks for a FastAPI application in files with certain names in the main folder. Ours is in `backend/main.py`, so `pyproject.toml` names it under `[tool.vercel]`. From there Vercel also takes the version of Python and the packages<Cite source="vercel-python" />.
+
+*What must be built?* The frontend is written in TypeScript and has to become plain files first. The entry `build` under `[tool.vercel.scripts]` names a program that Vercel runs after it has installed the packages and before it deploys<Cite source="vercel-fastapi" />. Ours calls npm. The machines that build have both Python and Node.js<Cite source="vercel-build-image" />.
+
+<PythonCode file="cutopt/scripts/build.py" />
+
+*Where, and how long?* The third file sets the region, the time limit, and what to leave behind:
+
+<PythonCode file="cutopt/vercel.json" />
+
+The region `iad1` is Washington, D.C., which is also the default<Cite source="vercel-regions" />. What matters is not the distance to the customer but the one to the database: a request crosses the way to the customer once, and the way to the database several times. So choose the region of your database. The line `excludeFiles` keeps the thousands of files in `node_modules` out of the package.
+
+### The database
+
+A program on Vercel has no disk that lasts, so SQLite is out. You can add a PostgreSQL database from the marketplace of Vercel. We take Neon as an example, because its integration sets the variables that we need by itself<Cite source="neon-vercel" />: `DATABASE_URL` with the pool, and `DATABASE_URL_UNPOOLED` for a direct connection. If you prefer another provider, set `DATABASE_URL` yourself. Nothing else in the code changes.
+
+A new database is empty. This small program creates the tables, over the direct connection, as Neon advises for such changes<Cite source="neon-pooling" />:
+
+<PythonCode file="cutopt/scripts/create_tables.py" />
+
+It only creates tables that are missing. When you change a table later, you need a tool for that. Alembic is the usual one for SQLAlchemy.
+
+### Step by step
+
+Create an account at Vercel, install its program, and connect your project folder:
+
+```bash
+npm install --global vercel
+vercel link
+```
+
+Add the database. This also writes the variables into the file `.env.local` on your computer. Then create the tables:
+
+```bash
+vercel install neon
+uv run --env-file .env.local python -m scripts.create_tables
+```
+
+Deploy:
+
+```bash
+vercel
+```
+
+The first deployment of a new project goes to production, the address that customers use. After that, `vercel` makes a **preview**, a complete copy at an address of its own, and `vercel --prod` makes a new version for customers<Cite source="vercel-environments" />. If you connect the repository on GitHub, a push to a branch gives you a preview, and a merge into the main branch goes to customers.
+
+Open `/api/health` at the new address. It should say "ok". Then create an account, plan the six gates and compare: 384 USD, six new bars. If it does not work, look at the logs of the deployment first. The sentence that `settings.py` raises would be there.
+
+<ImportantNote title="What we tried, and what we did not">
+We ran every test with SQLite and with PostgreSQL 18.4, used the app in a browser, and built the package for Vercel on our own computer with `vercel build`. That worked with version 62 of Vercel's program, and the size in the table above is from that package. The newest version at the time, 69.8, stopped on our Windows computer because a part for Python was missing. We did not deploy to a real account, because that belongs to you. So steps with an account, a database at Neon and the workflow at GitHub follow the documentation, as we read it when we wrote this chapter. Such things change. If a command differs from what you see, trust the page of the provider.
+</ImportantNote>
+
+### When something goes wrong
+
+*A bad version is online.* On the page of the project there is a button called Instant Rollback, which puts the version before back in place<Cite source="vercel-rollback" />. It brings back the old program, not the old data and not the old variables. So change tables in two steps: first add what the new program needs, deploy, and remove what the old one needed only when you are sure that you will not go back.
+
+*You change a variable and nothing happens.* Deployments that exist keep the values they were built with. Deploy again<Cite source="vercel-env" />.
+
+*A preview shows real customers.* Look at which database your previews use. They should have one of their own, or a test in a preview deletes a real list.
+
+*The first request in the morning is slow.* If nobody used the app for a while, a new copy of the program must start and load NumPy and HiGHS. Measure it before you do anything about it.
+
+## The first customer who pays
+
+You could now spend two weeks on automatic payment. Don't. Your first ten customers are people that you know by name. Send them an invoice for a year, and when the money is there, run this:
+
+<PythonCode file="cutopt/scripts/mark_paid.py" />
+
+A free customer has 20 plans in 30 days. That is enough to see the value and too little to run a shop on. The limit is one line in `settings.py`, and the count comes from the table `plans_made`.
+
+*What to charge for?* For what the customer gains, not for what it costs you. A price for each second of computing is easy to measure and tells the owner nothing. A price for each month that is far below the saving in the example at the beginning is easy to say yes to.
+
+*What does it cost you?* A plan takes at most 10 seconds of one processor. The large costs are your time: questions, wishes, and customers who leave. Write down why each one leaves.
+
+When you write more invoices than you like, add a payment provider. It will call an address in your backend when somebody has paid, and that function does what `mark_paid.py` does today. Check the signature of each such call, and expect that the same call may come twice.
+
+## In practice
+
+*Real lists are messier than our example.* The same length appears twice with two names, a length is given in feet and all others in inches, a quantity is missing. Ask every pilot customer for ten real lists and make each of them a test.
+
+*Offcuts are worth something.* Our plan treats every leftover as scrap. A shop would rather have one leftover of 60 inches than three of 20. You can give long leftovers a value in the model, a little below the price of new steel. Do it when a customer complains, and let them set the length from which a piece is worth keeping.
+
+*Fewer patterns can be better than less steel.* Each new pattern means setting the stop of the saw again. If two plans cost the same, take the one with fewer patterns. A small price for each pattern in the integer program does it, but then the solver needs a yes-or-no variable for each and takes longer.
+
+*Bars are not exactly as long as they say.* A bar of 20 feet can be a little longer, and its ends may be damaged. Let the shop enter the length that it can really use.
+
+*The saw can also cut bundles.* If four bars are cut at once, the quantities of a pattern should be multiples of four. This is a wish you hear only when you stand beside the saw. Go there.
+
+## In a product
+
+*Say what the plan is worth, each time.* "64 USD less than cutting the longest pieces first" is the most important line on the screen. At the end of the year, its sum is the reason to stay.
+
+*Never show a plan that you cannot explain.* Each bar is drawn, with every piece on it and what is left over. The person at the saw can check it with a tape measure in ten seconds. A product that asks for blind trust loses all of it with the first mistake.
+
+*Let them change the plan.* Sooner or later somebody wants to keep one particular bar for tomorrow. The first answer is in the list already: set the number in stock lower and plan again.
+
+*Watch your own table.* Once a week, look at `plans_made`. How many plans were not proven, and how far above the floor were they? Which lists took the full 10 seconds? These lists are your tests for the next version of the optimizer.
+
+*Keep the way out open.* Let customers download their lists. It costs you an hour, and it answers the question that every careful buyer asks.
+
+## At the whiteboard
+
+Suppose an interviewer says: "You have a week. Build something with optimization that a small company would pay for. How do you start?"
+
+"With one buyer and one decision, not with a method. Say, a metal shop that decides how to cut bars. I'd ask for five real lists and plan them by hand with a solver, to see whether the saving pays for the product. Then I'd fix the form of a job and a plan, so that optimizer and app can be built apart. First a version that works from end to end with a simple rule, then the better optimizer behind the same function. The solve is limited to 10 seconds, so it can run inside the request, and the whole thing is one program and one database."
+
+*Why column generation, and not the direct model?* The direct model decides for each piece which bar it is on. All bars are alike, so the solver meets the same plan in countless orders. With patterns there are none of these copies, and the floor is much closer to the best plan.
+
+*Is the plan from column generation the best one?* With fractions, yes. In whole bars, not necessarily, because a pattern that is needed there may never have been generated. I compare the plan with the floor. If they meet, it is proven. If not, I say how far apart they are.
+
+*Why don't you use a queue?* Because the solve has a limit of seconds and the platform allows minutes. I'd add one when customers need solves that take longer than they are willing to look at a page. I know what it takes, and I'd rather not run it before I need it.
+
+*How do you know that the optimizer is right?* Three ways that do not depend on each other. Small orders are compared with trying everything. Every plan is counted again before it is shown. And the bound says when a plan costs less than is possible.
+
+*What would you do with twice the time?* Not a better solver. I'd stand beside the saw for a day.
+
+## Build your own
+
+CutOpt is one of many. The parts you have seen stay the same: accounts, saved lists, a function from job to plan, a second count, a page that can be printed. What changes is the folder `optimization/`, the shapes, and the screen. Here are three ideas that we have thought through, with the detail in each that decides whether the plan is right.
+
+### RosterPulse: shifts for a small clinic
+
+*Who and what?* The person in a clinic, a café or a repair service who makes the roster every second Sunday. They decide who works which shift.
+
+*The model.* One yes-or-no variable for each person, day and shift. Every shift gets the people it needs, nobody works two shifts on a day or a morning after a night, and nobody exceeds their hours. The goal is fairness: the difference between the most and the fewest hours should be small. <Ref to="CASE-03" /> builds such a roster step by step.
+
+*The detail that decides.* Ask for *exactly* the number of people that a shift needs, not for at least that number. If extra people cost nothing in your model, a roster where everybody works twice as much is just as fair, and the solver may choose it.
+
+*The smallest first version.* One team, two weeks, a table of who cannot work when. Print it for the kitchen wall. Then add the button that will sell it: "somebody is ill, change as little as possible".
+
+### RouteLite: the round of a few vans
+
+*Who and what?* A laboratory that collects samples, a bakery, a furniture shop with four vans. They decide which van visits whom, and in which order.
+
+*The model.* A routing problem with time windows and loads. OR-Tools has a solver made for it, and <Ref to="CASE-02" /> and <Ref to="BIG-06" /> show how such routes are found.
+
+*The detail that decides.* Such a solver may leave out a stop if the model gives a penalty for it. Suppose the penalty is 15 and the detour to the customer takes 25 minutes. Then skipping is the better plan for the solver, and it will skip. Set the penalty far above the longest detour, and show every stop that was left out in red.
+
+*The smallest first version.* Addresses from a spreadsheet, driving times from a map service, one page to print for each driver. The driving times are the expensive part, so save each one that you have asked for.
+
+### PeakShave: a battery against the electricity bill
+
+*Who and what?* A cold store, a workshop or a depot with electric vans. Many commercial tariffs charge not only for energy but also for the highest power drawn in the month. A study of tariffs in the United States from 2017 estimated that nearly 5 million commercial customers could be on one that charges more than 15 USD per kW<Cite source="mclaren-2017" />. They decide when to charge and when to use the battery.
+
+*The model.* A linear program: energy in the battery hour by hour, and one variable for the highest power, which appears in the goal. <Ref to="CASE-04" /> works it out with numbers.
+
+*The detail that decides.* A battery without losses may charge and discharge in the same hour, because in the model that costs nothing. A small price for every kilowatt-hour that passes through it stops this, and it stands for something real, since use wears a battery out.
+
+*The smallest first version.* Do not control anything. Take last year's meter readings and a tariff, and show what a battery would have saved. That is a report that a seller of batteries would pay for.
+
+### More to choose from
+
+| Idea | Who pays | What is decided | Start with |
+| :--- | :--- | :--- | :--- |
+| Sheets of glass or wood | glaziers, cabinet makers | how to cut sheets in two directions, edge to edge | <Ref to="IP-03" /> and this chapter |
+| Loading a truck | small shippers | which order goes on which truck, and in which sequence | <Ref to="IP-08" /> |
+| Exam timetable | schools | which exam is when and where, without clashes | <Ref to="IP-02" /> |
+| Stock for a small shop | web shops | how much of each article to order, and when | <Ref to="APP-01" /> |
+| Jobs on machines | print shops, bakeries | in which order the jobs run, and what gets done late | <Ref to="APP-04" /> |
+| A mixture at the lowest cost | animal feed, small foundries | how much of each ingredient | <Ref to="LP-01" /> |
+| Meters and technicians | heating engineers | who visits which customer on which day | <Ref to="BIG-06" /> |
+
+*How to choose?* Take the idea where you know somebody who has the problem this week. The decision should come back at least once a month, because nobody keeps paying for something they use once a year. The data should already exist in a list. And a person should be able to see in a minute that the plan is better than theirs.
+
+Then copy the folder of CutOpt, empty `optimization/`, and write down what a job is and what a plan is.
+
+## What to remember
 
 <ChapterSummary>
-- **CutOpt:** Gilmore–Gomory Column Generation + pattern MILP turns raw offcut waste into immediate material savings.
-- **RosterPulse:** OR-Tools CP-SAT models hard labor rules (anti-clopening, max weekly hours) alongside soft fairness and staff preferences.
-- **RouteLite:** OR-Tools VRPTW enforces fleet capacity, strict time windows, and drop-penalty disjunctions so urgent SLAs never break silently.
-- **PeakShave:** HiGHS LP jointly optimizes TOU energy arbitrage and monthly `P_peak` demand ratchets without requiring binary charge/discharge switches when `eta_c * eta_d < 1`.
+- Begin with one buyer, one decision and a cautious estimate of what it is worth to them. If the estimate does not carry a price, choose another idea.
+- Write requirements that somebody else can check, and a list of what you leave out.
+- Decide first what a job is and what a plan is. Then optimizer, backend and frontend can be built and changed apart.
+- The optimizer knows nothing about the web. The backend checks everything that comes in and asks for the customer in every search. Only the screen knows how people write lengths.
+- A solve with a firm time limit of a few seconds may run inside the request. Longer ones need a job table.
+- Column generation finds the few useful patterns among millions, and a floor that no plan can go below. The floor is what allows the word "proven".
+- The best patterns for fractions of bars are not always enough for whole bars. Look for more, and say honestly how far the plan may be from the best.
+- Count every plan again with code that shares nothing with the optimizer, before anybody cuts by it.
+- Check the limits of a platform before you build for it, keep the database near the program, and know how to go back to the last version.
+- The first customers can pay by invoice. Measure what the product saves them, and show it each time.
 </ChapterSummary>
+
+## Where to go next
+
+If your solves take longer than a customer waits, <Ref to="PROD-03" /> builds the job table and the workers. <Ref to="PROD-05" /> goes on with separate customers, limits and bills. <Ref to="BIG-01" /> says more about column generation and its relatives, and <Ref to="SOL-08" /> helps when a model is slow or wrong. For a second product, the five case studies from <Ref to="CASE-01" /> on are the best place to look for a model.

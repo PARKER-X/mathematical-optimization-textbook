@@ -9,25 +9,46 @@ annotated-types==0.8.0
 anyio==4.16.0
     # via
     #   fastapi
+    #   httpx
     #   starlette
+certifi==2026.11.20
+    # via
+    #   httpcore
+    #   httpx
 cffi==2.1.1
     # via clarabel
 clarabel==0.11.1
     # via cvxpy
+click==8.5.1
+    # via uvicorn
 cloudpickle==3.1.3
     # via joblib
+colorama==0.4.6 ; sys_platform == 'win32'
+    # via pytest
 cvxpy==1.9.4
-    # via -r C:/Users/ADMINI~1/AppData/Local/Temp/p3/req.in
+    # via -r code/requirements.in
 fastapi==0.165.2
-    # via -r C:/Users/ADMINI~1/AppData/Local/Temp/p3/req.in
+    # via -r code/requirements.in
+h11==0.16.0
+    # via
+    #   httpcore
+    #   uvicorn
 highspy==1.16.1
     # via
-    #   -r C:/Users/ADMINI~1/AppData/Local/Temp/p3/req.in
+    #   -r code/requirements.in
     #   cvxpy
+httpcore==1.0.9
+    # via httpx
+httpx==0.29.0
+    # via -r code/requirements.in
 idna==3.21
-    # via anyio
+    # via
+    #   anyio
+    #   httpx
 immutabledict==4.3.1
     # via ortools
+iniconfig==2.3.1
+    # via pytest
 jinja2==3.1.6
     # via osqp
 joblib==1.6.0
@@ -36,7 +57,7 @@ markupsafe==3.0.4
     # via jinja2
 numpy==2.4.6
     # via
-    #   -r C:/Users/ADMINI~1/AppData/Local/Temp/p3/req.in
+    #   -r code/requirements.in
     #   clarabel
     #   cvxpy
     #   highspy
@@ -50,32 +71,44 @@ numpy==2.4.6
 opentelemetry-api==1.46.1
     # via fastapi
 ortools==9.15.6755
-    # via -r C:/Users/ADMINI~1/AppData/Local/Temp/p3/req.in
+    # via -r code/requirements.in
 osqp==1.1.3
     # via cvxpy
+packaging==26.4
+    # via pytest
 pandas==3.1.2
     # via ortools
+pluggy==1.7.0
+    # via pytest
 protobuf==6.33.6
     # via ortools
+psycopg==3.3.11
+    # via -r code/requirements.in
+psycopg-binary==3.3.11 ; implementation_name != 'pypy'
+    # via psycopg
 pulp==3.3.2
-    # via -r C:/Users/ADMINI~1/AppData/Local/Temp/p3/req.in
+    # via -r code/requirements.in
 pycparser==3.12 ; implementation_name != 'PyPy'
     # via cffi
 pydantic==2.14.4
     # via
-    #   -r C:/Users/ADMINI~1/AppData/Local/Temp/p3/req.in
+    #   -r code/requirements.in
     #   fastapi
 pydantic-core==2.50.5
     # via pydantic
+pygments==2.21.1
+    # via pytest
 pyomo==6.11.0
-    # via -r C:/Users/ADMINI~1/AppData/Local/Temp/p3/req.in
+    # via -r code/requirements.in
+pytest==9.2.0
+    # via -r code/requirements.in
 python-dateutil==4.0.0
     # via pandas
 qdldl==0.1.9.post1
     # via cvxpy
 scipy==1.17.1
     # via
-    #   -r C:/Users/ADMINI~1/AppData/Local/Temp/p3/req.in
+    #   -r code/requirements.in
     #   clarabel
     #   cvxpy
     #   osqp
@@ -88,6 +121,8 @@ setuptools==84.2.1
     # via osqp
 sparsediffpy==0.10.0
     # via cvxpy
+sqlalchemy==2.1.10
+    # via -r code/requirements.in
 starlette==1.10.0
     # via fastapi
 typing-extensions==4.16.0
@@ -96,8 +131,10 @@ typing-extensions==4.16.0
     #   fastapi
     #   opentelemetry-api
     #   ortools
+    #   psycopg
     #   pydantic
     #   pydantic-core
+    #   sqlalchemy
     #   starlette
     #   typing-inspection
 typing-inspection==0.4.5
@@ -107,4 +144,7 @@ typing-inspection==0.4.5
 tzdata==2026.6
     # via
     #   pandas
+    #   psycopg
     #   python-dateutil
+uvicorn==0.58.0
+    # via -r code/requirements.in

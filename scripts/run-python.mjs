@@ -3,7 +3,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { readChapters } from "../src/lib/book.mjs";
-import { isNotRun, listings } from "../src/lib/listings.mjs";
+import { isNotRun, listings, projectOf, projectOutput, projects, saveProjectOutput } from "../src/lib/listings.mjs";
 import { savedRuns } from "../src/lib/saved-runs.mjs";
 import { saveCheck, savedCheck, verification } from "../src/lib/verification.mjs";
 import { PULP_ARCHIVE } from "../src/lib/python/session.ts";
@@ -25,10 +25,27 @@ const AT_ONCE = Math.max(2, Math.floor(os.availableParallelism() / 2));
 const TIME_LIMIT = 120_000;
 
 const jobs = {
-  code: () =>
-    listings
+  code: () => [
+    ...projects().flatMap(({ folder, shows }) => [
+      {
+        name: `code/${folder}, its tests`,
+        folder: path.join("code", folder),
+        args: ["-m", "pytest", "--no-header", "--disable-warnings"],
+        saved: () => projectOutput(folder),
+        // How long the tests took is different every time
+        save: (output) => saveProjectOutput(folder, folder, /\d+ passed/.exec(output)?.[0] ?? output),
+      },
+      ...shows.map((file) => ({
+        name: `code/${file}`,
+        folder: path.join("code", folder),
+        args: ["-m", `scripts.${path.basename(file, ".py")}`],
+        saved: () => projectOutput(folder, file),
+        save: (output) => saveProjectOutput(folder, file, output),
+      })),
+    ]),
+    ...listings
       .list()
-      .filter((file) => file.endsWith(".py") && !isNotRun(file))
+      .filter((file) => file.endsWith(".py") && !isNotRun(file) && !projectOf(file))
       .map((file) => ({
         name: `code/${file}`,
         folder: path.join("code", path.dirname(file)),
@@ -36,6 +53,7 @@ const jobs = {
         saved: () => listings.savedOutput(file),
         save: (output) => listings.saveOutput(file, output),
       })),
+  ],
 
   verify: () => {
     const scripts = verification.list();

@@ -15,6 +15,9 @@ import {
   WorkedExample,
 } from "./AcademicBlocks";
 import { Cite, References } from "./Citations";
+import { CutOptMap } from "@/components/service/CutOptMap";
+import { CutOptScreen } from "./CutOpt";
+import { FileTree } from "./FileTree";
 import { PythonCode } from "./PythonCode";
 import { CaseChallenges, CaseMessage, CaseModel, CaseNames, CasePlan, CaseSort } from "./CaseStudy";
 import { CableMap } from "@/components/case-study/CableMap";
@@ -38,6 +41,9 @@ export const mdxComponents = {
   Cite,
   References,
   PythonCode,
+  FileTree,
+  CutOptScreen,
+  CutOptMap,
   SolverLab,
   CaseMessage,
   CaseSort,

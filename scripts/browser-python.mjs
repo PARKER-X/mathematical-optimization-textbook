@@ -5,7 +5,7 @@ import os from "os";
 import path from "path";
 import { fileURLToPath, pathToFileURL } from "url";
 import { browserRun, saveBrowserRuns } from "../src/lib/browser-runs.mjs";
-import { isNotRun, listings } from "../src/lib/listings.mjs";
+import { isNotRun, listings, projectOf } from "../src/lib/listings.mjs";
 
 /**
  * The second half of `npm run code`: runs each listing again in Pyodide, the Python that readers get in their
@@ -23,7 +23,7 @@ const clean = (/** @type {string} */ text) => text.replace(/[ \t]+$/gm, "").trim
 
 /** @returns {Promise<number>} how many listings were tried */
 export async function tryInBrowserPython(all = false) {
-  const files = listings.list().filter((file) => file.endsWith(".py") && !isNotRun(file) && listings.savedOutput(file));
+  const files = listings.list().filter((file) => file.endsWith(".py") && !isNotRun(file) && !projectOf(file) && listings.savedOutput(file));
   const runs = new Map(files.map((file) => [file, all ? null : browserRun(file)]));
   const queue = files.filter((file) => !runs.get(file));
   const total = queue.length;

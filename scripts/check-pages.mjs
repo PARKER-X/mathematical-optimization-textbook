@@ -32,6 +32,7 @@ for (const [name, files] of widgets) {
 const SHOWN_BY = {
   SolverView: "SolverLab",
   PythonCell: "PythonCode",
+  CutOptApp: "CutOptScreen",
   Sorter: "(?:CaseSort|CaseNames)",
   ModelTest: "CaseModel",
   PlanByHand: "CasePlan",

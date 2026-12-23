@@ -69,6 +69,7 @@ The build stops if a file or its saved output was changed without running it aga
 
 - **A file that only defines functions** prints nothing, so put a small demo beside it that imports it and prints a result.
 - **Code that cannot be run here,** such as SQL or anything that needs a commercial solver, says so on its first line, where readers see it: `# Not run: needs Gurobi, a commercial solver with its own licence.` Use `--` or `//` where the language needs it.
+- **A whole application** is a folder with a `pyproject.toml`, such as `cutopt/` in the last chapter. Its files import each other by folder, so they are not run one by one. `npm run code` runs its tests with pytest and its programs `scripts/show_*.py`, whose output the page shows. `npm test` runs its `*.test.ts` files. The page lists all its files with `<FileTree>`, and the build stops if one is missing in the list.
 - **No numbers of chapters or examples** in code files. Describe the example in words.
 
 ## Running in the Browser

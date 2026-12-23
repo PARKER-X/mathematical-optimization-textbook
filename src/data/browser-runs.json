@@ -135,22 +135,6 @@
       "of": "cf481a44862316df",
       "needs": []
     },
-    "four-shippable-or-micro-saas-blueprints/cutopt_demo.py": {
-      "of": "344e361ab96f86af",
-      "cannot": "FastAPI and Pydantic"
-    },
-    "four-shippable-or-micro-saas-blueprints/peakshave_demo.py": {
-      "of": "55eaa3918ca8bdfd",
-      "cannot": "FastAPI and Pydantic"
-    },
-    "four-shippable-or-micro-saas-blueprints/rosterpulse_demo.py": {
-      "of": "a7c52da2f396b3b4",
-      "cannot": "FastAPI, OR-Tools and Pydantic"
-    },
-    "four-shippable-or-micro-saas-blueprints/routelite_demo.py": {
-      "of": "eb1379a221719800",
-      "cannot": "FastAPI, OR-Tools and Pydantic"
-    },
     "game-theory-goal-and-multi-objective-optimization/games_goals_pareto.py": {
       "of": "a5fc58c6e32aa06f",
       "needs": []

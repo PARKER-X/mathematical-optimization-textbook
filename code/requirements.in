@@ -1,9 +1,14 @@
 cvxpy
 fastapi
 highspy
+httpx
 numpy
 ortools
+psycopg[binary]
 pulp
 pydantic
 pyomo
+pytest
 scipy
+sqlalchemy
+uvicorn
