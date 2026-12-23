@@ -52,7 +52,7 @@ const NOT_REBUILT = new Set([
   "NLP-01", "NLP-02", "NLP-03", "NLP-05", "NLP-07", "NLP-11", "NLP-09", "BIG-09",
   "NET-01", "APP-01", "APP-04", "UNC-02", "BIG-01", "DYN-01", "STO-01", "GAM-04", "BIG-06",
   "SOL-01", "SOL-02", "SOL-03", "SOL-04", "SOL-08",
-  "CASE-02", "CASE-03", "CASE-04", "CASE-05",
+  "CASE-03", "CASE-04", "CASE-05",
   "PROD-05", "PROD-09",
 ]);
 

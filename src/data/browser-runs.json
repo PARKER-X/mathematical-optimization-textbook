@@ -287,19 +287,36 @@
         "highspy"
       ]
     },
-    "project-warehouse-location-and-vrp/project_b_cvrp_routing.py": {
-      "of": "d3ef7dbf996d5d97",
+    "project-warehouse-location-and-vrp/five_shops.py": {
+      "of": "0f066098577ad7d7",
+      "needs": []
+    },
+    "project-warehouse-location-and-vrp/forty_shops.py": {
+      "of": "1fcc8f87fb237435",
+      "cannot": "OR-Tools"
+    },
+    "project-warehouse-location-and-vrp/sixty_customers.py": {
+      "of": "b8e34dc023c6b5cc",
       "needs": [
-        "pulp"
-      ],
-      "differs": [
-        "Truck 1: [(0, 3), (2, 0), (3, 2)]  â†’  Truck 1: [(0, 2), (2, 3), (3, 0)]"
+        "highspy",
+        "numpy"
       ]
     },
-    "project-warehouse-location-and-vrp/project_b_facility_location.py": {
-      "of": "f0cc2b46421d50b0",
+    "project-warehouse-location-and-vrp/street_by_street.py": {
+      "of": "b77bc92747b6e2e7",
       "needs": [
-        "pulp"
+        "highspy"
+      ],
+      "differs": [
+        "B E C B  →  B C E B",
+        "depot D A E depot  →  depot E A D depot"
+      ]
+    },
+    "project-warehouse-location-and-vrp/warehouses.py": {
+      "of": "9e2b19f96cd61a36",
+      "needs": [
+        "highspy",
+        "numpy"
       ]
     },
     "queues-you-can-solve-exactly/first_day.py": {

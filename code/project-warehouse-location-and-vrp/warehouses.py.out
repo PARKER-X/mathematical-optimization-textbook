@@ -1,0 +1,18 @@
+# Saved by "npm run code". Do not edit. 9e2b19f96cd61a36
+South + Central: 163,500 USD
+pallets from each site to each customer:
+[[  0   0   0   0]
+ [  0 300 350   0]
+ [400 250   0 450]]
+each choice of sites:
+  South + Central          163,500 USD
+  North + Central          176,500 USD
+  North + South            176,500 USD
+  North + South + Central  206,500 USD
+  North                    not enough room
+lower bounds without whole numbers:
+  141,503 USD from the model as it stands
+  153,125 USD with a line for each site and customer
+20% more demand: South + Central: 180,400 USD
+30% more demand: North + Central: 206,650 USD
+40% more demand: North + South + Central: 236,100 USD
