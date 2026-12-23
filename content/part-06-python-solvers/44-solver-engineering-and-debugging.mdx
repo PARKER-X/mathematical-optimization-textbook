@@ -19,31 +19,36 @@ When a model returns `Infeasible`:
 2. **Elastic Slack Relaxation (Works in ANY Solver):** Add non-negative penalty slack $s_i \ge 0$ to soft/suspect constraints and minimize $\sum w_i s_i$. Any $s_i^* > 0$ pinpoints the exact conflicting business rules!
 3. **Matrix Scaling:** Keep coefficients roughly inside $[10^{-3}, 10^{6}]$ so LU factorizations stay numerically accurate.
 
-<StepDerivation
-  title="Systematic 4-Step Infeasibility Diagnosis"
-  steps={[
-    {
-      title: "Check Data & Variable Bounds First",
-      body: "Verify no negative demand, inverted lb > ub bounds, or unit mismatch (e.g. grams vs kilograms) crept into input JSON.",
-      formula: "assert lb <= ub  for all variables",
-    },
-    {
-      title: "Wrap Constraints with Elastic Slacks s_i >= 0",
-      body: "Replace a_i^T x <= b_i with a_i^T x - s_i <= b_i and minimize sum(s_i).",
-      formula: "min sum(s_i)   s.t.  Ax - s <= b,  s >= 0",
-    },
-    {
-      title: "Inspect Non-Zero Slacks (or IIS)",
-      body: "Any constraint with s_i* > 0 is an active bottleneck impossible to satisfy under current capacities.",
-      formula: "s_i* = 300  ==>  Capacity is short by exactly 300 units!",
-    },
-    {
-      title: "Surface Plain-English Explanation",
-      body: "Translate s_i* into user-friendly diagnostic messages rather than returning raw solver codes.",
-      formula: "'Demand exceeds Warehouse North capacity by 300 units'",
-    },
-  ]}
-/>
+<Derivation title="Diagnosing an infeasible model in four steps">
+<Step title="Check the data and the bounds first">
+Many infeasible models are typing mistakes. Look for negative demand, for units that do not match (grams in one table, kilograms in another), and for variables whose lower bound is above their upper bound. Every variable needs
+
+$$
+l_j \le u_j.
+$$
+</Step>
+<Step title="Let every suspect constraint give way">
+Add a slack $s_i \ge 0$ to each constraint and minimize the total amount by which the constraints have to give:
+
+$$
+\begin{aligned}
+\min \;\; & \sum_i s_i \\
+\text{s.t.} \;\; & a_i^T x - s_i \le b_i \quad \text{for all } i, \\
+& s_i \ge 0.
+\end{aligned}
+$$
+
+A row of the form $a_i^T x \ge b_i$ gets $+\,s_i$ instead, and an equation gets one slack in each direction. If the variables' own bounds agree, this model always has a solution, because a slack may be as large as it needs to be.
+</Step>
+<Step title="Read the slacks">
+The minimum $\sum_i s_i^*$ is the least total violation that any plan needs. A positive $s_i^*$ names a constraint that this solution breaks, and by how much. When several constraints conflict, the solver may be able to put the violation on another one. So the slacks show one way to repair the model, while an IIS shows a set of constraints that cannot hold together.
+</Step>
+<Step title="Say it in the words of the business">
+Turn each positive slack into a sentence that the person who entered the data understands. Suppose $s_i^* = 300$ on the capacity of the northern warehouse. The user should not see a status code, but this:
+
+> Demand exceeds the capacity of Warehouse North by 300 units.
+</Step>
+</Derivation>
 
 ## 2. Elastic Slack Debugger in Python
 

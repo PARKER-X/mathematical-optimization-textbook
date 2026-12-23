@@ -32,26 +32,41 @@ A **convex combination** of points $x_1, \dots, x_k$ is $\sum_{i=1}^k \lambda_i 
 If a linear program $\min \{ c^T x : Ax \le b, x \ge 0 \}$ has a finite optimal value, then at least one **extreme point (vertex)** of the feasible polyhedron is optimal.
 </Theorem>
 
-<StepDerivation
-  title="Why an Interior Point Cannot Beat Every Vertex"
-  steps={[
-    {
-      title: "Suppose interior point x is strictly better than all vertices",
-      body: "Because x is not an extreme point, there exist two distinct feasible points y, z in P such that x = (y + z)/2.",
-      formula: "d = y - z != 0,   x + t*d in P for small |t|",
-    },
-    {
-      title: "Move along improving direction +/- d",
-      body: "Since c^T x is linear, either c^T d <= 0 (so moving +d does not increase cost) or c^T(-d) < 0 (so moving -d decreases cost).",
-      formula: "c^T(x + t d) = c^T x + t (c^T d)",
-    },
-    {
-      title: "Hit a boundary face and repeat",
-      body: "Keep sliding along the improving ray until a constraint becomes binding; repeating reduces dimension down to a 0-dimensional extreme point (vertex) with objective <= c^T x.",
-      formula: "Z(vertex) <= Z(interior)",
-    },
-  ]}
-/>
+<Derivation title="Why some vertex is as good as any other point">
+<Step title="Find a direction with room on both sides">
+Let $x$ be a feasible point that is not a vertex. By the definition of an extreme point, it then lies strictly between two other feasible points. Move the farther one closer until $x$ is exactly halfway, and call them $y$ and $z$. Let $d = y - z \ne 0$. The whole segment from $z$ to $y$ is feasible, so we can move from $x$ both ways:
+
+$$
+\begin{aligned}
+& x = \tfrac{1}{2}(y + z), \\
+& x + t\,d \in P \quad \text{for } -\tfrac{1}{2} \le t \le \tfrac{1}{2}.
+\end{aligned}
+$$
+</Step>
+<Step title="Pick the side that does not cost more">
+Along this line the cost changes at a constant rate:
+
+$$
+c^T(x + t\,d) = c^T x + t\,(c^T d).
+$$
+
+If $c^T d > 0$, replace $d$ by $-d$. So we may assume $c^T d \le 0$, and moving with $t > 0$ never raises the cost.
+</Step>
+<Step title="Slide until a limit stops you">
+Some limit has to stop the slide. If $c^T d < 0$ and nothing stopped it, the cost would fall forever, but the optimal value is finite. If $c^T d = 0$, both directions cost the same, so take the one in which some variable decreases. That variable reaches its limit $x_j \ge 0$ at the latest.
+
+Where we stop, a limit that had room before is now tight. The limits that were tight already stay tight. Each of them, with coefficients $a_i$, allows a small move in both directions, which is possible only if $a_i^T d = 0$.
+</Step>
+<Step title="Repeat until you stand on a vertex">
+The new limit has $a_i^T d \ne 0$, since it stopped us, while $a_i^T d = 0$ for all earlier ones. So each slide adds a limit that is linearly independent of those before it. There can be at most $n$ of these, so after at most $n$ slides no such direction is left. We have reached a vertex $v$, and no slide raised the cost:
+
+$$
+c^T v \le c^T x.
+$$
+
+A polyhedron has finitely many vertices. The cheapest of them costs no more than any feasible point, so it is optimal.
+</Step>
+</Derivation>
 
 ## 4. Worked Examples & Interactive Visualization
 

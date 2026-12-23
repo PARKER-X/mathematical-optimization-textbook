@@ -35,26 +35,42 @@ A twice-differentiable function $f$ on $\mathbb{R}^n$ is convex if and only if $
 If $f$ is convex on a convex set $C$, any **local minimum** $x^* \in C$ is a **global minimum** on $C$. If $f$ is **strictly convex**, the global minimum is **unique**.
 </Theorem>
 
-<StepDerivation
-  title="Proof Sketch: Why Local = Global Under Convexity"
-  steps={[
-    {
-      title: "Assume a better point y exists",
-      body: "Suppose x* is a local minimum, yet some distant point y in C has f(y) < f(x*).",
-      formula: "f(y) - f(x*) < 0",
-    },
-    {
-      title: "Walk slightly toward y using convexity",
-      body: "Because C is convex, the point x(λ) = (1 - λ)x* + λy stays inside C for any tiny step λ in (0, 1]. Apply Jensen's inequality.",
-      formula: "f((1 - λ)x* + λy) <= (1 - λ)f(x*) + λ f(y) = f(x*) + λ(f(y) - f(x*)) < f(x*)",
-    },
-    {
-      title: "Contradiction!",
-      body: "For arbitrarily small λ > 0, x(λ) sits inside any tiny neighborhood around x* yet strictly beats f(x*), contradicting that x* was a local minimum.",
-      formula: "Local Minimum ==> Global Minimum",
-    },
-  ]}
-/>
+<Derivation title="Why a local minimum is global under convexity">
+<Step title="Suppose a better point exists">
+Let $x^*$ be a local minimum, and suppose that some other point $y \in C$ is better, however far away:
+
+$$
+f(y) < f(x^*).
+$$
+</Step>
+<Step title="Walk a little way towards it">
+For $0 < \lambda \le 1$ let $x(\lambda) = (1 - \lambda)x^* + \lambda y$. This point lies in $C$ because $C$ is convex. The convexity of $f$ then bounds its value:
+
+$$
+\begin{aligned}
+f(x(\lambda)) &\le (1 - \lambda) f(x^*) + \lambda f(y) \\
+&= f(x^*) + \lambda \big( f(y) - f(x^*) \big) \\
+&< f(x^*).
+\end{aligned}
+$$
+</Step>
+<Step title="Compare with what a local minimum means">
+The point $x(\lambda)$ can be as close to $x^*$ as we like, because its distance shrinks with $\lambda$:
+
+$$
+\| x(\lambda) - x^* \| = \lambda \, \| y - x^* \|.
+$$
+
+So every neighborhood of $x^*$ contains a better point, and $x^*$ is not a local minimum. This contradicts the first step. No better $y$ exists, and $x^*$ is a global minimum.
+</Step>
+<Step title="See why strict convexity allows only one">
+Suppose $x^*$ and $y \ne x^*$ were both global minima with the value $f^*$. Their midpoint lies in $C$, and strict convexity makes it better than both, which is impossible:
+
+$$
+f\big(\tfrac{1}{2}x^* + \tfrac{1}{2}y\big) < \tfrac{1}{2} f^* + \tfrac{1}{2} f^* = f^*.
+$$
+</Step>
+</Derivation>
 
 ## 3. Worked Examples
 

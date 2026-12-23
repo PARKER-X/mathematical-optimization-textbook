@@ -28,7 +28,6 @@ const BANNED = {
   ExpandableSolution: "belongs to an exercise",
   ProjectExplorer: "still contains a quiz",
   TwelveLessonCourse: "still contains a quiz",
-  StepDerivation: "prints its formulas as plain text",
 };
 
 /**
@@ -62,6 +61,9 @@ const FRONTMATTER = {
 
 /** Attributes that hold code or TeX. Every other attribute is shown to readers as it is. */
 const SOURCE_ATTRIBUTES = new Set(["tex", "code", "output", "run", "chart"]);
+
+/** A formula that was typed as ordinary text, such as x_B = B^(-1) b */
+const PLAIN_FORMULA = /[=^<>≤≥≠≈∈∑√×]|\b[A-Za-z](?:_\w|\*)/;
 
 /** Languages that belong in a file in code/, not in a ``` block. */
 const CODE_LANGUAGES = /^(?:python|py|typescript|ts|javascript|js|sql)$/;
@@ -113,6 +115,26 @@ function checkGuides(node, report) {
   }
 }
 
+/** A derivation is a list of steps, and every formula in it is typeset. */
+function checkDerivation(derivation, report) {
+  const isStep = (node) => node.name === "Step";
+  const others = derivation.children.filter((node) => !isStep(node));
+  for (const node of others) report(node, "a <Derivation> holds only <Step> blocks; put this inside a step or outside");
+  if (derivation.children.length - others.length < 2) report(derivation, "a <Derivation> needs at least two steps");
+
+  visit(derivation, (node) => {
+    const shown = ["text", "inlineCode"].includes(node.type) ? [node.value] : (node.attributes ?? []).map(attributeText);
+    if (node === derivation || isStep(node)) {
+      const titled = node.attributes.length === 1 && node.attributes[0].name === "title" && shown[0]?.trim();
+      if (!titled) report(node, `<${node.name}> takes a title="..." and nothing else`);
+    }
+    for (const text of shown) {
+      const formula = PLAIN_FORMULA.exec(text ?? "");
+      if (formula) report(node, `"${formula[0]}" in a derivation is plain text; typeset the formula with $, or use words in a title`);
+    }
+  });
+}
+
 function checkFrontmatter(data, report) {
   for (const [field, [isValid, expected]] of Object.entries(FRONTMATTER)) {
     if (!isValid(data[field])) report(1, `frontmatter "${field}" must be ${expected}`);
@@ -142,7 +164,7 @@ function checkChapter(chapter, source, targets, diagrams, shownFiles) {
   const pageHeadings = [];
   let bannedCount = 0;
 
-  visit(tree, (node) => {
+  visit(tree, (node, _, parent) => {
     const line = source.bodyLine + (node.position?.start.line ?? 1);
     const raw = () => content.slice(node.position.start.offset, node.position.end.offset);
     const addAnchor = (anchor) => {
@@ -189,6 +211,10 @@ function checkChapter(chapter, source, targets, diagrams, shownFiles) {
         bannedCount++;
         if (!NOT_REBUILT.has(id)) report(line, `<${node.name}> is not allowed in a chapter: it ${BANNED[node.name]}`);
       }
+      if (node.name === "Derivation") {
+        checkDerivation(node, (part, message) => report(source.bodyLine + part.position.start.line, message));
+      }
+      if (node.name === "Step" && parent?.name !== "Derivation") report(line, "a <Step> belongs directly inside a <Derivation>");
       if (node.name === "AnnotatedCodeExplorer") checkGuides(node, (message) => report(line, message));
       for (const attribute of node.attributes) {
         const text = attributeText(attribute);
@@ -199,7 +225,7 @@ function checkChapter(chapter, source, targets, diagrams, shownFiles) {
           if (problem) report(line, problem);
         }
         if (attribute.name === "chart") diagrams.push({ text, report: (message) => report(line, message) });
-        if (SOURCE_ATTRIBUTES.has(attribute.name) || node.name === "StepDerivation") continue;
+        if (SOURCE_ATTRIBUTES.has(attribute.name)) continue;
         const shown = text ?? attribute.value?.value ?? "";
         const tex = /\\[a-zA-Z]{3,}|[_^]\{[^}]*\}/.exec(shown);
         if (tex) report(line, `<${node.name}> shows ${tex[0]} to readers as plain text`);

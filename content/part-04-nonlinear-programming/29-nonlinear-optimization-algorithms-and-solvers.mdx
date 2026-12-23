@@ -51,26 +51,45 @@ $$x^*(\mu) = \frac{-1 + \sqrt{1 + 2\mu}}{2}, \qquad \lambda(\mu) = \frac{\mu}{x^
 Every $10\times$ reduction in $\mu$ keeps $x^*(\mu) > 0$ strictly feasible while driving $x^*(\mu) \to 0$, $\lambda(\mu) \to 2 = \lambda^*$, and the perturbed KKT complementarity residual $\lambda(\mu) x^*(\mu) = \mu \to 0$.
 </WorkedExample>
 
-<StepDerivation
-  title="One Iteration of Sequential Quadratic Programming (SQP)"
-  steps={[
-    {
-      title: "Build Quadratic Model of the Lagrangian",
-      body: "At current iterate (x_k, lam_k), compute gradient grad f(x_k) and approximate Hessian B_k ~ grad^2 L(x_k, lam_k).",
-      formula: "min_d  grad f(x_k)^T d + 1/2 d^T B_k d",
-    },
-    {
-      title: "Linearize All Constraints Around x_k",
-      body: "Replace nonlinear inequalities and equalities with their first-order tangent approximations.",
-      formula: "g_i(x_k) + grad g_i(x_k)^T d <= 0,   h_j(x_k) + grad h_j(x_k)^T d = 0",
-    },
-    {
-      title: "Solve QP Subproblem & Line Search",
-      body: "Solve the convex QP for search direction d_k and take step x_{k+1} = x_k + alpha_k * d_k reducing a merit function.",
-      formula: "x_{k+1} = x_k + alpha_k * d_k",
-    },
-  ]}
-/>
+<Derivation title="One iteration of sequential quadratic programming (SQP)">
+<Step title="Model the objective and its curvature">
+We want to minimize $f(x)$ subject to $g_i(x) \le 0$ and $h_j(x) = 0$. At the current point $x_k$, with multipliers $\mu_k$ for the inequalities and $\lambda_k$ for the equations, compute the gradient $\nabla f(x_k)$ and a matrix $B_k$ that approximates the curvature of the Lagrangian:
+
+$$
+B_k \approx \nabla_{xx}^2 \mathcal{L}(x_k, \mu_k, \lambda_k).
+$$
+
+The curvature of $f$ alone would not be enough: when a constraint is curved, following it changes the cost as well.
+</Step>
+<Step title="Straighten the constraints">
+Replace each constraint by its first-order approximation at $x_k$, which is linear in the step $d$:
+
+$$
+\begin{aligned}
+g_i(x_k) + \nabla g_i(x_k)^T d &\le 0, \\
+h_j(x_k) + \nabla h_j(x_k)^T d &= 0.
+\end{aligned}
+$$
+</Step>
+<Step title="Solve the quadratic program">
+Minimize the model over these straightened constraints:
+
+$$
+\min_d \; \nabla f(x_k)^T d + \tfrac{1}{2} d^T B_k d.
+$$
+
+The solution is the direction $d_k$, and the multipliers of this problem serve as $\mu_{k+1}$ and $\lambda_{k+1}$. The problem is convex if $B_k$ is positive semidefinite, so solvers build $B_k$ to stay that way.
+</Step>
+<Step title="Move, but only as far as it helps">
+The model can be trusted only near $x_k$, so take a step of length $\alpha_k \in (0, 1]$:
+
+$$
+x_{k+1} = x_k + \alpha_k d_k.
+$$
+
+A line search picks $\alpha_k$ so that a **merit function** falls. It adds a penalty for broken constraints to $f$, so progress in one cannot hide a loss in the other. When $d_k = 0$ solves the quadratic program, $x_k$ satisfies the KKT conditions and the method stops.
+</Step>
+</Derivation>
 
 ## 2. Worked Example in Python (`SLSQP`)
 

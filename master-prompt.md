@@ -227,20 +227,38 @@ Use the running cases from `roadmap.md` with exactly the data given there. Intro
 
 **Numbers and references.** Never type a chapter, equation, theorem, figure or example number. Label the block and refer to it with `<Ref to="LP-08" />` or `[[LP-08]]`; the README has the full syntax. A broken reference stops the build. When a chapter splits, search for its ID and point each reference at the half that now holds the topic.
 
-**Useful components.** `Definition`, `Theorem`, `Proof`, `WorkedExample`, `NumericalSolution`, `ImportantNote`, `CommonMistake`, `ChapterSummary`, `EquationBlock`, `PythonCode`, `AnnotatedCodeExplorer`, `SolverLab`, `MermaidDiagram`, and the interactives in `src/components/widgets.tsx`. Use callout boxes sparingly: a page of boxes has no main line.
+**Useful components.** `Definition`, `Theorem`, `Proof`, `Derivation`, `WorkedExample`, `NumericalSolution`, `ImportantNote`, `CommonMistake`, `ChapterSummary`, `EquationBlock`, `PythonCode`, `AnnotatedCodeExplorer`, `SolverLab`, `MermaidDiagram`, and the interactives in `src/components/widgets.tsx`. Use callout boxes sparingly: a page of boxes has no main line.
+
+**Derivations.** Write a derivation, a proof or a method that goes step by step like this:
+
+```mdx
+<Derivation title="Why some vertex is as good as any other point">
+<Step title="Find a direction with room on both sides">
+The reason in words, then the formula:
+
+$$
+x = \tfrac{1}{2}(y + z)
+$$
+</Step>
+<Step title="Pick the side that does not cost more">
+…
+</Step>
+</Derivation>
+```
+
+The steps number themselves, are always visible and stay whole on paper. Give each step one idea and say why it is allowed. State every assumption in the step that uses it, and say plainly what is taken as given. Titles are words, without formulas. Typeset every formula: one typed as plain text stops the build.
 
 **Being removed.** `QuickCheck`, `NumericCheck`, `Exercise`, `ExpandableSolution`, and the quizzes in `ProjectExplorer`, `TwelveLessonCourse` and `src/data/optSaasProject.ts`. Before deleting a chapter's exercises, read the solutions and move any good explanation into the chapter as a worked example. Delete a component only when nothing uses it.
 
 **Things that will catch you out**
 
-- `StepDerivation` prints its formulas as plain text and hides later steps. Until task P8 replaces it, write derivations as ordinary typeset mathematics.
 - Register a new interactive in `src/components/widgets.tsx`, never in `MDXComponents.tsx`, or every page downloads it. Any other new component goes in `MDXComponents.tsx`.
 - Never paste code into a page. Put it in `code/<slug>/`, show it with `<PythonCode file="name.py" />`, and run `npm run code`. Editing the file or its saved output afterwards stops the build until it is run again. The README has the rules for code that cannot be run.
 - `npm run code` also tries each listing in the browser's Python, and the page then gets a Run button by itself. Prefer NumPy, SciPy, CVXPY, highspy and PuLP where they suit the topic, since OR-Tools and Pyomo do not run there. Do not use SciPy's optimizer and highspy in one listing: together they crash in the browser. Read every `browser differs` and `ERROR in browser` line that it reports.
 - In MDX prose, a bare `<` or `{` is read as code. Put mathematics between dollar signs.
 - Two identical headings in one chapter produce the same link target, which stops the build. Name what each section is about.
 - Put each `$$` of a multi-line formula on a line of its own. Inside a table, write `\lvert x \rvert`, because `|` starts a new cell. Write dollar amounts as `\$40` or `40 USD`.
-- Run `npm run check-content` while writing. It takes a few seconds and names the file and line of each problem. When a chapter is rebuilt, take its ID out of `NOT_REBUILT` in `scripts/check-content.mjs`; from then on its quizzes, exercises and `StepDerivation` blocks stop the build. Never add an ID to that list.
+- Run `npm run check-content` while writing. It takes a few seconds and names the file and line of each problem. When a chapter is rebuilt, take its ID out of `NOT_REBUILT` in `scripts/check-content.mjs`; from then on its quizzes and exercises stop the build. Never add an ID to that list.
 - `src/components/home/HomeClient.tsx` works out chapter numbers from IDs, but its slugs are typed. Check them whenever a chapter is split.
 - Run Python from `.venv`, which holds the exact package versions in `code/requirements.txt`. The machine's own Python lacks the solver libraries. Ask before installing anything that is not in that file, and before allowing another package in the browser.
 

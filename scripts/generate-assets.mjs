@@ -30,18 +30,19 @@ function stripTex(tex) {
     .replace(/\\begin\{(?:aligned|cases)\}([\s\S]*?)\\end\{(?:aligned|cases)\}/g, (_, inner) =>
       inner.replace(/\\\\/g, " ; ").replace(/&/g, " ").trim()
     )
-    .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)")
-    .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)")
+    .replace(/\\[td]?frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)")
+    .replace(/\\[td]?frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)")
     .replace(/\\sqrt\{([^}]*)\}/g, "sqrt($1)")
     .replace(/\\times\b/g, " x ")
     .replace(/\\cdot\b/g, " * ")
     .replace(/\\leq?\b/g, " <= ")
     .replace(/\\geq?\b/g, " >= ")
-    .replace(/\\neq\b/g, " != ")
+    .replace(/\\neq?\b/g, " != ")
     .replace(/\\approx\b/g, " ~= ")
     .replace(/\\implies\b/g, " => ")
     .replace(/\\iff\b/g, " <=> ")
     .replace(/\\to\b|\\rightarrow\b/g, " -> ")
+    .replace(/\\leftarrow\b/g, " <- ")
     .replace(/\\forall\b/g, "for all ")
     .replace(/\\exists\b/g, "exists ")
     .replace(/\\in\b/g, " in ")
@@ -123,11 +124,12 @@ function cleanMdxForText(mdx) {
       const { file, code, output } = readListingTag(tag);
       return ` ${file} ${code} ${output} `;
     })
-    .replace(/<StepDerivation[\s\S]*?title="([^"]+)"[\s\S]*?steps=\{(\[[\s\S]*?\])\}[\s\S]*?\/>/g, " $1 $2 ")
+    .replace(/<(?:Derivation|Step) title="([^"]+)">/g, " $1. ")
     .replace(/<QuickCheck[\s\S]*?question="([^"]+)"[\s\S]*?explanation="([^"]*)"[\s\S]*?\/>/g, " $1 $2 ")
     .replace(/<NumericCheck[\s\S]*?prompt="([^"]+)"[\s\S]*?explanation="([^"]*)"[\s\S]*?\/>/g, " $1 $2 ")
     .replace(/<MermaidDiagram[\s\S]*?caption="([^"]+)"[\s\S]*?\/>/g, " $1 ")
-    .replace(/<[^>]+>/g, " ")
+    // Only real tags: the text after "d < 0" stays
+    .replace(/<\/?[A-Za-z][^>]*>/g, " ")
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/^\|?[\s:-]+(?:\|[\s:-]+)+\|?$/gm, " ")
     .replace(/\$\$([\s\S]*?)\$\$/g, (_, m) => ` ${stripTex(m)} `)
@@ -161,15 +163,13 @@ function formatMdxToPdfBlocks(mdx) {
     return block(`Code: ${file}`, code) + (output && block("Output", output));
   });
 
-  // 3. StepDerivation
-  s = s.replace(/<StepDerivation\b[\s\S]*?\/>/g, (tag) => {
-    const title = extractAttr(tag, "title") || "Step-by-Step Derivation";
-    const steps = [...tag.matchAll(/title:\s*"([^"]*)"[\s\S]*?body:\s*"([^"]*)"(?:[\s\S]*?formula:\s*"([^"]*)")?/g)];
-    const lines = [`\n\n:::CALLOUT:::${title.toUpperCase()}`];
-    steps.forEach((st, i) => {
-      lines.push(`${i + 1}. ${st[1]}: ${stripTex(st[2])}${st[3] ? `  [${stripTex(st[3])}]` : ""}`);
-    });
-    return lines.join("\n") + "\n\n";
+  // 3. Derivation
+  s = s.replace(/<Derivation title="([^"]+)">([\s\S]*?)<\/Derivation>/g, (_, title, steps) => {
+    let count = 0;
+    const body = steps
+      .replace(/<Step title="([^"]+)">/g, (_tag, name) => `\n\n:::SUB:::${++count}. ${name}\n`)
+      .replaceAll("</Step>", "\n");
+    return `\n\n:::CALLOUT:::${title.toUpperCase()}${body}`;
   });
 
   // 4. QuickCheck & NumericCheck

@@ -185,31 +185,38 @@ Its LP feasible set is the **Birkhoff polytope** of doubly stochastic matrices (
 ### Why Row & Column Subtraction Preserves the Optimal Matching
 Subtracting a constant $u_i$ from every entry of row $i$ shifts the cost of *every* valid permutation by exactly $-u_i$ (since every permutation picks one entry per row!). Likewise, subtracting $v_j$ from column $j$ shifts every permutation by $-v_j$. Therefore, the reduced cost matrix $c'_{ij} = c_{ij} - u_i - v_j \ge 0$ has the **exact same optimal assignment** as $c_{ij}$—and if we find $n$ independent zeros ($c'_{ij} = 0$, one per row and column), those zeros achieve zero reduced cost and are **guaranteed globally optimal**!
 
-<StepDerivation
-  title="The 4-Step Hungarian Algorithm (O(n^3) Primal-Dual Method)"
-  steps={[
-    {
-      title: "1. Row Reduction",
-      body: "Subtract the minimum value of each row i from every element in row i so every row contains at least one 0.",
-      formula: "c'_{ij} = c_{ij} - min_k c_{ik}",
-    },
-    {
-      title: "2. Column Reduction",
-      body: "Subtract the minimum value of each column j from every element in column j so every column also has at least one 0.",
-      formula: "c''_{ij} = c'_{ij} - min_r c'_{rj}",
-    },
-    {
-      title: "3. Minimum Line Covering (Konig's Theorem)",
-      body: "Use a maximum bipartite matching (augmenting-path) subroutine on the zero entries c''_{ij} = 0; by Konig's Theorem, the minimum number k of horizontal/vertical lines covering all zeros equals the maximum matching size. If k == n, a valid 0-cost matching of n cells exists—DONE!",
-      formula: "k == n  ==>  Optimal 1-to-1 assignment found!",
-    },
-    {
-      title: "4. Dual Shift (Epsilon Update) when k < n",
-      body: "Find the smallest uncovered entry eps > 0. Subtract eps from every uncovered cell, add eps to doubly-covered intersections, and return to Step 3.",
-      formula: "uncovered -= eps,   doubly-covered += eps",
-    },
-  ]}
-/>
+<Derivation title="The four steps of the Hungarian algorithm">
+<Step title="Subtract the smallest entry of each row">
+Every row then has at least one zero, and no entry is negative:
+
+$$
+c'_{ij} = c_{ij} - u_i, \qquad u_i = \min_k c_{ik}.
+$$
+</Step>
+<Step title="Subtract the smallest entry of each column">
+Now every column has at least one zero as well:
+
+$$
+c''_{ij} = c'_{ij} - v_j, \qquad v_j = \min_r c'_{rj}.
+$$
+</Step>
+<Step title="Cover all zeros with as few lines as possible">
+A line covers a whole row or a whole column. By **König's theorem**, the smallest number $k$ of lines that cover all zeros equals the largest number of zeros of which no two share a row or a column. An augmenting-path matching algorithm finds both.
+
+If $k = n$, there are $n$ such zeros, one in each row and column. They form an assignment with reduced cost zero, which is optimal: **stop**.
+</Step>
+<Step title="If the zeros do not suffice, make a new one">
+If $k < n$, let $\varepsilon$ be the smallest entry that no line covers. It is positive, because every zero is covered. Then change the matrix as follows:
+
+$$
+c''_{ij} \leftarrow \begin{cases} c''_{ij} - \varepsilon & \text{if uncovered}, \\ c''_{ij} & \text{if covered once}, \\ c''_{ij} + \varepsilon & \text{if covered twice}. \end{cases}
+$$
+
+This is the same as subtracting $\varepsilon$ from every uncovered row and adding $\varepsilon$ to every covered column. So it shifts all assignments by the same amount, and the best one stays the best. Go back to step 3.
+
+This cannot go on forever. The total subtracted so far grows by $\varepsilon(n - k)$ each time, which is at least 1 if all costs are whole numbers. It can never exceed the cost of the best assignment, because no entry becomes negative.
+</Step>
+</Derivation>
 
 <WorkedExample title="Step-by-Step 4x4 Hungarian Algorithm Trace (Cost = 7)">
 #### 1. Cost Matrix (4 Technicians -> 4 Service Calls, USD)

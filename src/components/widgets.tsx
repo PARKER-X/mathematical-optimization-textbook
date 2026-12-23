@@ -41,7 +41,6 @@ export const SolverView = dynamic(() => import("./interactive/SolverView").then(
 export const PythonCell = dynamic(() => import("./mdx/PythonCell").then((file) => file.PythonCell));
 
 export const AnnotatedCodeExplorer = dynamic(() => import("./mdx/AnnotatedCodeExplorer").then((file) => file.AnnotatedCodeExplorer));
-export const StepDerivation = dynamic(() => import("./mdx/StepDerivation").then((file) => file.StepDerivation));
 export const QuickCheck = dynamic(() => import("./mdx/QuickCheck").then((file) => file.QuickCheck));
 export const NumericCheck = dynamic(() => import("./mdx/NumericCheck").then((file) => file.NumericCheck));
 export const ExpandableSolution = dynamic(() => import("./mdx/ExpandableSolution").then((file) => file.ExpandableSolution));

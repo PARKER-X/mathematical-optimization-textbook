@@ -7,6 +7,7 @@ import {
   FileCheck2,
   Info,
   Lightbulb,
+  ListOrdered,
 } from "lucide-react";
 
 interface BlockProps {
@@ -63,6 +64,33 @@ export function Proof({ title, children }: { title?: string; children: React.Rea
         &#9632;
       </div>
     </div>
+  );
+}
+
+/** A derivation or a method in numbered steps. Chapters write each step as a <Step>. */
+export function Derivation({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="brutal-card my-8 overflow-hidden">
+      <div className="flex items-center gap-2 border-b-[1.5px] border-[var(--border-color)] bg-[#ede8da]/75 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wider text-ink [break-after:avoid] dark:bg-[#22252c] sm:px-6">
+        <ListOrdered className="h-4 w-4 shrink-0" />
+        <span>{title}</span>
+      </div>
+      <ol role="list" className="m-0 list-none divide-y divide-hairline p-0 [counter-reset:step]">
+        {children}
+      </ol>
+    </div>
+  );
+}
+
+/** One step of a <Derivation>. It stays in one piece on paper. */
+export function Step({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <li className="m-0 px-5 py-4 text-[0.96em] leading-[1.75] text-ink/95 [break-inside:avoid] [counter-increment:step] sm:px-6 [&>:last-child]:!mb-0 [&>ol]:my-2.5 [&>p]:my-2.5 [&>ul]:my-2.5">
+      <div className="flex gap-2.5 font-bold text-ink before:font-mono before:text-muted before:content-[counter(step)_'.']">
+        {title}
+      </div>
+      {children}
+    </li>
   );
 }
 

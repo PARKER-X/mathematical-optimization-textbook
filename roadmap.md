@@ -14,7 +14,7 @@ Measured from the 52 chapters in `content/` on 22 December 2026.
 | Teaching prose per chapter | Median about 1,080 words; 22 chapters are under 1,000 | Most topics get a definition and one example |
 | Exercises and quizzes | 256 exercises, 52 multiple-choice checks, 53 numeric checks | All of these come out (section 3) |
 | Formal proofs | 1 `<Proof>` block in the book | Results such as strong duality are stated, not shown |
-| Derivations | 18 `<StepDerivation>` widgets print formulas as plain text (`c_bar_j = c_j - c_B^T B^(-1) a_j`) and hide later steps behind clicks | The most important mathematics is the hardest to read |
+| Derivations | 18 `<Derivation>` blocks, typeset with every step visible since P8. The other 34 chapters have none | Too many results are stated without a reason |
 | Visualizations | 22 chapters have none | Duality, branch and bound, queues, DP and routing have nothing to explore |
 | Real vs. canned widgets | Most widgets compute from the engine in `src/lib/or/` since P5. Four of the five case-study widgets still have their own calculations in `src/lib/cases/`, tested against the Python listings since P6 | Two methods in two places can disagree |
 | Sources | 1 chapter links to a source in its teaching text | Historical and savings claims cannot be checked |
@@ -676,7 +676,7 @@ These come first because every chapter depends on them.
 | P5. OR engine | Tested TypeScript algorithms in `src/lib/or/`, using exact fractions where the text does | Widgets compute from the engine and results match a trusted solver |
 | P6. Widget kit | One frame, controls, stepper, chart and print fallback, with each widget loaded only where it is used | A chapter downloads only its own widgets |
 | P7. In-browser solving | A real LP and MIP solver through WebAssembly in a worker, for example the [`highs` package](https://npmjs.com/package/highs), and Python cells that load on first click, for example [Pyodide](https://pyodide.org) | Check licenses and that every promised package exists in the pinned version |
-| P8. Readable derivations | Replace `StepDerivation` with typeset mathematics, all steps visible by default and in print | No derivation is printed as plain text |
+| P8. Readable derivations | Replace the old `StepDerivation` widget with typeset mathematics, all steps visible by default and in print | No derivation is printed as plain text |
 | P9. Sources | One bibliography file and a `<Cite>` component with a references section per chapter | Every factual claim can be traced |
 | P10. Search and PDF | Section-level search. A PDF made from the real pages, since today's script turns formulas into plain text | Search stays fast at full size and PDF formulas are typeset |
 
@@ -705,7 +705,8 @@ Update this table in the same commit as the chapter. States: `planned`, `draftin
 | P5 | done | | `src/lib/or/`, tested by `npm test` against answers from `npm run trusted`, described in the README. It has what the interactives of today and LP-05 need; each later chapter adds its own algorithms. Of the case studies only the facility network uses it, and the others move when their chapters are rebuilt |
 | P6 | done | | Kit in `src/components/kit/`, described in the README. `src/components/widgets.tsx` loads each widget only where it is used, and `scripts/check-pages.mjs` checks that in every build: a typical chapter now downloads 420 KB of uncompressed JavaScript instead of 960. The sections on the page of PROD-03 load the same way but keep their old look until that chapter is rebuilt |
 | P7 | done | | `SolverLab` solves any model a reader types with HiGHS, in `src/lib/solver/`; first shown in SOL-02. Listings get a Run button when `npm run code` could run them in Pyodide: 45 of 52 do. OR-Tools, Pyomo, FastAPI and Pydantic are not offered there. Described in the README under "Running in the Browser" |
-| P8–P10 | planned | | Wave 0 |
+| P8 | done | | `Derivation` and `Step` in `src/components/mdx/AcademicBlocks.tsx`, described in section 11 of the master prompt. All 18 derivations are rewritten, typeset and without JavaScript, and gaps in their reasoning are closed. `scripts/check-content.mjs` refuses a formula typed as plain text in one. The downloadable PDF still turns every formula into plain text until P10 |
+| P9–P10 | planned | | Wave 0 |
 | LP-05 | planned | `simplex-algorithm-first-principles` | Pilot |
 | STO-03 | planned | | Pilot; new slug, since `markov-chains-queuing-and-mdps` stays with STO-01 |
 | PROD-03 | planned | `end-to-end-optimization-saas-project` | Pilot |

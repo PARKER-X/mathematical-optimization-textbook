@@ -17,26 +17,39 @@ For smooth unconstrained $\min_{x \in \mathbb{R}^n} f(x)$:
 1. **First-Order Necessary Condition:** $\nabla f(x^*) = 0$ (stationary point).
 2. **Second-Order Sufficient Condition:** $\nabla f(x^*) = 0$ and $\nabla^2 f(x^*) \succ 0$ (strictly positive definite) guarantees $x^*$ is a **strict local minimum**. If $\nabla^2 f(x^*)$ has both positive and negative eigenvalues, $x^*$ is a **saddle point**.
 
-<StepDerivation
-  title="Solving Unconstrained Quadratics in 1 Matrix Step"
-  steps={[
-    {
-      title: "Write the General Quadratic",
-      body: "Any smooth function near its minimum looks like f(x) = 0.5 x^T Q x - b^T x + c with symmetric Q.",
-      formula: "f(x) = 1/2 x^T Q x - b^T x + c",
-    },
-    {
-      title: "Set Gradient to Zero",
-      body: "Differentiate with respect to vector x to obtain a linear system!",
-      formula: "grad f(x) = Q x - b = 0  ==>  Q x* = b",
-    },
-    {
-      title: "Verify Curvature Q > 0",
-      body: "If Q is positive definite (all eigenvalues > 0), x* = Q^(-1) b is the unique global minimum.",
-      formula: "x* = Q^(-1) b",
-    },
-  ]}
-/>
+<Derivation title="Solving an unconstrained quadratic with one linear system">
+<Step title="Start from the general quadratic">
+Let $Q$ be a symmetric matrix and
+
+$$
+f(x) = \tfrac{1}{2} x^T Q x - b^T x + c.
+$$
+
+This case matters beyond quadratics. By Taylor's theorem, a function with continuous second derivatives is close to such a quadratic near its minimum.
+</Step>
+<Step title="Set the gradient to zero">
+A minimum has to be a stationary point:
+
+$$
+\nabla f(x^*) = Qx^* - b = 0.
+$$
+
+For a quadratic, this condition is nothing more than the linear system $Qx^* = b$.
+</Step>
+<Step title="Check the curvature">
+Move from $x^*$ by any vector $d$ and expand. The term that is linear in $d$ vanishes, because $Qx^* - b = 0$:
+
+$$
+\begin{aligned}
+f(x^* + d) &= f(x^*) + (Qx^* - b)^T d \\
+&\quad + \tfrac{1}{2} d^T Q d \\
+&= f(x^*) + \tfrac{1}{2} d^T Q d.
+\end{aligned}
+$$
+
+If $Q$ is positive definite (all eigenvalues positive), the last term is positive for every $d \ne 0$. Then $x^* = Q^{-1}b$ is the unique global minimum. If $Q$ has a negative eigenvalue, $f$ falls without limit along its eigenvector, and there is no minimum at all.
+</Step>
+</Derivation>
 
 Specifically, when $Q = Q^T$ is symmetric, the matrix calculus rule
 $$\nabla_x \left(\frac{1}{2} x^T Q x - b^T x + c\right) = Q x - b$$
