@@ -213,7 +213,7 @@ The second candidate leads to a surprising model. Forget streets for a moment. A
 Now each group $g$ is one thing that we either do or do not do. Let $y_g$ be 1 if a van drives group $g$, and let $c_g$ be its cost, 60 USD plus 2 USD per kilometer.
 
 <EquationBlock
-  tex="\text{minimize} \quad \sum_g c_g \, y_g \qquad \text{so that} \quad \sum_{g \text{ contains } s} y_g = 1 \;\text{ for each shop } s, \qquad \sum_g y_g \le 3"
+  tex="\begin{aligned} \text{minimize} \quad & \sum_g c_g \, y_g \\ \text{so that} \quad & \sum_{g \text{ contains } s} y_g = 1 \;\text{ for each shop } s, \qquad \sum_g y_g \le 3 \end{aligned}"
   label="tour-choice"
   caption="Choose tours so that every shop is on exactly one of them."
 />

@@ -231,7 +231,7 @@ This looks like magic, and it is only arithmetic. The shares are squared. A shar
 ### The curved goal
 
 <EquationBlock
-  tex="\text{minimize} \quad \sum_i \sum_j C_{ij} \, w_i \, w_j \qquad \text{so that} \quad \sum_i r_i w_i \ge 0.11, \quad \sum_i w_i = 1, \quad w_i \ge 0"
+  tex="\begin{aligned} \text{minimize} \quad & \sum_i \sum_j C_{ij} \, w_i \, w_j \\ \text{so that} \quad & \sum_i r_i w_i \ge 0.11, \quad \sum_i w_i = 1, \quad w_i \ge 0 \end{aligned}"
   label="least-variance"
   caption="The mix with the smallest variance among those that are expected to earn 11%."
 />
@@ -359,7 +359,7 @@ A product that recommends investments to people is another matter. Giving such a
 
 *"Your battery charges and discharges in the same hour. Is that a bug?"* "I look at the prices. With losses and positive prices it never pays, so then I would suspect a bug. With negative prices it pays to waste energy. If the device cannot do it, I add a binary per hour, at least for the hours with negative prices."
 
-*"Explain diversification without a formula."* "Two people who each carry an umbrella on random days are seldom both wet. If two investments have their bad months at different times, the mix has fewer very bad months than either. It does not work if one storm hits both."
+*"Explain diversification without a formula."* "Two shops that each have a bad day now and then seldom have it on the same day. If two investments have their bad months at different times, the mix has fewer very bad months than either. It does not work if one storm closes both."
 
 *"What is wrong with mean-variance optimization?"* "It takes estimates as facts, and expected returns are very hard to estimate. The optimizer then prefers what was overestimated. I would limit the shares, pull the estimates toward the average, and test on data that was not used. And I would ask whether the standard deviation is what the client fears."
 
