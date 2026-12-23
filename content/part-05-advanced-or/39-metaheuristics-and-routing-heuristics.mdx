@@ -16,11 +16,11 @@ readingTime: "42 min"
 
 ## 1. Why Heuristics & Metaheuristics Matter for NP-Hard Routing
 
-Exact MILP formulations for the Traveling Salesperson Problem (TSP) and Capacitated Vehicle Routing Problem (CVRP) deliver provable optimality up to roughly $50$–$150$ stops—yet real-world parcel, grocery, and field-service SaaS platforms must dispatch **$500$ to $10{,}000$ stops in under $10$ seconds** whenever traffic shifts or rush orders arrive.
+Specialists have solved a Traveling Salesperson Problem (TSP) with 85,900 stops to proven optimality<Cite source="tsp-optimal" />, and the public CVRPLIB collection marks which of its Capacitated Vehicle Routing Problems (CVRP) are solved to optimality<Cite source="cvrplib" />. Those results come from research codes, and the hard ones take a great deal of computing. A plain MILP given to a general solver already struggles with a few dozen stops, and a dispatcher who gets a rush order needs a new plan for hundreds of stops within seconds.
 
 **Heuristics** trade optimality proofs for polynomial-time speed:
-- **Constructive Heuristics** build a feasible route from scratch in milliseconds (Nearest Neighbor, Clarke-Wright Savings).
-- **Local Search** iteratively improves a tour inside a neighborhood until reaching a local optimum (2-Opt, Or-Opt, swap/relocate).
+- **Constructive Heuristics** build a feasible route from scratch very quickly (Nearest Neighbor, Clarke-Wright Savings<Cite source="clarke-wright-1964" />).
+- **Local Search** iteratively improves a tour inside a neighborhood until reaching a local optimum (2-Opt<Cite source="croes-1958" />, Or-Opt, swap/relocate).
 - **Metaheuristics** guide local search *out* of local optima via controlled uphill moves (Simulated Annealing), memory lists (Tabu Search), population recombination (Genetic Algorithms), or destroy-and-repair perturbations (ALNS).
 
 ---
@@ -86,7 +86,7 @@ Final dispatch uses $2$ trucks: **`[0-1-2-0]`** (load `7`, dist `28`) and **`[0-
 </WorkedExample>
 
 ### Christofides' $1.5$-Approximation for Metric TSP
-Can any polynomial heuristic guarantee a worst-case bound on Metric TSP (symmetric distances obeying the triangle inequality)? Nicos Christofides (1976) proved a classic **$1.5 \times \text{OPT}$** worst-case guarantee in three steps:
+Can any polynomial heuristic guarantee a worst-case bound on Metric TSP (symmetric distances obeying the triangle inequality)? Nicos Christofides (1976) proved a **$1.5 \times \text{OPT}$** worst-case guarantee<Cite source="christofides-1976" />, which stood until 2021, when it was improved by a tiny amount<Cite source="karlin-2021" />. His algorithm takes three steps:
 1. Build a **Minimum Spanning Tree** $T$ (since deleting one edge from an optimal tour leaves a spanning tree, $\text{cost}(T) \le \text{OPT}$).
 2. Let $O \subset V$ be the set of odd-degree vertices in $T$ (always an even count by handshaking!). Find a **Minimum-Weight Perfect Matching** $M$ on $O$. Step 2 relies on **both symmetry and the triangle inequality**: by the triangle inequality, shortcutting an optimal TSP tour onto $O$ yields a cycle through $O$ of cost $\le \text{OPT}$, and by symmetry its alternating edges split into two valid undirected matchings on $O$, ensuring the cheaper matching satisfies $\text{cost}(M) \le \frac{1}{2}\,\text{OPT}$!
 3. Combine $T \cup M$ into an Eulerian multigraph (every vertex now has even degree, total cost $\le 1.5\,\text{OPT}$), trace an Eulerian circuit, and **shortcut** repeated vertices using the triangle inequality!
@@ -99,8 +99,8 @@ Local search stops at the first valley (local optimum). Metaheuristics escape lo
 
 | Metaheuristic | Core Escape Mechanism | Key Hyperparameters | Routing Strength |
 | :--- | :--- | :--- | :--- |
-| **Simulated Annealing (SA)** | Accepts uphill moves ($\Delta > 0$) with Metropolis probability $p = e^{-\Delta / T}$ | Initial temp $T_0$, cooling $\alpha \in (0.9, 0.999)$ | Simple, fast anytime tuning on 2-Opt / swap neighborhoods |
-| **Tabu Search (TS)** | Forbids reversing recent moves for $\tau$ iterations (**tabu tenure**), unless **aspiration** beats global best | Tenure $\tau$, candidate list size | Strongest classical trajectory search for VRPTW |
+| **Simulated Annealing (SA)**<Cite source="kirkpatrick-1983" /> | Accepts uphill moves ($\Delta > 0$) with Metropolis probability $p = e^{-\Delta / T}$ | Initial temp $T_0$, cooling $\alpha \in (0.9, 0.999)$ | Simple, fast anytime tuning on 2-Opt / swap neighborhoods |
+| **Tabu Search (TS)**<Cite source="glover-1986" /> | Forbids reversing recent moves for $\tau$ iterations (**tabu tenure**), unless **aspiration** beats global best | Tenure $\tau$, candidate list size | Long used for routing with time windows |
 | **Genetic Algorithm (GA)** | Evolves a population via **Order Crossover (OX)** / PMX (preserving valid permutations) + mutation | Population size, crossover/mutation rates | Parallel exploration of diverse route structures |
 
 ### Order Crossover (OX) in Permutation GAs
@@ -110,11 +110,11 @@ Standard single-point bit crossover creates invalid tours with duplicate or miss
 
 ## 4. Hybrid Matheuristics: ALNS + MILP Polishing
 
-State-of-the-art commercial routing engines (OR-Tools, VROOM, enterprise dispatch SaaS) blend metaheuristics with <Ref to="BIG-01" />'s exact MILP decomposition:
-1. **Adaptive Large Neighborhood Search (ALNS):** At each iteration, probabilistically select a **Destroy operator** (remove $10\%$–$30\%$ of stops via *Random*, *Shaw Relatedness*, or *Worst-Cost Removal*) and a **Repair operator** (re-insert via *Greedy* or *Regret-$k$ Insertion*). Operator roulette weights adapt dynamically based on recent objective improvements.
+A routing engine can combine the two worlds. OR-Tools, for example, builds a first set of routes with a method such as savings and improves it with local search and metaheuristics<Cite source="ortools-routing" />. You can go one step further and let <Ref to="BIG-01" />'s exact MILP decomposition pick the best routes found:
+1. **Adaptive Large Neighborhood Search (ALNS):**<Cite source="ropke-pisinger-2006" /> At each iteration, probabilistically select a **Destroy operator** (remove some of the stops via *Random*, *Shaw Relatedness*<Cite source="shaw-1998" />, or *Worst-Cost Removal*) and a **Repair operator** (re-insert via *Greedy* or *Regret-$k$ Insertion*). Operator roulette weights adapt dynamically based on recent objective improvements.
 2. **Route-Pool MILP Polishing (Set Partitioning):** Record every distinct feasible vehicle route $r \in \mathcal{R}$ discovered across ALNS/SA/TS runs. Then solve a **Set Partitioning MILP** over the harvested route pool $\mathcal{R}$:
    $$\min_{y_r \in \{0, 1\}} \sum_{r \in \mathcal{R}} c_r y_r \quad \text{s.t.} \quad \sum_{r:\, i \in r} y_r = 1 \;\;\forall \text{ customer } i, \qquad \sum_{r \in \mathcal{R}} y_r \le K_{\text{fleet}}.$$
-   Because MILP combines the best routes from *different* metaheuristic trajectories simultaneously, this hybrid matheuristic routinely beats pure ALNS by another $1\%$–$3\%$ with zero extra domain complexity!
+   Because MILP combines the best routes from *different* metaheuristic trajectories simultaneously, the result is never worse than the best plan already in the pool, and often better.
 
 <PythonCode file="routing_metaheuristics.py" />
 
@@ -127,7 +127,7 @@ State-of-the-art commercial routing engines (OR-Tools, VROOM, enterprise dispatc
 />
 
 <ChapterSummary>
-- **Constructive + Local Search** (**Nearest Neighbor**, **2-Opt**, **Clarke-Wright Savings**) generate feasible VRP/TSP routes in milliseconds, while **Christofides** proves a $1.5$-approximation bound on Metric TSP.
+- **Constructive + Local Search** (**Nearest Neighbor**, **2-Opt**, **Clarke-Wright Savings**) generate feasible VRP/TSP routes quickly, while **Christofides** proves a $1.5$-approximation bound on Metric TSP.
 - **Metaheuristics** (**Simulated Annealing**, **Tabu Search**, **Genetic Algorithms** with Order Crossover) escape local optima when neighborhoods get trapped.
 - **Hybrid Matheuristics** unite **ALNS** destroy-and-repair exploration with **Set-Partitioning MILP polishing** to power industrial dispatch SaaS.
 </ChapterSummary>

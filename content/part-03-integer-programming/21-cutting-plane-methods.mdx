@@ -81,7 +81,7 @@ Pure-integer Gomory cuts (like <Ref to="#gomory-cut" />) fail on general MILPs f
 1. **Continuous non-basic variables ($s_j \ge 0$):** Unlike integer variables, a continuous variable's integer part $\lfloor \bar{a}_j \rfloor s_j$ is *not* an integer, so it cannot be moved to the integer left-hand side.
 2. **Negative tableau coefficients ($\bar{a}_j < 0$):** If a row contains $-0.5 s_2$ on the LHS, moving it to the RHS adds $+0.5 s_2$, which prevents bounding the RHS above by $f_0 < 1$.
 
-Modern MILP solvers resolve both issues using **Mixed-Integer Rounding (MIR)** and **Gomory Mixed-Integer (GMI)** cuts.
+Modern MILP solvers resolve both issues using **Mixed-Integer Rounding (MIR)**<Cite source="marchand-wolsey-2001" /> and **Gomory Mixed-Integer (GMI)** cuts<Cite source="balas-1996" />.
 
 ### Mixed-Integer Rounding (MIR) Cuts
 
@@ -150,7 +150,7 @@ Substituting $x_1 = 2.4 - 0.2 x_2 - 1.8 x_3 - 0.6 s_1 + 0.5 s_2$ yields $0.2 x_2
 
 <ChapterSummary>
 - **Cutting planes** tighten the LP relaxation toward the integer convex hull.
-- **Cover cuts** and **Gomory cuts** combine with Branch and Bound inside modern **Branch-and-Cut** solvers.
+- **Cover cuts** and **Gomory cuts**<Cite source="gomory-1958, chvatal-1973" /> combine with Branch and Bound inside modern **Branch-and-Cut** solvers.
 </ChapterSummary>
 
 <QuickCheck

@@ -36,7 +36,7 @@ Player 1 chooses probability vector $p \ge 0$ ($\sum_i p_i = 1$) to maximize wor
   caption="Two-player zero-sum Minimax Theorem: Player 1's LP and Player 2's LP are exact LP duals (v* = w*)."
 />
 
-By LP Strong Duality, $v^* = w^*$ always exists in finite games, guaranteeing a **Mixed-Strategy Nash Equilibrium $(p^*, q^*)$**!
+By LP Strong Duality, $v^* = w^*$ always exists in finite games, guaranteeing a **Mixed-Strategy Nash Equilibrium $(p^*, q^*)$**! Von Neumann proved this for zero-sum games in 1928<Cite source="von-neumann-1928, minimax-theorem" />, and Nash extended the idea to games with any number of players in 1950<Cite source="nash-1950" />.
 
 <WorkedExample title="Mixed-Strategy Pricing Game (Maximin = 2 < Minimax = 4)">
 Two competing SaaS platforms choose `Discount` vs. `Premium` pricing with monthly market-share gain matrix $A$ (for Player 1):
@@ -106,7 +106,7 @@ When two objectives $f_1(x)$ (e.g., API latency in ms) and $f_2(x)$ (cloud cost 
   caption="epsilon-Constraint formulation (assuming minimization): sweeping epsilon recovers BOTH convex and nonconvex frontiers; adding a small multiple (delta) of the sum of the other objectives rules out weakly Pareto-optimal ties."
 />
 
-*Weak vs. Strict Pareto Nuance:* Solving <Ref to="#epsilon-constraint" as="long" /> directly guarantees **weak Pareto optimality**—if alternative optima tie on $f_1(x)$ while leaving some $f_k(x) < \epsilon_k$ slack, one tied point could dominate another on $f_k$. To guarantee **strict Pareto optimality**, use the **Augmented $\epsilon$-Constraint** objective $\min f_1(x) + \delta \sum_{k=2}^K f_k(x)$ (with tiny $\delta > 0$, or lexicographically minimizing $f_2, \dots, f_K$ after fixing $f_1^*$).
+*Weak vs. Strict Pareto Nuance:* Solving <Ref to="#epsilon-constraint" as="long" /> directly guarantees **weak Pareto optimality**—if alternative optima tie on $f_1(x)$ while leaving some $f_k(x) < \epsilon_k$ slack, one tied point could dominate another on $f_k$. To guarantee **strict Pareto optimality**, use the **Augmented $\epsilon$-Constraint**<Cite source="mavrotas-2009" /> objective $\min f_1(x) + \delta \sum_{k=2}^K f_k(x)$ (with tiny $\delta > 0$, or lexicographically minimizing $f_2, \dots, f_K$ after fixing $f_1^*$).
 
 <WorkedExample title="Nonconvex Pareto Duality Gap: Weighted Sum vs. epsilon-Constraint">
 Consider four cloud architecture choices $(f_1\text{ latency ms},\; f_2\text{ cost USD/hr})$ to minimize:

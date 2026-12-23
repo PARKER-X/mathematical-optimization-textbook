@@ -18,7 +18,7 @@ Real-world constrained NLPs (power grids, chemical reactors, diminishing-return 
 | Algorithm | Subproblem Solved per Step | Best Scale / Regime | Key Evaluation Metric |
 | :--- | :--- | :--- | :--- |
 | **SQP (`SLSQP`)** | Dense Convex QP of Lagrangian | Small/medium ($n \le 500$), tight tolerances | KKT residual norm & QP step counts |
-| **Interior-Point (`IPOPT`)** | Sparse Primal-Dual Barrier Newton | Large sparse ($n \sim 10^4\text{--}10^5$) | Barrier $\mu \to 0$, primal-dual residual |
+| **Interior-Point (`IPOPT`**<Cite source="wachter-biegler-2006" />**)** | Sparse Primal-Dual Barrier Newton | Large sparse ($n \sim 10^4\text{--}10^5$) | Barrier $\mu \to 0$, primal-dual residual |
 | **Augmented Lagrangian** | Unconstrained smooth minimization | Simple box/equality large problems | Constraint violation $\|h(x_k)\|_2$ at finite $\rho$ |
 | **Active-Set QP** | Equality-constrained linear KKT systems | Parametric small/medium warm-started QPs | Condition number & active-set flips |
 
@@ -103,7 +103,7 @@ A line search picks $\alpha_k$ so that a **merit function** falls. It adds a pen
 />
 
 <ChapterSummary>
-- **SQP** excels at small/medium dense NLPs; **IPOPT (Interior-Point)** dominates large sparse NLPs.
+- **SQP** suits small and medium dense NLPs; **IPOPT (Interior-Point)** suits large sparse ones.
 - **Augmented Lagrangian** avoids the $\rho \to \infty$ ill-conditioning of pure penalty methods.
 </ChapterSummary>
 

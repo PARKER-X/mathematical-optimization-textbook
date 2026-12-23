@@ -15,9 +15,9 @@ readingTime: "34 min"
 
 ## 1. Divide and Conquer for Giant Models
 
-When an LP/MILP has $10$ million variables (cutting stock, vehicle routing, crew pairing) or $1{,}000$ stochastic scenarios, loading the full matrix into memory crashes solvers. Decomposition splits the problem into a **Master Problem** and independent **Subproblems**:
-- **Column Generation (Dantzig-Wolfe):** Starts with a small subset of variables (columns) in a Restricted Master Problem; uses dual prices $(\pi, \sigma)$ to solve a **Pricing Subproblem** that generates only profitable new columns ($\bar{c}_p < 0$).
-- **Benders Decomposition:** Fixes complicating integer/first-stage variables $x$ in the Master; solves continuous subproblems $y$ to generate **feasibility and optimality cuts** back to the Master.
+When an LP/MILP has $10$ million variables (cutting stock, vehicle routing, crew pairing) or $1{,}000$ stochastic scenarios, the full matrix may not even fit in memory. Decomposition splits the problem into a **Master Problem** and independent **Subproblems**:
+- **Column Generation (Dantzig-Wolfe):**<Cite source="dantzig-wolfe-1960" /> Starts with a small subset of variables (columns) in a Restricted Master Problem; uses dual prices $(\pi, \sigma)$ to solve a **Pricing Subproblem** that generates only profitable new columns ($\bar{c}_p < 0$).
+- **Benders Decomposition:**<Cite source="benders-1962" /> Fixes complicating integer/first-stage variables $x$ in the Master; solves continuous subproblems $y$ to generate **feasibility and optimality cuts** back to the Master.
 - **Lagrangian Relaxation:** Moves complicating constraints into the objective with dual penalties $\lambda$, decoupling hard models into fast independent subproblems optimized via **Subgradient Ascent**.
 
 ---
@@ -149,30 +149,30 @@ $$
 Z_D(\lambda) = \min_{x \in X} \big\{ c^T x + \lambda^T (b - A x) \big\} \le Z^*.
 $$
 
-- **Geoffrion's Theorem & the Integrality Property:** By **Geoffrion's Theorem (1974)**, maximizing the Lagrangian dual gives $Z_D^* = \max_{\lambda \ge 0} Z_D(\lambda) = \min \{c^T x : Ax \ge b,\; x \in \operatorname{conv}(X)\}$. When $X$ lacks the **Integrality Property** (i.e., $\operatorname{conv}(X)$ is strictly tighter than the LP relaxation of $X$, as with knapsack or scheduling subproblems), $Z_D^*$ can strictly beat the plain LP relaxation bound $Z_{\text{LP}}^*$! Conversely, if $\min_{x \in X} (c - A^T \lambda)^T x$ satisfies the **Integrality Property** (its LP relaxation already yields integer solutions for every objective, such as TUM network flows), then $\operatorname{conv}(X) = X_{\text{LP}}$ and $Z_D^* = Z_{\text{LP}}^*$ cannot improve on the standard LP bound.
+- **Geoffrion's Theorem & the Integrality Property:** By **Geoffrion's Theorem (1974)**<Cite source="geoffrion-1974" />, maximizing the Lagrangian dual gives $Z_D^* = \max_{\lambda \ge 0} Z_D(\lambda) = \min \{c^T x : Ax \ge b,\; x \in \operatorname{conv}(X)\}$. When $X$ lacks the **Integrality Property** (i.e., $\operatorname{conv}(X)$ is strictly tighter than the LP relaxation of $X$, as with knapsack or scheduling subproblems), $Z_D^*$ can strictly beat the plain LP relaxation bound $Z_{\text{LP}}^*$! Conversely, if $\min_{x \in X} (c - A^T \lambda)^T x$ satisfies the **Integrality Property** (its LP relaxation already yields integer solutions for every objective, such as TUM network flows), then $\operatorname{conv}(X) = X_{\text{LP}}$ and $Z_D^* = Z_{\text{LP}}^*$ cannot improve on the standard LP bound.
 - **Projected Subgradient Ascent (Non-Monotonicity):** Maximizing the concave lower bound $Z_D(\lambda)$ uses step size $t_k = \frac{\alpha_k(\hat{Z} - Z_D(\lambda^k))}{\|b - Ax^k\|_2^2}$ (Polyak rule) and $\lambda^{k+1} = [\lambda^k + t_k(b - Ax^k)]_+$. Unlike Simplex or Benders, subgradient ascent is **not monotonic** ($Z_D(\lambda^{k+1})$ can temporarily drop even as $\lambda^k$ approaches $\lambda^*$), so always track the best bound $Z_D^{\text{best}} = \max_{j \le k} Z_D(\lambda^j)$.
 
 ### Branch-and-Price in VRP & Crew Scheduling SaaS
-In **Vehicle Routing (VRPTW)** and **Airline Crew Pairing**, the Master Problem is a **Set Partitioning** model choosing routes/pairings ($\sum_r a_{ir} \lambda_r = 1$), and the Pricing Subproblem is a **Resource-Constrained Shortest Path Problem (RCSPP)** solved by dynamic programming! Because branching on $\lambda_r = 0$ would let the pricing subproblem regenerate the same route, **Branch-and-Price** uses **Ryan-Foster branching**: force two customers $(i, j)$ to either share a truck (*same-route*) or never share a truck (*different-route*), enforcing both cleanly inside the pricing graph!
+In **Vehicle Routing (VRPTW)** and **Airline Crew Pairing**, the Master Problem is a **Set Partitioning** model choosing routes/pairings ($\sum_r a_{ir} \lambda_r = 1$), and the Pricing Subproblem is a **Resource-Constrained Shortest Path Problem (RCSPP)** solved by dynamic programming! Because branching on $\lambda_r = 0$ would let the pricing subproblem regenerate the same route, **Branch-and-Price**<Cite source="barnhart-1998" /> uses **Ryan-Foster branching**: force two customers $(i, j)$ to either share a truck (*same-route*) or never share a truck (*different-route*), enforcing both cleanly inside the pricing graph!
 
 ---
 
 ## 6. Curated Classical OR Textbooks & SaaS Engineering Map
 
-If you want to go even deeper alongside this interactive course, here are the gold-standard textbooks in Operations Research and Optimization SaaS:
+If you want to go even deeper alongside this interactive course, here are widely used textbooks in Operations Research and optimization:
 
 | Focus Area | Classic Reference | Why It Complements This Book |
 | :--- | :--- | :--- |
-| **Intro OR & Classical Models** | Hillier & Lieberman — *Introduction to Operations Research*; Winston — *Operations Research: Applications and Algorithms* | Broadest encyclopedic coverage of Simplex, Transportation, Hungarian Assignment, PERT/CPM, Inventory, Queuing, and Markov Chains. |
-| **Linear & Network Optimization** | Bertsimas & Tsitsiklis — *Introduction to Linear Optimization*; Ahuja, Magnanti & Orlin — *Network Flows* | Gold-standard first-principles geometry of LP, Duality, Network Simplex, Shortest Path, Max-Flow, and Decomposition. |
-| **Integer & Combinatorial MILP** | Wolsey — *Integer Programming*; Conforti, Cornuéjols & Zambelli — *Integer Programming* | Deepest treatment of Tight Formulations, Cutting Planes, TUM, Branch-and-Cut, and Branch-and-Price. |
-| **Convex & Nonlinear** | Boyd & Vandenberghe — *Convex Optimization*; Nocedal & Wright — *Numerical Optimization* | Essential for KKT theory, Interior-Point Methods, L-BFGS, SQP, and SOCP/SDP. |
-| **Inventory & Supply Chain** | Nahmias & Olsen — *Production and Operations Analysis*; Silver, Pyke & Thomas — *Inventory and Production Management* | Best practical bridge from EOQ, Newsvendor, $(Q,R)$, Wagner-Whitin, and MEIO to real ERP/WMS software. |
+| **Intro OR & Classical Models** | Hillier & Lieberman — *Introduction to Operations Research*<Cite source="hillier-lieberman" />; Winston — *Operations Research: Applications and Algorithms*<Cite source="winston" /> | Broadest encyclopedic coverage of Simplex, Transportation, Hungarian Assignment, PERT/CPM, Inventory, Queuing, and Markov Chains. |
+| **Linear & Network Optimization** | Bertsimas & Tsitsiklis — *Introduction to Linear Optimization*<Cite source="bertsimas-tsitsiklis-1997" />; Ahuja, Magnanti & Orlin — *Network Flows*<Cite source="ahuja-magnanti-orlin-1993" /> | Gold-standard first-principles geometry of LP, Duality, Network Simplex, Shortest Path, Max-Flow, and Decomposition. |
+| **Integer & Combinatorial MILP** | Wolsey — *Integer Programming*<Cite source="wolsey-2020" />; Conforti, Cornuéjols & Zambelli — *Integer Programming*<Cite source="conforti-2014" /> | Deepest treatment of Tight Formulations, Cutting Planes, TUM, Branch-and-Cut, and Branch-and-Price. |
+| **Convex & Nonlinear** | Boyd & Vandenberghe — *Convex Optimization*<Cite source="boyd-vandenberghe-2004" />; Nocedal & Wright — *Numerical Optimization*<Cite source="nocedal-wright-2006" /> | Essential for KKT theory, Interior-Point Methods, L-BFGS, SQP, and SOCP/SDP. |
+| **Inventory & Supply Chain** | Nahmias & Olsen — *Production and Operations Analysis*<Cite source="nahmias" />; Silver, Pyke & Thomas — *Inventory and Production Management in Supply Chains*<Cite source="silver-2017" /> | Best practical bridge from EOQ, Newsvendor, $(Q,R)$, Wagner-Whitin, and MEIO to real ERP/WMS software. |
 | **From Equations to SaaS** | **<Ref to="part:python-solvers..part:optimization-saas" /> of this textbook (<Ref to="SOL-01..PROD-09" as="short" />)** | Bridges mathematical models directly into SciPy/HiGHS, PuLP, Pyomo, OR-Tools, CVXPY, FastAPI, Postgres, Redis workers, and Docker. |
 
 <ChapterSummary>
 - **Column Generation** adds profitable variables lazily via dual prices; **Benders** adds cuts lazily; **Lagrangian Relaxation** dualizes linking rows into independent subproblems.
-- **Branch-and-Price** (with Ryan-Foster branching) scales VRP and crew scheduling SaaS engines to thousands of stops.
+- **Branch-and-Price** (with Ryan-Foster branching) solves routing and crew scheduling models whose columns are far too many to list.
 </ChapterSummary>
 
 <QuickCheck

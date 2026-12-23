@@ -18,7 +18,7 @@ Given any descent direction $d_k$ satisfying $\nabla f(x_k)^T d_k < 0$ (for stee
 
 Consider the 1D slice $\phi(\alpha) = f(x_k + \alpha d_k)$. By Taylor's theorem for $f \in C^1$:
 $$f(x_k + \alpha d_k) = f(x_k) + \alpha \nabla f(x_k)^T d_k + o(\alpha).$$
-Merely requiring $f(x_k + \alpha d_k) < f(x_k)$ is too weak—tiny reductions can stall far from any minimum. Instead, the **Armijo sufficient-decrease condition** demands at least a fraction $c_1 \in (0, 1)$ (typically $c_1 = 10^{-4}$) of the tangent line's predicted linear drop:
+Merely requiring $f(x_k + \alpha d_k) < f(x_k)$ is too weak—tiny reductions can stall far from any minimum. Instead, the **Armijo sufficient-decrease condition** demands at least a fraction $c_1 \in (0, 1)$ (SciPy uses $c_1 = 10^{-4}$ unless told otherwise<Cite source="scipy-line-search" />) of the tangent line's predicted linear drop:
 
 <EquationBlock
   tex="f(x_k + \alpha d_k) \le f(x_k) + c_1 \alpha \nabla f(x_k)^T d_k"
@@ -68,7 +68,7 @@ Given $B_k \succ 0$ and $s_k^T y_k > 0$, the **BFGS update** performs a symmetri
 $$B_{k+1} = B_k - \frac{B_k s_k s_k^T B_k}{s_k^T B_k s_k} + \frac{y_k y_k^T}{y_k^T s_k}.$$
 Applying the Sherman–Morrison–Woodbury formula updates the inverse Hessian directly in $O(n^2)$ time without solving any linear system:
 $$H_{k+1} = \left(I - \rho_k s_k y_k^T\right) H_k \left(I - \rho_k y_k s_k^T\right) + \rho_k s_k s_k^T, \qquad \rho_k = \frac{1}{s_k^T y_k}.$$
-For very large $n$, **L-BFGS** drops the $O(n^2)$ matrix $H_k$ entirely and computes $H_k \nabla f(x_k)$ via a two-loop recursion over only the last $m \approx 10$ pairs $(s_i, y_i)$ in $O(mn)$ time and memory.
+For very large $n$, **L-BFGS**<Cite source="liu-nocedal-1989" /> drops the $O(n^2)$ matrix $H_k$ entirely and computes $H_k \nabla f(x_k)$ via a two-loop recursion over only the last $m \approx 10$ pairs $(s_i, y_i)$ in $O(mn)$ time and memory.
 
 ## 4. Worked Examples & Python BFGS
 

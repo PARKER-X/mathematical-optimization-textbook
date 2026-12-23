@@ -14,7 +14,7 @@ readingTime: "42 min"
 
 ## 1. Graph Theory, Incidence Matrices & Total Unimodularity (TUM)
 
-Nearly half of all industrial Operations Research models—freight routing, electrical grids, telecom routing, crew pairing, and supply-chain distribution—live on a **graph** $G = (V, E)$ with node (vertex) set $V$ and arc (edge) set $E$.
+Many practical Operations Research models—freight routing, electrical grids, telecom routing, crew pairing, and supply-chain distribution—live on a **graph** $G = (V, E)$ with node (vertex) set $V$ and arc (edge) set $E$.
 
 - **Directed vs. Undirected Graphs:** Directed arcs $(i, j) \in E$ enforce one-way flow from tail $i$ to head $j$ (shipping lanes, pipelines, precedence). Undirected edges $\{i, j\}$ allow symmetric traversal (fiber cables, road grids).
 - **Bipartite Graphs:** $V$ splits into two disjoint sets $I$ (origins/workers) and $J$ (destinations/tasks) where every edge connects $I$ to $J$—the exact backbone of **Transportation** and **Assignment** problems.
@@ -26,11 +26,11 @@ Nearly half of all industrial Operations Research models—freight routing, elec
 />
 
 ### Why Network LPs Automatically Yield Integer Solutions
-By the **Heller–Tompkins Theorem (1956)**, a matrix $A \in \{-1, 0, +1\}^{m \times n}$ with **at most two nonzeros per column** is **Totally Unimodular (TUM)** (every square submatrix has determinant $0, +1$, or $-1$) whenever its rows can be partitioned into two sets $R_1, R_2$ such that:
+By the **Heller–Tompkins Theorem (1956)**<Cite source="heller-tompkins-1956" />, a matrix $A \in \{-1, 0, +1\}^{m \times n}$ with **at most two nonzeros per column** is **Totally Unimodular (TUM)** (every square submatrix has determinant $0, +1$, or $-1$) whenever its rows can be partitioned into two sets $R_1, R_2$ such that:
 - entries of the **same sign** in a column lie in **different** sets, and
 - entries of **opposite sign** in a column lie in the **same** set.
 
-*(This is a special case of **Ghouila-Houri's Theorem (1962)**, which characterizes arbitrary $\{0, \pm 1\}$ matrices: $A$ is TUM if and only if every subset of rows $R$ can be partitioned into $R_1 \cup R_2$ with $\left|\sum_{i \in R_1} a_{ij} - \sum_{i \in R_2} a_{ij}\right| \le 1$ for all $j$.)*
+*(This is a special case of **Ghouila-Houri's Theorem**<Cite source="unimodular-matrix" />, which characterizes arbitrary $\{0, \pm 1\}$ matrices: $A$ is TUM if and only if every subset of rows $R$ can be partitioned into $R_1 \cup R_2$ with $\left|\sum_{i \in R_1} a_{ij} - \sum_{i \in R_2} a_{ij}\right| \le 1$ for all $j$.)*
 
 For a directed node-arc incidence matrix, set $R_1 = V$ and $R_2 = \emptyset$: every column has one $+1$ and one $-1$ in $R_1$, proving $A$ is **TUM**. For a bipartite undirected graph ($V = I \cup J$), set $R_1 = I$ and $R_2 = J$: every column has two $+1$ entries across $R_1$ and $R_2$, also proving $A$ is **TUM**!
 
@@ -46,7 +46,7 @@ Finding the minimum-cost (or fastest) path from source $s$ to sink $t$ with arc 
 
 | Algorithm | Weight Assumption | Scope | Time Complexity | SaaS / OR Use Case |
 | :--- | :--- | :--- | :--- | :--- |
-| **Dijkstra** | $c_{ij} \ge 0$ (non-negative) | Single-source ($s \to$ all $v$) | $O((\lvert V \rvert + \lvert E \rvert)\log \lvert V \rvert)$ | GPS routing, dispatch latency |
+| **Dijkstra**<Cite source="dijkstra-1959" /> | $c_{ij} \ge 0$ (non-negative) | Single-source ($s \to$ all $v$) | $O((\lvert V \rvert + \lvert E \rvert)\log \lvert V \rvert)$ | GPS routing, dispatch latency |
 | **Bellman-Ford** | Negative weights allowed (detects negative cycles) | Single-source ($s \to$ all $v$) | $O(\lvert V \rvert\cdot\lvert E \rvert)$ | FX currency arbitrage, pricing subproblems with duals |
 | **Floyd-Warshall** | Negative weights allowed (no neg. cycles) | All-pairs ($u \to v \;\forall u, v$) | $O(\lvert V \rvert^3)$ | Precomputing all-pairs Vehicle Routing Problem (VRP) distance matrices |
 
@@ -79,7 +79,7 @@ Suppose `S->A (5)`, `S->B (6)`, `B->A (-3)`. Dijkstra pops `A (5)` first and loc
 Given pipe capacities $u_{ij} \ge 0$, how much total flow $F$ can travel from source $s$ to sink $t$?
 
 - **Residual Graph $G_f$:** For current flow $f_{ij}$, each forward arc has remaining push capacity $u_{ij} - f_{ij}$, and each backward arc $(j, i)$ gains **undo capacity** $f_{ij}$ so the algorithm can reroute earlier suboptimal pushes!
-- **Ford-Fulkerson / Edmonds-Karp:** Repeatedly find an augmenting $s \to t$ path in $G_f$ and push bottleneck capacity $\Delta = \min_{(i,j)\in P} r_{ij}$. Note that vanilla Ford-Fulkerson with arbitrary path choices is only **pseudo-polynomial** on integer capacities ($O(|E| \cdot F^*)$) and can fail to terminate on **irrational** capacities; choosing the **fewest-hops BFS path** (Edmonds-Karp) fixes both caveats and guarantees $O(|V|\cdot|E|^2)$ strongly polynomial runtime.
+- **Ford-Fulkerson / Edmonds-Karp:**<Cite source="ford-fulkerson-1956, edmonds-karp-1972" /> Repeatedly find an augmenting $s \to t$ path in $G_f$ and push bottleneck capacity $\Delta = \min_{(i,j)\in P} r_{ij}$. Note that vanilla Ford-Fulkerson with arbitrary path choices is only **pseudo-polynomial** on integer capacities ($O(|E| \cdot F^*)$) and can fail to terminate on **irrational** capacities; choosing the **fewest-hops BFS path** (Edmonds-Karp) fixes both caveats and guarantees $O(|V|\cdot|E|^2)$ strongly polynomial runtime.
 - **Max-Flow Min-Cut Theorem (LP Strong Duality):** Partitioning nodes into $(W, \overline{W})$ with $s \in W, t \in \overline{W}$ defines an $s$-$t$ cut with capacity $C(W, \overline{W}) = \sum_{i \in W, j \in \overline{W}} u_{ij}$. At termination, the nodes reachable from $s$ in $G_f$ form the **exact minimum cut**, and:
   $$\max F = \min_{(W, \overline{W})} C(W, \overline{W}).$$
 
@@ -100,8 +100,8 @@ Pipes from $S$ to $T$: `S->A (10)`, `S->B (8)`, `A->B (4)`, `A->T (6)`, `B->T (9
 
 Unlike Shortest Path (which minimizes distance from *one* source to each node independently), a **Minimum Spanning Tree (MST)** connects **all $|V|$ nodes** in an undirected weighted graph using exactly $|V| - 1$ edges with **minimum total construction cost** and zero cycles.
 
-- **Kruskal's Algorithm ($O(|E|\log|E|)$):** Sort all edges by ascending weight $c_e$; greedily add edge $e = \{u, v\}$ if $u$ and $v$ lie in different components (checked in near-$O(1)$ via **Disjoint-Set / Union-Find**), stopping at $|V| - 1$ edges.
-- **Prim's Algorithm ($O((|V|+|E|)\log|V|)$):** Grow a single connected tree $T$ from a root node; repeatedly add the minimum-weight edge crossing the cut $(T, V \setminus T)$ using a min-heap.
+- **Kruskal's Algorithm ($O(|E|\log|E|)$):**<Cite source="kruskal-1956" /> Sort all edges by ascending weight $c_e$; greedily add edge $e = \{u, v\}$ if $u$ and $v$ lie in different components (checked in near-$O(1)$ via **Disjoint-Set / Union-Find**), stopping at $|V| - 1$ edges.
+- **Prim's Algorithm ($O((|V|+|E|)\log|V|)$):**<Cite source="prim-1957" /> Grow a single connected tree $T$ from a root node; repeatedly add the minimum-weight edge crossing the cut $(T, V \setminus T)$ using a min-heap.
 - **Cut Property (Optimality Proof):** For any subset $S \subset V$, the lightest edge crossing $(S, V \setminus S)$ always belongs to some MST.
 - **SaaS Design Distinction (MST vs. Shortest Path Tree):** Laying fiber-optic cable between $4$ offices minimizes total cable trenching cost (**MST**), whereas routing live packets minimizes latency from HQ (**Shortest Path Tree**)—they often choose completely different edges!
 
@@ -180,7 +180,7 @@ $$
 \min_{x_{ij} \ge 0} \sum_{i=1}^n \sum_{j=1}^n c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_{j=1}^n x_{ij} = 1 \;\; \forall i, \qquad \sum_{i=1}^n x_{ij} = 1 \;\; \forall j.
 $$
 
-Its LP feasible set is the **Birkhoff polytope** of doubly stochastic matrices (non-negative $n \times n$ matrices whose rows and columns each sum to $1$, representing fractional worker-to-job allocations), whose extreme points are strictly the $n!$ permutation matrices ($x_{ij} \in \{0, 1\}$). While general LP solvers solve this easily, the **Hungarian Algorithm** (Kuhn 1955 / Munkres 1957) solves $n \times n$ matching directly in **$O(n^3)$** arithmetic using pure matrix duality!
+Its LP feasible set is the **Birkhoff polytope** of doubly stochastic matrices (non-negative $n \times n$ matrices whose rows and columns each sum to $1$, representing fractional worker-to-job allocations), whose extreme points are strictly the $n!$ permutation matrices ($x_{ij} \in \{0, 1\}$). While general LP solvers solve this easily, the **Hungarian Algorithm** (Kuhn 1955, Munkres 1957<Cite source="kuhn-1955, munkres-1957" />) solves $n \times n$ matching directly, using pure matrix duality. In its later, faster form it takes **$O(n^3)$** steps<Cite source="edmonds-karp-1972, tomizawa-1971" />.
 
 ### Why Row & Column Subtraction Preserves the Optimal Matching
 Subtracting a constant $u_i$ from every entry of row $i$ shifts the cost of *every* valid permutation by exactly $-u_i$ (since every permutation picks one entry per row!). Likewise, subtracting $v_j$ from column $j$ shifts every permutation by $-v_j$. Therefore, the reduced cost matrix $c'_{ij} = c_{ij} - u_i - v_j \ge 0$ has the **exact same optimal assignment** as $c_{ij}$—and if we find $n$ independent zeros ($c'_{ij} = 0$, one per row and column), those zeros achieve zero reduced cost and are **guaranteed globally optimal**!

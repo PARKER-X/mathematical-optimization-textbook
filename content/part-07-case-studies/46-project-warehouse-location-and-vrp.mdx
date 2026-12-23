@@ -17,7 +17,7 @@ readingTime: "40 min"
 A regional distributor serves $N$ customer zones ($j \in J$, demand $d_j$) and must decide **which candidate warehouses ($i \in I$)** to lease and **how much freight ($x_{ij}$)** to ship from each open warehouse to each customer:
 - **Lease vs. Freight Trade-Off:** Closing regional hubs cuts `40,000–50,000` USD per lease yet pushes outbound shipments onto longer routes and squeezes remaining dock capacities; keeping every hub open cuts freight spend yet inflates fixed overhead (`146,650` USD).
 - **Unifying Discrete Leases and Network Flows (<Ref to="IP-02, IP-05, NET-01" as="short" />):** Capacitated facility location couples binary hub activations ($y_i \in \{0, 1\}$) with minimum-cost freight flows ($x_{ij} \ge 0$), anchored by disaggregate capacity cuts ($x_{ij} \le d_j y_i$).
-- **Why Formulation Tightness Matters at Scale:** With `40` candidate cities ($2^{40} \approx 1.1 \times 10^{12}$ layouts), omitting disaggregate cuts collapses the LP relaxation bound and stalls Branch-and-Bound for hours, whereas strong cuts let open-source solvers converge in milliseconds.
+- **Why Formulation Tightness Matters at Scale:** With `40` candidate cities ($2^{40} \approx 1.1 \times 10^{12}$ layouts), leaving out the disaggregate cuts weakens the LP relaxation bound, so Branch-and-Bound has to search many more layouts before it can prove that one is best.
 
 ## 2. Data Requirements & Mathematical Formulation
 
@@ -240,7 +240,7 @@ Before deploying any logistics router into an operations SaaS, evaluate solution
 />
 
 <ImportantNote title="MTZ vs. DFJ Cuts, Time Windows & Commercial Routing SaaS">
-MTZ introduces $O(|V|^2 |K|)$ Big-$M$ constraints with a weak LP relaxation (handling roughly $\sim 20\text{--}50$ stops cleanly in open-source CBC). Adding SLA delivery windows ($a_i \le t_{ik} \le b_i$ with $t_{jk} \ge t_{ik} + s_i + \tau_{ij} - M(1 - x_{ijk})$) or backhaul pickups turns academic CVRP into deployable dispatch engines. Research branch-and-cut engines separate **Dantzig-Fulkerson-Johnson (DFJ) Rounded Capacity Cuts** $\sum_{i \in S, j \notin S} x_{ij} \ge \lceil \sum_{i \in S} q_i / Q \rceil$ dynamically, while commercial **Logistics SaaS** platforms handling $500+$ daily stops use **Google OR-Tools (`pywrapcp.RoutingModel`)** inside asynchronous Redis workers over **OSRM** / **Mapbox Matrix API** travel-time tables.
+MTZ<Cite source="miller-tucker-zemlin-1960" /> introduces $O(|V|^2 |K|)$ Big-$M$ constraints with a weak LP relaxation, so a general solver such as CBC is only practical for small problems. Adding SLA delivery windows ($a_i \le t_{ik} \le b_i$ with $t_{jk} \ge t_{ik} + s_i + \tau_{ij} - M(1 - x_{ijk})$) or backhaul pickups turns academic CVRP into deployable dispatch engines. Research branch-and-cut engines separate **Dantzig-Fulkerson-Johnson (DFJ)**<Cite source="dantzig-fulkerson-johnson-1954" /> style **Rounded Capacity Cuts** $\sum_{i \in S, j \notin S} x_{ij} \ge \lceil \sum_{i \in S} q_i / Q \rceil$ dynamically, while a **Logistics SaaS** with hundreds of daily stops can run **Google OR-Tools (`pywrapcp.RoutingModel`)** in asynchronous Redis workers, with travel times from **OSRM** or the **Mapbox Matrix API**.
 </ImportantNote>
 
 <NumericCheck

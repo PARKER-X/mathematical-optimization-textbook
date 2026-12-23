@@ -16,7 +16,7 @@ readingTime: "40 min"
 
 ## 1. Bellman's Principle of Optimality & Stage-State-Action Anatomy
 
-Many real-world OR problems—multi-period fleet replacement, capital budgeting across business units, dynamic inventory replenishment, and cloud autoscaling—are **sequential**: today's decision alters tomorrow's starting state. Rather than optimizing over an exponentially large space of full decision sequences at once, Richard Bellman (1957) showed how to decompose sequential optimization one stage at a time.
+Many real-world OR problems—multi-period fleet replacement, capital budgeting across business units, dynamic inventory replenishment, and cloud autoscaling—are **sequential**: today's decision alters tomorrow's starting state. Rather than optimizing over an exponentially large space of full decision sequences at once, Richard Bellman showed in the 1950s how to decompose sequential optimization one stage at a time<Cite source="bellman-1954, mactutor-bellman" />.
 
 > **Bellman's Principle of Optimality:** An optimal policy has the property that whatever the initial state and initial decision are, the remaining decisions must constitute an optimal policy with regard to the state resulting from the first decision.
 
@@ -223,7 +223,7 @@ Exact DP runs in time $O\big(\sum_t |\mathcal{S}_t| \cdot |\mathcal{A}_t|\big)$ 
 - $d = 3$ warehouses: $10^6$ states (seconds).
 - $d = 10$ warehouses: $10^{20}$ states (intractable—more states than atoms in the Earth's oceans!).
 
-Bellman famously named this the **Curse of Dimensionality**. Modern OR overcomes it via **Approximate Dynamic Programming (ADP)** and **Reinforcement Learning**, built around **value-function approximation**: instead of storing an exact optimal score for every individual state in an astronomical lookup table, we fit a compact parametric formula $\hat{V}_t(s; \theta)$ (such as linear basis features, piecewise-linear separable curves, or neural networks) that estimates future value from key state features before transitioning into stochastic **Markov Decision Processes (MDPs)** in <Ref to="STO-01" />.
+Bellman named this the **Curse of Dimensionality**<Cite source="curse-of-dimensionality" />. Modern OR overcomes it via **Approximate Dynamic Programming (ADP)** and **Reinforcement Learning**, built around **value-function approximation**: instead of storing an exact optimal score for every individual state in an astronomical lookup table, we fit a compact parametric formula $\hat{V}_t(s; \theta)$ (such as linear basis features, piecewise-linear separable curves, or neural networks) that estimates future value from key state features before transitioning into stochastic **Markov Decision Processes (MDPs)** in <Ref to="STO-01" />.
 
 <PythonCode file="dynamic_programming.py" />
 

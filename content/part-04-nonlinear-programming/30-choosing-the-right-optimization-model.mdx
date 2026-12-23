@@ -14,7 +14,7 @@ readingTime: "22 min"
 ## 1. How to Diagnose and Classify Any Optimization Model
 
 Choosing the wrong mathematical family can inflate solve times by $10{,}000\times$ or lose global optimality certificates. Before writing solver code, answer three foundational questions:
-1. **Nature of the Decisions:** Can you order `2.7` trucks or turn on `0.4` factories? If *no*, discrete variables (**ILP/MILP**) are mandatory; if decisions involve large bulk flows (`50,000` liters), keep variables continuous (**LP**) for $100\times$ speed.
+1. **Nature of the Decisions:** Can you order `2.7` trucks or turn on `0.4` factories? If *no*, discrete variables (**ILP/MILP**) are mandatory; if decisions involve large bulk flows (`50,000` liters), keep variables continuous (**LP**), which is much easier to solve.
 2. **Shape of Objective & Constraints:** Does every rule have constant slope, or do quadratic risk terms ($w^T \Sigma w$), diminishing returns ($\ln(1+x)$), or bilinear products ($x_1 x_2$) appear? Always reformulate hidden linearizable expressions (`|x|`, `min max`, `y * x` binary $\times$ continuous) down into **LP/MILP** whenever exact!
 3. **Optimality Guarantees Required:** Does the application require a **certified global optimum** (`LP`, `MILP`, `Convex QP/SOCP`) or accept fast multi-start local solutions (`Nonconvex NLP`)?
 
@@ -47,7 +47,7 @@ We eliminated the nonlinearity with **zero approximation error**!
 
 <WorkedExample title="When Continuous LP Beats Unnecessary Integer Modeling">
 #### 1. Operational Rule
-A fuel distributor ships $50,000$ liters of diesel across $30$ regional depots. A junior engineer marks every $x_{ij}$ as `cat="Integer"`. Because liters are tiny relative to $50,000$, forcing integers triggers expensive Branch-and-Bound for zero business benefit—keeping $x_{ij} \ge 0$ continuous solves as an **LP** $100\times$ faster!
+A fuel distributor ships $50,000$ liters of diesel across $30$ regional depots. A junior engineer marks every $x_{ij}$ as `cat="Integer"`. Because liters are tiny relative to $50,000$, forcing integers triggers expensive Branch-and-Bound for zero business benefit—keeping $x_{ij} \ge 0$ continuous leaves a plain **LP**, which needs no branching at all.
 </WorkedExample>
 
 <LPFeasibleRegionViz />

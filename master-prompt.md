@@ -248,6 +248,8 @@ $$
 
 The steps number themselves, are always visible and stay whole on paper. Give each step one idea and say why it is allowed. State every assumption in the step that uses it, and say plainly what is taken as given. Titles are words, without formulas. Typeset every formula: one typed as plain text stops the build.
 
+**Sources.** Put `<Cite source="kuhn-1955" />` after the claim, before the full stop. The references at the end of the page make themselves. Open the source first, then add it to `src/data/bibliography.mjs` and say in `read` how much of it you read. Never claim more than that: a publisher's record shows who published what and when, not a result or a number. If a source says something other than the old chapter, the source wins. A year or licence without a `<Cite>` stops the build; savings, speeds and "first" or "most" do not, so look for those yourself. The README has the full rules.
+
 **Being removed.** `QuickCheck`, `NumericCheck`, `Exercise`, `ExpandableSolution`, and the quizzes in `ProjectExplorer`, `TwelveLessonCourse` and `src/data/optSaasProject.ts`. Before deleting a chapter's exercises, read the solutions and move any good explanation into the chapter as a worked example. Delete a component only when nothing uses it.
 
 **Things that will catch you out**

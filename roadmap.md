@@ -17,7 +17,7 @@ Measured from the 52 chapters in `content/` on 22 December 2026.
 | Derivations | 18 `<Derivation>` blocks, typeset with every step visible since P8. The other 34 chapters have none | Too many results are stated without a reason |
 | Visualizations | 22 chapters have none | Duality, branch and bound, queues, DP and routing have nothing to explore |
 | Real vs. canned widgets | Most widgets compute from the engine in `src/lib/or/` since P5. Four of the five case-study widgets still have their own calculations in `src/lib/cases/`, tested against the Python listings since P6 | Two methods in two places can disagree |
-| Sources | 1 chapter links to a source in its teaching text | Historical and savings claims cannot be checked |
+| Sources | 25 chapters cite 138 sources since P9, listed in `src/data/bibliography.mjs`. Many papers were checked only by abstract or publisher's record, which the list says | Each rebuilt chapter must add its own and read them further |
 
 **Classic topics that are missing or only named in passing:** simulation, forecasting, reliability and maintenance, continuous-time Markov chains, queueing networks, parametric LP, cycling examples, network simplex, approximation algorithms, bin packing, constraint programming theory, separable programming, first-order and splitting methods, optimal stopping, optimal control, multistage stochastic programming, distributionally robust optimization, nonzero-sum and cooperative games, bilevel models, auctions, AHP and TOPSIS, data envelopment analysis, revenue management, unit commitment, and anything about getting hired.
 
@@ -26,12 +26,9 @@ Measured from the 52 chapters in `content/` on 22 December 2026.
 | Where | Problem | Correction |
 | :--- | :--- | :--- |
 | `MermaidDiagram`, all 7 diagrams (chapters 1, 2, 20, 45, 46, 50, 51) | Every diagram is drawn 300 pixels wide, with text 2 to 6 pixels high, because its box shrinks to fit it | Draw at natural size and let wide diagrams scroll. Lay long chains out from top to bottom |
-| [Chapter 1, line 48](content/part-01-foundations/01-history-of-operations-research.mdx:48) | Credits Kuhn (1955) with an O(n³) algorithm | Kuhn's original version runs in O(n⁴). Edmonds and Karp, and independently Tomizawa, brought it to O(n³) ([survey](https://arxiv.org/pdf/1006.2416)) |
-| [Chapter 1, line 43](content/part-01-foundations/01-history-of-operations-research.mdx:43) | Says Stigler's diet problem was solved "on early computers" | In 1947 nine clerks solved it with desk calculators in about 120 man-days ([history](https://www.dpmms.cam.ac.uk/~rrw1/opt/diet_history.html)). The Berlin Airlift claim beside it needs a source or must go |
-| [Chapter 15, line 86](content/part-02-linear-programming/15-advanced-linear-programming.mdx:86) | Says presolve deletes a singleton column together with its equality row | True only if the variable is free or its bounds are implied. Otherwise the row stays as an inequality or range |
-| [Chapter 28, line 19](content/part-04-nonlinear-programming/28-nonconvex-optimization.mdx:19) | Says a local solver finds the nearest KKT point | It finds some stationary point that depends on the start. Nothing makes it the nearest |
+| [Chapter 15, line 116](content/part-02-linear-programming/15-advanced-linear-programming.mdx:116) | Says presolve deletes a singleton column together with its equality row | True only if the variable is free or its bounds are implied. Otherwise the row stays as an inequality or range |
+| [Chapter 28, line 16](content/part-04-nonlinear-programming/28-nonconvex-optimization.mdx:16) | Says a local solver finds the nearest KKT point | It finds some stationary point that depends on the start. Nothing makes it the nearest |
 | [Chapter 28, line 72](content/part-04-nonlinear-programming/28-nonconvex-optimization.mdx:72) | The McCormick example derives two of the four inequalities | Add the two overestimators |
-| [Chapter 5, line 52](content/part-01-foundations/05-geometry-of-optimization.mdx:52) | The vertex-optimality sketch never uses the fact that makes it work | A vertex exists because the region contains no full line, which x ≥ 0 guarantees |
 | Chapter 10 | The title promises canonical form, but the chapter never defines it | Define it |
 | Chapter 13 | Strong duality is stated without proof | Prove it, from simplex termination and from Farkas' lemma |
 | Chapter 37 | M/M/1 and Erlang C formulas appear without derivation | Derive them from birth–death balance |
@@ -706,7 +703,8 @@ Update this table in the same commit as the chapter. States: `planned`, `draftin
 | P6 | done | | Kit in `src/components/kit/`, described in the README. `src/components/widgets.tsx` loads each widget only where it is used, and `scripts/check-pages.mjs` checks that in every build: a typical chapter now downloads 420 KB of uncompressed JavaScript instead of 960. The sections on the page of PROD-03 load the same way but keep their old look until that chapter is rebuilt |
 | P7 | done | | `SolverLab` solves any model a reader types with HiGHS, in `src/lib/solver/`; first shown in SOL-02. Listings get a Run button when `npm run code` could run them in Pyodide: 45 of 52 do. OR-Tools, Pyomo, FastAPI and Pydantic are not offered there. Described in the README under "Running in the Browser" |
 | P8 | done | | `Derivation` and `Step` in `src/components/mdx/AcademicBlocks.tsx`, described in section 11 of the master prompt. All 18 derivations are rewritten, typeset and without JavaScript, and gaps in their reasoning are closed. `scripts/check-content.mjs` refuses a formula typed as plain text in one. The downloadable PDF still turns every formula into plain text until P10 |
-| P9–P10 | planned | | Wave 0 |
+| P9 | done | | `<Cite>` and `src/data/bibliography.mjs`, described in the README under "Citing Sources". The references of a chapter, also in the PDF and search, make themselves in `src/lib/citations.mjs`. Claims about history, savings, speed and licences in the old chapters were checked: wrong ones are corrected, and those without a source are gone. Exercises were left alone, since they go with the rebuild |
+| P10 | planned | | Wave 0 |
 | LP-05 | planned | `simplex-algorithm-first-principles` | Pilot |
 | STO-03 | planned | | Pilot; new slug, since `markov-chains-queuing-and-mdps` stays with STO-01 |
 | PROD-03 | planned | `end-to-end-optimization-saas-project` | Pilot |

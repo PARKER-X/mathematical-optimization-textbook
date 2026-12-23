@@ -20,9 +20,9 @@ General-purpose *"send us an LP matrix over REST"* APIs rarely build sustainable
 
 | Blueprint | Vertical & Buyer | Core Engine | Value Metric Sold |
 | :--- | :--- | :--- | :--- |
-| **CutOpt** | Metal fabrication, cabinetry, glass & pipe shops | HiGHS Column Generation + Pattern MILP | Trim scrap reduced (`8%–18%` material savings) |
+| **CutOpt** | Metal fabrication, cabinetry, glass & pipe shops | HiGHS Column Generation + Pattern MILP | Material saved per order |
 | **RosterPulse** | Urgent-care clinics, field-service HVAC/telecom teams | OR-Tools CP-SAT | Zero illegal turnarounds + hours saved weekly |
-| **RouteLite** | Medical couriers, cold-chain vans, last-mile fleets | OR-Tools VRPTW | On-time SLA rate + fleet miles cut (`12%–22%`) |
+| **RouteLite** | Medical couriers, cold-chain vans, last-mile fleets | OR-Tools VRPTW | On-time SLA rate + fleet miles cut |
 | **PeakShave** | Warehouses, EV fleet depots, cold-storage plants | HiGHS LP + Demand Ratchet | Monthly utility peak-demand charge cut (`USD/kW`) |
 
 <ImportantNote title="Single-File Sync Handlers vs. Production ARQ Workers">
@@ -34,9 +34,9 @@ For single-file readability, each blueprint below exposes a compact synchronous 
 ## 2. Blueprint 1: CutOpt — 1D/2D Sheet & Bar Cutting-Stock Micro-SaaS
 
 ### CutOpt: Business Pain & Mathematical Formulation
-Fabricators cut standard stock lengths $L$ (for instance, $100\text{ in}$ steel bars or $240\text{ in}$ aluminum extrusions) to fulfill customer order quantities $d_i$ of smaller piece lengths $w_i \le L$. Naive greedy sorting leaves `15%–22%` offcut scrap in the dumpster.
+Fabricators cut standard stock lengths $L$ (for instance, $100\text{ in}$ steel bars or $240\text{ in}$ aluminum extrusions) to fulfill customer order quantities $d_i$ of smaller piece lengths $w_i \le L$. Cutting the pieces in whatever order they arrive leaves offcuts that nobody can use.
 
-In the **Gilmore–Gomory Column Generation** formulation, each feasible cutting pattern $p \in \mathcal{P}$ cuts $a_{ip} \in \mathbb{Z}_{\ge 0}$ pieces of item $i$ from one stock bar ($\sum_i w_i a_{ip} \le L$). Let $x_p \ge 0$ be the number of stock bars cut using pattern $p$:
+In the **Gilmore–Gomory Column Generation** formulation<Cite source="gilmore-gomory-1961" />, each feasible cutting pattern $p \in \mathcal{P}$ cuts $a_{ip} \in \mathbb{Z}_{\ge 0}$ pieces of item $i$ from one stock bar ($\sum_i w_i a_{ip} \le L$). Let $x_p \ge 0$ be the number of stock bars cut using pattern $p$:
 
 <EquationBlock
   tex="\begin{aligned}
@@ -164,7 +164,7 @@ Running it on the worked example above:
 ## 5. Blueprint 4: PeakShave — Commercial Battery & EV Fleet Tariff Optimizer
 
 ### PeakShave: Business Pain & Mathematical Formulation
-Commercial warehouses and EV fleet depots pay two separate electric utility charges: (1) a **time-of-use (TOU) energy price** $p_t$ (`USD/kWh`), and (2) a brutal **monthly peak-demand ratchet** $D_{\text{rate}}$ (`12–25 USD/kW`) multiplied by the single highest 15-minute or 1-hour grid power draw $P_{\text{peak}} = \max_t g_t$ over the entire month! One uncontrolled charging spike costs thousands of dollars.
+Commercial warehouses and EV fleet depots pay two separate electric utility charges: (1) a **time-of-use (TOU) energy price** $p_t$ (`USD/kWh`), and (2) a **monthly peak-demand charge** $D_{\text{rate}}$ (in `USD/kW`) multiplied by the single highest 15-minute or 1-hour grid power draw $P_{\text{peak}} = \max_t g_t$ over the entire month. A 2017 survey of U.S. tariffs estimated that nearly 5 million commercial customers could be on a tariff that charges more than 15 USD per kW<Cite source="mclaren-2017" />. At that rate, one 200 kW charging spike adds more than 3,000 USD to the month's bill.
 
 Let $g_t \ge 0$ be grid import (`kW`), $c_t, d_t \ge 0$ be battery charge/discharge (`kW`), $E_t$ be stored energy (`kWh`), and $P_{\text{peak}} \ge 0$ be peak grid demand:
 
