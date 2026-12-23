@@ -7,7 +7,7 @@
   },
   "description": "Mathematical Optimization: First Principles of Linear, Integer, Mixed-Integer and Nonlinear Programming — Interactive Textbook Platform",
   "scripts": {
-    "dev": "node scripts/build-workers.mjs && next dev",
+    "dev": "npm run generate-assets && next dev",
     "build": "npm run check-content && npm test && npm run generate-assets && next build && node scripts/check-pages.mjs",
     "start": "next start",
     "lint": "next lint",
@@ -17,7 +17,8 @@
     "verify": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-python.mjs verify",
     "check-content": "node scripts/check-content.mjs",
     "check-links": "node scripts/check-content.mjs --external",
-    "generate-assets": "node scripts/generate-assets.mjs"
+    "generate-assets": "node scripts/generate-assets.mjs",
+    "pdf": "npm run build && node scripts/make-pdf.mjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",
@@ -44,7 +45,6 @@
     "@types/react-dom": "^19.0.4",
     "autoprefixer": "^10.4.20",
     "dompurify": "^3.5.1",
-    "pdfkit": "^0.16.0",
     "postcss": "^8.5.3",
     "pyodide": "314.0.8",
     "remark-mdx": "^3.1.1",

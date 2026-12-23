@@ -35,7 +35,7 @@
 
 ## 4. Layout & Responsive Behavior
 ### Homepage
-- Clean editorial hero with book metadata, action buttons ("Start Reading", "Download Full PDF"), and a compact progress summary.
+- Clean editorial hero with book metadata, action buttons ("Start Reading", "Book PDF"), and a compact progress summary.
 - Structured 2-column or centered layout for Topics, Prerequisites, Learning Roadmap, Featured Interactive Preview, and expandable 8-Part Table of Contents.
 
 ### Reading Interface (`/chapters/[slug]`)

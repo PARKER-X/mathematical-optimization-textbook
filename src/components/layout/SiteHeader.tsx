@@ -11,6 +11,7 @@ import {
   ListTree,
 } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
+import bookPdf from "@/data/book-pdf.json";
 import type { FontSizeOption } from "@/types/book";
 
 interface SiteHeaderProps {
@@ -84,7 +85,7 @@ export function SiteHeader({
           <button
             type="button"
             onClick={onOpenSearch}
-            aria-label="Search chapters"
+            aria-label="Search the book"
             className="inline-flex h-8 items-center gap-1.5 rounded-md border-[1.5px] border-[var(--border-color)] bg-surface px-2 sm:px-2.5 text-xs font-medium text-muted hover:text-ink transition-colors"
           >
             <Search className="h-3.5 w-3.5" />
@@ -130,7 +131,7 @@ export function SiteHeader({
           <a
             href="/mathematical-optimization-textbook.pdf"
             download="Mathematical-Optimization-Textbook.pdf"
-            title="Download Complete Textbook PDF"
+            title={`Download the whole book as a PDF: ${bookPdf.pages} pages, ${bookPdf.megabytes} MB`}
             className="brutal-btn inline-flex h-8 items-center gap-1.5 rounded-md bg-[#5eead4] px-2 sm:px-3 text-xs font-semibold text-slate-950 whitespace-nowrap"
           >
             <Download className="h-3.5 w-3.5" />

@@ -24,7 +24,7 @@ A regional telecom carrier routes two origin-destination traffic commodities—C
 - Fiber links `(u, v) -> (cap C_uv, cost w_uv)`: `S->A (8, 2)`, `S->B (8, 5)`, `A->T (9, 2)`, `A->B (3, 2)`, `B->T (8, 3)`.
 
 <EquationBlock
-  tex="\min \sum_{(u,v)\in E} \sum_{k=1}^K w_{uv} f_{uv}^k \quad \text{s.t.} \quad \sum_{k=1}^K f_{uv}^k \le C_{uv} \;\forall (u,v), \quad \text{flow conservation } \forall u, k, \quad f_{uv}^k \ge 0"
+  tex="\begin{aligned} \min \quad & \sum_{(u,v)\in E} \sum_{k=1}^K w_{uv} f_{uv}^k \\ \text{s.t.} \quad & \sum_{k=1}^K f_{uv}^k \le C_{uv} \quad \forall (u,v), \\ & \text{flow conservation } \forall u, k, \quad f_{uv}^k \ge 0 \end{aligned}"
   label="multicommodity-flow"
   caption="Multi-commodity network flow LP for telecom routing."
 />
@@ -112,7 +112,7 @@ The program prints $73.34$ and $54.16$ where the exact values are $73.33$ and $5
 
 A CFO selects from $5$ candidate CapEx projects under a `100k USD` budget ($B = 100$):
 
-| Project | Cost $c_p$ (`$k`) | Expected NPV $v_p$ (`$k`) | Business Rules |
+| Project | Cost $c_p$ (thousand USD) | Expected NPV $v_p$ (thousand USD) | Business Rules |
 | :--- | ---: | ---: | :--- |
 | **`P1` Core ERP** | `40` | `75` | Standalone |
 | **`P2` Automated Line A** | `35` | `65` | Mutually exclusive with `P4` ($z_2 + z_4 \le 1$) |

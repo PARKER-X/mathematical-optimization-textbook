@@ -10,7 +10,7 @@
 - **Shiki** for server-side Python syntax highlighting
 - **Mermaid** + custom interactive SVG mathematical visualizations
 - **HiGHS** as WebAssembly and **Pyodide** (Python for browsers), so readers can solve models and run listings on the page
-- **PDFKit** build-time complete textbook PDF + `@media print` chapter PDF/print
+- A search of every section and a PDF of the whole book, both made from the chapters without another package
 
 ## Local Development
 Needs Node 22.18 or newer.
@@ -26,7 +26,7 @@ npm run dev
 2. Add its `id` to `src/data/book-order.mjs` at the position where it belongs. That list alone sets the order and the numbers; file and folder names do not.
 3. Write `verify/<slug>.py` and run `npm run verify` until every number is accounted for.
 4. Run `npm run check-content` and fix what it reports.
-5. Run `npm run generate-assets` (or `npm run build`) to regenerate `public/search-index.json` and `public/mathematical-optimization-textbook.pdf`.
+5. Run `npm run build`. It also makes the search index. The book PDF is made separately, as described under "The Book PDF".
 
 ## Numbers and References
 Never type a chapter, part, equation, theorem, definition, figure or example number. They are worked out from `src/data/book-order.mjs` and from the order of blocks on the page.
@@ -120,7 +120,7 @@ Nine clerks needed about 120 working days<Cite source="diet-history" />.
 Kuhn's method was later made faster<Cite source="edmonds-karp-1972, tomizawa-1971" />.
 ```
 
-The page numbers the sources in the order of their first mention and adds a list of references at its end, with links in both directions. The search index and the PDF get the same list. Do not type a number or write a "References" section yourself.
+The page numbers the sources in the order of their first mention and adds a list of references at its end, with links in both directions. The search and the PDF have the same list. Do not type a number or write a "References" section yourself.
 
 To add a source, open it, then add it to `src/data/bibliography.mjs`:
 
@@ -185,6 +185,31 @@ To add one:
 
 Not built from the kit yet: the sections that the end-to-end product chapter shows, which change when that chapter is rebuilt.
 
+## Search
+The search finds sections, not just chapters, and a result opens at its heading. It knows words in the text, headings, formulas, listings and references. `simplex`, `M/M/1`, `theorem 13.1`, `lambda` and `linprog` all work. It leaves out quizzes and what a listing printed.
+
+`npm run generate-assets` makes the index in `public/search/`, which is not committed. `npm run dev` and `npm run build` do that first. The index is many small files, so that a search stays fast however long the book gets:
+
+| File | When a browser loads it |
+| :--- | :--- |
+| `index.json` | When the reader opens the search: the headings of every section |
+| `words/si.json` | When a query has a word that starts with "si": the sections with each such word |
+| `text/<slug>.json` | When a section of that chapter is among the results: its text, for the lines below the heading |
+
+Measured on the 52 chapters, opening the search loads 13 KB and a query 40 to 90 KB. With ten times the text these are 120 KB and 60 to 150 KB, and an answer still takes less than 25 milliseconds.
+
+The code is in `src/lib/search/`: `sections.mjs` cuts a chapter into sections, `build.mjs` gives each word its points, and `find.mjs` ranks the results in the browser. A new component whose attributes hold text for readers belongs in `SHOWN` in `sections.mjs`.
+
+## The Book PDF
+`npm run pdf` builds the site and prints its pages, so formulas, figures and code look as they do online. It takes a few minutes and needs Chrome or Edge on your computer. If it does not find one, put the path in the variable `CHROME_PATH`. Set `NEXT_PUBLIC_SITE_URL` to have the address of the site on the title page.
+
+It writes `public/mathematical-optimization-textbook.pdf`, and `src/data/book-pdf.json` with the size and page count that the download buttons show. Commit both together. Each new PDF makes the repository several megabytes bigger for good, so make one when a group of chapters is finished, not after every edit. `npm run build` says when the chapters have changed since.
+
+- Chapters are printed one at a time and joined by `scripts/pdf/join.mjs`, which keeps fonts they share only once, turns links between chapters into links inside the PDF, and adds bookmarks for every section.
+- It stops if a formula or table is wider than the paper. Give such a formula several lines with `\begin{aligned}`. Readers on a phone then scroll sideways less, too.
+- Screen readers get every formula as text, from `src/lib/formula-text.mjs`, which the bookmarks and the search use too.
+- How a page looks on paper is set under `@media print` in `src/app/globals.css`, also for readers who print a single chapter. Quizzes are not printed.
+
 ## Checking the Content
 `npm run check-content` takes a few seconds and names the file and line of every problem. `npm run build` runs it first, then the engine tests, and stops if either finds a problem. It checks:
 
@@ -204,6 +229,6 @@ Not built from the kit yet: the sections that the end-to-end product chapter sho
 ## Deploying to Vercel
 1. Push this repository to GitHub.
 2. In the [Vercel Dashboard](https://vercel.com/new), import the GitHub repository.
-3. Keep the default Next.js build command (`npm run build`), which automatically checks the content, tests the engine, generates the static search index, complete book PDF, and all static chapter routes, and checks what each page downloads.
+3. Keep the default Next.js build command (`npm run build`), which automatically checks the content, tests the engine, makes the search index and all chapter pages, and checks what each page downloads. The book PDF is not made there, because that needs Chrome: the site offers the one in the repository.
 4. Click **Deploy**.
 

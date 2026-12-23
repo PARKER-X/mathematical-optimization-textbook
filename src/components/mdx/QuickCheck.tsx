@@ -20,7 +20,7 @@ export function QuickCheck({
   if (!options || options.length === 0) return null;
 
   return (
-    <div className="not-prose academic-callout brutal-card my-7 p-5 space-y-3">
+    <div className="no-print not-prose academic-callout brutal-card my-7 p-5 space-y-3">
       <div className="flex items-center gap-2 border-b border-hairline pb-2 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
         <HelpCircle className="h-4 w-4 text-[#8b5cf6]" />
         <span>Interactive Quick Check — Problem Statement</span>

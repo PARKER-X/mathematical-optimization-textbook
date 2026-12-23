@@ -3,6 +3,7 @@ node_modules/
 __pycache__/
 .next/
 public/workers/
+public/search/
 out/
 .env*.local
 *.log

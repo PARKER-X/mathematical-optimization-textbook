@@ -120,7 +120,7 @@ A regional fulfillment center operates `16` hours daily across four 4-hour block
 | **`A` Afternoon** | `14:00 – 22:00` | `B3` (`14–18`), `B4` (`18–22`) | `180` |
 
 <EquationBlock
-  tex="\min_{x_s \in \mathbb{Z}_{\ge 0}} \; \sum_{s \in S} c_s x_s \quad \text{s.t.} \quad \sum_{s \in S} a_{ts} x_s \ge r_t \;\forall t \in T \qquad \Big(\text{Individual rosters: } \sum_{s} x_{es} \le 1, \;\; x_{e,\text{night},d} + x_{e,\text{morn},d+1} \le 1\Big)"
+  tex="\begin{aligned} \min_{x_s \in \mathbb{Z}_{\ge 0}} \quad & \sum_{s \in S} c_s x_s \\ \text{s.t.} \quad & \sum_{s \in S} a_{ts} x_s \ge r_t \quad \forall t \in T \\ & \Big(\text{Individual rosters: } \sum_{s} x_{es} \le 1, \;\; x_{e,\text{night},d} + x_{e,\text{morn},d+1} \le 1\Big) \end{aligned}"
   label="shift-coverage"
   caption="Workforce shift coverage ILP plus legal rest-period constraints."
 />
@@ -129,7 +129,7 @@ A regional fulfillment center operates `16` hours daily across four 4-hour block
 1. **Boundary Locks:** Only `Morning` covers `B1` $\implies x_M \ge 2$; only `Afternoon` covers `B4` $\implies x_A \ge 2$.
 2. **Minimum Anchor Cost Check (`x_M = 2, x_A = 2`):** That supplies `2` staff in `B2` (`10–14`, short `5 - 2 = 3`) and `2` staff in `B3` (`14–18`, short `4 - 2 = 2`).
 3. **Compare Filling the Peak Deficit:**
-   - **Option 1 (Fill deficit purely with Midday):** Set $x_D = \max(3, 2) = 3$ so `B2 = 2+3 = 5` and `B3 = 3+2 = 5 \ge 4`. Cost: $160(2) + 170(3) + 180(2) = 320 + 510 + 360 = 1190\text{ USD}$.
+   - **Option 1 (Fill deficit purely with Midday):** Set $x_D = \max(3, 2) = 3$ so $B2 = 2+3 = 5$ and $B3 = 3+2 = 5 \ge 4$. Cost: $160(2) + 170(3) + 180(2) = 320 + 510 + 360 = 1190\text{ USD}$.
    - **Option 2 (Trade 1 Midday for 1 cheaper Morning shift):** Set $x_M = 3, \; x_D = 2, \; x_A = 2$. Check every block: `B1 = 3 >= 2`, `B2 = 3 + 2 = 5 >= 5`, `B3 = 2 + 2 = 4 >= 4`, `B4 = 2 >= 2`. Total Cost: $160(3) + 170(2) + 180(2) = 480 + 340 + 360 = \mathbf{1180\text{ USD}}$ (strictly cheaper and exact!).
 </WorkedExample>
 

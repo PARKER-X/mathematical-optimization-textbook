@@ -29,7 +29,7 @@ A regional distributor serves $N$ customer zones ($j \in J$, demand $d_j$) and m
 | Unit shipping cost | $c_{ij}$ | USD / unit | Freight cost per unit from $i$ to $j$ |
 
 <EquationBlock
-  tex="\min_{y, x, u} \sum_{i \in I} f_i y_i + \sum_{i \in I}\sum_{j \in J} c_{ij} x_{ij} + \sum_{j \in J} M_{\text{3PL}} u_j \quad \text{s.t.} \quad \sum_{i \in I} x_{ij} + u_j = d_j \;\forall j, \quad \sum_{j \in J} x_{ij} \le K_i y_i \;\forall i, \quad x_{ij} \le d_j y_i"
+  tex="\begin{aligned} \min_{y, x, u} \quad & \sum_{i \in I} f_i y_i + \sum_{i \in I}\sum_{j \in J} c_{ij} x_{ij} + \sum_{j \in J} M_{\text{3PL}} u_j \\ \text{s.t.} \quad & \sum_{i \in I} x_{ij} + u_j = d_j && \forall j, \\ & \sum_{j \in J} x_{ij} \le K_i y_i && \forall i, \\ & x_{ij} \le d_j y_i && \forall i, j \end{aligned}"
   label="facility-location"
   caption="Strong Capacitated Facility Location MILP with disaggregate cuts x_ij <= d_j y_i and optional 3PL overflow slack u_j >= 0."
 />
@@ -166,7 +166,7 @@ Let $V = \{0, 1, \dots, n\}$ be all nodes (`0` = depot), $C = V \setminus \{0\}$
 - **Load-odometer variables $u_{ik} \in [q_i, Q]$ ($i \in C$):** Continuous cumulative pallet load delivered by truck $k$ along its tour up through customer $i$.
 
 <EquationBlock
-  tex="\min \sum_{k \in K}\sum_{j \in C} F_{\text{veh}} x_{0jk} + \sum_{k \in K}\sum_{i \neq j} d_{ij} x_{ijk} \quad \text{s.t.} \quad \sum_{k \in K}\sum_{i \neq j} x_{ijk} = 1 \;\forall j \in C, \quad \sum_{j \in C} x_{0jk} \le 1 \;\forall k, \quad \sum_{i \neq h} x_{ihk} = \sum_{j \neq h} x_{hjk} \;\forall h, k, \quad u_{jk} \ge u_{ik} + q_j - Q(1 - x_{ijk}), \; q_i \le u_{ik} \le Q"
+  tex="\begin{aligned} \min \quad & \sum_{k \in K}\sum_{j \in C} F_{\text{veh}} x_{0jk} + \sum_{k \in K}\sum_{i \neq j} d_{ij} x_{ijk} \\ \text{s.t.} \quad & \sum_{k \in K}\sum_{i \neq j} x_{ijk} = 1 \quad \forall j \in C, \\ & \sum_{j \in C} x_{0jk} \le 1 \quad \forall k, \\ & \sum_{i \neq h} x_{ihk} = \sum_{j \neq h} x_{hjk} \quad \forall h, k, \\ & u_{jk} \ge u_{ik} + q_j - Q(1 - x_{ijk}), \quad q_i \le u_{ik} \le Q \end{aligned}"
   label="vehicle-routing"
   caption="Complete Capacitated Vehicle Routing Problem (CVRP) with fixed truck activation cost F_veh, distance minimization, flow conservation, and MTZ subtour elimination."
 />

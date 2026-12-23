@@ -24,6 +24,7 @@ import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SearchModal } from "@/components/search/SearchModal";
 import { partNumber, refText } from "@/lib/numbering.mjs";
 import { loadProgress } from "@/lib/progress";
+import bookPdf from "@/data/book-pdf.json";
 import { SPONSORS, UPCOMING_SPONSOR_SLOTS } from "@/data/sponsors";
 import {
   DataFlowMatrixSection,
@@ -477,7 +478,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                     className="brutal-btn inline-flex items-center gap-2 rounded-lg bg-surface px-4 py-2 text-xs font-bold text-ink"
                   >
                     <Download className="h-4 w-4" />
-                    <span>Download Full PDF</span>
+                    <span>Download Full PDF ({bookPdf.megabytes} MB)</span>
                   </a>
                 </div>
               </div>
@@ -516,7 +517,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                   className="brutal-btn inline-flex items-center gap-2 rounded-lg bg-surface px-5 py-2.5 text-sm font-bold text-ink"
                 >
                   <Download className="h-4 w-4" />
-                  <span>Book PDF</span>
+                  <span>Book PDF ({bookPdf.megabytes} MB)</span>
                 </a>
               </div>
             )}

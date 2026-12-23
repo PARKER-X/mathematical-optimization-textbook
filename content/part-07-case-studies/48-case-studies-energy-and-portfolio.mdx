@@ -15,12 +15,12 @@ readingTime: "34 min"
 ## 1. Case Study 6: Industrial Energy Dispatch & Peak Shaving
 
 ### 1.1 Business Scenario & 4-Hour Plant Dataset
-An industrial plant faces hourly grid tariffs $p_t$ (USD/MWh), electrical loads $L_t$ (MWh), a `$100 USD/MW` monthly peak-demand ratchet fee $\pi_{\text{peak}} \cdot P_{\max}$, and a `$4\text{ MWh} / 4\text{ MW}$` on-site battery ($E_0 = 0$, zero energy loss $\eta = 1$ for first-principles transparency):
+An industrial plant faces hourly grid tariffs $p_t$ (USD/MWh), electrical loads $L_t$ (MWh), a $100\text{ USD/MW}$ monthly peak-demand ratchet fee $\pi_{\text{peak}} \cdot P_{\max}$, and a $4\text{ MWh} / 4\text{ MW}$ on-site battery ($E_0 = 0$, zero energy loss $\eta = 1$ for first-principles transparency):
 - Hourly loads (`t = 1..4`): $L = [4, 8, 12, 4]\text{ MWh}$ (peak draw hits `12 MW` in Hour 3!).
 - Hourly tariffs: $p = [40, 60, 120, 50]\text{ USD/MWh}$; peak demand charge $\pi_{\text{peak}} = 100\text{ USD/MW}$.
 
 <EquationBlock
-  tex="\min \sum_{t=1}^T p_t g_t + \pi_{\text{peak}} P_{\max} \quad \text{s.t.} \quad g_t + d_t - c_t = L_t, \quad E_t = E_{t-1} + c_t - d_t, \quad 0 \le g_t \le P_{\max}, \quad 0 \le E_t \le E_{\max}"
+  tex="\begin{aligned} \min \quad & \sum_{t=1}^T p_t g_t + \pi_{\text{peak}} P_{\max} \\ \text{s.t.} \quad & g_t + d_t - c_t = L_t, \quad E_t = E_{t-1} + c_t - d_t, \\ & 0 \le g_t \le P_{\max}, \quad 0 \le E_t \le E_{\max} \end{aligned}"
   label="energy-dispatch"
   caption="Linear-cost energy dispatch with peak-shaving battery storage."
 />

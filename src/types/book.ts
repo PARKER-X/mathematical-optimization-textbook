@@ -31,16 +31,6 @@ export interface PartGroup {
   chapters: ChapterMeta[];
 }
 
-export interface SearchDocument {
-  slug: string;
-  title: string;
-  partTitle: string;
-  chapterNumber: number;
-  description: string;
-  excerpt: string;
-  bodyText: string;
-}
-
 export type FontSizeOption = "sm" | "md" | "lg";
 
 export interface ReadingProgressState {
