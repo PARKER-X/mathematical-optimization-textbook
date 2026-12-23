@@ -1,287 +1,518 @@
 ---
 id: PROD-03
-title: "End-to-End Optimization SaaS Project: From Math Model to Production Software"
+title: "Architecture of an Optimization Service"
 slug: "end-to-end-optimization-saas-project"
-description: "Complete end-to-end engineering manual for building a commercial Optimization SaaS (opt_saas/): interactive codebase explorer, solver execution graph, FastAPI Try-it console, PostgreSQL schema, 12-lesson build course, live Simplex/MILP simulator, and SaaS commercialization."
+description: "Follow one order from the browser to the solver and back. Build the service around it with a web process, a job table, workers and a solver, then stop every part on purpose and see that no order is lost."
 learningObjectives:
-  - "Design a production Optimization SaaS architecture separating FastAPI web I/O from CPU-bound solver workers."
-  - "Build the complete opt_saas/ Python project (Pydantic schemas, LP/MILP/QP models, validator, shadow prices, FastAPI, pytest)."
-  - "Test live FastAPI optimization endpoints, trace solver artifact R/W flows, and step through Simplex/Branch-and-Cut interactively."
-  - "Model immutable PostgreSQL dataset versions, multi-tenant quotas, and solver licensing economics."
+  - "Explain why a solve should not run inside a web request, and when it may."
+  - "Trace one order through web process, job table, worker and solver, and say what each part remembers."
+  - "Use request keys, claims that run out and attempt numbers so that any part can stop without losing an order."
+  - "Decide how long a claim should run and how many workers a busy hour needs."
+  - "Choose the fewest and best-understood parts for a first version, and say what would make you add another."
 prerequisites:
-  - "[[part:foundations..part:case-studies]]"
+  - "[[LP-01|title]]"
+  - "[[STO-03|title]]"
 readingTime: "55 min"
 ---
 
-## 1. The SaaS Problem Statement: "Apex Precision" Decision Engine
+## Monday, eight o'clock
 
-Before writing a single line of FastAPI or Python, every Optimization SaaS must start from a **concrete, recurring business problem** that costs a real organization money every week.
+You have built the planning tool for the Apex workshop. The planner types in the free hours of the week, presses a button, and a moment later reads: 40 valves, 20 pumps, 2,600 USD profit. The program behind the button receives the numbers, calls the solver and sends back the plan. It is thirty lines long, and it works.
 
-### Business Scenario & Operational Pain
-**Apex Precision & Distribution Co.** operates a precision manufacturing workshop and regional distribution network. Every Monday morning, planners must answer three coupled operational questions using data exported from their ERP:
-1. **Production Mix (LP / ILP):** Given weekly **Machining** ($b_1 = 100\text{ hr}$) and **Assembly** ($b_2 = 80\text{ hr}$) capacity, how many **Industrial Valves ($x_1$)** and **Hydraulic Pumps ($x_2$)** should the factory build to maximize weekly profit ($c_1 x_1 + c_2 x_2$)? When batch contracts require whole units, variables must satisfy $x_1, x_2 \in \mathbb{Z}_{\ge 0}$.
-2. **Warehouse Network (MILP):** Which candidate regional warehouses ($y_i \in \{0,1\}$, fixed lease $f_i$) should stay open and how much volume ($x_{ij} \ge 0$) should ship to each customer zone to meet demand $d_j$ at minimum fixed + freight cost?
-3. **Treasury Reserve Allocation (Convex QP):** How should cash reserves ($w_k \ge 0, \sum w_k = 1$) be allocated across short-term instruments to minimize portfolio variance ($w^T \Sigma w$) while guaranteeing target yield $\mu^T w \ge R_{\min}$?
+Apex tells others about it. Three months later 40 workshops use the tool, and some of them do not make two products but two hundred, in whole units. Their plans take a minute or more to compute.
 
-### Formal Mathematical Problem Statement for `opt_saas/`
+Then comes a Monday. At eight o'clock everybody plans the week. Some planners wait a minute and get an error page. They press the button again, and again. The start page, which computes nothing at all, does not open either. Somebody restarts the server. The plans that were being computed at that moment are gone, and nobody can say whose they were.
 
-<EquationBlock
-  tex="\max_{x_1, x_2 \ge 0} \; c_1 x_1 + c_2 x_2 \quad \text{s.t.} \quad 2x_1 + x_2 \le b_1, \quad x_1 + 2x_2 \le b_2, \quad x_1, x_2 \in \mathbb{R} \text{ or } \mathbb{Z}"
-  label="production-kernel"
-  caption="Core production optimization kernel implemented in opt_saas/models/production_lp.py."
-/>
+The model is right and the solver is fast. What failed is the place where the solver runs. This chapter builds that place. At the end you have a small service, fewer than 400 lines of Python in seven files, that keeps a promise the thirty lines could not make: *once an order is accepted, it ends with a plan or with a reason, whichever part of the service stops in between.* We will check that promise by stopping every part.
 
-**Why spreadsheets fail here:**
-- Planners cannot safely edit 200+ constraints in Excel without breaking formulas or hitting Solver's variable ceiling.
-- Executives ask *"What happens to profit if we add 10 hours of Assembly overtime?"* (requiring automated **shadow prices $y^*$**) and *"What is the cost of enforcing whole-unit integer batches?"* (requiring automated **integrality gap** comparison).
-- There is no immutable audit trail of *which* dataset version produced last week's plan.
+You need to know what a linear program is and how to read Python. You do not need to have built a web service before.
 
-| Software Category | Core Question | Example Output |
+## The version everybody writes first
+
+A **web process** is a program that waits for requests from browsers and answers them. The natural first version solves inside the answer. Here it is in FastAPI, a common Python framework for web services. The file has two versions of the same page, and a third page that only says "ok". The order in it is made up: 150 products that share the hours of five machines, at most one whole unit of each. The solver gets 2 seconds and returns the best plan it has found by then.
+
+<PythonCode file="opt_saas/in_the_request.py" />
+
+The two versions differ in one word, and one of them stops the whole site.
+
+*With `async def`,* the function runs on the thread that also accepts every other request. While it computes, nothing else happens in this process. The quick page needed no time at all, and still came only after the solver had finished.
+
+*With plain `def`,* FastAPI runs the function on another thread from a pool<Cite source="fastapi-async" />. The solver, HiGHS, lets Python go on while it computes, as the output shows: the quick page came at once.
+
+So is one word the whole cure? It cures the freezing, and only as long as there are threads and processor cores to spare. The pool has 40 threads by default<Cite source="starlette-threadpool" />, while a server may have four cores. And four other troubles remain, because the solve still lives inside a request:
+
+- *The connection ends before the solve.* Between browser and program there is usually another server that passes requests on. A common one, nginx, closes the connection when it has heard nothing for 60 seconds, unless told otherwise<Cite source="nginx-proxy" />. The solver does not notice and goes on computing for nobody.
+- *Trouble spreads.* If the solver needs more memory than the machine has, the operating system stops the process. The solver was part of the web process, so the site goes down with it.
+- *A restart destroys work.* Each new version of your program means a restart. The solves that are running at that moment are lost, and nothing has recorded that they existed.
+- *Asking again makes it worse.* A customer who gets no answer presses the button again. The first solve is still running, and now there are two.
+
+<WorkedExample label="four" title="Four orders and four processes">
+
+Take a server with four web processes, each doing one thing at a time. At 8:00:00 four planners send an order, and each solve takes 90 seconds.
+
+After 60 seconds the server in front closes all four connections. Four planners see an error. The processes go on until second 90, so the server has computed for 4 × 90 = 360 seconds and delivered nothing.
+
+A fifth person opens the start page at second 5. All four processes are busy until second 90, so the page would have to wait 85 seconds. It is cut off after 60 as well, and that person tells you the site is down.
+
+Suppose three of the four planners press the button again at second 60. These orders start at second 90 and end at second 180. That is 120 seconds after they were sent, so they fail in the same way. The site stands still for three minutes, and still nobody has a plan.
+
+</WorkedExample>
+
+Every step in this example is ordinary. No part is broken, and no request is unusual. The design has no place for work that takes longer than a customer's connection.
+
+*When is the first version good enough?* When every solve is certain to end within a second or two, for all data that customers can send. Then a plain `def` function in the web process is the right choice, and everything that follows would be extra parts to look after. Try "Small models" below to see it.
+
+<RushViz />
+
+One result in the table deserves attention. Behind a queue the last plan is ready no earlier than before. A queue adds no computing power. It changes who waits and what they know while waiting: the planner reads "your plan is being computed" and not an error, and everyone else is not affected.
+
+## Three facts that decide the design
+
+It helps to stop here and ask what we cannot change. Three facts are enough to derive the rest.
+
+*Nobody knows beforehand how long a solve takes.* The workshop's model with two products is solved in a few thousandths of a second. The same model with 150 products, in whole units, was still running after 2 seconds, and nothing in the request says which kind it is. Linear programs are fairly predictable. Models with whole numbers are not, for the reasons given in <Ref to="IP-05" />.
+
+*Any program can stop at any moment.* It runs out of memory, the machine is replaced, or you install a new version. The program gets no chance to say goodbye. So whatever exists only in its memory must be something we can afford to lose.
+
+*Silence has several meanings.* You sent a message and got no answer. Perhaps it never arrived. Perhaps it arrived and the answer was lost. Perhaps the other side is slow and will answer in a minute. From your side these cases look the same.
+
+From the first fact follows that taking an order and computing a plan must be two separate steps, with a place in between where orders wait. That place is a **queue**. From the second follows that the queue may not live in the memory of a program. It has to be written down where it survives, which means a database. From the third follows that everybody who gets no answer will ask again, so asking twice must do no harm.
+
+These consequences already describe the service.
+
+## Five parts, and what each one remembers
+
+A **job** is one accepted order together with everything that has happened to it. Five parts deal with it.
+
+| Part | What it does | What it remembers | If it stops |
+| :--- | :--- | :--- | :--- |
+| Browser | Sends the order, asks how it is going, shows the plan | The key of its request and the number of its job | The planner opens the page again |
+| Web process | Checks the order, saves it as a job, reports its state | Nothing | Another copy answers |
+| Job table | Keeps every job and its state | Everything | Nothing new is accepted until it is back |
+| Worker | Takes a job, has it solved, checks the plan, saves it | One job, for a while | Another worker takes the job over |
+| Solver | Turns one order into one plan | Nothing | The worker sees it and decides what to do |
+
+The third column is the design. A part that remembers nothing between two requests is called **stateless**. Stateless parts can be stopped, replaced and multiplied without asking anyone, since no copy knows anything that the others do not. The advice to build web processes this way, and to put everything that must last into a database, is well known from the twelve-factor rules for web applications<Cite source="twelve-factor-processes" />.
+
+Only one part remembers, so only one part needs backups and careful handling. All the difficult questions of this chapter are about the job table.
+
+Follow one order through the parts now. Leave the trouble at "Nothing" for the first time and press Next until the end. We build the parts in the next sections, and then return to this picture to break them.
+
+<FollowJobViz />
+
+Look at the times. The web process works at second 0, and then only when the browser asks. The worker and its solver are busy for 25 seconds, and the only sign of it elsewhere is a short message every 10 seconds.
+
+## What may come in
+
+We begin at the edge. An order arrives from outside, so it may contain anything. The order of the workshop looks like this:
+
+<PythonCode file="opt_saas/apex.py" />
+
+And this is what the service demands of every order, written with Pydantic, the library that FastAPI uses to check data:
+
+<PythonCode file="opt_saas/order.py" />
+
+Each rule prevents a particular trouble:
+
+- Amounts are not negative, not infinite, and at most a million. A solver given a mixture of tiny and gigantic numbers loses accuracy, as <Ref to="SOL-04" /> explains.
+- There are at most 500 products and 50 machines. Without a limit, one customer could send a model that fills the memory of any machine.
+- Unknown fields are refused. If a customer writes `at_mots` for `at_most`, the friendly reaction would be to ignore it. Then the plan would ignore their limit as well, and nobody would find out.
+- A product that uses no hours and has no upper limit is refused, since we could make infinitely many of it. The model would be unbounded. That is a mistake in the data, and it is better reported to the person who can correct it than to a solver.
+
+A refused order never becomes a job. The planner learns at once what is wrong, while the numbers are still on the screen.
+
+Notice what the order does *not* contain: no matrix, no solver settings, no name of an algorithm. It speaks about products and hours. If you improve the model next year, the customers need not change anything.
+
+## The job table
+
+Every job is one row. Its state is one of four:
+
+- **Waiting**: accepted, and nobody is working on it.
+- **Running**: a worker has claimed it.
+- **Done**: there is an answer.
+- **Failed**: there will be no answer, and the row says why.
+
+The first two are temporary and the last two are final. "The solver found that no plan can satisfy the order" is an *answer*, so such a job is done, not failed. Many services mix this up. They report an error when the planner has asked for something impossible, and an operator is woken at night by a workshop that wants 41 pumps from 80 hours. A job fails when the service has let the customer down.
+
+The database here is SQLite, which is part of Python and keeps everything in one file. Later in the chapter we exchange it for a larger one, and the statements stay nearly the same.
+
+<PythonCode file="opt_saas/jobs.py" />
+
+Six short functions carry the whole promise. Three ideas in them are worth taking apart.
+
+### One request, one job
+
+The browser invents a random key for each press of the button and sends it with the order. When no reply comes, it sends the same order with the same key. The table has a rule that the pair of customer and key is unique, and `submit` inserts a row only if there is none. The second request then finds the job of the first.
+
+An operation that has the same effect whether you do it once or several times is called **idempotent**. In HTTP, reading a page is meant to be so, while sending a form with POST carries no such guarantee<Cite source="mdn-idempotent" />. The key supplies what is missing. A draft standard gives the header its name, `Idempotency-Key`, and recommends an error when a key comes back with different contents<Cite source="idempotency-key" />. That is the exception `KeyReused` in the code.
+
+It matters that the database checks this and not our program. Suppose the program first looked for the key and then inserted the row. Two copies of the request could arrive in the same instant, both find nothing, and both insert. The database handles the statements one after the other, so one of the two will find the row of the other.
+
+### A claim that runs out
+
+When a worker takes a job, it does not own it for good. It gets a **claim**, which holds for 30 seconds and can be renewed. A worker that is alive renews it every 10 seconds. One that has died does not, and after 30 seconds the job is free again. Computer scientists call this a **lease**, a name that goes back at least to a paper by Cary Gray and David Cheriton<Cite source="gray-cheriton-1989" />.
+
+Why not mark the job as running and wait for the worker to finish? Because of the third fact. A dead worker cannot report its death, so a job that waits for such a report may wait for ever. With a time limit, silence itself becomes the message.
+
+Look at how `claim` is written: one statement finds the oldest free job and marks it. If we first asked for the oldest job and then marked it with a second statement, two workers could ask at the same moment and get the same job.
+
+### The number of the attempt
+
+Each claim raises the attempt number by one, and the worker must state its number when it renews, finishes or fails the job. The table accepts a report only if the job is running and the number is the current one.
+
+This is for the worst case of all, a worker that was thought dead and is not. The machine stood still for a minute, perhaps because it was moved or had run short of memory. The worker wakes up, knows nothing of the pause, and hands in its result. Martin Kleppmann describes the danger and shows that the worker cannot prevent it by looking at the clock before writing: it may be stopped between the look and the write<Cite source="kleppmann-2016" />. The receiver has to refuse. His name for such a number is a fencing token.
+
+The last two lines of the output above show it. The second worker finishes attempt 2. The first one wakes up, tries to finish attempt 1, and is told no.
+
+## The web process
+
+With the table in place, little is left for the web process to do.
+
+<PythonCode file="opt_saas/web.py" />
+
+*It replies before the work is done.* The status 202 means "accepted, but not finished"<Cite source="mdn-202" />. The reply says where to ask for the result.
+
+*It replies only after saving.* The order of these two steps is the promise. If the process stops before the row is saved, the browser gets no reply and asks again. If it stops after, the job is safe. There is no moment in which the customer has a promise and the service has no job.
+
+*It never shows one customer the jobs of another.* Every reading names the customer as well as the job, and a job that belongs to somebody else does not exist as far as the reply is concerned. The keys in this version come from a setting. How to store them safely and how to let the database itself enforce the separation is a subject of its own, taken up in <Ref to="PROD-05" />.
+
+*It admits when it cannot help.* If the database is away, the reply is 503 with the advice to try again in 5 seconds. The customer is annoyed, but not misled.
+
+Now the claim that this program remembers nothing can be put to the test. The next program starts two copies of the web application. One takes the order. All questions go to the other, which has never heard of it. A worker runs in a third process.
+
+<PythonCode file="opt_saas/one_job.py" />
+
+The file `ask.py`, which it uses, hands a request to the application the way a web server would, only without a network. That makes tests fast:
+
+<PythonCode file="opt_saas/ask.py" />
+
+## The worker and its solver
+
+The solver program reads an order, builds the model and prints an answer. It has no idea that a service exists, which makes it easy to try on a file.
+
+<PythonCode file="opt_saas/solve.py" />
+
+The answer states what kind of result it is. "Best plan" and "best plan so far" are different promises, and the planner should see which one it is. For whole units the answer also contains `profit_at_most`, a limit that no plan can exceed. From it anyone can compute how much might still be gained, a subject of <Ref to="IP-05" />. "Best plan" has a tolerance too: by default HiGHS stops when the gap is at most 0.01%<Cite source="highs-options" />.
+
+### Never trust, count again
+
+A solver can be right about the wrong model. Somebody swaps two columns, or a new constraint has its sign reversed, and the solver reports an optimal plan for a problem that nobody has. So the worker checks each plan against the original order, with code that shares nothing with the model:
+
+<PythonCode file="opt_saas/check.py" />
+
+It is about thirty lines of adding and comparing. It cannot tell whether the plan is the best one, only whether it can be carried out. That is the mistake with the worst consequences: a plan that is 1% too cheap costs money, and a plan that needs 120 of 100 hours costs the customer's trust.
+
+### Why the solver gets a process of its own
+
+The worker starts `solve.py` as a separate program for each job:
+
+<PythonCode file="opt_saas/worker.py" />
+
+It could call the function `solve` directly, and it would be faster by the second or so that a new Python program needs to start. The separate process buys three things.
+
+- *It can be stopped.* A solver obeys its time limit at certain points in its work, and there are models where it reaches the next such point much later. Python has no safe way to stop a function that is busy inside a library. A process can be stopped from outside at any time.
+- *Its crash is contained.* If the solver runs out of memory, the worker reads an exit code and goes on to the next job.
+- *It leaves nothing behind.* When the process ends, the operating system takes back all its memory. Slow leaks, which show only after a thousand solves, have no chance to build up.
+
+While it waits, the worker wakes up every 10 seconds, renews its claim and looks at the clock. If the claim is no longer its own, it stops the solver, since the result would be refused anyway.
+
+At the end it must decide what a failure means. A crash may have been bad luck, for instance because another program was using the memory. So the job goes back to waiting, at most twice. A solver that ran past its limit, or a plan that failed the check, would very likely do the same again. Those jobs fail at once.
+
+<CommonMistake title="Trying everything again">
+It seems generous to repeat each failed job. But a job that fails because of its own data fails every time. As the oldest job it is always the first to be taken, and with enough of them the workers do nothing else. A limit on attempts is not a detail. It protects all other customers from one bad order.
+</CommonMistake>
+
+## Now break it
+
+Go back to the picture of the order on its way and go through the troubles one by one, first with the rule and then without. Each has exactly one rule against it, and without that rule something ends badly for a customer. Here is the summary.
+
+| What happens | What the customer would see without the rule | The rule |
 | :--- | :--- | :--- |
-| **BI Dashboard** | *What happened last quarter?* | Chart showing $12\%$ overtime spike |
-| **ML Forecasting** | *What will demand be next week?* | Forecast: $1,420 \pm 90$ units |
-| **Optimization SaaS (`opt_saas/`)** | *What exact plan should we execute?* | Build $(40, 20)$ units for $2,600$ USD profit; Assembly shadow price $= 20$ USD/hr |
+| The reply is lost | Two jobs, perhaps two bills | Every request carries a key |
+| The web process dies | A job that waits for ever | The job table is the queue |
+| The database is away | A promise with no job behind it | Reply only after saving |
+| The worker dies | "Running", for ever | A claim runs out |
+| The worker freezes and wakes | A plan that changes after it was printed | Only the current attempt may report |
+| The solver crashes each time | All other jobs wait for ever | Three attempts, then stop |
+| The solver never stops | One worker less, without a sign | The worker watches the clock |
+| The solver is wrong | A plan that cannot be carried out | Every plan is checked |
 
-## 2. Production Architecture: Never Run Solvers in HTTP Handlers
+A picture and a table are claims. The next program does these things to the real code. It ends a worker process in the middle of a solve, replaces the solver by one that crashes, by one that sleeps and by one that lies, and takes the table away while an order comes in.
 
-A MILP solve can saturate $4$ CPU cores and $8\text{ GB}$ of RAM for $2$ minutes. Running solvers synchronously inside a FastAPI route blocks web workers and triggers gateway timeouts. Instead, use an **asynchronous job-queue architecture**:
+<PythonCode file="opt_saas/break_it.py" />
 
-<MermaidDiagram label="architecture"
-  chart={`flowchart LR
-    U["Next.js Frontend"] -->|"POST /v1/jobs 202"| API["FastAPI Backend"]
-    API -->|"Persist Dataset and Job"| DB[("PostgreSQL")]
-    API -->|"Enqueue Job ID"| Q[("Redis Queue")]
-    Q --> W["Isolated Solver Worker"]
-    W -->|"Run HiGHS / PuLP / CVXPY"| S["Solver Kernel"]
-    W -->|"Verify and Extract Duals"| DB
-    U -->|"Poll / SSE Status"| API`}
-  caption="Production Optimization SaaS architecture separating web I/O from isolated solver containers."
-/>
+One of the lines is not a failure: an order that no plan can satisfy ends as "done", with that as its answer.
 
-## 3. Complete `opt_saas/` Codebase Explorer (Line-by-Line)
+<WorkedExample label="freeze" title="The worker that came back">
 
-Below is the complete, runnable end-to-end `opt_saas/` Python project. Click any file in `CORE/`, `MODELS/`, `SOLVERS/`, or `TESTS/`, inspect its line-by-line annotations, trace its module dependencies, and pass the 3-question quiz for each file:
+Take the frozen worker second by second, first without the check of the attempt.
 
-<ProjectExplorer />
+- *Second 1.* Worker A claims the job. This is attempt 1, and the claim holds until second 31.
+- *Second 5.* The machine of A stands still.
+- *Second 32.* Worker B asks for a job. The claim has run out, so B gets it as attempt 2.
+- *Second 57.* B finishes. The planner sees the plan and sends it to the workshop.
+- *Second 64.* A wakes up. It finishes its own solve and saves the result.
 
-## 4. Solver Execution Graph & Artifact Data Flow
+If the table takes any report, the plan of A now replaces the plan of B. Both may be correct. For large models the solver stops at its time limit, and two runs need not end with the same plan. So the workshop makes one plan while the screen shows another, and no log contains an error.
 
-Every optimization job flows through seven deterministic stages: **ingest → build matrices → presolve & scale → LP relaxation → Branch & Cut → independent verification → dual shadow prices**. Click any stage below to inspect its exact mathematical role and Python code:
+With the check, the report of A changes nothing. It speaks for attempt 1, and the job is done with attempt 2.
 
-<SolverGraphSection />
+What if A had only been slow, and had finished at second 33, just after B began? Its result is refused as well, although it was good, and B computes the plan a second time. The rule sometimes wastes work. It never gives a wrong result, and that is the right way round.
 
-Press **Play** on the matrix below to watch which stage reads (`R`) or writes (`W` / `RW`) each mathematical artifact (`Input`, `Matrix`, `Basis B`, `Primal x*`, `Cuts`, `Incumbent`, `Duals y*`, `Audit Log`):
+</WorkedExample>
 
-<DataFlowMatrixSection embedded />
+## Why it holds in every order of events
 
-## 5. FastAPI Backend & Live Try-It Console
+Eight stories went well. But a job, two workers and a clock can meet in many more orders than eight, and the rare ones happen at night. For something this small we can do better than examples.
 
-Edit the `ProductionRequest` JSON below (try changing `machining_hours`, `assembly_hours`, or toggling `"integer_only": true`), switch between endpoints (`/v1/jobs`, `/v1/scenarios/compare`, `/v1/jobs/{id}/duals`), and click **Try it** to run the exact OR solver live:
+<Theorem label="one-result" title="One result, and an end">
+Suppose the database carries out each statement completely or not at all, and one after the other, and each worker reports only with the attempt number that its claim gave it. Then for every job:
 
-<FastApiConsoleSection />
+1. at most one report "finished" is accepted, and after it the row never changes again;
+2. a report from an earlier attempt never changes a later one.
 
-### Frontend Client Integration (`frontend/opt_client.ts`)
+Suppose also that some worker keeps asking for jobs, and that every attempt finishes, fails or falls silent sooner or later. Then the job ends as done or failed after at most three attempts, once it is the oldest in the table.
+</Theorem>
 
-In a browser UI (Next.js or React), never hold an HTTP connection open while a MILP runs. Submit `POST /v1/jobs` with your tenant `X-API-Key` and a client-generated `Idempotency-Key` (expecting `202 Accepted`), then poll `GET /v1/jobs/{job_id}` until `status` reaches `COMPLETED` or `FAILED`:
+<Proof>
+*The first claim.* A report "finished" is accepted only if the job is running, and it makes the job done. No statement takes a job out of that state: a new claim needs a job that is waiting or running, and the other reports need one that is running. So a second report "finished" finds a job that is not running, and changes nothing.
 
-<PythonCode file="frontend/opt_client.ts" />
+*The second claim.* Only a new claim changes the attempt number, and it raises it by one. So once attempt $k+1$ has begun, the number in the row is at least $k+1$ for all time. A report from attempt $k$ asks for the number $k$ and finds no such row.
 
-<ImportantNote title="Single-Process Dev vs. Multi-Worker Production">
-In local single-process development, `opt_saas/` uses an **in-memory demo queue** (`JOBS` dictionary + `JOBS_LOCK` in `queue_worker.py` paired with FastAPI's `BackgroundTasks`) so you can run the entire stack with zero external services. In multi-worker production, **never** rely on `BackgroundTasks` or in-memory dictionaries for MILP workloads: jobs vanish on container restarts and heavy Branch-and-Cut solves compete with HTTP threads for CPU and RAM. <Ref to="PROD-05" /> upgrades this exact pipeline by wiring **PostgreSQL (with Row-Level Security)**, **Redis**, and isolated **ARQ worker pools** capped with hard `RLIMIT_AS` memory limits and solver `time_limit` watchdogs.
-</ImportantNote>
+*The end.* While the job is running, its attempt finishes, fails or falls silent. In the first two cases the job is done, failed or waiting again. In the third the claim runs out. Then the next worker who asks takes the job again, or marks it as failed if this was attempt 3. While the job is waiting and is the oldest, the next worker who asks takes it. Each time the attempt number grows by one, and it cannot pass 3. So after at most three attempts the job is done or failed.
+</Proof>
 
-## 6. Immutable PostgreSQL Schema for Reproducibility
+The proof speaks about the statements as we meant them. A slip in the code would not disturb it. So the next program takes the actual functions of `jobs.py` and tries *every* order of events for one job and two workers: claim, renew, finish, crash, die, and time passing. It begins with a new job, carries out each possible event, and continues from every situation it has not seen before. This is called **model checking**, and it is possible here because there are few situations: 105.
 
-Never overwrite input rows in place after a solve. Store an immutable `dataset_version_id`, hashed tenant credentials (`api_key_hash` rather than plaintext keys), `idempotency_key` (`UNIQUE (org_id, idempotency_key)` to prevent duplicate jobs on network retries), a `CHECK` constraint enforcing valid lifecycle states (`QUEUED`, `RUNNING`, `COMPLETED`, `FAILED`), a composite tenant-safe foreign key `(org_id, dataset_version_id)`, `model_version`, and `solver_config` JSONB snapshot on every `optimization_jobs` record—alongside `idx_jobs_org_status` for fast tenant concurrency-quota checks:
+Then it removes one protection at a time and prints the shortest way into trouble.
 
-<PythonCode file="opt_saas/schema.sql" />
+<PythonCode file="opt_saas/every_order.py" />
 
-## 7. Build It Yourself: 12-Lesson End-to-End Engineering Course
+The third line is instructive. If the table checks only that the job is *running*, there can still be no second result. But worker A, back from its pause, can end the attempt of worker B. If A reports a crash, a healthy solve is thrown away. The state and the number protect against different things, and one of them alone looks sufficient until you try all orders.
 
-Work through Lessons 01–12 in sequence to connect every optimization formula to production backend engineering:
-1. Inspect the **Problem Statement**, **Operational Intuition**, **First-Principles Math ↔ Code**, and **Hand-Worked Numerical Verification** before editing code.
-2. Follow the **Step-by-Step Build Guide** and click **Click Line Guide** cards to highlight exact lines across `opt_saas/`.
-3. Click **Simulate Run in Browser**, answer the **Check Your Understanding** verification prompt, and review **SaaS Adaptation & Numerical Safeguards**.
+### Once, or at least once
 
-<TwelveLessonCourse />
+The theorem promises one *result*. It does not promise that the work is done only once, and nothing can promise that. When worker A falls silent, we either wait or give the job to B. If we wait and A is dead, the job never ends. If we do not wait and A was only slow, the work is done twice. Nobody can tell the two cases apart from outside, so every system that recovers from dead workers will at times do something twice. The queue service of Amazon says the same about itself: a message may be delivered more than once, and it becomes visible to others again when a worker does not confirm it in time<Cite source="sqs-visibility" />.
 
-## 8. Live Lab Simulator: Watch Simplex & Branch-and-Cut Run
+So put everything that must happen once into the statement that saves the result, or behind a key of its own. If the worker sent an email when it finds a plan, a customer could get two. If instead the sending is a job in the same table, with the number of the plan as its key, a second request finds the first.
 
-Adjust capacities and profit weights on the left, toggle **Enforce Integer Variables (ILP)**, and step through the live solver trace on the right:
+## How long should a claim run?
 
-<LiveLabSimulator />
+We chose 30 seconds, renewed every 10. Let us see what these numbers decide.
 
-## 9. Product UX, Licensing & Commercialization
+<Derivation title="From the death of a worker to the next attempt">
+<Step title="Begin at the last sign of life">
+Let a claim hold for the time $L$ and be renewed at intervals of $\beta$. Suppose the worker dies at a random moment. Then the time $s$ since its last renewal is equally likely to be anything between 0 and $\beta$.
+</Step>
+<Step title="Count what is left of the claim">
+At its last sign of life the claim was set to run for $L$. Of that, $s$ has passed. The job is free again after
 
-- **Hide Jargon Behind Planner Workflows:** Translate `Primal Infeasible` into *"Region North demand (1,200) exceeds warehouse capacity (900) by 300 units"* and translate duals $y_i^*$ into *"Adding 10 Assembly hours yields +200 USD weekly profit."*
-- **Licensing Economics:** Start with **HiGHS** (`MIT`<Cite source="highs-license" />), **Google OR-Tools** (`Apache 2.0`<Cite source="ortools-license" />), and **CVXPY** (`Apache 2.0`<Cite source="cvxpy-license" />) for zero per-seat royalties. Upgrade to commercial OEM licenses (**Gurobi / CPLEX**) only when enterprise customers require maximum speed on massive MILPs.
-- **Compute Quotas & Pricing:** Track `solve_seconds` and `peak_memory_mb` per tenant; price by concurrent solver slots, solve-time tiers, and operational scale (warehouses, SKUs, or vehicles managed).
+$$
+L - s, \qquad \text{which lies between } L - \beta \text{ and } L.
+$$
+</Step>
+<Step title="Take the average">
+The average of $s$ is $\beta/2$, so the average time until the job is free is
 
-## 10. Playbook: Build & Launch Your Own Optimization SaaS
+$$
+L - \frac{\beta}{2}.
+$$
+</Step>
+<Step title="Look at the other side">
+A worker that is only frozen loses its job if the pause lasts longer than what is left of the claim. So every pause up to $L - \beta$ is harmless, and every pause beyond $L$ costs the job.
+</Step>
+</Derivation>
 
-Once you complete Lessons 01–12, you can turn `opt_saas/` into **your own commercial SaaS** for any industry by following this 5-step blueprint:
+With $L = 30$ and $\beta = 10$, a job is free again between 20 and 30 seconds after the death of its worker, 25 on average. A pause of up to 20 seconds does no harm.
 
-1. **Find a Painful Recurring Decision (Not Just Data Visualization):** Look for operations teams rebuilding fragile Excel workbooks every day or week—courier delivery routing, clinic/nurse shift rostering, factory steel/wood cutting stock, warehouse replenishment, or cloud/battery scheduling.
-2. **Write the 3-Question Mathematical Spec First:** Before touching FastAPI or UI components, write down on one page: (a) **Variables $x$** (*what numbers can we choose, and are they continuous or binary/integer?*), (b) **Objective $c^T x$** (*which exact dollar profit, cost, or tardiness score are we optimizing?*), and (c) **Constraints $Ax \le b$** (*what physical, budget, safety-stock, or regulatory limits must hold 100% of the time?*).
-3. **Swap Only the Model File (`models/your_domain.py`):** Keep `schemas.py` (input bounds + HTTP 422 errors), `solvers/validator.py` (1e-6 feasibility airbag), `queue_worker.py` (async timeout/failure isolation), `schema.sql` (immutable `dataset_versions` audit trail), and `main.py` (`202 Accepted` + polling) almost untouched—only swap the math kernel!
-4. **Ship Scenario Comparison & Clear ROI Metrics:** Planners do not want raw dual vectors; show side-by-side comparison cards (*"Current Spreadsheet Plan vs. Optimal Plan: +14,200 USD/month savings"*), highlight bottlenecks via shadow prices, and warn clearly on infeasible inputs (*"Week 1 safety stock exceeds starting inventory - Week 1 demand"*).
-5. **Lock In Correctness Before Launching:** Write at least three `pytest` assertions matching hand-worked small examples, known infeasible cases, and LP-vs-MILP integrality gaps, then enforce tenant quotas (`time_limit` + active job cap) in your API gateway before onboarding paying teams.
+Both sides want something from $L$. A short claim finds dead workers quickly, but a brief pause or a slow database makes it give away healthy jobs. A long claim is patient with both. The renewal costs little: with 100 busy workers it is 10 short statements per second. So renew often, which allows for a claim that is a few renewals long. With $L = 3\beta$, a worker can miss two renewals in a row and still keep its job.
 
-## 11. Authoritative References & Further Reading
+The length of the *solve* appears nowhere in this. That is the point of renewing. A service without renewals must give each claim the time of the longest possible solve, and then a dead worker is noticed only after that time.
 
-### Canonical Optimization Textbooks
-- **Linear & Operations Research Foundations:** Frederick S. Hillier & Gerald J. Lieberman, *Introduction to Operations Research*<Cite source="hillier-lieberman" />; Dimitris Bertsimas & John N. Tsitsiklis, *Introduction to Linear Optimization*<Cite source="bertsimas-tsitsiklis-1997" />.
-- **Integer & Combinatorial Optimization:** Laurence A. Wolsey, *Integer Programming*<Cite source="wolsey-2020" />; Michele Conforti, Gérard Cornuéjols, & Giacomo Zambelli, *Integer Programming*<Cite source="conforti-2014" />.
-- **Convex & Nonlinear Optimization:** Stephen Boyd & Lieven Vandenberghe, *Convex Optimization*, free to read online<Cite source="boyd-vandenberghe-2004" />; Jorge Nocedal & Stephen J. Wright, *Numerical Optimization*<Cite source="nocedal-wright-2006" />.
+In our example the worker dies at second 15, having renewed at second 11. The claim holds until second 41, and the next worker who asks gets the job at second 42. The plan is there at second 67, while an undisturbed job takes until second 26. The planner waits longer and otherwise notices nothing.
 
-### Official Solver & Modeling Documentation
-- **HiGHS (`highspy`):** [ergo-code.github.io/HiGHS](https://ergo-code.github.io/HiGHS/) — Dual Simplex, Interior-Point, and MIP solver engine powering modern open-source LP/MILP stacks.
-- **SciPy Optimize (`scipy.optimize.linprog` / `milp`):** [docs.scipy.org/doc/scipy/reference/optimize.html](https://docs.scipy.org/doc/scipy/reference/optimize.html) — Python scientific LP/MILP/NLP bindings built on HiGHS and trust-region/SQP methods.
-- **PuLP (`pulp`):** [coin-or.github.io/pulp](https://coin-or.github.io/pulp/) — Pythonic LP/MILP modeling API with CBC, HiGHS, and commercial solver adapters.
-- **CVXPY (`cvxpy`):** [cvxpy.org](https://www.cvxpy.org/) — Disciplined Convex Programming (DCP) framework for QP, SOCP, and SDP models.
-- **Google OR-Tools (`ortools`):** [developers.google.com/optimization](https://developers.google.com/optimization) — Production Vehicle Routing (CVRP), Constraint Programming (CP-SAT), and linear optimization suite.
+One more trap is hidden in the word "seconds". The claim is written by one machine and judged by another, and two machines rarely agree on the time exactly. If a clock is 40 seconds ahead, its worker takes jobs from colleagues who are perfectly well. As soon as there is more than one machine, let the database look at its own clock, as the version for PostgreSQL below does.
+
+## How many workers?
+
+The queue of jobs is a queue like those in <Ref to="STO-03" />, with workers as servers. So we can compute before we buy.
+
+<WorkedExample label="workers" title="Two busy hours that need different numbers">
+
+*A steady morning.* The workshops send 120 orders an hour at random moments, and a solve takes 90 seconds on average. The work that arrives is
+
+$$
+a = 120 \times \frac{90}{3{,}600} = 3
+$$
+
+workers' worth. Three workers would be busy all the time, and the line would grow without limit. With more, the formula of Erlang gives the chance that an order has to wait, and the average wait over all orders:
+
+| Workers | Busy | Has to wait | Average wait |
+| :--- | ---: | ---: | ---: |
+| 4 | 75% | 51% | 46 s |
+| 5 | 60% | 24% | 11 s |
+| 6 | 50% | 10% | 3 s |
+
+Each solve takes 90 seconds, so nobody notices the last 8 seconds. Five workers are enough.
+
+*Monday at eight.* Now 40 workshops send their orders within a few minutes. The formula does not apply, since it describes the long run of a steady stream. A simple count does. The orders contain 40 × 90 = 3,600 seconds of work. Five workers need at least 3,600 / 5 = 720 seconds, which is 12 minutes. If the last planner should have a plan after 5 minutes, that takes at least 3,600 / 300 = 12 workers, and somewhat more, because the solves do not divide evenly.
+
+The same service needs 5 workers on most mornings and more than 12 on Mondays at eight.
+
+</WorkedExample>
+
+The example shows why the split into web processes and workers is worth so much in practice. The two need different machines and different numbers. Workers are stateless between jobs, so you can start ten more at 7:55 and stop them at 8:30, and the table does not care who asks.
+
+It also shows what no number of workers can repair. If the last planner must have a plan after one minute, and some solves take two, more workers do not help. Then the model must become faster, or the solver must stop earlier with the best plan so far, or the plans must be computed before anyone asks. Last week's order, sent on Sunday night with the new hours, is ready when the planner arrives.
+
+Solve times are often far more uneven than the exponential times behind the formula, and then waits are longer than it says. So measure: for each job the table can tell when it was created and when each attempt began. The waiting time is the number to watch, and the first reason to add workers.
+
+## Choosing boring technology
+
+Look at what the service is made of: Python, a web framework, a database and a solver. Many designs you will meet have more parts, for example a separate queue such as Redis or RabbitMQ, a framework for workers such as Celery, a workflow engine, and a system that starts containers. Why not use them?
+
+Dan McKinley gave the best-known answer in an essay from 2015<Cite source="mckinley-2015" />. A company can afford only a few new technologies at a time, about three by his count, and it should spend them where they matter for its business. The other choices should be boring. Boring does not mean bad. It means that people know how the thing fails.
+
+For an optimization service, the unusual part is the optimization. That is where your attention belongs. The rest should be as ordinary as possible.
+
+### The queue that got out of step
+
+There is a second reason to keep the queue inside the database, and it is about correctness. Many diagrams, including the one in the earlier edition of this chapter, show the web process doing two things: it saves the job in the database, then it puts the number of the job into a separate queue.
+
+Between these two steps the process can stop. Then the job is saved and in no line. The customer reads "waiting" for ever. Turning the steps around does not help, since then a worker may take the number of a job that does not exist. Two systems cannot be changed in one step, and this gap has a well-known remedy: write the message into a table of the same database, in the same transaction as the job, and let another program carry it over to the queue<Cite source="transactional-outbox" />.
+
+But a table with messages that someone has to fetch, exactly once if possible, and again after a crash, is what we have already built. For jobs that take seconds or minutes, we can leave out the second system. A separate queue shows its strength when there are many thousands of messages per second, or when many different programs have to receive the same message. Few planning tools come near that.
+
+### Counting the parts that must work
+
+Every part that must work for the service to work makes the service a little less reliable. Say each is available 99.9% of the time, which allows 8.76 hours of failure per year<Cite source="sre-availability" />, and suppose they fail independently. With two such parts, web process and database, both are there for $0.999^2 = 99.80\%$ of the time, and 17.5 hours a year are lost. A third part, a separate queue, makes it $0.999^3 = 99.70\%$ and 26.3 hours. It must also be updated, watched, secured and understood by whoever is on duty.
+
+None of this is an argument against these tools. It says that each needs a reason that you can name.
+
+### When SQLite is no longer enough
+
+SQLite keeps the table in a file and allows one writer at a time, which is no limit for a few jobs per second. Its own documentation advises a database server as soon as several machines need the data over a network<Cite source="sqlite-whentouse" />. That moment comes with the second machine for workers.
+
+The usual next step is PostgreSQL. The table stays the same, and so do the ideas. In `claim`, one detail must change. SQLite lets the writers take turns. PostgreSQL lets them work at the same time, and this is the statement that keeps them apart:
+
+<PythonCode file="opt_saas/postgres_queue.sql" />
+
+The words `FOR UPDATE SKIP LOCKED` do two things. `FOR UPDATE` locks the row that was found until the statement is finished<Cite source="postgres-locking" />. `SKIP LOCKED` makes the other workers pass over it and take the next one. The documentation of PostgreSQL warns that this gives an inconsistent view of the data in general, and names tables used as queues as the case it is meant for<Cite source="postgres-select" />.
+
+What if you forget that line? We tried it on PostgreSQL 18.4, with 600 jobs and eight workers claiming at full speed. With the line, there were 600 claims, one for each job. Without it, 596 of the 600 jobs were claimed more than once. The reason is hard to see in the text of the statement. All eight workers find the same oldest job. One marks it, the others wait for that to be finished, and then each of them marks it again. On a developer's machine with one worker, this mistake is invisible.
+
+### What to start with, and what would change it
+
+| Part | Begin with | Change when |
+| :--- | :--- | :--- |
+| Table and queue | One database | Claims take a noticeable part of its time |
+| Database | SQLite for one machine, PostgreSQL from the second on | A customer or a law requires another |
+| Workers | A program in a loop, started twice | You need hundreds, or different kinds of machines |
+| Solver | An open one such as HiGHS, free under the MIT license<Cite source="highs-license" /> | Your own instances show that another saves more than it costs |
+| News for the browser | Asking every few seconds | Customers watch the screen while the solver improves its plan |
+
+FastAPI has a feature that seems to make all this unnecessary, called background tasks. It runs a function after the reply has been sent, in the same process. Its documentation recommends it for small things such as sending an email, and a separate tool for heavy computations<Cite source="fastapi-background" />. We can now say why. The task lives in the memory of a web process. When that process is restarted, the promise is forgotten.
+
+## The customer's side
+
+The browser has a part in the promise as well. It must send the same key when it repeats a request, and it must ask often enough to feel quick, but not so often that a thousand open pages keep the service busy.
+
+<PythonCode file="opt_saas/client.ts" />
+
+The pauses are 1, 2, 4 and 8 seconds, and then always 10. For a job that takes 90 seconds, the browser asks at seconds 1, 3, 7, 15, 25 and so on until 95. That makes 12 questions, where a question every second would make 90. The price is that the planner may read the result up to 10 seconds late. For a short job the first questions come quickly, so nothing is lost there.
+
+Someone who closes the laptop loses nothing. The job goes on, and its number is all that is needed to find it again. This is a change in how the product can be used: a planner may start five plans, go to a meeting, and compare them afterwards.
+
+## Starting it
+
+On your own machine, the service needs two terminals. In the first, set the name of the database file and the keys of your customers, and start the web process:
+
+```bash
+pip install fastapi uvicorn highspy
+export OPT_SAAS_DB=service.db
+export OPT_SAAS_CUSTOMERS='{"apex-secret": "apex"}'
+uvicorn --factory web:create_app --workers 2
+```
+
+In the second, start a worker, and as many more as you like:
+
+```bash
+python worker.py service.db
+```
+
+In PowerShell on Windows, write `$env:OPT_SAAS_DB = "service.db"` for the settings, and the rest stays the same. Uvicorn is the program that speaks HTTP and hands the requests to FastAPI. With the option `--workers` it starts several copies of the web process and replaces one that dies<Cite source="uvicorn-deployment" />. Its use of the word is unfortunate, since these are not our workers. Nothing replaces a dead `worker.py` yet. On a server, that is the task of whatever starts your programs when the machine starts, and it should restart them when they end.
+
+Now try to break it by hand. Start an order, end the worker with Ctrl+C, and start another one. After half a minute the job continues.
+
+## In practice
+
+*Save what you solved, not where to find it.* The row contains the complete order. It would be tempting to save only "week 12 of Apex" and let the worker fetch the numbers. Then somebody corrects an hour between the click and the solve, and the plan belongs to neither version. When a planner asks in March why the plan of January looked as it did, you want to run that very order again. For the same reason, save the version of your program and of the solver with each answer. If the orders are too large for a row, put them into a file that is never changed and save its name.
+
+*Let programs stop politely.* When you install a new version, the old workers are told to stop. As written, they stop at once, and their jobs wait for the claim to run out. A better worker catches the signal, takes no new job, and finishes the one it has or hands it back. The claim remains as the safety net for those that have no chance to be polite.
+
+*Remember the solver when the worker dies.* If only the worker is stopped, its solver process can live on without a parent until its time limit. Nobody receives its plan, but it uses a processor. On most servers each worker runs in a container, and there everything ends together.
+
+*Limit memory, not only time.* A model with whole numbers can fill the memory long before its time is up. Measure the largest use for typical orders, give each worker a fixed amount, and never start more workers than fit. <Ref to="PROD-05" /> shows how to enforce it.
+
+*Keep short and long jobs apart.* When a job of ten minutes stands before twenty jobs of two seconds, twenty people wait for one. Use two groups of workers, one for orders with a small time limit and one for the rest, with one more condition in `claim`. <Ref to="STO-03" /> shows how much the order of service matters.
+
+*Watch four numbers.* How long the oldest waiting job has waited, how many jobs failed in the last hour, how many needed more than one attempt, and how many plans failed their check. The first tells you when to add workers. The last should always be zero, and if it is not, stop and look at the model.
+
+*Clean up.* Rows with old orders and answers accumulate. Decide with your customers how long to keep them, and delete the rest by a job in the same table.
+
+## In a product
+
+The planner never sees this architecture, only its effect on five words. The page says "waiting", "computing", "best plan", "best plan so far" or "no plan exists". If a job has failed, it says so and what happens next, for example that somebody has been told. It should not say "error 137".
+
+*Waiting is easier when it is explained.* "Third in line, about 4 minutes" can be computed from the table: the jobs before this one, the average solve, the number of workers. It costs one more query.
+
+*Plans can be compared.* Because each order is saved and each plan belongs to exactly one order, "last week against this week" or "with and without the extra shift" are two rows side by side. Many planners value this more than the last percent of profit.
+
+*A second kind of plan costs little.* Suppose Apex also wants its deliveries planned. The table, the web process and the worker do not know what a valve is. Add a field that names the kind of order, a class that checks it, a function that solves it and one that checks the plan. That is the moment when the work of this chapter is repaid.
+
+*What is still missing before strangers pay for it.* Keys that are stored safely and can be withdrawn, limits for each customer, bills, and an explanation when no plan exists. <Ref to="PROD-05" /> continues with these.
+
+## At the whiteboard
+
+"Design a service that runs optimization models for customers" is a common question in interviews for this kind of work. Two minutes are enough for the core.
+
+"Solves take from milliseconds to minutes, and I can't tell in advance which. So I don't solve inside the web request. The web process checks the order, writes a row into a job table and answers 202 with the number of the job. Workers take rows from the table, run the solver in a separate process with a time limit, check the plan, and write it back. The browser asks until the row is done. Only the database remembers anything, so I can kill, restart or multiply everything else."
+
+Then draw five boxes and ask yourself aloud, for each arrow, what happens if the message is lost, and for each box, what happens if it stops. Interviewers are usually more interested in that than in the boxes.
+
+*What if a worker dies in the middle?* Its claim runs out, because it no longer renews it. Another worker takes the job as the next attempt. After three attempts the job fails, so that one bad order cannot stop everybody.
+
+*What if it did not die and comes back?* Its report carries the old attempt number, and the table refuses it. Asking the clock before writing is not enough, since the worker can be stopped after asking.
+
+*Can you guarantee that each job runs exactly once?* No. I can guarantee that one result is recorded. The work itself may be done twice, because nobody can distinguish a dead worker from a slow one in time.
+
+*Why not a real message queue?* With a separate queue, I have to change two systems for each order, and a crash in between leaves them in disagreement. A few jobs per second are little work for a database. I would add a queue for much higher rates, or when several systems need the same messages, and then with an outbox table.
+
+*How would you scale it?* First measure how long jobs wait. If that is too long, add workers. If the solves themselves are too long, more workers do not help, and I look at the model, the time limit, or solving in advance. The web processes are rarely the limit.
+
+*When would you do without all this?* When every solve is certain to take less than a second or two. Then I call the solver in the request, on a thread, and have a system with two parts fewer.
+
+## What to remember
 
 <ChapterSummary>
-- Separate **FastAPI web I/O** from **isolated solver workers** with strict timeouts and memory limits.
-- Structure your engine as **Validate → Build → Solve → Independently Verify → Extract Duals**.
-- Immutable `dataset_versions` + `solver_config` snapshots guarantee 100% reproducibility.
-- Sell **quantified operational ROI and scenario clarity**, not mathematical notation.
+- A solve can take longer than a connection lasts, needs a whole processor, and can bring down its process. So it does not belong in a web request, unless it is certain to be short.
+- Accepting an order and computing its plan are two steps, with a table in between. Save first, then reply.
+- Only the job table remembers. Every other part can be stopped, replaced or multiplied.
+- A key makes repeated requests harmless. A claim that runs out turns silence into a signal. The attempt number stops a worker that comes back too late.
+- One recorded result can be guaranteed. Doing the work only once cannot.
+- "No plan exists" is an answer. "Failed" means that the service let the customer down.
+- Check every plan against the order, with code that shares nothing with the model.
+- A queue adds no computing power. Count the work of the busiest quarter of an hour to find the number of workers.
+- Keep the queue in the database, use as few parts as possible, and add one only for a reason that you can name.
 </ChapterSummary>
 
-<QuickCheck
-  question="In opt_saas/, why do we run solvers/validator.py after the solver already returned status='Optimal'?"
-  options={[
-    "To compute the inverse Hessian",
-    "To independently verify every constraint within 1e-6 tolerance and catch scaling or unit bugs before shipping results",
-    "To convert LP into NLP",
-  ]}
-  correctIndex={1}
-  explanation="Independent constraint verification catches floating-point drift, unit conversion mistakes, and formulation bugs before results reach business dashboards."
-/>
+## Where to go next
 
-<NumericCheck
-  prompt="In opt_saas/ (Eq. [[#production-kernel|number]] with b1 = 100, b2 = 80, c1 = 40, c2 = 50), compute the numeric integrality gap Z_LP* - Z_ILP* (in USD) when toggling integer_only=False vs integer_only=True."
-  answer={0}
-  tolerance={0.01}
-  unit="USD"
-  hint="Solve the LP relaxation first: (x1, x2) = (40, 20) already consists of whole integers."
-  explanation="Since the LP optimum (40, 20) is already integer-valued, Z_LP* = Z_ILP* = 2600 USD and the integrality gap is 0 USD."
-/>
+<Ref to="PROD-05" /> makes this service ready for paying customers: separate customers, limits on memory, news while the solver runs, bills, and help when no plan exists. <Ref to="PROD-09" /> describes products that can be built on it. <Ref to="STO-03" /> explains the formulas behind the number of workers, and <Ref to="SOL-04" /> helps when the solver itself is the slow part.
 
-## Exercises
+For more on the subjects of this chapter:
 
-<Exercise label="async-jobs" level="Beginner" title="Asynchronous Job Flow">
-Why does `POST /v1/jobs` return HTTP `202 Accepted` with a `job_id` instead of waiting for the MILP solver to finish?
-<ExpandableSolution>
-
-**1. Operational & Engineering Context**
-Web API servers (such as FastAPI running on Uvicorn) are designed for millisecond-scale non-blocking I/O, whereas MILP solvers execute CPU-bound Branch-and-Cut searches that can saturate multiple cores and gigabytes of RAM for seconds or minutes. Blocking an HTTP handler until `solve()` finishes stalls the web worker pool, starves unrelated health-check and polling routes, and causes client or load-balancer timeouts.
-
-**2. System Components, Status Codes & Contracts**
-- `POST /v1/jobs` (`submit_job(req: ProductionRequest, bg: BackgroundTasks)`): HTTP ingress endpoint returning `JobResponse(job_id, status, result)` with HTTP `202 Accepted` (or `422 Unprocessable Entity` on invalid input).
-- `GET /v1/jobs/{job_id}` (`get_job(job_id: str)`): Non-blocking status and result polling endpoint (HTTP `200 OK` or `404 Not Found`).
-- `Redis Queue` / `BackgroundTasks`: Asynchronous work buffer decoupling web threads from isolated solver containers.
-- `run_optimization_job(job_id, req)` $\to$ `execute_pipeline(req)`: Background worker lifecycle (`QUEUED` $\to$ `RUNNING` $\to$ `COMPLETED` / `FAILED`).
-
-**3. Step-by-Step Asynchronous Execution Flow**
-1. **Fast Ingress Validation ($< 5\text{ ms}$):** FastAPI parses the JSON payload into `ProductionRequest` (checking `machining_hours > 0`, `assembly_hours > 0`, `profit_valve >= 0`, `profit_pump >= 0`). Invalid payloads fail immediately with HTTP `422` before allocating solver memory.
-2. **Persist & Enqueue ($< 10\text{ ms}$):** The handler generates a UUID `job_id`, inserts `status = "QUEUED"` into PostgreSQL (or `JOBS` under `JOBS_LOCK`), pushes `job_id` onto the Redis job queue, and immediately returns HTTP `202 Accepted` with `{ "job_id": ..., "status": "QUEUED", "result": null }`.
-3. **Out-of-Band Solver Execution (Seconds–Minutes):** An isolated worker container dequeues `job_id`, transitions status to `RUNNING`, runs `execute_pipeline(req)` (matrix build $\to$ HiGHS/CBC solve $\to$ `verify_solution` $\to$ `compute_shadow_prices`), and persists `COMPLETED` plus `result_summary` to PostgreSQL.
-4. **Client Polling / Streaming:** The Next.js frontend polls `GET /v1/jobs/{job_id}` (or subscribes via Server-Sent Events) until `status` becomes `COMPLETED` or `FAILED`.
-
-**4. Production Operational Sanity Check**
-Suppose an API deployment runs $4$ Uvicorn workers behind a standard $30\text{ s}$ reverse-proxy timeout. If $4$ tenants synchronously invoke $60\text{ s}$ MILPs, $100\%$ of web workers lock up (`0` req/s capacity for every other user and `/health` probe), and at $t = 30\text{ s}$ all $4$ clients receive `504 Gateway Timeout` while the solver keeps burning CPU in the background for a disconnected caller. Returning `202 Accepted` keeps web latency flat ($< 20\text{ ms}$) regardless of MILP difficulty.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="Multi-Tenant Quota Enforcement">
-A SaaS platform offers **Starter** (max $30\text{s}$ solve, $1$ concurrent job) and **Enterprise** (max $900\text{s}$ solve, $10$ concurrent jobs) tiers. Where and how should quotas be enforced?
-<ExpandableSolution>
-
-**1. Operational & Engineering Context**
-In a multi-tenant Optimization SaaS, solver compute is an expensive shared bottleneck ("noisy neighbor" problem): a single Starter tenant firing $50$ hard MILPs in parallel can clog Redis queues and starve worker CPUs, breaching Enterprise SLAs. Enforcing tier limits reliably requires **defense-in-depth across three layers**—API admission, queue isolation, and worker kernel guardrails—because no single layer protects against both concurrency floods and runaway Branch-and-Bound trees.
-
-**2. Schema Entities, Tier Parameters & Quotas**
-- `organizations` (`id`, `plan_tier`, `max_concurrent_jobs`): Tenant metadata table (`max_concurrent_jobs = 1` for Starter, `10` for Enterprise).
-- `optimization_jobs` (`id`, `org_id`, `status`, `solver_config`, `solve_seconds`): Job ledger tracking active states `status IN ('QUEUED', 'RUNNING')`.
-- Tier execution caps: Starter ($T_{\max} = 30\text{ s}$, $K_{\max} = 1$); Enterprise ($T_{\max} = 900\text{ s}$, $K_{\max} = 10$).
-- Isolated Redis queues: `queue:starter` and `queue:enterprise`; HTTP `429 Too Many Requests`.
-
-**3. Step-by-Step Three-Layer Enforcement Flow**
-1. **Layer 1 — Atomic Concurrency Admission at `POST /v1/jobs`:** Inside a PostgreSQL transaction, acquire a row lock on the tenant (`SELECT max_concurrent_jobs FROM organizations WHERE id = :org_id FOR UPDATE`) so simultaneous requests cannot race past the cap, then count active jobs:
-   ```sql
-   SELECT COUNT(*) FROM optimization_jobs
-   WHERE org_id = :org_id AND status IN ('QUEUED', 'RUNNING');
-   ```
-   If `active_count >= max_concurrent_jobs`, reject the request before queuing with HTTP `429 Too Many Requests` (including a `Retry-After` header).
-2. **Layer 2 — Tier-Isolated Queue Routing:** Enqueue Starter jobs onto `queue:starter` and Enterprise jobs onto `queue:enterprise` with dedicated worker pools (or strict priority scheduling). Even if $100$ distinct Starter organizations fill their $1$-job quotas simultaneously, Enterprise jobs never sit behind a Starter backlog.
-3. **Layer 3 — Soft Solver Time Limit + Hard Process Watchdog:** Inject `time_limit = tier_max_sec` (`30` or `900`) into `solver_config` and pass it directly to HiGHS (`time_limit`) or CBC (`maxSeconds`) so the solver halts cleanly and returns the best integer incumbent found before the deadline. Pair this with a hard OS/container timeout at `tier_max_sec + 10s` (`40s` / `910s`) plus cgroup RAM limits (`peak_memory_mb`) in case matrix construction or presolve hangs outside the solver's internal clock.
-
-**4. Production Operational Sanity Check**
-- **Race-condition check:** Without `SELECT ... FOR UPDATE` (or an atomic Redis semaphore), two parallel `POST /v1/jobs` calls from a Starter org at $t = 0$ both read `COUNT(*) = 0` and slip $2$ concurrent jobs into execution.
-- **Billing & audit check:** Always record actual elapsed `solve_seconds` on `optimization_jobs` upon worker completion so tier overages and compute unit economics remain auditable.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="Reproducible Audit Schema">
-In `opt_saas/schema.sql`, why do we link `optimization_jobs` to an immutable `dataset_versions` row instead of reading live mutable tables?
-<ExpandableSolution>
-
-**1. Operational & Engineering Context**
-Optimization outputs drive expensive physical commitments—factory shift schedules, warehouse leases, and capital trades. When an auditor or plant manager asks weeks later *"Why did the solver build 40 Valves instead of 45 on Monday?"*, pointing `optimization_jobs` at live, editable ERP tables guarantees failure: the moment a user updates capacities or margins on Tuesday, Monday's decision becomes irreproducible.
-
-**2. Database Entities & Immutability Contracts (`opt_saas/schema.sql`)**
-- `dataset_versions` (`id`, `org_id`, `checksum`, `s3_uri`, `created_at`): Append-only snapshot table storing the SHA-256 `checksum` and immutable object-storage URI (`s3_uri`) of exact input data.
-- `optimization_jobs` (`id`, `org_id`, `dataset_version_id`, `model_version`, `status`, `solver_config`, `result_summary`, `solve_seconds`, `created_at`): Execution ledger binding every solve to its exact inputs, code version, and solver settings.
-
-**3. Step-by-Step Reproducibility & Race-Safety Analysis**
-1. **Preventing Live-Mutation Drift (Time-Travel Failure):** Suppose at `Monday 08:00`, `machining_hours = 100` and `profit_valve = 40`, producing $(40, 20)$ for $2,600$ USD. At `Tuesday 14:00`, a planner edits live capacity to `machining_hours = 80`. If `optimization_jobs` read live tables, re-running Monday's `job_id` would yield a completely different plan—and worse, an edit made during the milliseconds between `POST /v1/jobs` and worker pickup would silently solve against mixed inputs!
-2. **Content-Addressed `dataset_versions` Snapshots:** At submission time, the API freezes the input payload/CSV into immutable object storage (`s3_uri`), computes its SHA-256 `checksum`, and inserts an immutable `dataset_versions` row (`dataset_version_id`). Any subsequent user edit creates a *new* `dataset_versions` UUID rather than overwriting the old row.
-3. **The Complete Reproducibility Triad:** Linking `optimization_jobs` to `dataset_version_id` combines with two companion columns in `opt_saas/schema.sql` to guarantee bit-for-bit or mathematically identical reproducibility months later:
-   - `dataset_version_id` (+ `checksum` verification on worker load to detect corrupted/tampered S3 artifacts);
-   - `model_version` (e.g., Git commit SHA or `"prod-milp-v1.4.2"`, ensuring future constraint updates do not alter historical reruns);
-   - `solver_config` JSONB (e.g., `{"solver": "highs", "gap_rel": 0.01, "seed": 42, "threads": 4}`, preventing tie-breaking drift across parallel runs).
-
-**4. Production Operational Sanity Check**
-Enforce immutability at the infrastructure layer by revoking `UPDATE`/`DELETE` privileges on `dataset_versions` for the application DB role and enabling S3 Object Lock/versioning on `s3_uri`. As a bonus, indexing `(org_id, checksum)` lets `POST /v1/datasets` deduplicate identical uploads instead of duplicating storage.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Advanced" title="Scenario Comparison in opt_saas/ and Extending to Generic Overrides">
-Inspect `POST /v1/scenarios/compare` in `opt_saas/main.py` (taking `ScenarioCompareRequest(base, machining_delta, assembly_delta)`). Explain how it computes the integrality gap and what-if profit delta cleanly—and how to extend it to accept a persisted `base_job_id` plus a list of generic `overrides` (including `integer_only=True` and bottleneck shifts).
-<ExpandableSolution>
-
-**1. Operational & Engineering Context**
-Planners rarely execute a single point solution without testing operational trade-offs—such as *"What is the exact net profit gain from 10 hours of Assembly overtime, and what happens if we enforce whole-unit integer batches?"* In `opt_saas/main.py`, `POST /v1/scenarios/compare` automates LP-vs-ILP integrality gap analysis and capacity sensitivity deltas in one validated call, and can be extended directly to multi-scenario DB-backed overrides.
-
-**2. Implemented Contract in `opt_saas/` (`ScenarioCompareRequest`)**
-- `POST /v1/scenarios/compare` (`compare_scenarios(req: ScenarioCompareRequest, ...)` in `main.py`): Accepts `base: ProductionRequest`, `machining_delta: float` (default `0.0`), and `assembly_delta: float` (default `10.0`).
-- **Apples-to-Apples Reference & Re-Validation:**
-  1. Runs `lp = execute_pipeline(lp_req)` (`integer_only=False`) and `ilp = execute_pipeline(ilp_req)` (`integer_only=True`), computing `integrality_gap = lp["objective"] - ilp["objective"]`.
-  2. Builds `alt_req = ProductionRequest.model_validate({**base_data, "machining_hours": base_data["machining_hours"] + req.machining_delta, "assembly_hours": base_data["assembly_hours"] + req.assembly_delta})` so deltas that push capacities $\le 0$ fail cleanly with HTTP `422`.
-  3. Solves `what_if = execute_pipeline(alt_req)` and compares `what_if["objective"]` against `ilp["objective"]` when `req.base.integer_only=True` (or `lp["objective"]` when `False`), preventing apples-to-oranges LP-vs-ILP delta distortion!
-
-**3. Extending to `base_job_id` + Generic `overrides: List[Dict[str, Any]]`**
-To support arbitrary persisted baseline jobs and multi-parameter sweeps (`profit_valve`, `integer_only`, etc.):
-1. **Load & Guard Baseline:** Look up `base_job_id` in `optimization_jobs` (HTTP `404` if missing/cross-tenant, `409` if `status != "COMPLETED"`). Retrieve the pinned `req_base: ProductionRequest` and `base_res`.
-2. **Re-Validate Each Override:** Construct `req_scen = ProductionRequest.model_validate({**req_base.model_dump(), **override})` (never trust `model_copy(update=...)` alone, since it skips Pydantic validators!).
-3. **Compute Deltas & Bottleneck Shifts:**
-   - `delta_objective = scen_res["objective"] - base_res["objective"]`
-   - `delta_x = {k: scen_res["x"][k] - base_res["x"][k] for k in base_res["x"]}`
-   - `binding(res) = {c for c, s in res["slack"].items() if abs(s) <= 1e-6}`
-   - `bottleneck_shift = {"added": binding(scen_res) - binding(base_res), "released": binding(base_res) - binding(scen_res)}`
-
-**4. Exact Numerical Walkthrough on <Ref to="#production-kernel" /> (`c1 = 40`, `c2 = 50`, `b1 = 100`, `b2 = 80`)**
-- **Baseline (`integer_only = False`):** Solving $2x_1 + x_2 \le 100$ and $x_1 + 2x_2 \le 80$ gives $(x_1^*, x_2^*) = (40, 20)$, `objective = 40(40) + 50(20) = 2600` USD. Both constraints bind (`slack = {machining: 0, assembly: 0}`), with duals `machining = 10` USD/hr and `assembly = 20` USD/hr.
-- **Default `assembly_delta = +10` (`assembly_hours: 90`):** Solving $2x_1 + x_2 = 100$ and $x_1 + 2x_2 = 90$ gives $x_1^* = 110/3 \approx 36.667$, $x_2^* = 80/3 \approx 26.667$, `objective = 2800` USD, so `delta_objective = +200` USD (exactly $10\text{ hr} \times 20\text{ USD/hr}$, since both constraints stay binding).
-- **Generic Override (`assembly_hours: 90`, `integer_only: True`):** Testing integer points near $(36.667, 26.667)$ finds $(36, 27)$ ($2(36)+27=99 \le 100$, $36+2(27)=90 \le 90$) for `2790` USD (`delta_objective = +190` USD, `delta_x = {valves: -4, pumps: +7}`, `shadow_prices = None`). Here `machining` gains `1 hr` slack (`100 - 99`), so `bottleneck_shift.released = ["machining"]`!
-
-**5. Production Operational Sanity Check**
-To honor <Ref to="#async-jobs" />'s non-blocking rule on large models, cap synchronous sweep sizes (e.g., `max_scenarios <= 10`) or enqueue large `integer_only=True` batches asynchronously via `202 Accepted` onto <Ref to="PROD-05" />'s ARQ worker pool.
-
-</ExpandableSolution>
-</Exercise>
-
+- Martin Kleppmann's article on locks between machines<Cite source="kleppmann-2016" /> explains with clear pictures why a claim needs a number.
+- Dan McKinley's essay on boring technology<Cite source="mckinley-2015" /> is short, and worth reading before you add a part to any system.
+- Chris Richardson's page on the outbox<Cite source="transactional-outbox" /> shows what to do when you do need a separate queue.
+- The rules for twelve-factor applications<Cite source="twelve-factor-processes" /> put stateless processes into a wider context.

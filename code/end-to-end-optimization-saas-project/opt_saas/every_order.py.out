@@ -1,0 +1,5 @@
+# Saved by "npm run code". Do not edit. be209d4fc5d90ef0
+as built:           105 situations, and none of the three troubles below
+without any check:  two results: A claims, time passes, time passes, time passes, B claims, A finishes, B finishes
+only state checked: an old attempt ends a newer one: A claims, time passes, time passes, time passes, B claims, A finishes
+without a lease:    no way to an end: A claims, A dies

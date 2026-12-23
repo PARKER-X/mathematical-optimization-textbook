@@ -149,6 +149,8 @@ The interactives do not contain answers. They compute them with the algorithms i
 | `workshop.ts` | The Apex workshop problem, in the format of the API lessons |
 | `notation.ts`, `explain.ts` | Read a problem as the reader types it, and say in words why each step was taken |
 
+The pictures of an optimization service compute in `src/lib/service/`. Its job table follows the rules of `jobs.py` in the listings of that chapter, and a test sends the same events through both.
+
 It is made for teaching: variables are zero or more, and problems are small. Later chapters add their own algorithms here.
 
 These interactives take any problem, so a chapter can open them on its own example:

@@ -28,8 +28,6 @@ const BANNED = {
   NumericCheck: "is a quiz",
   Exercise: "is an exercise",
   ExpandableSolution: "belongs to an exercise",
-  ProjectExplorer: "still contains a quiz",
-  TwelveLessonCourse: "still contains a quiz",
 };
 
 /**
@@ -45,7 +43,7 @@ const NOT_REBUILT = new Set([
   "NET-01", "APP-01", "APP-04", "UNC-02", "BIG-01", "DYN-01", "STO-01", "GAM-04", "BIG-06",
   "SOL-01", "SOL-02", "SOL-03", "SOL-04", "SOL-08",
   "APP-03", "APP-06", "APP-09", "APP-12", "APP-15",
-  "PROD-03", "PROD-05", "PROD-09",
+  "PROD-05", "PROD-09",
 ]);
 
 /** What each frontmatter field must look like. No other field is allowed. */

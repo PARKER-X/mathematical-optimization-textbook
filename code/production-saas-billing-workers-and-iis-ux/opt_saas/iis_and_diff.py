@@ -1,4 +1,4 @@
-# Not run: needs schemas.py and engine.py from the opt_saas project.
+# Not run: needs schemas.py and engine.py from an earlier version of the opt_saas project.
 import numpy as np
 from scipy.optimize import linprog
 from schemas import ProductionRequest

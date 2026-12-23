@@ -16,7 +16,7 @@ readingTime: "60 min"
 
 ## 1. From Local Prototype to Hardened Multi-Tenant Control Plane
 
-<Ref to="PROD-03" /> built the core `opt_saas/` architecture: Pydantic ingress contracts, pure HiGHS/PuLP/CVXPY math kernels, an independent `1e-6` feasibility validator, and an asynchronous `202 Accepted` API. Moving from a single-tenant demo to a commercial multi-tenant SaaS introduces four hard production requirements:
+<Ref to="PROD-03" /> built the core of the `opt_saas/` service: checked orders, a job table, workers with a solver process of their own, and an independent check of every plan. The listings below were written for an earlier version of it, with other file names and a separate queue in Redis. They show the ideas, but they do not plug into the files of that chapter yet. Moving from a single-tenant demo to a commercial multi-tenant SaaS introduces four hard production requirements:
 
 1. **Tenant Isolation & Burst Protection:** One customer's API key must never read another customer's schedules or starve shared solver CPUs.
 2. **Exact Idempotent Billing:** Retried jobs must never double-bill, and compute usage (`solve_seconds`, `peak_memory_mb`, `num_vars`) must reconcile cleanly with Stripe invoices.
@@ -127,7 +127,7 @@ Running HiGHS or CBC inside the ARQ worker's own Python process creates two fata
 
 ### Turning `"Infeasible"` into Action Cards
 
-When a customer uploads conflicting constraints, returning `{"status": "Infeasible"}` forces operations planners to guess which row broke. Instead, run a **Phase-I Elastic-Slack Relaxation** (matching `opt_saas/solvers/diagnostics.py` in <Ref to="PROD-03" />) by introducing non-negative elastic shortfall variables $u_i \ge 0$ on every inequality $a_i^T x \le b_i$:
+When a customer uploads conflicting constraints, returning `{"status": "Infeasible"}` forces operations planners to guess which row broke. Instead, run a **Phase-I Elastic-Slack Relaxation** by introducing non-negative elastic shortfall variables $u_i \ge 0$ on every inequality $a_i^T x \le b_i$:
 
 <EquationBlock
   tex="\min_{x,\, u \ge 0} \; \sum_{i=1}^{m} w_i u_i \quad \text{s.t.} \quad a_i^T x - u_i \le b_i \;\; \forall i \in \{1,\dots,m\},\quad l \le x \le \bar{x}"

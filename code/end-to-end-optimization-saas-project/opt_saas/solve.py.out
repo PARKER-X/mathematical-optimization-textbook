@@ -1,0 +1,5 @@
+# Saved by "npm run code". Do not edit. d3f74c3e169271bb
+outcome: best plan
+plan: {'valve': 40.0, 'pump': 20.0}
+profit: 2600.0
+worth_of_one_more_hour: {'machining': 10.0, 'assembly': 20.0}

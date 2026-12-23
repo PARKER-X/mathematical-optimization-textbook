@@ -1,0 +1,3 @@
+# Saved by "npm run code". Do not edit. 60066ced9995bee8
+accepted: profit=40.0 hours={'machining': 2.0, 'assembly': 1.0} at_least=0 at_most=None
+refused:  Value error, valve needs hours of ['assembly'], which are not in available_hours

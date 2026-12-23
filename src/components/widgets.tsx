@@ -32,11 +32,8 @@ export const InventoryCase = dynamic(() => import("./interactive/cases/Inventory
 export const PortfolioCase = dynamic(() => import("./interactive/cases/PortfolioCase").then((file) => file.PortfolioCase));
 export const AdBudgetCase = dynamic(() => import("./interactive/cases/AdBudgetCase").then((file) => file.AdBudgetCase));
 
-export const ProjectExplorer = dynamic(() => import("./interactive/ProjectExplorer").then((file) => file.ProjectExplorer));
-export const SolverGraphSection = dynamic(() => import("./interactive/SolverGraphSection").then((file) => file.SolverGraphSection));
-export const FastApiConsoleSection = dynamic(() => import("./interactive/FastApiConsoleSection").then((file) => file.FastApiConsoleSection));
-export const DataFlowMatrixSection = dynamic(() => import("./interactive/DataFlowMatrixSection").then((file) => file.DataFlowMatrixSection));
-export const TwelveLessonCourse = dynamic(() => import("./interactive/TwelveLessonCourse").then((file) => file.TwelveLessonCourse));
+export const FollowJobViz = dynamic(() => import("./service/FollowJobViz").then((file) => file.FollowJobViz));
+export const RushViz = dynamic(() => import("./service/RushViz").then((file) => file.RushViz));
 export const LiveLabSimulator = dynamic(() => import("./interactive/LiveLabSimulator").then((file) => file.LiveLabSimulator));
 
 /** Shown by SolverLab in ./mdx, which solves the first model when the site is built */

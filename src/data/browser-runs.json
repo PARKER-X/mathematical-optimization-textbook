@@ -65,6 +65,48 @@
       "of": "cb72950453a9adb3",
       "needs": []
     },
+    "end-to-end-optimization-saas-project/opt_saas/break_it.py": {
+      "of": "dfb6cee64565badc",
+      "cannot": "FastAPI and Pydantic"
+    },
+    "end-to-end-optimization-saas-project/opt_saas/check.py": {
+      "of": "079e2ad3e273594a",
+      "needs": []
+    },
+    "end-to-end-optimization-saas-project/opt_saas/every_order.py": {
+      "of": "be209d4fc5d90ef0",
+      "needs": []
+    },
+    "end-to-end-optimization-saas-project/opt_saas/in_the_request.py": {
+      "of": "1de9f24a00a2a019",
+      "cannot": "FastAPI"
+    },
+    "end-to-end-optimization-saas-project/opt_saas/jobs.py": {
+      "of": "a4d309da2fa8979d",
+      "needs": []
+    },
+    "end-to-end-optimization-saas-project/opt_saas/one_job.py": {
+      "of": "821086a2b4b8ecc7",
+      "cannot": "FastAPI and Pydantic"
+    },
+    "end-to-end-optimization-saas-project/opt_saas/order.py": {
+      "of": "60066ced9995bee8",
+      "cannot": "Pydantic"
+    },
+    "end-to-end-optimization-saas-project/opt_saas/solve.py": {
+      "of": "d3f74c3e169271bb",
+      "needs": [
+        "highspy"
+      ]
+    },
+    "end-to-end-optimization-saas-project/opt_saas/web.py": {
+      "of": "20e1e5a842f28c54",
+      "cannot": "FastAPI and Pydantic"
+    },
+    "end-to-end-optimization-saas-project/opt_saas/worker.py": {
+      "of": "cf481a44862316df",
+      "needs": []
+    },
     "four-shippable-or-micro-saas-blueprints/cutopt_demo.py": {
       "of": "344e361ab96f86af",
       "cannot": "FastAPI and Pydantic"
