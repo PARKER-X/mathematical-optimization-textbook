@@ -185,6 +185,7 @@ const TAXONOMY_ROWS = [
       { label: `${ch("UNC-02")}: Stochastic & Robust`, slug: "stochastic-and-robust-optimization" },
       { label: `${ch("BIG-01")}: Decomposition`, slug: "decomposition-and-large-scale-optimization" },
       { label: `${ch("STO-01")}: Queuing & MDPs`, slug: "markov-chains-queuing-and-mdps" },
+      { label: `${ch("STO-03")}: Queues`, slug: "queues-you-can-solve-exactly" },
     ],
   },
   {

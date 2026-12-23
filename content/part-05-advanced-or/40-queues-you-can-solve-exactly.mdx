@@ -1,0 +1,605 @@
+---
+id: STO-03
+title: "Queues You Can Solve Exactly"
+slug: "queues-you-can-solve-exactly"
+description: "Why people wait although the server is often idle, and how long: Little's law, M/M/1, Erlang B, C and A from one counting argument, with proofs, code and the cost of staffing."
+learningObjectives:
+  - "Explain why a nurse who is busy 90% of the time has a waiting room full of people."
+  - "Prove Little's law and use it to check any report about a queue."
+  - "Derive how often n people are present, for one server, several servers, limited room and people who give up."
+  - "Choose the number of servers by comparing the cost of staff with the cost of waiting."
+  - "Say which assumptions a queueing formula makes, and what to do when they fail."
+prerequisites:
+  - "[[FND-01|title]]"
+  - "[[FND-05|title]]"
+readingTime: "60 min"
+---
+
+## Nine patients and a nurse with time to spare
+
+At the City clinic every patient first sees the triage nurse, who decides how urgent the case is. That takes 3 minutes on average. In an hour 18 patients come in on average. So the nurse has 18 × 3 = 54 minutes of work in every hour, and 6 minutes to spare.
+
+How long does a patient wait for the nurse? It is tempting to answer: hardly at all. The nurse can treat 20 patients an hour and only 18 come.
+
+Suppose the clinic measures it for some months. The average wait turns out to be 27 minutes. On average there are 9 patients at the desk, and nearly all of them are in the chairs. And yet the nurse is idle for 6 minutes of every hour, exactly as we computed. Nobody made a mistake, and nobody is slow.
+
+Where does the waiting come from? If a patient came every 3 minutes and 20 seconds, and each took exactly 3 minutes, nobody would ever wait. The nurse would rest for 20 seconds after each one. Real patients do not come like that. Sometimes four arrive together, and sometimes nobody comes for a quarter of an hour. In that quarter of an hour the nurse is idle, and the lost time cannot be saved up for the next rush. The waiting line can grow at any moment, but a pause is of no use once the line is empty.
+
+The line also shrinks slowly. With 9 patients at the desk, the nurse finishes 20 in an hour while 18 more arrive, so the line gets shorter by 2 an hour. At that pace it takes 4.5 hours to clear it, and the next rush will not wait for that.
+
+This explains why there is a line. It does not yet explain the 27 minutes, and a clinic that must decide on a second nurse needs the number. In this chapter we work it out from the beginning. One counting argument will do almost all of the work, first for this nurse, then for several, for a waiting room that can be full, and for people who give up and leave.
+
+## What "at random" means here
+
+To compute anything we must say how patients arrive and how long they take. We make one assumption about each, and we will look hard at both later.
+
+*Arrivals.* Patients decide on their own when to come. Nobody coordinates them, so what happened in the last minutes says nothing about the next one. In any very short time $h$, the chance that somebody arrives is $\lambda h$, whatever happened before, and the chance of two arrivals at once is so small that it can be ignored. The number $\lambda$ (lambda) is the **arrival rate**, here 18 per hour. Arrivals like these are called a **Poisson process**. In other chapters λ is a multiplier. In this one it is always the arrival rate.
+
+*Service.* While the nurse is with a patient, the chance that the visit ends in the next short time $h$ is $\mu h$, however long it has lasted already. The number $\mu$ (mu) is the **service rate**, here 20 per hour, since a visit of 3 minutes fits 20 times into an hour.
+
+These two statements are the same rule, applied to two different clocks. What does it imply for the time until the clock rings?
+
+<Derivation title="How long a clock without memory runs">
+<Step title="Cut the time into short pieces">
+Take a clock that rings with chance $\mu h$ in each short time $h$. Cut a time $t$ into $n$ equal pieces. The clock is still silent at $t$ if it did not ring in any of them, and each piece has the chance $1 - \mu t/n$ of staying silent, whatever happened in the others. So
+
+$$
+P(T > t) \approx \left(1 - \frac{\mu t}{n}\right)^n.
+$$
+</Step>
+<Step title="Make the pieces shorter and shorter">
+The approximation becomes exact as $n$ grows, and the limit is a familiar one:
+
+$$
+P(T > t) = e^{-\mu t}.
+$$
+
+This is the **exponential distribution** with rate $\mu$.
+</Step>
+<Step title="Find the average">
+The average of a time that is never negative is the area under $P(T > t)$, because each moment $t$ adds to the total exactly for those clocks that are still running. Here that is
+
+$$
+E[T] = \int_0^\infty e^{-\mu t}\,dt = \frac{1}{\mu}.
+$$
+</Step>
+</Derivation>
+
+So an average visit takes $1/\mu = 1/20$ of an hour, which is the 3 minutes we wanted. But the visits differ a great deal. The formula says that 37% of them last more than 3 minutes, 14% more than 6 minutes and 5% more than 9 minutes. The gaps between arrivals follow the same law with an average of 1/18 of an hour, 3 minutes and 20 seconds, and in 26% of the cases the next patient comes within a minute.
+
+The property that made this easy has a name. A clock like this is **memoryless**: if it has run for 5 minutes, the time that is left has the same distribution as at the start. For arrivals from many independent people this is a good description. For the length of a visit it is a strong assumption. A visit that has gone on for 5 minutes is usually closer to its end than one that has just begun. We make the assumption anyway, because it opens the door to exact answers, and we will come back to what it costs.
+
+## Little's law, or how to count the same minutes twice
+
+Before we use any assumption about randomness, there is a law that needs none. It connects three averages that people measure separately and that often contradict each other in reports.
+
+Take a quiet 20 minutes at the desk. Five patients come at minutes 0, 1, 4, 12 and 14. Their visits take 4, 3, 5, 2 and 4 minutes, and they are seen in the order in which they come.
+
+<WorkedExample label="five" title="Five patients, counted by person and by clock">
+*Follow each patient.* The second one arrives at minute 1, waits until the first one leaves at minute 4, and leaves at minute 7. The third arrives at 4, waits until 7 and leaves at 12. The fourth and the fifth find nobody there.
+
+| Patient | Arrives | Starts | Leaves | Stay in minutes |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 0 | 0 | 4 | 4 |
+| 2 | 1 | 4 | 7 | 6 |
+| 3 | 4 | 7 | 12 | 8 |
+| 4 | 12 | 12 | 14 | 2 |
+| 5 | 14 | 14 | 18 | 4 |
+
+Together the stays are 4 + 6 + 8 + 2 + 4 = 24 minutes, so the average stay is 24 / 5 = 4.8 minutes.
+
+*Now look at the room instead.* Write down how many patients are present, and for how long.
+
+| Minutes | Length | Patients present | Patient-minutes |
+| :--- | ---: | ---: | ---: |
+| 0 to 1 | 1 | 1 | 1 |
+| 1 to 7 | 6 | 2 | 12 |
+| 7 to 18 | 11 | 1 | 11 |
+| 18 to 20 | 2 | 0 | 0 |
+
+Again the sum is 1 + 12 + 11 = 24 patient-minutes. Over the 20 minutes, 24 / 20 = 1.2 patients were present on average.
+
+*Put them together.* Patients came at a rate of 5 / 20 = 0.25 per minute and stayed for 4.8 minutes, and 0.25 × 4.8 = 1.2.
+</WorkedExample>
+
+The two sums had to agree. A patient who sits in the room for a minute adds one minute to their own stay, and in the same minute adds one person to the count of the room. We have added up one quantity in two ways, first by rows and then by columns.
+
+<Theorem label="little-day" title="Little's law for one day">
+Watch a system from time 0 to time $T$. Let it be empty at both ends, and let at least one customer arrive. Let $L$ be the average number present over that time, $\lambda$ the number of arrivals divided by $T$, and $W$ the average time that a customer stays. Then $L = \lambda W$.
+</Theorem>
+
+<Proof>
+Let $N(t)$ be the number present at time $t$, let $n$ customers arrive, and let customer $i$ stay for the time $W_i$. Customer $i$ adds 1 to $N(t)$ exactly while present, so
+
+$$
+\int_0^T N(t)\,dt = W_1 + W_2 + \dots + W_n.
+$$
+
+Divide both sides by $T$. The left side becomes $L$. The right side becomes $\dfrac{n}{T} \cdot \dfrac{W_1 + \dots + W_n}{n}$, which is $\lambda W$.
+</Proof>
+
+The proof never mentions the order of service, the number of servers or any probability. It would hold for a warehouse, a hotel or a wine cellar<Cite source="little-2011" />. All you need is a border, and people or things that cross it once on the way in and once on the way out.
+
+<LittlesLawViz />
+
+### The law for a system that never closes
+
+A hospital is never empty at midnight. For such systems the law is a statement about the long run.
+
+<Theorem label="little" title="Little's law for the long run">
+Suppose that over a long time the number of arrivals per unit of time approaches $\lambda > 0$, and that the average stay of the first $n$ customers approaches a finite $W$ as $n$ grows. Then the average number present over time approaches a limit $L$ as well, and $L = \lambda W$.
+</Theorem>
+
+<Proof>
+Look at a time $t$, and let $A(t)$ customers have arrived by then. The area under $N$ up to $t$ is at most the sum of the full stays of these customers, since those who are still present have not finished theirs. Divided by $t$, that sum is $A(t)/t$ times the average stay of the first $A(t)$ customers. It approaches $\lambda W$. So the average number present cannot end up above $\lambda W$.
+
+For the other direction we must show that the unfinished stays do not matter. The average stay of the first $n$ customers settles down, so a single stay is small compared with $n$: $W_n/n$ approaches 0. Customer $n$ arrives at about time $n/\lambda$, so $W_n$ is also small compared with the time of arrival. Choose any $\varepsilon > 0$. All customers but a finite number then stay for at most $\varepsilon$ times their time of arrival. Those among them who arrived by time $t/(1+\varepsilon)$ have left by time $t$, and their stays lie completely under the curve. So up to a fixed amount for the exceptions, the area up to $t$ is at least the sum of the stays of everybody who arrived by $t/(1+\varepsilon)$. Divided by $t$ this approaches $\lambda W/(1+\varepsilon)$. Since $\varepsilon$ can be as small as we like, the average number present cannot end up below $\lambda W$ either.
+</Proof>
+
+John Little proved a version of the law in 1961<Cite source="little-1961" />. Shaler Stidham showed in the 1970s that it holds for a single history of a system, without any probability<Cite source="little-2011" />, and the proof above follows that idea.
+
+### Three uses of one law
+
+The border can be drawn anywhere, and each choice gives a new equation.
+
+*Around the whole desk.* Then $L = \lambda W$, with the patient who is being seen included. At the clinic 9 = 18 × 0.5, so the stay is half an hour.
+
+*Around the chairs only.* Write $L_q$ for the number waiting and $W_q$ for the time in the chairs. Then $L_q = \lambda W_q$.
+
+*Around the nurse only.* A patient spends $1/\mu$ with the nurse on average, so the average number of patients with a nurse is $\lambda/\mu$. For any number of servers, this is the average number of busy ones. It is called the **offered load** and written $a = \lambda/\mu$. It has no unit, but in telephone systems people say **erlang**. Our nurse has the load 18/20 = 0.9 erlang. If $c$ servers share the load, each is busy for the fraction $\rho = a/c$ of the time. This is the **utilization**, $\rho$ (rho).
+
+The last one deserves emphasis. As long as everybody is served, the utilization depends on nothing but the two averages and the number of servers. Randomness changes the waiting. It does not change how busy the staff are.
+
+## How often are n patients present?
+
+We know $L = \lambda W$, but we know neither of them yet. For that we need to know how often there are 0, 1, 2, … patients at the desk.
+
+Watch the desk for a long time and count two things: how often the number of patients goes from 3 up to 4, and how often it drops from 4 to 3. The two counts can never differ by more than one, because after going up you must come down before you can go up again. Over a long time, then, the two happen equally often per hour.
+
+<Derivation title="One nurse, level by level">
+<Step title="How often the number goes up">
+Let $p_n$ be the fraction of time with $n$ patients present. While 3 are present, new ones arrive at the rate $\lambda$, as they do at any other time. So the step from 3 to 4 happens $\lambda p_3$ times an hour.
+</Step>
+<Step title="How often it comes down">
+While 4 are present, the nurse is busy and finishes visits at the rate $\mu$, however long the present visit has lasted. So the step from 4 to 3 happens $\mu p_4$ times an hour.
+</Step>
+<Step title="Set them equal">
+From $\lambda p_3 = \mu p_4$ follows $p_4 = \rho p_3$ with $\rho = \lambda/\mu$. Nothing was special about 3. Every level has $\rho$ times the time of the level below, so
+
+$$
+p_n = \rho^n p_0.
+$$
+</Step>
+<Step title="Make the fractions add up to one">
+The desk always has some number of patients, so $p_0(1 + \rho + \rho^2 + \dots) = 1$. The sum in the brackets is finite only if $\rho < 1$, and then it is $1/(1-\rho)$. So $p_0 = 1 - \rho$ and
+
+$$
+p_n = (1-\rho)\rho^n.
+$$
+</Step>
+</Derivation>
+
+Nobody told us that the nurse must be fast enough. The condition $\rho < 1$ came out of the derivation. If more patients come than the nurse can see, the fractions cannot add up to one. There is no long run to describe, because the line keeps growing. At exactly $\rho = 1$, where the work just fits, there is none either. The desk does become empty again and again, but the share of time with few patients shrinks toward zero.
+
+The first result, $p_0 = 1 - \rho$, is one we knew from Little's law: the nurse is idle for 10% of the time.
+
+Now the average. A moment with 3 patients present counts once among the moments with at least 1, once among those with at least 2, and once among those with at least 3. So $L$ is the sum of $P(N \ge n)$ over $n = 1, 2, 3, \dots$ And the fraction of time with at least $n$ patients is $\rho^n$, as you can see by adding up the terms from $n$ on. So
+
+$$
+L = \rho + \rho^2 + \rho^3 + \dots = \frac{\rho}{1-\rho}.
+$$
+
+Little's law gives the rest. Divide by $\lambda$ for the stay $W$, and take away the visit itself, $1/\mu$, for the wait.
+
+<EquationBlock
+  label="mm1"
+  tex="L = \frac{\rho}{1-\rho}, \qquad W = \frac{1}{\mu - \lambda}, \qquad W_q = \frac{\rho}{\mu - \lambda}, \qquad \rho = \frac{\lambda}{\mu} < 1"
+  caption="One server, random arrivals, exponential service, nobody turned away: the queue called M/M/1."
+/>
+
+At the clinic $L = 0.9/0.1 = 9$ patients. The stay is 1/(20 − 18) = 0.5 hours, or 30 minutes. Of these, 3 minutes are the visit, and 27 are the wait. This is the number from the beginning.
+
+The name M/M/1 is a shorthand that goes back to David Kendall<Cite source="kendall-1953" />. The first letter describes the arrivals, the second the service, and M stands for memoryless, or Markov. The number is the number of servers. We will add a fourth part for the room.
+
+### The last few points of utilization
+
+The formula for the stay has the difference $\mu - \lambda$ in the denominator. What matters is the spare capacity in patients per hour, and it is a small number that is easily halved.
+
+| Patients per hour | Utilization | Present, $L$ | Stay in minutes, $W$ |
+| ---: | ---: | ---: | ---: |
+| 10 | 50% | 1 | 6 |
+| 15 | 75% | 3 | 12 |
+| 16 | 80% | 4 | 15 |
+| 18 | 90% | 9 | 30 |
+| 19 | 95% | 19 | 60 |
+
+One more patient per hour, from 18 to 19, adds half an hour to everybody's stay. The same extra patient between 15 and 16 adds 3 minutes. Whoever judges a service by how busy the staff are will push it to the bottom of this table and wonder about the complaints.
+
+## What an arriving patient finds
+
+There is a gap in the story. The fraction $p_n$ is measured by a clock on the wall. A patient does not see the clock. The patient sees what is there on arrival. Is that the same?
+
+For our arrivals it is. The moments with $n$ patients present make up the fraction $p_n$ of the time. During those moments, arrivals come at the rate $\lambda$, as always. So per hour $\lambda p_n$ patients arrive and find exactly $n$ others. All together $\lambda$ patients arrive per hour. The fraction that finds $n$ is $\lambda p_n/\lambda = p_n$.
+
+This is called **PASTA**, for "Poisson arrivals see time averages". Ronald Wolff proved it for every system whose present state does not depend on the arrivals still to come<Cite source="wolff-1982" />.
+
+It sounds like a formality, so here is a queue where it fails. A machine starts a job that takes 59 minutes. A new job arrives exactly every hour, on the hour. A clock on the wall reports that the machine is busy 98% of the time. But every job finds it idle, and none ever waits. The arrivals are not random. They come only at moments when the machine has just become free.
+
+The mistake is made in both directions. If a clinic takes appointments, its patients do not see the average of the day. And if you check a server once a minute with a script, and a heavy job also starts once a minute, your measurement says nothing about what users see.
+
+### How long the wait can get
+
+An average of 27 minutes does not tell a patient what to expect. How many wait for more than an hour?
+
+By PASTA, the chance to find somebody at the desk is $\rho = 0.9$. So one patient in ten starts at once. Now take a patient who must wait, and let the nurse see everybody in the order in which they came. The number $k$ of patients ahead is 1 with probability $1-\rho$, 2 with probability $(1-\rho)\rho$, and so on. This has a useful reading: whenever the nurse finishes a visit, the chance that it was the last one ahead of our patient is $1-\rho$, however many went before.
+
+So in each short time $h$, a visit ends with chance $\mu h$, and with chance $1-\rho$ that ends the wait. The wait ends with chance $\mu(1-\rho)h = (\mu-\lambda)h$ in each short time, no matter how long it has lasted. That is a clock without memory again, and we know its law:
+
+$$
+P(\text{wait} > t) = \rho\, e^{-(\mu-\lambda)t}.
+$$
+
+Of all patients, 55% wait for more than a quarter of an hour, 33% for more than half an hour, and 12% for more than an hour. The last group is why the clinic gets letters. An average hides them, so a service should always report a tail like this one beside the average.
+
+The next interactive is the desk itself. Patients arrive and leave one by one, by chance, and beside each measured number stands the formula. Let time pass and see how long it takes until they agree.
+
+<LiveQueueViz />
+
+## One rule for every queue
+
+The derivation for the nurse used very little: a number that goes up and down by one, and rates that depend only on that number. So let us say it once for all queues of this kind. Let customers arrive at the rate $\lambda_n$ and leave at the rate $\mu_n$ while $n$ are present. Such a system is called a **birth–death process**, because the same model describes a population.
+
+<Theorem label="balance" title="Crossings up and down are equal">
+If the fractions of time $p_n$ settle down in the long run, they satisfy $\lambda_n p_n = \mu_{n+1}\, p_{n+1}$ for every $n$. Together with $p_0 + p_1 + \dots = 1$ this fixes all of them.
+</Theorem>
+
+<Proof>
+Between two steps from $n$ up to $n+1$ there must be one step from $n+1$ down to $n$. So by any time the two counts differ by at most one, and divided by the time they approach the same number. While $n$ are present, steps up happen at the rate $\lambda_n$, so per hour there are $\lambda_n p_n$ of them. In the same way there are $\mu_{n+1}p_{n+1}$ steps down. The equations give $p_1$ from $p_0$, then $p_2$ from $p_1$, and so on, so every $p_n$ is a known multiple of $p_0$. Their sum must be 1, which gives $p_0$.
+</Proof>
+
+That the fractions do settle down, and that they do not depend on how the day began, is a theorem about Markov chains that we use without proof. When arrivals come at a constant rate, as in all the queues below, it holds whenever the equations have a solution with a finite sum. The chapter <Ref to="STO-01" /> looks at such chains in general.
+
+The rest of the chapter changes the rates, and nothing else:
+
+| Queue | Arrivals with $n$ present | Departures with $n$ present | What it answers |
+| :--- | :--- | :--- | :--- |
+| M/M/1 | $\lambda$ | $\mu$ | The wait at one desk |
+| Erlang C, M/M/c | $\lambda$ | $n\mu$, at most $c\mu$ | The wait with $c$ servers |
+| Finite room, M/M/1/K | $\lambda$, but 0 when full | $\mu$ | Who is turned away |
+| Erlang B, M/M/c/c | $\lambda$, but 0 when full | $n\mu$ | Who finds no free bed |
+| Erlang A | $\lambda$ | $n\mu$, and beyond $c$ also $\theta$ for each one waiting | Who gives up |
+
+All of them are in the interactive above. Add servers, limit the room, or let people give up, and compare.
+
+Three of them carry the name of Agner Krarup Erlang, who worked for the Copenhagen Telephone Company from 1908. In 1909 he showed that calls made at random follow the Poisson distribution, and in 1917 he published the formulas for lost and for waiting calls<Cite source="mactutor-erlang" />. Telephone exchanges needed them for the same reason as our clinic: too few lines annoy people, and too many cost money.
+
+## A second nurse
+
+With two nurses at the desk and one line, what changes? While one patient is present, patients leave at the rate $\mu$. While two or more are present, both nurses work. Two clocks run, each rings in a short time $h$ with chance $\mu h$, and so one of them rings with chance $2\mu h$. In general, with $c$ servers and $n$ patients, the departure rate is $n\mu$ up to $n = c$, and $c\mu$ from there on.
+
+<Derivation title="The chance of having to wait">
+<Step title="Up to c customers">
+The balance equations are $\lambda p_{n-1} = n\mu\, p_n$, so each step multiplies by $a/n$ with the offered load $a = \lambda/\mu$. After $n$ steps
+
+$$
+p_n = \frac{a^n}{n!}\,p_0 \qquad \text{for } n \le c.
+$$
+</Step>
+<Step title="Beyond c customers">
+Now all servers are busy and each step multiplies by $\lambda/(c\mu) = \rho$. So $p_{c+k} = \rho^k p_c$. The line behaves like the one in front of a single server that is $c$ times as fast.
+</Step>
+<Step title="Add up the states in which everybody is busy">
+By PASTA, an arriving customer must wait with probability $C = p_c + p_{c+1} + \dots$, and for $\rho < 1$ this is $p_c/(1-\rho)$. Dividing by the sum of all states removes $p_0$:
+
+$$
+C(c, a) = \frac{\dfrac{a^c}{c!}\,\dfrac{1}{1-\rho}}{\displaystyle\sum_{n=0}^{c-1}\frac{a^n}{n!} + \frac{a^c}{c!}\,\frac{1}{1-\rho}}.
+$$
+</Step>
+<Step title="From the chance to the length of the line">
+Among the moments when all are busy, the number waiting is $k$ for the fraction $(1-\rho)\rho^k$, as for one server. Its average is $\rho/(1-\rho)$. So
+
+$$
+L_q = C\,\frac{\rho}{1-\rho}, \qquad W_q = \frac{L_q}{\lambda} = \frac{C}{c\mu - \lambda}.
+$$
+</Step>
+</Derivation>
+
+This is the **Erlang C** formula. The argument about the length of the wait also carries over. While our patient waits, visits end at the rate $c\mu$, and each of them ends the wait with chance $1-\rho$. So
+
+<EquationBlock
+  label="erlang-c"
+  tex="P(\text{wait} > t) = C(c, a)\, e^{-(c\mu - \lambda)t}, \qquad W_q = \frac{C(c, a)}{c\mu - \lambda}, \qquad \rho = \frac{a}{c} < 1"
+  caption="Several servers and one line, first come, first served. With one server C is ρ, and the formulas for M/M/1 return."
+/>
+
+For two nurses $a = 0.9$ and $\rho = 0.45$. The two terms before the last are 1 and 0.9. The last one is $0.405/0.55 = 0.736$. So $C = 0.736/2.636 = 0.279$, and $W_q = 0.279/(40-18)$ hours. That is 46 seconds.
+
+A wait of 27 minutes becomes 46 seconds. The clinic doubled the staff, and the wait became 35 times shorter. The spare capacity went from 2 patients an hour to 22, and a rush can only cause a line if two patients are already being seen.
+
+### Two desks, one line, or one fast nurse
+
+There are three ways to get twice the capacity. All of them handle 40 patients an hour.
+
+| Arrangement | Wait | Stay |
+| :--- | ---: | ---: |
+| Two desks, each with its own line and half of the patients | 2.45 min | 5.45 min |
+| Two nurses who share one line | 0.76 min | 3.76 min |
+| One nurse who is twice as fast | 1.23 min | 2.73 min |
+
+With separate lines, one nurse can be idle while patients wait for the other one. A shared line never lets that happen. This gain is called **pooling**, and it costs a sign on the wall. It is why many banks and airports use one line for all counters.
+
+The single fast nurse shows that there are two different goals. The wait is longer than with two nurses, because one long visit blocks everybody. The whole stay is shorter, because the visit itself takes 1.5 minutes instead of 3. For patients, who want to be done, the fast nurse is best. For a computer that answers requests, the same holds. If the wait before the first contact is what matters, as in an emergency, two nurses are better.
+
+Pooling assumes that every server can do every job equally well, and that nothing is lost on the way. A shared line of a surgeon and a dentist helps nobody.
+
+### Four doctors, equally busy, and a shorter wait in visits
+
+<WorkedExample label="doctors" title="The doctors behind the triage desk">
+The same 18 patients an hour go on to a doctor. A consultation takes 12 minutes on average, so $\mu = 5$ per hour and $a = 18/5 = 3.6$. At least four doctors are needed, since three can handle only 15 patients an hour. With $c = 4$ the utilization is 3.6/4 = 0.9, the same as at the triage desk with one nurse.
+
+*The terms of the sum.* Each one is the term before it times $a/n$.
+
+| $n$ | $a^n/n!$ |
+| ---: | ---: |
+| 0 | 1 |
+| 1 | 3.6 |
+| 2 | 6.48 |
+| 3 | 7.776 |
+| 4 | 6.9984 |
+
+*The chance of waiting.* The first four terms add up to 18.856. The last one counts $1/(1-0.9) = 10$ times, which gives 69.984. So $C = 69.984/88.84 = 0.788$.
+
+*The line and the wait.* $L_q = 0.788 \times 0.9/0.1 = 7.09$ patients, and $W_q = 7.09/18$ hours, which is 23.6 minutes.
+
+*A check.* By the other formula, $W_q = 0.788/(20-18)$ hours. That is again 23.6 minutes.
+</WorkedExample>
+
+The nurse and the four doctors are both busy 90% of the time. At the nurse, the wait is 27 minutes, nine times as long as a visit. With the doctors it is 23.6 minutes, less than two visits. Large groups can be kept busy with much less waiting than small ones. The same utilization target for a small and a large department is therefore wrong for at least one of them.
+
+## When there is no room
+
+Triage rooms, telephone systems and databases have a limit. Whoever comes when it is full goes away. Let $K$ be the number of places, with the one at the nurse included. The rates are those of the one-nurse desk, but at $n = K$ nobody comes in. The balance equations are the same as before, so $p_n = \rho^n p_0$, and only the sum changes. It now has $K + 1$ terms and is finite for every $\rho$.
+
+<WorkedExample label="room" title="A desk with three places">
+Again 18 patients come per hour and the nurse can see 20. There is one place with the nurse and there are two chairs, so $K = 3$.
+
+*The fractions.* The weights are 1, 0.9, 0.81 and 0.729, and their sum is 3.439. So the desk is full for the fraction $p_3 = 0.729/3.439 = 0.212$ of the time. By PASTA, 21.2% of the patients are turned away.
+
+*The average number.* $L = (1 \times 0.9 + 2 \times 0.81 + 3 \times 0.729)/3.439 = 1.369$ patients.
+
+*The stay.* Little's law needs the patients who come in, and these are 18 × (1 − 0.212) = 14.18 an hour. So $W = 1.369/14.18$ hours, which is 5.8 minutes.
+</WorkedExample>
+
+A stay of 5.8 minutes looks much better than 30. But one patient in five was sent away. With five places 12.6% are turned away and the stay is 8.4 minutes, and with ten places it is 5.1% and 13.9 minutes. Limiting the room does not make the waiting problem disappear. It turns waiting into lost patients, and a report that shows only the wait of those who came in looks best when most are turned away.
+
+There is a limit on the other side too. If twice as many patients come as the nurse can see, a room of any size is full at least half of the time. A larger waiting room cannot replace a second nurse. It only makes people wait longer for the same number of visits.
+
+### Beds, lines and Erlang B
+
+Now take the case where there is no place to wait at all. The clinic has an observation ward. Two patients an hour need a bed, and they stay for 2.5 hours on average, so $a = 2 \times 2.5 = 5$ beds are needed on average. If all beds are taken, the patient is sent to another hospital.
+
+With $c$ beds the states end at $c$. The balance equations give $p_n = (a^n/n!)\,p_0$ as before, and a patient is lost if the ward is full. This is the **Erlang B** formula:
+
+$$
+B(c, a) = \frac{a^c/c!}{\displaystyle\sum_{n=0}^{c} a^n/n!}.
+$$
+
+For 200 beds the powers and factorials become too large for a computer's ordinary numbers. A better way is to add the beds one by one.
+
+<Derivation title="One more bed at a time">
+<Step title="Compare two wards">
+Let $S_c$ be the sum in the denominator, so $B(c, a) = (a^c/c!)/S_c$. Take the last term out of the sum: $S_c = S_{c-1} + a^c/c!$.
+</Step>
+<Step title="Write the last term with the smaller ward">
+Since $a^c/c! = \dfrac{a}{c} \cdot \dfrac{a^{c-1}}{(c-1)!}$, it equals $\dfrac{a}{c}\,B(c-1, a)\,S_{c-1}$.
+</Step>
+<Step title="Divide">
+The sum $S_{c-1}$ cancels, and with $B(0, a) = 1$ to start from,
+
+$$
+B(c, a) = \frac{a\,B(c-1, a)}{c + a\,B(c-1, a)}.
+$$
+</Step>
+</Derivation>
+
+For $a = 5$ the first steps are $B(1, 5) = 5/6 = 0.833$, then $B(2, 5) = 0.676$, and so on.
+
+| Beds | Turned away |
+| ---: | ---: |
+| 5 | 28.5% |
+| 6 | 19.2% |
+| 7 | 12.1% |
+| 8 | 7.0% |
+| 9 | 3.7% |
+| 10 | 1.8% |
+
+A ward with five beds for an average need of five beds sends away more than one patient in four. "The average fits" is not an argument for a capacity.
+
+The same recursion gives Erlang C without large numbers. Comparing the two formulas term by term leads to
+
+$$
+C(c, a) = \frac{B(c, a)}{1 - \rho\,(1 - B(c, a))}.
+$$
+
+Erlang B also has a surprise. We derived it for exponential stays, but the result depends on the stays only through their average. A ward where everybody stays exactly 2.5 hours loses the same fraction of its patients. This is called **insensitivity**. It was proved by Boris Sevastyanov in 1957<Cite source="kovalenko-2013" />, and the proof is beyond this chapter. Erlang C has no such luck. If patients can wait, the spread of the service times matters, as we will see.
+
+## When people give up
+
+The clinic also has a phone line. In the busy hour 60 people call, and a call takes 4 minutes on average, so $\mu = 15$ per hour and $a = 4$. Four agents answer.
+
+Ask Erlang C for the wait, and it has no answer. With $c = 4$ the utilization would be 1, and the line would grow for ever. The clinic knows that this does not happen. On most days callers wait for about a minute. What is wrong?
+
+People hang up. Suppose a waiting caller has patience for 5 minutes on average, and gives up at the rate $\theta = 12$ per hour (theta), again without memory. With $n$ callers, $n - 4$ of them wait, and each of them may leave. So beyond the four agents the departure rate goes on growing: $4\mu + \theta$, then $4\mu + 2\theta$, and so on. This model is called **Erlang A**, with A for abandonment. Conny Palm introduced it<Cite source="mandelbaum-zeltyn-2007" />.
+
+<WorkedExample label="phone" title="A phone line that should not work">
+*The weights.* Up to four callers, each weight is the one before times $4/n$: 1, 4, 8, 10.667 and 10.667. With five callers the departure rate is 60 + 12 = 72, so the next weight is 10.667 × 60/72 = 8.889. Then the factors are 60/84, 60/96, 60/108 and so on. They fall below any number, so the sum is always finite. An Erlang A queue settles down whatever the load.
+
+*The line.* Adding up the weights gives 57.679, and the average number waiting is $L_q = 0.925$.
+
+*Who hangs up.* Each waiting caller leaves at the rate 12 per hour, so callers give up at the rate $\theta L_q = 12 \times 0.925 = 11.1$ per hour. That is 18.5% of the 60.
+
+*The wait.* By Little's law, the average time on hold, over those who are answered and those who give up, is 0.925/60 hours, which is 55 seconds.
+
+*A check.* The agents answer 60 − 11.1 = 48.9 calls an hour, which take 48.9/15 = 3.26 agents on average. They are busy 82% of the time and not 100%.
+</WorkedExample>
+
+The line works, and in a bad way: it loses almost every fifth caller. The people who hang up make the system stable. They do it at the price of not being helped.
+
+With a fifth agent, Erlang C does have an answer: an average wait of 2.2 minutes. Erlang A says 28 seconds, with 9.5% of the callers lost. If callers really hang up, Erlang C is too pessimistic here, and somebody who trusts it hires too many people. The effect is strong in large centers. A published example has 48 calls a minute, calls of 1 minute, an average patience of 2 minutes and 50 agents. Erlang C gives an average wait of 20.8 seconds. Erlang A gives 3.7 seconds, although only 3.1% of the callers hang up<Cite source="mandelbaum-zeltyn-2007" />. Our own program below gives the same values.
+
+There is a neat special case that you can use as a test. If callers give up as fast as they are served, $\theta = \mu$, then everybody present leaves at the same rate, waiting or not. The departure rate is $n\mu$ for all $n$, and $p_n = e^{-a}a^n/n!$, whatever the number of agents.
+
+## How many doctors should there be?
+
+The formulas say what happens for a given number of doctors. Which number is right? That is a decision, and it needs a goal. There are two usual ways to state it.
+
+The first is a service target, such as "at most 10% of the patients wait for more than 15 minutes". By the Erlang C formula, four doctors miss it by far, with 47.8%, and five doctors reach it, with 7.1%.
+
+The second puts a price on waiting. Let a doctor cost 120 USD an hour, and let an hour of a patient's waiting be worth 60 USD. How much waiting is there in an hour? In every hour 18 patients come, and each waits for $W_q$ hours, so $\lambda W_q$ patient-hours. By Little's law, that is $L_q$. This is no surprise if you look at the chairs: with $L_q$ people in them on average, $L_q$ patient-hours pass in every hour.
+
+<EquationBlock
+  label="staffing"
+  tex="\text{cost per hour} = k\,c + h\,L_q(c)"
+  caption="k is the cost of a doctor per hour, h the value of an hour of a patient's waiting, and c the number of doctors."
+/>
+
+| Doctors | Busy | Wait | Doctors, USD/h | Waiting, USD/h | Together, USD/h |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 90% | 23.6 min | 480 | 425 | 905 |
+| 5 | 72% | 3.5 min | 600 | 63 | 663 |
+| 6 | 60% | 1.0 min | 720 | 18 | 738 |
+| 7 | 51% | 0.3 min | 840 | 5 | 845 |
+
+Five doctors are cheapest. They are idle for 28% of the time, and that is not waste. It is what the short wait is made of.
+
+Is an hour of a patient's time worth 60 USD? No one can say exactly, and here nobody needs to. The fifth doctor costs 120 USD and shortens the line by 7.09 − 1.06 = 6.03 patients. That is worth it as soon as an hour of waiting is worth more than 120/6.03 = 20 USD. The sixth doctor shortens the line by only 0.76 more, which is worth it only above 158 USD. For every value between 20 and 158 USD the answer is five. Always compute this range. It turns an argument about the value of time into the question of whether it lies between two numbers.
+
+<StaffingViz />
+
+## The average day does not exist
+
+The clinic follows the advice and hires five doctors for the whole day of 12 hours. The complaints go on. What happened?
+
+<WorkedExample label="day" title="The right formula with the wrong rate">
+*Look at the data by the hour.* In 4 busy hours 28 patients come per hour, and in the other 8 hours 13. That is 4 × 28 + 8 × 13 = 216 patients in 12 hours, and 216/12 = 18 per hour. The average was correct.
+
+*In the busy hours,* the five doctors can see 25 patients an hour, and 28 come. Even if no doctor ever pauses, the line grows by 3 patients every hour, so after four hours at least 12 patients more are there than at the start. The formula with 18 patients an hour promised 3.5 minutes.
+
+*In the quiet hours,* the load is 13/5 = 2.6, and five doctors are more than needed.
+
+*Treat the two parts separately.* With the same costs as before, the cheapest numbers are 7 doctors in the busy hours, with an average wait of 4.2 minutes, and 4 in the quiet ones, with 3.0 minutes.
+
+*Count the hours.* Before, 5 × 12 = 60 doctor-hours. Now, 7 × 4 + 4 × 8 = 60 doctor-hours. The staff costs the same.
+</WorkedExample>
+
+Waiting is not proportional to the load, so the wait at the average rate is not the average wait. The busy hours lose far more than the quiet ones gain.
+
+To treat each period as if it lasted for ever is an approximation too. It is common in practice, and it is known to be unreliable when the rate changes quickly. The line is longest some time after the arrivals have peaked, because it first has to be worked off. A simple correction is to use the arrival rate of a slightly earlier time for each period<Cite source="green-2006" />.
+
+A team around Linda Green tested this at an urban hospital. A model with several servers, like the one above, showed when the emergency department needed more doctors and other providers. The hours were changed. In the 39 weeks after, compared with the same weeks before, 6.3% more patients came and there were 3.1% more provider hours, and the share of patients who left without being seen fell by 22.9%<Cite source="green-2006" />. This is one hospital, compared before and after, so other causes cannot be excluded. It shows that a simple model can be useful even where its assumptions hold only roughly.
+
+## From formula to program
+
+The rule of equal crossings is all a program needs. It starts with the weight 1 for the empty system, multiplies its way up, and stops when the rest is too small to matter. All five queues are the same few lines, and the special formulas are not needed.
+
+<PythonCode file="queues.py" />
+
+The program refuses the phone line without hang-ups, where a careless one would return a number. In your own code this check is the most important line.
+
+Can we trust the formulas? We can test them with a program that knows none of them. It draws a gap and a visit for each patient, sends the patient to the nurse who is free first, and writes down the wait.
+
+<PythonCode file="run_a_queue.py" />
+
+The formulas are right, and the output holds a warning. A single run is 1,000 hours of the triage desk. With one nurse, the averages of such runs lie between 20 and 50 minutes, around the true value of 27. With two nurses they hardly vary. The busier the servers, the longer the memory of the queue: one bad morning is felt for the rest of the day. If your clinic measured an average wait of 35 minutes last month and 22 this month, that may be chance alone.
+
+The third program chooses the number of doctors.
+
+<PythonCode file="staffing.py" />
+
+It tries every number instead of stopping at the first one that looks good. That takes a moment, and it needs no argument about the shape of the cost.
+
+### How long is the long run?
+
+The formulas describe a desk that has been open for ever. Ours opens in the morning with empty chairs. Until now we have not said how long it takes before the formulas apply. We can compute it. If $p(t)$ is the row of probabilities at time $t$ and $Q$ the table of rates, then $p(t) = p(0)e^{Qt}$. SciPy has a function for this.
+
+<PythonCode file="first_day.py" />
+
+After 8 hours the expected wait is 21.9 minutes, and it takes two days without a break to come close to 27 minutes. Averaged over an eight-hour day it is 16.6 minutes. So for a triage desk that closes at night, the formula is too pessimistic. For a desk with 70% utilization the difference would be small. The rule of thumb is: the closer $\rho$ is to 1, the less a single day has to do with the long run.
+
+## In practice
+
+*Are arrivals random?* Often, yes. In a year of calls to a bank's call center, the arrivals were consistent with a Poisson process whose rate changes over the day<Cite source="brown-2005" />. Look for exceptions: appointments, buses, school hours, a system that sends its jobs on the hour, or people who come back because nobody helped them the first time.
+
+*Are service times exponential?* Mostly not. In the same call center they were clearly not exponential, and close to a lognormal distribution<Cite source="brown-2005" />. What does that do to the formulas? In the interactive above, choose "Always the same" or "Sometimes very long" for the service. The utilization stays, and the wait changes a great deal, although the average visit is the same. Take Erlang C as a first estimate if the visits vary about as much as an exponential time, which means that the standard deviation is about as large as the average. If the visits vary much more or much less, simulate.
+
+*Measure the arrivals, not the visits.* A report of finished visits says what the staff could do. It leaves out those who left, and it can never show more than the capacity. Plan with it, and you confirm the staffing you have.
+
+*Measure patience with care.* On the phone line, the callers who hang up have waited for only 1.4 minutes on average, although the average patience is 5. The patient callers were answered before their patience ran out, so they are missing from that average. The way out is the equation we used above. Callers give up at the rate $\theta L_q$, so divide the number of hang-ups by the total time that all callers spent on hold, also those who were answered. In one hour this is 11.1 / 0.925 = 12 per hour, the correct value. In the bank's data, patience was not exponential either<Cite source="brown-2005" />.
+
+*When the exact models end.* This chapter solves queues in which one number tells the whole story. Priorities, several kinds of patients, visits with several steps and nurses with different skills need more. There are formulas for some of these cases, and for the rest there is simulation. Even then, start with the formula of the closest simple queue. If the simulation says something very different, one of the two has an error, and it is worth knowing which.
+
+<CommonMistake title="Mistakes that reach the report">
+- *Mixing units.* If λ is per hour, then μ must be per hour, and the wait comes out in hours. A visit of 12 minutes is the rate 5.
+- *Using all arrivals in Little's law when some are turned away.* Only those who come in spend time inside.
+- *Planning for an average utilization near 100%.* Just below it, the waits are enormous. At 100% there is no long run at all.
+- *Averaging the rate over a day with a rush.* The average fits, and the rush does not.
+- *Reporting the wait of those who were served.* If many were turned away or gave up, the wait looks better the worse the service is.
+</CommonMistake>
+
+## In a product
+
+Suppose your product plans shifts for clinics. A manager types in the arrivals and the length of a visit, and asks how many doctors to schedule. The calculation above takes a moment. What makes it a product is everything around it.
+
+*Ask for what people know.* Nobody knows their service rate. Ask how many patients come per hour of the day, and how long a visit takes. Offer to compute both from the appointment system. Show the rate that you derived, in words: "One doctor can see about 5 patients an hour."
+
+*Answer in their language.* A good result says:
+
+> With 4 doctors, about half of your patients wait for more than 15 minutes. With 5 doctors, it is 1 in 14. A fifth doctor is worth the cost if an hour of a patient's time is worth more than 20 USD to you.
+
+*Treat "too few" as an answer.* If the load is at least the number of doctors, there is no average wait to show. Do not show an error, and above all not a negative number, which is what the formula gives if nobody checks. Say: "28 patients an hour are more than 5 doctors can see. The line will grow by 3 patients every hour or more. You need at least 6."
+
+*Show what the number rests on.* Store the inputs, the period they come from and the model with each result, so that somebody can ask next month why it said five. Compare the prediction with the measured waits, and say when they drift apart. That comparison tells you that the visits have become longer, often before the staff notice.
+
+*Test with laws.* Little's law, the balance of crossings and the special case $\theta = \mu$ hold for all inputs. A test that feeds random queues to your code and checks them finds more mistakes than a list of examples. Then feed it the edges: no arrivals, one server, a load of exactly $c$, and 500 agents, where a formula with factorials breaks and the recursion does not.
+
+## At the whiteboard
+
+If someone asks why there are lines although the staff are not fully busy, do not begin with a formula. You might say this.
+
+"Idle time cannot be stored. When nobody comes for ten minutes, those minutes are lost, and when five people come at once, they have to wait. So the line depends on the spare capacity. With one server, the average time in the system is one over the difference between the service rate and the arrival rate. If I can serve 20 an hour and 18 come, the difference is 2 per hour, and the stay is half an hour, although each visit takes 3 minutes."
+
+Then draw circles for 0, 1, 2 and 3 people, with arrows λ to the right and μ to the left. Cut between two circles. "Whoever crosses this line to the right must come back before crossing again. So the flows are equal, and each state has ρ times the time of the one before." The rest of the formula follows in three lines, and it is better to derive it than to remember it.
+
+*What does Little's law assume?* That averages exist in the long run, and that you count the same customers on both sides. It does not assume random arrivals, one server or a certain order of service.
+
+*You see 40 requests in a system on average, and 200 are finished per second. How long does one take?* 40/200 = 0.2 seconds. If the dashboard says 50 milliseconds, it measures something else, perhaps only the time after the request has left a queue.
+
+*Is it better to have two servers or one that is twice as fast?* For the whole time in the system, the fast one. For the wait before service, the two. If one of them can break down, the two.
+
+*When would you not trust Erlang C?* When people give up, when the arrival rate changes within the period, when service times vary far more or less than an exponential time, or when the system does not stay open long enough to settle.
+
+*How would you staff a call center for tomorrow?* Forecast the calls for each half hour. Estimate the length of a call and the patience. Compute the number of agents for each half hour with Erlang A, using an earlier rate where the load rises quickly. Then cover these numbers with shifts, which is an integer program as in <Ref to="APP-09" />, and check the plan with a simulation of the day.
+
+## What to remember
+
+<ChapterSummary>
+- Lines form because idle time cannot be saved up. The spare capacity, not the average load, decides how long they are.
+- Little's law, $L = \lambda W$, counts the same minutes twice. It holds for any system, and for any part of it with a clear border.
+- In the long run, steps from n to n + 1 are as frequent as steps back. This one rule gives M/M/1 and the formulas of Erlang.
+- For one server the stay is $1/(\mu - \lambda)$. From 90% to 95% utilization it doubles.
+- Random arrivals see the time averages. Scheduled ones may see something else.
+- Erlang C is for people who wait, Erlang B for people who are turned away, and Erlang A for people who give up.
+- Choose staff by weighing their cost against $h L_q$, for each part of the day, and report the range in which the choice stays best.
+- The formulas describe the long run of a queue with constant rates. Check whether your day is one.
+</ChapterSummary>
+
+## Where to go next
+
+<Ref to="STO-01" /> treats chains with any pattern of steps, and decisions in them. <Ref to="APP-09" /> turns the number of people needed in each part of the day into shifts. <Ref to="APP-01" /> faces the same trade between cost and randomness with goods instead of people. There, too, the buffer pays for uncertainty.
+
+For more on the subjects of this chapter:
+
+- John Little's own look back at his law<Cite source="little-2011" /> has the short proof, examples from many fields and the conditions that each version needs.
+- The chapter on Erlang A by Avishai Mandelbaum and Sergey Zeltyn<Cite source="mandelbaum-zeltyn-2007" /> is written for people who run call centers.
+- The study of a bank's call center<Cite source="brown-2005" /> shows how to test every assumption of this chapter against data.
+- The paper on emergency departments<Cite source="green-2006" /> is a complete application, from the data to the measured effect.

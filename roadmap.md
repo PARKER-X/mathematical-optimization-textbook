@@ -31,7 +31,7 @@ Measured from the 52 chapters in `content/` on 22 December 2026.
 | [Chapter 28, line 72](content/part-04-nonlinear-programming/28-nonconvex-optimization.mdx:72) | The McCormick example derives two of the four inequalities | Add the two overestimators |
 | Chapter 10 | The title promises canonical form, but the chapter never defines it | Define it |
 | Chapter 13 | Strong duality is stated without proof | Prove it, from simplex termination and from Farkas' lemma |
-| Chapter 37 | M/M/1 and Erlang C formulas appear without derivation | Derive them from birth–death balance |
+| Chapter 37 | M/M/1 and Erlang C formulas appear without derivation | Derived in STO-03 from birth–death balance. The old chapter points there until its own rebuild |
 
 This is what turned up while planning. It is not a full audit: every old chapter still gets checked line by line when it is rebuilt.
 
@@ -706,5 +706,5 @@ Update this table in the same commit as the chapter. States: `planned`, `draftin
 | P9 | done | | `<Cite>` and `src/data/bibliography.mjs`, described in the README under "Citing Sources". The references of a chapter, also in the PDF and search, make themselves in `src/lib/citations.mjs`. Claims about history, savings, speed and licences in the old chapters were checked: wrong ones are corrected, and those without a source are gone. Exercises were left alone, since they go with the rebuild |
 | P10 | done | | Search of every section in `src/lib/search/`, and the book PDF printed from the real pages by `npm run pdf`, both described in the README. A search loads a few small files, so it stays fast at ten times the text. The PDF has 690 pages, bookmarks and page numbers. It is made by hand, since the build server has no Chrome, and the build says when it is out of date. Nine models that were wider than a page are now set on several lines |
 | LP-05 | in review | `simplex-algorithm-first-principles` | Pilot. Waits for the owner to read it. Steps of length zero and Bland's rule are explained briefly here, without the proof, because LP-07 does not exist yet; when it does, that section can shrink and point to it. In print, code and worked examples now go on overleaf instead of leaving an empty page |
-| STO-03 | planned | | Pilot; new slug, since `markov-chains-queuing-and-mdps` stays with STO-01 |
+| STO-03 | in review | `queues-you-can-solve-exactly` | Pilot. Waits for the owner to read it. New slug, since `markov-chains-queuing-and-mdps` stays with STO-01. Random arrivals and exponential times are introduced briefly here, because STO-02 does not exist yet, and the variability of service times is only mentioned, because it belongs to STO-04. When those exist, add references to them, and to STO-08 for simulation |
 | PROD-03 | planned | `end-to-end-optimization-saas-project` | Pilot |

@@ -1,0 +1,32 @@
+# Saved by "npm run code". Do not edit. cb1e72bd4d608bf1
+one nurse
+  in system             9.000
+  waiting               8.100
+  minutes of waiting   27.000
+  turned away           0.000
+  gave up               0.000
+two nurses
+  in system             1.129
+  waiting               0.229
+  minutes of waiting    0.762
+  turned away           0.000
+  gave up               0.000
+one nurse, five places
+  in system             2.195
+  waiting               1.408
+  minutes of waiting    5.371
+  turned away           0.126
+  gave up               0.000
+ten beds
+  in system             4.908
+  waiting               0.000
+  minutes of waiting    0.000
+  turned away           0.018
+  gave up               0.000
+phone line
+  in system             4.185
+  waiting               0.925
+  minutes of waiting    0.925
+  turned away           0.000
+  gave up               0.185
+phone line, if nobody gives up: 60 an hour arrive, but at most 60 can be served

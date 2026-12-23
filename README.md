@@ -145,6 +145,7 @@ The interactives do not contain answers. They compute them with the algorithms i
 | `branch-and-bound.ts` | Whole-number problems, with the full search tree |
 | `min-cost-flow.ts` | Cheapest flow through a network with capacities |
 | `smooth.ts` | Gradient descent, Newton's method and the closest point under a linear limit, in ordinary decimals |
+| `queue.ts` | Queues with random arrivals: the long run from balance equations, and the same queue run event by event |
 | `workshop.ts` | The Apex workshop problem, in the format of the API lessons |
 | `notation.ts`, `explain.ts` | Read a problem as the reader types it, and say in words why each step was taken |
 
@@ -158,7 +159,7 @@ These interactives take any problem, so a chapter can open them on its own examp
 <LPRelaxationBranchBoundViz problem="max 5x1 + 4x2; x1 + x2 <= 4.5; 2x1 + x2 <= 7.2" />
 ```
 
-`npm test` compares the engine with trusted solvers on 1,000 saved problems and takes a few seconds. `npm run build` runs it too. The saved answers come from `tests/or/trusted.py`, which uses HiGHS, OR-Tools, CVXPY and NumPy. When you add an algorithm, add problems for it there, run `npm run trusted` (it uses the same `.venv` as the code listings), and commit `trusted.py.out` with it.
+`npm test` compares the engine with trusted solvers on more than 1,000 saved problems and takes a few seconds. `npm run build` runs it too. The saved answers come from `tests/or/trusted.py`, which uses HiGHS, OR-Tools, CVXPY and NumPy. When you add an algorithm, add problems for it there, run `npm run trusted` (it uses the same `.venv` as the code listings), and commit `trusted.py.out` with it.
 
 ## The Interactives
 Interactives are in `src/components/math-viz/`, and those of one case study or the product chapters in `src/components/interactive/`. They compute with the engine, or for a case study with its own model in `src/lib/cases/`, and are built from the parts in `src/components/kit/`, so that all of them look and work alike:

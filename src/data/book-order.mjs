@@ -29,7 +29,7 @@ export const PARTS = [
   {
     key: "advanced-or",
     title: "Advanced Operations Research",
-    chapters: ["NET-01", "APP-01", "APP-04", "UNC-02", "BIG-01", "DYN-01", "STO-01", "GAM-04", "BIG-06"],
+    chapters: ["NET-01", "APP-01", "APP-04", "UNC-02", "BIG-01", "DYN-01", "STO-01", "STO-03", "GAM-04", "BIG-06"],
   },
   {
     key: "python-solvers",
