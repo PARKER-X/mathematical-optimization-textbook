@@ -36,6 +36,13 @@ export const FollowJobViz = dynamic(() => import("./service/FollowJobViz").then(
 export const RushViz = dynamic(() => import("./service/RushViz").then((file) => file.RushViz));
 export const LiveLabSimulator = dynamic(() => import("./interactive/LiveLabSimulator").then((file) => file.LiveLabSimulator));
 
+/** Shown by the parts of a case study in ./mdx/CaseStudy.tsx */
+export const Sorter = dynamic(() => import("./case-study/Sorter").then((file) => file.Sorter));
+export const ModelTest = dynamic(() => import("./case-study/ModelTest").then((file) => file.ModelTest));
+export const PlanByHand = dynamic(() => import("./case-study/PlanByHand").then((file) => file.PlanByHand));
+export const Challenges = dynamic(() => import("./case-study/Challenges").then((file) => file.Challenges));
+export const RouteMap = dynamic(() => import("./case-study/RouteMap").then((file) => file.RouteMap));
+
 /** Shown by SolverLab in ./mdx, which solves the first model when the site is built */
 export const SolverView = dynamic(() => import("./interactive/SolverView").then((file) => file.SolverView));
 /** Shown by PythonCode in ./mdx for listings that also run in a browser */

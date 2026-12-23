@@ -122,6 +122,7 @@ test("mistakes are explained in the words of the case", () => {
   assert.match(said("production", (text) => text.replace("+ 4rv", "")), /CNC hours: 12[1-4](\.\d+)? h needed, but there are only 120/);
   assert.match(said("production", (text) => text.replace(/least (\w+): (.) >= (\d+)r./g, "least $1: $2 >= $3")), /forbids a plan that the case allows/);
   assert.match(said("production", (text) => text.replace("<= 120", "<= 100")), /“cnc” forbids a plan/);
+  assert.match(said("production", (text) => text.replace("least valves: v >= 10rv", "v >= 10")), /“v >= 10” forbids a plan/);
   assert.match(said("production", (text) => text.replace("40v", "40w")), /Unknown: w/);
   assert.match(said("production", (text) => `${text}\nv >= 60`), /allows nothing/);
   assert.match(said("shifts", (text) => text.replace("whole m, d, a", "")), /may be a fraction/);

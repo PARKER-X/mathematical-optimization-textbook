@@ -37,6 +37,7 @@ export const energy: Study<Data> = {
   data: DATA,
   value: { label: "Bill", show: usd, goal: "min" },
   compare: ["g1", "g2", "g3", "g4", "peak"],
+  longGoal: true,
   model: ({ load, price, peakPrice, size, power, kept }) => ({
     goal: `min ${HOURS.map((t) => `${price[t - 1]}g${t}`).join(" + ")} + ${peakPrice}peak`,
     rules: [
@@ -96,6 +97,7 @@ export const energy: Study<Data> = {
       plan.peak = Math.max(...HOURS.map((t) => plan[`g${t}`]));
       return plan;
     },
+    settings: (plan) => Object.fromEntries(HOURS.map((t) => [`b${t}`, plan[`c${t}`] - plan[`d${t}`]])),
     watch: (plan, { price, peakPrice }) => [
       ...HOURS.map((t) => ({ label: `Grid, hour ${t}`, value: `${number(plan[`g${t}`])} MWh`, note: `${number(plan[`e${t}`])} in the battery after it` })),
       { label: "Energy", value: usd(HOURS.reduce((sum, t) => sum + price[t - 1] * plan[`g${t}`], 0)) },

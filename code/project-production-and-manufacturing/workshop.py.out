@@ -1,0 +1,10 @@
+# Saved by "npm run code". Do not edit. 1e1b6596cf6a95a1
+{'valves': 42, 'pumps': 28, 'manifolds': 0} leave 2,730 USD
+  CNC              119 of 120 hours
+  heat treatment    86 of 90 hours
+  assembly         100 of 100 hours
+One question, one solve:
+  160 CNC hours       [44, 27, 0]  2,760 USD (+30)
+  110 assembly hours  [40, 32, 0]  2,850 USD (+120)
+  72 CNC hours        [12, 40, 0]  2,130 USD (-600)
+  manifolds promised  [30, 23, 8]  2,150 USD (-580)

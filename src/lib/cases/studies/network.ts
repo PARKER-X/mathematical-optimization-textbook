@@ -76,6 +76,7 @@ export const network: Study<Data> = {
       const sbt = video - sat - sabt;
       return { xsa: sat + sabt, xsb: sbt, xat: sat, xab: sabt, xbt: sabt + sbt, yat: at, yab: office - at, ybt: office - at };
     },
+    settings: ({ xat, xab, yat }) => ({ sat: xat, sabt: xab, at: yat }),
     watch: (plan) => [
       { label: "Video over B", value: `${number(plan.xsb)} Gb/s`, note: plan.xsb < 0 ? "more is sent than there is" : "8 USD per gigabit" },
       { label: "Office over B", value: `${number(plan.yab)} Gb/s`, note: "5 USD per gigabit" },

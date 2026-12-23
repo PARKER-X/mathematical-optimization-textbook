@@ -266,10 +266,25 @@
         "pulp"
       ]
     },
-    "project-production-and-manufacturing/project_a_production_milp.py": {
-      "of": "d4e0c561c622e442",
+    "project-production-and-manufacturing/every_plan.py": {
+      "of": "f001b828001e2677",
+      "needs": []
+    },
+    "project-production-and-manufacturing/thirty_products.py": {
+      "of": "2789b9b6b72c81a6",
       "needs": [
-        "pulp"
+        "highspy",
+        "numpy"
+      ],
+      "differs": [
+        "best plan: 10 products run and leave 40,880 USD, found after 29 nodes  →  best plan: 10 products run and leave 40,880 USD, found after 33 nodes",
+        "nodes if the solver is given 100,000: 29  →  nodes if the solver is given 100,000: 33"
+      ]
+    },
+    "project-production-and-manufacturing/workshop.py": {
+      "of": "1e1b6596cf6a95a1",
+      "needs": [
+        "highspy"
       ]
     },
     "project-warehouse-location-and-vrp/project_b_cvrp_routing.py": {

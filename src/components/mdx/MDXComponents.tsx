@@ -16,6 +16,7 @@ import {
 } from "./AcademicBlocks";
 import { Cite, References } from "./Citations";
 import { PythonCode } from "./PythonCode";
+import { CaseChallenges, CaseMessage, CaseModel, CaseNames, CasePlan, CaseSort } from "./CaseStudy";
 import { SolverLab } from "./SolverLab";
 import { MermaidDiagram } from "./MermaidDiagram";
 import * as widgets from "@/components/widgets";
@@ -37,6 +38,12 @@ export const mdxComponents = {
   References,
   PythonCode,
   SolverLab,
+  CaseMessage,
+  CaseSort,
+  CaseNames,
+  CaseModel,
+  CasePlan,
+  CaseChallenges,
   MermaidDiagram,
   ...widgets,
   h2: ({ children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) => (

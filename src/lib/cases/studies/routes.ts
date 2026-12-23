@@ -70,6 +70,7 @@ export const routes: Study<RouteData> = {
   labels: Object.fromEntries(routesFor(DATA).map((route) => [route, `tour ${[...route.toUpperCase()].join("-")}`])),
   data: DATA,
   value: { label: "Cost of the morning", show: usd, goal: "min" },
+  longGoal: true,
   model: (data) => {
     const all = routesFor(data);
     const cost = (route: string) => data.van + data.km * bestOrder([...route]).km;

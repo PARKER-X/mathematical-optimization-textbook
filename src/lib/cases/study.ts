@@ -17,6 +17,8 @@ export interface Study<Data = any> {
   value: { label: string; show: (value: number) => string; goal: "max" | "min" };
   /** Models that a reader can type */
   model?: (data: Data) => { goal: string; rules: Rule[]; kinds: string[] };
+  /** The objective is long, so the reader finds it already typed */
+  longGoal?: boolean;
   /** For the cases with curves, which have their own way to the optimum. Null without a plan. */
   optimum?: (data: Data) => { x: Plan; value: number } | null;
   /** What the reader sets when making a plan by hand, and the rest of the plan that follows from it */
@@ -24,6 +26,8 @@ export interface Study<Data = any> {
     about: string;
     knobs: (data: Data) => Knob[];
     complete: (knobs: Plan, data: Data) => Plan;
+    /** The other way round: the settings that give a plan. Not needed if the settings are variables of the model. */
+    settings?: (plan: Plan) => Plan;
     /** Only for the cases without a model that can be typed */
     judge?: (plan: Plan, data: Data) => { value: number; limits: Limit[] };
     /** Anything else worth watching */

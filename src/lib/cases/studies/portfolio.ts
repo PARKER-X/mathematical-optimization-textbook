@@ -39,29 +39,29 @@ export const portfolio: Study<Data> = {
     return mix && { x: Object.fromEntries(KEYS.map((key, i) => [key, 100 * mix.weights[i]])), value: mix.deviation };
   },
   hand: {
-    about: "Set the share of each fund in percent. They have to add up to 100.",
-    knobs: () => KEYS.map((name, i) => ({ name, label: ["Bonds", "Value stocks", "Growth stocks", "Technology"][i], max: 100, step: 1, unit: "%", start: [0, 100, 0, 0][i] })),
-    complete: (plan) => plan,
+    about: "Set the share of each stock fund in percent. The rest goes into bonds.",
+    knobs: () => KEYS.slice(1).map((name, i) => ({ name, label: ["Value stocks", "Growth stocks", "Technology"][i], max: 100, step: 1, unit: "%", start: [100, 0, 0][i] })),
+    complete: ({ v, g, t }) => ({ b: 100 - v - g - t, v, g, t }),
     judge: (plan, { target, cap }) => {
       const w = shares(plan);
-      const total = w.reduce((a, b) => a + b, 0);
       const over = KEYS.filter((_, i) => w[i] > cap + 1e-9);
       return {
         value: swing(w),
         limits: [
-          { name: "Money invested", used: 100 * total, of: 100, unit: "%", bar: true, broken: Math.abs(total - 1) > 1e-6 ? `The shares add up to ${percent(total, 0)}, not to 100%.` : null },
+          { name: "Money in stocks", used: 100 - plan.b, of: 100, unit: "%", bar: true, broken: plan.b < -1e-6 ? `The stock funds get ${percent(1 - w[0], 0)} of the money. There is only 100%, so ${percent(-w[0], 0)} would have to be borrowed.` : null },
           { name: "Expected return", used: 100 * earns(w), of: 100 * target, unit: "%", broken: earns(w) < target - 1e-6 ? `The mix is expected to earn ${percent(earns(w), 2)}, and ${percent(target, 0)} are needed.` : null },
           ...(over.length ? [{ name: "Largest share", used: 100 * Math.max(...w), of: 100 * cap, broken: `No fund may have more than ${percent(cap, 0)}.` }] : []),
         ],
       };
     },
     watch: (plan) => [
+      { label: "Bonds", value: percent(plan.b / 100) },
       { label: "Expected return", value: percent(earns(shares(plan)), 2) },
       { label: "Standard deviation", value: percent(swing(shares(plan)), 2) },
     ],
     tries: [
       "The figure opens with everything in value stocks. That earns 11% and swings by 18.71%.",
-      "Move 20% to bonds and 20% to growth. The return falls a little below 11%, the swing by a third.",
+      "Set value stocks to 60 and growth to 20, so 20% go to bonds. The return falls a little below 11%, and the swing falls by about a quarter.",
       "Put some money into technology, the fund that swings the most. The best mix has 17% of it, and it swings less than bonds alone.",
     ],
   },

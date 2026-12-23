@@ -34,12 +34,16 @@ export function checkModel(solve: Solve, study: Study, text: string): Report {
   if (unknown.length) return only("There are names here that the case does not know.", [`Unknown: ${unknown.join(", ")}. The names are ${names.join(", ")}.`]);
 
   const theirs = align(read.model, ours);
+  // A line without a name is quoted as it stands
+  const typed = text.split("\n").filter((line) => line.trim() && !/^\s*(max|min|whole|yesno|free)/i.test(line));
+  if (typed.length === theirs.constraints.length) theirs.constraints.forEach((row, i) => (row.name = typed[i].includes(":") ? row.name : typed[i].trim()));
   const used = new Set(read.model.variables.map(({ name }) => name));
   const yesNo = new Set(ours.variables.filter(({ upper }) => upper === 1).map(({ name }) => name));
   const tell = (x: number[]) => describe(study, Object.fromEntries(names.map((name, j) => [name, x[j]])), yesNo);
   const { rules } = study.model!(study.data);
   const findings: string[] = [];
   const notes: string[] = [];
+  const spare: string[] = [];
 
   // The goal
   const flipped = theirs.goal !== ours.goal;
@@ -92,7 +96,7 @@ export function checkModel(solve: Solve, study: Study, text: string): Report {
     }
     if (breaches.length === 0) {
       const written = rule.lines.some((line) => theirs.constraints.some((row) => sameRow(row, ours.constraints.find(({ name }) => name === nameOf(line))!)));
-      if (!written) notes.push(`You have no line for “${rule.name}”, and it is not missed: your other lines already keep every plan within it. With other data that can change, so in practice write it anyway.`);
+      if (!written) spare.push(`You have no line for “${rule.name}”, and it is not missed: your other lines already keep every plan within it. With other data that can change, so in practice write it anyway.`);
       continue;
     }
     missing.push(rule.name);
@@ -118,6 +122,7 @@ export function checkModel(solve: Solve, study: Study, text: string): Report {
   }
 
   const same = findings.length === 0;
+  if (same) notes.push(...spare);
   if (same && ours.variables.some(({ whole }) => whole)) {
     const [yours, book] = [theirs, ours].map((model) => solve(relaxed(model)).value);
     if (yours !== null && book !== null) {

@@ -55,6 +55,7 @@ export const facility: Study<Data> = {
   },
   data: DATA,
   value: { label: "Cost per quarter", show: usd, goal: "min" },
+  longGoal: true,
   model: ({ lease, capacity, freight, demand, outside, banned }) => {
     const pairs = SITES.flatMap(({ key }, i) => CUSTOMERS.map((j) => ({ name: `${key}${j}`, cost: freight[i][j - 1] })));
     const extra = outside === null ? [] : CUSTOMERS.map((j) => ({ name: `x${j}`, cost: outside }));
