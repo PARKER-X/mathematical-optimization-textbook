@@ -1,0 +1,8 @@
+# Saved by "npm run code". Do not edit. d9b98aa9d80f4917
+4 doctors:  23.6 minutes of waiting,  905 USD an hour
+5 doctors:   3.5 minutes of waiting,  663 USD an hour <- cheapest
+6 doctors:   1.0 minutes of waiting,  738 USD an hour
+7 doctors:   0.3 minutes of waiting,  845 USD an hour
+The same day in two parts
+  4 busy hours, 28 patients an hour: 7 doctors, 4.2 minutes of waiting
+  8 quiet hours, 13 patients an hour: 4 doctors, 3.0 minutes of waiting

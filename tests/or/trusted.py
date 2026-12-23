@@ -128,3 +128,24 @@ for _ in range(25):
         continue
     rhs = [random.randint(-20, 20) for _ in range(size)]
     show("system", matrix=matrix, rhs=rhs, x=[tidy(v) for v in np.linalg.solve(matrix, rhs)])
+
+# Queues, against the balance of every state solved as a system of linear equations
+for number in range(60):
+    service, servers = random.randint(2, 20), random.randint(1, 8)
+    kind = number % 4
+    load = random.uniform(0.2, 0.9) if kind == 0 else random.uniform(0.2, 1.8)
+    arrivals = round(load * service * servers, 2)
+    room = servers + (random.randint(0, 12) if kind == 1 else 0) if kind in (1, 2) else None
+    gives_up = random.randint(2, 30) if kind == 3 else 0
+    states = room + 1 if room else 420
+    leaving = [min(n, servers) * service + max(n - servers, 0) * gives_up for n in range(states)]
+    rates = np.zeros((states, states))
+    for n in range(states - 1):
+        rates[n, n + 1], rates[n + 1, n] = arrivals, leaving[n + 1]
+    balance = (rates - np.diag(rates.sum(axis=1))).T
+    balance[0] = 1
+    p = np.linalg.solve(balance, np.eye(states)[0])
+    n = np.arange(states)
+    queue = {"arrivals": arrivals, "service": service, "servers": servers}
+    show("queue", **queue, **({"room": room} if room else {}), **({"givesUp": gives_up} if gives_up else {}),
+         empty=tidy(p[0]), inSystem=tidy(p @ n), waiting=tidy(p @ np.maximum(n - servers, 0)), full=tidy(p[-1]) if room else 0)

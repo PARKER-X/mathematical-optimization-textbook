@@ -245,6 +245,25 @@
         "pulp"
       ]
     },
+    "queues-you-can-solve-exactly/first_day.py": {
+      "of": "572b3b4db1d961ae",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "queues-you-can-solve-exactly/queues.py": {
+      "of": "cb1e72bd4d608bf1",
+      "needs": []
+    },
+    "queues-you-can-solve-exactly/run_a_queue.py": {
+      "of": "1a2a79d8ce58a19d",
+      "needs": []
+    },
+    "queues-you-can-solve-exactly/staffing.py": {
+      "of": "d9b98aa9d80f4917",
+      "needs": []
+    },
     "scheduling-and-production-optimization/scheduling_milp.py": {
       "of": "a1a70b7ea41074b8",
       "needs": [

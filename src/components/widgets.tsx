@@ -21,6 +21,9 @@ export const ConstraintBuilderLab = dynamic(() => import("./math-viz/ConstraintB
 export const BigMRelaxationGapViz = dynamic(() => import("./math-viz/BigMRelaxationGapViz").then((file) => file.BigMRelaxationGapViz));
 export const SensitivityRangeViz = dynamic(() => import("./math-viz/SensitivityRangeViz").then((file) => file.SensitivityRangeViz));
 export const NewtonVsGradient2D = dynamic(() => import("./math-viz/NewtonVsGradient2D").then((file) => file.NewtonVsGradient2D));
+export const LittlesLawViz = dynamic(() => import("./math-viz/LittlesLawViz").then((file) => file.LittlesLawViz));
+export const LiveQueueViz = dynamic(() => import("./math-viz/LiveQueueViz").then((file) => file.LiveQueueViz));
+export const StaffingViz = dynamic(() => import("./math-viz/StaffingViz").then((file) => file.StaffingViz));
 export const NetworkMinCostFlowViz = dynamic(() => import("./math-viz/NetworkMinCostFlowViz").then((file) => file.NetworkMinCostFlowViz));
 
 export const ProductionCase = dynamic(() => import("./interactive/cases/ProductionCase").then((file) => file.ProductionCase));
