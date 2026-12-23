@@ -45,7 +45,7 @@ This is what turned up while planning. It is not a full audit: every old chapter
 | Case | Data | Grows through | Becomes |
 | :--- | :--- | :--- | :--- |
 | Apex workshop | Valves x₁, pumps x₂. Maximize 40x₁ + 50x₂ with 2x₁ + x₂ ≤ 100 machining hours and x₁ + 2x₂ ≤ 80 assembly hours. Optimum (40, 20), profit 2,600, shadow prices 10 and 20 | LP, duality, sensitivity, integers, robust | The `opt_saas/` engine |
-| Bar-cutting shop | 100-inch bars cut into 45, 36 and 31-inch pieces | Knapsack, bin packing, column generation | CutOpt |
+| Bar-cutting shop | 100-inch bars cut into 45, 36 and 31-inch pieces; in PROD-09, 20-foot bars cut into the parts of six gates | Knapsack, bin packing, column generation | CutOpt |
 | City clinic | Patient arrivals, nurse shifts, rooms | Probability, queues, simulation, CP, rostering | RosterPulse |
 | Courier depot | One depot, vans, customers with time windows | Shortest paths, TSP, VRP, local search, ALNS | RouteLite |
 | Energy depot | Battery, electric vans, time-of-use tariff | Multi-period LP, DP, uncertainty, control | PeakShave |
@@ -626,9 +626,9 @@ Shadow runs; experiments when plans interact; model and data drift; plan stabili
 Tenant isolation; secrets; audit trails; privacy; metering and billing; pricing by value; solver licenses; support promises.
 *Interactive:* unit-economics model for an optimization product.
 
-**PROD-09 · Product 1: CutOpt** (from 52 · wave 2)
-Bar and sheet cutting, from interview to deployed service, using IP-03, BIG-01 and APP-08.
-*Interactive:* the working product.
+**PROD-09 · Product 1: CutOpt** (from 52 · done, in review)
+Bar cutting, from the owner's complaint to a deployment on Vercel: requirements, architecture, every file of backend, frontend and optimizer, tests. Ends with ideas for other products, until PROD-10 to PROD-12 build three of them.
+*Interactive:* the working product, running in the page.
 
 **PROD-10 · Product 2: RosterPulse** (from 52 · wave 2)
 Clinic rostering, using IP-10, STO-03 and APP-09.
@@ -723,4 +723,5 @@ Update this table in the same commit as the chapter. States: `planned`, `draftin
 | LP-05 | in review | `simplex-algorithm-first-principles` | Pilot. Waits for the owner to read it. Steps of length zero and Bland's rule are explained briefly here, without the proof, because LP-07 does not exist yet; when it does, that section can shrink and point to it. In print, code and worked examples now go on overleaf instead of leaving an empty page |
 | STO-03 | in review | `queues-you-can-solve-exactly` | Pilot. Waits for the owner to read it. New slug, since `markov-chains-queuing-and-mdps` stays with STO-01. Random arrivals and exponential times are introduced briefly here, because STO-02 does not exist yet, and the variability of service times is only mentioned, because it belongs to STO-04. When those exist, add references to them, and to STO-08 for simulation |
 | PROD-03 | in review | `end-to-end-optimization-saas-project` | Pilot. Waits for the owner to read it. The `opt_saas/` service in `code/` is new, and its own programs run it and break it on purpose. The listings of PROD-05 still belong to the old version, with Redis, and must be fitted to this one. The warehouse and portfolio models are no longer in the service, because other chapters already show them |
+| PROD-09 | in review | unchanged | Waits for the owner to read it. The four blueprints gave way to one complete product, `cutopt/` in `code/`, at the owner's wish: Python, FastAPI, Pydantic and React, no Redis, a folder for each part, deployment on Vercel. RosterPulse, RouteLite and PeakShave are short ideas at the end; their old code is in Git. Built and tested here, also with PostgreSQL and `vercel build`, but never deployed to an account |
 | CASE-01 to CASE-05 | in review | unchanged | Waits for the owner to read them. The IDs were APP-03, 06, 09, 12 and 15, which the plan needs for chapters of part 12. Each case is described once as data in `src/lib/cases/studies/`, and the page, the interactives and the tests read it there. The reader's own model is tested exactly for eight of the ten cases. The advertising and portfolio cases have curved goals, which the editor cannot read, so they have a derivation and a curve to explore instead |

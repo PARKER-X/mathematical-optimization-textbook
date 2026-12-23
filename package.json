@@ -11,7 +11,7 @@
     "build": "npm run check-content && npm test && npm run generate-assets && next build && node scripts/check-pages.mjs",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"tests/**/*.test.ts\"",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"tests/**/*.test.ts\" \"code/**/*.test.ts\"",
     "trusted": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-python.mjs trusted",
     "code": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-python.mjs code",
     "verify": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-python.mjs verify",

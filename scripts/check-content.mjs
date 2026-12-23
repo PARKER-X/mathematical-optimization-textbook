@@ -12,7 +12,7 @@ import { SOURCES } from "../src/data/bibliography.mjs";
 import { describeSource } from "../src/lib/citations.mjs";
 import { findTypedNumbers, loadBook, readChapters } from "../src/lib/book.mjs";
 import { extractHeadings, remarkHeadingIds } from "../src/lib/headings.mjs";
-import { listings } from "../src/lib/listings.mjs";
+import { listings, projectOf } from "../src/lib/listings.mjs";
 import { savedCheck, verification } from "../src/lib/verification.mjs";
 
 /**
@@ -52,7 +52,7 @@ const NOT_REBUILT = new Set([
   "NLP-01", "NLP-02", "NLP-03", "NLP-05", "NLP-07", "NLP-11", "NLP-09", "BIG-09",
   "NET-01", "APP-01", "APP-04", "UNC-02", "BIG-01", "DYN-01", "STO-01", "GAM-04", "BIG-06",
   "SOL-01", "SOL-02", "SOL-03", "SOL-04", "SOL-08",
-  "PROD-05", "PROD-09",
+  "PROD-05",
 ]);
 
 /** What each frontmatter field must look like. No other field is allowed. */
@@ -419,7 +419,10 @@ try {
   // A page that cannot be read has no known links or listings, so these wait until every page can.
   if (!checked.includes(null)) {
     checkLinks(targets, anchorsBySlug);
-    checkPythonFiles("code", listings, shownFiles, "no page shows this file");
+    // A page that shows files of a project lists all of them with <FileTree>, which notices a file it does not name
+    const shownProjects = new Set([...shownFiles].map(projectOf));
+    const inShownProject = listings.list().filter((file) => shownProjects.has(projectOf(file) ?? projectOf(`${file.replace(/\.out$/, "")}/x`) ?? "none"));
+    checkPythonFiles("code", listings, [...shownFiles, ...inShownProject.map((file) => file.replace(/\.out$/, ""))], "no page shows this file");
   }
   checkNumbers(sources.values());
   checkSources(new Set(book.flatMap(({ sources }) => sources)));

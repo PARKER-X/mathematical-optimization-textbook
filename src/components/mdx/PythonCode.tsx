@@ -5,7 +5,7 @@ import { CodeOutput } from "./CodeOutput";
 import { CopyButton } from "./CopyButton";
 import { PythonCell } from "@/components/widgets";
 
-const LANGUAGES: Record<string, string> = { py: "python", ts: "typescript", sql: "sql" };
+const LANGUAGES: Record<string, string> = { py: "python", ts: "typescript", sql: "sql", tsx: "tsx", js: "javascript", css: "css", html: "html", json: "json", toml: "toml", yml: "yaml", md: "markdown", example: "ini" };
 
 interface PythonCodeProps {
   /** A file in code/<chapter slug>/. */

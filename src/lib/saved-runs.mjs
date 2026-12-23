@@ -39,7 +39,7 @@ export function savedRuns(folder, command) {
   }
 
   /** The Python files beside this one that it imports. */
-  function localImports(/** @type {string} */ file, code = read(file)) {
+  function localImports(/** @type {string} */ file, code = file.endsWith(".py") ? read(file) : "") {
     if (!file.endsWith(".py")) return [];
     const modules = [...code.matchAll(/^\s*(?:from|import)\s+(\w+)/gm)].map((match) => `${match[1]}.py`);
     return siblings(file).filter((other) => modules.includes(path.posix.basename(other)));
