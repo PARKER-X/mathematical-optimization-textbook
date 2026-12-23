@@ -39,11 +39,13 @@ Then the code, how the case becomes a product, how to explain it at a whiteboard
 3. **Plan by hand.** The reader changes the plan and sees each limit fill up.
 4. **Challenges.** Each one changes the data and solves the case again. Before and after stand side by side.
 
+Two cases have a curved goal, the advertising budget and the portfolio. The model editor reads straight lines only, so stage 5 is a derivation there, and the curve itself can be explored. Where a picture says more than bars, the hand plan has one: a map for the vans and a map for the cables.
+
 They follow section 8 of the master prompt: real algorithms, keyboard, phone, dark mode, print.
 
 ## 4. Accuracy
 
-- All data of a case stands in one file, `src/lib/cases/studies.ts`. The page, the interactives and the tests read it there.
+- Everything about a case, its message, data, model, hints and challenges, stands in one file in `src/lib/cases/studies/`. The page, the interactives and the tests read it there.
 - The Python listing solves the same case. A test compares the two answers.
 - The people and companies in the messages are made up, and the chapter says so.
 - Portfolio models are for teaching. They are never investment advice.

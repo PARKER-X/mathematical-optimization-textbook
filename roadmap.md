@@ -12,7 +12,7 @@ Measured from the 52 chapters in `content/` on 22 December 2026.
 | :--- | :--- | :--- |
 | Teaching text vs. exercises | About 82,000 words each, code included | Half the book is exercises and their solutions |
 | Teaching prose per chapter | Median about 1,080 words; 22 chapters are under 1,000 | Most topics get a definition and one example |
-| Exercises and quizzes | 256 exercises, 52 multiple-choice checks, 53 numeric checks | All of these come out (section 3) |
+| Exercises and quizzes | 256 exercises, 52 multiple-choice checks, 53 numeric checks | The checks come out, and exercises stay only where they teach (section 3) |
 | Formal proofs | 1 `<Proof>` block in the book | Results such as strong duality are stated, not shown |
 | Derivations | 18 `<Derivation>` blocks, typeset with every step visible since P8. The other 34 chapters have none | Too many results are stated without a reason |
 | Visualizations | 22 chapters have none | Duality, branch and bound, queues, DP and routing have nothing to explore |
@@ -53,11 +53,12 @@ This is what turned up while planning. It is not a full audit: every old chapter
 
 ## 3. What comes out
 
-- Every `<QuickCheck>`, `<NumericCheck>`, `<Exercise>` and `<ExpandableSolution>`, and every `## Exercises` section.
+- Every `<QuickCheck>` and `<NumericCheck>`.
+- The exercises of every chapter that has nothing to practice, such as history, surveys of tools, products and case studies. Done: they are gone from 14 chapters and 36 keep them. The rule and the list are in `case-studies-prompt.md`.
 - The quizzes inside `ProjectExplorer`, `TwelveLessonCourse` and `src/data/optSaasProject.ts`. Done: all three went when PROD-03 was rebuilt.
-- Then the components themselves and their handling in `scripts/generate-assets.mjs`.
+- Then the two check components and their handling in `scripts/generate-assets.mjs`.
 
-Nothing useful is thrown away. Many of the 256 solutions hold explanations the chapters lack. Before a chapter's exercises are deleted, the good ones are rewritten as worked examples inside the explanation.
+Nothing useful is thrown away. Many of the 256 solutions hold explanations the chapters lack. When a chapter is rebuilt, it keeps at most five exercises, and the good explanations among the others are rewritten as worked examples inside the explanation.
 
 ## 4. Curriculum
 
@@ -203,7 +204,7 @@ Hungarian method derived from duality; its real history and running time; auctio
 One model that contains the previous four; optimality by potentials and by cycles; successive shortest paths; cycle canceling; network simplex on spanning trees.
 *Interactive:* pivot a spanning tree and watch cost fall.
 
-**NET-08 · Multicommodity flow and network design** (from 31 and 49 · wave 2)
+**NET-08 · Multicommodity flow and network design** (from 31 · wave 2)
 Why sharing capacity breaks integrality; arc and path formulations; fixed-charge design; survivable networks.
 *Interactive:* route two commodities and find the fractional optimum.
 
@@ -225,7 +226,7 @@ And, or, not, implication, exactly k; fixed charges; either–or; indicator cons
 Knapsack, covering, packing, partitioning, bin packing, facility location, lot sizing, graph coloring, quadratic assignment; how to recognize each one in a business request.
 *Interactive:* one small instance per model with live solution and bound.
 
-**IP-04 · Routing formulations** (from 46 · wave 2)
+**IP-04 · Routing formulations** (new · wave 2)
 TSP with subtour elimination and with MTZ, compared in strength; separating subtours with minimum cuts; vehicle routing formulations; set partitioning view.
 *Interactive:* solve a TSP by adding violated subtour cuts one at a time.
 
@@ -479,7 +480,7 @@ EOQ derived and its flat cost curve; production rate; backorders; quantity disco
 Newsvendor derived; reorder point and quantity; base-stock and (s, S) policies and why they are optimal; service levels; lead times; risk pooling; multi-echelon systems.
 *Interactive:* simulate a policy for years in seconds and tune it.
 
-**APP-03 · Lot sizing and production planning** (from 32 and 45 · wave 1)
+**APP-03 · Lot sizing and production planning** (from 32 · wave 1)
 Wagner–Whitin with proof of its key property; capacitated lot sizing and strong formulations; MRP and its weaknesses; aggregate planning; rolling horizons.
 *Interactive:* plan production against changing demand and see plan nervousness.
 
@@ -491,11 +492,11 @@ Notation; exchange arguments that prove SPT, WSPT and EDD; Moore–Hodgson; para
 Johnson's rule with proof; job shops and disjunctive graphs; shifting bottleneck; resource-constrained projects; setups; MIP against CP-SAT; rescheduling.
 *Interactive:* job shop solved live by CP and by dispatching rules.
 
-**APP-06 · Facility location and supply chain design** (from 46 · wave 2)
+**APP-06 · Facility location and supply chain design** (new · wave 2)
 Median, center, covering and fixed-charge models; capacity; multi-echelon design; uncertain demand; aggregation error; carbon and service targets.
 *Interactive:* open and close sites on a map with cost and coverage.
 
-**APP-07 · Vehicle routing** (from 46 · wave 2)
+**APP-07 · Vehicle routing** (new · wave 2)
 Capacity, time windows, pickup and delivery, multiple depots, electric fleets; exact, heuristic and hybrid methods; real road data; dynamic dispatch; what drivers will accept.
 *Interactive:* the courier depot with editable stops and a live solver.
 
@@ -503,7 +504,7 @@ Capacity, time windows, pickup and delivery, multiple depots, electric fleets; e
 One-dimensional cutting; bin packing bounds; two-dimensional guillotine and free patterns; container loading; leftovers; machine limits.
 *Interactive:* arrange pieces by hand, then compare with the optimizer.
 
-**APP-09 · Workforce scheduling and timetabling** (from 47 · wave 2)
+**APP-09 · Workforce scheduling and timetabling** (new · wave 2)
 Demand to shifts to rosters; cyclic schedules; labor rules; fairness and preferences; school timetables; sports schedules; mid-day changes.
 *Interactive:* roster editor that explains every broken rule.
 
@@ -511,15 +512,15 @@ Demand to shifts to rosters; cyclic schedules; labor rules; fairness and prefere
 Fleet assignment on a time–space network; aircraft routing; crew pairing and rostering; recovery from disruption; train timetabling.
 *Interactive:* cancel a flight and repair the day.
 
-**APP-11 · Pricing and revenue management** (from 49 · wave 2)
+**APP-11 · Pricing and revenue management** (new · wave 2)
 Littlewood's rule derived; EMSR; overbooking; network bid prices from duals; demand models; markdowns and dynamic pricing; fairness and law.
 *Interactive:* sell a flight one request at a time against the optimal rule.
 
-**APP-12 · Energy systems** (from 48 · wave 2)
+**APP-12 · Energy systems** (new · wave 2)
 Economic dispatch and prices as duals; unit commitment; DC and AC power flow and their relaxations; storage; demand charges; renewables.
 *Interactive:* dispatch a small grid hour by hour.
 
-**APP-13 · Finance** (from 48 · wave 2)
+**APP-13 · Finance** (new · wave 2)
 Mean–variance and its fragility; estimation error; transaction costs; index tracking; CVaR portfolios; asset–liability planning. Teaching models only, never investment advice.
 *Interactive:* efficient frontier under resampled data.
 
@@ -527,13 +528,27 @@ Mean–variance and its fragility; estimation error; transaction costs; index tr
 Operating rooms; appointment systems; bed flow; ambulance location; organ exchange; vaccine and relief logistics; equity in the objective.
 *Interactive:* place ambulances and see coverage by time of day.
 
-**APP-15 · Telecom, cloud and advertising** (from 49 · wave 3)
+**APP-15 · Telecom, cloud and advertising** (new · wave 3)
 Traffic routing; server packing and autoscaling; ad allocation and budget pacing; online matching at scale.
 *Interactive:* pack containers onto servers as they arrive.
 
-**APP-16 · Public sector, sports and capital projects** (from 49 · wave 3)
+**APP-16 · Public sector, sports and capital projects** (new · wave 3)
 Capital budgeting; districting; school assignment; disaster response; tournament scheduling; measuring success when money is not the goal.
 *Interactive:* choose projects under a budget with dependencies.
+
+### Case studies
+
+Five chapters with ten cases, which the reader works through from a message to an answer. They follow `case-studies-prompt.md` and stand on their own: the chapters of part 12 teach the subject, and these teach how to get from words to a model. All five are rebuilt.
+
+**CASE-01 · A week in a workshop** (from 45): production with setups and smallest batches.
+
+**CASE-02 · Warehouses and vans** (from 46): where to open warehouses, and which van drives where.
+
+**CASE-03 · Orders and shifts** (from 47): stock over four weeks, people on three shifts, and a roster with names.
+
+**CASE-04 · A battery and a portfolio** (from 48): a peak charge over time, and a mix of funds with little risk.
+
+**CASE-05 · Cables, advertising and projects** (from 49): shared capacity, a budget with diminishing returns, and yes-or-no choices.
 
 ### Part 13. Computation: Python, solvers and engineering
 
@@ -696,10 +711,10 @@ Update this table in the same commit as the chapter. States: `planned`, `draftin
 | ID | State | Slug | Notes |
 | :--- | :--- | :--- | :--- |
 | P1 | done | | Order and IDs in `src/data/book-order.mjs`, numbers and references in `src/lib/`, syntax in the README |
-| P2 | done | | `scripts/check-content.mjs`, run first by `npm run build`. The 52 old chapters may keep their quizzes until each is rebuilt; its `NOT_REBUILT` list tracks them |
+| P2 | done | | `scripts/check-content.mjs`, run first by `npm run build`. The old chapters may keep their quizzes until each is rebuilt; its `NOT_REBUILT` list tracks them. `WITH_EXERCISES` lists the chapters that may have exercises |
 | P3 | done | | Listings in `code/`, run by `npm run code`, rules in the README. PROD-03 replaced the 17 `opt_saas` files that its page showed from `src/data/optSaasProject.ts` by new ones that are run. Not moved yet: the 16 short snippets inside the exercises of SOL-01 to SOL-04 and SOL-08, which go when those are |
 | P4 | done | | `verify/`, run by `npm run verify`, rules in the README. The build requires it for every rebuilt chapter. LP-05 is the first chapter that passes it |
-| P5 | done | | `src/lib/or/`, tested by `npm test` against answers from `npm run trusted`, described in the README. It has what the interactives of today and LP-05 need; each later chapter adds its own algorithms. Of the case studies only the facility network uses it, and the others move when their chapters are rebuilt |
+| P5 | done | | `src/lib/or/`, tested by `npm test` against answers from `npm run trusted`, described in the README. It has what the interactives of today and LP-05 need; each later chapter adds its own algorithms. The case studies have their own small engine in `src/lib/cases/`, which solves with HiGHS |
 | P6 | done | | Kit in `src/components/kit/`, described in the README. `src/components/widgets.tsx` loads each widget only where it is used, and `scripts/check-pages.mjs` checks that in every build: a typical chapter now downloads 420 KB of uncompressed JavaScript instead of 960. |
 | P7 | done | | `SolverLab` solves any model a reader types with HiGHS, in `src/lib/solver/`; first shown in SOL-02. Listings get a Run button when `npm run code` could run them in Pyodide: 45 of 52 do. OR-Tools, Pyomo, FastAPI and Pydantic are not offered there. Described in the README under "Running in the Browser" |
 | P8 | done | | `Derivation` and `Step` in `src/components/mdx/AcademicBlocks.tsx`, described in section 11 of the master prompt. All 18 derivations are rewritten, typeset and without JavaScript, and gaps in their reasoning are closed. `scripts/check-content.mjs` refuses a formula typed as plain text in one. |
@@ -708,3 +723,4 @@ Update this table in the same commit as the chapter. States: `planned`, `draftin
 | LP-05 | in review | `simplex-algorithm-first-principles` | Pilot. Waits for the owner to read it. Steps of length zero and Bland's rule are explained briefly here, without the proof, because LP-07 does not exist yet; when it does, that section can shrink and point to it. In print, code and worked examples now go on overleaf instead of leaving an empty page |
 | STO-03 | in review | `queues-you-can-solve-exactly` | Pilot. Waits for the owner to read it. New slug, since `markov-chains-queuing-and-mdps` stays with STO-01. Random arrivals and exponential times are introduced briefly here, because STO-02 does not exist yet, and the variability of service times is only mentioned, because it belongs to STO-04. When those exist, add references to them, and to STO-08 for simulation |
 | PROD-03 | in review | `end-to-end-optimization-saas-project` | Pilot. Waits for the owner to read it. The `opt_saas/` service in `code/` is new, and its own programs run it and break it on purpose. The listings of PROD-05 still belong to the old version, with Redis, and must be fitted to this one. The warehouse and portfolio models are no longer in the service, because other chapters already show them |
+| CASE-01 to CASE-05 | in review | unchanged | Waits for the owner to read them. The IDs were APP-03, 06, 09, 12 and 15, which the plan needs for chapters of part 12. Each case is described once as data in `src/lib/cases/studies/`, and the page, the interactives and the tests read it there. The reader's own model is tested exactly for eight of the ten cases. The advertising and portfolio cases have curved goals, which the editor cannot read, so they have a derivation and a curve to explore instead |

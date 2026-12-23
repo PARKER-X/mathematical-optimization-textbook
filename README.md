@@ -164,7 +164,7 @@ These interactives take any problem, so a chapter can open them on its own examp
 `npm test` compares the engine with trusted solvers on more than 1,000 saved problems and takes a few seconds. `npm run build` runs it too. The saved answers come from `tests/or/trusted.py`, which uses HiGHS, OR-Tools, CVXPY and NumPy. When you add an algorithm, add problems for it there, run `npm run trusted` (it uses the same `.venv` as the code listings), and commit `trusted.py.out` with it.
 
 ## The Interactives
-Interactives are in `src/components/math-viz/`, and those of one case study or the product chapters in `src/components/interactive/`. They compute with the engine, or for a case study with its own model in `src/lib/cases/`, and are built from the parts in `src/components/kit/`, so that all of them look and work alike:
+Interactives are in `src/components/math-viz/`, those of the case studies in `src/components/case-study/`, and a few others in `src/components/interactive/`. They compute with the engine, or for a case study with what its file in `src/lib/cases/studies/` says, and are built from the parts in `src/components/kit/`, so that all of them look and work alike:
 
 | File | What it has |
 | :--- | :--- |
