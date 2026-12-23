@@ -191,8 +191,9 @@ const TAXONOMY_ROWS = [
     summary: "Wrap mathematical kernels in Pydantic contracts, async Redis queues, Postgres audit trails, and what-if scenario dashboards.",
     meta: "Stack: FastAPI + HiGHS / PuLP / CVXPY + Postgres",
     links: [
-      { label: `${ch("PROD-03")}: End-to-End SaaS Project`, slug: "end-to-end-optimization-saas-project" },
-      { label: `${ch("PROD-09")}: 4 Micro-SaaS Blueprints`, slug: "four-shippable-or-micro-saas-blueprints" },
+      { label: `${ch("PROD-03")}: Service Architecture`, slug: "end-to-end-optimization-saas-project" },
+      { label: `${ch("PROD-09")}: Build a Micro-SaaS`, slug: "four-shippable-or-micro-saas-blueprints" },
+      { label: `${ch("PROD-14")}: End-to-End SaaS Project`, slug: "optimization-saas-from-math-to-production" },
     ],
   },
 ];
@@ -293,7 +294,7 @@ const PIPELINE_STAGES = [
     chapters: [
       { label: `${ch("CASE-02")}: Facility & VRP`, slug: "project-warehouse-location-and-vrp" },
         { label: `${ch("CASE-03")}: Inventory SaaS`, slug: "project-inventory-and-workforce" },
-        { label: `${ch("PROD-03")}: End-to-End SaaS`, slug: "end-to-end-optimization-saas-project" },
+        { label: `${ch("PROD-14")}: End-to-End SaaS`, slug: "optimization-saas-from-math-to-production" },
         { label: `${ch("PROD-05")}: Billing & Workers`, slug: "production-saas-billing-workers-and-iis-ux" },
       ],
   },
@@ -674,7 +675,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
               className="brutal-card p-4 hover:bg-[#93c5fd]/15 transition-colors space-y-1.5"
             >
               <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-sky-800 dark:text-sky-300">
-                {refText("part:case-studies..part:optimization-saas")} · Applied &amp; SaaS ({ch("CASE-01..PROD-09")})
+                {refText("part:case-studies..part:optimization-saas")} · Applied &amp; SaaS ({ch("CASE-01..PROD-14")})
               </div>
               <div className="font-serif text-lg font-bold text-ink">
                 Case Studies &amp; opt_saas/ Studio ↓
@@ -1067,7 +1068,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
           <div className="brutal-card !bg-[#fdba74]/20 px-5 py-4 flex flex-wrap items-center justify-between gap-4">
             <div className="max-w-2xl">
               <div className="font-mono text-[11px] uppercase tracking-widest text-muted">
-                05 / END-TO-END OPTIMIZATION SAAS WORKBENCH ({refText("part:optimization-saas").toUpperCase()} · {ch("PROD-03..PROD-09").toUpperCase()})
+                05 / END-TO-END OPTIMIZATION SAAS WORKBENCH ({refText("part:optimization-saas").toUpperCase()} · {ch("PROD-03..PROD-14").toUpperCase()})
               </div>
               <h2 className="font-serif text-2xl sm:text-3xl font-extrabold text-ink mt-1">
                 From mathematical equations to commercial SaaS software

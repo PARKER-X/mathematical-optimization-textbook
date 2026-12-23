@@ -39,11 +39,13 @@ const WITH_EXERCISES = new Set([
   "NLP-02", "NLP-03", "NLP-05", "NLP-07", "NLP-11", "NLP-09",
   "NET-01", "APP-01", "APP-04", "UNC-02", "BIG-01", "DYN-01", "STO-01", "GAM-04", "BIG-06",
   "SOL-02", "SOL-03", "SOL-04",
+  "PROD-14",
 ]);
 
 /**
  * Chapters written before the rebuild. Those that have exercises may keep their quizzes until then, and code may
  * still stand in the text. Take an ID out when its chapter is rebuilt. Never add one.
+ * PROD-14 is the exception: the owner wanted the first version of PROD-03 back as it was, quizzes and exercises included.
  */
 const NOT_REBUILT = new Set([
   "START-01", "START-02", "FND-01", "FND-02", "FND-04", "FND-05", "FND-06",
@@ -52,7 +54,7 @@ const NOT_REBUILT = new Set([
   "NLP-01", "NLP-02", "NLP-03", "NLP-05", "NLP-07", "NLP-11", "NLP-09", "BIG-09",
   "NET-01", "APP-01", "APP-04", "UNC-02", "BIG-01", "DYN-01", "STO-01", "GAM-04", "BIG-06",
   "SOL-01", "SOL-02", "SOL-03", "SOL-04", "SOL-08",
-  "PROD-05",
+  "PROD-05", "PROD-14",
 ]);
 
 /** What each frontmatter field must look like. No other field is allowed. */
