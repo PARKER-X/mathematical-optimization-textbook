@@ -34,7 +34,7 @@ export function NumericCheck({
   };
 
   return (
-    <div className="not-prose brutal-card my-7 p-5 space-y-3">
+    <div className="no-print not-prose brutal-card my-7 p-5 space-y-3">
       <div className="flex items-center justify-between gap-2 border-b border-hairline pb-2">
         <div className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-ink">
           <Calculator className="h-4 w-4 text-[#0d9488] dark:text-[#5eead4]" />

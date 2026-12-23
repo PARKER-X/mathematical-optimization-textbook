@@ -6,7 +6,7 @@ import ts from "typescript";
 /**
  * Puts the code that runs beside a page, in web workers, into public/workers/, with the HiGHS solver it uses. Next.js
  * can only make workers of the old kind, which cannot run Python. So these files are not bundled: each one only loses
- * its types, and `npm run code` tries the same code. Runs before `npm run dev` and `npm run build`.
+ * its types, and `npm run code` tries the same code. `npm run dev` and `npm run build` do this first.
  */
 
 const SOURCE = "src/lib";

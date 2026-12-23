@@ -214,6 +214,9 @@ function checkChapter(chapter, source, targets, diagrams, shownFiles) {
       if (/(?<!\\)\$/.test(raw())) report(line, "a $ that is not part of a formula; write \\$ for dollars");
       const command = /\\[a-zA-Z]{2,}/.exec(node.value);
       if (command) report(line, `${command[0]} is outside a formula`);
+    } else if (node.type === "inlineCode") {
+      const formula = /\\[a-zA-Z]{2,}|^\$.*\D\$$/.exec(node.value);
+      if (formula) report(line, `"${node.value}" is shown as code; put the formula between $ signs without the backticks`);
     } else if (node.type === "code") {
       if (!NOT_REBUILT.has(id) && CODE_LANGUAGES.test(node.lang ?? "")) {
         report(line, `put this code in a file in code/${chapter.slug}/ and show it with <PythonCode file="..." />`);

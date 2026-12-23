@@ -147,7 +147,7 @@ Combine <Ref to="DYN-01" />'s Dynamic Programming with Section 1's Markov chains
 For a fixed stationary policy $\pi(s)$, its value vector $V^\pi$ solves the linear system $V^\pi(s) = R(s, \pi(s)) + \gamma \sum_{s'} P(s' \mid s, \pi(s)) V^\pi(s')$. Assuming **bounded rewards $|R(s, a)| \le M < \infty$** (which holds automatically for finite state/action spaces) and discount factor $\gamma \in [0, 1)$, the unique finite optimal value function $V^*$ satisfies the nonlinear **Bellman Optimality Equation**:
 
 <EquationBlock
-  tex="V^*(s) = \max_{a \in \mathcal{A}(s)} \left\{ R(s, a) + \gamma \sum_{s' \in \mathcal{S}} P(s' \mid s, a) V^*(s') \right\} \qquad \forall s \in \mathcal{S}\; \big(|R(s,a)| \le M,\; \gamma \in [0,1)\big)"
+  tex="\begin{aligned} V^*(s) &= \max_{a \in \mathcal{A}(s)} \left\{ R(s, a) + \gamma \sum_{s' \in \mathcal{S}} P(s' \mid s, a) V^*(s') \right\} \quad \forall s \in \mathcal{S} \\ & \big(|R(s,a)| \le M,\; \gamma \in [0,1)\big) \end{aligned}"
   caption="Infinite-horizon discounted Bellman Optimality Equation for bounded rewards (gamma-contraction in l_infinity)."
 />
 
@@ -181,7 +181,7 @@ Every discounted MDP can also be solved **globally as a single Linear Program** 
 - **Dual LP (Discounted Occupancy Measures $x(s, a) \ge 0$):** Dual variable $x(s, a)$ equals the expected discounted time spent in $(s, a)$ starting from initial distribution $\alpha$:
 
 <EquationBlock
-  tex="\max_{x \ge 0} \sum_{s, a} R(s, a) x(s, a) \quad \text{s.t.} \quad \sum_{a \in \mathcal{A}(s')} x(s', a) - \gamma \sum_{s, a} P(s' \mid s, a) x(s, a) = \alpha_{s'} \quad \forall s' \in \mathcal{S}"
+  tex="\begin{aligned} \max_{x \ge 0} \quad & \sum_{s, a} R(s, a) x(s, a) \\ \text{s.t.} \quad & \sum_{a \in \mathcal{A}(s')} x(s', a) - \gamma \sum_{s, a} P(s' \mid s, a) x(s, a) = \alpha_{s'} \quad \forall s' \in \mathcal{S} \end{aligned}"
   label="mdp-dual-lp"
   caption="Dual LP of an MDP: flow conservation of discounted occupancy measures x(s, a), recovering policy pi*(a|s) = x(s,a) / sum_a' x(s,a')."
 />

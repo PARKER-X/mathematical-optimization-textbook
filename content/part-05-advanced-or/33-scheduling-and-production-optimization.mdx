@@ -72,7 +72,7 @@ For large engineering projects with precedence DAG $(V, E)$ (no machine contenti
 If task $j$ can be accelerated by $y_j \in [0, u_j]$ days (with maximum crash bound $u_j \le p_j$ so crashed duration $p_j - y_j \ge 0$ stays non-negative) at daily overtime cost $c_j$, finding the cheapest schedule that hits deadline $D$ is a **pure LP**:
 
 <EquationBlock
-  tex="\min_{s \ge 0,\, y} \sum_{j} c_j y_j \quad \text{s.t.} \quad 0 \le y_j \le u_j \le p_j \;\forall j, \qquad s_k \ge s_j + (p_j - y_j) \;\forall (j \prec k), \qquad s_j + (p_j - y_j) \le D"
+  tex="\begin{aligned} \min_{s \ge 0,\, y} \quad & \sum_{j} c_j y_j \\ \text{s.t.} \quad & 0 \le y_j \le u_j \le p_j && \forall j, \\ & s_k \ge s_j + (p_j - y_j) && \forall (j \prec k), \\ & s_j + (p_j - y_j) \le D && \forall j \end{aligned}"
   caption="PERT/CPM Project Crashing LP with non-negative crashed durations u_j <= p_j (duals reveal which critical activities to expedite)."
 />
 

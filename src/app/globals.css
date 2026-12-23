@@ -147,6 +147,11 @@ body {
     margin: 20mm 18mm 22mm 18mm;
   }
 
+  /* Every size on a page follows this one: 14px is 10.5pt on paper */
+  html {
+    font-size: 14px;
+  }
+
   body {
     background: #ffffff !important;
     background-image: none !important;
@@ -166,12 +171,25 @@ body {
   .brutal-card {
     box-shadow: none !important;
     border: 1px solid #d4d4d8 !important;
+    /* A box that continues on the next page is closed at the end of this one */
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
 
   /* Paper cannot scroll */
   .shiki-wrapper pre {
     overflow: visible;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  :has(> table) {
+    overflow: visible !important;
+  }
+
+  th,
+  td {
+    padding: 0.4rem 0.5rem !important;
   }
 
   article {
@@ -182,7 +200,7 @@ body {
 
   pre,
   blockquote,
-  table,
+  tr,
   .math-block,
   .academic-callout {
     break-inside: avoid;

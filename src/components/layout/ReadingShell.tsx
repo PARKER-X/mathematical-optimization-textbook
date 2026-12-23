@@ -103,7 +103,7 @@ export function ReadingShell({
       </div>
 
       <div
-        className={`mx-auto flex w-full max-w-[1400px] flex-1 px-4 sm:px-6 py-6 ${
+        className={`mx-auto flex w-full max-w-[1400px] flex-1 px-4 sm:px-6 py-6 print:p-0 ${
           leftCollapsed ? "gap-3" : "gap-5"
         }`}
       >

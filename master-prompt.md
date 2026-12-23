@@ -229,6 +229,8 @@ Use the running cases from `roadmap.md` with exactly the data given there. Intro
 
 **Useful components.** `Definition`, `Theorem`, `Proof`, `Derivation`, `WorkedExample`, `NumericalSolution`, `ImportantNote`, `CommonMistake`, `ChapterSummary`, `EquationBlock`, `PythonCode`, `AnnotatedCodeExplorer`, `SolverLab`, `MermaidDiagram`, and the interactives in `src/components/widgets.tsx`. Use callout boxes sparingly: a page of boxes has no main line.
 
+**Formulas on paper.** A page also becomes part of the book PDF, where nothing scrolls. Write a model with an objective and constraints on several lines with `\begin{aligned}`, one constraint per line, and keep tables to five or six columns.
+
 **Derivations.** Write a derivation, a proof or a method that goes step by step like this:
 
 ```mdx

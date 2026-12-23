@@ -91,7 +91,8 @@ Let $x_{e,d,s} \in \{0, 1\}$ equal $1$ if employee $e \in \mathcal{E}$ works shi
   tex="\begin{aligned}
 \min_{x \in \{0,1\}} \quad & \sum_{e,d,s} w_{e,d,s}^{\text{pref}} x_{e,d,s} + \lambda \left(H_{\max}^{\text{worked}} - H_{\min}^{\text{worked}}\right) \\
 \text{s.t.} \quad & \sum_{e \in \mathcal{E}} x_{e,d,s} = R_{d,s} \;\;\forall d,s, \qquad \sum_{s} x_{e,d,s} \le 1 \;\;\forall e,d \\
-& x_{e,d,\text{night}} + x_{e,d+1,\text{morning}} \le 1 \;\;\forall e,\, d \le D-2, \qquad \sum_{d,s} h_s x_{e,d,s} \le H_{\text{cap}} \;\;\forall e
+& x_{e,d,\text{night}} + x_{e,d+1,\text{morning}} \le 1 \;\;\forall e,\, d \le D-2 \\
+& \sum_{d,s} h_s x_{e,d,s} \le H_{\text{cap}} \;\;\forall e
 \end{aligned}"
   label="clinic-roster"
   caption="RosterPulse CP-SAT integer formulation balancing exact shift coverage, single-shift-per-day, anti-clopening rest, weekly hour caps, and fairness spread."
