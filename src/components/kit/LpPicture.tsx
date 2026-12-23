@@ -96,7 +96,7 @@ function position(point: Point): Position {
 }
 
 /** How far each axis goes: past every corner, and past where the constraints meet the axes if the region is open or empty. */
-function viewOf(problem: LinearProgram): Position {
+export function viewOf(problem: LinearProgram, room = 1.12): Position {
   const points = corners(problem).map(position);
   const closed = simplex({ ...problem, goal: "max", objective: [ONE, ONE] }).status === "optimal";
   const furthest = [0, 1].map((axis) =>
@@ -108,5 +108,5 @@ function viewOf(problem: LinearProgram): Position {
   );
   const largest = Math.max(...furthest) || 1;
   // Close to square axes are drawn square, so that slopes look right
-  return furthest.map((value) => Number(((value > largest / 2.5 ? largest : value || largest) * 1.12).toPrecision(3))) as Position;
+  return furthest.map((value) => Number(((value > largest / 2.5 ? largest : value || largest) * room).toPrecision(3))) as Position;
 }

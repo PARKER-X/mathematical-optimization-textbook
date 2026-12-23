@@ -97,6 +97,11 @@ body {
   white-space: nowrap;
 }
 
+/* A heading in capitals must not turn the x of a formula into X */
+.katex {
+  text-transform: none;
+}
+
 .prose code::before,
 .prose code::after {
   content: none !important;
@@ -198,13 +203,25 @@ body {
     padding: 0 !important;
   }
 
-  pre,
   blockquote,
   tr,
+  .long-block table,
+  .katex-display,
   .math-block,
-  .academic-callout {
+  .academic-callout:not(.long-block) {
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  /* These can be longer than what is left of a page. They go on overleaf, a few lines at a time */
+  pre,
+  .long-block {
+    orphans: 4;
+    widows: 4;
+  }
+
+  .long-block > :first-child {
+    break-after: avoid;
   }
 
   h1,

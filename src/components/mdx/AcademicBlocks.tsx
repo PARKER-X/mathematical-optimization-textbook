@@ -96,7 +96,7 @@ export function Step({ title, children }: { title: string; children: React.React
 
 export function WorkedExample({ id, title, number, children }: BlockProps) {
   return (
-    <div id={id} className="academic-callout scroll-mt-20 brutal-card my-8 overflow-hidden">
+    <div id={id} className="academic-callout long-block scroll-mt-20 brutal-card my-8 overflow-hidden">
       <div className="flex items-center gap-2 border-b-[1.5px] border-[var(--border-color)] bg-[#ede8da]/75 dark:bg-[#22252c] px-5 sm:px-6 py-3 font-mono text-xs font-bold uppercase tracking-wider text-ink">
         <Lightbulb className="h-4 w-4 text-[#d97706] dark:text-[#fcd34d]" />
         <span>

@@ -10,26 +10,31 @@ import { AtStep, Steps } from "@/components/kit/Steps";
 import { Columns, Widget } from "@/components/kit/Widget";
 import { explainStep } from "@/lib/or/explain";
 import type { Fraction } from "@/lib/or/fraction";
-import { show, showName, showPoint } from "@/lib/or/notation";
+import { equations, matrixForm } from "@/lib/or/basis";
+import { show, showName, showPoint, showSum } from "@/lib/or/notation";
 import { type LinearProgram, planOf, type Rule, simplex, type Solution } from "@/lib/or/simplex";
 
-const WORKSHOP = "max 40x1 + 30x2; 2x1 + x2 <= 10; x1 + 2x2 <= 11";
+const WORKSHOP = "max 40x1 + 50x2; 2x1 + x2 <= 100; x1 + 2x2 <= 80";
 
 const PRESETS: Preset[] = [
-  { label: "Workshop", text: WORKSHOP },
-  { label: "Two best corners", text: "max 40x1 + 20x2; 2x1 + x2 <= 10; x1 + 2x2 <= 11" },
-  { label: "Step of length zero", text: "max 3x1 + 2x2; x1 <= 4; x1 + x2 <= 4; 2x1 + x2 <= 8" },
-  { label: "Unbounded", text: "max 2x1 + x2; x1 - 2x2 <= 2; -x1 + x2 <= 3" },
-  { label: "Two phases", text: "min 2x1 + 3x2; x1 + x2 >= 4; x1 + 3x2 >= 6" },
-  { label: "Impossible", text: "max 40x1 + 30x2; 2x1 + x2 <= 10; x1 >= 6" },
-  { label: "Three variables", text: "max 5x1 + 4x2 + 3x3; 2x1 + 3x2 + x3 <= 5; 4x1 + x2 + 2x3 <= 11; 3x1 + 4x2 + 2x3 <= 8" },
-  { label: "Cycling", text: "max 10x1 - 57x2 - 9x3 - 24x4; 0.5x1 - 5.5x2 - 2.5x3 + 9x4 <= 0; 0.5x1 - 1.5x2 - 0.5x3 + x4 <= 0; x1 <= 1" },
+  { label: "Two products", text: WORKSHOP },
+  { label: "Three products", text: "max 40x1 + 50x2 + 60x3; 2x1 + x2 + 2x3 <= 100; x1 + 2x2 + 2x3 <= 80; x1 + x3 <= 30" },
+  { label: "Two best corners", text: "max 40x1 + 80x2; 2x1 + x2 <= 100; x1 + 2x2 <= 80" },
+  { label: "Unbounded", text: "max 40x1 + 50x2; 2x1 - x2 <= 100; x1 - 2x2 <= 80" },
+  { label: "Overtime without a limit", text: "max 40x1 + 50x2 - 8u - 15v; 2x1 + x2 - u <= 100; x1 + 2x2 - v <= 80" },
+  { label: "Step of length zero", text: "max 40x1 + 50x2; x2 <= 40; 2x1 + x2 <= 100; x1 + 2x2 <= 80" },
+  { label: "Cycling", text: "max x1 - 2x2 - 2x4; 0.5x1 - 3.5x2 - 2x3 + 4x4 <= 0; 0.5x1 - x2 - 0.5x3 + 0.5x4 <= 0; x1 <= 1" },
+  { label: "No corner to start from", text: "max 40x1 + 50x2; 2x1 + x2 <= 100; x1 + 2x2 <= 80; x1 + x2 >= 50" },
+  { label: "Impossible", text: "max 40x1 + 50x2; 2x1 + x2 <= 100; x1 >= 60" },
 ];
+
+type View = "equations" | "tableau" | "matrices";
 
 /** The simplex method on the reader's own problem, in exact fractions: picture, tableau and reason in step. */
 export function SimplexVertexViz({ problem: initial = WORKSHOP }: { problem?: string }) {
   const { text, problem, error, start, edit } = useProblem(initial, { variables: [1, 6], constraints: 8 });
   const [rule, setRule] = useState<Rule>("largest");
+  const [view, setView] = useState<View>("tableau");
   const [step, setStep] = useState(0);
   const solution = useMemo(() => problem && simplex(problem, rule), [problem, rule]);
 
@@ -42,6 +47,7 @@ export function SimplexVertexViz({ problem: initial = WORKSHOP }: { problem?: st
       title="The simplex method, step by step"
       about="Change the problem and watch the method walk from corner to corner. All numbers are exact."
       tries={[
+        "Show the same step as equations, as a tableau and as matrices. The numbers are the same three times.",
         "Type your own problem, or change one number in this one and step through it again.",
         "Choose “Step of length zero”. In the second step the basis changes, but the point stays where it is.",
         "Choose “Cycling” and go to the end: the method would go round for ever. Then switch to Bland's rule, which reaches the optimum.",
@@ -87,7 +93,18 @@ export function SimplexVertexViz({ problem: initial = WORKSHOP }: { problem?: st
           </>
         )}
       />
-      <AtStep step={at} last={last}>{(step) => <Tableau problem={problem} solution={solution} step={step} />}</AtStep>
+      <Choice
+        label="Show this step as"
+        value={view}
+        options={{ equations: "Equations", tableau: "Tableau", matrices: "Matrices" }}
+        onChange={setView}
+      />
+      <AtStep step={at} last={last}>
+        {(step) => {
+          const Shown = { equations: Equations, tableau: Tableau, matrices: Matrices }[view];
+          return <Shown problem={problem} solution={solution} step={step} />;
+        }}
+      </AtStep>
     </Widget>
   );
 }
@@ -127,8 +144,84 @@ function edgeOfView(scale: Scale, from: Fraction[], direction: Fraction[]) {
   return from.map((value, axis) => value.plus(direction[axis].times(Number(length))));
 }
 
+interface StepProps {
+  problem: LinearProgram;
+  solution: Solution;
+  step: number;
+}
+
+/** The basic variables and the objective, written with the variables that are zero. */
+function Equations({ solution: { columns, steps }, step }: StepProps) {
+  const { phase, basis, rows, rhs, reducedCosts, value } = steps[step];
+  const outside = columns.map((_, j) => j).filter((j) => !basis.includes(j) && (phase === 1 || columns[j].kind !== "artificial"));
+  const names = outside.map((j) => columns[j].name);
+  const line = (name: string, start: Fraction, coefficients: Fraction[]) => {
+    const rest = showSum(coefficients, names);
+    const joined = rest === "0" ? "" : rest.startsWith("−") ? ` − ${rest.slice(1)}` : ` + ${rest}`;
+    return { name, text: `${show(start)}${joined}` };
+  };
+  const lines = [
+    line(phase === 1 ? "W" : "Z", value, outside.map((j) => reducedCosts[j])),
+    ...basis.map((basic, i) => line(columns[basic].name, rhs[i], outside.map((j) => rows[i][j].negated()))),
+  ];
+  return (
+    <div className="space-y-1.5 print:break-inside-avoid">
+      <div className="overflow-x-auto" tabIndex={0} role="group" aria-label="Equations of this step">
+        <table className="font-mono text-xs text-ink">
+          <tbody>
+            {lines.map(({ name, text }) => (
+              <tr key={name} className="first:border-b first:border-hairline">
+                <th scope="row" className="py-1.5 pr-2 text-right">{showName(name)}</th>
+                <td className="whitespace-nowrap py-1.5">= {text}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[11px] text-muted">
+        The variables on the right are all zero now, so the first number of each line is its present value.
+      </p>
+    </div>
+  );
+}
+
+/** The same step worked out from the original data and the list of basic variables. */
+function Matrices({ problem, solution, step }: StepProps) {
+  const { columns, steps } = solution;
+  const { phase, basis, move } = steps[step];
+  const { B, inverse, rhs, prices, reducedCosts, rows } = matrixForm(problem, solution, steps[step]);
+  const { b, costs } = equations(problem, solution, phase);
+  const outside = columns.map((_, j) => j).filter((j) => !basis.includes(j) && (phase === 1 || columns[j].kind !== "artificial"));
+  const names = basis.map((j) => showName(columns[j].name)).join(", ");
+  const entering = move.kind === "pivot" || move.kind === "unbounded" ? move.entering : null;
+  const column = (values: Fraction[]) => values.map((value) => [value]);
+  const line = "flex flex-wrap items-center gap-x-2 gap-y-1";
+  return (
+    <div className="space-y-3 font-mono text-xs text-ink print:break-inside-avoid">
+      <p className={line}>B = <Matrix rows={B} label="The basis matrix" /> with the columns of {names}</p>
+      <p className={line}>B⁻¹ = <Matrix rows={inverse} label="Its inverse" /></p>
+      <p className={line}>values: B⁻¹ b = B⁻¹ <Matrix rows={column(b)} label="The right-hand sides" /> = <Matrix rows={column(rhs)} label="The values of the basic variables" /></p>
+      <p className={line}>prices: yᵀ = <Matrix rows={[basis.map((j) => costs[j])]} label="Their costs" /> B⁻¹ = <Matrix rows={[prices]} label="The prices" /></p>
+      <p className={line}>
+        reduced costs c̄ⱼ = cⱼ − yᵀAⱼ: {outside.map((j) => `${showName(columns[j].name)}: ${show(reducedCosts[j])}`).join(", ") || "none"}
+      </p>
+      {entering !== null && (
+        <p className={line}>direction for {showName(columns[entering].name)}: d = B⁻¹Aⱼ = <Matrix rows={column(rows.map((row) => row[entering]))} label="The direction" /></p>
+      )}
+    </div>
+  );
+}
+
+function Matrix({ rows, label }: { rows: Fraction[][]; label: string }) {
+  return (
+    <span role="img" aria-label={`${label}: ${rows.map((row) => row.map(show).join(", ")).join("; ")}`} className="inline-grid gap-x-3 rounded-sm border-x-[1.5px] border-ink px-1.5 py-0.5 text-right" style={{ gridTemplateColumns: `repeat(${rows[0]?.length ?? 1}, auto)` }}>
+      {rows.flatMap((row, i) => row.map((value, j) => <span key={`${i} ${j}`}>{show(value)}</span>))}
+    </span>
+  );
+}
+
 /** Laid out as in the text: the objective row holds the reduced costs with their signs turned round. */
-function Tableau({ problem, solution, step }: { problem: LinearProgram; solution: Solution; step: number }) {
+function Tableau({ problem, solution, step }: StepProps) {
   const { columns, steps } = solution;
   const { phase, basis, rows, rhs, reducedCosts, value, move } = steps[step];
   const entering = "entering" in move ? move.entering : -1;

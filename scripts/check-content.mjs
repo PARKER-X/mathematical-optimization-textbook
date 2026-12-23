@@ -39,7 +39,7 @@ const BANNED = {
  */
 const NOT_REBUILT = new Set([
   "START-01", "START-02", "FND-01", "FND-02", "FND-04", "FND-05", "FND-06",
-  "LP-01", "LP-03", "LP-04", "LP-05", "LP-06", "LP-08", "LP-09", "LP-10",
+  "LP-01", "LP-03", "LP-04", "LP-06", "LP-08", "LP-09", "LP-10",
   "IP-01", "IP-02", "IP-03", "IP-05", "IP-06", "IP-07", "IP-08",
   "NLP-01", "NLP-02", "NLP-03", "NLP-05", "NLP-07", "NLP-11", "NLP-09", "BIG-09",
   "NET-01", "APP-01", "APP-04", "UNC-02", "BIG-01", "DYN-01", "STO-01", "GAM-04", "BIG-06",

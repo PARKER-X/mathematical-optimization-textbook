@@ -1,321 +1,620 @@
 ---
 id: LP-05
-title: "Simplex Algorithm — First Principles"
+title: "The Simplex Method"
 slug: "simplex-algorithm-first-principles"
-description: "Deriving the Simplex algorithm from Basic Feasible Solutions, reduced costs, minimum ratio tests, pivot operations, degeneracy, and Bland's rule."
+description: "How to improve a plan one corner at a time until nothing can beat it: reduced costs, the ratio test, tableaus and matrices, with proofs, code and what goes wrong."
 learningObjectives:
-  - "Identify Basic Feasible Solutions (BFS) and basis matrices B."
-  - "Compute reduced costs and perform Simplex pivots by hand."
-  - "Explain degeneracy, cycling, and Bland's anti-cycling rule."
+  - "Improve a production plan by hand and prove that the last one is best."
+  - "Derive reduced costs and the ratio test, and say what each number means."
+  - "Carry out the method as equations, as a tableau and with matrices."
+  - "Recognize unbounded problems, ties and steps of length zero, and know what to do about them."
+  - "Write the method in code, check a solver's answer, and explain it to a colleague."
 prerequisites:
   - "[[LP-04|title]]"
-readingTime: "30 min"
+  - "[[FND-02|title]]"
+readingTime: "60 min"
 ---
 
-## 1. Geometry to Algebra: Walking Between Vertices
+## Forty pumps, and a better offer
 
-In $n=1000$ dimensions, we cannot list all vertices. **Simplex** starts at one vertex (BFS) and walks along improving edges until no improving edge exists.
+The Apex workshop makes valves and pumps. A valve earns 40 USD and needs 2 hours of machining and 1 hour of assembly. A pump earns 50 USD and needs 1 hour of machining and 2 hours of assembly. This week there are 100 machining hours and 80 assembly hours. What should the workshop make?
 
-<SimplexVertexViz problem="max 40x1 + 30x2; 2x1 + x2 <= 10; x1 + 2x2 <= 11" />
+With two products you can draw the answer, as in <Ref to="LP-03" />. With two hundred products there is nothing to draw. We need a way to find the best plan from the numbers alone, and it should also convince us that no better plan exists. Let us look for one by doing what a sensible manager would do: start with any plan and improve it.
 
-## 2. Deriving Reduced Costs and the Ratio Test
+Start by making nothing. The profit is 0 USD, and all 100 machining hours and 80 assembly hours are idle.
 
-Partition $A = [B \mid N]$ where $B \in \mathbb{R}^{m \times m}$ is invertible, and $x = (x_B, x_N)$. From $Bx_B + Nx_N = b$:
-$$x_B = B^{-1}b - B^{-1}N x_N.$$
-Substituting into $Z = c_B^T x_B + c_N^T x_N$ gives:
+A pump earns more than a valve, so make pumps. How many? The machining hours would last for 100 pumps. The assembly hours last for only 80 / 2 = 40. Assembly runs out first, so we make 40 pumps. The profit is 2,000 USD, and 60 machining hours are still idle.
+
+Now we seem to be stuck. Every assembly hour is taken, and a valve needs one. But we could give up some pumps. One valve needs 1 assembly hour, which is half a pump. So a valve brings in 40 USD and costs us half a pump, 25 USD. The trade earns 15 USD.
+
+Look at that number again. On paper a valve is worth 40 USD. In this plan it is worth 15 USD, because it pushes something else out. This difference, between what a thing earns and what it earns after paying for what it pushes out, is the idea that the whole method rests on.
+
+How many valves should we trade for? Each one uses 2 machining hours, but the half pump we give up returns half an hour, so it takes 1.5 of the 60 idle hours. They last for 60 / 1.5 = 40 valves. The pumps would last longer: at half a pump per valve, 40 pumps are enough for 80 valves. So machining runs out first, after 40 valves. We now make 40 valves and 20 pumps, and the profit is 2,000 + 40 × 15 = 2,600 USD.
+
+Can we go on? No hour is idle any more, so the only thing left to try is to use the hours differently, by leaving one of them idle.
+
+- Leave 1 machining hour idle and keep assembly full. That means 2/3 of a valve less and 1/3 of a pump more. This fits, because the pumps then take exactly the assembly hours that the valves give back, and machining needs 2 × 2/3 − 1/3 = 1 hour less. The profit changes by −80/3 + 50/3 = −10 USD.
+- Leave 1 assembly hour idle and keep machining full. In the same way, that means 1/3 of a valve more and 2/3 of a pump less. The profit changes by 40/3 − 100/3 = −20 USD.
+
+Both trades lose money. No small change helps. Still, a careful reader should not be satisfied yet. We have only looked at small changes around one plan. Perhaps a completely different plan is better, and we would have to get worse first to reach it. The next section shows that this cannot happen, and why.
+
+## The same story as equations
+
+Let $x_1$ be the number of valves and $x_2$ the number of pumps. Let $s_1$ and $s_2$ be the idle hours of machining and assembly. These are the slack variables from <Ref to="LP-04" />. Writing down what is idle, and the profit $Z$, gives
+
+$$
+\begin{aligned}
+Z &= 40x_1 + 50x_2 \\
+s_1 &= 100 - 2x_1 - x_2 \\
+s_2 &= 80 - x_1 - 2x_2
+\end{aligned}
+$$
+
+and all four variables must be zero or more. The variables on the right are zero in our first plan, so the plan can be read off directly: $s_1 = 100$, $s_2 = 80$ and $Z = 0$.
+
+Making pumps until assembly runs out means that $x_2$ rises from zero and $s_2$ falls to zero. The two change places. So solve the last equation for $x_2$, which gives $x_2 = 40 - \tfrac{1}{2}x_1 - \tfrac{1}{2}s_2$, and put this into the other two:
+
+$$
+\begin{aligned}
+Z &= 2000 + 15x_1 - 25s_2 \\
+s_1 &= 60 - \tfrac{3}{2}x_1 + \tfrac{1}{2}s_2 \\
+x_2 &= 40 - \tfrac{1}{2}x_1 - \tfrac{1}{2}s_2
+\end{aligned}
+$$
+
+Again the variables on the right are zero, and the plan is $s_1 = 60$, $x_2 = 40$ and $Z = 2000$. The 15 USD that we worked out for a valve stands in the first line. The 1.5 machining hours and the half pump stand below it. Rewriting the equations did the bookkeeping for us.
+
+Now $x_1$ rises until $s_1$ is zero. Solve the middle equation for $x_1$ and substitute once more:
+
+$$
+\begin{aligned}
+Z &= 2600 - 10s_1 - 20s_2 \\
+x_1 &= 40 - \tfrac{2}{3}s_1 + \tfrac{1}{3}s_2 \\
+x_2 &= 20 + \tfrac{1}{3}s_1 - \tfrac{2}{3}s_2
+\end{aligned}
+$$
+
+The first line answers the careful reader. It is not an estimate that holds near our plan. It is the equation $Z = 40x_1 + 50x_2$ written with other letters, so it is true for every plan, however different. Take 30 valves and 25 pumps. That plan leaves 15 machining hours and 0 assembly hours idle, and the line gives 2600 − 10 × 15 = 2,450 USD. Counting directly gives 30 × 40 + 25 × 50 = 2,450 USD as well.
+
+Idle hours cannot be negative. So every plan earns 2,600 USD minus something that is zero or more. No plan can earn more than 2,600 USD, and only the plan with no idle hours earns exactly that. The question from the start is answered: make 40 valves and 20 pumps.
+
+What we have just done is the **simplex method**. Write the problem so that the variables on the right are zero. If one of them would improve the objective, raise it until another variable runs out, and let the two change places. Stop when none would. The rest of this chapter shows why this works for any number of variables, how to organize the arithmetic, how to write it as code, and what can go wrong.
+
+<EdgeWalkViz />
+
+## Why walk, when the corners could be listed?
+
+In the picture of the workshop's plans, each of our three plans was a corner: (0, 0), then (0, 40), then (40, 20). That is no accident. To say it for any problem we need a few words.
+
+Take a problem with $m$ equations in $n$ variables, slacks included, and write it as
+
+$$
+\text{maximize } c^T x \quad \text{subject to} \quad Ax = b, \quad x \ge 0.
+$$
+
+For the workshop $m = 2$ and $n = 4$. We assume that no equation is a combination of the others. That always holds when each row has a slack of its own.
+
+<Definition label="basis" title="Basis, basic and nonbasic variables">
+A **basis** is a choice of $m$ columns of $A$ that are linearly independent. The matrix $B$ made of these columns then has an inverse. The variables of these columns are **basic**, the others are **nonbasic**. Setting all nonbasic variables to zero leaves the equations $Bx_B = b$ with exactly one solution, $x_B = B^{-1}b$. The point found this way is a **basic solution**. If it also has $x_B \ge 0$, it is a **basic feasible solution**.
+</Definition>
+
+In the last set of equations above, $x_1$ and $x_2$ are basic and $s_1$ and $s_2$ are nonbasic. In general the basic variables are the ones alone on the left, and the nonbasic variables are the ones on the right, which are zero.
+
+<Theorem label="corners" title="Basic feasible solutions are the corners">
+A feasible point of $Ax = b$, $x \ge 0$ is a basic feasible solution exactly when it is a corner of the feasible region, that is, when it is not halfway between two other feasible points.
+</Theorem>
+
+<Proof>
+Let $x$ be a basic feasible solution, and suppose it is halfway between the feasible points $u$ and $v$. Where $x$ is zero, $u$ and $v$ must be zero too, because two numbers that are zero or more have the average zero only if both are zero. So $u$ and $v$ also have all nonbasic variables at zero. But then $Bu_B = b$ and $Bv_B = b$, and this system has only one solution. So $u = v = x$, and $x$ is a corner.
+
+Now let $x$ be a corner, and look at the columns of its positive variables. If they were dependent, some $w \ne 0$ that is zero wherever $x$ is zero would satisfy $Aw = 0$. For a small enough $\varepsilon > 0$, both $x + \varepsilon w$ and $x - \varepsilon w$ would be feasible, with $x$ halfway between them. That is impossible for a corner, so the columns are independent. If there are fewer than $m$ of them, add other columns of $A$ until there are $m$ independent ones. This is a basis, and $x$ is its basic solution.
+</Proof>
+
+A problem that has an optimum also has one at a corner, as <Ref to="FND-04" /> shows. So we could work out every basic solution, drop the ones with a negative variable, and take the best of the rest. For the workshop there are six ways to choose two of four variables:
+
+| Basic variables | Plan $(x_1, x_2)$ | Idle hours $(s_1, s_2)$ | Profit |
+| :--- | :--- | :--- | ---: |
+| $s_1, s_2$ | $(0, 0)$ | $(100, 80)$ | 0 |
+| $x_2, s_1$ | $(0, 40)$ | $(60, 0)$ | 2,000 |
+| $x_1, s_2$ | $(50, 0)$ | $(0, 30)$ | 2,000 |
+| $x_1, x_2$ | $(40, 20)$ | $(0, 0)$ | 2,600 |
+| $x_2, s_2$ | $(0, 100)$ | $(0, -120)$ | not feasible |
+| $x_1, s_1$ | $(80, 0)$ | $(-60, 0)$ | not feasible |
+
+This works for six. A problem with 50 products and 50 limits has 100 variables, and the number of ways to choose 50 of them is about $1.0 \times 10^{29}$. A computer that checked a billion choices every second would need about $3.2 \times 10^{12}$ years. Listing corners is hopeless, and most of the work would be wasted on plans that are bad or impossible.
+
+The simplex method visits a few corners and ignores the rest. It can do so for two reasons that we now prove: from any corner it can see which neighbor is better, and when no neighbor is better, nothing is.
+
+## What one more unit is really worth
+
+In the workshop we found the 15 USD by thinking about half a pump. Here is the same thought for any basis. Split the variables into basic ones $x_B$ and nonbasic ones $x_N$, and split the columns of $A$ and the profits $c$ in the same way.
+
+<Derivation title="The objective, seen from any corner">
+<Step title="Solve the equations for the basic variables">
+The equations say $Bx_B + Nx_N = b$. The matrix $B$ has an inverse, so
+
+$$
+x_B = B^{-1}b - B^{-1}N x_N.
+$$
+
+This holds for every solution of the equations, not only at our corner. At the corner $x_N = 0$, and what remains is $x_B = B^{-1}b$.
+</Step>
+<Step title="Put this into the objective">
+Replace $x_B$ in $Z = c_B^T x_B + c_N^T x_N$ and collect what multiplies $x_N$:
+
+$$
+\begin{aligned}
+Z &= c_B^T B^{-1}b - c_B^T B^{-1}N x_N + c_N^T x_N \\
+&= c_B^T B^{-1}b + \left(c_N^T - c_B^T B^{-1}N\right) x_N.
+\end{aligned}
+$$
+</Step>
+<Step title="Give the repeated part a name">
+The product $c_B^T B^{-1}$ appears twice and does not depend on $x_N$. Call it $y^T$. It has one entry for each equation, so one for each resource. With $A_j$ for the column of variable $x_j$, the number in front of $x_j$ becomes
+
+$$
+\bar{c}_j = c_j - y^T A_j, \qquad y^T = c_B^T B^{-1}.
+$$
+</Step>
+</Derivation>
 
 <EquationBlock
-  tex="Z = c_B^T B^{-1}b + \left(c_N^T - c_B^T B^{-1} N\right) x_N"
   label="reduced-cost"
-  caption="Simplex objective in terms of non-basic variables; the coefficient vector is the reduced cost."
+  tex="Z = y^T b + \sum_{j \text{ nonbasic}} \bar{c}_j\, x_j, \qquad \bar{c}_j = c_j - y^T A_j"
+  caption="The objective, written with the nonbasic variables. It holds for every x with Ax = b."
 />
 
-<Derivation title="One complete simplex pivot">
-<Step title="Check whether this corner is optimal">
-In <Ref to="#reduced-cost" />, the number that multiplies a non-basic variable $x_j$ is its reduced cost, where $a_j$ is its column in $A$:
+The number $\bar{c}_j$ is the **reduced cost** of $x_j$. It says how much the objective changes for each unit of $x_j$, after the basic variables have made room for it.
+
+The vector $y$ deserves a moment, because it explains the formula in words. At the corner with 40 pumps, the basic variables are $s_1$ and $x_2$, and the formula gives $y = (0, 25)$. Read these as prices for an hour. An assembly hour is worth 25 USD to this plan, because it makes half a pump. A machining hour is worth 0 USD, because there are idle ones. Now charge a valve for the hours it takes at these prices: 2 × 0 + 1 × 25 = 25 USD. It earns 40 USD, so 15 USD are left. The reduced cost is the profit of a product minus the bill for its resources, at the prices of the present plan.
+
+These prices belong to one corner and change at the next. At the last corner they are $y = (10, 20)$, and they come back in <Ref to="LP-08" /> as the shadow prices of the two resources.
+
+## How far to go, and why the smallest ratio decides
+
+Suppose $\bar{c}_j > 0$ for some nonbasic variable $x_j$. Raising it improves the objective, and each further unit improves it by the same amount. So we want to raise it as far as possible, while the other nonbasic variables stay at zero. What stops us is that the basic variables have to pay.
+
+<Derivation title="The first variable to run out">
+<Step title="Follow the basic variables">
+Let $x_j = \theta$. Only the column $A_j$ matters now, and the first step of the previous derivation becomes
 
 $$
-\bar{c}_j = c_j - c_B^T B^{-1} a_j.
+x_B(\theta) = B^{-1}b - \theta d, \qquad d = B^{-1}A_j.
 $$
 
-It is what one more unit of $x_j$ adds to $Z$ once the basic variables have adjusted. Every non-basic variable is zero now and can only grow. For a maximization, if no $\bar{c}_j$ is positive, no feasible point has a larger $Z$: **stop, this corner is optimal**.
+The entry $d_i$ says how much of the basic variable in row $i$ is used up by each unit of $x_j$.
 </Step>
-<Step title="Choose an entering variable and follow it">
-Otherwise pick a variable with $\bar{c}_j > 0$ and raise it from zero to $\theta$, while the other non-basic variables stay at zero. The basic variables have to move so that all equations still hold:
-
-$$
-x_B(\theta) = B^{-1}b - \theta\, d, \quad d = B^{-1}a_j.
-$$
-
-Meanwhile $Z$ grows by $\theta\,\bar{c}_j$, so we want $\theta$ as large as possible.
+<Step title="See which ones can run out">
+If $d_i > 0$, that variable shrinks, and it reaches zero at $\theta = (B^{-1}b)_i / d_i$. If $d_i = 0$, it stays as it is. If $d_i < 0$, it grows. The last two can never turn negative, so they set no limit.
 </Step>
-<Step title="Stop before a basic variable turns negative">
-Only rows with $d_i > 0$ decrease. Row $i$ reaches zero when $\theta = (B^{-1}b)_i / d_i$, and the first row to get there sets the limit:
+<Step title="Stop at the first">
+Every basic variable has to stay at zero or above, so the shortest of these distances decides:
 
 $$
 \theta^* = \min_{i \,:\, d_i > 0} \frac{(B^{-1}b)_i}{d_i}.
 $$
 
-The variable of that row leaves the basis and $x_j$ takes its place with the value $\theta^*$. If no $d_i$ is positive, nothing ever stops the growth, and the LP is **unbounded**.
+If no entry of $d$ is positive, there is no limit, and we write $\theta^* = \infty$.
 </Step>
 </Derivation>
 
-## 3. Manual Worked Simplex Tableaus
+This is the **ratio test**. For a valve at the corner with 40 pumps, $d = (3/2, 1/2)$: each valve takes 1.5 idle machining hours and half a pump. The ratios are 60 / 1.5 = 40 and 40 / 0.5 = 80. The smaller one wins. Going on to the larger ratio would mean 80 valves, and then $s_1 = 60 - 1.5 \times 80 = -60$. The plan would use 60 machining hours that do not exist.
 
-<WorkedExample label="pivots" title="Step-by-Step 2x2 Simplex Pivots">
-Maximize $Z = 40x_1 + 30x_2$ subject to:
-$$2x_1 + x_2 + s_1 = 10 \quad (R_1), \qquad x_1 + 2x_2 + s_2 = 11 \quad (R_2), \qquad x_1, x_2, s_1, s_2 \ge 0.$$
-Write the objective equation as $R_0:\; Z - 40x_1 - 30x_2 = 0$. In this $Z$-row convention, the $R_0$ coefficient of variable $j$ equals $-\bar{c}_j$, so a **negative** entry in $R_0$ signals a positive reduced cost ($\bar{c}_j > 0$) that improves $Z$.
+We still have to check that the place where we stop is again a corner with a basis, so that the method can continue from there.
 
-#### Iteration 0 — Initial Tableau ($B = \{s_1, s_2\}$)
-Basic solution: $(x_1, x_2, s_1, s_2) = (0, 0, 10, 11)$, $Z = 0$.
+<Theorem label="step" title="One step leads from a corner to a neighboring corner">
+Let $B$ be a basis with $B^{-1}b \ge 0$, let $x_j$ be a nonbasic variable, and define $d$ and $\theta^*$ as above. Let $x(\theta)$ be the point with $x_j = \theta$, basic variables $B^{-1}b - \theta d$ and all other variables zero.
+
+1. For $\theta \ge 0$, the point $x(\theta)$ is feasible exactly when $\theta \le \theta^*$, and its objective value is $Z(0) + \bar{c}_j\theta$.
+2. If $\theta^*$ is finite and row $r$ attains the minimum, then replacing the basic variable of row $r$ by $x_j$ gives another basis, and $x(\theta^*)$ is its basic feasible solution.
+3. If $\theta^* > 0$, the points $x(\theta)$ with $0 \le \theta \le \theta^*$ form an edge of the feasible region.
+</Theorem>
+
+<Proof>
+*Part 1.* The point satisfies the equations for every $\theta$, because $B(B^{-1}b - \theta d) + \theta A_j = b - \theta A_j + \theta A_j = b$. The derivation above shows when all its entries are zero or more. The objective value is <Ref to="#reduced-cost" /> with only $x_j$ different from zero.
+
+*Part 2.* The columns of $B$ are independent, so there is only one way to write $A_j$ with them, and that is $A_j = Bd$. In it, the column of row $r$ has the coefficient $d_r > 0$. So $A_j$ cannot be written with the other $m - 1$ columns alone, and together with them it forms an independent set of $m$ columns, a basis. At $\theta^*$ the variable that left is zero, so $x(\theta^*)$ is zero outside the new basis. It solves the equations, so it is the basic solution of the new basis, and it is feasible by part 1.
+
+*Part 3.* Consider the feasible points where all nonbasic variables other than $x_j$ are zero. The equations fix their basic variables once $x_j$ is known, so these points are exactly the $x(\theta)$ of part 1. They are also exactly the feasible points at which the sum of those other nonbasic variables has its smallest possible value, zero. A set of feasible points that minimizes a linear function is a face of the region, and a face that is a piece of a line is an edge.
+</Proof>
+
+## Why stopping means that nothing is better
+
+The workshop ended with $Z = 2600 - 10s_1 - 20s_2$, and one look at the signs was enough. The general statement is just as short.
+
+<Theorem label="optimal" title="When a corner is optimal">
+Consider a maximization problem with $Ax = b$, $x \ge 0$, and a basis whose basic solution $x^*$ is feasible. If, for this basis, the reduced cost of every nonbasic variable is zero or negative, then $x^*$ is optimal. If all of them are negative, it is the only optimal solution.
+</Theorem>
+
+<Proof>
+Let $x$ be any feasible point. <Ref to="#reduced-cost" /> holds for it, because it satisfies $Ax = b$. Each term $\bar{c}_j x_j$ in the sum is a number that is zero or negative times a number that is zero or more. So $c^T x \le y^T b$. At $x^*$ all nonbasic variables are zero and the value is exactly $y^T b$. So nothing is better than $x^*$.
+
+If all these reduced costs are negative, any $x$ with the same value must have every nonbasic variable at zero. The equations then give it the same basic variables as $x^*$.
+</Proof>
+
+Notice what the proof does not need. It never compares $x^*$ with its neighbors, and it does not care how we found $x^*$. The reduced costs are a certificate: anyone can check them with a few multiplications, without repeating the search. A good solver hands you this certificate with the answer, and we will use it below to check one.
+
+What does a reduced cost of zero mean? The objective does not change along that edge. If the edge has any length, its other end is just as good. Suppose a pump earned 80 USD instead of 50 USD. After the first step, with 40 pumps, the profit is 3,200 USD, an assembly hour is worth 40 USD, and a valve has the reduced cost 40 − 1 × 40 = 0. The method stops here. But the 40 valves and 20 pumps at the other end of that edge also earn 40 × 40 + 20 × 80 = 3,200 USD, and so does every mixture of the two plans. When you see a zero among the reduced costs of nonbasic variables, tell the person who asked that there may be a choice. They may have a reason to prefer one plan that the model does not know.
+
+A minimization problem needs only one change. A variable now improves the objective if its reduced cost is negative, and the corner is optimal when all reduced costs are zero or positive. The ratio test stays the same, because it protects feasibility and has nothing to do with the objective.
+
+## The method, and when it is sure to stop
+
+Everything needed is now in place.
+
+<Derivation title="The simplex method for a maximization problem">
+<Step title="Begin at a corner">
+Take a basis with $B^{-1}b \ge 0$. If every limit is of the form $\le$ with a right-hand side of zero or more, the slacks are such a basis: do nothing, and everything is idle. Otherwise a first corner has to be found, which is the subject of <Ref to="LP-06" />.
+</Step>
+<Step title="Work out the prices and the reduced costs">
+Compute $y^T = c_B^T B^{-1}$ and $\bar{c}_j = c_j - y^T A_j$ for every nonbasic variable. If none is positive, stop: the corner is optimal by <Ref to="#optimal" />.
+</Step>
+<Step title="Choose the entering variable">
+Pick a variable $x_j$ with $\bar{c}_j > 0$. It is called the **entering variable**. Any such variable is allowed. A common choice is the one with the largest reduced cost.
+</Step>
+<Step title="Find the leaving variable">
+Compute $d = B^{-1}A_j$. If no entry of $d$ is positive, stop: the problem is unbounded, as we will see. Otherwise the ratio test gives $\theta^*$ and a row $r$ that attains it. The basic variable of that row is the **leaving variable**.
+</Step>
+<Step title="Let them change places">
+Replace the leaving variable by $x_j$ in the basis and return to the second step. This exchange is called a **pivot**.
+</Step>
+</Derivation>
+
+Does this ever end? Each pivot improves the objective by $\bar{c}_j\theta^*$. As long as the steps have a positive length, the objective strictly improves, and that is enough.
+
+<Theorem label="stops" title="The method stops if no step has length zero">
+If $\theta^* > 0$ in every pivot, the simplex method stops after finitely many pivots. It ends either at an optimal corner or with the finding that the problem is unbounded.
+</Theorem>
+
+<Proof>
+The objective value at a corner is $c_B^T B^{-1} b$, so it depends only on the basis. The value goes up with every pivot, so no basis can come back. There are at most $\binom{n}{m}$ ways to choose $m$ of the $n$ columns, so the method makes fewer pivots than that. It stops only in the second step or in the fourth.
+</Proof>
+
+The condition is needed. A step can have length zero, and then the objective does not improve and the argument breaks. We come back to this below, because it can really happen and there is a simple cure.
+
+The theorem has a consequence that is easy to overlook. If the method can start and no step has length zero, then a linear program is either unbounded or has an optimal corner. We did not assume that an optimum exists. We found one.
+
+## The tableau: the same equations without the letters
+
+Writing the variables again and again is tedious. People who solve small problems by hand therefore write only the numbers, in a table called a **tableau**. Move all variables to the left first, so that every row is an equation with a number on the right. The profit equation $Z = 40x_1 + 50x_2$ becomes $Z - 40x_1 - 50x_2 = 0$.
+
+This move turns the signs of the reduced costs around. In the row of $Z$, the entry of a variable is $-\bar{c}_j$, so a negative entry marks a variable that would improve a maximum. Other books write the row with the opposite sign. Neither is wrong, but mixing them up sends you downhill, so check the convention before you read somebody else's tableau.
+
+<WorkedExample label="pivots" title="The workshop as a tableau">
+*The first tableau.* The slacks are basic. Their columns hold a single 1, and the right-hand sides (RHS) are their values.
 
 | Basic | $x_1$ | $x_2$ | $s_1$ | $s_2$ | RHS | Ratio |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| $Z$ ($R_0$) | $-40$ | $-30$ | $0$ | $0$ | $0$ | — |
-| $s_1$ ($R_1$) | **$2$** | $1$ | $1$ | $0$ | $10$ | $10 / 2 = 5$ |
-| $s_2$ ($R_2$) | $1$ | $2$ | $0$ | $1$ | $11$ | $11 / 1 = 11$ |
+| $Z$ | $-40$ | $-50$ | $0$ | $0$ | $0$ | |
+| $s_1$ | $2$ | $1$ | $1$ | $0$ | $100$ | $100 / 1 = 100$ |
+| $s_2$ | $1$ | $2$ | $0$ | $1$ | $80$ | $80 / 2 = 40$ |
 
-- **Entering variable:** $\bar{c}_1 = 40 > 0$ and $\bar{c}_2 = 30 > 0$. By Dantzig's rule (and Bland's rule), **$x_1$ enters**.
-- **Ratio test 1:** $\theta^* = \min\{10/2, \; 11/1\} = \min\{5, 11\} = 5 \implies$ **$s_1$ leaves** ($R_1$). Pivot element is $(R_1, x_1) = 2$.
+The entry $-50$ is the most negative, so $x_2$ enters. Its column holds $d = (1, 2)$. The smallest ratio is 40, in the row of $s_2$, so $s_2$ leaves. The entry where this row and this column cross is the pivot, here 2.
 
-**Exact Row Elimination Operations (Tableau 0 $\to$ Tableau 1):**
-1. **Normalize the pivot row ($R_1^{\text{new}} \leftarrow \frac{1}{2} R_1$):**
-   $$R_1^{\text{new}} = \frac{1}{2}\,[2, \; 1, \; 1, \; 0 \mid 10] = [1, \; 0.5, \; 0.5, \; 0 \mid 5].$$
-2. **Eliminate $x_1$ from Row 2 ($R_2^{\text{new}} \leftarrow R_2 - 1 \cdot R_1^{\text{new}}$):**
-   $$R_2^{\text{new}} = [1, \; 2, \; 0, \; 1 \mid 11] - 1 \cdot [1, \; 0.5, \; 0.5, \; 0 \mid 5] = [0, \; 1.5, \; -0.5, \; 1 \mid 6].$$
-3. **Eliminate $x_1$ from the Objective Row ($R_0^{\text{new}} \leftarrow R_0 + 40 \cdot R_1^{\text{new}}$):**
-   $$R_0^{\text{new}} = [-40, \; -30, \; 0, \; 0 \mid 0] + 40 \cdot [1, \; 0.5, \; 0.5, \; 0 \mid 5] = [0, \; -10, \; 20, \; 0 \mid 200].$$
+*The first pivot.* We want $x_2$ to appear in the pivot row only, with the factor 1. Dividing an equation by a number and adding a multiple of one equation to another do not change the solutions, so we may do both.
 
-#### Iteration 1 — Tableau 1 ($B = \{x_1, s_2\}$)
-Basic solution: $(x_1, x_2, s_1, s_2) = (5, 0, 0, 6)$, $Z = 200$.
+- New row of $x_2$: the row of $s_2$ divided by 2.
+- New row of $s_1$: the old one minus 1 times the new row of $x_2$.
+- New row of $Z$: the old one plus 50 times the new row of $x_2$.
 
 | Basic | $x_1$ | $x_2$ | $s_1$ | $s_2$ | RHS | Ratio |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| $Z$ ($R_0$) | $0$ | $-10$ | $20$ | $0$ | $200$ | — |
-| $x_1$ ($R_1$) | $1$ | $0.5$ | $0.5$ | $0$ | $5$ | $5 / 0.5 = 10$ |
-| $s_2$ ($R_2$) | $0$ | **$1.5$** | $-0.5$ | $1$ | $6$ | $6 / 1.5 = 4$ |
+| $Z$ | $-15$ | $0$ | $0$ | $25$ | $2000$ | |
+| $s_1$ | $3/2$ | $0$ | $1$ | $-1/2$ | $60$ | $60 / (3/2) = 40$ |
+| $x_2$ | $1/2$ | $1$ | $0$ | $1/2$ | $40$ | $40 / (1/2) = 80$ |
 
-- **Entering variable:** Only $x_2$ has a negative $R_0$ entry ($-10$, meaning $\bar{c}_2 = +10 > 0$), so **$x_2$ enters**.
-- **Ratio test 2:** $\theta^* = \min\{5/0.5, \; 6/1.5\} = \min\{10, 4\} = 4 \implies$ **$s_2$ leaves** ($R_2$). Pivot element is $(R_2, x_2) = 1.5 = \frac{3}{2}$.
+Only $x_1$ has a negative entry in the row of $Z$, so it enters. The smallest ratio is 40, so $s_1$ leaves. The pivot is 3/2.
 
-**Exact Row Elimination Operations (Tableau 1 $\to$ Tableau 2):**
-1. **Normalize the pivot row ($R_2^{\text{new}} \leftarrow \frac{2}{3} R_2$):**
-   $$R_2^{\text{new}} = \frac{2}{3}\,[0, \; 1.5, \; -0.5, \; 1 \mid 6] = \left[0, \; 1, \; -\frac{1}{3}, \; \frac{2}{3} \;\middle|\; 4\right].$$
-2. **Eliminate $x_2$ from Row 1 ($R_1^{\text{new}} \leftarrow R_1 - \frac{1}{2} R_2^{\text{new}}$):**
-   $$R_1^{\text{new}} = \left[1, \; \frac{1}{2}, \; \frac{1}{2}, \; 0 \;\middle|\; 5\right] - \frac{1}{2}\left[0, \; 1, \; -\frac{1}{3}, \; \frac{2}{3} \;\middle|\; 4\right] = \left[1, \; 0, \; \frac{2}{3}, \; -\frac{1}{3} \;\middle|\; 3\right].$$
-3. **Eliminate $x_2$ from the Objective Row ($R_0^{\text{new}} \leftarrow R_0 + 10 \cdot R_2^{\text{new}}$):**
-   $$R_0^{\text{new}} = [0, \; -10, \; 20, \; 0 \mid 200] + 10\left[0, \; 1, \; -\frac{1}{3}, \; \frac{2}{3} \;\middle|\; 4\right] = \left[0, \; 0, \; \frac{50}{3}, \; \frac{20}{3} \;\middle|\; 240\right].$$
+*The second pivot.*
 
-#### Iteration 2 — Optimal Tableau ($B = \{x_1, x_2\}$)
-Basic solution: $(x_1^*, x_2^*, s_1^*, s_2^*) = (3, 4, 0, 0)$, $Z^* = 240$.
+- New row of $x_1$: the row of $s_1$ times 2/3.
+- New row of $x_2$: the old one minus 1/2 times the new row of $x_1$.
+- New row of $Z$: the old one plus 15 times the new row of $x_1$.
 
-| Basic | $x_1$ | $x_2$ | $s_1$ | $s_2$ | RHS | Ratio |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| $Z$ ($R_0$) | $0$ | $0$ | $50/3$ | $20/3$ | $240$ | — |
-| $x_1$ ($R_1$) | $1$ | $0$ | $2/3$ | $-1/3$ | $3$ | — |
-| $x_2$ ($R_2$) | $0$ | $1$ | $-1/3$ | $2/3$ | $4$ | — |
+| Basic | $x_1$ | $x_2$ | $s_1$ | $s_2$ | RHS |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| $Z$ | $0$ | $0$ | $10$ | $20$ | $2600$ |
+| $x_1$ | $1$ | $0$ | $2/3$ | $-1/3$ | $40$ |
+| $x_2$ | $0$ | $1$ | $-1/3$ | $2/3$ | $20$ |
 
-- **Optimality check:** Every entry in $R_0$ is $\ge 0$, so both non-basic reduced costs are non-positive ($\bar{c}_{s_1} = -50/3 \le 0$ and $\bar{c}_{s_2} = -20/3 \le 0$) $\implies$ **Optimal!**
-- **Dual & $B^{-1}$ bonus check:** Reading the slack columns $(s_1, s_2)$ in $R_1, R_2$ gives $B^{-1} = \begin{bmatrix} 2/3 & -1/3 \\ -1/3 & 2/3 \end{bmatrix}$, and reading $R_0$ under $(s_1, s_2)$ directly yields the dual shadow prices $y_1^* = 50/3, \; y_2^* = 20/3$ (matching $2y_1 + y_2 = 40, \; y_1 + 2y_2 = 30$). Feasibility & objective check: $2(3) + 4 = 10$, $3 + 2(4) = 11$, $Z^* = 40(3) + 30(4) = 240$.
+No entry in the row of $Z$ is negative, so this is the optimum: $x_1 = 40$, $x_2 = 20$ and $Z = 2600$.
 </WorkedExample>
 
-<WorkedExample title="Degeneracy Counterexample (Zero Step Size Pivot)">
-#### 1. How Degeneracy Occurs Geometrically
-Suppose three 2D constraint lines intersect at the exact same corner $(4, 0)$: $x_1 \le 4$, $x_1 + x_2 \le 4$, and $2x_1 + x_2 \le 8$.
+Compare the last tableau with the last set of equations at the beginning. They hold the same numbers, with the signs turned around wherever a variable moved to the other side.
 
-#### 2. Algebraic Consequence & Bland's Rule
-At vertex $(4, 0)$ all three slacks are zero: $s_1 = 0$, $s_2 = 0$ and $s_3 = 0$. The basis $B$ holds three variables, so next to $x_1 = 4$ it must contain two of these slacks, both at value $0$. When Simplex tries to pivot $x_2$ in, the minimum ratio test gives $\theta^* = 0 / 1 = 0$: the basis labels swap without moving $(x_1, x_2)$ or improving $Z$. Without an anti-cycling rule, Simplex can loop infinitely among degenerate bases at $(4, 0)$. **Bland's Rule** (always pick the lowest-index entering & leaving variable) breaks every cycle deterministically.
+The slack columns of any tableau hold two gifts. They started as the identity matrix, and all the row operations together multiply every column by $B^{-1}$. So the slack columns now contain $B^{-1}$ itself. And because a slack has $c_j = 0$ and a unit column, its entry in the row of $Z$ is $y_i$, the price of that resource. The last tableau says that
+
+$$
+B^{-1} = \begin{bmatrix} 2/3 & -1/3 \\ -1/3 & 2/3 \end{bmatrix}, \qquad y = (10, 20).
+$$
+
+This gives a quick check. By <Ref to="#reduced-cost" /> the profit must equal $y^T b$, and it does: 10 × 100 + 20 × 80 = 2,600 USD.
+
+The figure below runs the method on any small problem. It opens on the workshop. Switch between equations, tableau and matrices to see the same step three times.
+
+<SimplexVertexViz />
+
+## The same step with matrices
+
+A tableau updates every number in every pivot, needed or not. A computer can do better, because the formulas say that a step depends only on the original data and on the list of basic variables. Here is the second step of the workshop once more, from that list alone. The basic variables are $s_1$ and $x_2$:
+
+$$
+\begin{aligned}
+B &= \begin{bmatrix} 1 & 1 \\ 0 & 2 \end{bmatrix}, \quad B^{-1} = \begin{bmatrix} 1 & -1/2 \\ 0 & 1/2 \end{bmatrix} \\
+x_B &= B^{-1}b = \begin{bmatrix} 100 - 40 \\ 40 \end{bmatrix} = \begin{bmatrix} 60 \\ 40 \end{bmatrix} \\
+y^T &= c_B^T B^{-1} = \begin{bmatrix} 0 & 50 \end{bmatrix} B^{-1} = \begin{bmatrix} 0 & 25 \end{bmatrix} \\
+\bar{c}_1 &= 40 - (0 \times 2 + 25 \times 1) = 15 \\
+\bar{c}_{s_2} &= 0 - (0 \times 0 + 25 \times 1) = -25 \\
+d &= B^{-1}A_1 = \begin{bmatrix} 2 - 1/2 \\ 1/2 \end{bmatrix} = \begin{bmatrix} 3/2 \\ 1/2 \end{bmatrix}
+\end{aligned}
+$$
+
+Every number agrees with the second tableau. The program below does the whole solve this way. It never inverts a matrix. It solves one system of equations with $B$ for the values, one with $B^T$ for the prices, and one more with $B$ for the direction.
+
+<PythonCode file="one_step.py" />
+
+This is called the revised simplex method. What makes it fast on large problems, above all not solving these systems from scratch each time, is the subject of <Ref to="LP-10" />.
+
+## Three products, worked in full
+
+Two variables hide something. With three, a product can enter the plan and be thrown out again later.
+
+<WorkedExample label="three" title="The best earner is not made">
+Apex could also make manifolds. A manifold earns 60 USD, more than either other product. It needs 2 hours of machining and 2 hours of assembly. Valves and manifolds must also be tested, 1 hour each, on a test bench that is free for 30 hours. Pumps do not need the bench. With $x_3$ for the manifolds and $s_3$ for idle bench hours:
+
+$$
+\begin{aligned}
+Z &= 40x_1 + 50x_2 + 60x_3 \\
+s_1 &= 100 - 2x_1 - x_2 - 2x_3 \\
+s_2 &= 80 - x_1 - 2x_2 - 2x_3 \\
+s_3 &= 30 - x_1 - x_3
+\end{aligned}
+$$
+
+*First step.* The largest reduced cost is 60, so $x_3$ enters. The ratios are 100 / 2 = 50, 80 / 2 = 40 and 30 / 1 = 30. The bench runs out first and $s_3$ leaves. Solve its equation, $x_3 = 30 - x_1 - s_3$, and substitute:
+
+$$
+\begin{aligned}
+Z &= 1800 - 20x_1 + 50x_2 - 60s_3 \\
+s_1 &= 40 - x_2 + 2s_3 \\
+s_2 &= 20 + x_1 - 2x_2 + 2s_3 \\
+x_3 &= 30 - x_1 - s_3
+\end{aligned}
+$$
+
+The plan is 30 manifolds for 1,800 USD. A valve now has the reduced cost −20: it would take a bench hour away from a manifold, and lose 60 USD to earn 40 USD.
+
+*Second step.* Only $x_2$ has a positive reduced cost. It shrinks $s_1$ by 1 and $s_2$ by 2 for each pump and does not touch $x_3$. The ratios are 40 / 1 = 40 and 20 / 2 = 10. So $s_2$ leaves, with $x_2 = 10 + \tfrac{1}{2}x_1 - \tfrac{1}{2}s_2 + s_3$:
+
+$$
+\begin{aligned}
+Z &= 2300 + 5x_1 - 25s_2 - 10s_3 \\
+s_1 &= 30 - \tfrac{1}{2}x_1 + \tfrac{1}{2}s_2 + s_3 \\
+x_2 &= 10 + \tfrac{1}{2}x_1 - \tfrac{1}{2}s_2 + s_3 \\
+x_3 &= 30 - x_1 - s_3
+\end{aligned}
+$$
+
+Now look at the valve. Its reduced cost has gone from −20 to +5. Nothing about valves has changed. What changed is the plan around them: assembly hours have become scarce, and a valve needs one hour less of them than a manifold does. Trading a manifold for a valve still loses 20 USD directly, but the assembly hour that becomes free makes half a pump, worth 25 USD.
+
+*Third step.* So $x_1$ enters. It shrinks $s_1$ by 1/2 and $x_3$ by 1 per valve, while $x_2$ grows. The ratios are 30 / (1/2) = 60 and 30 / 1 = 30. The manifolds run out first and leave, with $x_1 = 30 - x_3 - s_3$:
+
+$$
+\begin{aligned}
+Z &= 2450 - 5x_3 - 25s_2 - 15s_3 \\
+s_1 &= 15 + \tfrac{1}{2}x_3 + \tfrac{1}{2}s_2 + \tfrac{3}{2}s_3 \\
+x_2 &= 25 - \tfrac{1}{2}x_3 - \tfrac{1}{2}s_2 + \tfrac{1}{2}s_3 \\
+x_1 &= 30 - x_3 - s_3
+\end{aligned}
+$$
+
+No reduced cost is positive. The best plan is 30 valves, 25 pumps and no manifolds, for 2,450 USD, with 15 machining hours idle.
 </WorkedExample>
 
-<NumericCheck
-  prompt="In [[#pivots]] at BFS (5, 0) where x1 = 5 - 0.5*x2 - 0.5*s1, what is the reduced cost c_bar_2 of x2 (c2 = 30, c1 = 40)?"
-  answer={10}
-  hint="Substitute x1 = 5 - 0.5*x2 into Z = 40*x1 + 30*x2."
-  explanation="Z = 40(5 - 0.5*x2) + 30*x2 = 200 + (30 - 20)*x2 = 200 + 10*x2, so c_bar_2 = +10."
-/>
+The product with the highest profit entered first, because it looked best on its own, and left as soon as the others showed what its hours could do elsewhere. The prices at the end say why. An assembly hour is worth 25 USD, a bench hour 15 USD, and a machining hour nothing, because some are left over. A manifold uses hours worth 2 × 25 + 1 × 15 = 65 USD and earns 60 USD. To enter the plan it would have to earn more than 65 USD.
+
+### Which variable should enter?
+
+The rule "largest reduced cost first" is due to Dantzig, who invented the method, and is named after him. It is only a guess about which way is short. In this example it took three pivots. If the valves enter first, although 40 is the smallest of the three numbers, two pivots are enough: 30 valves for 1,200 USD, then 25 pumps for 2,450 USD. You can check this in the figure above by choosing the example with three products and the other rule.
+
+Dantzig's rule also depends on units. Count valves in boxes of ten, and the reduced cost of a box is 400 USD, so boxes of valves enter before pumps, although nothing real has changed. One could compare the whole gain $\bar{c}_j\theta^*$ of each step instead. That does not depend on units, but it needs a ratio test for every candidate. A rule in between is called steepest edge<Cite source="forrest-goldfarb-1992" />. It compares the gain per unit of distance along the edge. A change of units then changes the gain and the distance together, so it matters much less. HiGHS, for example, offers Dantzig's rule, steepest edge and a third one called Devex<Cite source="highs-options" />. In every case the choice affects only the number of pivots. The theorems above hold for any entering variable with a positive reduced cost.
+
+## When nothing stops the walk
+
+In the ratio test it can happen that no entry of $d$ is positive. Then every basic variable stays the same or grows as $x_j$ rises, and nothing ever runs out. If $\bar{c}_j > 0$ as well, the objective grows for ever.
+
+<Theorem label="unbounded" title="What proves that a problem is unbounded">
+Let $x$ be a feasible point of $Ax = b$, $x \ge 0$, and let $r$ satisfy $Ar = 0$, $r \ge 0$ and $c^T r > 0$. Then the objective $c^T x$ has no upper limit on the feasible region. If the simplex method finds a variable with $\bar{c}_j > 0$ and no positive entry in $d$, it has found such an $r$: the entry of $x_j$ is 1, the basic variables have the entries $-d$, and all others are 0.
+</Theorem>
+
+<Proof>
+For every $t \ge 0$ the point $x + tr$ is feasible, because $A(x + tr) = b + 0$ and both parts are zero or more. Its value $c^T x + t\,c^T r$ exceeds any number once $t$ is large enough.
+
+For the direction from the simplex method, $Ar = A_j - Bd = A_j - A_j = 0$. Its entries are zero or more because no entry of $d$ is positive. And $c^T r = c_j - c_B^T d = c_j - c_B^T B^{-1}A_j = \bar{c}_j > 0$.
+</Proof>
+
+No workshop earns an unlimited profit. When a real model is unbounded, something is missing from it, and the direction $r$ points to it.
+
+<WorkedExample label="overtime" title="A model that prints money">
+Apex may now buy overtime. An extra machining hour costs 8 USD and an extra assembly hour costs 15 USD. Let $u$ and $v$ be the hours bought:
+
+$$
+\begin{aligned}
+\text{maximize } & 40x_1 + 50x_2 - 8u - 15v \\
+\text{subject to } & 2x_1 + x_2 - u \le 100 \\
+& x_1 + 2x_2 - v \le 80 \\
+& x_1, x_2, u, v \ge 0
+\end{aligned}
+$$
+
+The first two pivots are the same as before and lead to 40 valves and 20 pumps. At this corner the hours are worth 10 USD and 20 USD, more than they cost, so the reduced costs of the new variables are 10 − 8 = 2 for $u$ and 20 − 15 = 5 for $v$. Assembly overtime enters. Each hour of it means 2/3 of a pump more and 1/3 of a valve less, so the valves run out after 40 / (1/3) = 120 hours, and $x_1$ leaves:
+
+$$
+\begin{aligned}
+Z &= 3200 - 15x_1 - 20s_1 - 15s_2 + 12u \\
+x_2 &= 100 - 2x_1 - s_1 + u \\
+v &= 120 - 3x_1 - 2s_1 + s_2 + 2u
+\end{aligned}
+$$
+
+The plan is now 100 pumps with 120 hours of assembly overtime, for 3,200 USD. Machining overtime has the reduced cost 12, and it stands with a plus sign in both other lines. Raising $u$ makes both basic variables grow. Nothing runs out, and the problem is unbounded.
+
+Read the direction as a recipe: 1 more pump, 1 more hour of machining overtime, 2 more hours of assembly overtime. The hours cost 8 + 2 × 15 = 38 USD, the pump earns 50 USD, and 12 USD remain. As the model is written, we can repeat this as often as we like.
+</WorkedExample>
+
+The recipe shows what the model forgot. There are only so many overtime hours in a week, and such a limit would stop the walk. A limit on the pumps that can be sold would not. A valve made entirely with overtime costs 2 × 8 + 15 = 31 USD in extra hours and earns 40 USD, so the workshop would go on with valves. The direction shows one way out of the region. When you have closed it, solve again, because there may be another. The solver below is a professional one, HiGHS, running in your browser. It opens on the model with the mistake, and it names a different recipe: a third of a valve, a third of a pump and one hour of each kind of overtime. That brings in 30 USD and costs 23 USD. One such direction is enough to prove the point, and there are often many. Add the line `v <= 30` and solve again. The best plan is then finite and rather different: 110 valves, no pumps and 120 hours of machining overtime, for 2,990 USD. With assembly overtime limited, the hours are better spent on the product that needs less of them.
+
+<SolverLab model="max 40x1 + 50x2 - 8u - 15v; machining: 2x1 + x2 - u <= 100; assembly: x1 + 2x2 - v <= 80" />
+
+## Steps of length zero
+
+One gap is left. The proof that the method stops needs steps with a positive length. When is a step zero?
+
+If a basic variable is already zero and shrinks as $x_j$ rises, its ratio is zero, and we cannot move at all. A basic feasible solution with a basic variable equal to zero is called **degenerate**. It happens whenever more limits meet at a corner than are needed to fix it.
+
+<WorkedExample label="tie" title="One limit too many at a corner">
+Suppose Apex has casings for only 40 pumps. The new limit $x_2 \le 40$ passes through the corner (0, 40), where assembly runs out as well. Call the idle casings $s_3$:
+
+$$
+\begin{aligned}
+Z &= 40x_1 + 50x_2 \\
+s_1 &= 100 - 2x_1 - x_2 \\
+s_2 &= 80 - x_1 - 2x_2 \\
+s_3 &= 40 - x_2
+\end{aligned}
+$$
+
+When $x_2$ enters, the ratios are 100, 40 and 40. There is a tie, and either $s_2$ or $s_3$ may leave. Both are zero afterwards, but only one can leave the basis. The other one stays in it with the value zero.
+
+Say $s_3$ leaves. Then
+
+$$
+\begin{aligned}
+Z &= 2000 + 40x_1 - 50s_3 \\
+s_1 &= 60 - 2x_1 + s_3 \\
+s_2 &= 0 - x_1 + 2s_3 \\
+x_2 &= 40 - s_3
+\end{aligned}
+$$
+
+Now $x_1$ enters with the reduced cost 40, and the ratio in the row of $s_2$ is 0 / 1 = 0. The step has length zero. We exchange $x_1$ and $s_2$ all the same:
+
+$$
+\begin{aligned}
+Z &= 2000 - 40s_2 + 30s_3 \\
+s_1 &= 60 + 2s_2 - 3s_3 \\
+x_1 &= 0 - s_2 + 2s_3 \\
+x_2 &= 40 - s_3
+\end{aligned}
+$$
+
+The plan is still 40 pumps for 2,000 USD. Only the description has changed. But from this description $s_3$ can rise by 60 / 3 = 20, and the next corner is 40 valves and 20 pumps, for 2,000 + 30 × 20 = 2,600 USD.
+</WorkedExample>
+
+So a step of length zero is not a failure. It turns the basis until a way out becomes visible. It does have two consequences. The first is that a positive reduced cost at a degenerate corner does not prove that a better plan exists. The corner may already be optimal, with a basis that does not show it yet. The other direction still holds: <Ref to="#optimal" /> has no condition about degeneracy.
+
+The second is more serious. A series of steps of length zero might lead back to a basis we have already seen. Then the method repeats itself for ever, and we say that it **cycles**. This is possible. Choose "Cycling" in the figure above, an example from Robert Vanderbei's course<Cite source="vanderbei-307" />: with Dantzig's rule, and the first variable leaving in a tie, the seventh basis is the first one again.
+
+The simplest cure is a different way to choose. **Bland's rule** numbers all variables and always takes the first possible one: the first variable with a positive reduced cost enters, and among tied rows the first variable leaves. Bland proved that the method then never cycles<Cite source="bland-1977" />. His proof is short but not obvious, and we do not repeat it here. Together with the counting argument from <Ref to="#stops" /> it completes the picture: with this rule the simplex method always stops, whatever the data. Another cure is to shift the right-hand sides by tiny and different amounts, so that no two limits run out at the same moment<Cite source="vanderbei-307" />.
+
+## The method as code
+
+Here is the tableau version, written with exact fractions so that no rounding gets in the way. The comments follow the steps above. Two details are worth a look. A negative right-hand side is refused, because then doing nothing is not a corner. And a basis that comes back is reported, so the program cannot run for ever.
+
+<PythonCode file="simplex.py" />
+
+A program that says "optimal" is only a program that says so. The second file solves three of our problems and does not trust the answers. For an optimal plan it checks the prices: none is negative, no product earns more than its hours are worth, and the hours are worth exactly the profit. For an unbounded one it checks the direction. These are the certificates from the theorems, and checking them takes a few multiplications.
+
+<PythonCode file="try_simplex.py" />
+
+In your work you will call a solver. This is the three-product problem in HiGHS, set to use the primal simplex method, which is the one in this chapter, on the model exactly as we wrote it.
+
+<PythonCode file="with_highs.py" />
+
+Everything in this output has a name now. Valves, pumps and machining (through its slack) are basic. Manifolds sit at zero, their lower limit, with the reduced cost −5. Assembly and the test bench are used up, and their prices are 25 and 15.
+
+## What it costs
+
+One pivot in a tableau changes every entry. With 1,000 limits and 10,000 variables that is about ten million multiplications, which a computer does in a moment. So the question is how many pivots there are.
+
+Dantzig himself was pessimistic. He proposed the method in the summer of 1947 for planning problems of the United States Air Force, saw that it walks along the edges of a polyhedron, and put it aside, because he expected so long a walk to be useless in practice<Cite source="cottle-johnson-wets-2007" />. Only a different geometric picture of the same steps changed his mind.
+
+You can repeat the experiment that would have settled it. The program below makes random problems with as many products as limits, all numbers positive, and counts the pivots.
+
+<PythonCode file="count_pivots.py" />
+
+With 80 products and 80 limits there are about $10^{47}$ ways to choose a basis. The method needs 12.5 pivots on average, and 26 in the worst of 100 problems. Each time the problem doubles, the number of pivots grows by less than a factor of two.
+
+Be careful with what this shows. These problems are random and dense, and real ones usually are neither, so do not expect the same counts from your own models. What has been observed on real problems and proved about average ones fills a long survey<Cite source="shamir-1987" />. The pattern that the number of pivots stays far below the number of corners is nevertheless what made the method useful.
+
+It is not a law. For almost every rule that has been proposed for choosing the entering variable, somebody has built problems on which the number of pivots grows exponentially, and nobody knows a rule that is always polynomial<Cite source="erickson-simplex" />. The most famous family, the Klee–Minty cubes, makes Dantzig's rule visit every corner of a squeezed cube<Cite source="klee-minty-cube" />. There are other methods that are polynomial. <Ref to="LP-10" /> introduces them and says when they are the better choice.
+
+## In practice
+
+*Optimal means optimal within a tolerance.* Our program uses fractions, and zero is zero. A solver uses floating-point numbers, so it accepts a reduced cost or a violated limit that is small enough. In HiGHS both tolerances are $10^{-7}$ unless you change them<Cite source="highs-options" />. If your model measures money in billions and hours in thousandths, $10^{-7}$ of one is not like $10^{-7}$ of the other, and trouble starts there.
+
+*The solver you use probably runs the method backwards.* HiGHS solves a linear program with the dual simplex method unless you tell it otherwise<Cite source="highs-solvers" />. That method keeps the reduced costs in order and repairs feasibility, while ours does the opposite. Basis, prices and reduced costs mean exactly the same. <Ref to="LP-10" /> derives it.
+
+*Start again from where you were.* Suppose the profit of a manifold rises from 60 to 70 USD. The old corner is still feasible, because the limits have not changed. Only the reduced costs have. The manifold now has 70 − 65 = 5 USD, so it enters, valves run out after 30, and the new optimum is 30 manifolds and 10 pumps for 2,600 USD. One pivot replaced a complete solve. This is why solvers accept a starting basis, and why methods that solve thousands of similar linear programs, such as branch and bound in <Ref to="IP-06" />, are possible at all.
+
+*When to use something else.* If the variables must be whole numbers, the simplex method alone is not enough. For one very large problem, an interior-point method may be faster, see <Ref to="LP-10" />. For flows in a network there are special methods that use the structure, see <Ref to="NET-01" />.
+
+<CommonMistake title="Mistakes that people make by hand">
+- *Taking the largest ratio, or a ratio with a negative entry.* The ratio test asks who runs out first. A variable with a negative entry in $d$ grows and never runs out, even if its ratio looks small.
+- *Mixing up the sign of the $Z$ row.* Write the equation of $Z$ with letters once, and the signs explain themselves.
+- *Forgetting to change the $Z$ row in a pivot.* It is an equation like the others. If the entry of the entering variable is not zero afterwards, something was left out.
+- *Reading the profit of a product as its value.* The profit per unit decides the plan only together with the resources it uses, as the manifolds showed.
+</CommonMistake>
+
+## In a product
+
+Suppose you build planning software for workshops like Apex. The solver returns a plan, and the planner at the workshop does not believe it: manifolds earn the most, so why does the plan not contain any?
+
+A tool that can only repeat the plan loses this conversation. Yours has the reduced cost and the prices, so it can answer in the planner's own words:
+
+> Manifolds are not in the plan. One earns 60 USD, but it takes 2 assembly hours and 1 bench hour. The present plan uses those hours for pumps and valves, where they are worth 65 USD. Manifolds would be worth making if they earned more than 65 USD.
+
+Every number in this message comes from the last step of the simplex method, and the user can check it with a pocket calculator. Two cautions belong in the code that writes it. If a basic variable is zero, the prices may not be unique, and <Ref to="LP-09" /> explains what may still be said. And if a product outside the plan has the reduced cost zero, the honest message is that there may be another plan that is just as good.
+
+The failure cases deserve the same care. When the solver reports that a model is unbounded, do not show the word. Show the recipe: "Each extra pump, made entirely with overtime, still earns 12 USD, and nothing in the model limits the overtime. Is a limit missing?" The user can answer that. Without the direction $r$ they can only call support.
+
+## At the whiteboard
+
+If someone asks you to explain the simplex method in two minutes, do not start with a tableau. Draw a polygon and say something like this.
+
+"Every plan is a point in this region, and the best one can always be found at a corner. There are far too many corners to list them, so we walk. At a corner, some variables are zero. For each of them I work out what one more unit would really bring, after paying for what it pushes out. That is its reduced cost. If one is positive, I raise that variable until another one hits zero. That is the next corner. If none is positive, I can stop, because the objective is then its present value minus things that cannot be negative, and that is true for every plan and not only for the neighbors."
+
+A good interviewer will then push on it.
+
+*Why is it enough to look at the neighbors?* Because the objective, written with the nonbasic variables, is an exact equation for all feasible plans. If all its coefficients are zero or negative and the variables cannot be negative, no plan anywhere is better. The deeper reason is convexity: in a linear program a local optimum is always a global one, as <Ref to="FND-06" /> explains.
+
+*What is the difference between a reduced cost and a shadow price?* A shadow price belongs to a resource and says what one more unit of it would add to the objective. A reduced cost belongs to a variable and is its profit minus the bill for its resources at the shadow prices. For a slack the two are the same number with opposite signs, which is why the prices can be read from the slack columns.
+
+*What happens if two rows tie in the ratio test?* Either may leave. The next corner is degenerate, a later step can have length zero, and with an unlucky rule the method can cycle. Bland's rule prevents that.
+
+*How do you know that the solver is right?* By checking the certificate instead of repeating the search. The plan must satisfy the limits, the prices must be zero or more, no product may earn more than its resources are worth, and both must give the same total. For the workshop: 40 × 40 + 50 × 20 = 2,600 USD, and 10 × 100 + 20 × 80 = 2,600 USD.
+
+*Is the simplex method polynomial?* No polynomial rule is known, and for most rules there are examples that take exponentially many steps. Linear programming itself can be solved in polynomial time by other methods<Cite source="khachiyan-1980, karmarkar-1984" />. In practice the simplex method is fast, and it can start from an old solution, so it remains in daily use.
+
+## What to remember
 
 <ChapterSummary>
-- **BFS = Vertex**; **Pivot = Walk along an edge**.
-- All reduced costs $\le 0$ (max) or $\ge 0$ (min) certifies global LP optimality.
-- **Bland's Rule** prevents cycling on degenerate vertices<Cite source="bland-1977" />.
+- A corner is a choice of basic variables. The others are zero, and the equations give the rest.
+- The reduced cost of a variable is its profit minus the bill for what it uses, at the prices of the present plan. A positive one is an improvement, in a maximization problem.
+- The ratio test finds the first variable to run out. It keeps the plan feasible.
+- When no reduced cost is positive, the objective equation itself proves that no plan is better.
+- When nothing runs out, the problem is unbounded, and the direction shows where a limit is missing.
+- Steps of length zero are normal. Bland's rule makes sure that they do not go on for ever.
+- Number of pivots: small in practice, exponential on problems built for that purpose.
 </ChapterSummary>
 
-<QuickCheck
-  question="In a maximization Simplex iteration, when do you know the current Basic Feasible Solution is globally optimal?"
-  options={[
-    "When all non-basic reduced costs c_bar_j <= 0",
-    "When all slack variables equal zero",
-    "After exactly m pivots",
-  ]}
-  correctIndex={0}
-  explanation="When every non-basic variable has reduced cost <= 0, no edge can improve the objective, certifying global LP optimality."
-/>
+## Where to go next
 
-## Exercises
+The next chapter, <Ref to="LP-06" />, finds a first corner when doing nothing is not allowed. <Ref to="LP-08" /> looks at the prices $y$ for their own sake and shows that they solve a linear program too. <Ref to="LP-09" /> asks how far the data can change before the plan does. <Ref to="LP-10" /> turns this chapter into the method that solvers use.
 
-<Exercise level="Beginner" title="Entering Variable Selection">
-In a maximization tableau, non-basic reduced costs are $\bar{c}_2 = -4$, $\bar{c}_3 = +7$, $\bar{c}_4 = +2$. Which variable enters under Dantzig's largest-coefficient rule vs. Bland's rule?
-<ExpandableSolution>
+For another view of the same material:
 
-#### 1. Intuition & Geometric Meaning
-From <Ref to="#reduced-cost" />, the objective written in terms of the non-basic variables is $Z = Z_0 + \bar{c}_2 x_2 + \bar{c}_3 x_3 + \bar{c}_4 x_4$. For maximization, moving along edge $x_j$ increases profit if and only if $\bar{c}_j > 0$. Here $\bar{c}_2 = -4 < 0$ is a **downhill** edge (losing $4$ profit units per unit of $x_2$), while $x_3$ and $x_4$ are both **uphill** edges. **Dantzig's rule** greedily picks the steepest per-unit uphill slope, whereas **Bland's rule** picks the lowest index among uphill edges to guarantee finite termination without cycling.
-
-#### 2. Symbols & Units
-- Non-basic variables: $x_2, x_3, x_4$ (activity units, currently $0$).
-- Reduced costs: $\bar{c}_j = c_j - c_B^T B^{-1} a_j$ (net objective change per unit increase of $x_j$, in objective units per unit of $x_j$).
-
-#### 3. Step-by-Step Comparison
-1. **Filter for strictly improving variables ($\bar{c}_j > 0$):**
-   - $x_2$: $\bar{c}_2 = -4 \le 0$ (excluded; would reduce $Z$).
-   - $x_3$: $\bar{c}_3 = +7 > 0$ (eligible, index $j = 3$).
-   - $x_4$: $\bar{c}_4 = +2 > 0$ (eligible, index $j = 4$).
-2. **Dantzig's largest-coefficient rule:**
-   $$\arg\max_{j \in \{3, 4\}} \bar{c}_j = \arg\max \{7, 2\} = 3 \implies \text{\textbf{$x_3$ enters}}.$$
-3. **Bland's smallest-index rule:**
-   $$\min \{j : \bar{c}_j > 0\} = \min \{3, 4\} = 3 \implies \text{\textbf{$x_3$ enters}}.$$
-
-Both rules agree and choose **$x_3$** here (they would only differ if a larger index had the larger reduced cost, e.g. $\bar{c}_3 = +2$ and $\bar{c}_4 = +7$).
-
-#### 4. Verification
-Increasing $x_3$ from $0$ to $\theta > 0$ while keeping $x_2 = x_4 = 0$ changes the objective by $\Delta Z = \bar{c}_3 \theta = +7\theta > 0$, strictly improving $Z$ whenever the step size $\theta > 0$.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="Ratio Test Execution">
-Basic variables are $x_B = [12, 8, 15]^T$ and the entering column is $d = B^{-1} a_j = [3, -2, 5]^T$. Compute $\theta^*$ and identify the leaving row.
-<ExpandableSolution>
-
-#### 1. Intuition & Geometric Meaning
-From $B x_B + a_j x_j = b$, multiplying by $B^{-1}$ gives the exact trajectory of the basic variables as $x_j = \theta$ grows from $0$:
-$$x_B(\theta) = B^{-1}b - \theta (B^{-1} a_j) = x_B - \theta d.$$
-Think of $d_i$ as the **drain rate** on basic variable $(x_B)_i$. Entries with $d_i > 0$ drain $(x_B)_i$ toward $0$ and threaten non-negativity, whereas entries with $d_i \le 0$ either stay constant or *increase* as $\theta$ grows! The minimum ratio test stops $\theta$ at the exact moment the **first** basic variable hits $0$—landing cleanly on the adjacent vertex.
-
-#### 2. Symbols & Units
-- Current basic vector: $x_B = [(x_B)_1, (x_B)_2, (x_B)_3]^T = [12, 8, 15]^T \ge 0$.
-- Pivot column (displacement direction): $d = B^{-1} a_j = [3, -2, 5]^T$.
-- Step length (entering value): $\theta = x_j \ge 0$; maximum feasible step $\theta^*$.
-
-#### 3. Step-by-Step Ratio Test
-Enforce $x_B(\theta) = x_B - \theta d \ge 0$ row by row:
-1. **Row 1 ($d_1 = 3 > 0$):** $12 - 3\theta \ge 0 \implies \theta \le \frac{12}{3} = 4$.
-2. **Row 2 ($d_2 = -2 \le 0$):** $8 - (-2)\theta = 8 + 2\theta \ge 0$ holds for **all** $\theta \ge 0$ (ignored in the ratio test).
-3. **Row 3 ($d_3 = 5 > 0$):** $15 - 5\theta \ge 0 \implies \theta \le \frac{15}{5} = 3$.
-
-Take the minimum over rows with $d_i > 0$:
-$$\theta^* = \min\left\{\frac{12}{3}, \, \frac{15}{5}\right\} = \min\{4, 3\} = 3.$$
-Thus **$\theta^* = 3$** and **row 3 leaves** the basis.
-
-#### 4. Verification
-Substitute $\theta^* = 3$ into $x_B(\theta)$:
-$$x_B(3) = \begin{bmatrix} 12 \\ 8 \\ 15 \end{bmatrix} - 3 \begin{bmatrix} 3 \\ -2 \\ 5 \end{bmatrix} = \begin{bmatrix} 12 - 9 \\ 8 + 6 \\ 15 - 15 \end{bmatrix} = \begin{bmatrix} 3 \\ 14 \\ 0 \end{bmatrix} \ge 0.$$
-Row 3 hits $0$ exactly while Rows 1 and 2 remain strictly positive ($3$ and $14$). Choosing $\theta = 4$ (Row 1's ratio) would make Row 3 equal $15 - 5(4) = -5 < 0$, violating feasibility.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="Unboundedness in Simplex">
-During a Simplex pivot for maximization, $\bar{c}_j > 0$, but every entry of $d = B^{-1}a_j$ is $\le 0$. What does this mean?
-<ExpandableSolution>
-
-#### 1. Intuition & Geometric Meaning
-Geometrically, the current BFS sits at the tail of an **infinite feasible ray** along which no boundary hyperplane blocks progress! Moving along $x_j = \theta \ge 0$ adjusts the basic variables via $x_B(\theta) = B^{-1}b - \theta d$. Because every $d_i \le 0$, subtracting $\theta d_i$ *adds* $\theta (-d_i) \ge 0$ to every basic variable—so no basic variable ever drops toward zero. Meanwhile, $\bar{c}_j > 0$ guarantees that every step along this ray climbs strictly uphill in profit forever.
-
-#### 2. Symbols & Units
-- Entering non-basic variable $x_j = \theta \ge 0$ with reduced cost $\bar{c}_j > 0$.
-- Direction vector $d = B^{-1} a_j$ with $d_i \le 0$ for every $i = 1, \dots, m$.
-- Parametric ray $x(\theta)$ with $x_B(\theta) = B^{-1}b - \theta d$, $x_j(\theta) = \theta$, and all other non-basic variables equal to $0$.
-
-#### 3. Step-by-Step Algebraic Proof
-Verify all three LP conditions for $x(\theta)$ for **every** $\theta \ge 0$:
-1. **Equality feasibility ($Ax(\theta) = b$):**
-   $$B x_B(\theta) + a_j \theta = B\bigl(B^{-1}b - \theta B^{-1}a_j\bigr) + \theta a_j = b - \theta a_j + \theta a_j = b.$$
-2. **Non-negativity ($x(\theta) \ge 0$):**
-   Since $x_B = B^{-1}b \ge 0$, $\theta \ge 0$, and $-d_i \ge 0$ for every row $i$,
-   $$(x_B(\theta))_i = (B^{-1}b)_i + \theta(-d_i) \ge 0 \quad \forall i, \qquad x_j(\theta) = \theta \ge 0.$$
-3. **Objective value ($Z(\theta)$):**
-   $$Z(\theta) = c_B^T B^{-1}b + \bar{c}_j \theta \longrightarrow +\infty \quad \text{as } \theta \to +\infty \quad (\text{since } \bar{c}_j > 0).$$
-Therefore, the ratio test finds no leaving variable and the LP is **unbounded**.
-
-#### 4. Verification
-By Weak Duality, if any dual feasible solution $y$ existed ($A^T y \ge c$), then $c^T x(\theta) \le b^T y$ would upper-bound $Z(\theta)$ for all $\theta \ge 0$—contradicting $Z(\theta) \to +\infty$. Thus detecting $d \le 0$ with $\bar{c}_j > 0$ simultaneously certifies Primal unboundedness and Dual infeasibility.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="Complete Manual Simplex Solve">
-Solve by hand: $\max \; 3x_1 + 2x_2$ s.t. $x_1 + x_2 \le 4$, $x_1 \le 2$, $x_1, x_2 \ge 0$.
-<ExpandableSolution>
-
-#### 1. Intuition & Geometric Meaning
-Simplex starts at the origin $(0, 0)$ and walks the boundary of the feasible polygon along improving edges: $(0, 0) \to (2, 0) \to (2, 2)$. First it pushes $x_1$ (higher per-unit reward $3 > 2$) until hitting the vertical wall $x_1 = 2$; then it slides straight upward along $x_1 = 2$ by increasing $x_2$ until hitting the diagonal ceiling $x_1 + x_2 = 4$ at $(2, 2)$.
-
-#### 2. Symbols & Units
-- $x_1, x_2 \ge 0$ (decision activities, in units); slacks $s_1, s_2 \ge 0$ for Row 1 ($x_1 + x_2 + s_1 = 4$) and Row 2 ($x_1 + s_2 = 2$).
-- Profit objective $Z = 3x_1 + 2x_2$; reduced costs $\bar{c}_j$; dual shadow prices $y_1, y_2 \ge 0$.
-
-#### 3. Step-by-Step Simplex Iterations
-**Standard equality setup:**
-$$x_1 + x_2 + s_1 = 4 \quad (\text{Row 1}), \qquad x_1 + s_2 = 2 \quad (\text{Row 2}), \qquad Z = 3x_1 + 2x_2.$$
-
-- **Iteration 0 (Initial BFS $B = \{s_1, s_2\}$):**
-  Set non-basic $x_1 = x_2 = 0 \implies s_1 = 4, \; s_2 = 2$, $Z = 0$.
-  Reduced costs: $\bar{c}_1 = +3 > 0$, $\bar{c}_2 = +2 > 0$.
-  **Enter $x_1$** (largest reduced cost $+3$, and smallest index under Bland's rule).
-  Direction column for $x_1$: $d = [1, 1]^T$. Minimum ratio test:
-  $$\theta^* = \min\left\{\frac{4}{1}, \, \frac{2}{1}\right\} = \min\{4, 2\} = 2 \implies \text{\textbf{$s_2$ leaves}}.$$
-
-- **Pivot 1 ($s_2 \to x_1$, new basis $B = \{s_1, x_1\}$):**
-  From Row 2: $x_1 = 2 - s_2$.
-  Substitute into Row 1: $(2 - s_2) + x_2 + s_1 = 4 \implies x_2 + s_1 - s_2 = 2$ (so $s_1 = 2 - x_2 + s_2$).
-  Update objective $Z$:
-  $$Z = 3(2 - s_2) + 2x_2 = 6 + 2x_2 - 3s_2.$$
-  Current BFS: $(x_1, x_2, s_1, s_2) = (2, 0, 2, 0)$, $Z = 6$.
-  Non-basic reduced costs: $\bar{c}_{x_2} = +2 > 0$, $\bar{c}_{s_2} = -3 \le 0$.
-  **Enter $x_2$**. In rows $\{s_1, x_1\}$, $x_2$'s column is $d = [1, 0]^T$ (Row 2 has $0$ coefficient on $x_2$).
-  Ratio test: Row 1 gives $2 / 1 = 2$; Row 2 ($d_2 = 0$) is ignored. Thus $\theta^* = 2 \implies$ **$s_1$ leaves**.
-
-- **Pivot 2 ($s_1 \to x_2$, new basis $B = \{x_2, x_1\}$):**
-  From Row 1: $x_2 = 2 - s_1 + s_2$. Row 2 remains $x_1 = 2 - s_2$.
-  Update objective $Z$:
-  $$Z = 6 + 2(2 - s_1 + s_2) - 3s_2 = 10 - 2s_1 - 1s_2.$$
-  Current BFS: $(x_1^*, x_2^*, s_1^*, s_2^*) = (2, 2, 0, 0)$ with **$Z^* = 10$**.
-  Non-basic reduced costs: $\bar{c}_{s_1} = -2 \le 0$ and $\bar{c}_{s_2} = -1 \le 0$. Both are $\le 0$, so **Simplex terminates at the global optimum $(2, 2)$ with $Z^* = 10$!**
-
-#### 4. Verification & Dual Check
-- **Primal feasibility:** $2 + 2 = 4 \le 4$ ($s_1 = 0$), $2 \le 2$ ($s_2 = 0$), $x_1^*, x_2^* \ge 0$, and $Z^* = 3(2) + 2(2) = 10$.
-- **Dual optimality:** Reading shadow prices from the final reduced costs gives $y_1^* = -\bar{c}_{s_1} = 2 \ge 0$ and $y_2^* = -\bar{c}_{s_2} = 1 \ge 0$. Dual constraints check: $y_1^* + y_2^* = 2 + 1 = 3 \ge 3$ and $y_1^* = 2 \ge 2$. Strong Duality: $b^T y^* = 4(2) + 2(1) = 8 + 2 = 10 = c^T x^*$.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Advanced" title="Computing c_bar Matrix Formula">
-Given basis $B = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$, $c_B = [40, 30]^T$, and non-basic slack column $a_{s_1} = [1, 0]^T$ ($c_{s_1} = 0$), compute $\bar{c}_{s_1} = 0 - c_B^T B^{-1} a_{s_1}$.
-<ExpandableSolution>
-
-#### 1. Intuition & Economic Meaning
-What does bringing slack $s_1$ into the basis mean economically? Increasing $s_1$ from $0$ to $1$ means deliberately leaving $1$ Carpentry hour **idle** while holding Finishing fully utilized ($s_2 = 0$). To make room for $1$ unused Carpentry hour without violating Finishing, the workshop adjusts $(x_1, x_2)$ by $-d = -B^{-1} a_{s_1}$. The product $y_1 = c_B^T B^{-1} a_{s_1}$ is the **shadow price** of Carpentry—the profit lost per hour taken away! Hence $\bar{c}_{s_1} = 0 - y_1 < 0$ is the net profit penalty of wasting $1$ Carpentry hour.
-
-#### 2. Symbols & Units
-- Basis matrix $B = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ ($\text{hr/unit}$), basic cost vector $c_B = [40, 30]^T$ ($\text{USD/unit}$).
-- Non-basic slack column $a_{s_1} = [1, 0]^T$ ($\text{hr/hr}$), direct profit $c_{s_1} = 0\text{ USD/hr}$.
-- Reduced cost $\bar{c}_{s_1}$ ($\text{USD/hr}$).
-
-#### 3. Step-by-Step Matrix Calculations
-1. **Compute the determinant and inverse of $B$:**
-   $$\det(B) = (2)(2) - (1)(1) = 4 - 1 = 3, \qquad B^{-1} = \frac{1}{3} \begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}.$$
-2. **Compute the displacement column $d = B^{-1} a_{s_1}$:**
-   $$d = B^{-1} a_{s_1} = \frac{1}{3} \begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix} \begin{bmatrix} 1 \\ 0 \end{bmatrix} = \frac{1}{3} \begin{bmatrix} 2 \\ -1 \end{bmatrix} = \begin{bmatrix} 2/3 \\ -1/3 \end{bmatrix}.$$
-   (Interpretation: idling $1$ Carpentry hour cuts Desks by $2/3$ and adds $1/3$ Table so Finishing stays balanced: $2(-2/3) + 1(1/3) = -1$ Carpentry hr and $-2/3 + 2(1/3) = 0$ Finishing hr.)
-3. **Compute the imputed opportunity cost $c_B^T B^{-1} a_{s_1}$:**
-   $$c_B^T B^{-1} a_{s_1} = \begin{bmatrix} 40 & 30 \end{bmatrix} \begin{bmatrix} 2/3 \\ -1/3 \end{bmatrix} = \frac{40(2) + 30(-1)}{3} = \frac{80 - 30}{3} = \frac{50}{3}\text{ USD/hr}.$$
-4. **Compute the reduced cost $\bar{c}_{s_1}$:**
-   $$\bar{c}_{s_1} = c_{s_1} - c_B^T B^{-1} a_{s_1} = 0 - \frac{50}{3} = -\frac{50}{3} \approx -16.67\text{ USD/hr}.$$
-
-#### 4. Verification
-- **Inverse check:** $B B^{-1} = \frac{1}{3} \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix} \begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix} = \frac{1}{3} \begin{bmatrix} 3 & 0 \\ 0 & 3 \end{bmatrix} = I_2$.
-- **Dual system check:** Solving $B^T y = c_B$, i.e. $2y_1 + y_2 = 40$ and $y_1 + 2y_2 = 30$, gives $3y_1 = 50 \implies y_1 = 50/3$ and $y_2 = 20/3$, confirming $\bar{c}_{s_1} = -y_1 = -50/3 \le 0$!
-
-</ExpandableSolution>
-</Exercise>
+- Robert Vanderbei's course slides<Cite source="vanderbei-307" /> work with equations as we did at the beginning, and show a cycle step by step.
+- James Burke's notes<Cite source="burke-407" /> connect the equations, the tableau and the matrices at more length than we could.
+- Jeff Erickson's chapter<Cite source="erickson-simplex" /> tells the story with geometry only, which suits readers who come from computer science.
+- The obituary of George Dantzig by Richard Cottle, Ellis Johnson and Roger Wets<Cite source="cottle-johnson-wets-2007" /> tells how the method came about, and what else he worked on.

@@ -139,6 +139,7 @@ The interactives do not contain answers. They compute them with the algorithms i
 | :--- | :--- |
 | `fraction.ts` | Exact fractions of any size |
 | `simplex.ts` | Linear programs in two phases, with every tableau, the shadow prices, and a proof for each answer: optimal, unbounded or infeasible |
+| `basis.ts` | One step of the simplex method as equations and with matrices, and how far a variable can grow before another runs out |
 | `value-curve.ts` | How the best value changes with one right-hand side, and over which range a shadow price holds |
 | `plane.ts` | Corners and region of a problem with two variables |
 | `branch-and-bound.ts` | Whole-number problems, with the full search tree |
@@ -149,10 +150,11 @@ The interactives do not contain answers. They compute them with the algorithms i
 
 It is made for teaching: variables are zero or more, and problems are small. Later chapters add their own algorithms here.
 
-Two interactives take any problem, so a chapter can open them on its own example:
+These interactives take any problem, so a chapter can open them on its own example:
 
 ```mdx
 <SimplexVertexViz problem="max 40x1 + 30x2; 2x1 + x2 <= 10; x1 + 2x2 <= 11" />
+<EdgeWalkViz problem="max 40x1 + 30x2; 2x1 + x2 <= 10; x1 + 2x2 <= 11" />
 <LPRelaxationBranchBoundViz problem="max 5x1 + 4x2; x1 + x2 <= 4.5; 2x1 + x2 <= 7.2" />
 ```
 

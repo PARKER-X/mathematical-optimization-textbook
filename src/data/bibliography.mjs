@@ -46,6 +46,11 @@ export const SOURCES = {
 
   // Linear programming
   "bland-1977": { by: "Robert G. Bland", title: "New Finite Pivoting Rules for the Simplex Method", in: "Mathematics of Operations Research 2(2), 103–107", year: 1977, doi: "10.1287/moor.2.2.103", read: "abstract" },
+  "cottle-johnson-wets-2007": { by: "Richard Cottle, Ellis Johnson and Roger Wets", title: "George B. Dantzig (1914–2005)", in: "Notices of the American Mathematical Society 54(3), 344–362", year: 2007, url: "http://math.dartmouth.edu/archive/m16s07/public_html/dantzig.pdf", read: "text" },
+  "shamir-1987": { by: "Ron Shamir", title: "The Efficiency of the Simplex Method: A Survey", in: "Management Science 33(3), 301–334", year: 1987, doi: "10.1287/mnsc.33.3.301", read: "abstract" },
+  "vanderbei-307": { by: "Robert Vanderbei", title: "ORF 307, Lecture 4: Degeneracy", from: "Princeton University", year: 2018, url: "https://vanderbei.princeton.edu/307/lectures/lec4_show.pdf", read: "text" },
+  "burke-407": { by: "James V. Burke", title: "Solving LPs: The Simplex Algorithm of George Dantzig", from: "notes for Math 407, University of Washington", url: "https://sites.math.washington.edu/~burke/crs/407/notes/section2.pdf", read: "page", seen: "2026-12-23" },
+  "erickson-simplex": { by: "Jeff Erickson", title: "Linear Programming Algorithms", from: "lecture notes on algorithms, University of Illinois", url: "https://jeffe.cs.illinois.edu/teaching/algorithms/notes/I-simplex.pdf", read: "page", seen: "2026-12-23" },
   "khachiyan-1980": { by: "L. G. Khachiyan", title: "Polynomial algorithms in linear programming", in: "USSR Computational Mathematics and Mathematical Physics 20(1), 53–72", year: 1980, doi: "10.1016/0041-5553(80)90061-0", read: "record" },
   "karmarkar-1984": { by: "N. Karmarkar", title: "A new polynomial-time algorithm for linear programming", in: "Combinatorica 4(4), 373–395", year: 1984, doi: "10.1007/BF02579150", read: "record" },
   "klee-minty-cube": { by: "Wikipedia", title: "Klee–Minty cube", url: "https://en.wikipedia.org/wiki/Klee%E2%80%93Minty_cube", read: "page", seen: "2026-12-23" },
@@ -54,6 +59,7 @@ export const SOURCES = {
   "forrest-goldfarb-1992": { by: "John J. Forrest and Donald Goldfarb", title: "Steepest-edge simplex algorithms for linear programming", in: "Mathematical Programming 57(1–3), 341–374", year: 1992, doi: "10.1007/BF01581089", read: "record" },
   "andersen-1995": { by: "Erling D. Andersen and Knud D. Andersen", title: "Presolving in linear programming", in: "Mathematical Programming 71(2), 221–245", year: 1995, doi: "10.1007/BF01586000", read: "record" },
   "highs-solvers": { by: "HiGHS", title: "Solvers", from: "HiGHS documentation", url: "https://ergo-code.github.io/HiGHS/dev/solvers/", read: "page", seen: "2026-12-23" },
+  "highs-options": { by: "HiGHS", title: "List of options", from: "HiGHS documentation", url: "https://ergo-code.github.io/HiGHS/stable/options/definitions/", read: "page", seen: "2026-12-23" },
   "highs-iis": { by: "HiGHS", title: "Advanced features", from: "HiGHS documentation", url: "https://ergo-code.github.io/HiGHS/dev/guide/advanced/", read: "page", seen: "2026-12-23" },
   "gurobi-simplex": { by: "Gurobi Optimization", title: "Simplex Logging", from: "Gurobi Optimizer Reference Manual", url: "https://docs.gurobi.com/projects/optimizer/en/current/concepts/logging/simplex.html", read: "page", seen: "2026-12-23" },
   "gurobi-iis": { by: "Gurobi Optimization", title: "Infeasibility Analysis", from: "Gurobi Optimizer Reference Manual", url: "https://docs.gurobi.com/projects/optimizer/en/current/features/infeasibility.html", read: "page", seen: "2026-12-23" },

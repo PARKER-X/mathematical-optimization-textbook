@@ -1,0 +1,9 @@
+# Saved by "npm run code". Do not edit. 072144bddf0966eb
+Optimal after 3 iterations
+profit 2450.0
+valves      value  30.0  reduced cost   0.0  Basic
+pumps       value  25.0  reduced cost   0.0  Basic
+manifolds   value   0.0  reduced cost  -5.0  At lower/fixed bound
+machining   used   85.0  price          0.0  Basic
+assembly    used   80.0  price         25.0  At upper bound
+test bench  used   30.0  price         15.0  At upper bound

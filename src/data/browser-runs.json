@@ -258,6 +258,28 @@
         "scipy"
       ]
     },
+    "simplex-algorithm-first-principles/count_pivots.py": {
+      "of": "62ec18eea28274c2",
+      "needs": [
+        "numpy"
+      ]
+    },
+    "simplex-algorithm-first-principles/one_step.py": {
+      "of": "89581d7c67437651",
+      "needs": [
+        "numpy"
+      ]
+    },
+    "simplex-algorithm-first-principles/try_simplex.py": {
+      "of": "36398326477bf23c",
+      "needs": []
+    },
+    "simplex-algorithm-first-principles/with_highs.py": {
+      "of": "072144bddf0966eb",
+      "needs": [
+        "highspy"
+      ]
+    },
     "solver-engineering-and-debugging/elastic_debugger.py": {
       "of": "94d522cb7e073c1a",
       "needs": [
