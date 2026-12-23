@@ -146,7 +146,7 @@ The interactives do not contain answers. They compute them with the algorithms i
 | `min-cost-flow.ts` | Cheapest flow through a network with capacities |
 | `smooth.ts` | Gradient descent, Newton's method and the closest point under a linear limit, in ordinary decimals |
 | `queue.ts` | Queues with random arrivals: the long run from balance equations, and the same queue run event by event |
-| `workshop.ts` | The Apex workshop problem, in the format of the API lessons |
+| `workshop.ts` | The Apex workshop problem, with prices and ranges for its hours |
 | `notation.ts`, `explain.ts` | Read a problem as the reader types it, and say in words why each step was taken |
 
 The pictures of an optimization service compute in `src/lib/service/`. Its job table follows the rules of `jobs.py` in the listings of that chapter, and a test sends the same events through both.

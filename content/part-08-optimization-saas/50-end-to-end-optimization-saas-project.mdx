@@ -35,7 +35,7 @@ A **web process** is a program that waits for requests from browsers and answers
 
 The two versions differ in one word, and one of them stops the whole site.
 
-*With `async def`,* the function runs on the thread that also accepts every other request. While it computes, nothing else happens in this process. The quick page needed no time at all, and still came only after the solver had finished.
+A process can work on several things at once by running several **threads**, each of which carries out one function at a time. *With `async def`,* the function runs on the thread that also accepts every other request. While it computes, nothing else happens in this process. The quick page needed no time at all, and still came only after the solver had finished.
 
 *With plain `def`,* FastAPI runs the function on another thread from a pool<Cite source="fastapi-async" />. The solver, HiGHS, lets Python go on while it computes, as the output shows: the quick page came at once.
 
@@ -271,7 +271,7 @@ Suppose the database carries out each statement completely or not at all, and on
 1. at most one report "finished" is accepted, and after it the row never changes again;
 2. a report from an earlier attempt never changes a later one.
 
-Suppose also that some worker keeps asking for jobs, and that every attempt finishes, fails or falls silent sooner or later. Then the job ends as done or failed after at most three attempts, once it is the oldest in the table.
+Suppose also that some worker keeps asking for jobs, and that every attempt finishes, fails or falls silent sooner or later. Then the job ends as done or failed after at most three attempts, once it is the oldest unfinished job in the table.
 </Theorem>
 
 <Proof>
@@ -325,7 +325,7 @@ A worker that is only frozen loses its job if the pause lasts longer than what i
 
 With $L = 30$ and $\beta = 10$, a job is free again between 20 and 30 seconds after the death of its worker, 25 on average. A pause of up to 20 seconds does no harm.
 
-Both sides want something from $L$. A short claim finds dead workers quickly, but a brief pause or a slow database makes it give away healthy jobs. A long claim is patient with both. The renewal costs little: with 100 busy workers it is 10 short statements per second. So renew often, which allows for a claim that is a few renewals long. With $L = 3\beta$, a worker can miss two renewals in a row and still keep its job.
+Both sides want something from $L$. A short claim finds dead workers quickly, but a brief pause or a slow database makes it give away healthy jobs. A long claim is patient with both. The renewal costs little: with 100 busy workers it is 10 short statements per second. So renew often, which allows for a claim that is a few renewals long. With $L = 3\beta$, a worker can miss one renewal without any risk. If it misses two in a row, the claim runs out just as the third is due.
 
 The length of the *solve* appears nowhere in this. That is the point of renewing. A service without renewals must give each claim the time of the longest possible solve, and then a dead worker is noticed only after that time.
 
@@ -371,15 +371,15 @@ Solve times are often far more uneven than the exponential times behind the form
 
 Look at what the service is made of: Python, a web framework, a database and a solver. Many designs you will meet have more parts, for example a separate queue such as Redis or RabbitMQ, a framework for workers such as Celery, a workflow engine, and a system that starts containers. Why not use them?
 
-Dan McKinley gave the best-known answer in an essay from 2015<Cite source="mckinley-2015" />. A company can afford only a few new technologies at a time, about three by his count, and it should spend them where they matter for its business. The other choices should be boring. Boring does not mean bad. It means that people know how the thing fails.
+Dan McKinley answered this in an essay from 2015<Cite source="mckinley-2015" />. A company can afford only a few new technologies at a time, about three by his count, and it should spend them where they matter for its business. The other choices should be boring. Boring does not mean bad. It means that people know how the thing fails.
 
 For an optimization service, the unusual part is the optimization. That is where your attention belongs. The rest should be as ordinary as possible.
 
 ### The queue that got out of step
 
-There is a second reason to keep the queue inside the database, and it is about correctness. Many diagrams, including the one in the earlier edition of this chapter, show the web process doing two things: it saves the job in the database, then it puts the number of the job into a separate queue.
+There is a second reason to keep the queue inside the database, and it is about correctness. Many diagrams show the web process doing two things: it saves the job in the database, then it puts the number of the job into a separate queue.
 
-Between these two steps the process can stop. Then the job is saved and in no line. The customer reads "waiting" for ever. Turning the steps around does not help, since then a worker may take the number of a job that does not exist. Two systems cannot be changed in one step, and this gap has a well-known remedy: write the message into a table of the same database, in the same transaction as the job, and let another program carry it over to the queue<Cite source="transactional-outbox" />.
+Between these two steps the process can stop. Then the job is saved and in no line. The customer reads "waiting" for ever. Turning the steps around does not help, since then a worker may take the number of a job that does not exist. Two systems cannot be changed in one step, and this gap has a well-known remedy: write the message into a table of the same database, in one step with the job, and let another program carry it over to the queue<Cite source="transactional-outbox" />.
 
 But a table with messages that someone has to fetch, exactly once if possible, and again after a crash, is what we have already built. For jobs that take seconds or minutes, we can leave out the second system. A separate queue shows its strength when there are many thousands of messages per second, or when many different programs have to receive the same message. Few planning tools come near that.
 
@@ -450,11 +450,11 @@ Now try to break it by hand. Start an order, end the worker with Ctrl+C, and sta
 
 *Let programs stop politely.* When you install a new version, the old workers are told to stop. As written, they stop at once, and their jobs wait for the claim to run out. A better worker catches the signal, takes no new job, and finishes the one it has or hands it back. The claim remains as the safety net for those that have no chance to be polite.
 
-*Remember the solver when the worker dies.* If only the worker is stopped, its solver process can live on without a parent until its time limit. Nobody receives its plan, but it uses a processor. On most servers each worker runs in a container, and there everything ends together.
+*Remember the solver when the worker dies.* If only the worker is stopped, its solver process can live on without a parent until its time limit. Nobody receives its plan, but it uses a processor. If each worker runs in a container, a closed package with everything the program needs, everything in it ends together.
 
 *Limit memory, not only time.* A model with whole numbers can fill the memory long before its time is up. Measure the largest use for typical orders, give each worker a fixed amount, and never start more workers than fit. <Ref to="PROD-05" /> shows how to enforce it.
 
-*Keep short and long jobs apart.* When a job of ten minutes stands before twenty jobs of two seconds, twenty people wait for one. Use two groups of workers, one for orders with a small time limit and one for the rest, with one more condition in `claim`. <Ref to="STO-03" /> shows how much the order of service matters.
+*Keep short and long jobs apart.* When a job of ten minutes stands before twenty jobs of two seconds, twenty people wait for one. Use two groups of workers, one for orders with a small time limit and one for the rest, with one more condition in `claim`. The first interactive in <Ref to="STO-03" /> compares orders of service.
 
 *Watch four numbers.* How long the oldest waiting job has waited, how many jobs failed in the last hour, how many needed more than one attempt, and how many plans failed their check. The first tells you when to add workers. The last should always be zero, and if it is not, stop and look at the model.
 
@@ -466,7 +466,7 @@ The planner never sees this architecture, only its effect on five words. The pag
 
 *Waiting is easier when it is explained.* "Third in line, about 4 minutes" can be computed from the table: the jobs before this one, the average solve, the number of workers. It costs one more query.
 
-*Plans can be compared.* Because each order is saved and each plan belongs to exactly one order, "last week against this week" or "with and without the extra shift" are two rows side by side. Many planners value this more than the last percent of profit.
+*Plans can be compared.* Because each order is saved and each plan belongs to exactly one order, "last week against this week" or "with and without the extra shift" are two rows side by side. That can be worth more to a planner than the last percent of profit.
 
 *A second kind of plan costs little.* Suppose Apex also wants its deliveries planned. The table, the web process and the worker do not know what a valve is. Add a field that names the kind of order, a class that checks it, a function that solves it and one that checks the plan. That is the moment when the work of this chapter is repaid.
 
@@ -474,11 +474,11 @@ The planner never sees this architecture, only its effect on five words. The pag
 
 ## At the whiteboard
 
-"Design a service that runs optimization models for customers" is a common question in interviews for this kind of work. Two minutes are enough for the core.
+Suppose an interviewer says: "Design a service that runs optimization models for customers." Two minutes are enough for the core.
 
 "Solves take from milliseconds to minutes, and I can't tell in advance which. So I don't solve inside the web request. The web process checks the order, writes a row into a job table and answers 202 with the number of the job. Workers take rows from the table, run the solver in a separate process with a time limit, check the plan, and write it back. The browser asks until the row is done. Only the database remembers anything, so I can kill, restart or multiply everything else."
 
-Then draw five boxes and ask yourself aloud, for each arrow, what happens if the message is lost, and for each box, what happens if it stops. Interviewers are usually more interested in that than in the boxes.
+Then draw five boxes and ask yourself aloud, for each arrow, what happens if the message is lost, and for each box, what happens if it stops. That shows more than the boxes do.
 
 *What if a worker dies in the middle?* Its claim runs out, because it no longer renews it. Another worker takes the job as the next attempt. After three attempts the job fails, so that one bad order cannot stop everybody.
 
