@@ -20,7 +20,7 @@ Inspired by Gilbert Strang's first-principles teaching philosophy and modern tec
    - Direct actions: **Start Reading** and **Download Complete Book PDF**.
 2. **Three-Column Reading Interface**:
    - **Left Sidebar**: Book title, instant search trigger, expandable part/chapter navigation, active chapter highlight, completion badges, reading progress bar.
-   - **Center Reading Column**: Optimal measure (`68ch`–`74ch`), chapter metadata (reading time, prerequisites, learning objectives), KaTeX equations, Mermaid diagrams, Shiki-highlighted Python code, interactive mathematical visualizations, worked examples, exercises with expandable solutions, key takeaways, and prev/next chapter navigation.
+   - **Center Reading Column**: Optimal measure (`68ch`–`74ch`), chapter metadata (prerequisites, learning objectives), KaTeX equations, Mermaid diagrams, Shiki-highlighted Python code, interactive mathematical visualizations, worked examples, exercises with expandable solutions, key takeaways, and prev/next chapter navigation.
    - **Right Sidebar**: Auto-generated "On this page" table of contents with scroll-spy active section highlighting, font-size controls, theme toggle, and chapter PDF/print actions.
    - **Mobile/Tablet**: Responsive accessible slide-over drawers for navigation and TOC.
 3. **Interactive Mathematical Visualizations**:

@@ -1,310 +1,404 @@
 ---
-id: APP-03
-title: "Project A: Manufacturing Production Optimization & SaaS"
+id: CASE-01
+title: "Case Study: Planning a Workshop"
 slug: "project-production-and-manufacturing"
-description: "Complete end-to-end case study and SaaS project: multi-product manufacturing mix with machine capacities, discrete machine setups (MILP), shadow-price bottleneck analysis, line-by-line Python walkthrough, and FastAPI SaaS blueprint."
+description: "Read a message from a production manager, find the problem in it, name the decisions, write the model and have it tested. Then plan by hand, see what an hour is worth, and find out what happens when the week does not go as planned."
 learningObjectives:
-  - "Formulate both continuous LP and fixed-setup MILP production planning models."
-  - "Solve a hand-worked numerical manufacturing example and verify net profit."
-  - "Follow the complete Python PuLP/CBC model line by line and explore capacity/setup trade-offs interactively."
+  - "Turn an ordinary message into decisions, a goal, limits and data, and leave out what does not matter."
+  - "Write a model with setup costs and smallest batches, one line at a time, and say which nonsense each line prevents."
+  - "Read an optimal plan: what is used up, what one more hour is worth, and when that value ends."
+  - "Predict whether a piece of news changes the best plan, and check the prediction."
+  - "Recognize a model that runs without errors and still answers another question."
 prerequisites:
-  - "[[part:python-solvers|title]]"
-readingTime: "38 min"
+  - "[[LP-01|title]]"
+  - "[[IP-02|title]]"
 ---
 
-## 1. Business Background & Modeling Challenges
+## Friday, four o'clock
 
-A mid-sized precision manufacturer produces $P$ distinct product families (**Valves**, **Pumps**, **Control Manifolds**) across shared work centers (**CNC Machining**, **Heat Treatment**, **Assembly**). Understanding why this problem resists rules of thumb requires looking at both floor realities and mathematical structure:
-- **Competing Operational Pressures:** Sales prioritizes high-margin Manifolds (`75` USD/unit profit), whereas Assembly supervisors point out that Manifolds consume `2.5` Assembly hours per unit plus `6` CNC setup hours and `450` USD in weekly tooling changeover before the first unit can be cut. Meanwhile, Finance insists on maximizing net margin after honoring contracted batch minimums ($D_p^{\min}$).
-- **From LP to Semi-Continuous MILP (<Ref to="START-02, LP-01, IP-02, IP-05" as="short" />):** Continuous product mixes solve directly as LPs. Here, fixed weekly setups $F_p$ introduce discrete binary switches ($y_p \in \{0, 1\}$) paired with minimum batch rules ($D_p^{\min} \le x_p \le D_p^{\max}$ whenever active), requiring tight Big-$M$ bounds.
-- **Scale & Post-Optimality Diagnostics (<Ref to="LP-08" as="short" />):** Across `30` SKUs there are $2^{30} \approx 1.07 \times 10^9$ activation combinations, making manual spreadsheet trial-and-error impossible. Production solvers enforce strict `timeLimit`/`gapRel` bounds, verify integer solutions independently, and re-solve continuously with $y^*$ fixed to recover machine **shadow prices**.
+In a textbook, a problem arrives with its variables already named. In a job, it arrives as a message, written by somebody who is busy and who knows a great deal that you do not. The mathematics comes later. The first task is to find out what is being asked.
 
-## 2. Data Requirements & Units (Synthetic Dataset)
+This chapter goes the whole way once, slowly. You will do most of it yourself: sort the message, choose the names, write the model, and have it tested by a solver. Then you try to beat that solver by hand, and in the end the week changes and you see what remains of the plan.
 
-| Parameter | Symbol | Unit | Source System |
+Here is the message. Apex is the workshop that other chapters use as well, and like all people and companies in the case studies it is made up. This time its week is longer, there is a third product, and the machines have to be set up.
+
+<CaseMessage study="production" />
+
+Read it twice before you go on. What would you answer if you had to guess?
+
+## What does Dana have to decide?
+
+Every sentence in such a message has a job, and there are only a few jobs. It tells you what can be decided, what makes one decision better than another, what is not allowed, or a number you need for one of these. Some sentences have no job at all. They are not wrong, but the answer would be the same without them.
+
+Go through the message one sentence at a time.
+
+<CaseSort study="production" />
+
+Now the problem fits into one sentence: *for each of three products, decide whether it runs next week and how many pieces to make, so that margins minus setup costs are as high as possible, while the hours of three machines suffice and each product that runs stays between its smallest and largest number.*
+
+If you cannot write such a sentence, do not start on formulas. Something is still unclear, and a formula will only hide it.
+
+### What the message does not say
+
+A message never says everything. These are the gaps in this one, with what we assume and what we would ask.
+
+| Not said | What we assume | What to ask Dana |
+| :--- | :--- | :--- |
+| Can a piece be left half finished on Friday? | No, only whole pieces count | "Do you ever carry work into the next week?" |
+| Does each product need only one setup in the week? | Yes, all pieces of a product are made in one go | "Do you ever switch back and forth?" |
+| Does it matter which product comes first? | No | "Is a setup longer after some products than after others?" |
+| Can hours be bought? | No, they are fixed | "What would a Saturday shift cost?" |
+| Is a margin the same for the first and the last piece? | Yes | "Do large orders get a discount?" |
+
+Assumptions are not a weakness of a model. Hidden ones are. This table belongs into the first mail you send back, because each line can change the answer, and Dana can settle all five in a few minutes.
+
+## Names and units
+
+A model speaks about quantities, and each quantity needs a name and a unit. The names decide what you can say afterwards. If a name for "this product runs" is missing, there is no way to write down a cost that comes once.
+
+<CaseNames study="production" />
+
+For three products, single letters are convenient, and the interactives on this page use them: $v$, $p$ and $m$ for the pieces, $r_v$, $r_p$ and $r_m$ for whether a product runs. For the formulas we want something that also works for thirty products. So let $i$ stand for a product and $k$ for a machine.
+
+| Symbol | Meaning | Unit | Known or decided |
 | :--- | :--- | :--- | :--- |
-| Unit contribution margin | $r_p$ | USD / unit | ERP Cost Accounting |
-| Fixed weekly setup cost | $F_p$ | USD / week | Operations / Tooling |
-| Machine time per unit | $a_{mp}$ | hr / unit | Bill of Routing (BOM) |
-| Setup time on machine | $s_{mp}$ | hr / setup | Changeover Logs |
-| Weekly machine capacity | $C_m$ | hr / week | Shift Calendar |
-| Active batch bounds | $D_p^{\min}, D_p^{\max}$ | units / week | Sales Contracts |
+| $x_i$ | pieces of product $i$ made next week | pieces | decided |
+| $r_i$ | 1 if product $i$ runs, 0 if not | none | decided |
+| $c_i$ | margin of a piece | USD per piece | known |
+| $f_i$ | cost of the setup | USD | known |
+| $a_{ki}$ | hours of machine $k$ for a piece of product $i$ | hours per piece | known |
+| $s_{ki}$ | hours of machine $k$ for the setup of product $i$ | hours | known |
+| $H_k$ | hours of machine $k$ next week | hours | known |
+| $L_i, U_i$ | smallest and largest number of pieces, if the product runs | pieces | known |
 
-## 3. First-Principles Mathematical Formulation
+And these are the numbers. The hours per piece and per setup were not in the message. Dana sent them when asked.
 
-Define integer batch quantities $x_p \in \mathbb{Z}_{\ge 0}$ and binary setup switches $y_p \in \{0, 1\}$ ($1$ if product line $p$ is activated this week):
+| | Valves | Pumps | Manifolds | Hours next week |
+| :--- | :--- | :--- | :--- | :--- |
+| Margin per piece | 40 USD | 50 USD | 75 USD | |
+| Setup cost | 200 USD | 150 USD | 450 USD | |
+| Pieces, if it runs | 10 to 45 | 10 to 40 | 5 to 25 | |
+| CNC: per piece, setup | 2 h, 4 h | 1 h, 3 h | 3 h, 6 h | 120 |
+| Heat treatment: per piece, setup | 1 h, 1 h | 1.5 h, 1 h | 2 h, 2 h | 90 |
+| Assembly: per piece, setup | 1 h, 1 h | 2 h, 1 h | 2.5 h, 2 h | 100 |
+
+## The model, one line at a time
+
+We begin with the goal alone and look at what a solver would do with it. Then we add a line whenever the answer is nonsense. This is a good way to build any model, because you see what each line is for.
+
+### The goal
+
+Each piece brings its margin, and each product that runs costs its setup once:
 
 <EquationBlock
-  tex="\max_{x, y} \sum_{p \in P} \left( r_p x_p - F_p y_p \right)"
-  label="net-profit"
-  caption="Weekly gross profit minus fixed changeover setup costs."
+  tex="\text{maximize}\quad \sum_i c_i x_i \;-\; \sum_i f_i r_i"
+  label="money"
+  caption="Money left at the end of the week."
 />
 
-Every constraint exists for one explicit physical or contractual reason:
+With Dana's numbers this is $40v + 50p + 75m - 200r_v - 150r_p - 450r_m$.
+
+*What a solver does with it.* It makes infinitely many pieces and sets nothing up. Every piece brings money and nothing holds it back.
+
+### Hours
+
+"The CNC machines have 120 hours next week, … and setting up takes some of those hours too." For each machine, hours for pieces plus hours for setups must not be more than there are:
 
 <EquationBlock
-  tex="\sum_{p \in P} \left( a_{mp} x_p + s_{mp} y_p \right) \le C_m \;\forall m \in M, \qquad D_p^{\min} y_p \le x_p \le D_p^{\max} y_p \;\forall p \in P"
-  label="capacity-and-linking"
-  caption="Machine-hour capacity (production + setup) and semi-continuous tight Big-M linking."
+  tex="\sum_i \left( a_{ki} x_i + s_{ki} r_i \right) \le H_k \qquad \text{for each machine } k"
+  label="hours"
+  caption="Pieces and setups share the hours of a machine."
 />
 
-Notice why $D_p^{\max}$ is the **tightest valid Big-$M$**: when $y_p = 0$, $0 \le x_p \le 0$ forces zero production; when $y_p = 1$, $D_p^{\min} \le x_p \le D_p^{\max}$ enforces contract bounds.
+For the CNC machines this reads $2v + p + 3m + 4r_v + 3r_p + 6r_m \le 120$.
 
-## 4. Hand-Worked Synthetic Numerical Example
+*What a solver does now.* It makes 46 valves and 27 pumps, reports 3,190 USD, and says that nothing is running: $r_v = r_p = r_m = 0$. It has found a way to make pieces without a setup. Nothing in the model says that the two have to do with each other. To us it is obvious, and that is the danger. *Whatever you find too obvious to write down, the solver does not know.*
 
-<WorkedExample label="setup-combinations" title="Manual Evaluation of Setup Combinations (2 Products)">
-#### 1. Synthetic Given Data
-Two products ($P_1$ Valve, $P_2$ Pump), Machining ($C_1 = 100\text{ hr}$, usage $a_{11}=2, a_{12}=1$), Assembly ($C_2 = 80\text{ hr}$, usage $a_{21}=1, a_{22}=2$), zero setup hours ($s_{mp} = 0$), setup costs $F_1 = 200$ USD, $F_2 = 150$ USD, margins $r_1 = 40$ USD, $r_2 = 50$ USD, $D_p^{\min} = 0$, and $D_1^{\max} = 60, D_2^{\max} = 50$.
+### No pieces without a setup
 
-#### 2. Comparing All Feasible Setup Decisions
-1. **Activate both ($y_1 = 1, y_2 = 1$):** Solving $2x_1 + x_2 \le 100$ and $x_1 + 2x_2 \le 80$ gives $(40, 20)$. Gross profit $= 40(40) + 50(20) = 2600$ USD. Subtract setups $200 + 150 = 350$ USD $\implies$ **Net Profit $= 2250$ USD**.
-2. **Only Valves ($y_1 = 1, y_2 = 0$):** Max $x_1 = \min(100/2, 80/1, 60) = 50$. Net Profit $= 40(50) - 200 = 1800$ USD.
-3. **Only Pumps ($y_1 = 0, y_2 = 1$):** Max $x_2 = \min(100/1, 80/2, 50) = 40$. Net Profit $= 50(40) - 150 = 1850$ USD.
+We need a line that says: if the product does not run, the number of pieces is zero, and if it runs, the number is at most what sales can sell. It looks like two cases, but one line covers both.
 
-#### 3. Sanity Check & Full 3-Product Benchmark (`project_a_production_milp.py`)
-Running both lines at $(40, 20)$ earns $+400$ USD more than the best single-line plan even after paying both setup fees!
+<Derivation title="One line for two cases">
+<Step title="Write down what each case should allow">
 
-Now trace what happens on the **full 3-product factory (`Valves`, `Pumps`, `Manifolds`)** in `project_a_production_milp.py` below:
-1. **Why Greedy Fails on Manifolds:** Manifolds earn the highest margin (`75` USD/unit), yet require `2.5` Assembly hours/unit (`75 / 2.5 = 30 USD/Asm-hr`), `2` hours of Assembly setup, and `450` USD cash fee—whereas Valves earn `40 / 1.0 = 40 USD/Asm-hr`!
-2. **Exact MILP Optimum:** CBC proves **`y* = (Valves=1, Pumps=1, Manifolds=0)`** with batch quantities **`x* = (42 Valves, 28 Pumps, 0 Manifolds)`** yielding **`2,730` USD net profit** (`40*42 + 50*28 - (200 + 150) = 1680 + 1400 - 350 = 2,730` USD)!
-3. **Capacity Audit:** CNC uses $4+3 + 2(42)+28 = \mathbf{119/120\text{ hr}}$ (`99.2%`), HeatTreat uses $1+1 + 42+1.5(28) = \mathbf{86/90\text{ hr}}$ (`95.6%`), and Assembly hits $1+1 + 42+2(28) = \mathbf{100/100\text{ hr}}$ (**`100%` binding bottleneck!**).
+If $r_i = 0$, we want $x_i \le 0$. If $r_i = 1$, we want $x_i \le U_i$.
+
+</Step>
+<Step title="Find one expression that gives both limits">
+
+The limit should be 0 for $r_i = 0$ and $U_i$ for $r_i = 1$. The product $U_i r_i$ does that, and it is linear, because $U_i$ is a known number.
+
+</Step>
+<Step title="Do the same for the smallest batch">
+
+If $r_i = 1$, we want $x_i \ge L_i$. If $r_i = 0$, then $x_i \ge 0$ is enough. So the lower limit is $L_i r_i$.
+
+</Step>
+</Derivation>
+
+<EquationBlock
+  tex="L_i \, r_i \;\le\; x_i \;\le\; U_i \, r_i \qquad \text{for each product } i"
+  label="batches"
+  caption="A product makes nothing, or between L and U pieces."
+/>
+
+For valves these are two lines, $v \le 45r_v$ and $v \ge 10r_v$.
+
+*What a solver does without the second one.* Next week, nothing different: the best plan makes large batches anyway. But suppose the CNC machines had only 60 hours. Without the line, the solver would set up for valves and make 6 of them, and sales would send them back. A line that changes nothing today can matter tomorrow, so it stays.
+
+### Whole pieces, and yes or no
+
+Dana cannot deliver 27.5 pumps, and a product cannot run by 69 percent:
+
+$$x_i \in \{0, 1, 2, \dots\}, \qquad r_i \in \{0, 1\}.$$
+
+*What a solver does without this.* It makes 43.28 valves and 27.54 pumps, and it lets the pumps run by 0.688, because $27.54 / 40 = 0.688$ is all that the line $p \le 40r_p$ demands. So it pays 69 percent of a setup. It promises 2,812.28 USD, more than any real plan can bring. This version, called the relaxation, is not useless. It is where the solver starts, and it proves that nobody can do better than 2,812.28 USD. <Ref to="IP-05" /> is about nothing else.
+
+The model is complete. It has six variables, one goal, nine lines, and no line that you could not defend.
+
+## Write it yourself
+
+Put the section above aside and write the model from memory. The test below does not compare your text with ours. It asks a solver two questions about each line: does your model let a plan through that the case forbids, and does it forbid a plan that the case allows? If the answer is no every time, your model is right, however it looks.
+
+<CaseModel study="production" />
+
+If your first attempt did not pass, you are in good company. The usual reasons are a setup that uses no hours, a smallest batch without its $r$, and a largest number without its $r$. Each of them is one forgotten thought, not a gap in mathematics.
+
+## Beat the solver
+
+Before you look at the best plan, look for a good one yourself. An hour spent on this is well spent in a real project too. It shows whether the model behaves as the workshop does, and it tells you what people do today, which is what your plan will be compared with.
+
+<CasePlan study="production" />
+
+### The small version, on paper
+
+There is a way to find the best plan with pencil and paper, and it shows why whole decisions are hard. Decide first *which* products run. For each choice, only the pieces are left, and that is a small problem.
+
+<WorkedExample label="valves-pumps" title="If valves and pumps run">
+
+The setups cost $200 + 150 = 350$ USD and take $4 + 3 = 7$ CNC hours and $1 + 1 = 2$ hours of assembly. What is left is
+
+$$2v + p \le 113, \qquad v + 2p \le 98.$$
+
+Where both are full, $v = 128/3 \approx 42.67$ and $p = 83/3 \approx 27.67$. These are not whole numbers. The whole numbers around them are $(42, 28)$, $(43, 27)$, $(42, 27)$ and $(43, 28)$. The last one needs 114 of the 113 CNC hours, so it is out. The others bring
+
+- $(42, 28)$: $40 \times 42 + 50 \times 28 - 350 = 2{,}730$ USD
+- $(43, 27)$: $40 \times 43 + 50 \times 27 - 350 = 2{,}720$ USD
+- $(42, 27)$: $2{,}680$ USD
+
+Heat treatment needs $42 + 1.5 \times 28 + 2 = 86$ of its 90 hours, so it does not object.
+
+With fractions, no plan for these two products could bring more than 2,740 USD. All prices are multiples of 10, so 2,740 is the only better value that whole pieces could reach, and it would need exactly the corner with the fractions. So 2,730 USD is the best for this choice.
+
 </WorkedExample>
 
-### Evaluation Metrics & Production Audit (Case Study 1)
+Three products can be chosen in $2^3 = 8$ ways. The same work for each of them gives this table.
 
-| Metric Category | Specific Metric | Computed Benchmark Value | Why Practitioners Monitor It |
-| :--- | :--- | :--- | :--- |
-| **Business Financial KPI** | Net Contribution Profit ($Z^*$) & Profit Lift | `2,730` USD (`+22%` vs. greedy Manifolds) | Proves hard dollar ROI after subtracting fixed setups ($F_p$) |
-| **Operational Bottleneck** | Work-Center Utilization (%) & Slack | Assembly `100%` (`0 hr`), CNC `99.2%` (`1 hr`) | Pinpoints where weekend overtime or capex should target |
-| **Model Tightness** | Tight Big-$M$ ($D_p^{\max}$) Root Integrality Gap | $< 2\%$ with $D_p^{\max}$ (vs $>35\%$ if $M=10^6$) | Measures whether formulation cuts keep Branch-and-Bound fast |
-| **Post-Solve Economics** | Conditional LP Shadow Price ($y_m^* \mid y = y^*$) | Assembly dominates marginal value once $y^*$ is locked | Answers CFO *"what is +1 hr of Assembly overtime worth?"* |
-| **Solver Integrity** | Status Gate & `int(round(...))` Feasibility | `Optimal`, max constraint residual $\le 10^{-6}$ | Prevents floating-point `0.999999` truncation errors |
+| What runs | Best plan (valves, pumps, manifolds) | Money left |
+| :--- | :--- | :--- |
+| Nothing | (0, 0, 0) | 0 USD |
+| Manifolds | (0, 0, 25) | 1,425 USD |
+| Valves | (45, 0, 0) | 1,600 USD |
+| Pumps | (0, 40, 0) | 1,850 USD |
+| Valves and manifolds | (19, 0, 24) | 1,910 USD |
+| Pumps and manifolds | (0, 17, 25) | 2,125 USD |
+| All three | (30, 23, 8) | 2,150 USD |
+| Valves and pumps | (42, 28, 0) | **2,730 USD** |
 
-## 5. Interactive Case Study 1 Simulator
+For three products this is a pleasant evening. For 30 products there are 1,073,741,824 choices. Nobody makes that table, and a solver does not either. It rules out most of the choices without looking at them, with bounds like the 2,812.28 USD from above.
 
-Test how changing **CNC Capacity**, **Manifold Setup Fee**, or **Valve Margin** flips discrete setup activations $y_p \in \{0,1\}$ and net profit:
+## What the answer tells Dana
 
-<ProductionCase />
+The best plan is 42 valves, 28 pumps and no manifolds, for 2,730 USD. If you send Dana only this line, the next message will be "why no manifolds?" An answer that cannot be explained is not used. So look at it from four sides.
 
-## 6. Line-by-Line Python Implementation
+### Does it really fit?
 
-Click any card in the **Line-by-Line Code & Math Guide** on the right (or click any line in the code) to trace how every mathematical variable and constraint maps directly to Python + PuLP:
+Count the hours again, without the model:
 
-<AnnotatedCodeExplorer
-  file="project_a_production_milp.py"
-  guides={[
-    {
-      lines: "L1-L10",
-      startLine: 1,
-      endLine: 10,
-      title: "Sets, Margins, Setup Fees & Bounds",
-      explanation: "Defines the product index P, machine index M, unit profits r_p, fixed setup fees F_p, contract limits [D_min, D_max], and machine capacities C_m.",
-    },
-    {
-      lines: "L12-L21",
-      startLine: 12,
-      endLine: 21,
-      title: "BOM Usage & Changeover Setup Hours",
-      explanation: "Stores unit processing times a_mp (hr/unit) and fixed changeover hours s_mp consumed whenever line p activates.",
-    },
-    {
-      lines: "L24-L29",
-      startLine: 24,
-      endLine: 29,
-      title: "Variables & Net-Profit Objective (Eq. [[#net-profit|number]])",
-      explanation: "Creates integer batch quantities x[p] >= 0 and binary switches y[p] in {0,1}, then maximizes sum(r_p x_p - F_p y_p).",
-    },
-    {
-      lines: "L31-L35",
-      startLine: 31,
-      endLine: 35,
-      title: "Machine Capacity Constraints",
-      explanation: "Ensures total unit processing time plus setup changeover hours on each work center m stays within C_m.",
-    },
-    {
-      lines: "L37-L39",
-      startLine: 37,
-      endLine: 39,
-      title: "Semi-Continuous Tight Linking (Eq. [[#capacity-and-linking|number]])",
-      explanation: "Enforces D_min * y_p <= x_p <= D_max * y_p. If y_p = 0, x_p is forced to 0; if y_p = 1, x_p stays in contracted bounds.",
-    },
-    {
-      lines: "L41-L48",
-      startLine: 41,
-      endLine: 48,
-      title: "Bounded Branch-and-Cut Solve & Status Gate",
-      explanation: "Invokes CBC with timeLimit=30 and gapRel=0.01, guards against non-optimal outcomes via m.status != pulp.LpStatusOptimal before reading .varValue, and prints each product's batch.",
-    },
-  ]}
-/>
+| Machine | Pieces | Setups | Needed | Of |
+| :--- | :--- | :--- | :--- | :--- |
+| CNC | $2 \times 42 + 28 = 112$ | $4 + 3 = 7$ | 119 | 120 |
+| Heat treatment | $42 + 1.5 \times 28 = 84$ | $1 + 1 = 2$ | 86 | 90 |
+| Assembly | $42 + 2 \times 28 = 98$ | $1 + 1 = 2$ | 100 | 100 |
 
-## 7. Computational Challenges, Limitations & SaaS Conversion
+Assembly is full. The CNC machines have one hour left, and heat treatment has four.
 
-<MermaidDiagram label="workflow"
-  chart={`flowchart LR
-    CSV["Upload BOM and Machine CSV"] --> VAL["Pydantic Schema Validator"]
-    VAL --> ENG["Production MILP Builder"]
-    ENG --> SOL["CBC / HiGHS Worker Container"]
-    SOL --> KPI["Net Profit and Bottleneck Utilization"]
-    KPI --> UI["What-If Overtime Scenario Dashboard"]`}
-  caption="End-to-end Production Optimization SaaS workflow."
-/>
+### Why no manifolds?
 
-- **Limitations:** A single-week model ignores inventory carry-over and sequence-dependent cleanups ($S_{pq}$).
-- **SaaS Conversion:** Fix the binary $y_p^*$ from the MILP solve and re-solve the continuous LP to display **machine shadow prices** (*"10 hours of CNC overtime adds +280 USD net profit"*).
+A manifold brings 75 USD, more than anything else. But it needs 2.5 hours of assembly, and assembly is what is scarce. Per hour of assembly, a valve brings $40 / 1 = 40$ USD, a manifold $75 / 2.5 = 30$ USD and a pump $50 / 2 = 25$ USD.
 
-<NumericCheck
-  prompt="In [[#setup-combinations]] (margins 40 and 50, setups 200 and 150, capacities 100 and 80), what is the net optimal profit after subtracting both setup costs?"
-  answer={2250}
-  unit="USD"
-  hint="40(40) + 50(20) - (200 + 150)"
-  explanation="Gross profit 2600 - setup costs 350 = 2250 USD."
-/>
+By this measure manifolds are better than pumps. So why do pumps run? Because the measure looks at one machine, and there are two that matter. Per CNC hour, a pump brings 50 USD, a manifold 25 USD and a valve 20 USD. Valves are good at one machine and pumps at the other, and together they use both. A manifold is second in both lists and first in none. On top of that comes a setup of 450 USD.
+
+How far away are manifolds from being made? At a margin of 95 USD the plan is still the same, and at 100 USD it jumps to 17 pumps and 25 manifolds. A cheaper setup, on the other hand, does not help at all. Even if it cost nothing, manifolds would stay out, because the hours they need are worth more in valves and pumps. This is a useful thing to tell somebody who is about to spend money on faster setups.
+
+### What is one more hour worth?
+
+Suppose the choice of products is fixed, and pieces may be fractions. Then the model is a linear program, and each machine has a shadow price, as in <Ref to="LP-08" />. For this week it is 20 USD for an hour of assembly and 10 USD for a CNC hour.
+
+<Derivation title="The value of an hour, by hand">
+<Step title="Ask what the hours would cost if they were sold">
+
+Let $y_1$ be the price of a CNC hour and $y_2$ that of an hour of assembly. A valve uses 2 and 1 of them and brings 40 USD. A pump uses 1 and 2 and brings 50 USD.
+
+</Step>
+<Step title="Demand that both products just pay for their hours">
+
+$$2y_1 + y_2 = 40, \qquad y_1 + 2y_2 = 50.$$
+
+</Step>
+<Step title="Solve the two equations">
+
+Twice the second minus the first gives $3y_2 = 60$, so $y_2 = 20$, and then $y_1 = 10$.
+
+</Step>
+<Step title="Check with the total">
+
+The hours that are left after the setups are worth $113 \times 10 + 98 \times 20 = 3{,}090$ USD. Minus the setups of 350 USD, that is 2,740 USD, the value with fractions from the example above.
+
+</Step>
+</Derivation>
+
+Now compare this with what really happens, in whole pieces and with every choice of products open. The table shows the best plan solved again for each number of hours.
+
+| Assembly hours | 98 | 99 | 100 | 101 | 102 | 104 | 106 | 110 | 120 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Money left (USD) | 2,680 | 2,720 | 2,730 | 2,740 | 2,780 | 2,800 | 2,850 | 2,850 | 2,850 |
+
+From 98 to 106 hours the value rises by 170 USD, which is about 21 USD for an hour. So the shadow price is right on average. But the steps are 10 or 40 USD, not 20, since a whole piece either fits or does not. And from 106 hours on, another hour is worth nothing, because now heat treatment is full and the CNC machines have one hour left.
+
+Tell Dana both: "An extra hour in assembly brings about 20 USD, but only for the first six hours." A price without its range is half an answer.
+
+### How sure are we?
+
+The second-best plan, 43 valves and 27 pumps, leaves 2,720 USD. The difference is 10 USD, and the margins are surely not known that well. So if Dana prefers the second plan for a reason that is not in the model, that is fine. The model does not say "make exactly 42 and 28". It says "valves and pumps, as many as fit, about 42 to 28", and that every plan with manifolds is worse by at least 580 USD.
+
+## Then the week changes
+
+A plan is made on Friday, and on Monday something is different. The model is worth its effort now, because the second solve costs nothing.
+
+For each piece of news, say first what you expect. Look for the line of the model that it changes, and ask whether that line was full.
+
+<CaseChallenges study="production" />
+
+Two patterns are worth keeping. *More of something that was not scarce brings little.* Forty more CNC hours are worth 30 USD in all, since they were nearly enough already. And *plans with setups jump.* A small change does nothing for a while, and then a product disappears and another one takes its place. If Dana expects small changes to have small effects, this comes as a surprise, so say it before it happens.
+
+## A plan that runs, looks right and is wrong
+
+Some mistakes announce themselves. The solver says "unbounded", or a plan makes pieces with nothing set up. The expensive ones look like good plans.
+
+<WorkedExample label="always" title="Ten valves, whether they run or not">
+
+A colleague writes the smallest batches like this:
+
+$$v \ge 10, \qquad p \ge 10, \qquad m \ge 5.$$
+
+It is what the message seems to say: "sales needs at least 10 valves, 10 pumps or 5 manifolds". The solver returns 30 valves, 23 pumps and 8 manifolds, for 2,150 USD. It says "optimal". The hours fit, every batch is large enough, and sales is happy to see manifolds.
+
+The plan is possible. It is also 580 USD worse than the best one, every week. The three lines have lost the words "if we run a product at all". They force every product to run, and the solver found the best plan *for that question*.
+
+No error message can point to this, because the model has none. It answers another question than the one that was asked.
+
+</WorkedExample>
+
+How do you find such a mistake? Not by looking at the plan, but by asking the model something whose answer you know. "Is it allowed to make no manifolds?" Dana would say yes. So fix $m = 0$ and solve. The right model finds a plan, and the wrong one says that there is none. The test in this chapter works in the same way: it looks for plans that are allowed in one model and not in the other.
+
+<CommonMistake title="Setups that take no time">
+
+If the hours for setups are left out, the solver reports 44 valves and 28 pumps for 2,810 USD. In the workshop this plan needs 123 CNC hours and 102 hours of assembly. On Friday the last pieces are not finished, and people conclude that "the optimizer does not know our machines". They are right.
+
+</CommonMistake>
+
+<CommonMistake title="A very large number in the setup line">
+
+Some people write $v \le 100{,}000 \, r_v$ and leave the real limit to another line. The plan is the same, so it is not wrong. But with fractions, 42 valves now need only 0.00042 of a setup, and the bound becomes useless. For this small model, with 1,000 in place of the true limits, the relaxation promises 3,175.93 USD where it was 2,812.28 USD before. A solver has more to rule out, and with very large numbers rounding errors come on top. <Ref to="IP-08" /> looks at this in detail. Use the smallest number that is certainly large enough, and here sales has told you what it is.
+
+</CommonMistake>
+
+## The same case in Python
+
+First without any solver. The workshop is small enough to try every plan, and that gives us something to check the solver against.
+
+<PythonCode file="every_plan.py" />
+
+There are 26,048 plans with acceptable batches, and 6,433 of them fit into the week. The first three are the ones from our example, and the table of the eight choices is there too.
+
+Now with HiGHS, an open-source solver. The numbers stand apart from the model, so next week only the first block changes.
+
+<PythonCode file="workshop.py" />
+
+Three things in this listing are worth copying.
+
+*The review does not use the model.* The function `review` counts hours and money from the plan and the data alone. If you forget the setup hours in the model, `review` stops the program. A check that reads the model's own numbers would agree with the mistake.
+
+*The gap is set to zero.* By default HiGHS stops when the plan is proved to be within 0.01% of the best, which is what the option `mip_rel_gap` controls<Cite source="highs-options" />. For Dana's money that is less than a dollar. When you compare plans that differ by little, or test a model against another method, ask for the exact optimum.
+
+*A plan is rounded when it is read.* A solver returns 42.00000000001 or 27.9999999 now and then. If you cut off the decimals, 28 pumps become 27.
+
+## Thirty products
+
+Apex makes three products. A larger workshop makes thirty on six machines. The model is the same, line for line, and only the data grows. Here it is made up at random.
+
+<PythonCode file="thirty_products.py" />
+
+Out of more than a billion choices, the solver needed 29 nodes. A node is one smaller problem in its search, one in which some of the products are already decided. The number depends a little on the computer and the version of the solver.
+
+The two bounds show why. With what sales can sell as the limit in the setup lines, the relaxation promises 1.9% more than the best plan has. With 100,000 it promises 38.8% more. In the last line of the output, though, the solver needed no more nodes with the bad numbers than with the good ones. Before it starts, HiGHS looks through the model and repairs what it can. Here it can see that no product is made more often than sales can sell, because that limit is in the model too, and puts it in place of the 100,000. Do not rely on it: if the limit follows only from several lines together, the repair may fail.
+
+## In practice
+
+*Ask what happened last week.* Before anybody trusts a new plan, take a week that is over. Put in what was known on that Friday and compare the model's plan with what was made. If the model finds 15% more, do not celebrate. First look for the rule that nobody told you about. Usually there is one.
+
+*Get the hours from the floor, not from the file.* Hours per piece in a planning system are often years old. Ten minutes beside the machine tell you whether a setup takes four hours or seven.
+
+*Count only money that changes.* The margin has to contain what is saved if the piece is not made: material, energy, a subcontractor. The rent of the hall is paid in any case. If it is spread over the pieces, a product looks bad that in truth helps to pay for the hall. The same goes for the cost of a setup. If the people who do it are paid anyway, the true cost may be only their hours, which the model counts already.
+
+*Next week begins where this one ends.* A single week cannot know that manifolds are sold out by the end of the month. As soon as that matters, the model needs several weeks and a stock that connects them, and the setup is then paid in the weeks in which a product runs. <Ref to="CASE-03" /> builds exactly that.
+
+*Keep a plan steady.* When the model runs again on Tuesday, the best plan may be another one for the sake of 10 USD, while the material for the old one is already at the machine. Add a small cost for each change from the plan that is in use, or fix what has begun.
+
+## In a product
+
+Suppose you want to sell this to a hundred workshops. The model is the smallest part.
+
+*Most of the screen is input.* A workshop has its hours in one file, its margins in another, and its smallest batches in somebody's head. Accept spreadsheets, and say in plain words what is wrong with a row: "Pumps have no hours for assembly" and not "KeyError".
+
+*Show the plan next to another one.* "Best plan: 2,730 USD. With manifolds: 2,150 USD." Dana can defend this in front of sales. A single plan can only be believed or not.
+
+*Let people overrule it, and show the price.* A button "manifolds must run" adds one line to the model. The answer is not "not optimal" but "this costs 580 USD". That is what the news about the promise did.
+
+*Say when there is no plan, and why.* If all three products have to run with 40 CNC hours, no plan exists. A solver can name the lines that clash, and the program can turn them into a sentence. <Ref to="PROD-05" /> shows how.
+
+*What to charge for.* For workshops of this size, the plan is worth perhaps a few hundred dollars a week, and only if they did not do well before. The hours the planner saves may be worth more, and so may the quick answer on Monday morning. <Ref to="PROD-03" /> builds the service around this model.
+
+## At the whiteboard
+
+An interviewer says: "A plant makes several products on shared machines, and each product has a setup cost. How would you plan a week?"
+
+"First I would ask what is decided. For each product, whether it runs, and how many pieces. So I have an integer $x_i$ and a binary $r_i$. The goal is margin times pieces minus setup cost times $r_i$. For each machine, the hours for pieces plus the hours for setups are at most what is available. And I link the two decisions with $x_i \le U_i r_i$, where $U_i$ is the most that can be sold. If there is a smallest batch, $x_i \ge L_i r_i$."
+
+That takes a minute, and then the interesting questions come.
+
+*Why not leave out $r_i$ and spread the setup cost over the pieces?* Because the cost per piece depends on how many you make, and that is what we are looking for. For a batch of 5 manifolds, the setup is 90 USD per piece, and for 25 it is 18 USD.
+
+*How do you choose $U_i$?* As small as I can while it stays true. If sales has no limit, the hours give one: with 120 CNC hours, 4 of them for the setup, at most 58 valves are possible.
+
+*The plan looks strange. What do you do?* I check it against the data without the model. Then I fix the plan that the planner expected and solve again. Either the model says that it is impossible, and I learn which line forbids it, or it is possible and costs more, and I can say how much.
+
+*What would you add first?* I would ask the planner. My guess is several weeks with stock, because a setup that serves two weeks is the first thing people do by hand.
+
+## What to remember
 
 <ChapterSummary>
-- Separating discrete **setup activation ($y_p$)** from integer **production volume ($x_p$)** captures real factory economics.
-- Using $D_p^{\max}$ as Big-$M$ keeps the LP relaxation tight and Branch-and-Bound fast.
+- A message contains decisions, a goal, limits and data, and also things that do not matter. Sort them before you write a formula, and write the problem in one sentence.
+- Whatever is too obvious to write down is missing from the model. Add one line at a time and look at the nonsense that the solver finds without it.
+- A cost that comes once needs a variable that is 0 or 1, and a line that ties the amount to it. $L_i r_i \le x_i \le U_i r_i$ says "nothing, or a proper batch".
+- Choose the product by what is scarce, not by its margin. With two scarce machines, look at how products complement each other.
+- A shadow price holds for a few units. Say how many.
+- With setups, plans jump. More of what is not scarce brings nearly nothing.
+- A model can run, look right and answer another question. Ask it something whose answer you know.
+- Check each plan with code that does not use the model.
 </ChapterSummary>
 
-<QuickCheck
-  question="In [[#capacity-and-linking]], why do we write x_p <= D_p^max * y_p instead of x_p <= 10^9 * y_p?"
-  options={[
-    "Because 10^9 causes integer overflow in Python",
-    "Tight Big-M bounds shrink the LP relaxation gap and speed up Branch-and-Bound",
-    "Because D_p^max is always 1",
-  ]}
-  correctIndex={1}
-  explanation="Oversized Big-M values allow tiny fractional y_p in the LP relaxation to support large x_p without paying the fixed setup cost F_p."
-/>
+## Where to go next
 
-## Exercises
-
-<Exercise level="Beginner" title="Setup Linking Logic">
-Why does $x_p \le D_p^{\max} y_p$ enforce $x_p = 0$ when $y_p = 0$?
-<ExpandableSolution>
-
-**1. Operational & Engineering Context**
-In discrete manufacturing, activating a production line $p$ incurs an indivisible weekly changeover cost $F_p$ (USD/week) and consumes tooling setup hours $s_{mp}$ (hr/setup) before the first unit can be produced. If the model did not mathematically couple the continuous/integer batch size $x_p$ to the binary activation switch $y_p$, the solver could set $y_p = 0$ to evade $F_p$ and $s_{mp}$ while still producing $x_p > 0$—a physically impossible "free setup."
-
-**2. Symbols, Sets & Units**
-- $p \in P$: Product family index (Valves, Pumps, Manifolds).
-- $x_p \in \mathbb{Z}_{\ge 0}$: Weekly production quantity for product $p$ (units/week).
-- $y_p \in \{0, 1\}$: Binary line-activation indicator ($1$ if product $p$ is set up, $0$ otherwise; dimensionless).
-- $D_p^{\min}, D_p^{\max} \ge 0$: Contractual minimum and maximum weekly batch bounds when active (units/week).
-- $F_p \ge 0$: Fixed weekly setup cost for product $p$ (USD/week).
-
-**3. Step-by-Step Mathematical Proof & Tight Big-$M$ Reasoning**
-Start from the semi-continuous linking constraint in <Ref to="#capacity-and-linking" /> together with non-negativity $x_p \ge 0$:
-
-$$D_p^{\min} y_p \le x_p \le D_p^{\max} y_p, \qquad x_p \in \mathbb{Z}_{\ge 0}.$$
-
-- **Case 1 (Line inactive, $y_p = 0$):** Substituting $y_p = 0$ collapses both bounds to zero:
-  $$D_p^{\min}(0) \le x_p \le D_p^{\max}(0) \implies 0 \le x_p \le 0 \implies x_p = 0.$$
-  By the squeeze property on inequalities, the only integer (or real) number simultaneously $\ge 0$ and $\le 0$ is $x_p = 0$.
-- **Case 2 (Line active, $y_p = 1$):** Substituting $y_p = 1$ restores the full contractual production window:
-  $$D_p^{\min} \le x_p \le D_p^{\max}.$$
-- **Why $D_p^{\max}$ is the tightest valid Big-$M$ (LP Relaxation Geometry):** Inside Branch-and-Cut, the solver first relaxes $y_p \in [0, 1]$. Rearranging $x_p \le M y_p$ gives $y_p \ge x_p / M$. If an arbitrary oversized constant $M = 10^9$ were used instead of $D_p^{\max} = 45$ (Valves), producing $x_p = 40$ units would require only $y_p \ge 40 / 10^9 = 4 \times 10^{-8}$—allowing the LP relaxation to dodge $99.999996\%$ of $F_p$. Using the tightest physical upper bound $M = D_p^{\max} = 45$ forces $y_p \ge 40 / 45 \approx 0.889$, charging nearly $89\%$ of the fixed setup cost even before branching.
-
-**4. Dimensional & Boundary Sanity Check**
-Every term in $D_p^{\min} y_p \le x_p \le D_p^{\max} y_p$ has units of $\text{units/week}$ (since $y_p$ is dimensionless). Notice also that setting $D_p^{\max} < D_p^{\min}$ makes $y_p = 1$ infeasible, correctly forcing $y_p = x_p = 0$.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="Adding Overtime Capacity">
-Modify <Ref to="#capacity-and-linking" /> so machine $m$ can buy up to $O_m^{\max}$ hours of overtime $o_m \ge 0$ at cost $w_m$ USD/hr.
-<ExpandableSolution>
-
-**1. Operational & Engineering Context**
-A rigid regular-shift limit $C_m$ can force the factory to reject profitable orders or drop below contractual minimums when a single work center (such as CNC machining) bottlenecks. Allowing bounded overtime models the real shop-floor trade-off: paying an overtime wage and utility premium $w_m$ to unlock extra machine hours whenever the marginal contribution of additional units exceeds $w_m$.
-
-**2. Symbols, Sets & Units**
-- $m \in M$: Machine work center index (CNC, HeatTreat, Assembly); $p \in P$: product family index.
-- $x_p \in \mathbb{Z}_{\ge 0}$ (units/week), $y_p \in \{0, 1\}$ (unitless): existing batch and setup variables.
-- $o_m \in \mathbb{R}_{\ge 0}$: Overtime hours purchased on machine $m$ (hr/week).
-- $O_m^{\max} \ge 0$: Maximum allowable weekly overtime on machine $m$ (hr/week).
-- $w_m > 0$: Marginal cost of one overtime hour on machine $m$ (USD/hr).
-- $C_m$ (hr/week), $a_{mp}$ (hr/unit), $s_{mp}$ (hr/setup), $r_p$ (USD/unit), $F_p$ (USD/week): parameters from <Ref to="#net-profit..#capacity-and-linking" />.
-
-**3. Step-by-Step Formulation & Economic Interpretation**
-1. **Update the Objective Function (Eq. <Ref to="#net-profit" as="number" />):** Subtract total overtime expenditure across all machines from weekly net profit:
-   $$\max_{x, y, o} \sum_{p \in P} \left( r_p x_p - F_p y_p \right) - \sum_{m \in M} w_m o_m.$$
-   Because $w_m > 0$ enters with a negative sign in a maximization objective, the solver never purchases "phantom" overtime when regular capacity $C_m$ still has slack.
-2. **Relax the Machine Capacity Constraint (Eq. <Ref to="#capacity-and-linking" as="number" />):** Add $o_m$ to the right-hand side of machine $m$'s available hours and enforce the overtime cap:
-   $$\sum_{p \in P} \left( a_{mp} x_p + s_{mp} y_p \right) \le C_m + o_m, \qquad 0 \le o_m \le O_m^{\max} \quad \forall m \in M.$$
-   The semi-continuous linking constraints $D_p^{\min} y_p \le x_p \le D_p^{\max} y_p$ remain unchanged.
-3. **Shadow-Price Optimality Condition (Why Overtime Triggers):** Fix the discrete setups $y_p^*$ and let $\lambda_m \ge 0$ (USD/hr) be the dual shadow price on machine $m$'s capacity row. Purchasing an additional overtime hour earns $\lambda_m$ in extra contribution margin while costing $w_m$. Hence, by LP complementarity, $o_m^* > 0$ only if $\lambda_m \ge w_m$; whenever $\lambda_m < w_m$, overtime stays at $o_m^* = 0$.
-
-**4. Dimensional & Boundary Sanity Check**
-- **Units:** In the capacity row, both sides have units of $\text{hr/week}$. In the objective, $w_m o_m$ has units $(\text{USD/hr}) \cdot (\text{hr/week}) = \text{USD/week}$, matching $r_p x_p$ and $F_p y_p$.
-- **Boundary behavior:** If $O_m^{\max} = 0$, then $o_m = 0$ and the model collapses identically to <Ref to="#capacity-and-linking" />. Conversely, omitting $O_m^{\max}$ or setting $w_m = 0$ would imply infinite free overtime, breaking physical and financial realism.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="Setup-Time Opportunity Cost">
-In `project_a_production_milp.py` (`cap["CNC"] = 120`, `setup_hrs["CNC"] = {4, 3, 6}`), how many CNC hours remain for unit production if all three lines are activated?
-<ExpandableSolution>
-
-**1. Operational & Engineering Context**
-Changeovers do not just cost money ($F_p$); they physically tie up spindle and operator time ($s_{mp}$) during which zero salable parts are cut. Every hour spent re-tooling the CNC center shrinks the remaining production budget and carries an opportunity cost equal to the contribution margin that hour could have generated.
-
-**2. Symbols, Sets & Units**
-- $m = \text{CNC}$: Bottleneck machining center with capacity $C_{\text{CNC}} = 120\text{ hr/week}$.
-- $P = \{\text{Valves}, \text{Pumps}, \text{Manifolds}\}$: Product families, all activated ($y_{\text{Valves}} = y_{\text{Pumps}} = y_{\text{Manifolds}} = 1$).
-- Setup times: $s_{\text{CNC}, \text{Valves}} = 4.0\text{ hr}$, $s_{\text{CNC}, \text{Pumps}} = 3.0\text{ hr}$, $s_{\text{CNC}, \text{Manifolds}} = 6.0\text{ hr}$.
-- Unit CNC machining times: $a_{\text{CNC}, \text{Valves}} = 2.0\text{ hr/unit}$, $a_{\text{CNC}, \text{Pumps}} = 1.0\text{ hr/unit}$, $a_{\text{CNC}, \text{Manifolds}} = 3.0\text{ hr/unit}$.
-
-**3. Step-by-Step Numerical Walkthrough**
-1. **Write the CNC Capacity Inequality from <Ref to="#capacity-and-linking" />:**
-   $$\sum_{p \in P} a_{\text{CNC}, p} x_p + \sum_{p \in P} s_{\text{CNC}, p} y_p \le C_{\text{CNC}}.$$
-2. **Compute Total Changeover Hours Consumed:** Since all three lines are active ($y_p = 1$ for all $p \in P$), total setup time on CNC is:
-   $$\sum_{p \in P} s_{\text{CNC}, p} y_p = 4.0(1) + 3.0(1) + 6.0(1) = 13.0\text{ hr/week}.$$
-3. **Subtract from Total Shift Capacity:** Moving setup hours to the right-hand side isolates the net CNC time available for cutting parts:
-   $$\sum_{p \in P} a_{\text{CNC}, p} x_p \le 120 - 13 = 107\text{ hr/week}.$$
-   Explicitly, the remaining CNC budget constrains batch volumes via:
-   $$2.0\, x_{\text{Valves}} + 1.0\, x_{\text{Pumps}} + 3.0\, x_{\text{Manifolds}} \le 107.$$
-4. **Opportunity Cost & Contractual Minimum Check:** In `project_a_production_milp.py`, active minimums are `d_min = {10, 10, 5}`, which immediately lock in $2.0(10) + 1.0(10) + 3.0(5) = 20 + 10 + 15 = 45\text{ hr}$ of CNC production, leaving $107 - 45 = 62\text{ hr}$ of discretionary CNC capacity. Furthermore, if the post-solve CNC shadow price is $\lambda_{\text{CNC}}$ (USD/hr), those $13$ setup hours carry an implicit opportunity cost of $13\lambda_{\text{CNC}}$ USD in foregone throughput on top of the $200 + 150 + 450 = 800$ USD direct setup fees.
-
-**4. Dimensional & Boundary Sanity Check**
-All terms are measured in $\text{hr/week}$. Exactly $13 / 120 \approx 10.83\%$ of weekly CNC capacity is consumed by setups, leaving $107 / 120 \approx 89.17\%$ ($107\text{ hr}$) for unit production. Even with all three lines active, $107\text{ hr} \ge 45\text{ hr}$, so contractual minimums remain feasible on CNC.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Advanced" title="Multi-Period Inventory Extension">
-Extend <Ref to="#capacity-and-linking" /> to a $T$-week horizon where weekly demand $d_{pt}$ can be met from current production $x_{pt}$ or prior inventory $I_{p, t-1}$ (holding cost $h_p$).
-<ExpandableSolution>
-
-**1. Operational & Engineering Context**
-A single-week model forces production and sales to match in every period, preventing the plant from pre-building inventory during quiet weeks to absorb demand spikes or consolidate batches and avoid paying weekly setup fees $F_p$ every single week. Extending to $T$ weeks couples periods via an inventory balance while keeping each week's machine capacity distinct.
-
-**2. Symbols, Sets & Units**
-- $t \in \{1, \dots, T\}$: Planning weeks; $p \in P$: product families; $m \in M$: machines.
-- $x_{pt} \in \mathbb{Z}_{\ge 0}$: Units of product $p$ produced in week $t$ (units/week).
-- $y_{pt} \in \{0, 1\}$: Binary setup activation for product $p$ in week $t$ (unitless).
-- $I_{pt} \ge 0$: Ending inventory of product $p$ at the close of week $t$ (units), with initial stock $I_{p,0} \ge 0$ given.
-- $d_{pt} \ge 0$: Weekly demand of product $p$ in week $t$ (units/week).
-- $h_p \ge 0$: Weekly holding cost per unit stored (USD/unit/week).
-- $C_{mt}$: Machine $m$ capacity in week $t$ (hr/week); $r_p$ (USD/unit), $F_p$ (USD/setup), $a_{mp}$ (hr/unit), $s_{mp}$ (hr/setup), $D_p^{\min}, D_p^{\max}$ (units/week).
-
-**3. Step-by-Step Multi-Period Formulation**
-1. **Multi-Period Objective Function:** Maximize cumulative weekly contribution minus setup fees and end-of-week inventory holding costs:
-   $$\max_{x, y, I} \sum_{t=1}^T \sum_{p \in P} \left( r_p x_{pt} - F_p y_{pt} - h_p I_{pt} \right).$$
-   Here $-h_p I_{pt}$ penalizes carrying stock across weeks, trading off holding expense against the fixed changeover fee $F_p$ saved by batching two weeks of demand into one setup. (In an exact-fulfillment model with $I_{p,T} = 0$, total production satisfies $\sum_t x_{pt} = \sum_t d_{pt} - I_{p,0}$, so revenue is fixed and the solver minimizes setup plus holding cost.)
-2. **Inventory Flow-Balance (Conservation Equation) for $\forall p \in P, \; t \in \{1, \dots, T\}$:**
-   $$I_{pt} = I_{p, t-1} + x_{pt} - d_{pt}, \qquad I_{pt} \ge 0.$$
-   Physically, **ending inventory = starting inventory + production - demand**. Enforcing $I_{pt} \ge 0$ guarantees all demand is met on time without backorders.
-3. **Per-Week Machine Capacity for $\forall m \in M, \; t \in \{1, \dots, T\}$:**
-   $$\sum_{p \in P} \left( a_{mp} x_{pt} + s_{mp} y_{pt} \right) \le C_{mt}.$$
-   Capacity cannot be banked across weeks, so each week $t$ gets its own machine-hour constraint.
-4. **Per-Week Setup Linking for $\forall p \in P, \; t \in \{1, \dots, T\}$:**
-   $$D_p^{\min} y_{pt} \le x_{pt} \le M_{pt} y_{pt},$$
-   where a tight Big-$M_{pt}$ accounts for multi-week pre-building (since a single week's run may cover future weeks' demand): $M_{pt} = \min\left( \min_m \left\lfloor \frac{C_{mt} - s_{mp}}{a_{mp}} \right\rfloor, \; \sum_{\tau=t}^T d_{p\tau} \right)$ when $I_{p,T}=0$ (or $D_p^{\max}$ if $D_p^{\max}$ is a hard weekly line cap).
-
-**4. Dimensional & Boundary Sanity Check**
-- **Telescoping conservation check:** Summing $I_{pt} - I_{p, t-1} = x_{pt} - d_{pt}$ from $t=1$ to $T$ yields $I_{p,T} - I_{p,0} = \sum_{t=1}^T x_{pt} - \sum_{t=1}^T d_{pt}$, verifying zero phantom inventory creation.
-- **Boundary behavior:** If $y_{pt} = 0$ in week $t$, then $x_{pt} = 0$ and $I_{pt} = I_{p,t-1} - d_{pt}$, which remains feasible if and only if prior stock covers week $t$'s demand ($I_{p,t-1} \ge d_{pt}$).
-
-</ExpandableSolution>
-</Exercise>
+<Ref to="CASE-02" /> uses the same yes or no for warehouses, and then sends out vans. <Ref to="CASE-03" /> connects several weeks. <Ref to="IP-02" /> has more ways to write "if" and "only if" in a line, and <Ref to="IP-06" /> explains the search that found the plan among a billion choices. If you want to go further with workshops, where the order of the jobs matters as well, continue with <Ref to="APP-04" />.

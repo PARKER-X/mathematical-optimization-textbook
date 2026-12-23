@@ -10,7 +10,6 @@ learningObjectives:
   - "Choose among modern modeling APIs, open-source and commercial solvers, benchmark libraries, and authoritative textbooks."
 prerequisites:
   - "High school curiosity and basic arithmetic"
-readingTime: "34 min"
 ---
 
 ## 1. The History of Operations Research: From Wartime Radar Rooms to Cloud SaaS
@@ -61,13 +60,13 @@ Every major physical and digital industry relies on Operations Research to turn 
 | Industry | Core Decision Problem | Classical OR Model & Algorithm | Real-World Impact |
 | :--- | :--- | :--- | :--- |
 | **Aviation & Airlines** | Match aircraft fleets to legs, build legal pilot/crew pairings, and price seats dynamically | **Set Partitioning MILP + Column Generation** (<Ref to="BIG-01" as="short" />), Dynamic Pricing DP | Delta expected its fleet assignment model to save 300 million USD over three years<Cite source="subramanian-1994" />; American Airlines put the benefit of yield management at 1.4 billion USD over three years<Cite source="smith-1992" />. |
-| **Parcel & Last-Mile Logistics** | Route delivery vans with time windows, capacities, and pickup/drop-off rules | **VRPTW, Clarke–Wright, 2-Opt, ALNS** (<Ref to="BIG-06, APP-06" as="short" />) | UPS plans the routes of 55,000 U.S. drivers with **ORION** and expected it to save 300–400 million USD a year<Cite source="holland-2017" />. |
+| **Parcel & Last-Mile Logistics** | Route delivery vans with time windows, capacities, and pickup/drop-off rules | **VRPTW, Clarke–Wright, 2-Opt, ALNS** (<Ref to="BIG-06, CASE-02" as="short" />) | UPS plans the routes of 55,000 U.S. drivers with **ORION** and expected it to save 300–400 million USD a year<Cite source="holland-2017" />. |
 | **Ride-Hailing & Dispatch** | Pair live drivers with riders or technicians to service calls in milliseconds | **Bipartite Matching / Hungarian & Min-Cost Flow** (<Ref to="NET-01" as="short" />) | Cuts empty deadhead driving and keeps rider wait times predictable. |
 | **Manufacturing & Fabrication** | Mix products under CNC/labor caps, sequence jobs, cut steel/wood bars with minimal scrap | **LP, Disjunctive Scheduling MILP, Cutting Stock Column Gen** (<Ref to="APP-04, BIG-01, PROD-09" as="short" />) | Wastes less material and gets more out of the machines already there. |
-| **Retail & Supply Chain** | Decide warehouse locations, reorder quantities $(Q, R)$, and multi-echelon safety stock | **Facility Location MILP, EOQ, Newsvendor, Wagner-Whitin** (<Ref to="APP-01, APP-06, APP-09" as="short" />) | Procter & Gamble reports 1.5 billion USD in cash savings in 2009 from a planning effort supported by inventory optimization<Cite source="farasyn-2011" />. |
-| **Energy & EV Fleets** | Commit power plants day-ahead, balance AC/DC transmission grids, shave battery peaks | **Unit Commitment MILP, OPF (SOCP/NLP), Peak-Shaving LP** (<Ref to="APP-12, PROD-09" as="short" />) | MISO, which runs the grid in much of the U.S. Midwest, decides with MILP which power plants run. It puts the savings of its new markets at 2.1–3.0 billion USD from 2007 to 2010<Cite source="carlson-2012" />. |
+| **Retail & Supply Chain** | Decide warehouse locations, reorder quantities $(Q, R)$, and multi-echelon safety stock | **Facility Location MILP, EOQ, Newsvendor, Wagner-Whitin** (<Ref to="APP-01, CASE-02, CASE-03" as="short" />) | Procter & Gamble reports 1.5 billion USD in cash savings in 2009 from a planning effort supported by inventory optimization<Cite source="farasyn-2011" />. |
+| **Energy & EV Fleets** | Commit power plants day-ahead, balance AC/DC transmission grids, shave battery peaks | **Unit Commitment MILP, OPF (SOCP/NLP), Peak-Shaving LP** (<Ref to="CASE-04, PROD-09" as="short" />) | MISO, which runs the grid in much of the U.S. Midwest, decides with MILP which power plants run. It puts the savings of its new markets at 2.1–3.0 billion USD from 2007 to 2010<Cite source="carlson-2012" />. |
 | **Healthcare & Public Sector** | Build kidney-exchange transplant chains, schedule operating rooms, place ambulances | **Cycle-Packing MILP, Nurse Rostering CP-SAT, Set Cover** (<Ref to="IP-03, PROD-09" as="short" />) | Kidney exchanges use integer programming to find the matches that give the most transplants<Cite source="anderson-2015" />. |
-| **Finance, Ads & Cloud SaaS** | Optimize portfolio risk (Markowitz/CVaR), pace ad budgets, pack containers onto VMs | **Convex QP / CVaR LP, KKT Water-Filling, Bin-Packing MILP** (<Ref to="NLP-07, APP-12, APP-15" as="short" />) | Controls tail risk, boosts conversion ROI, and lowers cloud server spend. |
+| **Finance, Ads & Cloud SaaS** | Optimize portfolio risk (Markowitz/CVaR), pace ad budgets, pack containers onto VMs | **Convex QP / CVaR LP, KKT Water-Filling, Bin-Packing MILP** (<Ref to="NLP-07, CASE-04, CASE-05" as="short" />) | Controls tail risk, boosts conversion ROI, and lowers cloud server spend. |
 
 ---
 
@@ -80,7 +79,7 @@ To read any OR paper—or architect an Optimization SaaS—you must recognize th
 | **1. Linear Programming (LP)** | How to blend or allocate continuous resources? | Linear objective + linear inequalities ($Ax \le b, x \ge 0$) | **Simplex**, **Dual Simplex**, **Interior-Point (Barrier)** | Polynomial ($P$) | <Ref to="LP-01..LP-10, SOL-02" as="short" /> |
 | **2. Network Flows & Matching** | How to route shortest paths, max flow, freight, or 1-to-1 pairs? | Graphs + **Totally Unimodular (TUM)** incidence matrices | **Dijkstra**, **Bellman-Ford**, **Edmonds-Karp**, **Kruskal/Prim**, **MODI/UV**, **Hungarian $O(n^3)$** | Polynomial ($P$) | <Ref to="NET-01" as="short" /> |
 | **3. Integer & MILP** | Which yes/no sites to open, routes to drive, or batches to run? | Linear constraints + discrete $x \in \mathbb{Z}^n$ or $\{0, 1\}^n$ | **LP Relaxation**, **Branch-and-Bound**, **Gomory/Valid Cuts**, **CP-SAT** | NP-hard | <Ref to="IP-01..IP-08, SOL-03" as="short" /> |
-| **4. Inventory & Lot-Sizing** | When and how much stock to order under fixed fees & demand risk? | Square-root cost trade-offs + time-indexed balance | **EOQ / EPQ**, **Newsvendor Critical Fractile**, **$(Q,R)$ Safety Stock**, **Wagner-Whitin DP** | $P$ (uncap.) / NP-hard (cap.) | <Ref to="APP-01, APP-09" as="short" /> |
+| **4. Inventory & Lot-Sizing** | When and how much stock to order under fixed fees & demand risk? | Square-root cost trade-offs + time-indexed balance | **EOQ / EPQ**, **Newsvendor Critical Fractile**, **$(Q,R)$ Safety Stock**, **Wagner-Whitin DP** | $P$ (uncap.) / NP-hard (cap.) | <Ref to="APP-01, CASE-03" as="short" /> |
 | **5. Scheduling & Project Networks** | In what order to run jobs or crash tasks on shared machines? | Precedence DAGs + disjunctive non-overlap switches | **SPT / WSPT / EDD**, **Moore-Hodgson**, **Johnson's $F_2$**, **PERT/CPM**, **Disjunctive MILP** | $P$ (simple) / NP-hard | <Ref to="APP-04" as="short" /> |
 | **6. Dynamic Programming (DP)** | How to make sequential decisions across stages over time? | Stage/state/action transitions ($V_t(s) = \max_a \{r + V_{t+1}\}$) | **Backward / Forward DP Recursion**, **Bellman Equation** | Poly in states (Curse of Dim.) | <Ref to="DYN-01" as="short" /> |
 | **7. Markov, Queuing & MDPs** | How long are waits, and how to control a random system over time? | Transition matrices $P$, Poisson/general arrivals, Bellman control | **Steady-State $\pi P = \pi$**, **Erlang-C**, **Value/Policy Iteration**, **MDP Dual LP** | Polynomial ($P$) | <Ref to="STO-01" as="short" /> |
@@ -150,94 +149,17 @@ Once you master this interactive book, these canonical references form the gold-
 Suppose **Apex Regional Logistics** runs a fulfillment hub in a major city. Notice how five different teams inside the *same* startup use five different OR families from the map above:
 1. **Truck-to-Dock Assignment (<Ref to="NET-01" as="short" /> Hungarian Algorithm):** Match $20$ arriving trailers to $20$ unloading doors minimizing cross-dock walking distance ($O(n^3)$, polynomial time).
 2. **Inventory Replenishment (<Ref to="APP-01" as="short" /> EOQ & Newsvendor):** Decide how many pallets of each SKU to reorder from factories and how much safety stock to hold against uncertain demand.
-3. **Last-Mile Courier Dispatch (<Ref to="BIG-06, APP-06" as="short" /> VRPTW & 2-Opt):** Sequence $300$ customer stops across $18$ delivery vans before strict evening time windows (NP-hard routing + metaheuristics).
+3. **Last-Mile Courier Dispatch (<Ref to="BIG-06, CASE-02" as="short" /> VRPTW & 2-Opt):** Sequence $300$ customer stops across $18$ delivery vans before strict evening time windows (NP-hard routing + metaheuristics).
 4. **Shift Rostering (<Ref to="APP-04, PROD-09" as="short" /> CP-SAT / ILP):** Schedule warehouse pickers across morning and night shifts without illegal back-to-back shifts.
-5. **EV Depot Charging (<Ref to="APP-12, PROD-09" as="short" /> Peak-Shaving LP):** Charge electric delivery vans during cheap off-peak hours and discharge stationary batteries during peak utility spikes!
+5. **EV Depot Charging (<Ref to="CASE-04, PROD-09" as="short" /> Peak-Shaving LP):** Charge electric delivery vans during cheap off-peak hours and discharge stationary batteries during peak utility spikes!
 </WorkedExample>
 
 Below is a quick, runnable Python preview showing how **one clean library (`scipy.optimize`)** solves both a classical **Hungarian Assignment** problem (matching 3 drivers to 3 delivery zones) and a **Linear Program** in under $15$ lines of code:
 
 <PythonCode file="or_landscape_preview.py" />
 
-<NumericCheck
-  prompt="In or_landscape_preview.py above, what is the minimum total travel time (in minutes) when assigning Driver 1 -> Route 3 (9 min), Driver 2 -> Route 2 (10 min), and Driver 3 -> Route 1 (8 min)?"
-  answer={27}
-  unit="mins"
-  hint="Add 9 + 10 + 8."
-  explanation="The optimal 1-to-1 permutation gives 9 + 10 + 8 = 27 minutes (verified by the Hungarian algorithm)."
-/>
-
 <ChapterSummary>
 - **Operations Research** evolved from early queuing/EOQ/Kantorovich roots and **WWII Operational Research (Blackett's Circus)** into Dantzig's **Linear Programming**, **Network Flows & Hungarian Matching**, **DP**, **MILP**, **Interior-Point**, and modern **Cloud Optimization SaaS**.
 - Every OR problem sits on a connected mathematical family tree (`LP -> TUM Networks -> MILP -> Decomposition/Heuristics -> Convex NLP -> Stochastic/MDPs`), bridged by **Duality**, **Total Unimodularity**, and **Convexity**.
 - The licences of open-source tools such as **HiGHS**, **OR-Tools**, **CVXPY** and **SCIP** let software engineers build a decision engine into a commercial SaaS app. Not every open-source licence does, so read it first.
 </ChapterSummary>
-
-<QuickCheck
-  question="Why do modern Optimization SaaS startups separate the Modeling API (e.g., PuLP, CVXPY, OR-Tools) from the Solver Engine (e.g., HiGHS, CBC, Clarabel, Gurobi)?"
-  options={[
-    "Because Python is too slow to run Simplex or Branch-and-Bound directly; compiled C/C++/Rust kernels solve the math while Python defines the model cleanly",
-    "Because modeling APIs cannot handle inequality constraints",
-    "Because commercial solvers do not support Linear Programming",
-  ]}
-  correctIndex={0}
-  explanation="Python APIs express algebraic structure cleanly and connect to FastAPI/databases, while compiled solver kernels (HiGHS, CBC, OR-Tools, Gurobi) run millions of matrix pivots per second."
-/>
-
-## Exercises
-
-<Exercise level="Beginner" title="Historical Milestone Match">
-Which 1947–1958 pioneers introduced (a) the **Simplex Method** for LP, (b) the **Principle of Optimality** for sequential Dynamic Programming, and (c) **Cutting Planes** for Integer Programming?
-<ExpandableSolution>
-
-1. **(a) Simplex Method (1947):** **George Dantzig**, under U.S. Air Force Project SCOOP (preceded by Leonid Kantorovich's 1939 linear resource-allocation formulation and dual multipliers).
-2. **(b) Dynamic Programming & Principle of Optimality (1953–1957):** **Richard Bellman**, formulating sequential backward/forward stage recursions.
-3. **(c) Integer Cutting Planes (1958):** **Ralph Gomory**, proving finite convergence for pure integer programs by slicing off fractional LP corners with valid linear cuts.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Beginner" title="Prediction vs. Simulation vs. Optimization">
-A retail startup has built an ML model predicting next week's SKU demand ($420 \pm 40$ units) and a spreadsheet calculating the cost of ordering $450$ units. What question does **Operations Research** answer that neither the ML model nor the spreadsheet answers?
-<ExpandableSolution>
-
-- **ML (Prediction)** forecasts *what demand will be* ($420 \pm 40$).
-- **The spreadsheet (Simulation)** evaluates *one hand-picked policy* ($Q = 450$).
-- **Operations Research (Prescriptive Optimization)** searches over *all valid policies simultaneously* under supplier lead times, fixed dispatch fees, shelf limits, and stockout penalties to prescribe the provably best order quantity $Q^*$ and safety stock $R^*$.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="Classifying Real Business Problems into OR Families">
-Classify each business scenario into its exact OR family from Section 3 and state whether the core model is typically **polynomial-time ($P$)** or **NP-hard**:
-1. Matching $50$ arriving delivery drivers 1-to-1 to $50$ pickup orders at minimum total wait time.
-2. Routing $12$ refrigerated vans across $240$ grocery stores with strict morning delivery windows.
-3. Choosing portfolio weights across $100$ stocks to minimize variance $\mathbf{w}^T \Sigma \mathbf{w}$ for a target expected return.
-<ExpandableSolution>
-
-1. **1-to-1 Driver-Order Matching:** **Bipartite Assignment Problem** (Network Flow / TUM), solved in **$O(n^3)$ polynomial time ($P$)** via the Hungarian Algorithm (<Ref to="NET-01" />).
-2. **12-Van Grocery Routing with Time Windows:** **Capacitated Vehicle Routing Problem with Time Windows (VRPTW)**, an **NP-hard** MILP/combinatorial problem solved via Branch-and-Cut or OR-Tools/ALNS metaheuristics (<Ref to="BIG-06, APP-06" />).
-3. **Portfolio Variance Minimization:** **Convex Quadratic Programming (QP)**, solved in **polynomial time ($P$)** via Interior-Point / conic solvers like Clarabel/CVXPY (<Ref to="NLP-07, APP-12" />).
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="Why Network Structure Matters (TUM vs. Side Constraints)">
-An engineer models a pure warehouse-to-store **Transportation** problem ($500$ factories, $2{,}000$ stores) as a continuous LP and gets exact integer shipments automatically. Next week, they add one constraint capping the total number of distinct trucks across all lanes with binary indicators. Why does solve time jump dramatically?
-<ExpandableSolution>
-
-A pure bipartite Transportation matrix is **Totally Unimodular (TUM)**, so every vertex of the continuous LP relaxation is automatically integer—solvable in polynomial time via Simplex or Network Simplex. Adding binary truck-activation indicators or arbitrary side constraints **breaks Total Unimodularity**, turning the problem into an **NP-hard Mixed-Integer Linear Program (MILP)** that requires Branch-and-Cut search over discrete combinations (<Ref to="NET-01" />).
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Advanced" title="Designing Your First OR-SaaS Stack">
-Suppose you are launching a **zero-royalty B2B Optimization SaaS** for small manufacturers scheduling jobs with sequence-dependent changeovers and strict delivery due dates. Which modeling API, solver backend, and production architecture would you choose from Section 5, and why?
-<ExpandableSolution>
-
-1. **Modeling API & Solver (`Apache 2.0` / `MIT`, zero royalties):** Use **Google OR-Tools CP-SAT** (`ortools.sat.python.cp_model`) for disjunctive interval scheduling and sequence-dependent setups (often outperforming pure Big-$M$ MILPs on job-shop symmetry), or **SciPy/HiGHS** (`MIT`) for linear/time-indexed relaxations.
-2. **Production SaaS Architecture (<Ref to="PROD-03..PROD-09" as="short" />):** Expose a **FastAPI + Pydantic v2** gateway returning `202 Accepted` immediately, persist immutable input snapshots in **PostgreSQL** (with tenant Row-Level Security), execute solves inside isolated **Redis/ARQ worker subprocesses** with memory/time limits, and translate infeasibilities into actionable bottleneck messages instead of raw solver status codes.
-
-</ExpandableSolution>
-</Exercise>
-

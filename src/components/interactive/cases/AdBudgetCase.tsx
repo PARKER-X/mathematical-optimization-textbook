@@ -18,7 +18,7 @@ export function AdBudgetCase() {
 
   return (
     <Widget
-      title="Case study 9: where should the next dollar go?"
+      title="Where should the next dollar go?"
       about="Each curve shows how many conversions the next 1,000 USD bring on one channel. Every channel wears out. Change the total budget B."
       result={`${conversions.toFixed(1)} conversions`}
       onReset={() => setBudget(START)}

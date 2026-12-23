@@ -1,0 +1,7 @@
+# Saved by "npm run code". Do not edit. a4d309da2fa8979d
+same request twice, same job: True
+another customer sees it: False
+a second worker, at once: None
+a second worker, 31 s later: attempt 2
+the second worker finishes: True
+the first one wakes and finishes: False

@@ -22,7 +22,7 @@ npm run dev
 ```
 
 ## Adding a New Chapter
-1. Create a new `.mdx` file in a `content/part-XX-.../` directory with frontmatter (`id`, `title`, `slug`, `description`, `learningObjectives`, `prerequisites`, `readingTime`).
+1. Create a new `.mdx` file in a `content/part-XX-.../` directory with frontmatter (`id`, `title`, `slug`, `description`, `learningObjectives`, `prerequisites`).
 2. Add its `id` to `src/data/book-order.mjs` at the position where it belongs. That list alone sets the order and the numbers; file and folder names do not.
 3. Write `verify/<slug>.py` and run `npm run verify` until every number is accounted for.
 4. Run `npm run check-content` and fix what it reports.
@@ -38,7 +38,7 @@ Give a block a label when something refers to it: `<EquationBlock label="net-pro
 | `<Ref to="LP-08" />` | Chapter 13, as a link |
 | `<Ref to="LP-08" as="short" />` | Ch. 13 (`as` can be `short`, `long`, `number` or `title`) |
 | `<Ref to="#net-profit" />` | Eq. (45.1), a block in the same chapter |
-| `<Ref to="APP-03#net-profit" />` | Eq. (45.1), a block in another chapter |
+| `<Ref to="CASE-01#net-profit" />` | Eq. (45.1), a block in another chapter |
 | `<Ref to="LP-01..LP-10, SOL-02" />` | Chapters 8–15 and 41 |
 | `<Ref to="part:linear-programming" />` | Part II |
 
@@ -146,8 +146,10 @@ The interactives do not contain answers. They compute them with the algorithms i
 | `min-cost-flow.ts` | Cheapest flow through a network with capacities |
 | `smooth.ts` | Gradient descent, Newton's method and the closest point under a linear limit, in ordinary decimals |
 | `queue.ts` | Queues with random arrivals: the long run from balance equations, and the same queue run event by event |
-| `workshop.ts` | The Apex workshop problem, in the format of the API lessons |
+| `workshop.ts` | The Apex workshop problem, with prices and ranges for its hours |
 | `notation.ts`, `explain.ts` | Read a problem as the reader types it, and say in words why each step was taken |
+
+The pictures of an optimization service compute in `src/lib/service/`. Its job table follows the rules of `jobs.py` in the listings of that chapter, and a test sends the same events through both.
 
 It is made for teaching: variables are zero or more, and problems are small. Later chapters add their own algorithms here.
 
@@ -162,7 +164,7 @@ These interactives take any problem, so a chapter can open them on its own examp
 `npm test` compares the engine with trusted solvers on more than 1,000 saved problems and takes a few seconds. `npm run build` runs it too. The saved answers come from `tests/or/trusted.py`, which uses HiGHS, OR-Tools, CVXPY and NumPy. When you add an algorithm, add problems for it there, run `npm run trusted` (it uses the same `.venv` as the code listings), and commit `trusted.py.out` with it.
 
 ## The Interactives
-Interactives are in `src/components/math-viz/`, and those of one case study or the product chapters in `src/components/interactive/`. They compute with the engine, or for a case study with its own model in `src/lib/cases/`, and are built from the parts in `src/components/kit/`, so that all of them look and work alike:
+Interactives are in `src/components/math-viz/`, those of the case studies in `src/components/case-study/`, and a few others in `src/components/interactive/`. They compute with the engine, or for a case study with what its file in `src/lib/cases/studies/` says, and are built from the parts in `src/components/kit/`, so that all of them look and work alike:
 
 | File | What it has |
 | :--- | :--- |
@@ -224,7 +226,7 @@ It writes `public/mathematical-optimization-textbook.pdf`, and `src/data/book-pd
 - **Numbers:** every rebuilt chapter had its numbers checked since it last changed.
 - **Derivations:** a `<Derivation>` holds two or more `<Step>` blocks, and every formula in it is typeset.
 - **Sources:** every source is complete and cited, and no year or licence stands without one. Exercises are left out.
-- **Banned components:** no quizzes or exercises. Chapters listed under `NOT_REBUILT` in `scripts/check-content.mjs` may keep theirs until they are rebuilt.
+- **Quizzes and exercises:** exercises only in the chapters listed under `WITH_EXERCISES` in `scripts/check-content.mjs`, for the reasons in `case-studies-prompt.md`. No quizzes; of those chapters, the ones under `NOT_REBUILT` may keep theirs until they are rebuilt.
 - **Interface:** no typed chapter numbers or unknown chapter slugs in `src/`, and no typed numbers in `code/`.
 
 `npm run check-links` does the same and also opens every external link and every source, so it needs the internet. For a paper it asks the DOI registry, because many publishers turn scripts away. The build does not run it.

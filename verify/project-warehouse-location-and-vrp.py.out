@@ -1,0 +1,12 @@
+# Saved by "npm run verify". Do not edit. 03a9af2c60d3809e
+32,768 choices of sites. Best: 3 sites for 83,392 USD
+  one line for each site  bound 60,616 USD, 27.3% too low
+  and one for each pair   bound 83,165 USD, 0.3% too low
+without counting crates: 52 USD
+   A D A
+   B E C B
+with counting crates: 220 USD
+   depot B C depot
+   depot D A E depot
+without whole numbers: 69.6 USD
+215 numbers: 124 worked out, 91 given

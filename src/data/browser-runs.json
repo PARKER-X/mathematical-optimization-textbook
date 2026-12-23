@@ -8,40 +8,68 @@
         "scipy"
       ]
     },
-    "case-studies-energy-and-portfolio/case_study_efficient_frontier.py": {
-      "of": "1f200704e6d3350c",
+    "case-studies-energy-and-portfolio/battery.py": {
+      "of": "c0c904f71fcbca90",
       "needs": [
-        "cvxpy",
-        "numpy"
-      ],
-      "differs": [
-        "Target=0.16 -> Std=0.2171, Weights=[-0.     0.091  0.341  0.568]  â†’  Target=0.16 -> Std=0.2171, Weights=[0.    0.091 0.341 0.568]"
+        "highspy"
       ]
     },
-    "case-studies-energy-and-portfolio/case_study_energy_dispatch.py": {
-      "of": "475c9bb09fd0a400",
+    "case-studies-energy-and-portfolio/by_equations.py": {
+      "of": "a754330d1acc6b8d",
       "needs": [
-        "pulp"
-      ]
-    },
-    "case-studies-telecom-pricing-capital/case_study_ad_allocation_nlp.py": {
-      "of": "007a0a7d38cd7b43",
-      "needs": [
-        "cvxpy",
         "numpy"
       ]
     },
-    "case-studies-telecom-pricing-capital/case_study_capital_budgeting.py": {
-      "of": "416c37aa264c1754",
+    "case-studies-energy-and-portfolio/estimates.py": {
+      "of": "249282cf855d8b93",
       "needs": [
-        "pulp"
+        "numpy"
       ]
     },
-    "case-studies-telecom-pricing-capital/case_study_telecom_mcf.py": {
-      "of": "48d1f2e5065f410a",
+    "case-studies-energy-and-portfolio/every_battery_plan.py": {
+      "of": "e23fe315a00bd27b",
+      "needs": []
+    },
+    "case-studies-energy-and-portfolio/with_cvxpy.py": {
+      "of": "9d6b12093d26332c",
       "needs": [
-        "pulp"
+        "cvxpy",
+        "numpy"
       ]
+    },
+    "case-studies-telecom-pricing-capital/curve.py": {
+      "of": "4a55ed1c7ec3ce43",
+      "needs": [
+        "cvxpy",
+        "highspy",
+        "numpy"
+      ]
+    },
+    "case-studies-telecom-pricing-capital/lists.py": {
+      "of": "259c4b14d4287db2",
+      "needs": []
+    },
+    "case-studies-telecom-pricing-capital/split.py": {
+      "of": "96f76bd2bad0b05f",
+      "needs": []
+    },
+    "case-studies-telecom-pricing-capital/three_years.py": {
+      "of": "dff718d487446875",
+      "needs": [
+        "highspy",
+        "numpy"
+      ]
+    },
+    "case-studies-telecom-pricing-capital/traffic.py": {
+      "of": "d084e0a5499cf0c9",
+      "needs": [
+        "highspy",
+        "numpy"
+      ]
+    },
+    "case-studies-telecom-pricing-capital/ways.py": {
+      "of": "25cf71f534b356e5",
+      "needs": []
     },
     "convex-nonlinear-programming/gp_and_sdp.py": {
       "of": "127e0da0c213345a",
@@ -63,6 +91,48 @@
     },
     "dynamic-programming-and-bellman-optimality/dynamic_programming.py": {
       "of": "cb72950453a9adb3",
+      "needs": []
+    },
+    "end-to-end-optimization-saas-project/opt_saas/break_it.py": {
+      "of": "dfb6cee64565badc",
+      "cannot": "FastAPI and Pydantic"
+    },
+    "end-to-end-optimization-saas-project/opt_saas/check.py": {
+      "of": "079e2ad3e273594a",
+      "needs": []
+    },
+    "end-to-end-optimization-saas-project/opt_saas/every_order.py": {
+      "of": "be209d4fc5d90ef0",
+      "needs": []
+    },
+    "end-to-end-optimization-saas-project/opt_saas/in_the_request.py": {
+      "of": "1de9f24a00a2a019",
+      "cannot": "FastAPI"
+    },
+    "end-to-end-optimization-saas-project/opt_saas/jobs.py": {
+      "of": "a4d309da2fa8979d",
+      "needs": []
+    },
+    "end-to-end-optimization-saas-project/opt_saas/one_job.py": {
+      "of": "821086a2b4b8ecc7",
+      "cannot": "FastAPI and Pydantic"
+    },
+    "end-to-end-optimization-saas-project/opt_saas/order.py": {
+      "of": "60066ced9995bee8",
+      "cannot": "Pydantic"
+    },
+    "end-to-end-optimization-saas-project/opt_saas/solve.py": {
+      "of": "d3f74c3e169271bb",
+      "needs": [
+        "highspy"
+      ]
+    },
+    "end-to-end-optimization-saas-project/opt_saas/web.py": {
+      "of": "20e1e5a842f28c54",
+      "cannot": "FastAPI and Pydantic"
+    },
+    "end-to-end-optimization-saas-project/opt_saas/worker.py": {
+      "of": "cf481a44862316df",
       "needs": []
     },
     "four-shippable-or-micro-saas-blueprints/cutopt_demo.py": {
@@ -212,37 +282,97 @@
         "scipy"
       ]
     },
-    "project-inventory-and-workforce/case_study_workforce_ilp.py": {
-      "of": "36d6a24ee7fb3384",
+    "project-inventory-and-workforce/by_stock.py": {
+      "of": "8801c32a46a16693",
+      "needs": []
+    },
+    "project-inventory-and-workforce/orders.py": {
+      "of": "9a78d879e6511954",
       "needs": [
-        "pulp"
+        "highspy",
+        "numpy"
       ]
     },
-    "project-inventory-and-workforce/project_c_inventory_milp.py": {
-      "of": "0e12b9645bad167c",
+    "project-inventory-and-workforce/roster.py": {
+      "of": "a024ce2b6ef40b51",
       "needs": [
-        "pulp"
-      ]
-    },
-    "project-production-and-manufacturing/project_a_production_milp.py": {
-      "of": "d4e0c561c622e442",
-      "needs": [
-        "pulp"
-      ]
-    },
-    "project-warehouse-location-and-vrp/project_b_cvrp_routing.py": {
-      "of": "d3ef7dbf996d5d97",
-      "needs": [
-        "pulp"
+        "highspy"
       ],
       "differs": [
-        "Truck 1: [(0, 3), (2, 0), (3, 2)]  â†’  Truck 1: [(0, 2), (2, 3), (3, 0)]"
+        "short nights       first try 2, with all rules 0  →  short nights       first try 1, with all rules 0",
+        "Ada   M A - - M A D  →  Ada   M M - D - M A",
+        "Ben   D M D A - - A  →  Ben   A A - M M - D",
+        "Dev   - M - M A D M  →  Dev   M A D - M - D",
+        "Eli   M A - D - D D  →  Eli   D M - M - M M",
+        "Fay   M D M A - - A  →  Fay   A - M A D - M",
+        "Gus   - M A D M M -  →  Gus   - - D - A D A",
+        "Hana  A - A - D M -  →  Hana  - M A D D M -",
+        "Ivo   A - M M A - M  →  Ivo   M - A A - D M",
+        "Jo    D - D - D M M  →  Jo    D D M - A A -"
       ]
     },
-    "project-warehouse-location-and-vrp/project_b_facility_location.py": {
-      "of": "f0cc2b46421d50b0",
+    "project-inventory-and-workforce/shifts.py": {
+      "of": "c81ab624a3e30f4c",
+      "needs": []
+    },
+    "project-inventory-and-workforce/uncertain.py": {
+      "of": "7b8f4cc13fceec70",
       "needs": [
-        "pulp"
+        "highspy",
+        "numpy"
+      ]
+    },
+    "project-production-and-manufacturing/every_plan.py": {
+      "of": "f001b828001e2677",
+      "needs": []
+    },
+    "project-production-and-manufacturing/thirty_products.py": {
+      "of": "2789b9b6b72c81a6",
+      "needs": [
+        "highspy",
+        "numpy"
+      ],
+      "differs": [
+        "best plan: 10 products run and leave 40,880 USD, found after 29 nodes  →  best plan: 10 products run and leave 40,880 USD, found after 33 nodes",
+        "nodes if the solver is given 100,000: 29  →  nodes if the solver is given 100,000: 33"
+      ]
+    },
+    "project-production-and-manufacturing/workshop.py": {
+      "of": "1e1b6596cf6a95a1",
+      "needs": [
+        "highspy"
+      ]
+    },
+    "project-warehouse-location-and-vrp/five_shops.py": {
+      "of": "0f066098577ad7d7",
+      "needs": []
+    },
+    "project-warehouse-location-and-vrp/forty_shops.py": {
+      "of": "1fcc8f87fb237435",
+      "cannot": "OR-Tools"
+    },
+    "project-warehouse-location-and-vrp/sixty_customers.py": {
+      "of": "b8e34dc023c6b5cc",
+      "needs": [
+        "highspy",
+        "numpy"
+      ]
+    },
+    "project-warehouse-location-and-vrp/street_by_street.py": {
+      "of": "b77bc92747b6e2e7",
+      "needs": [
+        "highspy"
+      ],
+      "differs": [
+        "B E C B  →  B C E B",
+        "depot D A E depot  →  depot E A D depot"
+      ]
+    },
+    "project-warehouse-location-and-vrp/warehouses.py": {
+      "of": "9e2b19f96cd61a36",
+      "needs": [
+        "highspy",
+        "numpy"
       ]
     },
     "queues-you-can-solve-exactly/first_day.py": {

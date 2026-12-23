@@ -1,0 +1,5 @@
+# Saved by "npm run code". Do not edit. 0f066098577ad7d7
+16 groups fit into a van, and they make 15 plans
+nearest shop first C-E, B-A, D     74 km, 328 USD
+cheapest plan      A-D-E, B-C      50 km, 220 USD
+if vans are free   A-D, B-E, C     48 km, 276 USD

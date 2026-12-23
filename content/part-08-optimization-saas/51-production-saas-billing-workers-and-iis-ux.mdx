@@ -11,12 +11,11 @@ learningObjectives:
 prerequisites:
   - "[[PROD-03]] (opt_saas/ Architecture)"
   - "[[SOL-08]] (Solver Engineering and Debugging)"
-readingTime: "60 min"
 ---
 
 ## 1. From Local Prototype to Hardened Multi-Tenant Control Plane
 
-<Ref to="PROD-03" /> built the core `opt_saas/` architecture: Pydantic ingress contracts, pure HiGHS/PuLP/CVXPY math kernels, an independent `1e-6` feasibility validator, and an asynchronous `202 Accepted` API. Moving from a single-tenant demo to a commercial multi-tenant SaaS introduces four hard production requirements:
+<Ref to="PROD-03" /> built the core of the `opt_saas/` service: checked orders, a job table, workers with a solver process of their own, and an independent check of every plan. The listings below were written for an earlier version of it, with other file names and a separate queue in Redis. They show the ideas, but they do not plug into the files of that chapter yet. Moving from a single-tenant demo to a commercial multi-tenant SaaS introduces four hard production requirements:
 
 1. **Tenant Isolation & Burst Protection:** One customer's API key must never read another customer's schedules or starve shared solver CPUs.
 2. **Exact Idempotent Billing:** Retried jobs must never double-bill, and compute usage (`solve_seconds`, `peak_memory_mb`, `num_vars`) must reconcile cleanly with Stripe invoices.
@@ -127,7 +126,7 @@ Running HiGHS or CBC inside the ARQ worker's own Python process creates two fata
 
 ### Turning `"Infeasible"` into Action Cards
 
-When a customer uploads conflicting constraints, returning `{"status": "Infeasible"}` forces operations planners to guess which row broke. Instead, run a **Phase-I Elastic-Slack Relaxation** (matching `opt_saas/solvers/diagnostics.py` in <Ref to="PROD-03" />) by introducing non-negative elastic shortfall variables $u_i \ge 0$ on every inequality $a_i^T x \le b_i$:
+When a customer uploads conflicting constraints, returning `{"status": "Infeasible"}` forces operations planners to guess which row broke. Instead, run a **Phase-I Elastic-Slack Relaxation** by introducing non-negative elastic shortfall variables $u_i \ge 0$ on every inequality $a_i^T x \le b_i$:
 
 <EquationBlock
   tex="\min_{x,\, u \ge 0} \; \sum_{i=1}^{m} w_i u_i \quad \text{s.t.} \quad a_i^T x - u_i \le b_i \;\; \forall i \in \{1,\dots,m\},\quad l \le x \le \bar{x}"
@@ -154,97 +153,25 @@ Suppose a planner commits to minimum weekly contracts $x_1 \ge 20$ Valves and $x
 
 <PythonCode file="opt_saas/iis_and_diff.py" />
 
+## 6. Two Problems That Appear Only in Production
+
+*A worker that comes back from the dead.* A worker stalls for 20 seconds, the reaper takes it for dead and marks its job as failed. Then the worker wakes up with a finished result. If it writes "completed" without looking, the customer sees a failed job turn into a completed one and is billed for it. Let the database decide who was first: the worker updates the job only where its status is still running, and bills only if that update changed a row. Release the slot of the tenant by removing the job from a set of active jobs, not by lowering a counter, because removing it twice does no harm.
+
+<WorkedExample title="The Cheapest Way Out of an Impossible Plan">
+A plan needs at least $20$ valves and $20$ pumps. Machining needs $2x_1 + x_2$ hours and has $50$; assembly needs $x_1 + 2x_2$ hours and has $40$. At $(20, 20)$ both need $60$ hours, so machining is $10$ hours short and assembly $20$.
+
+If every missing hour counts the same, the message to the user is "30 hours are missing". Weight each hour with what it costs to buy, $18$ USD for machining and $30$ USD for assembly, and minimize that instead:
+
+$$
+18 \cdot 10 + 30 \cdot 20 = 780 \text{ USD}.
+$$
+
+Now the message can say what the way out costs. With several machines that can stand in for each other, the weights also decide which one gets the extra hours.
+</WorkedExample>
+
 <ChapterSummary>
 - Pair **HMAC-SHA-256 API keys** with **Postgres Row-Level Security (`FORCE ROW LEVEL SECURITY`)** and **atomic Redis/Postgres concurrency semaphores** so no tenant can leak data or burst past tier slots.
 - Bill compute fairly across duration, memory, and scale (`solve_seconds`, `peak_memory_mb`, `num_vars`) inside a `usage_events` ledger guarded by `UNIQUE(job_id)` plus deterministic Stripe Meter `identifier`s.
 - Isolate HiGHS/CBC/OR-Tools inside **`spawn` subprocesses capped by `RLIMIT_AS`**, backed by **15s Redis heartbeats**, `POST /v1/jobs/{id}/cancel`, and **SSE Branch-and-Bound `gap_pct` streams**.
 - Replace raw `"Infeasible"` failures with **Phase-I Elastic-Slack `conflicts[]` action cards** and **structured scenario diffs** (`delta_objective`, `bottleneck_shift`, `allowable_rhs`).
 </ChapterSummary>
-
-<QuickCheck
-  question="Why must usage_events enforce UNIQUE(job_id) even when ARQ workers only call Stripe after a job completes?"
-  options={[
-    "Because Postgres requires every foreign key to be unique",
-    "Because distributed queues guarantee at-least-once delivery—if a worker crashes before acking Redis, a retry would double-bill the customer without UNIQUE(job_id)",
-    "To disable Row-Level Security",
-  ]}
-  correctIndex={1}
-  explanation="At-least-once queue semantics mean a job can execute twice across transient network failures; UNIQUE(job_id) + ON CONFLICT DO NOTHING guarantees idempotent billing."
-/>
-
-<NumericCheck
-  prompt="During a live SSE Branch-and-Bound stream for a maximization MILP, the worker reports incumbent = 2400 USD and best_bound = 2520 USD. Compute gap_pct (in %, rounded to 1 decimal place) using [[#mip-gap]]."
-  answer={5}
-  tolerance={0.05}
-  unit="%"
-  hint="Compute |2520 - 2400| / 2400 * 100."
-  explanation="gap_pct = |2520 - 2400| / 2400 * 100 = 120 / 2400 * 100 = 5.0%."
-/>
-
-## Exercises
-
-<Exercise level="Intermediate" title="Postgres RLS Policy Audit">
-An engineer writes a new admin analytics route `GET /v1/jobs/recent` that executes `SELECT id, status, solve_seconds FROM optimization_jobs ORDER BY created_at DESC LIMIT 20;` without a `WHERE org_id = ...` filter. Under `schema_rls.sql`, what happens if (a) `authenticate_tenant` ran `set_config('app.current_org_id', org_id, true)` in that transaction, versus (b) an internal cron script runs the same query on a superuser connection without setting `app.current_org_id`?
-<ExpandableSolution>
-
-1. **Tenant Request with `set_config(..., true)` (Non-Superuser `optsaas_app` Role):**
-   - Postgres evaluates the RLS policy `USING (org_id = NULLIF(current_setting('app.current_org_id', true), '')::uuid)` on every candidate row of `optimization_jobs`.
-   - Even though the SQL string omitted `WHERE org_id = ...`, Postgres only returns the up-to-20 most recent jobs belonging to that authenticated organization—**zero cross-tenant data leakage**.
-2. **Superuser Connection Without `app.current_org_id`:**
-   - In PostgreSQL, `SUPERUSER` and `BYPASSRLS` roles bypass `FORCE ROW LEVEL SECURITY` unconditionally! An internal cron connecting as `postgres` would see rows across all tenants.
-   - If a non-superuser role forgets to run `set_config`, `current_setting('app.current_org_id', true)` returns `NULL` (or empty string depending on session reset), which fails to match any UUID (or raises an invalid UUID cast error if empty string—another reason to store `NULLIF(current_setting('app.current_org_id', true), '')::uuid` in hardened production policies) and returns zero rows rather than leaking data.
-3. **Production Rule:** Application pools must always connect as a restricted `NOSUPERUSER NOBYPASSRLS` role, and the RLS expression should use `NULLIF(current_setting('app.current_org_id', true), '')::uuid` so unset variables cleanly evaluate to `NULL` (zero rows) instead of throwing `invalid input syntax for type uuid: ""`.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="Idempotent Billing & Reaper Race">
-Suppose a Pro worker runs a 12-second MILP, finishes solving, and experiences a 20-second GC/network stall before refreshing `job:{id}:heartbeat`. The reaper marks the job `FAILED` and decrements `sem:org:{org_id}`, while the stalled worker wakes up and tries to mark `COMPLETED` and bill Stripe. How do you prevent inconsistent status and phantom charges?
-<ExpandableSolution>
-
-1. **Atomic Conditional Status Transition (Optimistic Fencing):**
-   - Never run an unconditional `UPDATE optimization_jobs SET status = 'COMPLETED' WHERE id = $1`.
-   - Instead, execute a fenced state-machine update:
-     ```sql
-     UPDATE optimization_jobs
-     SET status = 'COMPLETED', result_summary = $2, solve_seconds = $3
-     WHERE id = $1 AND status = 'RUNNING'
-     RETURNING id;
-     ```
-   - If the reaper already moved the job from `'RUNNING'` to `'FAILED'`, the `UPDATE ... WHERE status = 'RUNNING'` returns **zero rows**!
-2. **Gate Billing on Winning the Transition:**
-   - The worker only calls `record_and_emit_usage(...)` if its `UPDATE ... WHERE status = 'RUNNING'` returned the `job_id`. Because the reaper won the race, the stalled worker aborts cleanly without emitting a Stripe Meter event for a job marked `FAILED` in the user's dashboard.
-3. **Preventing Double Semaphore Decrement:**
-   - Notice `sem:org:{org_id}` could also be decremented twice (once by the reaper, once by the worker's `finally:`) if not tracked per job. Replacing the integer counter with a **Redis SET of active `job_id`s** (`SCARD sem:org:{org_id}`, `SADD`, `SREM`) makes releasing a job slot 100% idempotent—calling `SREM sem:org:{org_id} {job_id}` twice only removes that job once!
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="Subprocess RLIMIT_AS vs. Container OOM">
-Why is setting `resource.setrlimit(resource.RLIMIT_AS, ...)` inside a `spawn`ed solver child process strictly safer than relying solely on Docker's `mem_limit: 2g` on the ARQ worker container?
-<ExpandableSolution>
-
-1. **Container OOM Kills the Supervisor Process:**
-   - Under `mem_limit: 2g`, if the solver uses `1.95 GB` and the ARQ Python supervisor uses `120 MB`, the Linux kernel OOM-killer terminates the highest-score process—often killing the ARQ worker itself or crashing mid-heartbeat, leaving Postgres rows stuck in `RUNNING` until the reaper fires and losing `peak_memory_mb` telemetry.
-2. **Child `RLIMIT_AS` Isolates the Blast Radius:**
-   - Setting `RLIMIT_AS` inside the `spawn`ed child caps only that solve's virtual address space (for example, `1.5 GB` inside a `2 GB` container, leaving `500 MB` headroom for ARQ + Redis + Postgres clients).
-   - When the Branch-and-Bound tree tries to allocate past `RLIMIT_AS`, the allocator fails inside the child process cleanly; the parent ARQ supervisor stays alive, records `peak_memory_mb` reported by the child via `getrusage(RUSAGE_SELF)`, transitions the job to `FAILED` with `"Solver memory limit exceeded"`, publishes the SSE error frame, and releases the concurrency slot immediately.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Advanced" title="Weighted Phase-I Elastic-Slack Remediation">
-In `opt_saas/`, suppose a custom plant schedule is infeasible because $2x_1 + x_2 \le 50$ (Machining) and $x_1 + 2x_2 \le 40$ (Assembly) clash with contract minimums $x_1 \ge 20, x_2 \ge 20$. Adding weekend Machining overtime costs `18 USD/hr` whereas weekend Assembly overtime costs `30 USD/hr`. How should you modify <Ref to="#elastic-relaxation" as="long" />'s objective weights $w_i$ so the Phase-I IIS UX recommends the **cheapest** feasible repair rather than arbitrary hour reductions?
-<ExpandableSolution>
-
-1. **Cost-Weighted Phase-I Elastic Formulation:**
-   - Replace unit weights $w_i = 1$ in <Ref to="#elastic-relaxation" as="long" /> with actual marginal overtime/penalty rates $w_{\text{mach}} = 18$, $w_{\text{asm}} = 30$:
-     $$\min_{x,\, u \ge 0} \; 18 u_{\text{mach}} + 30 u_{\text{asm}}$$
-     subject to $2x_1 + x_2 - u_{\text{mach}} \le 50$, $x_1 + 2x_2 - u_{\text{asm}} \le 40$, $x_1 \ge 20$, $x_2 \ge 20$.
-2. **Exact Numerical Solution & Remediation Cost:**
-   - Because both constraints only permit $x_1, x_2 \ge 20$ and $18, 30 > 0$, minimizing cost still sets $x_1^* = 20, x_2^* = 20$, yielding $u_{\text{mach}}^* = 10\text{ hr}$ and $u_{\text{asm}}^* = 20\text{ hr}$.
-   - Minimum repair cost $= 18(10) + 30(20) = 180 + 600 = 780\text{ USD}$.
-   - On more general problems with substitutable resources (for instance, two parallel lines where extra hours on Line A can offset Line B), cost-weighting $w_i$ shifts slack $u_i^*$ automatically onto the cheapest machine, turning `conflicts[]` into a **minimum-dollar recovery plan** (`estimated_cost: 780 USD`) rather than merely counting raw constraint units!
-
-</ExpandableSolution>
-</Exercise>

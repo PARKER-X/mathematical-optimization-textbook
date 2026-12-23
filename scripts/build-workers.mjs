@@ -11,7 +11,7 @@ import ts from "typescript";
 
 const SOURCE = "src/lib";
 const TARGET = "public/workers";
-const WORKERS = ["solver/worker.ts", "python/worker.ts"];
+const WORKERS = ["solver/worker.ts", "python/worker.ts", "cases/worker.ts"];
 
 export function buildWorkers() {
   fs.rmSync(TARGET, { recursive: true, force: true });

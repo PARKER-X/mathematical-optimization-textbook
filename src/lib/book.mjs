@@ -310,7 +310,6 @@ function buildBook() {
       description: plain(data.description ?? ""),
       learningObjectives: list(data.learningObjectives),
       prerequisites: list(data.prerequisites),
-      readingTime: String(data.readingTime ?? "15 min"),
       /** MDX with references as links, for the site. */
       content: insert(resolveRefs(cited.site, bodyLine, (label, href) => (href ? `[${label}](${href})` : label))),
       /** The same MDX with references as plain text, for search and the PDF. */

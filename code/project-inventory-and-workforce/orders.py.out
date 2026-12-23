@@ -1,0 +1,10 @@
+# Saved by "npm run code". Do not edit. 9a78d879e6511954
+7,160 USD with orders [320, 0, 200, 0], stock [40, 180, 30, 30]
+price of a truck and the orders:
+  100 USD: [170, 150, 200, 0]
+  220 USD: [170, 150, 200, 0]
+  230 USD: [320, 0, 200, 0]
+  500 USD: [320, 0, 200, 0]
+starting with 140 bags: None
+if the model forgets the week on the way: 7,160 USD with orders [0, 320, 0, 200]
+  but in the shops the stock is then [40, -140, 30, -170]

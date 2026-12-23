@@ -1,0 +1,13 @@
+# Saved by "npm run code". Do not edit. c0c904f71fcbca90
+2,760 USD, from the grid [8.0, 8.0, 8.0, 4.0]
+a Sunday with too much wind, a battery that keeps 90%, no peak charge:
+  -456 USD, charge [0.0, 4.0, 4.0, 0.0], deliver [0.0, 0.0, 3.2, 4.0]
+  -449 USD, charge [0.0, 4.0, 0.44, 0.0], deliver [0.0, 0.0, 0.0, 4.0]
+24 hours, 100 USD per megawatt of the highest hour: 13,861 USD without a battery
+   4 MWh saves   530 USD, highest hour 12.00
+   8 MWh saves   989 USD, highest hour 12.00
+  16 MWh saves 1,553 USD, highest hour 12.00
+24 hours, 300 USD per megawatt of the highest hour: 16,261 USD without a battery
+   4 MWh saves   722 USD, highest hour 10.81
+   8 MWh saves 1,110 USD, highest hour 10.50
+  16 MWh saves 1,809 USD, highest hour 10.00

@@ -1,0 +1,6 @@
+# Saved by "npm run code". Do not edit. 2789b9b6b72c81a6
+1,073,741,824 ways to choose among 30 products
+best plan: 10 products run and leave 40,880 USD, found after 29 nodes
+  bound with what sales can sell: 41,644 USD, 1.9% above the best plan
+  bound with 100,000 for every product: 56,725 USD, 38.8% above the best plan
+nodes if the solver is given 100,000: 29

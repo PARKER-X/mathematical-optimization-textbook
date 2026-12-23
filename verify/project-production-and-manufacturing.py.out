@@ -1,0 +1,29 @@
+# Saved by "npm run verify". Do not edit. cbf8ed04ce5c3bbe
+26048 plans, of which 6433 fit into the week
+  (42, 28, 0): 2,730 USD
+  (43, 27, 0): 2,720 USD
+  (40, 29, 0): 2,700 USD
+The best plan for each choice of products:
+  nothing                      (0, 0, 0)          0 USD
+  manifolds                    (0, 0, 25)     1,425 USD
+  pumps                        (0, 40, 0)     1,850 USD
+  pumps + manifolds            (0, 17, 25)    2,125 USD
+  valves                       (45, 0, 0)     1,600 USD
+  valves + manifolds           (19, 0, 24)    1,910 USD
+  valves + pumps               (42, 28, 0)    2,730 USD
+  valves + pumps + manifolds   (30, 23, 8)    2,150 USD
+{'valves': 42, 'pumps': 28, 'manifolds': 0} leave 2,730 USD
+  CNC              119 of 120 hours
+  heat treatment    86 of 90 hours
+  assembly         100 of 100 hours
+One question, one solve:
+  160 CNC hours       [44, 27, 0]  2,760 USD (+30)
+  110 assembly hours  [40, 32, 0]  2,850 USD (+120)
+  72 CNC hours        [12, 40, 0]  2,130 USD (-600)
+  manifolds promised  [30, 23, 8]  2,150 USD (-580)
+1,073,741,824 ways to choose among 30 products
+best plan: 10 products run and leave 40,880 USD, found after 29 nodes
+  bound with what sales can sell: 41,644 USD, 1.9% above the best plan
+  bound with 100,000 for every product: 56,725 USD, 38.8% above the best plan
+nodes if the solver is given 100,000: 29
+334 numbers: 201 worked out, 133 given

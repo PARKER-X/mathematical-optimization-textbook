@@ -1,4 +1,4 @@
-# Not run: needs Linux, Redis and the rest of the opt_saas project.
+# Not run: needs Linux, Redis and an earlier version of the opt_saas project.
 import asyncio
 import json
 import multiprocessing as mp

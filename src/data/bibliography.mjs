@@ -180,6 +180,26 @@ export const SOURCES = {
   "cvxpy-solvers": { by: "CVXPY", title: "Solver Features", from: "CVXPY documentation", url: "https://www.cvxpy.org/tutorial/solvers/index.html", read: "page", seen: "2026-12-23" },
   "scipy-highs": { by: "SciPy", title: "linprog(method='highs')", from: "SciPy documentation", url: "https://docs.scipy.org/doc/scipy/reference/optimize.linprog-highs.html", read: "page", seen: "2026-12-23" },
 
+  // Running a service
+  "fastapi-async": { by: "FastAPI", title: "Concurrency and async / await", from: "FastAPI documentation", url: "https://fastapi.tiangolo.com/async/", read: "page", seen: "2026-12-23" },
+  "fastapi-background": { by: "FastAPI", title: "Background Tasks", from: "FastAPI documentation", url: "https://fastapi.tiangolo.com/tutorial/background-tasks/", read: "page", seen: "2026-12-23" },
+  "starlette-threadpool": { by: "Starlette", title: "Thread Pool", from: "Starlette documentation", url: "https://starlette.dev/threadpool/", read: "page", seen: "2026-12-23" },
+  "uvicorn-deployment": { by: "Uvicorn", title: "Deployment", from: "Uvicorn documentation", url: "https://uvicorn.dev/deployment/", read: "page", seen: "2026-12-23" },
+  "nginx-proxy": { by: "nginx", title: "Module ngx_http_proxy_module", from: "nginx documentation", url: "https://nginx.org/en/docs/http/ngx_http_proxy_module.html", read: "page", seen: "2026-12-23" },
+  "mdn-202": { by: "MDN Web Docs", title: "202 Accepted", url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/202", read: "page", seen: "2026-12-23" },
+  "mdn-idempotent": { by: "MDN Web Docs", title: "Idempotent", url: "https://developer.mozilla.org/en-US/docs/Glossary/Idempotent", read: "page", seen: "2026-12-23" },
+  "idempotency-key": { by: "Jayadeba Jena, Sanjay Dalal and Dmitrii Tishkin", title: "The Idempotency-Key HTTP Header Field (Internet-Draft 09)", from: "IETF", year: 2026, url: "https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/", read: "page", seen: "2026-12-23" },
+  "gray-cheriton-1989": { by: "Cary G. Gray and David R. Cheriton", title: "Leases: an efficient fault-tolerant mechanism for distributed file cache consistency", in: "Proceedings of the Twelfth ACM Symposium on Operating Systems Principles, 202–210", year: 1989, doi: "10.1145/74850.74870", read: "record" },
+  "kleppmann-2016": { by: "Martin Kleppmann", title: "How to do distributed locking", year: 2016, url: "https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html", read: "page", seen: "2026-12-23" },
+  "mckinley-2015": { by: "Dan McKinley", title: "Choose Boring Technology", year: 2015, url: "https://mcfunley.com/choose-boring-technology", read: "page", seen: "2026-12-23" },
+  "twelve-factor-processes": { by: "The Twelve-Factor App", title: "Processes", url: "https://12factor.net/processes", read: "page", seen: "2026-12-23" },
+  "transactional-outbox": { by: "Chris Richardson", title: "Pattern: Transactional outbox", from: "microservices.io", url: "https://microservices.io/patterns/data/transactional-outbox.html", read: "page", seen: "2026-12-23" },
+  "sqs-visibility": { by: "Amazon Web Services", title: "Amazon SQS visibility timeout", from: "Amazon SQS Developer Guide", url: "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html", read: "page", seen: "2026-12-23" },
+  "sre-availability": { by: "Google", title: "Availability Table", from: "Site Reliability Engineering", url: "https://sre.google/sre-book/availability-table/", read: "page", seen: "2026-12-23" },
+  "sqlite-whentouse": { by: "SQLite", title: "Appropriate Uses For SQLite", from: "SQLite documentation", url: "https://www.sqlite.org/whentouse.html", read: "page", seen: "2026-12-23" },
+  "postgres-select": { by: "PostgreSQL", title: "SELECT", from: "PostgreSQL 18 documentation", url: "https://www.postgresql.org/docs/18/sql-select.html", read: "page", seen: "2026-12-23" },
+  "postgres-locking": { by: "PostgreSQL", title: "Explicit Locking", from: "PostgreSQL 18 documentation", url: "https://www.postgresql.org/docs/18/explicit-locking.html", read: "page", seen: "2026-12-23" },
+
   // Textbooks
   "hillier-lieberman": { by: "Frederick S. Hillier and Gerald J. Lieberman", title: "Introduction to Operations Research", from: "McGraw Hill", url: "https://www.mheducation.com/highered/product/Introduction-to-Operations-Research-Hillier.html", read: "record" },
   "winston": { by: "Wayne L. Winston", title: "Operations Research: Applications and Algorithms", url: "https://openlibrary.org/works/OL2963851W", read: "record" },

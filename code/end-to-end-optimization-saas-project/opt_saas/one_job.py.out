@@ -1,0 +1,9 @@
+# Saved by "npm run code". Do not edit. 821086a2b4b8ecc7
+first copy, submit:    202 waiting
+second copy, read:     200 waiting
+second copy, read:     done on attempt 1
+    outcome: best plan
+    plan: {'pump': 20.0, 'valve': 40.0}
+    profit: 2600.0
+    worth_of_one_more_hour: {'assembly': 20.0, 'machining': 10.0}
+a rival asks for it:   404 {'detail': 'no such job'}

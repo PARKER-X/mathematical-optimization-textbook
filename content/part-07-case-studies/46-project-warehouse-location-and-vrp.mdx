@@ -1,407 +1,395 @@
 ---
-id: APP-06
-title: "Project B: Warehouse Location, VRP & Logistics"
+id: CASE-02
+title: "Case Study: Warehouses and Routes"
 slug: "project-warehouse-location-and-vrp"
-description: "Complete end-to-end Case Studies 2 & 4 + Project B: Capacitated Facility Location MILP with disaggregate valid inequalities, Vehicle Routing (CVRP), line-by-line Python code guide, and interactive simulator."
+description: "Two messages from logistics. Choose which warehouses to rent, then decide which van visits which shop. Build both models from the message, have them tested, plan by hand on a map, and see why some correct models are much easier to solve than others."
 learningObjectives:
-  - "Formulate Capacitated Facility Location with disaggregate valid inequalities."
-  - "Formulate the Capacitated Vehicle Routing Problem (CVRP) and explain MTZ subtour elimination."
-  - "Follow the complete Python MILP implementation line by line and test demand/lease shifts live."
+  - "Model a choice of sites together with the flow of goods, and tie the two with one line per site."
+  - "Say how far a price would have to fall before a rejected site comes in."
+  - "Write the same case as two correct models and explain why a solver prefers one of them."
+  - "Model vehicle routing as a choice among tours and as a choice among streets, and prevent round trips that never see the depot."
+  - "Compare a rule of thumb, the savings method and an exact answer on the same shops."
 prerequisites:
-  - "[[APP-03|title]]"
-readingTime: "40 min"
+  - "[[CASE-01|title]]"
+  - "[[NET-01|title]]"
 ---
 
-## 1. Business Background, Facility Economics & Tight Formulations
+## Two decisions of very different length
 
-A regional distributor serves $N$ customer zones ($j \in J$, demand $d_j$) and must decide **which candidate warehouses ($i \in I$)** to lease and **how much freight ($x_{ij}$)** to ship from each open warehouse to each customer:
-- **Lease vs. Freight Trade-Off:** Closing regional hubs cuts `40,000–50,000` USD per lease yet pushes outbound shipments onto longer routes and squeezes remaining dock capacities; keeping every hub open cuts freight spend yet inflates fixed overhead (`146,650` USD).
-- **Unifying Discrete Leases and Network Flows (<Ref to="IP-02, IP-05, NET-01" as="short" />):** Capacitated facility location couples binary hub activations ($y_i \in \{0, 1\}$) with minimum-cost freight flows ($x_{ij} \ge 0$), anchored by disaggregate capacity cuts ($x_{ij} \le d_j y_i$).
-- **Why Formulation Tightness Matters at Scale:** With `40` candidate cities ($2^{40} \approx 1.1 \times 10^{12}$ layouts), leaving out the disaggregate cuts weakens the LP relaxation bound, so Branch-and-Bound has to search many more layouts before it can prove that one is best.
+A warehouse is rented for years. A van is sent out this morning. Both are logistics, both can be written as a model with yes-or-no variables, and there the similarity ends. The first model runs once, is discussed for weeks, and a mistake in it costs money every quarter. The second one runs every morning before six, and an answer that comes at seven is worth nothing.
 
-## 2. Data Requirements & Mathematical Formulation
+This chapter works through both. In the first case, the hard part is to ask the right question. In the second, the question is easy to ask, and the hard part is to answer it in time.
 
-| Parameter | Symbol | Unit | Description |
-| :--- | :--- | :--- | :--- |
-| Fixed opening lease | $f_i$ | USD / period | Paid iff warehouse $i$ opens ($y_i = 1$) |
-| Warehouse throughput | $K_i$ | units | Maximum outbound capacity of depot $i$ |
-| Customer demand | $d_j$ | units | Required volume at customer zone $j$ |
-| Unit shipping cost | $c_{ij}$ | USD / unit | Freight cost per unit from $i$ to $j$ |
+As before, the people and companies are made up.
 
-<EquationBlock
-  tex="\begin{aligned} \min_{y, x, u} \quad & \sum_{i \in I} f_i y_i + \sum_{i \in I}\sum_{j \in J} c_{ij} x_{ij} + \sum_{j \in J} M_{\text{3PL}} u_j \\ \text{s.t.} \quad & \sum_{i \in I} x_{ij} + u_j = d_j && \forall j, \\ & \sum_{j \in J} x_{ij} \le K_i y_i && \forall i, \\ & x_{ij} \le d_j y_i && \forall i, j \end{aligned}"
-  label="facility-location"
-  caption="Strong Capacitated Facility Location MILP with disaggregate cuts x_ij <= d_j y_i and optional 3PL overflow slack u_j >= 0."
-/>
+## Three sites on offer
 
-**Why the extra cut $x_{ij} \le d_j y_i$ and 3PL overflow $u_j$ matter:** For integer $y_i \in \{0, 1\}$, $x_{ij} \le d_j y_i$ is redundant. Yet in the **LP relaxation** ($0 \le y_i \le 1$), without this cut a warehouse can serve $100\%$ of a small customer while setting $y_i = d_j / K_i \approx 0.05$, undercounting fixed costs by $95\%$! Meanwhile, adding non-negative 3PL overflow variables $u_j \ge 0$ (penalized at third-party rate $M_{\text{3PL}} = 95\text{ USD/u}$, enabled via the toggle in the sandbox below) prevents hard infeasibility during demand spikes, while service-level transit caps drop forbidden lanes ($\text{dist}_{ij} > R_{\max} \implies x_{ij} = 0$).
+<CaseMessage study="facility" />
 
-## 3. Hand-Worked Synthetic Numerical Example
+The attached table gives the freight for one pallet:
 
-<WorkedExample label="two-warehouses" title="2-Warehouse, 3-Customer Facility Location Solve">
-#### 1. Given Synthetic Data
-- Candidate warehouses: $W_1$ ($f_1 = 500$, $K_1 = 100$) and $W_2$ ($f_2 = 400$, $K_2 = 80$).
-- Customer demands: $d = [40, 50, 30]$ $\implies$ Total demand $= 40 + 50 + 30 = 120$ units.
-- Freight costs: $c_{1,\cdot} = [4, 6, 9]$ USD/unit; $c_{2,\cdot} = [7, 5, 3]$ USD/unit.
-
-#### 2. Step-by-Step First-Principles Reasoning
-1. **Check Single-Warehouse Feasibility:** Total demand is $120$. Neither $W_1$ ($K_1 = 100 < 120$) nor $W_2$ ($K_2 = 80 < 120$) can serve all demand alone! Thus **both warehouses must open** ($y_1^* = y_2^* = 1$), incurring fixed cost $500 + 400 = 900$ USD.
-2. **Optimize Freight Allocation:** Look at cost differences ($c_{1j} - c_{2j}$):
-   - Customer 1 ($d_1 = 40$): $W_1$ is $3$/u cheaper ($4 < 7$) $\implies$ ship all $40$ from $W_1$ ($160$ USD).
-   - Customer 3 ($d_3 = 30$): $W_2$ is $6$/u cheaper ($3 < 9$) $\implies$ ship all $30$ from $W_2$ ($90$ USD).
-   - Customer 2 ($d_2 = 50$): $W_2$ is $1$/u cheaper ($5 < 6$), and $W_2$ still has $80 - 30 = 50$ capacity left! Ship all $50$ from $W_2$ ($250$ USD).
-3. **Total Cost:** Fixed $900$ + Freight $(160 + 250 + 90 = 500) = 1400$ USD.
-
-#### 3. Full 3-Hub Network Audit (`project_b_facility_location.py` Benchmark)
-In the full Python network (`North`: `50k`, cap `1200`; `South`: `42k`, cap `1000`; `Central`: `48k`, cap `1100`; demands `[400, 550, 350, 450]`, total `1750`), compare all four capacity-feasible hub subsets:
-- **Open ALL 3 (`North + South + Central`):** Fixed `140,000` + minimum freight `6,650` = **`146,650` USD** (over-built fixed overhead!).
-- **Open `North + Central`:** Fixed `98,000` + Freight `7,850` = **`105,850` USD**.
-- **Open `North + South`:** Fixed `92,000` + Freight `8,450` = **`100,450` USD**.
-- **Open `South + Central` (GLOBAL OPTIMUM):** Fixed `42,000 + 48,000 = 90,000` + Freight `7,350` (`South->C3:350`, `South->C2:300`, `Central->C1:400`, `Central->C2:250`, `Central->C4:450`) = **`97,350` USD**—closing `North` saves **`49,300` USD (`-33.6%`)**, while splitting `C2` (`300 + 250 = 550`) respects `Central`'s `1100/1100` (`100%`) capacity cap!
-</WorkedExample>
-
-### Evaluation Metrics & Network Design Audit (Case Study 2)
-
-| Metric Category | Specific Metric | Computed Benchmark Value | Why Practitioners Monitor It |
-| :--- | :--- | :--- | :--- |
-| **Total Network Cost** | Fixed Lease + Variable Freight vs. Open-All | `97,350` USD (`-33.6%` vs `146,650` USD) | Prevents renting redundant distribution centers |
-| **Fixed vs. Variable Mix** | Lease Ratio ($f^T y / Z^*$) vs. Freight Ratio | `92.4%` Fixed / `7.6%` Freight | Reveals sensitivity to lease renegotiations vs. fuel spikes |
-| **Hub Utilization (%)** | Assigned Outbound Volume / Capacity $K_i$ | `Central 100.0%`, `South 65.0%` | Flags single-depot bottleneck (`Central`) if demand grows |
-| **Formulation Tightness** | Root LP Gap With vs. Without `x_ij <= d_j y_i` | Tight cut closes up to `50–90%` root gap | Predicts MILP Branch-and-Bound runtime at $100+$ cities |
-
-## 4. Interactive Case Study 2 Simulator
-
-Scale total demand or change North warehouse's lease cost below to observe the optimal open-depot set flip:
-
-<FacilityCase />
-
-## 5. Line-by-Line Python Implementation (Project B)
-
-Inspect every line of `project_b_facility_location.py` alongside its mathematical meaning:
-
-<AnnotatedCodeExplorer
-  file="project_b_facility_location.py"
-  guides={[
-    {
-      lines: "L3-L12",
-      startLine: 3,
-      endLine: 12,
-      title: "Network Data & Freight Matrix",
-      explanation: "Defines candidate depots I, customer zones J, fixed lease costs f_i, warehouse capacities K_i, demands d_j, and unit freight costs c_ij.",
-    },
-    {
-      lines: "L15-L18",
-      startLine: 15,
-      endLine: 18,
-      title: "Mixed Binary & Continuous Variables",
-      explanation: "y[i] in {0, 1} decides whether depot i opens; x[i, j] >= 0 decides how many units ship along arc (i, j).",
-    },
-    {
-      lines: "L20-L23",
-      startLine: 20,
-      endLine: 23,
-      title: "Fixed + Variable Cost Objective",
-      explanation: "Minimizes total annual lease spend sum(f_i y_i) plus total outbound transportation cost sum(c_ij x_ij).",
-    },
-    {
-      lines: "L25-L26",
-      startLine: 25,
-      endLine: 26,
-      title: "Customer Demand Satisfaction",
-      explanation: "Ensures every customer j receives 100% of its required demand d_j across all open warehouses.",
-    },
-    {
-      lines: "L28-L31",
-      startLine: 28,
-      endLine: 31,
-      title: "Capacity Linking + Disaggregate Cuts",
-      explanation: "L29 enforces total outbound flow <= K_i y_i; L31 adds the disaggregate valid cut x_ij <= d_j y_i that tightens the LP relaxation!",
-    },
-    {
-      lines: "L33-L41",
-      startLine: 33,
-      endLine: 41,
-      title: "Bounded Solve (1% Gap, 30s) & Status Gate",
-      explanation: "Runs CBC with timeLimit=30 and gapRel=0.01, checks m.status != pulp.LpStatusOptimal before reading .varValue, and prints open warehouses with their flows.",
-    },
-  ]}
-/>
-
-## 6. Case Study 4: Capacitated Vehicle Routing Problem (CVRP)
-
-### 6.1 Concrete Business Problem & Why Greedy Routing Fails
-Once warehouses open, **Apex Courier Dispatch** must deliver pallets from a central depot (`0`) to `4` regional retail zones (`1, 2, 3, 4`) using delivery vans of uniform capacity $Q = 6$ pallets.
-- Customer pallet demands: $q_1 = 2$, $q_2 = 3$, $q_3 = 3$, and $q_4 = 4$ (total demand $= 12$ pallets, so at least $\lceil 12 / 6 \rceil = 2$ trucks are physically necessary).
-- Road distances $d_{ij}$ (symmetric metric miles satisfying the triangle inequality):
-
-| From \ To | `0` Depot | `1` ($q_1=2$) | `2` ($q_2=3$) | `3` ($q_3=3$) | `4` ($q_4=4$) |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| **`0` Depot** | `0` | `3` | `5` | `6` | `4` |
-| **`1` Customer 1** | `3` | `0` | `2` | `6` | `4` |
-| **`2` Customer 2** | `5` | `2` | `0` | `4` | `6` |
-| **`3` Customer 3** | `6` | `6` | `4` | `0` | `8` |
-| **`4` Customer 4** | `4` | `4` | `6` | `8` | `0` |
-
-**Why Nearest-Neighbor Heuristics Fail Here:** Suppose a dispatcher greedily builds routes by always driving to the closest unvisited stop that fits:
-1. Truck 1 leaves Depot `0` $\to$ visits closest stop `1` (`3` mi, load `2/6`) $\to$ hops to nearest neighbor `2` (`2` mi, load `5/6`) $\to$ neither remaining customer (`3` or `4`) fits in `1` remaining pallet slot $\to$ returns to Depot `0` (`5` mi; route distance `10` mi).
-2. Remaining customers `3` ($q_3 = 3$) and `4` ($q_4 = 4$) sum to $3 + 4 = 7 > Q = 6$, so they **cannot share a truck**! Greedy dispatch is forced to send a **2nd truck** just for stop `3` (`0 -> 3 -> 0` = `12` mi) and a **3rd truck** just for stop `4` (`0 -> 4 -> 0` = `8` mi)—burning **3 trucks and $10 + 12 + 8 = 30$ miles**!
-
-<MermaidDiagram label="greedy-vs-optimal-routes"
-  chart={`flowchart LR
-    subgraph Greedy["Greedy Nearest-Neighbor (3 Trucks, 30 mi)"]
-      G0["Depot 0"] -->|"3 mi"| G1["Stop 1 (q=2)"] -->|"2 mi"| G2["Stop 2 (q=3)"] -->|"5 mi"| G0
-      G0 -->|"12 mi RT"| G3["Stop 3 (q=3)"]
-      G0 -->|"8 mi RT"| G4["Stop 4 (q=4)"]
-    end
-    subgraph Opt["Optimal Exact CVRP (2 Trucks, 26 mi)"]
-      O0["Depot 0"] -->|"3 mi"| O1["Stop 1 (q=2)"] -->|"4 mi"| O4["Stop 4 (q=4)"] -->|"4 mi"| O0
-      O0 -->|"5 mi"| O2["Stop 2 (q=3)"] -->|"4 mi"| O3["Stop 3 (q=3)"] -->|"6 mi"| O0
-    end`}
-  caption="Greedy routing strands incompatible loads and requires 3 trucks (30 mi), whereas exact CVRP finishes in 2 full trucks (26 mi)."
-/>
-
-### 6.2 Complete Symbols & Full CVRP + MTZ Mathematical Formulation
-Let $V = \{0, 1, \dots, n\}$ be all nodes (`0` = depot), $C = V \setminus \{0\}$ be customers, and $K$ be candidate vehicles of payload $Q$:
-- **Routing binaries $x_{ijk} \in \{0, 1\}$ ($i \neq j$):** Equals $1$ if truck $k$ drives directly along arc $(i, j)$, $0$ otherwise.
-- **Load-odometer variables $u_{ik} \in [q_i, Q]$ ($i \in C$):** Continuous cumulative pallet load delivered by truck $k$ along its tour up through customer $i$.
-
-<EquationBlock
-  tex="\begin{aligned} \min \quad & \sum_{k \in K}\sum_{j \in C} F_{\text{veh}} x_{0jk} + \sum_{k \in K}\sum_{i \neq j} d_{ij} x_{ijk} \\ \text{s.t.} \quad & \sum_{k \in K}\sum_{i \neq j} x_{ijk} = 1 \quad \forall j \in C, \\ & \sum_{j \in C} x_{0jk} \le 1 \quad \forall k, \\ & \sum_{i \neq h} x_{ihk} = \sum_{j \neq h} x_{hjk} \quad \forall h, k, \\ & u_{jk} \ge u_{ik} + q_j - Q(1 - x_{ijk}), \quad q_i \le u_{ik} \le Q \end{aligned}"
-  label="vehicle-routing"
-  caption="Complete Capacitated Vehicle Routing Problem (CVRP) with fixed truck activation cost F_veh, distance minimization, flow conservation, and MTZ subtour elimination."
-/>
-
-### 6.3 Hand-Worked Exact CVRP Solve & MTZ Odometer Proof
-
-<WorkedExample title="End-to-End 4-Customer CVRP & MTZ Subtour Trace">
-#### 1. Enumerating Feasible 2-Truck Load Pairs ($q_a + q_b \le 6$)
-Because demands are $[2, 3, 3, 4]$ and sum to $12$, every 2-truck split must load **exactly $6$ pallets onto each truck**. Which pairs fit inside $Q = 6$?
-- Customer `4` ($q_4 = 4$) can *only* pair with Customer `1` ($q_1 = 2 \implies 4 + 2 = 6 \le 6$), forcing the remaining truck to serve `{2, 3}` ($3 + 3 = 6 \le 6$)! Every other 2-truck partition (`{1,2}+{3,4}` or `{1,3}+{2,4}`) puts $7$ pallets on the second truck (**infeasible**)!
-- Notice route symmetry ($0 \to 1 \to 4 \to 0$ has identical distance to $0 \to 4 \to 1 \to 0$ when $d_{ij} = d_{ji}$):
-  1. **Truck 0 (`0 -> 1 -> 4 -> 0`):** $d_{01} + d_{14} + d_{40} = 3 + 4 + 4 = 11\text{ miles}$ (load $2 + 4 = 6 = Q$).
-  2. **Truck 1 (`0 -> 2 -> 3 -> 0`):** $d_{02} + d_{23} + d_{30} = 5 + 4 + 6 = 15\text{ miles}$ (load $3 + 3 = 6 = Q$).
-  3. **Optimal Total Distance:** $11 + 15 = \mathbf{26\text{ miles}}$—eliminating **1 full delivery truck** and cutting distance by $13.3\%$ vs. Greedy (`30` mi)!
-
-#### 2. Verifying MTZ Variables Along Both Optimal Tours & Blocking Subtours
-- **On Truck 0 (`0 -> 1 -> 4 -> 0`):** $u_{1,0} \ge q_1 = 2$, arc $(1, 4)$ active ($x_{1,4,0} = 1$) enforces $u_{4,0} \ge u_{1,0} + q_4 = 2 + 4 = 6 \le Q$ (feasible!).
-- **Why Subtour `1 -> 4 -> 1` Is Mathematically Impossible:** Adding arcs $x_{14k} = x_{41k} = 1$ triggers both $u_{4k} \ge u_{1k} + 4$ and $u_{1k} \ge u_{4k} + 2$; summing both yields $u_{4k} + u_{1k} \ge u_{1k} + u_{4k} + 6 \implies 0 \ge 6$ (**Contradiction!**).
-</WorkedExample>
-
-### 6.4 Evaluation Metrics & Complete Python CVRP Solver
-
-Before deploying any logistics router into an operations SaaS, evaluate solutions across **business, algorithm, and safety metrics**:
-
-| Metric Category | Specific Metric | Greedy Baseline | Exact CVRP (`project_b_cvrp`) | Target / Meaning |
+| Freight per pallet | Customer 1 | Customer 2 | Customer 3 | Customer 4 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Fleet Efficiency** | Active Vehicles Used ($K_{\text{used}}$) | `3` trucks | **`2` trucks (`-33%`)** | Eliminates fixed driver & truck capital cost |
-| **Routing Cost** | Total Distance (Miles) & % Lift | `30` miles | **`26` miles (`-13.3%`)** | Direct fuel, driver hours & emissions savings |
-| **Payload Utilization** | Average Route Fill Factor ($\sum q_i / (K_{\text{used}} Q)$) | $12 / (3 \cdot 6) = 66.7\%$ | **`100.0%` (`6/6`, `6/6`)** | Measures cube/weight consolidation quality |
-| **Subtour Integrity** | MTZ Odometer Monotonicity & Disconnected Cycles | Check required | **`0` subtours ($u_{4,0}=6, u_{3,1}=6$)** | Proves all customers connect back to Depot `0` |
+| From North | 40 USD | 60 USD | 90 USD | 70 USD |
+| From South | 80 USD | 50 USD | 30 USD | 60 USD |
+| From Central | 50 USD | 40 USD | 50 USD | 40 USD |
 
-<AnnotatedCodeExplorer
-  file="project_b_cvrp_routing.py"
-  guides={[
-    {
-      lines: "L3-L14",
-      startLine: 3,
-      endLine: 14,
-      title: "Depot, Customers, Demands & Distance Matrix",
-      explanation: "Defines Depot 0, stops 1..4, fleet [0, 1], truck cap Q=6, pallet demands q, and the 5x5 symmetric distance matrix.",
-    },
-    {
-      lines: "L16-L21",
-      startLine: 16,
-      endLine: 21,
-      title: "Binary Arcs, MTZ Load Trackers & Objective",
-      explanation: "Declares binary routing arcs x[i,j,k], continuous MTZ load accumulators u[i,k] bounded by Q, and minimizes $100 fixed truck dispatch plus distance.",
-    },
-    {
-      lines: "L23-L31",
-      startLine: 23,
-      endLine: 31,
-      title: "Single Visit, Fleet Limit & Flow Conservation",
-      explanation: "Forces every customer to be visited once globally, caps each truck at <= 1 depot departure, and balances entering == leaving arcs at every node.",
-    },
-    {
-      lines: "L32-L36",
-      startLine: 32,
-      endLine: 36,
-      title: "MTZ Capacity & Subtour Elimination Cuts",
-      explanation: "Enforces u >= q[i] and u[j,k] >= u[i,k] + q[j] - Q*(1 - x[i,j,k]), blocking disconnected customer loops automatically.",
-    },
-    {
-      lines: "L38-L44",
-      startLine: 38,
-      endLine: 44,
-      title: "CBC Solve, Status Gate & Dispatch Printout",
-      explanation: "Solves within 30s, verifies LpStatusOptimal, and prints total dispatch + miles cost (226.0 USD) alongside exact 26.0 route miles.",
-    },
-  ]}
+Before you read on, look at the table and the leases for a minute. Which sites would you rent?
+
+### What Robin is asking
+
+<CaseSort study="facility" />
+
+In one sentence: *which of three sites should be rented, and how many pallets should go from each rented site to each customer, so that leases and freight together are as low as possible, while every customer gets everything and no site ships more than it has room for?*
+
+Again, some things are not said. Must a customer be served from one site only? Can demand grow during the lease? Can a lease be ended early? What does a move cost? We assume that a customer may be split, that demand stays as it is, and that nothing else costs money. The first two assumptions will come back later in this chapter, each with a price.
+
+### What gets a name
+
+<CaseNames study="facility" />
+
+In formulas, let $i$ be a site and $j$ a customer.
+
+| Symbol | Meaning | Unit |
+| :--- | :--- | :--- |
+| $o_i$ | 1 if site $i$ is rented, 0 if not (decided) | none |
+| $x_{ij}$ | pallets from site $i$ to customer $j$ in a quarter (decided) | pallets |
+| $f_i$ | lease of site $i$ | USD per quarter |
+| $c_{ij}$ | freight | USD per pallet |
+| $K_i$ | room of site $i$ | pallets per quarter |
+| $d_j$ | what customer $j$ takes | pallets per quarter |
+
+Look at the units before you write the goal. The lease is for a quarter, so the pallets have to be those of a quarter too. If one is for a month and the other for a year, the model will add them without complaint.
+
+### Three lines
+
+The goal is leases plus freight:
+
+<EquationBlock
+  tex="\text{minimize}\quad \sum_i f_i \, o_i \;+\; \sum_i \sum_j c_{ij} \, x_{ij}"
+  label="network-cost"
+  caption="Cost of a quarter: leases plus freight."
 />
 
-<ImportantNote title="MTZ vs. DFJ Cuts, Time Windows & Commercial Routing SaaS">
-MTZ<Cite source="miller-tucker-zemlin-1960" /> introduces $O(|V|^2 |K|)$ Big-$M$ constraints with a weak LP relaxation, so a general solver such as CBC is only practical for small problems. Adding SLA delivery windows ($a_i \le t_{ik} \le b_i$ with $t_{jk} \ge t_{ik} + s_i + \tau_{ij} - M(1 - x_{ijk})$) or backhaul pickups turns academic CVRP into deployable dispatch engines. Research branch-and-cut engines separate **Dantzig-Fulkerson-Johnson (DFJ)**<Cite source="dantzig-fulkerson-johnson-1954" /> style **Rounded Capacity Cuts** $\sum_{i \in S, j \notin S} x_{ij} \ge \lceil \sum_{i \in S} q_i / Q \rceil$ dynamically, while a **Logistics SaaS** with hundreds of daily stops can run **Google OR-Tools (`pywrapcp.RoutingModel`)** in asynchronous Redis workers, with travel times from **OSRM** or the **Mapbox Matrix API**.
-</ImportantNote>
+*Alone,* this is easy to satisfy: rent nothing, ship nothing, pay nothing. So the first line has to say what must happen.
 
-<NumericCheck
-  prompt="In our CVRP Case Study 4 (Greedy Nearest-Neighbor = 30 miles across 3 trucks vs. Exact CVRP = 26 miles across 2 trucks), how many miles does exact MILP routing save per dispatch cycle?"
-  answer={4}
-  unit="miles"
-  hint="30 - 26"
-  explanation="30 - 26 = 4 miles saved per cycle while simultaneously eliminating 1 entire delivery vehicle!"
+<EquationBlock
+  tex="\sum_i x_{ij} = d_j \qquad \text{for each customer } j"
+  label="served"
+  caption="Every customer gets everything."
 />
 
-<NumericCheck
-  prompt="In [[#two-warehouses]] (W1 fixed=500, W2 fixed=400, optimal freight = 160 + 250 + 90 = 500), what is the total cost?"
-  answer={1400}
-  unit="USD"
-  hint="Fixed (500 + 400) + Freight (500)."
-  explanation="900 + 500 = 1400 USD."
+*With these two,* the solver ships every pallet over its cheapest way, rents nothing, and reports 66,500 USD. As with the setups in <Ref to="CASE-01" />, nobody has told it that pallets can leave only from a site that has been rented.
+
+<EquationBlock
+  tex="\sum_j x_{ij} \le K_i \, o_i \qquad \text{for each site } i"
+  label="room"
+  caption="A rented site has its room. A site that is not rented has none."
 />
+
+This one line does two jobs. For $o_i = 1$ it is the size of the warehouse. For $o_i = 0$ it says that nothing leaves from there. With $o_i \in \{0, 1\}$ and $x_{ij} \ge 0$ the model is complete: 15 variables and 7 lines.
+
+You will meet it under the name capacitated facility location. The same three lines place ambulance stations, server rooms and recycling yards.
+
+### Now you
+
+The objective is long, so it is already typed. What is missing are the two kinds of lines, and the statement that `on`, `os` and `oc` are yes or no.
+
+<CaseModel study="facility" />
+
+If your model passes, try a second one: add a line such as `n1 <= 400on` for each pair of site and customer. The test still says that it is the same model. But read the remark below that sentence closely. We come back to it.
+
+### Choosing by hand
+
+<CasePlan study="facility" />
+
+There are only eight ways to choose among three sites, and four of them have too little room. The other four can be worked out on paper. Here is one of them.
+
+<WorkedExample label="south-central" title="If South and Central are rented">
+
+Begin as if there were room enough, and send each customer's pallets from the cheaper of the two sites. Customer 3 is cheaper from South, the others from Central:
+
+$$50 \times 400 + 40 \times 550 + 30 \times 350 + 40 \times 450 = 70{,}500 \text{ USD}.$$
+
+Central would then ship $400 + 550 + 450 = 1{,}400$ pallets and has room for 1,100. So 300 pallets have to come from South, and we want those for which the change is cheapest. For customer 1 the change costs $80 - 50 = 30$ USD per pallet, for customer 2 it is $50 - 40 = 10$ USD, and for customer 4 it is $60 - 40 = 20$ USD.
+
+Customer 2 it is, with 300 of its 550 pallets, for $300 \times 10 = 3{,}000$ USD more. The freight is 73,500 USD, and with leases of $42{,}000 + 48{,}000 = 90{,}000$ USD the quarter costs 163,500 USD.
+
+</WorkedExample>
+
+| Rented | Leases | Freight | Together |
+| :--- | :--- | :--- | :--- |
+| South and Central | 90,000 USD | 73,500 USD | **163,500 USD** |
+| North and Central | 98,000 USD | 78,500 USD | 176,500 USD |
+| North and South | 92,000 USD | 84,500 USD | 176,500 USD |
+| All three | 140,000 USD | 66,500 USD | 206,500 USD |
+
+North has the cheapest room of all: its lease is 41.67 USD per pallet of room, against 42 USD in South and 43.64 USD in Central. And it is the one that stays empty. A site is not good or bad by itself. It is good or bad together with others.
+
+### What to tell Robin
+
+*The answer.* Rent South and Central. A quarter costs 163,500 USD, 13,000 USD less than any choice with North.
+
+*What it would take.* The founder's favorite costs 13,000 USD per quarter. That is a number a family can discuss. And if the landlord in North went below 37,000 USD, North would come in, since then the 13,000 USD are gone.
+
+*What is tight.* Central is full: $400 + 250 + 450 = 1{,}100$ pallets. South ships 650 and could ship 350 more.
+
+*What the freight table hides.* What does one more pallet for customer 1 cost? The table says 50 USD from Central. But Central is full, so a pallet of customer 2 has to move to South, for 10 USD. The answer is 60 USD. If Robin negotiates prices with customers one by one, this is the number to use, and it comes from the model and not from the table.
+
+*What is not certain.* The two sites have room for 2,100 pallets, and the customers take 1,750. So there is room for 20% more, and not for 21%. A lease lasts for years. Before anybody signs, Robin should say what growth to expect.
+
+### News for Robin
+
+<CaseChallenges study="facility" />
+
+The first piece of news is the most important one. At 20% growth, South and Central are still best. At 30% they are impossible, and North is back. If both futures are likely, none of the two answers is "the" answer. You can solve the model for each future and see which choice is least bad in all of them, or put several futures into one model with their probabilities, as <Ref to="UNC-02" /> does. What you should not do is to solve it once for the average and sign.
+
+*And the split customer?* If each customer has to be served from one site only, the $x_{ij}$ become yes or no as well. The best cost is then 166,000 USD, which is 2,500 USD more. Robin can decide whether one delivery note and not two is worth that to customer 2.
+
+### Two correct models, one much better
+
+Here is a second way to say that nothing leaves from a site that is not rented. It is longer: one line for each site *and* customer.
+
+<EquationBlock
+  tex="x_{ij} \le d_j \, o_i \qquad \text{for each site } i \text{ and customer } j"
+  label="pairs"
+  caption="No customer gets more than it wants from a site, and nothing if the site is not rented."
+/>
+
+Added to our model, these twelve lines change nothing about the plans. If $o_i$ is 1, no customer would take more than $d_j$ anyway. If it is 0, the line for the site already forbids everything. Yet they are among the most useful lines you can add. The reason lies in how a solver works.
+
+It starts by pretending that sites can be rented in part. Take North in the model without these lines. Customer 1 wants 400 pallets, and North has room for 1,200. So a third of North is enough, and a third of the lease. The solver gladly pays $50{,}000 / 3 \approx 16{,}667$ USD for what costs 50,000 USD in truth. With the new line, $x_{11} \le 400 \, o_1$, serving customer 1 from North needs all of North.
+
+| | Cost if sites can be rented in part | Below the true cost by |
+| :--- | :--- | :--- |
+| One line for each site | 141,503.03 USD | 13.5% |
+| And one for each pair | 153,125 USD | 6.3% |
+
+Both numbers are lower bounds: no real plan can be cheaper. The higher one is closer to the truth, and a solver that starts closer has less to search. A model whose bound is closer is called **tighter**, or stronger. <Ref to="IP-05" /> explains the idea.
+
+For three sites it makes no difference that you could notice. For more it does.
+
+<PythonCode file="warehouses.py" />
+
+<PythonCode file="sixty_customers.py" />
+
+With 15 sites and 60 customers there are 32,768 choices. The first model says "at least 60,616 USD" and the second "at least 83,165 USD", while the best plan costs 83,392 USD. The second model has nearly proved the answer before the search begins.
+
+The first listing also checks each plan, against the demand and the room and not against the model, and repeats the solve for three levels of growth.
+
+## Six o'clock, five shops, three vans
+
+The second message comes from another company, and from another world of time.
+
+<CaseMessage study="routes" />
+
+### What Sam is asking
+
+<CaseSort study="routes" />
+
+*Split five shops into tours of at most 10 crates and choose the order within each tour, so that 60 USD per van and 2 USD per kilometer are as little as possible in total.*
+
+The streets in Sam's town run only north to south and east to west. So the way between two places is the difference in one direction plus the difference in the other. From the depot it is 10 km to A, 8 to B, 3 to C, 11 to D and 5 to E.
+
+What we did not ask, and should: when do the shops open, and how long does unloading take? With only five shops it hardly matters. With thirty, it decides everything.
+
+### On the map
+
+Try it before you see any formula.
+
+<RouteMap />
+
+Sam's rule sounds sensible: drive to the nearest shop, then to the nearest one that still fits. It gives the tours C–E, B–A and D, with 74 km. Now compare this with sending one van to each shop: that is $2 \times (10 + 8 + 3 + 11 + 5) = 74$ km as well. The rule has saved two vans and not a single kilometer. It takes the near shops first, and what is left over for the end is far apart.
+
+### Tours as the thing to choose
+
+What should have a name? Here are some candidates.
+
+<CaseNames study="routes" />
+
+The second candidate leads to a surprising model. Forget streets for a moment. A van can carry only certain groups of shops: A and B together have 9 crates, A and C have 11. Write down every group that fits. There are 16. For each one, find the best order by trying them all, and note what it costs. A group with three shops has $3 \times 2 \times 1 = 6$ orders, so this takes no time.
+
+Now each group $g$ is one thing that we either do or do not do. Let $y_g$ be 1 if a van drives group $g$, and let $c_g$ be its cost, 60 USD plus 2 USD per kilometer.
+
+<EquationBlock
+  tex="\begin{aligned} \text{minimize} \quad & \sum_g c_g \, y_g \\ \text{so that} \quad & \sum_{g \text{ contains } s} y_g = 1 \;\text{ for each shop } s, \qquad \sum_g y_g \le 3 \end{aligned}"
+  label="tour-choice"
+  caption="Choose tours so that every shop is on exactly one of them."
+/>
+
+That is the whole model. There is no line for the crates, because groups that do not fit are not on the list. There is no line for the order, since each group stands there in its best order. Whatever makes a tour impossible, such as opening hours, a street that is too narrow, or a driver's break, is settled while the list is written. The model stays the same.
+
+This is called set partitioning. Write it for Sam's shops. The variables have the names of their shops: `ade` is the tour through A, D and E.
+
+<CaseModel study="routes" />
+
+The answer is 220 USD: one van drives A, D and E, the other B and C. Both are full to the last crate. Twenty crates in two vans of ten leave only one way to do it.
+
+### News for Sam
+
+<CaseChallenges study="routes" />
+
+One crate more for shop B costs 56 USD. That is the kind of number that starts a useful phone call. And if vans cost nothing, three short tours beat two full ones, by 48 km against 50.
+
+### Street by street
+
+The list has a weakness. With 40 shops and at most five on a tour, there can be up to 760,098 groups. With longer tours, there are more than any computer can store. So people also use the first candidate from above: one yes or no for each street from place $a$ to place $b$.
+
+Let $z_{ab}$ be 1 if some van drives from $a$ directly to $b$. The vans are all alike, so we do not need to know which one. Each shop is entered once and left once:
+
+$$\sum_a z_{as} = 1, \qquad \sum_b z_{sb} = 1 \qquad \text{for each shop } s,$$
+
+as many vans come back to the depot as leave it, and at most three leave. The cost is 2 USD per kilometer, plus 60 USD for each street that leaves the depot.
+
+Does that describe tours? Let a solver answer.
+
+<PythonCode file="street_by_street.py" />
+
+<WorkedExample label="round-trips" title="A morning on which nobody leaves the depot">
+
+The first model says "optimal, 52 USD". Its plan is to drive from A to D and back to A, and from B to E to C and back to B. Every shop is entered once and left once. As many vans return to the depot as leave it, namely none. All lines hold.
+
+It is also nonsense. These vans never touch the depot. They circle between shops forever, with no bread.
+
+Such a loop is called a **subtour**. No line forbids it, since each line looks at one place only, and at each single place everything is in order.
+
+</WorkedExample>
+
+This is the mistake of this chapter that everybody makes once. If you had looked only at the cost, you might have been proud: 52 USD, where Sam pays 328 USD.
+
+How can lines about single places prevent a loop? By counting something along the way. Let $u_s$ be the number of crates a van has delivered when it leaves shop $s$, on its tour so far. If a van drives from $s$ to $t$, then $u_t$ must be at least $u_s$ plus the crates $q_t$ for shop $t$.
+
+<Derivation title="Counting crates forbids loops">
+<Step title="Write down what should hold on a street that is driven">
+
+If $z_{st} = 1$, we want $u_t \ge u_s + q_t$.
+
+</Step>
+<Step title="Switch the line off on the other streets">
+
+A van holds $Q = 10$ crates, so $q_s \le u_s \le Q$. If the street is not driven, the line must demand nothing. Subtract $Q$ in that case:
+
+$$u_t \ge u_s + q_t - Q \, (1 - z_{st}).$$
+
+For $z_{st} = 0$ the right side is $u_s + q_t - Q \le q_t$, and $u_t \ge q_t$ holds anyway.
+
+</Step>
+<Step title="Add up the lines around a loop">
+
+Suppose there is a loop from A to D and back to A. Then $u_D \ge u_A + 3$ and $u_A \ge u_D + 5$. Added together, $u_A$ and $u_D$ cancel, and what remains is $0 \ge 8$.
+
+</Step>
+<Step title="See why real tours are allowed">
+
+On a tour through the depot the counting starts anew, because the depot has no $u$. So nothing has to grow in a circle.
+
+</Step>
+<Step title="Notice the second job">
+
+Since $u_s \le Q$, no tour can deliver more than 10 crates. The same lines take care of the room in the van.
+
+</Step>
+</Derivation>
+
+This idea was published by Miller, Tucker and Zemlin in 1960<Cite source="miller-tucker-zemlin-1960" />. With it, the second run of the listing finds the plan with 220 USD, as the list of tours did. Two quite different models agree, which is a better check than reading either of them again.
+
+Look at the last line of the output, though. If streets may be driven in part, this model promises 69.60 USD, less than a third of the truth. The model of tours, with parts of tours allowed, gives 220 USD at once. That is the lesson from the warehouses again, only stronger. The lines with $Q$ switch themselves off nearly completely when a street is driven by a small part. A better way forbids loops directly: for each group of shops, at least one van has to leave the group. Dantzig, Fulkerson and Johnson did this in 1954 for a single tour through 49 cities<Cite source="dantzig-fulkerson-johnson-1954, tsp-history" />. There are far too many groups to write them all down, so such lines are added only when a plan breaks them. <Ref to="IP-07" /> shows how that works.
+
+### The same morning in plain Python
+
+Five shops need no solver at all. This program writes the list of tours, tries every way to combine them, and also does what Sam does.
+
+<PythonCode file="five_shops.py" />
+
+The function `plans` always puts the first shop that is left on the next tour. That small trick makes sure that every split appears once, and not once for each order of the tours.
+
+### Forty shops
+
+With 40 shops the list is too long and the streets are too loose. What do people do then? They use a good rule and improve its result. The best known rule is from Clarke and Wright, 1964<Cite source="clarke-wright-1964" />. It starts with one van for each shop. Then it asks for each pair of shops what would be saved if one van went from the first directly to the second.
+
+<Derivation title="What joining two tours saves">
+<Step title="Two vans">
+
+One van drives to $s$ and back, another to $t$ and back. Together they drive $2 d_{0s} + 2 d_{0t}$, where $0$ is the depot.
+
+</Step>
+<Step title="One van">
+
+If one van visits both, it drives $d_{0s} + d_{st} + d_{t0}$.
+
+</Step>
+<Step title="The difference">
+
+$$\text{saved} = d_{0s} + d_{0t} - d_{st}.$$
+
+It is large if both shops are far from the depot and close to each other.
+
+</Step>
+</Derivation>
+
+<WorkedExample label="savings-by-hand" title="The savings method for Sam's shops">
+
+For A and D the saving is $10 + 11 - 1 = 20$ km, the largest of all. For B and E it is $8 + 5 - 7 = 6$ km. For A and C, and for C and D, it is 4 km each. All others save 2 km or nothing.
+
+Join A and D: 8 crates, which fit. Join B and E: 6 crates, which fit. A and C would bring C into the tour with A and D, and 14 crates are too many. The same holds for C and D. For A and E, or D and E, two tours would have to be joined, with 14 crates together. B and C would make 12. Nothing else fits.
+
+The result is A–D, B–E and C: three vans, 48 km, 276 USD. That is much better than Sam's 328 USD, and not as good as the best plan with 220 USD. The method looks only at kilometers and one pair at a time. That two full vans would do is something it cannot see.
+
+</WorkedExample>
+
+For the forty shops, the listing compares Sam's rule, the savings method, and OR-Tools, an open-source package with a part made for routing<Cite source="ortools-routing" />. OR-Tools starts from a rule as well and then keeps changing the plan: it moves a shop to another tour, swaps two, turns a part around.
+
+<PythonCode file="forty_shops.py" />
+
+All three need 8 vans, and with 145 crates and 20 in each van fewer are not possible. The savings method is 9.6% cheaper than Sam's rule, and OR-Tools 11.9%. None of them says how far away the best plan is. For that one needs a lower bound, and this is the difference between a **heuristic**, a method that finds good plans, and an exact method, which also proves how good they are. For mornings like Sam's, a good plan now is worth more than a proved one at noon.
+
+## In practice
+
+*Use travel times, not straight lines.* A river without a bridge makes neighbors of places that are 20 minutes apart. Services that compute times on real roads give you a table for all pairs of places. Ask for the times at the hour when the vans drive.
+
+*Ask the drivers about the plan of last week.* They know that the loading dock at shop C is blocked until seven, and that A and D share a parking space. Each such fact either becomes a rule or explains why your plan will not be driven.
+
+*Do not change everything every day.* A driver who visits the same shops each morning knows the back doors. A plan that saves 3 km and sends everybody somewhere new costs more than it saves. Give a small reward for keeping a shop with its driver.
+
+*Separate the two horizons.* The choice of warehouses needs rough freight costs for years, and not the tours of a Tuesday. But if freight is mostly tours with many stops, the freight per pallet is itself a guess, because it depends on who else is on the van. Then estimate it from real tours, and check the final choice by planning a few typical days in detail.
+
+*Keep the human answer as a comparison.* Always compute what today's rule would have cost with the same data. It is the only fair way to say what the model brings.
+
+## In a product
+
+For warehouses, the product is a study, not a button. The customer wants to compare "with North" and "without", to change a demand and see the map, and to take a table to the board. Speed does not matter much. What matters is that every scenario can be found again next month with its data.
+
+For routes, the product is a clock. Orders close at five, plans are out by six. So the program needs a plan *at all times*: first the rule that takes a second, then improvements until time is up, and never an empty screen. <Ref to="PROD-03" /> shows how to run such jobs, and <Ref to="PROD-09" /> sketches a small routing product.
+
+Two details decide whether dispatchers like it. They must be able to pin a shop to a van and have the rest planned around it. And if a van breaks down at eight, they need a new plan that begins where the other vans are at that moment, not at the depot.
+
+*How to test it.* There are public collections of routing problems with known best plans, such as CVRPLIB<Cite source="cvrplib" />. Run your method on them before each release. If it gets worse, you want to be the first to know.
+
+## At the whiteboard
+
+*"Which warehouses should we open?"* "For each site a binary, for each pair of site and customer an amount. Minimize leases plus freight. Each customer gets its demand, and what leaves a site is at most its room times the binary. I would add that each amount is at most the demand times the binary. That is redundant for whole numbers, but it makes the relaxation much tighter."
+
+*"Why does that matter, if it is redundant?"* "Because the solver first solves without whole numbers. Without these lines it can serve a small customer with a small part of a warehouse and pay only that part of the lease. The bound is too low, and the search takes longer."
+
+*"Now plan delivery vans."* "First I ask how many stops, how many per van, and what else limits a tour. If only a few stops fit into a van, I list all possible tours and choose among them, because then all the awkward rules disappear into the list. If tours are long, I use a routing package that improves a first plan step by step, and I compare it with what the dispatcher does today."
+
+*"What is wrong with only saying that each stop is entered and left once?"* "Loops that never visit the depot. I need something that counts along the tour, or lines that force a van to leave each group of stops."
+
+*"How do you know that the routes are good?"* "On small cases I compare with an exact answer. On large ones, with yesterday's real routes, and with public problems whose best plans are known."
+
+## What to remember
 
 <ChapterSummary>
-- Adding disaggregate cuts $x_{ij} \le d_j y_i$ dramatically accelerates Facility Location MILPs.
-- For large-scale Vehicle Routing ($100+$ stops), pair exact MILP foundations with **OR-Tools** heuristics.
+- A cost that comes with a site needs a yes or no, and one line ties the goods to it: what leaves is at most the room times the yes or no.
+- A site is good or bad only together with others. The cheapest room can be the wrong choice.
+- Say what a rejected option would have to cost to come in. That is often more useful than the answer itself.
+- When something is full, one more unit costs more than its own price, because something else has to move.
+- Two models can allow the same plans and still differ. The one whose bound is closer to the truth is easier to solve.
+- For tours, list what is possible and choose from the list, as long as the list is short. Awkward rules go into the list and not into the model.
+- "Each stop is entered and left once" allows loops without the depot. Count along the way to forbid them.
+- With many stops, a good plan in time is worth more than the best plan too late. Keep the old rule as a comparison.
 </ChapterSummary>
 
-<QuickCheck
-  question="Why do we include x_ij <= d_j * y_i in Facility Location when sum_j x_ij <= K_i * y_i is already present?"
-  options={[
-    "To make the problem nonlinear",
-    "It tightens the LP relaxation, slashing Branch-and-Bound nodes",
-    "To allow negative shipments",
-  ]}
-  correctIndex={1}
-  explanation="Without x_ij <= d_j y_i, a fractional y_i = d_j / K_i can serve all of customer j while paying only a tiny fraction of fixed cost f_i."
-/>
+## Where to go next
 
-## Exercises
-
-<Exercise level="Beginner" title="Capacity Linking Check">
-Why is $\sum_{j} x_{ij} \le K_i y_i$ invalid if $y_i$ is continuous instead of binary?
-<ExpandableSolution>
-
-**1. Operational & Engineering Context**
-Leasing and staffing a physical warehouse is an indivisible ("all-or-nothing") commitment: you cannot rent $20\%$ of a regional distribution center, pay $20\%$ of its fixed lease $f_i$, and operate $20\%$ of its dock doors. If $y_i$ is treated as a final continuous decision rather than a binary indicator, the model understates fixed infrastructure costs and recommends physically impossible "fractional warehouses."
-
-**2. Symbols, Sets & Units**
-- $i \in I$: Candidate warehouse index; $j \in J$: customer zone index.
-- $y_i$: Warehouse activation variable—must be binary ($y_i \in \{0, 1\}$), erroneously relaxed to $y_i \in [0, 1]$.
-- $x_{ij} \ge 0$: Freight shipped from warehouse $i$ to customer $j$ (units).
-- $K_i > 0$: Outbound throughput capacity of warehouse $i$ (units).
-- $f_i > 0$: Fixed lease and staffing cost of warehouse $i$ (USD/period).
-- $d_j > 0$: Demand at customer $j$ (units).
-
-**3. Step-by-Step Mathematical & Numerical Analysis**
-1. **How a Minimizing Solver Exploits Continuous $y_i$:** Because $f_i > 0$ is minimized in $\sum_i f_i y_i + \sum_{i,j} c_{ij} x_{ij}$, the solver drives each $y_i$ down to the exact lower bound permitted by the capacity and disaggregate constraints:
-   $$y_i^* = \max\left( \frac{\sum_{j \in J} x_{ij}}{K_i}, \; \max_{j \in J} \frac{x_{ij}}{d_j} \right).$$
-2. **Concrete Numerical Distortion:** Take warehouse `North` from `project_b_facility_location.py` ($f_{\text{North}} = 50{,}000$ USD, $K_{\text{North}} = 1{,}200$ units) shipping only $240$ units ($20\%$ of capacity) to `C1` ($d_{\text{C1}} = 400$).
-   - **Under continuous $y_{\text{North}} \in [0,1]$:** Without disaggregate cuts, $y_{\text{North}} = 240 / 1200 = 0.20$, incurring $0.20 \times 50{,}000 = 10{,}000$ USD in lease cost (even with the disaggregate cut $x_{ij} \le d_j y_i$, $y_{\text{North}} = \max(0.20, 240/400) = 0.60$, paying $30{,}000$ USD).
-   - **True physical cost ($y_{\text{North}} \in \{0,1\}$):** Shipping even $1$ unit forces $y_{\text{North}} = 1$, incurring the full $50{,}000$ USD lease!
-3. **Important Distinction (Invalid as Final Decision, Essential as LP Relaxation):** While continuous $y_i \in [0, 1]$ is invalid as an *executable business plan*, Branch-and-Bound relies on solving that LP relaxation at every node to obtain a valid lower bound on total cost—which is why strong cuts like $x_{ij} \le d_j y_i$ are added to keep fractional $y_i$ as close to $1$ as possible.
-
-**4. Dimensional & Boundary Sanity Check**
-In $\sum_j x_{ij} \le K_i y_i$, both sides are measured in $\text{units}$. At the true integer boundaries, $y_i = 0 \implies \sum_j x_{ij} \le 0 \implies x_{ij} = 0$, and $y_i = 1 \implies \sum_j x_{ij} \le K_i$. Continuous $y_i \in (0, 1)$ violates the physical indivisibility of $f_i$.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="Single-Sourcing Constraint">
-Suppose business policy requires each customer $j$ to be served by **exactly one** warehouse (no split deliveries). How do you modify <Ref to="#facility-location" />?
-<ExpandableSolution>
-
-**1. Operational & Engineering Context**
-Split deliveries force a customer's receiving dock to coordinate multiple inbound trucks, reconcile separate invoices, and lose full-truckload consolidation rates. Enforcing single-sourcing guarantees one dedicated depot per customer zone, turning continuous freight allocation into a discrete assignment decision.
-
-**2. Symbols, Sets & Units**
-- $i \in I$: Candidate warehouses; $j \in J$: customer zones.
-- $z_{ij} \in \{0, 1\}$: Binary assignment variable ($1$ if warehouse $i$ supplies $100\%$ of customer $j$'s demand, $0$ otherwise; unitless).
-- $y_i \in \{0, 1\}$: Binary warehouse opening indicator (unitless).
-- $d_j > 0$ (units), $K_i > 0$ (units), $f_i > 0$ (USD), $c_{ij} \ge 0$ (USD/unit): parameters from <Ref to="#facility-location" />.
-
-**3. Step-by-Step Formulation**
-1. **Substitute Flow via Binary Assignment:** Because customer $j$ receives either $0\%$ or $100\%$ of $d_j$ from warehouse $i$, replace continuous flow $x_{ij}$ with:
-   $$x_{ij} = d_j z_{ij}, \qquad z_{ij} \in \{0, 1\}.$$
-2. **Update Objective Function:** Multiply unit shipping cost $c_{ij}$ by full customer demand $d_j$:
-   $$\min_{y, z} \sum_{i \in I} f_i y_i + \sum_{i \in I} \sum_{j \in J} \left( c_{ij} d_j \right) z_{ij}.$$
-3. **Enforce Single-Sourcing Demand Satisfaction:** Replace $\sum_i x_{ij} = d_j$ with the unit-sum assignment constraint:
-   $$\sum_{i \in I} z_{ij} = 1 \quad \forall j \in J.$$
-   Since $z_{ij} \in \{0, 1\}$, exactly one warehouse $i$ has $z_{ij} = 1$, forbidding split deliveries.
-4. **Update Capacity & Disaggregate Linking Constraints:**
-   $$\sum_{j \in J} d_j z_{ij} \le K_i y_i \quad \forall i \in I, \qquad z_{ij} \le y_i \quad \forall i \in I, \; j \in J.$$
-   Notice that dividing <Ref to="#facility-location" />'s disaggregate cut $x_{ij} \le d_j y_i$ by $d_j > 0$ yields $z_{ij} \le y_i$ directly!
-
-**4. Dimensional & Boundary Sanity Check**
-- **Units:** $c_{ij} d_j$ has units $(\text{USD/unit}) \cdot \text{units} = \text{USD}$; capacity row $\sum_j d_j z_{ij} \le K_i y_i$ is in $\text{units}$.
-- **Feasibility & Cost Impact:** Single-sourcing restricts the feasible region (every integer $z$ produces a valid $x = d_j z$, not vice versa), so optimal cost can only stay equal or increase. In <Ref to="#two-warehouses" />, the optimal plan ($C_1 \leftarrow W_1$; $C_2, C_3 \leftarrow W_2$, cost $1400$ USD) already happened to be single-sourced, whereas if $d_2$ grew to $60$ ($W_2$ only has $80 - 30 = 50$ capacity left after $C_3$), single-sourcing would force all $60$ units of $C_2$ onto $W_1$ ($40 + 60 = 100 = K_1$), whereas split delivery could split $50$ from $W_2$ and $10$ from $W_1$. Also check a necessary feasibility condition: every customer must fit inside at least one depot ($d_j \le \max_{i \in I} K_i$).
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="MTZ Subtour Elimination Check">
-In <Ref to="#vehicle-routing" />, verify why $u_{jk} \ge u_{ik} + q_j - Q(1 - x_{ijk})$ forbids a disconnected subtour $1 \to 2 \to 1$ ($q_1, q_2 > 0$).
-<ExpandableSolution>
-
-**1. Operational & Engineering Context**
-In a Vehicle Routing Problem (CVRP), degree constraints alone allow a solver to "cheat" by creating disconnected loops among nearby customers (such as $1 \to 2 \to 1$) that never touch the depot $0$. The Miller-Tucker-Zemlin (MTZ) constraints attach a monotonically increasing "odometer of delivered load" $u_{ik}$ along each truck's path so that returning to an already-visited customer forces a mathematical contradiction.
-
-**2. Symbols, Sets & Units**
-- $V \setminus \{0\}$: Set of non-depot customer stops; $k$: vehicle index.
-- $x_{ijk} \in \{0, 1\}$: Binary routing arc ($1$ if vehicle $k$ drives directly from stop $i$ to stop $j$, $0$ otherwise).
-- $u_{ik} \in [q_i, Q]$: Continuous cumulative cargo delivered by vehicle $k$ along its route up to and including stop $i$ (units).
-- $q_i > 0$: Positive delivery demand at customer $i$ (units); $Q > 0$: vehicle payload capacity (units).
-
-**3. Step-by-Step Algebraic Proof**
-1. **Check Active vs. Inactive Arc Behavior:**
-   - When arc $(i, j)$ is **not traversed** ($x_{ijk} = 0$), the Big-$M$ term activates: $u_{jk} \ge u_{ik} + q_j - Q$. Since $u_{ik} \le Q$ and $q_j \le u_{jk}$, we have $u_{ik} + q_j - Q \le Q + q_j - Q = q_j \le u_{jk}$, so the inequality is automatically non-binding and $Q$ is a valid Big-$M$.
-   - When arc $(i, j)$ **is traversed** ($x_{ijk} = 1$), $Q(1 - x_{ijk}) = 0$, tightening the constraint to:
-     $$u_{jk} \ge u_{ik} + q_j.$$
-2. **Evaluate on the Disconnected Subtour $1 \to 2 \to 1$:** Suppose vehicle $k$ forms the 2-cycle $1 \to 2 \to 1$, meaning $x_{12k} = 1$ and $x_{21k} = 1$. Writing the active MTZ inequality for both arcs gives:
-   - Arc $(1, 2)$: $\quad u_{2k} \ge u_{1k} + q_2$
-   - Arc $(2, 1)$: $\quad u_{1k} \ge u_{2k} + q_1$
-3. **Add the Two Inequalities:** Summing left-hand sides and right-hand sides cancels the load variables $u_{1k}$ and $u_{2k}$:
-   $$u_{2k} + u_{1k} \ge u_{1k} + u_{2k} + q_1 + q_2 \implies 0 \ge q_1 + q_2.$$
-   Because $q_1 > 0$ and $q_2 > 0$, we have $q_1 + q_2 > 0$, producing the contradiction $0 \ge q_1 + q_2 > 0$. No finite real values of $(u_{1k}, u_{2k})$ can satisfy both inequalities, so the subtour $1 \to 2 \to 1$ is strictly infeasible.
-4. **Generalization to Any $m$-Cycle:** Along any disconnected cycle $i_1 \to i_2 \to \dots \to i_m \to i_1$ inside $V \setminus \{0\}$, summing all $m$ inequalities telescopes all $u_{i_r k}$ terms to $0 \ge \sum_{r=1}^m q_{i_r} > 0$, ruling out every subtour of any size.
-
-**4. Dimensional & Boundary Sanity Check**
-- **Units:** Every term ($u_{ik}, q_j, Q$) is in cargo $\text{units}$.
-- **Why depot $0$ is excluded from <Ref to="#vehicle-routing" />:** Valid routes must start and end at depot $0$ ($0 \to \dots \to 0$). Restricting $i, j \in V \setminus \{0\}$ ensures the strict load-increase chain stops before returning to $0$, permitting depot-anchored tours while killing all customer-only cycles. Also note that if $q_j = 0$ (a zero-demand pass-through node), $0 \ge 0$ would not trigger a contradiction—requiring $q_j > 0$ (or a tiny $\epsilon > 0$) for every customer in $V \setminus \{0\}$.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Advanced" title="Two-Echelon Network Design">
-How would you extend <Ref to="#facility-location" /> if factories $p \in P$ must first ship products to warehouses $i \in I$ before warehouses ship to customers $j \in J$?
-<ExpandableSolution>
-
-**1. Operational & Engineering Context**
-Real supply chains operate in multiple echelons: upstream factories manufacture goods and ship bulk truckloads inbound to regional warehouses, which break bulk and dispatch outbound deliveries to customer zones. Optimizing only outbound legs ($i \to j$) ignores factory production ceilings and inbound linehaul freight costs $t_{pi}$, often placing warehouses far from plants or exceeding plant capacity.
-
-**2. Symbols, Sets & Units**
-- $p \in P$: Factories; $i \in I$: candidate warehouses; $j \in J$: customer zones.
-- $y_i \in \{0, 1\}$: Binary open indicator for warehouse $i$ (unitless).
-- $w_{pi} \ge 0$: Inbound freight volume shipped from factory $p$ to warehouse $i$ (units).
-- $x_{ij} \ge 0$: Outbound freight volume shipped from warehouse $i$ to customer $j$ (units).
-- $C_p > 0$: Production/supply capacity of factory $p$ (units); $K_i > 0$: throughput capacity of warehouse $i$ (units); $d_j \ge 0$: customer $j$ demand (units).
-- $f_i \ge 0$ (USD): warehouse fixed lease; $t_{pi} \ge 0$ (USD/unit): inbound linehaul cost $p \to i$; $c_{ij} \ge 0$ (USD/unit): outbound delivery cost $i \to j$.
-
-**3. Step-by-Step Two-Echelon MILP Formulation**
-1. **Minimize Total Fixed + Inbound + Outbound Cost:**
-   $$\min_{y, w, x} \sum_{i \in I} f_i y_i + \sum_{p \in P} \sum_{i \in I} t_{pi} w_{pi} + \sum_{i \in I} \sum_{j \in J} c_{ij} x_{ij}.$$
-2. **Factory Supply Capacity ($\forall p \in P$):** Total outbound volume from each plant cannot exceed its production cap:
-   $$\sum_{i \in I} w_{pi} \le C_p \quad \forall p \in P.$$
-3. **Warehouse Flow Conservation ($\forall i \in I$):** Every unit entering warehouse $i$ from factories must leave to customers (steady-state transshipment balance):
-   $$\sum_{p \in P} w_{pi} = \sum_{j \in J} x_{ij} \quad \forall i \in I.$$
-4. **Warehouse Capacity & Disaggregate Linking ($\forall i \in I, \; j \in J$):**
-   $$\sum_{j \in J} x_{ij} \le K_i y_i, \qquad x_{ij} \le d_j y_i.$$
-   Notice that because $\sum_p w_{pi} = \sum_j x_{ij} \le K_i y_i$, closing warehouse $i$ ($y_i = 0$) automatically forces both outbound flows $x_{ij} = 0$ and inbound flows $w_{pi} = 0$. (Optionally, adding disaggregate inbound cuts $w_{pi} \le \min(C_p, K_i) y_i$ further tightens the LP relaxation.)
-5. **Customer Demand Satisfaction ($\forall j \in J$):**
-   $$\sum_{i \in I} x_{ij} = d_j \quad \forall j \in J.$$
-
-**4. Dimensional & Boundary Sanity Check**
-- **Global conservation identity:** Summing warehouse balance over $i \in I$ and customer demand over $j \in J$ gives $\sum_{p,i} w_{pi} = \sum_{i,j} x_{ij} = \sum_{j \in J} d_j$, proving no units are created or lost in transit.
-- **Necessary feasibility bounds:** Both echelons must have enough aggregate capacity to cover total demand: $\sum_{p \in P} C_p \ge \sum_{j \in J} d_j$ and $\sum_{i \in I} K_i \ge \sum_{j \in J} d_j$. Every cost term evaluates in $\text{USD}$ and every flow constraint in $\text{units}$.
-
-</ExpandableSolution>
-</Exercise>
+<Ref to="CASE-03" /> plans over time, where one week depends on the week before. <Ref to="NET-01" /> has the theory of goods that flow through a network, and shows why the pallets came out whole although we did not ask for it. <Ref to="BIG-06" /> goes deeper into methods that improve a plan step by step. <Ref to="BIG-01" /> shows how to use the model of tours when the list is too long to write down: a solver starts with a few tours and asks for new ones only when they would help.

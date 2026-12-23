@@ -4,12 +4,15 @@
 """
 
 import json
+import sys
 from fractions import Fraction
 from random import Random
 
 import cvxpy as cp
 import numpy as np
 from ortools.graph.python import min_cost_flow
+sys.path.append("../../code/end-to-end-optimization-saas-project/opt_saas")
+from jobs import Jobs
 from scipy.optimize import Bounds, LinearConstraint, linprog, milp
 
 random = Random(5)
@@ -149,3 +152,28 @@ for number in range(60):
     queue = {"arrivals": arrivals, "service": service, "servers": servers}
     show("queue", **queue, **({"room": room} if room else {}), **({"givesUp": gives_up} if gives_up else {}),
          empty=tidy(p[0]), inSystem=tidy(p @ n), waiting=tidy(p @ np.maximum(n - servers, 0)), full=tidy(p[-1]) if room else 0)
+
+# The job table of the optimization service: random events, and the rows after each of them
+for _ in range(40):
+    jobs, ids, now, events = Jobs(":memory:"), [], 0, []
+    for _ in range(40):
+        now += random.randint(1, 20)
+        kind = random.choice(["submit", "claim", "claim", "renew", "finish", "fail"] if ids else ["submit"])
+        if kind == "submit":
+            details = [random.choice("abcd")]
+            id = jobs.submit("someone", details[0], {}, now=now)["id"]
+            ids += [id] if id not in ids else []
+            result = ids.index(id) + 1
+        elif kind == "claim":
+            details = [now]
+            job = jobs.claim(now=now)
+            result = ids.index(job["id"]) + 1 if job else 0
+        else:
+            number, attempt = random.randint(1, len(ids)), random.randint(1, 3)
+            again = random.random() < 0.7
+            arguments = {"renew": [now], "finish": ["plan"], "fail": ["problem", again]}[kind]
+            details = [number, attempt, *arguments]
+            result = getattr(jobs, kind)(ids[number - 1], attempt, *arguments)
+        rows = [[r["state"], r["attempt"], r["lease_until"]] for r in jobs.rows("SELECT * FROM jobs ORDER BY created")]
+        events.append([kind, details, result, rows])
+    show("jobs", events=events)

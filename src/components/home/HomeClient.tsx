@@ -8,8 +8,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
-  Clock,
-  Code2,
   Compass,
   Download,
   ExternalLink,
@@ -27,13 +25,10 @@ import { loadProgress } from "@/lib/progress";
 import bookPdf from "@/data/book-pdf.json";
 import { SPONSORS, UPCOMING_SPONSOR_SLOTS } from "@/data/sponsors";
 import {
-  DataFlowMatrixSection,
-  FastApiConsoleSection,
+  FollowJobViz,
   LPFeasibleRegionViz,
   LiveLabSimulator,
-  ProjectExplorer,
-  SolverGraphSection,
-  TwelveLessonCourse,
+  RushViz,
 } from "@/components/widgets";
 
 interface HomeClientProps {
@@ -223,7 +218,7 @@ const PIPELINE_STAGES = [
     detail: "Start with an operational bottleneck—never a bare formula. Separate controllable decisions from fixed parameters.",
     chapters: [
       { label: `${ch("START-02")}: Decisions`, slug: "mathematics-of-decision-making" },
-      { label: `${ch("APP-03")}: Production`, slug: "project-production-and-manufacturing" },
+      { label: `${ch("CASE-01")}: Production`, slug: "project-production-and-manufacturing" },
     ],
   },
   {
@@ -296,8 +291,8 @@ const PIPELINE_STAGES = [
     ],
     detail: "Wrap the reusable optimization engine in FastAPI, Redis queues, versioned Postgres datasets, and scenario comparison views.",
     chapters: [
-      { label: `${ch("APP-06")}: Facility & VRP`, slug: "project-warehouse-location-and-vrp" },
-        { label: `${ch("APP-09")}: Inventory SaaS`, slug: "project-inventory-and-workforce" },
+      { label: `${ch("CASE-02")}: Facility & VRP`, slug: "project-warehouse-location-and-vrp" },
+        { label: `${ch("CASE-03")}: Inventory SaaS`, slug: "project-inventory-and-workforce" },
         { label: `${ch("PROD-03")}: End-to-End SaaS`, slug: "end-to-end-optimization-saas-project" },
         { label: `${ch("PROD-05")}: Billing & Workers`, slug: "production-saas-billing-workers-and-iis-ux" },
       ],
@@ -320,28 +315,28 @@ const LAB_DIRECTORY = [
     accent: "#fcd34d",
   },
   {
-    tag: `${ch("APP-03")} · Manufacturing MILP`,
+    tag: `${ch("CASE-01")} · Manufacturing MILP`,
     title: "Production Mix & Machine Bottlenecks",
     desc: "Tune CNC hours and manifold setup fees across 3 competing products.",
     slug: "project-production-and-manufacturing",
     accent: "#5eead4",
   },
   {
-    tag: `${ch("APP-06")} · Network & VRP`,
+    tag: `${ch("CASE-02")} · Network & VRP`,
     title: "Warehouse Location & 3PL Overflow",
     desc: "Flip depot openings under demand growth and inspect depot capacity utilization.",
     slug: "project-warehouse-location-and-vrp",
     accent: "#86efac",
   },
   {
-    tag: `${ch("APP-12")} · Convex QP`,
+    tag: `${ch("CASE-04")} · Convex QP`,
     title: "Markowitz Efficient Risk Frontier",
     desc: "Balance portfolio volatility against target returns and single-asset caps.",
     slug: "case-studies-energy-and-portfolio",
     accent: "#93c5fd",
   },
   {
-    tag: `${ch("APP-15")} · KKT Water-Filling`,
+    tag: `${ch("CASE-05")} · KKT Water-Filling`,
     title: "Diminishing-Returns Ad Budget NLP",
     desc: "Equalize marginal conversions per $1k across competing media channels.",
     slug: "case-studies-telecom-pricing-capital",
@@ -349,15 +344,12 @@ const LAB_DIRECTORY = [
   },
 ];
 
-type StudioTab = "lab" | "course" | "api" | "code" | "graph" | "matrix";
+type StudioTab = "job" | "rush" | "lab";
 
 const STUDIO_TABS: Array<{ id: StudioTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: "lab", label: "1. Live Lab", icon: Sliders },
-  { id: "course", label: "2. 12-Lesson Course", icon: BookOpen },
-  { id: "api", label: "3. FastAPI Console", icon: Play },
-  { id: "code", label: "4. opt_saas/ Code (17 Files)", icon: Code2 },
-  { id: "graph", label: "5. Solver Graph", icon: Compass },
-  { id: "matrix", label: "6. Data Flow", icon: Layers },
+  { id: "job", label: "1. Follow One Order", icon: Compass },
+  { id: "rush", label: "2. Monday Rush", icon: Layers },
+  { id: "lab", label: "3. Solver Lab", icon: Sliders },
 ];
 
 export function HomeClient({ parts, firstSlug }: HomeClientProps) {
@@ -367,7 +359,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
   const [activePillar, setActivePillar] = useState("01");
   const [activeTaxRow, setActiveTaxRow] = useState(0);
   const [activeStage, setActiveStage] = useState(0);
-  const [studioTab, setStudioTab] = useState<StudioTab>("lab");
+  const [studioTab, setStudioTab] = useState<StudioTab>("job");
   const [curriculumFilter, setCurriculumFilter] = useState<"all" | "unread" | "applied">("all");
   const [openParts, setOpenParts] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {};
@@ -460,7 +452,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                 <div className="flex flex-wrap gap-2.5">
                   <a
                     href="#saas-studio"
-                    onClick={() => setStudioTab("code")}
+                    onClick={() => setStudioTab("job")}
                     className="brutal-btn inline-flex items-center gap-2 rounded-lg bg-[#5eead4] px-4 py-2 text-xs font-bold text-slate-950"
                   >
                     <Rocket className="h-4 w-4" />
@@ -682,7 +674,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
               className="brutal-card p-4 hover:bg-[#93c5fd]/15 transition-colors space-y-1.5"
             >
               <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-sky-800 dark:text-sky-300">
-                {refText("part:case-studies..part:optimization-saas")} · Applied &amp; SaaS ({ch("APP-03..PROD-09")})
+                {refText("part:case-studies..part:optimization-saas")} · Applied &amp; SaaS ({ch("CASE-01..PROD-09")})
               </div>
               <div className="font-serif text-lg font-bold text-ink">
                 Case Studies &amp; opt_saas/ Studio ↓
@@ -1046,25 +1038,19 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                             <Link
                               key={ch.slug}
                               href={`/chapters/${ch.slug}`}
-                              className="flex items-start justify-between gap-4 px-5 py-3.5 hover:bg-[var(--bg-subtle)]/70 transition-colors"
+                              className="block px-5 py-3.5 hover:bg-[var(--bg-subtle)]/70 transition-colors"
                             >
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-2">
-                                  {done && (
-                                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                                  )}
-                                  <span className="font-semibold text-sm text-ink">
-                                    Chapter {ch.chapterNumber}: {ch.title}
-                                  </span>
-                                </div>
-                                <p className="mt-1 text-xs text-muted line-clamp-2">
-                                  {ch.description}
-                                </p>
+                              <div className="flex items-center gap-2">
+                                {done && (
+                                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                                )}
+                                <span className="font-semibold text-sm text-ink">
+                                  Chapter {ch.chapterNumber}: {ch.title}
+                                </span>
                               </div>
-                              <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted font-mono">
-                                <Clock className="h-3 w-3" />
-                                {ch.readingTime}
-                              </span>
+                              <p className="mt-1 text-xs text-muted line-clamp-2">
+                                {ch.description}
+                              </p>
                             </Link>
                           );
                         })}
@@ -1087,7 +1073,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                 From mathematical equations to commercial SaaS software
               </h2>
               <p className="mt-1 text-xs sm:text-sm text-muted">
-                Explore one unified tab at a time below—inspect all 17 source/Docker files, test live FastAPI HTTP contracts, step through the 12-module course, or dive into {refText("PROD-05..PROD-09")} for billing, worker scaling &amp; 4 Micro-SaaS blueprints.
+                Follow one order from the browser to the solver and back, make each part fail, and see what a queue does for a busy Monday. {ch("PROD-03")} builds the service behind these pictures.
               </p>
             </div>
             <Link
@@ -1098,7 +1084,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
             </Link>
           </div>
 
-          {/* 6-Tab Workbench Selector */}
+          {/* Workbench tabs */}
           <div className="flex flex-wrap gap-2">
             {STUDIO_TABS.map((t) => {
               const Icon = t.icon;
@@ -1122,12 +1108,9 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
           </div>
 
           <div>
+            {studioTab === "job" && <FollowJobViz />}
+            {studioTab === "rush" && <RushViz />}
             {studioTab === "lab" && <LiveLabSimulator embedded />}
-            {studioTab === "course" && <TwelveLessonCourse embedded />}
-            {studioTab === "api" && <FastApiConsoleSection embedded />}
-            {studioTab === "code" && <ProjectExplorer embedded />}
-            {studioTab === "graph" && <SolverGraphSection embedded />}
-            {studioTab === "matrix" && <DataFlowMatrixSection embedded />}
           </div>
         </section>
 

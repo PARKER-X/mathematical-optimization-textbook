@@ -60,7 +60,6 @@ learningObjectives:
   - "..."
 prerequisites:
   - "..."
-readingTime: "20 min"
 ```
 To add a chapter, put its `.mdx` file in a `content/part-XX-.../` folder, add its ID to `src/data/book-order.mjs`, and run `npm run build` (which regenerates static routes, search index, and the complete book PDF). Part, chapter, equation and figure numbers are worked out from that order; the README explains how to refer to them.
 

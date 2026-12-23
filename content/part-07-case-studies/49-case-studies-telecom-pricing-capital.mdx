@@ -1,290 +1,416 @@
 ---
-id: APP-15
-title: "Case Studies: Telecom, Pricing & Capital Budgeting"
+id: CASE-05
+title: "Case Study: Cables, Advertising and Projects"
 slug: "case-studies-telecom-pricing-capital"
-description: "Deep dive into Case Studies 8, 9 & 10: Multi-commodity Telecommunications Network Routing (LP), Diminishing-Returns Advertising Water-Filling (Convex NLP), Capital Budgeting (Binary ILP), interactive KKT simulator, and line-by-line Python guide."
+description: "Three messages about something that is shared: cables that two customers use, a budget that three channels want, and money for five projects. Build a linear, a curved and a yes-or-no model, prove each answer by hand, and learn when a price per unit can be trusted."
 learningObjectives:
-  - "Formulate multi-commodity telecom traffic routing under shared fiber bandwidth limits."
-  - "Solve diminishing-returns advertising allocation analytically via KKT water-filling and in CVXPY."
-  - "Model project dependencies and mutual exclusivity in Capital Budgeting ILPs."
+  - "Model traffic of several customers on shared cables, and keep their amounts apart."
+  - "Read shadow prices as the value of one more unit, and test what happens when a part fails."
+  - "Split a budget between channels that wear out, and prove that the split is the best one."
+  - "Notice when a cost at the start breaks the rule 'spend where the next dollar brings the most'."
+  - "Choose projects that depend on each other or exclude each other, for one year and for three."
 prerequisites:
-  - "[[APP-12|title]]"
-readingTime: "34 min"
+  - "[[CASE-04|title]]"
+  - "[[LP-08|title]]"
 ---
 
-## 1. Case Study 8: Telecommunications Network Capacity Routing (LP)
+## Three ways to share
 
-### Congestion Spillover & Multi-Commodity Flow Structure
-- **Backbone Bottlenecks:** Traffic bursts saturate the shortest fiber trunk `A->T`, forcing carriers to route overflow seamlessly across multi-hop backup links at minimal added transit cost.
-- **Shared Bundle Capacities (<Ref to="NET-01, BIG-01" as="short" />):** Multi-commodity flow builds directly on single-commodity node conservation by coupling origin-destination pairs through shared physical link limits $\sum_k f_{uv}^k \le C_{uv}$.
-- **LP Fractional Routing vs. Single-Path MILP:** Allowing fractional flow splits (`f_{uv}^k >= 0`) keeps the problem an LP, which solves quickly; forcing an entire traffic stream onto one indivisible path shifts the formulation into large-scale Column Generation (**<Ref to="BIG-01" />**).
+A cable is shared by everybody whose data runs through it. A budget is shared by everybody who wants a part. In all three cases of this chapter something is scarce and several want it, and the question is who gets how much.
 
-### 1.1 Business Problem & 4-Router Fiber Graph Dataset
-A regional telecom carrier routes two origin-destination traffic commodities—Commodity 1 (`S -> T`, $d_1 = 8\text{ Gbps}$) and Commodity 2 (`A -> T`, $d_2 = 6\text{ Gbps}$)—across a shared fiber backbone with capacity limits $C_{uv}$ and latency/leasing costs $w_{uv}$ (USD per Gbps):
-- Fiber links `(u, v) -> (cap C_uv, cost w_uv)`: `S->A (8, 2)`, `S->B (8, 5)`, `A->T (9, 2)`, `A->B (3, 2)`, `B->T (8, 3)`.
+The three look alike and behave differently. Traffic can be split freely, and each gigabit costs the same. Money for advertising can be split freely too, but the first dollar brings more than the last. A project gets all of its money or none. So we need a linear model, a curved one and one with yes or no. If you do all three, you have met the three main kinds of model in one chapter.
+
+You have done seven cases now, so the explanations are shorter here. Try to do each step yourself before you read on. The firms and people are made up, as before.
+
+## Two customers, five cables
+
+<CaseMessage study="network" />
+
+### What Jules is asking
+
+<CaseSort study="network" />
+
+*Decide for each customer how much traffic goes over each cable, so that everything arrives, no cable carries more than it can, and the total cost is as low as possible.*
+
+Draw it before you go on. Four points and five arrows are enough, with two numbers at each arrow. For every model on a network, the drawing is half the work.
+
+Here is one to compare with. The costs are in USD per gigabit.
+
+<CableMap />
+
+### Two names for each cable
+
+<CaseNames study="network" />
+
+The important decision is to have *two* amounts for a cable, one for each customer. A cable does not care whose data it carries, so why not one? Because then the model could take the office park's data, deliver it to the video company, and report that everything has arrived. In the sum, it has.
 
 <EquationBlock
-  tex="\begin{aligned} \min \quad & \sum_{(u,v)\in E} \sum_{k=1}^K w_{uv} f_{uv}^k \\ \text{s.t.} \quad & \sum_{k=1}^K f_{uv}^k \le C_{uv} \quad \forall (u,v), \\ & \text{flow conservation } \forall u, k, \quad f_{uv}^k \ge 0 \end{aligned}"
-  label="multicommodity-flow"
-  caption="Multi-commodity network flow LP for telecom routing."
+  tex="x_{uv} = \text{video traffic from } u \text{ to } v, \qquad y_{uv} = \text{office traffic from } u \text{ to } v"
+  label="two-flows"
+  caption="Each customer has its own amounts. In the literature they are called commodities."
 />
 
-<WorkedExample title="Hand-Worked Multi-Commodity Spillover Proof (61 USD)">
-1. **Uncongested Paths:** Direct `A->T` costs `2` USD/Gbps (cheapest for both commodities: `S->A->T` costs `2 + 2 = 4` vs. `S->B->T` `5 + 3 = 8`; `A->T` costs `2` vs. `A->B->T` `2 + 3 = 5`). Yet `A->T` only holds `9` Gbps while combined demand is $8 + 6 = 14\text{ Gbps}$!
-2. **Economic Marginal Trade-off on Bottleneck `A->T`:**
-   - Moving 1 Gbps of `k1` (`S->T`) off `A->T` via `S->B->T` costs $8 - 4 = +4\text{ USD/Gbps}$ (or $+3\text{ USD/Gbps}$ via `A->B->T` capped at `3` Gbps!).
-   - Both `k2` direct fallback (`A->B->T`, $+3$) and `k1`'s `A->B->T` detour (`7 - 4 = +3`) tie on `+3 USD/Gbps`, whereas pushing `k1` onto `S->B->T` costs `+4`!
-3. **Optimal Allocation (`f^1` & `f^2`):** Put all $6\text{ Gbps}$ of `k2` direct on `A->T` (`6 * 2 = 12` USD), leaving `9 - 6 = 3` Gbps on `A->T` for `k1` (`3 * 4 = 12` USD). Send the remaining `5` Gbps of `k1` along `S->A->B->T` up to `A->B`'s `3` Gbps cap (`3 * 7 = 21` USD) and the last `2` Gbps along `S->B->T` (`2 * 8 = 16` USD). Total minimal network cost $= 12 + 12 + 21 + 16 = \mathbf{61\text{ USD}}$!
+### Nothing gets lost
+
+For each customer and each point on the way, what comes in goes out again. For the video traffic at A and at B:
+
+$$x_{SA} = x_{AT} + x_{AB}, \qquad x_{SB} + x_{AB} = x_{BT}.$$
+
+At S, everything has to leave: $x_{SA} + x_{SB} = 8$. And at T? We could write that 8 arrive, but it follows. What leaves S and is never lost can only end up at T. A line that follows from the others does no harm, and it is a good test of the finished plan.
+
+The office traffic starts at A, so it has fewer lines: $y_{AT} + y_{AB} = 6$ and $y_{AB} = y_{BT}$.
+
+What connects the two customers is only the cables:
+
+<EquationBlock
+  tex="x_{uv} + y_{uv} \le \text{what the cable from } u \text{ to } v \text{ carries}"
+  label="shared"
+  caption="One line for each cable. Without these lines, there would be two separate shortest-path problems."
+/>
+
+### Write the network model
+
+<CaseModel study="network" />
+
+### Who gives way
+
+<CasePlan study="network" />
+
+<WorkedExample label="give-way" title="Five gigabits have to leave">
+
+*The cheapest way for everybody* is over A directly to T. Video pays $2 + 2 = 4$ USD per gigabit, and the office park pays 2. That is $8 \times 4 + 6 \times 2 = 44$ USD. But the cable from A to T would carry 14 gigabits, and it can carry 9.
+
+*So 5 gigabits have to go another way.* What does it cost to move one?
+
+| Who moves | From | To | Costs more |
+| :--- | :--- | :--- | :--- |
+| Video | S–A–T for 4 USD | S–A–B–T for 7 USD | 3 USD |
+| Video | S–A–T for 4 USD | S–B–T for 8 USD | 4 USD |
+| Office park | A–T for 2 USD | A–B–T for 5 USD | 3 USD |
+
+*The limit.* Both moves for 3 USD use the cable from A to B, which carries 3. So at most 3 of the 5 gigabits can move for 3 USD, and the other 2 cost 4 USD each. No plan can be cheaper than $44 + 3 \times 3 + 2 \times 4 = 61$ USD.
+
+*A plan that reaches it:* 6 gigabits of the office park go directly. The video company sends 3 over A to T, 3 over A and B, and 2 over B. That costs 61 USD, so it is one of the best.
+
 </WorkedExample>
 
-<PythonCode file="case_study_telecom_mcf.py" />
+"One of the best", because the 3 cheap moves can be made by either customer. The next listing finds four plans in whole gigabits that cost 61 USD, and every mixture of them is a fifth. For Jules this is good news. The office park complained last year, so choose the plan in which it keeps the direct cable. *When several plans are equally good, a wish can be granted for nothing.* Always ask whether there is one.
 
-Explore how capacity bottlenecks trigger spillover routing interactively in the single-commodity flow widget below (same shortest-path saturation logic as <Ref to="NET-01" /> before extending to the 2-commodity telecom backbone above):
+### What to tell Jules
 
-<NetworkMinCostFlowViz />
+*The plan* as above, for 61 USD.
 
-## 2. Case Study 9: Diminishing-Returns Ad Allocation (Convex NLP)
+*The scarce cable.* One more gigabit from A to T would save 4 USD: a gigabit of video could move from the way for 8 USD to the way for 4. One more from A to B would save only 1 USD. These are the shadow prices of <Ref to="LP-08" />. The other three cables have room, and enlarging them would save nothing.
 
-A growth team allocates budget $B$ across channels $k \in \{1,\dots,m\}$ where channel $k$'s conversions follow $R_k(x_k) = \alpha_k \ln(1 + \beta_k x_k)$ ($\alpha_k, \beta_k > 0$). Maximizing $\sum_k R_k(x_k)$ s.t. $\sum_k x_k \le B, \; x_k \ge 0$ is a **concave maximization (convex NLP)**!
+*What happens if a cable fails.* The program tells you in a second, one cable at a time. Three of the five cables cannot be missed: without the one from S to B, from A to T or from B to T, not everything arrives. No clever plan changes that. For Jules this may be more important than the 61 USD.
 
-<WorkedExample title="Deriving the KKT Water-Filling Formula Step by Step">
-#### 1. Form the Lagrangian
-Let $\mu \ge 0$ be the shadow price on total marketing budget $\sum x_k \le B$ and $\nu_k \ge 0$ on $x_k \ge 0$:
-$$\mathcal{L}(x, \mu, \nu) = -\sum_{k=1}^m \alpha_k \ln(1 + \beta_k x_k) + \mu\left(\sum_{k=1}^m x_k - B\right) - \sum_{k=1}^m \nu_k x_k.$$
+### News for Jules
 
-#### 2. Apply KKT Stationarity & Complementary Slackness
-1. **Stationarity:** $-\frac{\alpha_k \beta_k}{1 + \beta_k x_k^*} + \mu^* - \nu_k^* = 0$.
-2. **Active channel ($x_k^* > 0$):** Complementary slackness gives $\nu_k^* = 0$, so every funded channel equalizes marginal conversions per dollar:
-   $$\frac{\alpha_k \beta_k}{1 + \beta_k x_k^*} = \mu^* \implies x_k^* = \frac{\alpha_k}{\mu^*} - \frac{1}{\beta_k}.$$
-3. **Inactive channel ($x_k^* = 0$):** If initial return $\alpha_k \beta_k \le \mu^*$, then $\nu_k^* = \mu^* - \alpha_k \beta_k \ge 0$ holds and channel $k$ receives **$0$ budget**! Combining both gives $x_k^* = \max\left(0,\; \frac{\alpha_k}{\mu^*} - \frac{1}{\beta_k}\right)$.
+<CaseChallenges study="network" />
 
-#### 3. Exact 3-Channel Numerical Benchmark (`case_study_ad_allocation_nlp.py`, $B = 200\text{k}$ USD)
-For parameters $\alpha = [120, 90, 150]$ and $\beta = [0.02, 0.05, 0.01]$:
-- **Greedy Ranking (`100%` into Channel 2 since $\alpha_2 \beta_2 = 4.5$ highest):** $R(0, 200, 0) = 90\ln(1 + 10) = 215.81$ conversions—wasting budget on flat saturation where $R_2'(200) = 0.41$!
-- **Exact KKT Water-Filling Level $\mu^* = 0.9730$:** Substitute into $\frac{\alpha_k}{\mu^*} - \frac{1}{\beta_k}$:
-  $$x_1^* = \frac{120}{0.9730} - 50 = 73.33, \qquad x_2^* = \frac{90}{0.9730} - 20 = 72.50, \qquad x_3^* = \frac{150}{0.9730} - 100 = 54.17.$$
-  Total budget $= 73.33 + 72.50 + 54.17 = 200.00$, yielding **$\mathbf{311.11}$ expected conversions** (`+44.2%` lift over single-channel greedy!) with every active channel's marginal return equalized at exact shadow price $\mu^* = 0.9730$!
-</WorkedExample>
+### In Python, small and larger
 
-Drag the total marketing budget $B$ below to watch KKT water-filling activate channels sequentially as $\mu^*$ drops:
+First, all splits in whole gigabits. It is a check that needs no theory:
+
+<PythonCode file="ways.py" />
+
+Then the model for any network and any number of customers. The rule "what comes in goes out" is one line for each customer and place. At the start it is off by the amount that is sent, and at the end by the amount that arrives.
+
+<PythonCode file="traffic.py" />
+
+In the larger network, 4,880 amounts are decided, and a computer needs a moment. The share of cables with a price is the interesting part: 20 of 122. Everything that Jules can gain by building is at these 20, and the highest price says where to start.
+
+With thousands of customers, the number of amounts explodes, because each customer has one for each cable. Then one describes a plan by *ways* instead of cables, and lets the model ask for new ways when it needs them. That is the column generation of <Ref to="BIG-01" />.
+
+<CommonMistake title="Splitting what cannot be split">
+
+The message says that traffic can be split. For data this is often true and often unwanted, since packets that take different ways can arrive in the wrong order. If a customer must use a single way, each way becomes a yes or no. Then the plan of the worked example, with video on three ways, is not allowed any more. The 8 gigabits of video would fill the cable from A to T, and the office park could not get through. So video has to go over B, and the office park has the cable from A to T for itself. That costs $8 \times 8 + 6 \times 2 = 76$ USD.
+
+</CommonMistake>
+
+## An advertising budget
+
+<CaseMessage study="advertising" />
+
+### What Mika is asking
+
+<CaseSort study="advertising" />
+
+*Split at most 200 thousand USD between three channels so that they bring as many orders as possible, when each channel brings less and less the more it gets.*
+
+### A curve instead of a price
+
+<CaseNames study="advertising" />
+
+The analysts describe each channel by a curve with two numbers. If $x$ thousand USD are spent on it, it brings
+
+<EquationBlock
+  tex="R(x) = \alpha \ln(1 + \beta x) \quad \text{orders}"
+  label="orders"
+  caption="The curve rises forever, but less and less."
+/>
+
+| Channel | $\alpha$ | $\beta$ | Orders from the first 1,000 USD, about |
+| :--- | :--- | :--- | :--- |
+| Search | 120 | 0.02 | 2.4 |
+| Social media | 90 | 0.05 | 4.5 |
+| Television | 150 | 0.01 | 1.5 |
+
+*What do the two numbers mean?* The slope at the start is $\alpha \beta$: that is the last column. $1/\beta$ is the amount at which the slope has fallen to half. Social media brings the most at the start and is worn out soonest, after 20 thousand. Television starts slowly and lasts longest.
+
+*Is the logarithm true?* No. It is a shape that bends in the right way and has only two numbers to estimate. Other shapes would do as well. What matters is that the slope only falls. Everything that follows uses this, and at the end of the case you will see what happens when it is false.
+
+<EquationBlock
+  tex="\text{maximize} \quad \sum_i \alpha_i \ln(1 + \beta_i x_i) \qquad \text{so that} \quad \sum_i x_i \le 200, \quad x_i \ge 0"
+  label="budget"
+  caption="The curved model of Mika's budget. As with the portfolio, the editor cannot read curves, so you solve this one by hand."
+/>
+
+### Move money until nothing helps
+
+<CasePlan study="advertising" />
+
+If you followed the hint, you have invented the solution method: compare the *next* 1,000 USD in each channel, and move money to where they bring the most.
+
+<Derivation title="The best split has one price">
+<Step title="Compare the slopes">
+
+The slope of a curve is what the next 1,000 USD bring. At $x$ it is
+
+$$R'(x) = \frac{\alpha \beta}{1 + \beta x}.$$
+
+If two channels have different slopes and both get money, move a little from the lower to the higher. The number of orders rises. So in the best split, all channels that get money have the same slope. Call it $p$, the price.
+
+</Step>
+<Step title="Turn a price into amounts">
+
+Set the slope equal to $p$ and solve for $x$:
+
+$$x = \frac{\alpha}{p} - \frac{1}{\beta}.$$
+
+</Step>
+<Step title="Leave out who is too weak from the start">
+
+If this is negative, even the first dollar in the channel brings less than $p$. Such a channel gets nothing.
+
+</Step>
+<Step title="Find the price that uses up the budget">
+
+If all three channels get money, their amounts add up to
+
+$$\frac{120 + 90 + 150}{p} - (50 + 20 + 100) = \frac{360}{p} - 170 = 200.$$
+
+So $p = 360 / 370 = 0.973$.
+
+</Step>
+<Step title="Put the price in">
+
+Search gets $120 / 0.973 - 50 = 73.3$ thousand USD, social media $90 / 0.973 - 20 = 72.5$, and television $150 / 0.973 - 100 = 54.2$. All are positive, so leaving out nobody was right.
+
+</Step>
+</Derivation>
+
+This is the best split and not only a good one, because the curves only bend down. There is one top and no smaller hills beside it, so if no small move helps, no large move does either. <Ref to="NLP-05" /> gives the general rule, and <Ref to="NLP-07" /> the reason.
+
+Try other budgets here. The dashed line is the price, and each channel gets money up to the point where its curve meets it.
 
 <AdBudgetCase />
 
-## 3. Line-by-Line CVXPY Implementation (Case Study 9)
+### The advice of the agency
 
-The program prints $73.34$ and $54.16$ where the exact values are $73.33$ and $54.17$, because a numerical solver stops once it is close enough.
+<WorkedExample label="agency" title="The best channel gets all the money">
 
-<AnnotatedCodeExplorer
-  file="case_study_ad_allocation_nlp.py"
-  guides={[
-    {
-      lines: "L4-L6",
-      startLine: 4,
-      endLine: 6,
-      title: "Diminishing-Returns Parameters & Budget",
-      explanation: "Defines scale alpha_k and saturation rate beta_k for 3 channels (notice Channel 2 starts steep at 90*0.05 = 4.5 conv/$1k, Channel 1 at 2.4, Channel 3 at 1.5).",
-    },
-    {
-      lines: "L8-L10",
-      startLine: 8,
-      endLine: 10,
-      title: "Concave Objective & Budget Constraint",
-      explanation: "cp.log(1 + ...) is strictly concave, so maximizing conversions is DCP-compliant and globally solvable.",
-    },
-    {
-      lines: "L12-L13",
-      startLine: 12,
-      endLine: 13,
-      title: "Global Conic Solve",
-      explanation: "CVXPY converts log() into exponential-cone constraints and solves to certified global optimality.",
-    },
-    {
-      lines: "L15-L19",
-      startLine: 15,
-      endLine: 19,
-      title: "Status Gate, Primal Spend & KKT Multiplier mu*",
-      explanation: "Guards against non-optimal/None returns, then prints optimal spend x* per channel and reads the exact KKT shadow price mu* from budget_constraint.dual_value!",
-    },
-  ]}
-/>
+The agency says: a dollar in social media brings the most. The analysts agree, 4.5 orders for the first 1,000 USD against 2.4 and 1.5.
 
-## 4. Case Study 10: Capital Budgeting & Project Selection (ILP)
+So put 200 thousand there. They bring $90 \ln(1 + 0.05 \times 200) = 90 \ln 11 = 215.8$ orders. The best split brings 311.1, or 44% more.
 
-A CFO selects from $5$ candidate CapEx projects under a `100k USD` budget ($B = 100$):
+*What went wrong?* The number 4.5 is true for the first 1,000 USD. For the last of the 200 it is $4.5 / 11 = 0.41$. The agency compared channels by their first dollar and then spent two hundred thousand of them.
 
-| Project | Cost $c_p$ (thousand USD) | Expected NPV $v_p$ (thousand USD) | Business Rules |
-| :--- | ---: | ---: | :--- |
-| **`P1` Core ERP** | `40` | `75` | Standalone |
-| **`P2` Automated Line A** | `35` | `65` | Mutually exclusive with `P4` ($z_2 + z_4 \le 1$) |
-| **`P3` ERP Analytics** | `30` | `60` | **Prerequisite:** requires `P1` ($z_3 \le z_1$) |
-| **`P4` Automated Line B** | `50` | `95` | Mutually exclusive with `P2` ($z_2 + z_4 \le 1$) |
-| **`P5` Rooftop Solar** | `25` | `45` | Standalone |
-
-<WorkedExample title="Hand-Solving Logical Capital Budgeting Dependencies (185k NPV)">
-Check the top combinations under $\sum c_p z_p \le 100, \; z_3 \le z_1, \; z_2 + z_4 \le 1$:
-- `{P4, P1}` costs $50 + 40 = 90\text{k} \implies \text{NPV} = 95 + 75 = 170\text{k}$ (misses `P5` since `90+25=115>100`).
-- `{P1, P3, P5}` satisfies $z_3 \le z_1$, costs $40 + 30 + 25 = 95\text{k} \implies \text{NPV} = 75 + 60 + 45 = 180\text{k}$.
-- **`{P1, P2, P5}`** costs $40 + 35 + 25 = 100\text{k} \le 100$, respects $z_2 + z_4 = 1$, and achieves **maximum NPV $= 75 + 65 + 45 = \mathbf{185\text{k}}$ USD**!
 </WorkedExample>
 
-<PythonCode file="case_study_capital_budgeting.py" />
+The same mistake with better manners is to compare *averages*: "social media brought 3 orders per 1,000 USD last quarter and search only 2, so move money to social media." An average says how good the channel has been. Whether it should get more depends on the next dollar, and that one can be bad in a channel with a splendid average.
 
-### Unified Evaluation Metrics (Case Studies 8, 9 & 10)
+### What to tell Mika
 
-| Case Study | Evaluation Metric | Baseline / Greedy | Optimal Plan | Operational & SaaS Meaning |
-| :--- | :--- | :--- | :--- | :--- |
-| **<Ref to="APP-15" as="short" /> CS8 (Telecom LP)** | Shared Link Congestion & Min Cost | Naive single-path infeasible | **`61` USD (`A->T 100%`, `A->B 100%`)** | Quantifies congestion spillover cost across fiber links |
-| **<Ref to="APP-15" as="short" /> CS9 (Ad NLP)** | Expected Conversions & Lift | `215.81` (`100%` <Ref to="FND-01" as="short" />) | **`311.11` (`+44.2%`)** | Equalizes marginal conversions per dollar ($R_k' = \mu^* = 0.9730$) |
-| **<Ref to="APP-15" as="short" /> CS10 (CapEx ILP)** | Total Portfolio NPV & Budget Usage | `170k` (`{P1, P4}`, `90%`) | **`185k` (`{P1, P2, P5}`, `100%`)** | Enforces binary prerequisites & mutual exclusivity strictly |
+*The split:* about 73 thousand for search, 73 for social media and 54 for television, for 311 orders.
 
-<NumericCheck
-  prompt="In Case Study 9 water-filling (R_1(x1) = 120 ln(1 + 0.02 x1)), what is the marginal conversion rate R_1'(0) at x1 = 0?"
-  answer={2.4}
-  hint="R_1'(x) = alpha_1 * beta_1 / (1 + beta_1 * x). Evaluate at x = 0."
-  explanation="120 * 0.02 / 1 = 2.4 conversions per marginal dollar at x=0."
+*The price.* The last 1,000 USD bring 0.97 orders, in every channel. So an order costs a little more than 1,000 USD at the margin. If the profit from an order is less than that, Mika should not spend the whole budget, although the average order costs only 643 USD. *The model was told to maximize orders. The price shows whether that was the right question.*
+
+*How sure this is.* The curves come from last year. If television got 10 thousand then, nobody knows what 54 bring. Move there in steps and measure.
+
+### News for Mika
+
+<CaseChallenges study="advertising" />
+
+### A film that has to be paid first
+
+<WorkedExample label="film" title="When the next dollar is not the right question">
+
+The agency for television calls: before anything can be shown, a film must be made. It costs 40 thousand USD.
+
+*What the slopes say.* Without television, search and social media share the 200 thousand, and their last 1,000 USD bring $210 / 270 = 0.78$ orders. Television's first 1,000 USD for showing the film bring 1.5. So move money to television.
+
+*What the sums say.* With television, only 160 thousand are left for showing anything. The best split of them brings 269.9 orders. Without television there are 293.2.
+
+The rule "spend where the next dollar brings the most" leads to a worse plan.
+
+</WorkedExample>
+
+The curve of television is now flat for the first 40 thousand and then rises. It does not only bend down any more, and the one top has become two hills: one with television and one without. A small step from the lower hill goes down in each direction, so a method that takes small steps never finds the other one.
+
+The cure is what you know from <Ref to="CASE-01" />: a yes or no for the film. Here there are only two cases, so we solve both and compare. For larger budgets the answer changes. With 400 thousand, television is worth its film.
+
+### The budget in Python
+
+Handing out the money in steps of 100 USD needs no theory. Halving the range of possible prices is the derivation as a program. Both give the same split.
+
+<PythonCode file="split.py" />
+
+A solver for curved models gets the formula as it is. But there is another way, and it is worth knowing. A curve that bends down lies below each straight line that touches it. So we can replace the curve by a few such lines and say: the orders are at most what each line says. That is a linear model.
+
+<PythonCode file="curve.py" />
+
+Look at how the two numbers move. The linear model always promises a bit too much, because its lines lie above the curve. What the split really brings is a bit less than the best. The truth is between them, so the pair tells you how good the approximation is. With 50 lines, the difference is 0.03 orders. In practice this is a common way to bring a curve into a large linear model with whole numbers, for which linear solvers are at their best.
+
+## Which projects get the money
+
+<CaseMessage study="projects" />
+
+### What Toni is asking
+
+<CaseSort study="projects" />
+
+*Choose which of five projects start this year, for at most 100 thousand USD, so that their value is as large as possible, while the reports come only with the software and at most one packing line is bought.*
+
+"In today's money" is a phrase that you will meet again. A thousand dollars in a year are worth less than a thousand today, since today's could be put to work in between. If they could earn 8% a year, 1,000 USD in a year are worth $1{,}000 / 1.08 = 926$ USD now. A project's value adds up all of its future payments in this way. It is called the net present value. The people in finance have done this for us, and we take the five numbers as given.
+
+### Five times yes or no
+
+<CaseNames study="projects" />
+
+$p_i$ is 1 if project $i$ starts. The two rules in the message are about pairs of projects, and each becomes a single line:
+
+<EquationBlock
+  tex="p_3 \le p_1, \qquad p_2 + p_4 \le 1"
+  label="pairs"
+  caption="The reports need the software. The two lines share a corner."
 />
+
+*How do you find such a line?* Write down the cases. For the reports and the software there are four:
+
+| Software $p_1$ | Reports $p_3$ | Allowed? | $p_3 \le p_1$ |
+| :--- | :--- | :--- | :--- |
+| 0 | 0 | yes | 0 ≤ 0 holds |
+| 1 | 0 | yes | 0 ≤ 1 holds |
+| 1 | 1 | yes | 1 ≤ 1 holds |
+| 0 | 1 | no | 1 ≤ 0 is broken |
+
+The line keeps the three allowed cases and forbids the fourth. With such a table you can check any rule about yes and no. <Ref to="IP-02" /> has a collection of them.
+
+### Write the project model
+
+<CaseModel study="projects" />
+
+### Pick the projects
+
+<CasePlan study="projects" />
+
+<WorkedExample label="best-list" title="Why nothing beats 185 thousand">
+
+*Value per dollar* is a first guide: the reports bring 2.00 per dollar, the large line 1.90, the software 1.88, the small line 1.86 and the roof 1.80.
+
+*With the large line,* 50 thousand are left. They pay for the software, or for the roof. The reports alone are not allowed. Software: 95 + 75 = 170. Roof: 95 + 45 = 140.
+
+*Without the large line,* four projects are left that cost $40 + 35 + 30 + 25 = 130$ thousand together, for 245. At least 30 thousand of cost have to go. Leaving out the reports removes exactly 30 and loses 60 of value. Leaving out the small line removes 35 and loses 65. Leaving out the software takes the reports with it. Leaving out only the roof is not enough. So the best is to leave out the reports.
+
+The best list is software, small line and roof, for 185 thousand. It costs exactly 100.
+
+</WorkedExample>
+
+The project with the best ratio is not on the list, and neither is the one with the highest value. A ranking looks at each project alone, but what counts is how they fit together into 100 thousand.
+
+### A rule that points the wrong way
+
+<WorkedExample label="reversed" title="A wrong line and an allowed list">
+
+A colleague writes $p_1 \le p_3$ instead of $p_3 \le p_1$. In words: the software comes only with the reports.
+
+The model answers: software, reports and roof, for 180 thousand. Toni checks the list. It costs 95 thousand, the reports have their software, and only one corner is used. Everything is in order. The list is only 5 thousand worse than the best one, and nothing about it says so.
+
+</WorkedExample>
+
+An error that forbids too much is the hardest to find, because each answer is allowed. Nobody ever sees the better one. Two habits help. Put the four cases into a table, as above. And take a plan that you know to be good, for example last year's, and check whether the model *accepts* it. If the model calls a good plan impossible, it has a line too many.
+
+### What to tell Toni
+
+*The list,* and why the large line is not on it: together with it, there is not enough for a good second project that leaves nothing over.
+
+*What a different budget would do.* The following table comes from trying all 18 lists that follow the two rules.
+
+<PythonCode file="lists.py" />
+
+With 5 thousand more, the value rises by 15 thousand. With the next 5 thousand, it does not rise at all. So there is no price per dollar here, as there was for Jules and Mika. *If the choices are yes or no, value comes in jumps.* Show the board this table and not one number, and let it choose where to stop.
+
+### News for Toni
+
+<CaseChallenges study="projects" />
+
+### Thirty projects and three years
+
+In a larger firm the list is longer. Suppose there are 30 projects, and many of them need money in two years in a row. There are 450 thousand in each of three years. A project may start in any of them, but later starts are worth less. Eight projects need another one first, and there are six pairs that exclude each other.
+
+Now $p_{iy}$ is 1 if project $i$ starts in year $y$. The rule that B needs A becomes: *up to each year, B has started at most as often as A.*
+
+<PythonCode file="three_years.py" />
+
+Look at the first line of the plans. The model has found that a project that starts in the third year pays its second part in the fourth, and there the model has no budget. It uses this a lot: 515 thousand are still to be paid. The board would have noticed in three years.
+
+You have seen this before, with Kim's stock at the end of the month in <Ref to="CASE-03" />. *Whatever lies behind the last period is free, and a solver will use it.* With a limit of 100 thousand for year four, the plan is worth 2,537 thousand instead of 2,914. The difference was never there.
+
+The ranking by value per dollar does not do badly. The model finds 9.4% more, which is 218 thousand here. With more and smaller projects the gap usually shrinks, because there is always something that fits into what is left. So if somebody asks whether a model is worth the trouble, compare it with the ranking first. The better reason for a model is often another one: it answers questions. What if the budget moves? What does a favorite cost? Which rule is expensive?
+
+## In practice
+
+*Networks.* Capacity is never what is written on the cable. Operators keep a reserve, so that a failure can be absorbed. Ask for the number that they plan with, and check by failing each cable once.
+
+*Budgets.* The curve is the weak point and not the optimization. It was fitted to what was spent, and money was spent where people thought it would work. The only clean way to learn what a channel does is to change the spending on purpose, in some regions and not in others, and to compare.
+
+*Projects.* The estimates come from people who want their project. If you choose the best-looking ones, you choose the most optimistic ones too, as we saw with the funds in <Ref to="CASE-04" />. Compare last year's promises with what came of them, department by department.
+
+*In all three,* show what is scarce. "This cable", "the last 1,000 USD", "5 thousand more": such sentences start better conversations than a plan does.
+
+## In a product
+
+These three make different products. Traffic is routed again and again without a person looking, so it needs a program that answers in time each time and a safe rule for when it does not. A budget is discussed once a week by people who want to play with it. They need sliders, saved versions and a comparison with last week. A project list is decided once a year by a board that argues, and it needs a document: the list, the alternatives, and the price of each wish.
+
+So ask first how often the answer is used and by whom. The same solver can sit behind all three, and almost nothing else is the same. <Ref to="PROD-05" /> shows what a finished product needs around its model, and <Ref to="PROD-03" /> how a service runs solves that take their time.
+
+## At the whiteboard
+
+*"Two customers share a network. Why not one flow?"* "Because the balance at each point has to hold for each customer. With one flow, what one customer sends could be delivered to the other. The customers meet only in the capacity of the links."
+
+*"How would you split a marketing budget?"* "I need for each channel how orders depend on spending. If the returns only diminish, the best split has equal marginal returns, and I can find it by bisection on the price. If a channel has a cost at the start, that is not enough, and I add a yes or no for it."
+
+*"Why is it wrong to rank projects by return on investment?"* "It is not always bad. With many small projects it is close to the best. It fails when projects are large compared to the budget, or when they depend on each other. Then I use a model with binaries, and I use the ranking to check whether the result is plausible."
+
+*"The board asks what one more dollar is worth."* "In a linear or a smooth model there is a price, valid for a while. With yes-or-no decisions I solve again for several budgets and show the steps."
+
+## What to remember
 
 <ChapterSummary>
-- **Multi-commodity flow** models telecom & freight networks sharing finite link capacity.
-- **Diminishing-returns ad spend** has an exact KKT water-filling structure solved globally by CVXPY.
+- Customers who share a network need amounts of their own. They meet only in what the cables carry.
+- If the cheapest way is too full, ask what it costs each one to move. The cheapest moves come first, until something else is full.
+- Several plans can be equally good. Use that to grant a wish for nothing.
+- With curves that only bend down, the best split gives the same slope to everybody who gets anything.
+- The best first dollar, or the best average, says little about the next dollar.
+- A cost at the start makes two hills out of one. Compare with and without.
+- A rule about yes and no is checked with a table of all cases. A rule that forbids too much is not visible in the answer.
+- With yes-or-no decisions, value jumps. Show several budgets and not a price.
+- What lies behind the last period is free for the model. Put a limit there.
 </ChapterSummary>
 
-<QuickCheck
-  question="In the advertising water-filling KKT condition, what happens to channels whose initial marginal return alpha_k * beta_k is below the shadow price mu*?"
-  options={[
-    "They receive negative spend",
-    "They receive x_k* = 0 (complementary slackness on non-negativity)",
-    "They receive the entire budget",
-  ]}
-  correctIndex={1}
-  explanation="Channels whose maximum marginal return at x=0 cannot beat mu* are priced out and receive zero budget."
-/>
+## Where to go next
 
-## Exercises
+You have now taken ten messages from the first reading to an answer. The next message will come without buttons. Take one from your own work or from somebody you know, and go through the same steps on paper: sort the message, name the decisions, write a line at a time, break the model on purpose, and explain the answer to the person who asked.
 
-<Exercise level="Beginner" title="Capital Budgeting Logic">
-Write the constraint: "If Project A is selected, at least one of Project B or C must be selected."
-<ExpandableSolution>
-
-**1. Operational & Engineering Context**
-In corporate capital budgeting, initiatives rarely stand in isolation: Project A (for example, a customer-facing analytics portal) might depend operationally on having at least one supporting backend infrastructure (Project B or Project C). Without a logical implication constraint, a knapsack ILP maximizes NPV by funding Project A alone and shipping an unusable system.
-
-**2. Symbols, Sets & Units**
-- $z_A, z_B, z_C \in \{0, 1\}$: Binary project-selection indicators ($1$ if the project is funded, $0$ otherwise; dimensionless).
-
-**3. Step-by-Step Logical Derivation & Truth-Table Proof**
-1. **Translate Logic into Linear Inequality:** The statement "$z_A = 1 \implies (z_B = 1 \text{ or } z_C = 1)$" requires that whenever $z_A = 1$, the count of selected supporting projects $z_B + z_C$ must be at least $1$:
-   $$z_A \le z_B + z_C.$$
-2. **Verify All $2^3 = 8$ Binary Combinations:**
-   - **When $z_A = 0$ (Project A rejected):** The constraint becomes $0 \le z_B + z_C$. Because $z_B, z_C \in \{0, 1\}$, $z_B + z_C \in \{0, 1, 2\}$, so all four combinations $(0,0), (1,0), (0,1), (1,1)$ remain feasible—rejecting A imposes no restriction on B or C.
-   - **When $z_A = 1$ (Project A selected):** The constraint tightens to $1 \le z_B + z_C$.
-     - $(z_B, z_C) = (0, 0) \implies 1 \le 0$ (**Infeasible / Blocked!**).
-     - $(z_B, z_C) \in \{(1, 0), (0, 1), (1, 1)\} \implies 1 \le 1, 1, 2$ (**All 3 Permitted!**).
-3. **Comparison with Related Dependencies (Tightness Note):**
-   - If Project A requires *both* B and C, write two separate cuts $z_A \le z_B$ and $z_A \le z_C$ rather than $2 z_A \le z_B + z_C$; both give the same integer points, but the separate cuts are tighter in the LP relaxation (e.g., $z_A = 0.5, z_B = 1, z_C = 0$ satisfies $2(0.5) \le 1$ yet violates $z_A \le z_C$).
-
-**4. Dimensional & Boundary Sanity Check**
-Every term is a dimensionless binary count. Notice that if B and C are *also* mutually exclusive ($z_B + z_C \le 1$), pairing that with $z_A \le z_B + z_C$ forces *exactly* one of B or C whenever A runs.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="Equalizing Marginal Ad Returns">
-Two channels have $R_1(x_1) = 100 \ln(1 + 0.04 x_1)$ and $R_2(x_2) = 100 \ln(1 + 0.01 x_2)$ with total budget $x_1 + x_2 = 150$. Find $x_1^*$ and $x_2^*$ via KKT!
-<ExpandableSolution>
-
-**1. Operational & Engineering Context**
-Logarithmic response curves capture advertising saturation: initial dollars buy cheap high-intent clicks, while heavy spending hits diminishing returns. KKT optimality guarantees that at the optimal split, the *last dollar* spent in every active channel yields the exact same marginal conversion rate $\mu^*$; otherwise shifting one dollar from the lower-return channel to the higher-return channel would create free conversions.
-
-**2. Symbols, Sets & Units**
-- $x_1, x_2 \ge 0$: Budget allocated to Channels 1 and 2 (same currency/budget units as total budget $B = 150$).
-- $\alpha_1 = \alpha_2 = 100$ (conversions), $\beta_1 = 0.04$, $\beta_2 = 0.01$ (saturation rates, inverse budget units).
-- $\mu \ge 0$: KKT multiplier (shadow price) on total budget $x_1 + x_2 \le 150$ (conversions per unit budget).
-- $\nu_1, \nu_2 \ge 0$: KKT multipliers on non-negativity $x_1, x_2 \ge 0$.
-
-**3. Step-by-Step KKT Derivation & Numerical Solve**
-1. **Check Initial Slopes at $x = 0$ (Activity Screening):**
-   $$R_1'(x_1) = \frac{100(0.04)}{1 + 0.04 x_1} = \frac{4}{1 + 0.04 x_1}, \qquad R_2'(x_2) = \frac{100(0.01)}{1 + 0.01 x_2} = \frac{1}{1 + 0.01 x_2}.$$
-   At zero spend, $R_1'(0) = 4.0$ and $R_2'(0) = 1.0$. To see whether Channel 1 saturates down to $R_2'(0) = 1.0$ before exhausting the budget $B = 150$, solve:
-   $$\frac{4}{1 + 0.04 x_1} = 1.0 \implies 1 + 0.04 x_1 = 4 \implies x_1 = \frac{3}{0.04} = 75 < 150.$$
-   Because $75 < 150$, Channel 1 reaches $1.0$ with half the budget remaining, so **both channels receive positive spend** ($x_1^* > 0, \; x_2^* > 0$).
-2. **Form the Lagrangian & Apply KKT Stationarity:** Minimize $-\left[R_1(x_1) + R_2(x_2)\right]$ subject to $x_1 + x_2 \le 150$ and $x_1, x_2 \ge 0$:
-   $$\mathcal{L}(x, \mu, \nu) = -100\ln(1 + 0.04 x_1) - 100\ln(1 + 0.01 x_2) + \mu(x_1 + x_2 - 150) - \nu_1 x_1 - \nu_2 x_2.$$
-   Since $x_1^*, x_2^* > 0$, complementary slackness gives $\nu_1^* = \nu_2^* = 0$, and stationarity ($\nabla_x \mathcal{L} = 0$) equalizes marginal returns:
-   $$\frac{4}{1 + 0.04 x_1^*} = \mu^* = \frac{1}{1 + 0.01 x_2^*}.$$
-3. **Solve the Coupled Linear System:** Cross-multiply the equalized marginal returns:
-   $$4(1 + 0.01 x_2^*) = 1 + 0.04 x_1^* \implies 4 + 0.04 x_2^* = 1 + 0.04 x_1^* \implies 0.04(x_1^* - x_2^*) = 3 \implies x_1^* - x_2^* = 75.$$
-   Combine with the binding budget equation $x_1^* + x_2^* = 150$:
-   - Add both equations: $2 x_1^* = 150 + 75 = 225 \implies \mathbf{x_1^* = 112.5}$.
-   - Substitute back: $\mathbf{x_2^* = 150 - 112.5 = 37.5}$.
-4. **Verify Shadow Price $\mu^*$ and Total Conversions:**
-   $$\mu^* = \frac{4}{1 + 0.04(112.5)} = \frac{4}{1 + 4.5} = \frac{4}{5.5} = \frac{8}{11} \approx 0.7273, \qquad \frac{1}{1 + 0.01(37.5)} = \frac{1}{1.375} = \frac{8}{11} \approx 0.7273.$$
-   Total conversions equal $100\ln(5.5) + 100\ln(1.375) = 100\ln(7.5625) \approx 202.32$.
-
-**4. Dimensional & Boundary Sanity Check**
-- **Strict concavity guarantee:** Because $R_k''(x_k) < 0$ for all $x_k \ge 0$, the KKT point $(112.5, 37.5)$ is the unique global maximum.
-- **Low-budget boundary check:** Notice that if total budget were $B = 50 < 75$, Channel 1 would take the entire budget ($x_1^* = 50, x_2^* = 0$) with $R_1'(50) = 4/3 \approx 1.333 > R_2'(0) = 1.0$ and dual $\nu_2^* = 1/3 > 0$.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="Telecom Link Failure Resilience">
-In <Ref to="#multicommodity-flow" />, how do you prevent a single fiber link $(u, v)$ from carrying more than $50\%$ of any commodity $k$'s traffic?
-<ExpandableSolution>
-
-**1. Operational & Engineering Context**
-An unrestrained minimum-cost network flow LP concentrates $100\%$ of commodity $k$'s traffic onto its single lowest-cost path. If one fiber link along that path suffers a physical cut or router outage, the entire origin-destination service goes dark. Capping each link at $50\%$ of demand $d_k$ forces multipath splitting so that at least half of every commodity's bandwidth survives any single-link failure.
-
-**2. Symbols, Sets & Units**
-- $(u, v) \in E$: Directed fiber links in the telecom backbone; $k \in \{1, \dots, K\}$: origin-destination commodities ($s_k \to t_k$).
-- $f_{uv}^k \ge 0$: Traffic flow of commodity $k$ routed over link $(u, v)$ (Gbps).
-- $d_k > 0$: Required traffic demand of commodity $k$ (Gbps).
-- $C_{uv} > 0$: Shared physical bandwidth capacity of link $(u, v)$ (Gbps); $w_{uv} \ge 0$: routing cost weight per Gbps.
-
-**3. Step-by-Step Formulation & Network Effect**
-1. **Add Per-Link Commodity Diversification Bounds:** For every link $(u, v) \in E$ and every commodity $k \in \{1, \dots, K\}$, add the linear upper bound:
-   $$f_{uv}^k \le 0.5 \, d_k \quad \forall (u, v) \in E, \; \forall k \in \{1, \dots, K\}.$$
-2. **Why Multipath Splitting Automatically Emerges (No Integers Needed):** At source node $s_k$, flow conservation requires net outflow $\sum_{v: (s_k, v) \in E} f_{s_k v}^k - \sum_{u: (u, s_k) \in E} f_{u s_k}^k = d_k$. Because every single outgoing arc satisfies $f_{s_k v}^k \le 0.5\, d_k$, at least $\lceil d_k / (0.5\, d_k) \rceil = 2$ outgoing links must carry flow—and across the entire graph, the max-flow min-cut theorem guarantees traffic splits across at least two edge-disjoint paths (or edge-disjoint bottlenecks).
-3. **Preservation of LP Structure:** Every added constraint is a simple variable upper bound, so the model remains a pure **Linear Program (LP)** solvable in milliseconds—while shared link limits $\sum_{k=1}^K f_{uv}^k \le C_{uv}$ continue to coordinate capacity across commodities.
-
-**4. Dimensional & Boundary Sanity Check**
-- **Units:** Both $f_{uv}^k$ and $0.5\, d_k$ are measured in $\text{Gbps}$.
-- **Topological feasibility check:** By the max-flow min-cut theorem, adding $f_{uv}^k \le 0.5\, d_k$ requires every $s_k$–$t_k$ cut in the graph to contain at least $2$ links (i.e., $2$-edge-connectivity between $s_k$ and $t_k$). If a node is attached by a single-fiber spur ("bridge" link), the LP immediately becomes infeasible—exposing a physical single point of failure in the network topology.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Advanced" title="Optimal Pricing under Linear Demand">
-Suppose demand is $D(p) = 1000 - 20p$ and unit cost is $10$ USD. Maximize profit $(p - 10)(1000 - 20p)$ over $p \ge 10$.
-<ExpandableSolution>
-
-**1. Operational & Engineering Context**
-Setting prices involves a fundamental margin-versus-volume trade-off: charging close to unit cost ($p \approx 10$ USD) maximizes sales volume but earns near-zero margin per unit, while charging near the choke price ($p = 50$ USD) wipes out customer demand. Formulating profit as a quadratic function of price lets us locate the exact profit-maximizing price analytically.
-
-**2. Symbols, Sets & Units**
-- $p$: Unit selling price (USD/unit), constrained by $p \ge 10$ (at or above unit cost) and physical non-negative demand $D(p) \ge 0$.
-- $c = 10\text{ USD/unit}$: Constant unit manufacturing/fulfillment cost.
-- $D(p) = 1000 - 20p$: Linear demand function (units).
-- $\Pi(p) = (p - 10) D(p)$: Total profit (USD).
-
-**3. Step-by-Step Calculus Derivation & Geometric Verification**
-1. **Identify the Valid Price Interval:** Non-negative margin requires $p \ge 10$, and non-negative demand requires $1000 - 20p \ge 0 \implies p \le 50$. Thus, the feasible domain is $10 \le p \le 50$ USD.
-2. **Expand the Quadratic Profit Function:**
-   $$\Pi(p) = (p - 10)(1000 - 20p) = 1000p - 20p^2 - 10{,}000 + 200p = -20p^2 + 1200p - 10{,}000.$$
-3. **First-Order Condition (Zero Derivative):** Differentiate with respect to $p$ and set $\Pi'(p) = 0$:
-   $$\Pi'(p) = -40p + 1200 = 0 \implies 40p^* = 1200 \implies \mathbf{p^* = 30\text{ USD}}.$$
-   *(Geometric check)*: Because $\Pi(p)$ is a symmetric downward-opening parabola with roots at $p = 10$ (zero margin) and $p = 50$ (zero demand), its peak lies exactly at the midpoint $(10 + 50)/2 = 30$ USD.
-4. **Second-Order Concavity Check:**
-   $$\Pi''(p) = -40 < 0,$$
-   confirming $\Pi(p)$ is **strictly concave** everywhere, so $p^* = 30$ USD is the unique global maximizer and sits strictly inside $[10, 50]$.
-5. **Compute Optimal Volume and Maximum Profit:**
-   - **Demand:** $D(30) = 1000 - 20(30) = 1000 - 600 = \mathbf{400\text{ units}}$.
-   - **Unit margin:** $p^* - c = 30 - 10 = 20\text{ USD/unit}$.
-   - **Profit:** $\Pi(30) = 20 \times 400 = \mathbf{8{,}000\text{ USD}}$ (verified via expanded quadratic: $-20(30)^2 + 1200(30) - 10{,}000 = -18{,}000 + 36{,}000 - 10{,}000 = 8{,}000$ USD).
-
-**4. Dimensional & Boundary Sanity Check**
-- **Units:** $(p - c)$ in $\text{USD/unit}$ multiplied by $D(p)$ in $\text{units}$ gives $\Pi(p)$ in $\text{USD}$.
-- **Boundary & Elasticity Check:** At both domain endpoints, profit collapses to zero ($\Pi(10) = 0$ and $\Pi(50) = 0$). At $p^* = 30$, the price elasticity of demand is $\epsilon = \frac{dD}{dp}\cdot \frac{p^*}{D(p^*)} = -20 \cdot \frac{30}{400} = -1.5$, satisfying the microeconomic Lerner identity $\frac{p^* - c}{p^*} = \frac{20}{30} = \frac{2}{3} = \frac{1}{|\epsilon|}$.
-
-</ExpandableSolution>
-</Exercise>
+For the methods behind this chapter, go to <Ref to="NET-01" /> for networks, <Ref to="NLP-05" /> for curves and <Ref to="IP-06" /> for the search among yes and no. <Ref to="BIG-09" /> helps to decide which kind of model a new problem needs.

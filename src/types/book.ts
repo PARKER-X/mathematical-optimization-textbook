@@ -10,7 +10,6 @@ export interface ChapterMeta {
   description: string;
   learningObjectives: string[];
   prerequisites: string[];
-  readingTime: string;
 }
 
 export interface HeadingItem {

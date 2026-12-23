@@ -29,7 +29,14 @@ for (const [name, files] of widgets) {
 }
 
 /** Those that chapters use through another component */
-const SHOWN_BY = { SolverView: "SolverLab", PythonCell: "PythonCode" };
+const SHOWN_BY = {
+  SolverView: "SolverLab",
+  PythonCell: "PythonCode",
+  Sorter: "(?:CaseSort|CaseNames)",
+  ModelTest: "CaseModel",
+  PlanByHand: "CasePlan",
+  Challenges: "CaseChallenges",
+};
 
 const chapters = readChapters();
 for (const { data, content } of chapters) {
