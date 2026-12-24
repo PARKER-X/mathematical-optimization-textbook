@@ -71,9 +71,10 @@ def rebuild(dice, size=8):
 
 
 def genetic(dice, people=40):
-    group = sorted((nearest(s) for s in range(people)), key=length)
+    group = sorted(((length(t), t) for t in map(nearest, range(people))),
+                   key=lambda one: one[0])
     for _ in range(TRIES // N):  # judging one new tour looks at N roads
-        mother, father = (min(dice.sample(group, 3), key=length)
+        mother, father = (min(dice.sample(group, 3), key=lambda one: one[0])[1]
                           for _ in range(2))
         i, j = turn(dice)
         part = mother[i:j + 1]  # keep this part, the rest in father's order
@@ -82,9 +83,10 @@ def genetic(dice, people=40):
         i, j = turn(dice)
         if dice.random() < 0.5:
             child[i:j + 1] = child[i:j + 1][::-1]
-        if child not in group:
-            group = sorted(group + [child], key=length)[:people]
-    return group[0]
+        if all(child != tour for _, tour in group):
+            group.append((length(child), child))
+            group = sorted(group, key=lambda one: one[0])[:people]
+    return group[0][1]
 
 
 methods = {"nearest stop": lambda dice: nearest(dice.randrange(N)),
