@@ -1,0 +1,7 @@
+# Saved by "npm run code". Do not edit. 46550391d03971e3
+demand 250: plants [100. 150.   0.]  cost 4050.0  library 4050.0
+  price 20.00, one more megawatt costs 20.01, pushes [0.0, 0.0, -10.0]
+demand 300: plants [114.3 185.7   0. ]  cost 5085.7  library 5085.7
+  price 21.43, one more megawatt costs 21.44, pushes [0.0, 0.0, -8.57]
+demand 400: plants [150. 200.  50.]  cost 7750.0  library 7750.0
+  price 31.00, one more megawatt costs 31.01, pushes [6.0, 9.0, 0.0]

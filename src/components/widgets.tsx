@@ -46,6 +46,7 @@ export const CurveModelsViz = dynamic(() => import("./math-viz/CurveModelsViz").
 export const BendViz = dynamic(() => import("./math-viz/BendViz").then((file) => file.BendViz));
 export const FlatPointViz = dynamic(() => import("./math-viz/FlatPointViz").then((file) => file.FlatPointViz));
 export const DescentRaceViz = dynamic(() => import("./math-viz/DescentRaceViz").then((file) => file.DescentRaceViz));
+export const ForcesViz = dynamic(() => import("./math-viz/ForcesViz").then((file) => file.ForcesViz));
 /** Shown by FieldMap in ./mdx, which knows the addresses of the chapters */
 export const FieldMapViz = dynamic(() => import("./math-viz/FieldMapViz").then((file) => file.FieldMapViz));
 export const TryAPlanViz = dynamic(() => import("./math-viz/TryAPlanViz").then((file) => file.TryAPlanViz));
