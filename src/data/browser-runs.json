@@ -371,17 +371,21 @@
         "scipy"
       ]
     },
-    "integer-programming-formulations/facility_location_pulp.py": {
-      "of": "538fb2960c1e1e36",
+    "integer-programming-formulations/exams.py": {
+      "of": "669651db0fd56822",
       "needs": [
         "pulp"
       ]
     },
-    "integer-programming-formulations/knapsack_pulp.py": {
-      "of": "71c62323f86dbfcb",
+    "integer-programming-formulations/facility_location_pulp.py": {
+      "of": "1dd6e52d17702043",
       "needs": [
         "pulp"
       ]
+    },
+    "integer-programming-formulations/knapsack_two_ways.py": {
+      "of": "0c3cdb5aa0c39935",
+      "needs": []
     },
     "introduction-to-linear-programming/check_plan.py": {
       "of": "90cfbc0a7f361766",

@@ -155,6 +155,7 @@ The interactives do not contain answers. They compute them with the algorithms i
 | `plane.ts` | Corners and region of a problem with two variables |
 | `polyhedron.ts` | Corners, edges and faces of a region in space, in ordinary decimals |
 | `branch-and-bound.ts` | Whole-number problems, with the full search tree |
+| `classic-models.ts` | Small knapsack, covering, packing, facility and lot sizing problems, with their best plans and bounds |
 | `min-cost-flow.ts` | Cheapest flow through a network with capacities |
 | `smooth.ts` | Gradient descent, Newton's method and the closest point under a linear limit, in ordinary decimals |
 | `queue.ts` | Queues with random arrivals: the long run from balance equations, and the same queue run event by event |
