@@ -39,6 +39,9 @@ export const FollowJobViz = dynamic(() => import("./service/FollowJobViz").then(
 export const RushViz = dynamic(() => import("./service/RushViz").then((file) => file.RushViz));
 export const LiveLabSimulator = dynamic(() => import("./interactive/LiveLabSimulator").then((file) => file.LiveLabSimulator));
 
+/** Shown by CutOptCourse in ./mdx, which reads the files of the product when the site is built */
+export const CutOptLessons = dynamic(() => import("./interactive/CutOptLessons").then((file) => file.CutOptLessons));
+
 /** Shown by CutOptScreen in ./mdx, which plans the first order when the site is built */
 export const CutOptApp = dynamic(() => import("./service/CutOptApp").then((file) => file.CutOptApp));
 

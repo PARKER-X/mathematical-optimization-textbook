@@ -1,0 +1,50 @@
+{
+  "job": {
+    "command": "uv run python -c \"from scripts.show_six_gates import SIX_GATES as job; print([job.takes(p) for p in job.pieces], [job.room(b) for b in job.bars])\"",
+    "output": "[5192, 3512, 2840, 2200, 728] [15368, 4584]"
+  },
+  "database": {
+    "command": "uv run python -c \"from backend.database import Base; print(*Base.metadata.tables, sep=', ')\"",
+    "output": "accounts, sign_ins, cut_lists, plans_made"
+  },
+  "shapes": {
+    "command": "uv run python -m pytest backend -k what_is_refused",
+    "output": "6 passed, 13 deselected"
+  },
+  "accounts": {
+    "command": "uv run python -c \"from backend.accounts import hash_password, is_password; saved = hash_password('six gates'); print(len(saved), is_password('six gates', saved), is_password('five gates', saved))\"",
+    "output": "97 True False"
+  },
+  "cut_lists": {
+    "command": "uv run python -m pytest backend -k \"somebody_else or two_windows or while_it_is_planned\"",
+    "output": "3 passed, 16 deselected"
+  },
+  "lengths": {
+    "command": "node -e \"import('./frontend/src/lengths.ts').then(({ readLength, writeLength }) => console.log(readLength('54 3/4', 'in'), writeLength(3504, 'in'), readLength('81 1/3', 'in')))\"",
+    "output": "3504 54 3/4 null"
+  },
+  "editor": {
+    "command": "node -e \"import('./frontend/src/drafts.ts').then(async ({ toDraft, toJob }) => { const { SIX_GATES } = await import('./frontend/src/example.ts'); const draft = toDraft(SIX_GATES); console.log(draft.pieces[1].length, toJob(draft).pieces[1].length); draft.pieces[1].length = 'long'; console.log(toJob(draft)) })\"",
+    "output": "54 3/4 3504\nTop rail needs a length such as 45 1/2, to the nearest 1/64."
+  },
+  "by_hand": {
+    "command": "uv run python -c \"from scripts.show_six_gates import *; show('Longest first', plan_by_hand(SIX_GATES), SIX_GATES)\"",
+    "output": "Longest first: 448 USD\n  3 x New bar: 2 Post, 1 Top rail, 2 Foot\n  1 x New bar: 5 Bottom rail, 1 Foot\n  1 x New bar: 1 Bottom rail, 5 Brace, 2 Foot\n  1 x New bar: 6 Brace\n  1 x New bar: 1 Brace\n  3 x Offcut: 1 Top rail, 1 Foot"
+  },
+  "patterns": {
+    "command": "uv run python -c \"from optimization.job import *; from optimization.patterns import *; job = Job((Piece('rail', 312, 100), Piece('leg', 240, 200)), (Bar('bar', 800, 1),), 1); print([p.counts for p in full_patterns(job, 1000)]); print(BestPattern(job).find([1/2, 1/3])[0][1].counts)\"",
+    "output": "[(2, 0), (1, 2), (0, 3)]\n(1, 2)"
+  },
+  "columns": {
+    "command": "uv run python -c \"from optimization.job import *; from optimization.columns import *; job = Job((Piece('rail', 312, 100), Piece('leg', 240, 200)), (Bar('bar', 800, 1),), 1); c = Columns(job, [Pattern(0, (2, 0)), Pattern(0, (0, 3))]); print(round(c.improve(until=float('inf')), 6), [p.counts for p in c.patterns])\"",
+    "output": "100.0 [(2, 0), (0, 3), (1, 2)]"
+  },
+  "planner": {
+    "command": "uv run python -m scripts.show_six_gates",
+    "output": "Longest first: 448 USD\n  3 x New bar: 2 Post, 1 Top rail, 2 Foot\n  1 x New bar: 5 Bottom rail, 1 Foot\n  1 x New bar: 1 Bottom rail, 5 Brace, 2 Foot\n  1 x New bar: 6 Brace\n  1 x New bar: 1 Brace\n  3 x Offcut: 1 Top rail, 1 Foot\nOptimizer: 384 USD\n  6 x New bar: 1 Post, 1 Top rail, 1 Bottom rail, 1 Brace, 2 Foot\n  3 x Offcut: 2 Brace\nNo plan can be cheaper."
+  },
+  "deploy": {
+    "command": "uv run python -m pytest",
+    "output": "68 passed"
+  }
+}

@@ -33,6 +33,7 @@ const SHOWN_BY = {
   SolverView: "SolverLab",
   PythonCell: "PythonCode",
   CutOptApp: "CutOptScreen",
+  CutOptLessons: "CutOptCourse",
   Sorter: "(?:CaseSort|CaseNames)",
   ModelTest: "CaseModel",
   PlanByHand: "CasePlan",
