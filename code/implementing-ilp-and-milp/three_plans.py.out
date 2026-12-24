@@ -1,0 +1,6 @@
+# Saved by "npm run code". Do not edit. fcf55fbf70c25ab3
+OPTIMAL 1240 ['South', 'East']
+OPTIMAL 1400 ['North', 'South']
+OPTIMAL 1440 ['North', 'East']
+OPTIMAL 1700 ['North', 'South', 'East']
+no other plan: INFEASIBLE

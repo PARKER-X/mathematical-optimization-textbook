@@ -498,17 +498,60 @@
         "scipy"
       ]
     },
-    "implementing-ilp-and-milp/facility_milp.py": {
-      "of": "3f4907dae1b54221",
+    "implementing-ilp-and-milp/in_scipy.py": {
+      "of": "d3f2c7e1c1c6aefa",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "implementing-ilp-and-milp/only_when_needed.py": {
+      "of": "76189c254179ae2b",
+      "needs": [
+        "highspy",
+        "numpy"
+      ]
+    },
+    "implementing-ilp-and-milp/start.py": {
+      "of": "4d62bababbef8831",
+      "needs": [
+        "highspy",
+        "numpy"
+      ]
+    },
+    "implementing-ilp-and-milp/stop_early.py": {
+      "of": "506e4f07b7249fec",
+      "needs": [
+        "highspy",
+        "numpy"
+      ],
+      "differs": [
+        "20%    5195.6  4497.6     13.4%       1  →  20%    4731.1  4498.4      4.9%       1",
+        "5%    4733.5  4500.1      4.9%       1  →  5%    4731.1  4498.4      4.9%       1",
+        "1%    4695.1  4648.6      1.0%      15  →  1%    4695.1  4648.5      1.0%      13",
+        "0%    4695.1  4695.1      0.0%      41  →  0%    4695.1  4695.1      0.0%      37"
+      ]
+    },
+    "implementing-ilp-and-milp/three_plans.py": {
+      "of": "fcf55fbf70c25ab3",
+      "cannot": "OR-Tools"
+    },
+    "implementing-ilp-and-milp/two_warehouses.py": {
+      "of": "ffa4d83b7318a19f",
       "needs": [
         "pulp"
       ]
     },
-    "implementing-ilp-and-milp/facility_scipy_milp.py": {
-      "of": "c516c19369230735",
+    "implementing-ilp-and-milp/what_optimal_means.py": {
+      "of": "218e00829b676c85",
       "needs": [
+        "highspy",
         "numpy",
-        "scipy"
+        "pulp"
+      ],
+      "differs": [
+        "{'gapRel': 0.3} | Optimal | Optimal Solution Found | 4695.1  →  {'gapRel': 0.3} | Optimal | Optimal Solution Found | 5814.0",
+        "{'maxNodes': 0} | Optimal | Solution Found | 4695.1  →  {'maxNodes': 0} | Optimal | Optimal Solution Found | 4695.1"
       ]
     },
     "implementing-linear-programming/check.py": {
