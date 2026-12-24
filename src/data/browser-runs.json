@@ -653,8 +653,12 @@
       "of": "55801294b8540cc5",
       "needs": []
     },
-    "vectors-matrices-and-linear-algebra/linalg_basis.py": {
-      "of": "c84ba2bdd6efc50c",
+    "vectors-matrices-and-linear-algebra/by_hand.py": {
+      "of": "44dca2fde535fd3a",
+      "needs": []
+    },
+    "vectors-matrices-and-linear-algebra/with_numpy.py": {
+      "of": "f6feac5973a052ab",
       "needs": [
         "numpy"
       ]

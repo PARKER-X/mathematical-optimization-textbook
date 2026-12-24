@@ -1,347 +1,468 @@
 ---
 id: FND-02
-title: "Vectors, Matrices and Linear Algebra for Optimization"
+title: "Vectors and Matrices"
 slug: "vectors-matrices-and-linear-algebra"
-description: "Vectors, matrices, dot products, linear independence, basis, rank, and null space—the exact linear algebra engine behind Simplex and modern solvers."
+description: "A garden shop mixes fertilizer from two kinds of bags. Its recipes are a matrix. From this one picture you learn which orders can be mixed, when there is one way, many ways or none, and what a matrix does to a direction."
 learningObjectives:
-  - "Express large systems of constraints compactly as Ax <= b."
-  - "Connect basis, rank, and matrix inverses directly to Basic Feasible Solutions."
-  - "Understand column space, row space, and null space in optimization."
+  - "Read a matrix by rows, as limits, and by columns, as recipes."
+  - "Say whether a system of equations has one solution, none or infinitely many, and why."
+  - "Explain rank, null space and inverse with an example from a shop."
+  - "Multiply matrices, and know what the product means before you compute it."
+  - "Use eigenvalues to tell a bowl from a saddle, and to find an impossible table of correlations."
 prerequisites:
   - "[[FND-01|title]]"
 ---
 
-## 1. Opening Problem: Scaling to 10,000 Products
+## An order for the garden shop
 
-Writing $2x_1 + x_2 \le 100$ works for two products. A real supply chain has $50,000$ variables and $12,000$ constraints. Matrices let us write **any** linear program—regardless of size—in one line:
+A garden shop has fertilizer in two kinds of bags. A customer wants a mixture with exactly 10 kg of nitrogen and 8 kg of potash.
 
-<EquationBlock
-  tex="\min_{x \in \mathbb{R}^n} \; c^T x \quad \text{subject to} \quad Ax \le b, \quad x \ge 0"
-  caption="Matrix-vector form of Linear Programming."
-/>
+| | in one bag A | in one bag B | ordered |
+| :--- | ---: | ---: | ---: |
+| nitrogen, kg | 2 | 1 | 10 |
+| potash, kg | 1 | 2 | 8 |
 
-## 2. Vectors, Dot Products, and Linear Combinations
-
-- A **vector** $x \in \mathbb{R}^n$ is an ordered list of $n$ numbers.
-- The **dot product** $c^T x = \sum_{j=1}^n c_j x_j$ computes total cost or profit.
-- Matrix-vector multiplication $Ax$ is a **linear combination of the columns of $A$** weighted by $x$: $Ax = x_1 a_{\cdot 1} + x_2 a_{\cdot 2} + \dots + x_n a_{\cdot n}$.
-
-## 3. Basis, Rank, and Matrix Inverses
-
-<Definition title="Linear Independence, Basis, and Rank">
-- Columns $v_1, \dots, v_k$ are **linearly independent** if $\sum \alpha_i v_i = 0 \implies \alpha_1 = \dots = \alpha_k = 0$.
-- The **rank** of $A$ is the maximum number of linearly independent columns (equals the number of independent rows).
-- A **basis** for $\mathbb{R}^m$ is any set of $m$ linearly independent vectors; stacking them into $B \in \mathbb{R}^{m \times m}$ guarantees $B^{-1}$ exists!
-</Definition>
-
-Before splitting columns abstractly, look at our $2$-machine workshop ($2x_1 + x_2 \le 100, \; x_1 + 2x_2 \le 80$) with non-negative slack hours $s_1, s_2 \ge 0$ added so every row becomes an exact equality:
-$$\begin{bmatrix} 2 & 1 & 1 & 0 \\ 1 & 2 & 0 & 1 \end{bmatrix} \begin{bmatrix} x_1 \\ x_2 \\ s_1 \\ s_2 \end{bmatrix} = \begin{bmatrix} 100 \\ 80 \end{bmatrix}.$$
-There are $m = 2$ equations and $n = 4$ unknowns. Picking $2$ active variables (e.g. $x_1, x_2$ or $s_1, s_2$) for the $2 \times 2$ invertible matrix $B$ and setting the remaining $n - m = 2$ non-basic variables in $N$ to zero yields a unique corner point!
-
-<Derivation title="From a system of equations to a basic feasible solution">
-<Step title="Split the columns into basic and non-basic">
-Take $m$ equations in $n > m$ unknowns whose rows are linearly independent. Then $A$ has $m$ linearly independent columns. Collect them in an invertible $m \times m$ matrix $B$, put the other $n - m$ columns in $N$, and split $x$ the same way. The product stays the same, because every variable still multiplies its own column:
+How many bags of each kind? With $x_1$ bags of A and $x_2$ bags of B, the two lines of the table become
 
 $$
 \begin{aligned}
-Ax &= \begin{bmatrix} B & N \end{bmatrix} \begin{bmatrix} x_B \\ x_N \end{bmatrix} \\
-&= Bx_B + Nx_N = b.
+2x_1 + x_2 &= 10 \\
+x_1 + 2x_2 &= 8.
 \end{aligned}
 $$
-</Step>
-<Step title="Set the non-basic variables to zero">
-At a corner, $n - m$ of the limits $x_j \ge 0$ hold with equality. Let these be the limits of the non-basic variables, so $x_N = 0$. The term $Nx_N$ disappears and leaves $m$ equations in $m$ unknowns:
+
+Twice the first line minus the second is $3x_1 = 12$. So $x_1 = 4$, and then $x_2 = 2$. Four bags of A and two of B.
+
+That was easy, and we shall not spend a chapter on it. The interesting questions come after it. Which orders *can* be mixed from these bags at all? Is there ever more than one way? What if there are 50 nutrients and 300 kinds of bags? To answer them, we stop looking at single numbers and look at whole columns and whole tables. That is linear algebra. Every solver in this book is built on it.
+
+## Vectors: lists that are also arrows
+
+<Definition label="vector" title="Vector">
+A **vector** is a list of numbers in a fixed order. Two vectors of the same length are added entry by entry, and a vector is multiplied by a number entry by entry.
+</Definition>
+
+Bag A is the vector (2, 1), and bag B is (1, 2). When we use vectors in calculations with matrices, we write them as columns:
 
 $$
-Bx_B = b.
-$$
-</Step>
-<Step title="Solve for the basic variables">
-The columns of $B$ are linearly independent, so $B^{-1}$ exists and there is exactly one solution. It is called a **basic solution**:
-
-$$
-x_B = B^{-1}b, \qquad x_N = 0.
+a = \begin{bmatrix} 2 \\ 1 \end{bmatrix}, \quad
+b = \begin{bmatrix} 1 \\ 2 \end{bmatrix}.
 $$
 
-If also $x_B \ge 0$, the point breaks no limit and is a **basic feasible solution (BFS)**. In the workshop, choosing $x_1$ and $x_2$ as the basic variables gives one:
+You can see a vector in two ways, and it pays to switch between them. As a *list*, it is data: what is in a bag, what each product earns, how much is in stock. As an *arrow*, it is a movement: 2 steps to the right and 1 step up. Adding two vectors means walking first along one arrow and then along the other. Multiplying by 3 means walking the arrow three times. Four bags of A and two of B is the walk
 
 $$
-\begin{bmatrix} x_1 \\ x_2 \end{bmatrix} = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}^{-1} \begin{bmatrix} 100 \\ 80 \end{bmatrix} = \begin{bmatrix} 40 \\ 20 \end{bmatrix}.
-$$
-</Step>
-</Derivation>
-
-## 4. Matrix Multiplication, Transpose, and Positive Semidefinite Preview
-
-Before moving to multivariable calculus and convexity in <Ref to="FND-05..FND-06" />, you need three matrix operations that power every optimization derivation in this book: **matrix multiplication ($AB$)**, the **transpose reversal rule $(AB)^T = B^T A^T$**, and checking when a symmetric matrix is **positive semidefinite ($x^T H x \ge 0$)**.
-
-### 4.1 Step-by-Step Matrix Multiplication ($AB$)
-
-Suppose $A \in \mathbb{R}^{m \times k}$ has $m$ rows and $k$ columns, and $B \in \mathbb{R}^{k \times n}$ has $k$ rows and $n$ columns.
-- **Dimension rule:** The inner dimensions must match ($k = k$). The product $C = AB$ has size $m \times n$ (outer dimensions).
-- **Entry-by-entry rule:** Entry $C_{ij}$ in row $i$, column $j$ is the dot product of **row $i$ of $A$** with **column $j$ of $B$**:
-  $$C_{ij} = (AB)_{ij} = \sum_{r=1}^{k} A_{ir} B_{rj}.$$
-- **Column view (OR insight):** Multiplying $A$ by $B = [b_{\cdot 1} \mid \dots \mid b_{\cdot n}]$ simply applies matrix $A$ to each column of $B$ independently: $AB = [A b_{\cdot 1} \mid \dots \mid A b_{\cdot n}]$.
-- **Order matters:** Even when both $AB$ and $BA$ are defined, $AB \neq BA$ in general!
-
-**Numerical $2 \times 2$ Example:** Let
-$$A = \begin{bmatrix} 1 & 2 \\ 0 & 3 \end{bmatrix}, \qquad B = \begin{bmatrix} 2 & -1 \\ 4 & 1 \end{bmatrix}.$$
-Compute each entry of $AB$ by taking row-times-column dot products:
-1. Row 1 $\cdot$ Col 1: $(1)(2) + (2)(4) = 2 + 8 = 10$.
-2. Row 1 $\cdot$ Col 2: $(1)(-1) + (2)(1) = -1 + 2 = 1$.
-3. Row 2 $\cdot$ Col 1: $(0)(2) + (3)(4) = 0 + 12 = 12$.
-4. Row 2 $\cdot$ Col 2: $(0)(-1) + (3)(1) = 0 + 3 = 3$.
-
-So:
-$$AB = \begin{bmatrix} 10 & 1 \\ 12 & 3 \end{bmatrix}, \qquad \text{whereas} \qquad BA = \begin{bmatrix} 2 & 1 \\ 4 & 11 \end{bmatrix} \neq AB.$$
-
-### 4.2 Transpose and the Reversal Rule $(AB)^T = B^T A^T$
-
-The **transpose** $A^T \in \mathbb{R}^{k \times m}$ flips rows and columns: $(A^T)_{ij} = A_{ji}$. When you transpose a product $AB$, **the order reverses**:
-$$(AB)^T = B^T A^T.$$
-Why must the order reverse? First, check dimensions: $AB$ is $m \times n$, so $(AB)^T$ is $n \times m$. Meanwhile $B^T$ is $n \times k$ and $A^T$ is $k \times m$, so $B^T A^T$ is $(n \times k)(k \times m) = n \times m$—whereas $A^T B^T$ wouldn't even have matching inner dimensions when $m \neq n$! Second, entry $(i, j)$ of $(AB)^T$ is $(AB)_{ji} = \sum_{r=1}^k A_{jr} B_{ri} = \sum_{r=1}^k (B^T)_{ir} (A^T)_{rj} = (B^T A^T)_{ij}$.
-
-In **<Ref to="LP-08" /> (Duality)**, this single rule turns $(A^T y)^T x$ into $y^T (A^T)^T x = y^T A x$ in one line!
-
-**Numerical Check:** Using $A$, $B$, and $AB$ from above:
-$$(AB)^T = \begin{bmatrix} 10 & 1 \\ 12 & 3 \end{bmatrix}^T = \begin{bmatrix} 10 & 12 \\ 1 & 3 \end{bmatrix}.$$
-Now multiply $B^T A^T$:
-
-$$
-B^T A^T = \begin{bmatrix} 2 & 4 \\ -1 & 1 \end{bmatrix} \begin{bmatrix} 1 & 0 \\ 2 & 3 \end{bmatrix} = \begin{bmatrix} 2(1)+4(2) & 2(0)+4(3) \\ (-1)(1)+1(2) & (-1)(0)+1(3) \end{bmatrix} = \begin{bmatrix} 10 & 12 \\ 1 & 3 \end{bmatrix} = (AB)^T.
+4\begin{bmatrix} 2 \\ 1 \end{bmatrix} + 2\begin{bmatrix} 1 \\ 2 \end{bmatrix} = \begin{bmatrix} 10 \\ 8 \end{bmatrix}.
 $$
 
-### 4.3 $2 \times 2$ Eigenvalues & Positive Semidefinite ($x^T H x \ge 0$) Preview
+Such a sum of multiples is called a **linear combination**.
 
-In **<Ref to="FND-05, FND-06" />**, curvature is measured by a symmetric $n \times n$ **Hessian matrix** $H = H^T$. To tell whether a surface curves upward like a bowl (convex, safe minimum), downward like a dome, or both ways like a saddle, we examine **eigenvalues** and the **quadratic form** $x^T H x$.
+### The dot product
 
-- **Eigenvalues ($\lambda$) and eigenvectors ($v \neq 0$):** A vector $v$ is an eigenvector of $H$ if $H v = \lambda v$—meaning $H$ only scales $v$ by $\lambda$ without rotating it. For any $2 \times 2$ matrix $H = \begin{bmatrix} a & b \\ c & d \end{bmatrix}$, solving $\det(H - \lambda I) = 0$ gives the quadratic characteristic equation:
-  $$\lambda^2 - \operatorname{tr}(H)\,\lambda + \det(H) = 0, \qquad \text{where } \operatorname{tr}(H) = a + d, \quad \det(H) = ad - bc.$$
-- **Positive Semidefinite (PSD) Matrices ($H \succeq 0$):** A symmetric matrix $H = H^T$ is **positive semidefinite** if:
-  $$x^T H x \ge 0 \quad \text{for every } x \in \mathbb{R}^n.$$
-  It is **positive definite ($H \succ 0$)** if $x^T H x > 0$ for every $x \neq 0$. Because every symmetric matrix has real orthogonal eigenvectors, **a symmetric matrix is PSD if and only if all of its eigenvalues satisfy $\lambda_i \ge 0$** (and PD if and only if all $\lambda_i > 0$). Geometrically, $x^T H x \ge 0$ guarantees the quadratic surface bends upward (or flat) in **every** direction—never downward!
+Bag A costs 7 USD and bag B 5 USD. What do 4 and 2 bags cost? $7 \times 4 + 5 \times 2 = 38$ USD. You multiply prices by amounts, pair by pair, and add. This is so common that it has its own name.
 
-**Step-by-Step $2 \times 2$ Numerical Check:** Test $H = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ (symmetric, since $H = H^T$):
-1. **Find eigenvalues via trace and determinant:**
-   $$\operatorname{tr}(H) = 2 + 2 = 4, \qquad \det(H) = (2)(2) - (1)(1) = 3.$$
-   $$\lambda^2 - 4\lambda + 3 = (\lambda - 1)(\lambda - 3) = 0 \implies \lambda_1 = 3 > 0, \quad \lambda_2 = 1 > 0.$$
-   Because both eigenvalues are strictly positive ($\lambda_1, \lambda_2 > 0$), $H$ is **positive definite** ($H \succ 0$, hence also PSD $H \succeq 0$).
-2. **Verify $x^T H x \ge 0$ algebraically for all $x = [x_1, x_2]^T$:**
-   $$x^T H x = \begin{bmatrix} x_1 & x_2 \end{bmatrix} \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix} \begin{bmatrix} x_1 \\ x_2 \end{bmatrix} = 2x_1^2 + 2x_1 x_2 + 2x_2^2 = x_1^2 + x_2^2 + (x_1 + x_2)^2 \ge 0.$$
-   For example, along $x = [1, -1]^T$ (the eigenvector for $\lambda_2 = 1$), $x^T H x = 1 + 1 + 0 = 2 > 0$, whereas an indefinite matrix like $\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$ has eigenvalues $+1$ and $-1$ and gives $x^T H x = 2x_1 x_2$, which becomes negative ($-2 < 0$) at $x = [1, -1]^T$.
+<Definition label="dot-product" title="Dot product">
+The **dot product** of two vectors $c$ and $x$ of the same length is $c^Tx = c_1x_1 + c_2x_2 + \dots + c_nx_n$.
+</Definition>
 
-## 5. Worked Examples & Python Verification
+The small $T$ stands for *transposed*: the column $c$ is laid on its side, so that it is a row. More about that below.
 
-<WorkedExample title="Solving a 2x2 Basis System Step by Step">
-#### 1. Given System
-Consider the binding workshop constraints from <Ref to="START-02" /> written in matrix form $B x = b$:
-$$B = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}, \qquad b = \begin{bmatrix} 100 \\ 80 \end{bmatrix}.$$
+The dot product also has a meaning for arrows. The length of an arrow is, by the theorem of Pythagoras, $\|x\| = \sqrt{x_1^2 + \dots + x_n^2}$. So $x^Tx$ is the squared length.
 
-#### 2. Step-by-Step Inversion & Verification
-1. **Check Linear Independence:** Compute $\det(B) = (2)(2) - (1)(1) = 3 \neq 0$. Because $\det(B) \neq 0$, the two columns $[2, 1]^T$ and $[1, 2]^T$ are linearly independent, $\text{rank}(B) = 2$, and a unique solution exists.
-2. **Compute $B^{-1}$:** Swap diagonal entries, negate off-diagonal entries, and divide by $\det(B) = 3$:
-   $$B^{-1} = \frac{1}{3} \begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}.$$
-3. **Multiply $x^* = B^{-1} b$:**
-   $$x_1^* = \frac{2(100) - 1(80)}{3} = \frac{120}{3} = 40, \qquad x_2^* = \frac{-1(100) + 2(80)}{3} = \frac{60}{3} = 20.$$
-4. **Sanity Check:** $2(40) + 20 = 100$ and $40 + 2(20) = 80$, and both $x_1^*, x_2^* \ge 0$, confirming $(40, 20)$ is a valid Basic Feasible Solution!
+<Theorem label="right-angle" title="Dot product and angle">
+Two arrows are at a right angle exactly when their dot product is zero. If it is positive, the angle between them is smaller than a right angle, and if it is negative, larger.
+</Theorem>
+
+<Proof>
+Walk along $a$ and then along $b$. The way back forms a triangle, and its long side is $a + b$. Its squared length is
+
+$$
+(a + b)^T(a + b) = a^Ta + b^Tb + 2a^Tb.
+$$
+
+By Pythagoras, there is a right angle exactly if the squared length is $a^Ta + b^Tb$ alone, so if $a^Tb = 0$. If $a^Tb$ is positive, you end farther away than with a right angle. So the second walk went on more or less in the direction of the first. If it is negative, you came partly back.
+</Proof>
+
+Why does this matter for decisions? If $c$ holds the profits and $d$ is a change of the plan, the change of the profit is $c^Td$. Its sign says whether you walk uphill. The best plans in <Ref to="LP-03" /> are found with exactly this thought.
+
+## Matrices: a table with two readings
+
+<Definition label="matrix" title="Matrix">
+A **matrix** is a table of numbers with $m$ rows and $n$ columns. Its product with a vector $x$ of length $n$ is a vector of length $m$. Entry $i$ of $Ax$ is the dot product of row $i$ with $x$.
+</Definition>
+
+The recipes of the shop are a matrix, and the two equations fit into one line, $Ax = b$:
+
+$$
+\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix} \begin{bmatrix} x_1 \\ x_2 \end{bmatrix} = \begin{bmatrix} 10 \\ 8 \end{bmatrix}.
+$$
+
+*By rows*, each line is a question about one nutrient: is there enough nitrogen? This is the reading of limits. In the model of a factory, each row is a department, and $Ax \le b$ says at once that no department works more hours than it has.
+
+*By columns*, the same product is a walk. $Ax$ is $x_1$ times the first column plus $x_2$ times the second. This is the reading of recipes. Each column is one thing that you can do, with everything it needs.
+
+Both give the same numbers, since $2x_1 + x_2$ is the first entry in either case. But they help with different questions. "Is this plan allowed?" is a question for the rows. "Which orders can I reach?" is one for the columns. So let us look at the columns.
+
+<ColumnReachViz />
+
+You will have noticed three things. If the two bags point in different directions, there is always exactly one pair of amounts. Sometimes one of the amounts is negative, and then the shop cannot do it. And if both bags point the same way, the shop has in truth only one kind of bag, and most orders are out of reach.
+
+The set of all points that can be reached is called the **span** of the columns, or the *cone* if the amounts must not be negative. For linear programs the cone is the important one, because you cannot make a negative number of anything.
+
+<WorkedExample label="wrong-order" title="An order that arithmetic accepts and the shop does not">
+A customer wants 10 kg of nitrogen and 2 kg of potash, from the same bags.
+
+*Solve.* Twice the first line minus the second gives $3x_1 = 18$, so $x_1 = 6$. Then $x_2 = 10 - 12 = -2$.
+
+*Read the answer.* Six bags of A hold 12 kg of nitrogen and 6 kg of potash. To come back to 10 and 2, you would have to *remove* two bags of B. The equations have a solution, and the shop has none.
+
+*See it before calculating.* In bag A there is twice as much nitrogen as potash, and in bag B half as much. A mixture always lies between its parts. The order has five times as much nitrogen as potash. That is outside.
+
+A program that solves $Ax = b$ reports $(6, -2)$ without any complaint. The check $x \ge 0$ is your job, or that of a solver for linear programs.
 </WorkedExample>
 
-<WorkedExample title="Null Space as Zero-Cost Feasible Movement">
-#### 1. Problem Setup
-In a 3-node power grid, conservation requires $x_1 + x_2 - x_3 = 0$, i.e., $A x = 0$ with $A = \begin{bmatrix} 1 & 1 & -1 \end{bmatrix}$.
+## One way, no way, many ways
 
-#### 2. Finding & Interpreting the Null Space
-Choose free variables $x_1 = 1, x_2 = 1 \implies x_3 = 2$, giving $d = [1, 1, 2]^T$. Notice $Ad = 1(1) + 1(1) - 1(2) = 0$.
-If $x = [10, 10, 20]^T$ is already feasible, moving to $x + \theta d = [10+\theta, 10+\theta, 20+2\theta]^T$ satisfies $A(x + \theta d) = Ax + \theta Ad = 0 + 0 = 0$ for **every** $\theta$! That is why Simplex moves along null-space directions of the active constraints.
+### Independence
+
+<Definition label="independent" title="Independence and basis">
+Vectors are **linearly independent** if none of them is a combination of the others. In other words, $x_1a_1 + \dots + x_na_n = 0$ only if all $x_j$ are zero. A **basis** is a set of independent vectors that can reach every point of a space.
+</Definition>
+
+Independent means: each vector brings something that the others cannot. If bag C holds 3 kg of nitrogen and 3 of potash, it is just one A and one B in a larger bag. It may be cheaper, but it does not make any new order possible.
+
+In a plane, two independent vectors form a basis, and a third one is always superfluous. In general, a space where each vector has $m$ entries needs exactly $m$. This is why the number of rows limits how many columns can be useful at the same time. In <Ref to="LP-04" /> it turns into a remarkable fact about linear programs: with $m$ limits, some best plan uses at most $m$ activities, however many there are to choose from.
+
+### The directions that change nothing
+
+Look at three pipes at a junction. What flows in through pipes 1 and 2 flows out through pipe 3, so $x_1 + x_2 - x_3 = 0$. Now $x = (10, 10, 20)$ is a possible flow. Which changes keep it possible? For example, $d = (1, 1, 2)$: one liter more in each of the two pipes, and two more in the third. The matrix here has a single row, $A = \begin{bmatrix} 1 & 1 & -1 \end{bmatrix}$, and $Ad = 1 + 1 - 2 = 0$. So for every number $t$,
+
+$$
+A(x + td) = Ax + t \cdot Ad = 0 + 0.
+$$
+
+<Definition label="null-space" title="Null space">
+The **null space** of $A$ is the set of all $d$ with $Ad = 0$.
+</Definition>
+
+<Theorem label="all-solutions" title="All solutions of a system">
+If $x$ is one solution of $Ax = b$, then all solutions are $x + d$ with $d$ in the null space. So there is no solution, exactly one, or infinitely many.
+</Theorem>
+
+<Proof>
+If $Ad = 0$, then $A(x + d) = b + 0$, so $x + d$ is a solution. The other way around, let $y$ be any solution. Then $A(y - x) = b - b = 0$, so $d = y - x$ is in the null space, and $y = x + d$.
+
+If the null space contains only 0, a solution is the only one. If it contains some $d \ne 0$, it also contains $2d$, $3d$ and all other multiples, which gives infinitely many solutions. There is no case with exactly two.
+</Proof>
+
+This matters in optimization all the time. The null space is the freedom that is left after all equations are obeyed. The simplex method and most methods for nonlinear problems move along it, because then no equation breaks on the way.
+
+### Rank
+
+How much freedom is left? For this we count.
+
+<Definition label="rank" title="Rank">
+The **rank** of a matrix is the largest number of independent columns.
+</Definition>
+
+<Theorem label="row-rank" title="Rows and columns agree">
+The largest number of independent rows is the same as the largest number of independent columns.
+</Theorem>
+
+<Proof>
+Let $r$ be the number of independent columns. Put $r$ such columns side by side into a matrix $C$. Every column of $A$ is a combination of them. Write the amounts for each column of $A$ into a table $R$ with $r$ rows. Then $A = CR$.
+
+Now read the same product by rows. Each row of $A$ is a combination of the $r$ rows of $R$, with the amounts from $C$. So all rows of $A$ come from $r$ rows, and no more than $r$ of them can be independent.
+
+So a matrix never has more independent rows than independent columns. Lay the matrix on its side, and the same sentence says that it never has more independent columns than rows. Both numbers are equal.
+</Proof>
+
+With $n$ unknowns and rank $r$, each of $r$ equations really fixes one unknown, and $n - r$ remain free. In the junction, $n = 3$ and $r = 1$, so there are two free directions. For example, you may choose the flows in pipes 1 and 2.
+
+<WorkedExample label="redundant" title="A repeated limit and a contradiction">
+*Case 1.* A model contains $x_1 + 2x_2 = 10$ and $2x_1 + 4x_2 = 20$. The second equation is twice the first. The rank is 1, not 2. Nothing is wrong, the second line only says the same thing again. The solutions form a line, with one free direction.
+
+This happens in real models without any mistake. In a transport problem in which everything that is sent also arrives, the last equation follows from all the others. A good solver finds such lines at the start and removes them.
+
+*Case 2.* The second equation is $2x_1 + 4x_2 = 25$. Subtract twice the first, and the unknowns vanish: $0 = 5$. No plan can satisfy both.
+
+*What to learn from it.* The left sides are the same in both cases. The difference is on the right. Dependent rows are harmless if the right sides follow the same pattern, and fatal if they do not. If a number on the right was rounded, case 1 becomes case 2. A model with 33.3 + 33.3 + 33.3 on one side and 100 on the other has no solution.
 </WorkedExample>
 
-<WorkedExample title="Rank Deficiency: Redundant vs. Infeasible Systems">
-#### 1. Case A (Redundant Constraint)
-Suppose a model has $x_1 + 2x_2 = 10$ and $2x_1 + 4x_2 = 20$. Row 2 is exactly $2 \times$ Row 1, so $\text{rank}(A) = 1 < 2$. Any point satisfying Row 1 automatically satisfies Row 2—Simplex presolve deletes Row 2.
+The systematic way to all these answers is *elimination*: use one equation to remove one unknown from all others, and repeat. This program does it with exact fractions. Its answers are the bags of the shop, the two cases above, and the junction.
 
-#### 2. Case B (Contradictory / Infeasible)
-Now change Row 2's RHS to $25$: $2x_1 + 4x_2 = 25$. Subtracting $2 \times$ Row 1 gives $0 = 5$, an immediate proof of infeasibility!
+<PythonCode file="by_hand.py" />
+
+### The inverse
+
+If a matrix is square and its columns are independent, every right side has exactly one solution. Then there is a table that turns right sides into solutions.
+
+<Theorem label="square" title="Square matrices">
+For a square matrix $A$, the following are the same: the columns are independent; $Ax = 0$ only for $x = 0$; $Ax = b$ has exactly one solution for every $b$; there is a matrix $A^{-1}$, the **inverse**, with $x = A^{-1}b$ for every $b$.
+</Theorem>
+
+<Proof>
+The first two say the same, by the definition of independence. If they hold, the $n$ columns are a basis, so every $b$ is reached. It is reached in only one way, because the null space contains only 0. If each $b$ has one solution, solve the system for the right sides $(1, 0, \dots, 0)$, $(0, 1, 0, \dots, 0)$ and so on. Put the solutions side by side as the columns of $A^{-1}$. Every $b$ is a combination of these right sides, and so its solution is the same combination of the columns, which is $A^{-1}b$. Finally, if the inverse exists, $Ax = 0$ gives $x = A^{-1}0 = 0$.
+</Proof>
+
+For two rows and two columns there is a formula worth knowing:
+
+$$
+\begin{bmatrix} a & b \\ c & d \end{bmatrix}^{-1} = \frac{1}{ad - bc} \begin{bmatrix} d & -b \\ -c & a \end{bmatrix}.
+$$
+
+The number $ad - bc$ is the **determinant**. If it is zero, there is no inverse. For the shop, it is $2 \times 2 - 1 \times 1 = 3$, and
+
+$$
+\begin{aligned}
+\begin{bmatrix} x_1 \\ x_2 \end{bmatrix} &= \frac{1}{3} \begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix} \begin{bmatrix} 10 \\ 8 \end{bmatrix} \\
+&= \frac{1}{3} \begin{bmatrix} 12 \\ 6 \end{bmatrix} = \begin{bmatrix} 4 \\ 2 \end{bmatrix}.
+\end{aligned}
+$$
+
+The inverse is more than a way to calculate. Its columns answer the question "what if?". One more kilogram of nitrogen changes the mixture by the first column: $2/3$ of a bag A more and $1/3$ of a bag B less. In <Ref to="LP-09" /> the same columns tell how a best plan reacts when a limit changes.
+
+## Multiplying matrices: recipes of recipes
+
+A second supplier makes the bags from raw materials. The first table says how many kilograms of raw material X and Y go into 1 kg of each nutrient. The second table is ours, the nutrients in each bag. How much raw material goes into a bag? For X and bag A: X per nitrogen times nitrogen per bag, plus X per potash times potash per bag. That is a dot product of a row and a column.
+
+<Definition label="matrix-product" title="Product of matrices">
+If $A$ has as many columns as $B$ has rows, the **product** $AB$ is the table in which entry $(i, j)$ is the dot product of row $i$ of $A$ and column $j$ of $B$.
+</Definition>
+
+<WorkedExample label="stages" title="Two stages, one table">
+1 kg of nitrogen takes 1 kg of X, and 1 kg of potash takes 2 kg of X and 3 kg of Y.
+
+$$
+\begin{bmatrix} 1 & 2 \\ 0 & 3 \end{bmatrix} \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix} = \begin{bmatrix} 4 & 5 \\ 3 & 6 \end{bmatrix}.
+$$
+
+Look at the top left. One bag A needs $1 \times 2 + 2 \times 1 = 4$ kg of X. The rows of the result are raw materials, and its columns are bags. The nutrients in the middle are gone, because we added over them.
+
+*Check with the order.* 4 bags of A and 2 of B need $4 \times 4 + 5 \times 2 = 26$ kg of X. The other way: 10 kg of nitrogen and 8 of potash need $1 \times 10 + 2 \times 8 = 26$. It is the same, and it must be: $(AB)x = A(Bx)$. Either you combine the tables first, or you go through the stages.
+
+*The units guide you.* X per nutrient times nutrient per bag gives X per bag. If the middle units do not cancel, the product is meaningless, even if the sizes fit.
 </WorkedExample>
 
-<NumericCheck
-  prompt="For c = [40, 50, 20]^T and x = [10, 5, 2]^T, compute the dot product c^T x."
-  answer={690}
-  hint="40*10 + 50*5 + 20*2"
-  explanation="400 + 250 + 40 = 690."
-/>
+The order matters. Bags per X times X per nutrient would be another thing altogether. For numbers, take
 
-<PythonCode file="linalg_basis.py" />
+$$
+A = \begin{bmatrix} 1 & 2 \\ 0 & 3 \end{bmatrix}, \quad B = \begin{bmatrix} 2 & -1 \\ 4 & 1 \end{bmatrix}.
+$$
+
+The first two lines of the program above print $AB$ and $BA$. Only one of the four entries is the same, and that is chance.
+
+### Laying a table on its side
+
+The **transpose** $A^T$ has the rows of $A$ as its columns. What was "nutrients per bag, one row for each nutrient" becomes a table with one row for each bag.
+
+<Theorem label="transpose" title="Transpose of a product">
+$(AB)^T = B^TA^T$. The order turns around.
+</Theorem>
+
+<Proof>
+Entry $(i, j)$ of $(AB)^T$ is entry $(j, i)$ of $AB$, which is row $j$ of $A$ times column $i$ of $B$. Column $i$ of $B$ is row $i$ of $B^T$, and row $j$ of $A$ is column $j$ of $A^T$. So it is row $i$ of $B^T$ times column $j$ of $A^T$, and that is entry $(i, j)$ of $B^TA^T$.
+</Proof>
+
+A small consequence carries a whole theory. Take prices $y$ for the nutrients and amounts $x$ of bags. The value of the mixture is $y^T(Ax)$: first mix, then price the nutrients. It is also $(A^Ty)^Tx$: first find what each bag is worth by its contents, then add up the bags. It is one number computed in two ways, with $A$ by rows and by columns. This is the germ of duality in <Ref to="LP-08" />.
+
+## What a matrix does to a direction
+
+So far a matrix was a table of recipes. A square matrix is also a machine that takes an arrow and returns another arrow of the same kind. This view is needed for curved functions. In <Ref to="FND-05" />, the bending of a surface at a point is described by a symmetric matrix $H$, that is, one with $H^T = H$. The question will be whether the surface bends upward in every direction. The bending in the direction $x$ is the number
+
+$$
+x^THx.
+$$
+
+Take $H = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$. Then $Hx = (2x_1 + x_2, \; x_1 + 2x_2)$, and
+
+$$
+x^THx = 2x_1^2 + 2x_1x_2 + 2x_2^2.
+$$
+
+Is this ever negative? The middle term can be. But the whole is $x_1^2 + x_2^2 + (x_1 + x_2)^2$, a sum of squares, and so it is never negative.
+
+Turn the direction in the figure, and watch the number.
+
+<MatrixDirectionViz />
+
+<Definition label="definite" title="Eigenvalues and definite matrices">
+If $Hv = \lambda v$ for some $v \ne 0$, then $v$ is an **eigenvector** of $H$, and the number $\lambda$ is its **eigenvalue**.
+
+A symmetric matrix is **positive semidefinite** if $x^THx \ge 0$ for every $x$. It is **positive definite** if $x^THx > 0$ for every $x \ne 0$.
+</Definition>
+
+An eigenvector is a direction that the matrix does not turn. It only makes the arrow longer or shorter, or points it backward. For the matrix above, $(1, 1)$ becomes $(3, 3)$, and $(1, -1)$ stays as it is. The eigenvalues are 3 and 1.
+
+For two rows and columns, they come from an equation. $Hv = \lambda v$ means that $H - \lambda I$ turns $v \ne 0$ into nothing, where $I$ is the matrix with ones on the diagonal and zeros elsewhere. By the theorem on square matrices, its determinant must be zero:
+
+$$
+(2 - \lambda)(2 - \lambda) - 1 = \lambda^2 - 4\lambda + 3 = 0.
+$$
+
+The solutions are 1 and 3. In general, the sum of both eigenvalues is the sum of the diagonal, and their product is the determinant. Here these are 4 and 3.
+
+<Theorem label="eigenvalues-decide" title="The eigenvalues decide">
+A symmetric matrix is positive semidefinite exactly if none of its eigenvalues is negative, and positive definite exactly if all are positive.
+</Theorem>
+
+<Proof>
+If $Hv = \lambda v$, then $v^THv = \lambda v^Tv$, and $v^Tv$ is positive. So a negative eigenvalue gives a direction with $v^THv < 0$, and an eigenvalue of zero gives one with $v^THv = 0$.
+
+For the other direction we use a fact that we do not prove here: a symmetric matrix has a full set of eigenvectors $v_1, \dots, v_n$ of length 1 that are at right angles to each other. Write any $x$ as $t_1v_1 + \dots + t_nv_n$. Then $Hx = t_1\lambda_1v_1 + \dots + t_n\lambda_nv_n$. In the product $x^THx$, all terms with two different eigenvectors vanish, because the vectors are at right angles. What remains is
+
+$$
+x^THx = \lambda_1t_1^2 + \dots + \lambda_nt_n^2.
+$$
+
+If no $\lambda_i$ is negative, this is never negative. If all are positive, it is zero only when all $t_i$ are zero.
+</Proof>
+
+The last formula says that, seen along its eigenvectors, every symmetric matrix only stretches. Any bowl is a round bowl that was stretched along two directions at a right angle.
+
+For two rows and columns, there is a quick test without eigenvalues: $\begin{bmatrix} a & b \\ b & d \end{bmatrix}$ is positive definite exactly if $a > 0$ and $ad - b^2 > 0$. The reason is the square that we completed in <Ref to="FND-01" />: for $a > 0$,
+
+$$
+\begin{aligned}
+& ax_1^2 + 2bx_1x_2 + dx_2^2 \\
+& \quad = a\left(x_1 + \tfrac{b}{a}x_2\right)^2 + \tfrac{ad - b^2}{a}x_2^2.
+\end{aligned}
+$$
+
+<WorkedExample label="correlations" title="A risk below zero">
+An analyst wants to divide money over three investments. The risk of a plan is $x^THx$, where $H$ holds the correlations. Three colleagues estimate one pair each: 1 and 2 move together (0.9), 1 and 3 move together (0.9), and 2 and 3 move against each other ($-0.9$).
+
+$$
+H = \begin{bmatrix} 1 & 0.9 & 0.9 \\ 0.9 & 1 & -0.9 \\ 0.9 & -0.9 & 1 \end{bmatrix}.
+$$
+
+Each number alone is reasonable.
+
+*What the solver finds.* For $x = (1, -1, -1)$, which means buying the first and betting against the others, the risk is $3 - 3 \times 1.8 = -2.4$. A risk below zero does not exist. And with twice the plan it would be four times as low, and so on without end. The solver reports that the problem is unbounded or not convex.
+
+*What is wrong.* If 2 follows 1 closely, and 3 follows 1 closely, then 2 and 3 cannot be opposites. The three numbers contradict each other. The eigenvalues show it at once: $-0.8$, 1.9 and 1.9.
+
+*What to do.* Best is to estimate all pairs from the same data over the same days. Then the matrix is positive semidefinite by itself. If that is impossible, set negative eigenvalues to zero and scale the diagonal back to 1. The second program does it, and gets 0.5, 0.5 and $-0.5$. Then tell your colleagues what you did, because these are no longer their numbers.
+</WorkedExample>
+
+<PythonCode file="with_numpy.py" />
+
+## In practice
+
+*Do not compute the inverse.* The formula $x = A^{-1}b$ is good for thinking. For computing, use a function that *solves* the system, such as `solve(A, b)`. It needs less work and loses fewer digits. Large matrices from real models have mostly zeros, and elimination can keep most of them, while an inverse is usually full of nonzero numbers.
+
+*Do not ask whether the determinant is zero.* With rounded numbers it hardly ever is exactly zero. And its size says little: if every entry of a 100 by 100 matrix is multiplied by 0.1, its determinant is divided by a one with a hundred zeros, although nothing important has changed. Ask for the rank, or for the condition number, which tells how much a small error on the right can grow in the answer.
+
+*Almost dependent is worse than dependent.* If two bags are nearly the same, the system still has a solution, but it may consist of 5,000 bags of one kind and minus 4,990 of the other. When you see enormous numbers that almost cancel, look for two columns that say the same.
+
+*Store what is there.* A model with 12,000 limits and 50,000 variables has a table with 600 million places. If each variable appears in five limits, only 250,000 of them are not zero. Programs store these, with their positions, and nothing else.
+
+<CommonMistake title="Mistakes with matrices">
+- *Mixing up rows and columns.* Say what a row is and what a column is, and write it beside the table. Most errors in a program that builds a matrix are of this kind.
+- *Trusting a product because the sizes fit.* Two square tables can be multiplied in either order. Only one has a meaning.
+- *Counting equations instead of rank.* Three equations for three unknowns do not guarantee one solution.
+- *Testing definiteness by looking at the signs of the entries.* The matrix $\begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$ has only positive entries and gives $-2$ for $x = (1, -1)$.
+</CommonMistake>
+
+## In a product
+
+Your users will never see a matrix, but they fill it in. The recipe table, the skills table and the price list are all matrices. Let them read and edit it in the direction they think in: a planner thinks in products, a department head in resources. Offer both views of the same data, by rows and by columns.
+
+Check three things when a table is imported. Is there a column with only zeros? Then an activity needs nothing, and the solver will do infinitely much of it. Are two columns equal? Perhaps a product was entered twice. Are two rows multiples of each other? Then compare their right sides, and warn if they contradict each other. All three checks cost next to nothing, and each explains an answer that would otherwise look like a mistake of your program.
+
+## At the whiteboard
+
+Draw the two columns as arrows. Nearly every question about small systems can be answered from this picture.
+
+*What does it mean that a matrix has rank 2?* Its columns reach a plane and not more. Two of them are enough to describe all the others.
+
+*When does $Ax = b$ have no solution?* When $b$ is not a combination of the columns. In terms of rows: a combination of the rows gives zero on the left and something else on the right.
+
+*How do you test whether a symmetric matrix is positive definite?* For two by two, the first entry and the determinant are positive. For larger ones, I let the computer try a Cholesky factorization, which works exactly for positive definite matrices.
+
+*What is an eigenvector good for?* It shows the directions in which a complicated operation is only a multiplication. For a curved surface, these are the directions of strongest and weakest bending.
+
+## What to remember
 
 <ChapterSummary>
-- $Ax \le b$ packages thousands of constraints into one matrix inequality, and $(AB)^T = B^T A^T$ reverses product order under transpose.
-- **Null space** $\{d : Ad = 0\}$ describes directions you can move without violating equalities.
-- Invertible $m \times m$ **basis matrices** $B$ correspond algebraically to vertices of the feasible region.
-- A symmetric matrix $H = H^T$ is **positive semidefinite** ($x^T H x \ge 0$) if and only if all of its eigenvalues satisfy $\lambda_i \ge 0$.
+- A vector is a list and an arrow. The dot product adds up products pair by pair, and it is zero exactly for a right angle.
+- $Ax$ can be read by rows, as limits, or by columns, as a mixture of recipes.
+- $Ax = b$ has no solution, one, or infinitely many. All solutions differ by directions in the null space.
+- The rank counts what is really different, and it is the same for rows and for columns. With $n$ unknowns, $n$ minus the rank remain free.
+- A square matrix with independent columns has an inverse. Think with it, but compute with a solve function.
+- A product of matrices joins two stages. The order matters, and the transpose of a product turns the order around.
+- A symmetric matrix bends upward in every direction exactly if no eigenvalue is negative.
 </ChapterSummary>
-
-<QuickCheck
-  question="If A is a 3 x 7 constraint matrix of rank 3, how many variables are in a Basic Solution's basis B?"
-  options={["7 variables", "3 variables", "4 variables"]}
-  correctIndex={1}
-  explanation="A basis matrix B is m x m where m = 3 is the number of linearly independent equality rows."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Dot Product Calculation">
-Compute $c^T x$ for $c = [12, -5, 8]^T$ and $x = [3, 4, 2]^T$.
+<Exercise level="Beginner" title="A dot product with a meaning">
+A shop sells 3 lamps and 2 clocks and takes back 4 old lamps. A lamp earns 12 USD, taking back an old lamp costs 5 USD, and a clock earns 8 USD. Write the total as a dot product. Is the angle between the two arrows smaller or larger than a right angle?
+
 <ExpandableSolution>
+With $c = (12, -5, 8)$ and $x = (3, 4, 2)$, the total is $c^Tx = 36 - 20 + 16 = 32$ USD.
 
-**1. Intuition & What Is Happening**
-Think of $x = [3, 4, 2]^T$ as a bundle of three activity levels and $c = [12, -5, 8]^T$ as the per-unit payoff or cost of each activity (where $-5$ represents a credit or cost). The dot product $c^T x$ multiplies matching entries and adds them up into one single scalar total.
-
-**2. Define Every Symbol & Unit**
-- $c = \begin{bmatrix} 12 \\ -5 \\ 8 \end{bmatrix} \in \mathbb{R}^3$: column weight vector (its transpose $c^T = \begin{bmatrix} 12 & -5 & 8 \end{bmatrix}$ is a $1 \times 3$ row vector).
-- $x = \begin{bmatrix} 3 \\ 4 \\ 2 \end{bmatrix} \in \mathbb{R}^3$: $3 \times 1$ column decision vector.
-- $c^T x = \sum_{j=1}^3 c_j x_j \in \mathbb{R}$: scalar dot (inner) product.
-
-**3. Full Step-by-Step Calculation**
-1. **Set Up the Row-Times-Column Product:**
-   $$c^T x = \begin{bmatrix} 12 & -5 & 8 \end{bmatrix} \begin{bmatrix} 3 \\ 4 \\ 2 \end{bmatrix} = c_1 x_1 + c_2 x_2 + c_3 x_3$$
-2. **Compute Each Component Product:**
-   - First pair: $c_1 x_1 = (12)(3) = 36$
-   - Second pair: $c_2 x_2 = (-5)(4) = -20$
-   - Third pair: $c_3 x_3 = (8)(2) = 16$
-3. **Sum the Terms:**
-   $$c^T x = 36 + (-20) + 16 = (36 - 20) + 16 = 16 + 16 = 32$$
-
-**4. Geometric Picture & Sanity Check**
-- **Dimension check:** $(1 \times 3)$ multiplied by $(3 \times 1)$ produces a $(1 \times 1)$ scalar.
-- **Geometric angle check:** Because $c^T x = \|c\|_2 \|x\|_2 \cos\theta = 32 > 0$ (with $\|c\|_2 = \sqrt{144 + 25 + 64} = \sqrt{233}$ and $\|x\|_2 = \sqrt{9 + 16 + 4} = \sqrt{29}$), $\cos\theta = 32 / \sqrt{6757} \approx 0.389 > 0$, meaning $c$ and $x$ point within an acute angle ($\theta \approx 67^\circ$) of one another.
-
+It is positive, so the angle is smaller than a right angle. The lengths are $\sqrt{144 + 25 + 64} \approx 15.3$ and $\sqrt{9 + 16 + 4} \approx 5.4$. If both arrows pointed in the same direction, the dot product would be the product of the lengths, about 82. We have 32, so they point only roughly the same way. The angle is about 67 degrees.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Rank and Invertibility">
-If $A = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$, what is $\text{rank}(A)$ and does $A^{-1}$ exist?
+<Exercise level="Beginner" title="Does it have an inverse?">
+Take $A = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$. What is its rank? Which right sides can be reached? Give one with no solution and one with many.
+
 <ExpandableSolution>
+The second column is twice the first, so there is only one independent column. The rank is 1. The determinant is $1 \times 4 - 2 \times 2 = 0$, so there is no inverse.
 
-**1. Intuition & What Is Happening**
-Look closely at the rows and columns of $A$: Row $2$ is literally $2 \times$ Row $1$, and Column $2$ is literally $2 \times$ Column $1$. The second row contributes **zero new independent information**—the matrix squashes the entire $2$-D plane onto a single $1$-D line, which cannot be undone.
+Every combination is $(x_1 + 2x_2)$ times $(1, 2)$. So exactly the points on the line through $(1, 2)$ can be reached.
 
-**2. Define Every Symbol & Unit**
-- $A = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix} \in \mathbb{R}^{2 \times 2}$: square $2 \times 2$ matrix with rows $r_1 = [1, 2]$, $r_2 = [2, 4]$ and columns $a_{\cdot 1} = [1, 2]^T$, $a_{\cdot 2} = [2, 4]^T$.
-- $\text{rank}(A) \in \{0, 1, 2\}$: number of linearly independent columns (equivalently, rows) of $A$.
-- $\det(A)$: determinant of $A$; $A^{-1}$ exists if and only if $\det(A) \neq 0$ (equivalently, $\text{rank}(A) = 2$).
-
-**3. Full Step-by-Step Derivation**
-1. **Find the Rank via Elimination (Row Reduction):**
-   Subtract $2 \times$ Row $1$ from Row $2$ ($R_2 \leftarrow R_2 - 2 R_1$):
-   $$\begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix} \xrightarrow{R_2 - 2R_1} \begin{bmatrix} 1 & 2 \\ 0 & 0 \end{bmatrix}$$
-   Only **one** non-zero pivot remains (the $1$ in position $(1, 1)$), while the second row zeroes out completely because $r_2 = 2 r_1$. Therefore:
-   $$\text{rank}(A) = 1$$
-2. **Verify Linear Dependence of Columns:**
-   Notice $2 a_{\cdot 1} - 1 a_{\cdot 2} = 2\begin{bmatrix} 1 \\ 2 \end{bmatrix} - \begin{bmatrix} 2 \\ 4 \end{bmatrix} = \begin{bmatrix} 0 \\ 0 \end{bmatrix}$ with non-zero weights $(2, -1)$, confirming the columns are linearly dependent and span only a $1$-D line.
-3. **Check Invertibility via the Determinant:**
-   $$\det(A) = (1)(4) - (2)(2) = 4 - 4 = 0$$
-   Because $\det(A) = 0$ (and $\text{rank}(A) = 1 < 2$), $A$ is **singular**, so $A^{-1}$ **does not exist**.
-
-**4. Geometric Picture & Sanity Check**
-- Every linear combination $Ax = x_1 \begin{bmatrix} 1 \\ 2 \end{bmatrix} + x_2 \begin{bmatrix} 2 \\ 4 \end{bmatrix} = (x_1 + 2x_2)\begin{bmatrix} 1 \\ 2 \end{bmatrix}$ lands on the single line through $\begin{bmatrix} 1 \\ 2 \end{bmatrix}$.
-- Thus $Ax = \begin{bmatrix} 1 \\ 0 \end{bmatrix}$ has **zero solutions** while $Ax = \begin{bmatrix} 0 \\ 0 \end{bmatrix}$ has **infinitely many solutions** (such as $x = [-2, 1]^T \neq 0$ in the null space). Whenever $Ax = 0$ has a non-zero solution, $A$ cannot have an inverse!
-
+The right side $(1, 0)$ has no solution. The right side $(3, 6)$ has infinitely many: $x_1 = 3 - 2x_2$ with any $x_2$, for example $(3, 0)$ and $(1, 1)$. Their difference, $(2, -1)$, is in the null space.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Solving a 2x2 Basis Inverse">
-Compute $B^{-1} b$ for $B = \begin{bmatrix} 3 & 1 \\ 1 & 2 \end{bmatrix}$ and $b = \begin{bmatrix} 11 \\ 7 \end{bmatrix}$.
+<Exercise level="Intermediate" title="Solve it in two ways">
+Solve $3x_1 + x_2 = 11$ and $x_1 + 2x_2 = 7$, first with the inverse and then as a walk along the columns. What changes in the answer if the first right side becomes 12?
+
 <ExpandableSolution>
+*Inverse.* The determinant is $3 \times 2 - 1 \times 1 = 5$. So
 
-**1. Intuition & What Is Happening**
-In Simplex, solving $B x_B = b$ means asking: *"What exact combination $x_B = [x_1, x_2]^T$ of the two basis columns $[3, 1]^T$ and $[1, 2]^T$ builds the target right-hand side $b = [11, 7]^T$?"* Computing $B^{-1} b$ gives us that unique basic solution directly.
+$$
+\begin{aligned}
+x &= \frac{1}{5}\begin{bmatrix} 2 & -1 \\ -1 & 3 \end{bmatrix}\begin{bmatrix} 11 \\ 7 \end{bmatrix} \\
+&= \frac{1}{5}\begin{bmatrix} 15 \\ 10 \end{bmatrix} = \begin{bmatrix} 3 \\ 2 \end{bmatrix}.
+\end{aligned}
+$$
 
-**2. Define Every Symbol & Unit**
-- $B = \begin{bmatrix} 3 & 1 \\ 1 & 2 \end{bmatrix} \in \mathbb{R}^{2 \times 2}$: candidate basis matrix with columns $B_{\cdot 1} = [3, 1]^T$ and $B_{\cdot 2} = [1, 2]^T$.
-- $b = \begin{bmatrix} 11 \\ 7 \end{bmatrix} \in \mathbb{R}^2$: right-hand side vector.
-- $x_B = B^{-1} b = \begin{bmatrix} x_1 \\ x_2 \end{bmatrix} \in \mathbb{R}^2$: basic solution vector.
+*Walk.* Three times $(3, 1)$ leads to $(9, 3)$. Two times $(1, 2)$ adds $(2, 4)$, and we are at $(11, 7)$.
 
-**3. Full Step-by-Step Calculation**
-1. **Compute the Determinant and Check Invertibility:**
-   $$\det(B) = (3)(2) - (1)(1) = 6 - 1 = 5 \neq 0$$
-   Because $\det(B) = 5 \neq 0$, the columns are linearly independent ($\text{rank}(B) = 2$) and $B^{-1}$ exists.
-2. **Form the $2 \times 2$ Inverse Matrix $B^{-1}$:**
-   Swap the diagonal entries ($3 \leftrightarrow 2$), negate the off-diagonal entries ($1 \to -1$), and divide by $\det(B) = 5$:
-   $$B^{-1} = \frac{1}{5} \begin{bmatrix} 2 & -1 \\ -1 & 3 \end{bmatrix}$$
-3. **Multiply $B^{-1} B$ to Verify the Inverse:**
-   $$\frac{1}{5} \begin{bmatrix} 2 & -1 \\ -1 & 3 \end{bmatrix} \begin{bmatrix} 3 & 1 \\ 1 & 2 \end{bmatrix} = \frac{1}{5} \begin{bmatrix} 2(3) + (-1)(1) & 2(1) + (-1)(2) \\ (-1)(3) + 3(1) & (-1)(1) + 3(2) \end{bmatrix} = \frac{1}{5} \begin{bmatrix} 5 & 0 \\ 0 & 5 \end{bmatrix} = \begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix}$$
-4. **Multiply $x_B = B^{-1} b$:**
-   $$x_B = \frac{1}{5} \begin{bmatrix} 2 & -1 \\ -1 & 3 \end{bmatrix} \begin{bmatrix} 11 \\ 7 \end{bmatrix} = \frac{1}{5} \begin{bmatrix} (2)(11) + (-1)(7) \\ (-1)(11) + (3)(7) \end{bmatrix} = \frac{1}{5} \begin{bmatrix} 22 - 7 \\ -11 + 21 \end{bmatrix} = \frac{1}{5} \begin{bmatrix} 15 \\ 10 \end{bmatrix} = \begin{bmatrix} 3 \\ 2 \end{bmatrix}$$
-
-**4. Geometric Picture & Sanity Check**
-- **Column-combination check:** Substitute $x_1 = 3$ and $x_2 = 2$ back into $B x_B$:
-  $$3 \begin{bmatrix} 3 \\ 1 \end{bmatrix} + 2 \begin{bmatrix} 1 \\ 2 \end{bmatrix} = \begin{bmatrix} 9 \\ 3 \end{bmatrix} + \begin{bmatrix} 2 \\ 4 \end{bmatrix} = \begin{bmatrix} 11 \\ 7 \end{bmatrix} = b$$
-- Geometrically, the two lines $3x_1 + x_2 = 11$ and $x_1 + 2x_2 = 7$ intersect at $(3, 2)$. Since $x_1 = 3 \ge 0$ and $x_2 = 2 \ge 0$, $(3, 2)$ is also a valid **Basic Feasible Solution**.
-
+*One more on the right.* The answer changes by the first column of the inverse, $(0.4, -0.2)$. It becomes $(3.4, 1.8)$. You need not solve again.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Null Space Verification">
-Find a non-zero vector $d$ in the null space of $A = \begin{bmatrix} 2 & -4 & 1 \end{bmatrix}$.
+<Exercise level="Intermediate" title="Room to move">
+Find all $d$ with $2d_1 - 4d_2 + d_3 = 0$. How many free directions are there? A plan $x = (5, 3, 4)$ satisfies $2x_1 - 4x_2 + x_3 = 2$. Give another plan with the same right side, in which $x_3$ is zero.
+
 <ExpandableSolution>
+There are three unknowns and rank 1, so there are two free directions. Choose $d_1$ and $d_2$ freely, and $d_3 = -2d_1 + 4d_2$ follows. With $d_1 = 1$, $d_2 = 0$ we get $(1, 0, -2)$, and with $d_1 = 0$, $d_2 = 1$ we get $(0, 1, 4)$. Every solution is a combination of these two.
 
-**1. Intuition & What Is Happening**
-The **null space** $\mathcal{N}(A) = \{d \in \mathbb{R}^3 : Ad = 0\}$ consists of all direction vectors $d$ along which you can move without changing the equality $Ax = b$ (since $A(x + \theta d) = Ax + \theta Ad = b$). Here $A$ has $1$ row and $3$ columns: one linear equation cannot pin down three variables, leaving $3 - 1 = 2$ free dimensions of movement!
+To bring $x_3$ from 4 to 0, take the first direction twice: $(5, 3, 4) + 2(1, 0, -2) = (7, 3, 0)$. Check: $14 - 12 + 0 = 2$. Or take the second direction backward once: $(5, 2, 0)$, with $10 - 8 + 0 = 2$.
 
-**2. Define Every Symbol & Unit**
-- $A = \begin{bmatrix} 2 & -4 & 1 \end{bmatrix} \in \mathbb{R}^{1 \times 3}$: $1 \times 3$ row matrix of rank $1$.
-- $d = \begin{bmatrix} d_1 \\ d_2 \\ d_3 \end{bmatrix} \in \mathbb{R}^3$: candidate direction vector in $\mathcal{N}(A)$.
-
-**3. Full Step-by-Step Derivation**
-1. **Write Out the Linear Homogeneous Equation $Ad = 0$:**
-   $$Ad = \begin{bmatrix} 2 & -4 & 1 \end{bmatrix} \begin{bmatrix} d_1 \\ d_2 \\ d_3 \end{bmatrix} = 2d_1 - 4d_2 + d_3 = 0$$
-2. **Separate Pivot and Free Variables:**
-   The first entry $2 \neq 0$ is our pivot, so $d_1$ is the **pivot variable**, while $d_2$ and $d_3$ are **free variables** ($\dim \mathcal{N}(A) = n - r = 3 - 1 = 2$). Solve for $d_1$:
-   $$2d_1 = 4d_2 - d_3 \implies d_1 = 2d_2 - \frac{1}{2} d_3$$
-3. **Assign Free Variables to Generate a Non-Zero Null Vector:**
-   Set $d_2 = 1$ and $d_3 = 0$:
-   $$d_1 = 2(1) - \frac{1}{2}(0) = 2 \implies d = \begin{bmatrix} 2 \\ 1 \\ 0 \end{bmatrix}$$
-   *(Notice a second independent basis vector for $\mathcal{N}(A)$ comes from setting $d_2 = 0, d_3 = 2 \implies d^{(2)} = [-1, 0, 2]^T$. Every vector in $\mathcal{N}(A)$ is a combination $c_1 d + c_2 d^{(2)}$.)*
-4. **Verify $Ad = 0$ Explicitly:**
-   $$Ad = \begin{bmatrix} 2 & -4 & 1 \end{bmatrix} \begin{bmatrix} 2 \\ 1 \\ 0 \end{bmatrix} = 2(2) + (-4)(1) + 1(0) = 4 - 4 + 0 = 0$$
-   Since $d = [2, 1, 0]^T \neq 0$ and $Ad = 0$, $d$ is a valid non-zero vector in $\mathcal{N}(A)$.
-
-**4. Geometric Picture & Sanity Check**
-- Geometrically, the null space $\mathcal{N}(A)$ is the $2$-dimensional **plane through the origin** $2d_1 - 4d_2 + d_3 = 0$ in $\mathbb{R}^3$.
-- By orthogonality of row space and null space, $d = [2, 1, 0]^T$ is perpendicular ($90^\circ$) to the row vector $[2, -4, 1]^T$. If $Ax = b$ holds at any point $x$, moving to $x + \theta[2, 1, 0]^T$ keeps $Ax$ unchanged for every $\theta \in \mathbb{R}$.
-
+Moving like this until a variable reaches zero is one step of the simplex method.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Maximum Number of Bases">
-In an LP in standard form $Ax = b$ with $m = 4$ rows and $n = 10$ variables, what is the upper bound on the number of possible basic solutions?
+<Exercise level="Advanced" title="How many choices of columns?">
+A linear program in standard form has $m = 4$ equations and $n = 10$ variables. A basic solution comes from choosing 4 independent columns and setting the other variables to zero. How many can there be at most? Why are there usually fewer that matter? What is the number for $m = 50$ and $n = 100$?
+
 <ExpandableSolution>
+There are $\frac{10 \times 9 \times 8 \times 7}{4 \times 3 \times 2 \times 1} = 210$ ways to choose 4 columns of 10.
 
-**1. Intuition & What Is Happening**
-A basic solution of $Ax = b$ comes from picking $m = 4$ columns of $A$ to build an invertible $4 \times 4$ basis matrix $B$ and setting all remaining $n - m = 6$ non-basic variables to zero. So the maximum possible number of candidate basic solutions is simply the number of ways to choose a subset of $4$ columns out of $10$!
+Some choices are not independent, so they give no solution, or not just one. Others give a solution with negative entries, which breaks $x \ge 0$. And different choices can lead to the same point, if a chosen variable turns out to be zero.
 
-**2. Define Every Symbol & Unit**
-- $m = 4$: number of equality constraints (rows of $A$, dimensionless).
-- $n = 10$: number of decision variables (columns of $A$, dimensionless).
-- $A \in \mathbb{R}^{4 \times 10}$: constraint matrix; $b \in \mathbb{R}^4$: right-hand side vector.
-- $\binom{n}{m} = \frac{n!}{m!\,(n - m)!}$: binomial coefficient counting $m$-element subsets from $n$ elements.
-
-**3. Full Step-by-Step Combinatorial Derivation**
-1. **Apply the Combination Formula for $n = 10, m = 4$:**
-   $$\binom{10}{4} = \frac{10!}{4!\,(10 - 4)!} = \frac{10!}{4!\,6!} = \frac{10 \times 9 \times 8 \times 7}{4 \times 3 \times 2 \times 1}$$
-2. **Compute Numerator and Denominator Explicitly:**
-   - Numerator: $10 \times 9 = 90$, $90 \times 8 = 720$, $720 \times 7 = 5040$.
-   - Denominator: $4 \times 3 \times 2 \times 1 = 24$.
-   - Quotient: $\frac{5040}{24} = 210$.
-   *(Quick cancellation check: $4 \times 2 = 8$ cancels the $8$ on top, and $9 / 3 = 3$, leaving $10 \times 3 \times 7 = 30 \times 7 = 210$.)*
-3. **Why $210$ Is Only an Upper Bound:**
-   The true count of distinct Basic Feasible Solutions (BFS) is typically strictly smaller than $210$ for three reasons:
-   - **Singular submatrices:** Some $4$-column choices yield $\det(B) = 0$ (no unique solution).
-   - **Infeasible basic solutions:** Some invertible bases yield $x_B = B^{-1}b$ with negative entries ($x_B \not\ge 0$).
-   - **Degeneracy:** Two different bases can evaluate to the same point $x$ when a basic variable equals $0$.
-
-**4. Geometric Picture & Sanity Check**
-- Geometrically, each basic solution sits at the intersection of the $4$ equality hyperplanes $Ax = b$ and $6$ coordinate hyperplanes $x_j = 0$.
-- **Why Simplex is needed:** Even a tiny $4 \times 10$ problem has up to $210$ corners. At industrial scale ($m = 50, n = 100$), $\binom{100}{50} \approx 1.0 \times 10^{29}$—making brute-force enumeration of all bases completely impossible, which is why Simplex walks smartly from corner to adjacent improving corner.
-
+For 50 of 100 the number has 30 digits, about $1.0 \times 10^{29}$. Trying them all is impossible. The simplex method visits only a few of them, because it always moves to a neighbor that is better. <Ref to="LP-04" /> explains why these choices are exactly the corners of the region.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="FND-04" /> draws the region that many inequalities leave.
+- <Ref to="FND-05" /> uses $x^THx$ to describe how a surface bends.
+- <Ref to="LP-04" /> turns limits into equations and finds corners by choosing columns.
+- <Ref to="LP-06" /> does elimination step by step and becomes a complete method.

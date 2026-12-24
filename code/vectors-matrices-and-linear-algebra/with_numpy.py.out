@@ -1,0 +1,7 @@
+# Saved by "npm run code". Do not edit. f6feac5973a052ab
+bags: [4. 2.]  rank: 2
+eigenvalues: [-0.8  1.9  1.9]
+'variance' of [ 1 -1 -1] is -2.4
+[[ 1.   0.5  0.5]
+ [ 0.5  1.  -0.5]
+ [ 0.5 -0.5  1. ]]

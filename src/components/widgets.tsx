@@ -29,6 +29,8 @@ export const CostRangeViz = dynamic(() => import("./math-viz/CostRangeViz").then
 export const StepSearchViz = dynamic(() => import("./math-viz/StepSearchViz").then((file) => file.StepSearchViz));
 export const GrowthViz = dynamic(() => import("./math-viz/GrowthViz").then((file) => file.GrowthViz));
 export const FunctionShapesViz = dynamic(() => import("./math-viz/FunctionShapesViz").then((file) => file.FunctionShapesViz));
+export const ColumnReachViz = dynamic(() => import("./math-viz/ColumnReachViz").then((file) => file.ColumnReachViz));
+export const MatrixDirectionViz = dynamic(() => import("./math-viz/MatrixDirectionViz").then((file) => file.MatrixDirectionViz));
 /** Shown by FieldMap in ./mdx, which knows the addresses of the chapters */
 export const FieldMapViz = dynamic(() => import("./math-viz/FieldMapViz").then((file) => file.FieldMapViz));
 export const TryAPlanViz = dynamic(() => import("./math-viz/TryAPlanViz").then((file) => file.TryAPlanViz));
