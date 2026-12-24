@@ -151,6 +151,7 @@ The interactives do not contain answers. They compute them with the algorithms i
 | `value-curve.ts` | How the best value changes with one right-hand side, and over which range a shadow price holds |
 | `dual.ts` | The dual of any problem, also with variables that may be negative, and which parts make up the gap between a plan and prices |
 | `plane.ts` | Corners and region of a problem with two variables |
+| `polyhedron.ts` | Corners, edges and faces of a region in space, in ordinary decimals |
 | `branch-and-bound.ts` | Whole-number problems, with the full search tree |
 | `min-cost-flow.ts` | Cheapest flow through a network with capacities |
 | `smooth.ts` | Gradient descent, Newton's method and the closest point under a linear limit, in ordinary decimals |

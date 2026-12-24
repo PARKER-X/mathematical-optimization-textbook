@@ -240,6 +240,17 @@
       "of": "a5fc58c6e32aa06f",
       "needs": []
     },
+    "geometry-of-optimization/corners.py": {
+      "of": "7c8b76b2ef2437e9",
+      "needs": []
+    },
+    "geometry-of-optimization/hull.py": {
+      "of": "bd38a5266a3167d8",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
     "gradient-based-optimization/bfgs_vs_gd.py": {
       "of": "34c51dc77abd3dc8",
       "needs": [
