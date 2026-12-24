@@ -1,0 +1,18 @@
+# Saved by "npm run code". Do not edit. 85b4c9dcda113f50
+Apex, when only 10 casings are left:
+  Z = 2600: valves = 40, pumps = 20, casings left = -10
+    casings left is too low; idle assembly repairs it at 30 per unit
+  Z = 2300: valves = 45, pumps = 10, idle assembly = 15
+  optimal 2300
+The clinic, starting with nobody (maximize minus the cost):
+  Z = 0: too many = -6, at home = 4
+    too many is too low; own repairs it at 200 per unit
+  Z = -1200: own = 6, at home = -2
+    at home is too low; agency repairs it at 100 per unit
+  Z = -1400: own = 4, agency = 2
+  optimal -1400
+The staff room with 4 beds:
+  Z = 0: too many = -6, at home = 4
+    too many is too low; own repairs it at 200 per unit
+  Z = -1200: own = 6, at home = -2
+  no plan None

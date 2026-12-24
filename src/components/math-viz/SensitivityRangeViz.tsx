@@ -63,7 +63,7 @@ export function SensitivityRangeViz({ problem: initial = APEX, row: firstRow = 1
       "Move the assembly hours b₂ between 50 and 200. The plan changes with every hour, but the price stays 20 and the basic variables stay the same.",
       "Stop exactly at 200. One hour less costs 20, and one hour more brings nothing. At a corner of the curve there are two prices.",
       "Choose the other limit. Its curve also gets flatter from piece to piece, never steeper.",
-      "Try your own problem, or the clinic. For a minimization the curve of the costs gets steeper instead.",
+      "Try your own problem, or the clinic. For a minimization the slope can only grow.",
     ],
   };
   const controls = <Choice label="Change the right-hand side of" value={String(row)} options={Object.fromEntries(limits.map((one, i) => [String(i), one]))} onChange={(value) => { setChosen(Number(value)); setAmount(null); }} />;

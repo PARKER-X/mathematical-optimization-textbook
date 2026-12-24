@@ -1,6 +1,6 @@
 /** Methods for smooth functions, in ordinary decimal arithmetic. */
 
-type Vector = number[];
+export type Vector = number[];
 
 /** Every point visited, from the start: each step goes against the gradient. */
 export function gradientDescent(gradient: (x: Vector) => Vector, start: Vector, stepSize: number, steps: number): Vector[] {

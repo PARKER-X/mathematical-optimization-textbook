@@ -142,6 +142,8 @@ The interactives do not contain answers. They compute them with the algorithms i
 | `simplex.ts` | Linear programs in two phases, with every tableau, the shadow prices, and a proof for each answer: optimal, unbounded or infeasible |
 | `basis.ts` | One step of the simplex method as equations and with matrices, and how far a variable can grow before another runs out |
 | `standard-form.ts` | Any problem as equations in variables of zero or more, one rule at a time, with the way back, and the point of every basis |
+| `dual-simplex.ts` | From the old best basis to the new one after right-hand sides have changed |
+| `central-path.ts` | The way of an interior-point method through a region, one point for each size of the barrier |
 | `penalty.ts` | The big-M problem of a problem, and its best plan for every size of the penalty |
 | `cost-curve.ts` | The best plan and value of a problem as one cost, or a mix of costs, changes |
 | `value-curve.ts` | How the best value changes with one right-hand side, and over which range a shadow price holds |

@@ -1,6 +1,49 @@
 {
   "environment": "db3b4f48d7adb959",
   "listings": {
+    "advanced-linear-programming/check_revised.py": {
+      "of": "f28b9380c0aeee9b",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "advanced-linear-programming/dual_simplex.py": {
+      "of": "85b4c9dcda113f50",
+      "needs": []
+    },
+    "advanced-linear-programming/fill_in.py": {
+      "of": "0c9aa9e5ddc2dce7",
+      "needs": [
+        "numpy"
+      ]
+    },
+    "advanced-linear-programming/interior_point.py": {
+      "of": "ab46b61a95e27e11",
+      "needs": [
+        "numpy"
+      ]
+    },
+    "advanced-linear-programming/ratio_test.py": {
+      "of": "38ccd8a11759e555",
+      "needs": [
+        "numpy"
+      ]
+    },
+    "advanced-linear-programming/revised_simplex.py": {
+      "of": "2261a07fbda90615",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "advanced-linear-programming/warm_start.py": {
+      "of": "976077727daa2bf4",
+      "needs": [
+        "highspy",
+        "numpy"
+      ]
+    },
     "advanced-milp-modeling/piecewise_sos2.py": {
       "of": "6ac6a27abf341392",
       "needs": [

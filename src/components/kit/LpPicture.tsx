@@ -44,6 +44,7 @@ export function LpPicture({ problem, label, lines = [], view = viewOf(problem), 
           width,
           height,
         };
+        const inside = corners(problem);
         return (
           <>
             <Region scale={scale} points={regionInside(problem, ...box)} faint={faint} />
@@ -57,7 +58,13 @@ export function LpPicture({ problem, label, lines = [], view = viewOf(problem), 
               // Near one end, where lines are far apart. Best is the end that is no edge of the region, because plans have labels too.
               const near = (one: Point, other: Point) => one.map((value, axis) => value.plus(other[axis].minus(value).over(6)));
               const ends = a[1].compare(b[1]) >= 0 ? [near(a, b), near(b, a)] : [near(b, a), near(a, b)];
-              const [x, y] = position(ends.find((point) => !isFeasible(problem, point)) ?? ends[0]);
+              // A label that would cover a corner of the region, where the plan often is, goes to the other end
+              const covers = (point: Point) => inside.some((corner) => {
+                const [across, down] = [scale.x(corner[0].toNumber()) - scale.x(point[0].toNumber()), scale.y(corner[1].toNumber()) - scale.y(point[1].toNumber())];
+                return across > -30 && across < 60 && Math.abs(down) < 22;
+              });
+              const free = ends.filter((point) => !covers(point));
+              const [x, y] = position(free.find((point) => !isFeasible(problem, point)) ?? free[0] ?? ends[0]);
               return (
                 <text key={i} x={scale.x(x) + 5} y={scale.y(y) - 4} className={clsx("fill-ink text-[10px]", HALO)}>
                   {lines[i]}

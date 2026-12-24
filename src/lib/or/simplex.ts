@@ -224,9 +224,14 @@ export function isFeasible(problem: LinearProgram, x: Fraction[]) {
 }
 
 /** Equations with right-hand sides of at least zero, and a unit column in every row to start from. */
+/** Whether the method multiplies a constraint by −1 at the start, so that its slack or artificial variable is not negative. */
+export function isTurned({ relation, rhs }: Constraint) {
+  return rhs.sign < 0 || (rhs.sign === 0 && relation === ">=");
+}
+
 function standardForm({ constraints, names }: LinearProgram) {
   const columns: Column[] = names.map((name) => ({ name, kind: "variable" }));
-  const flip = constraints.map(({ relation, rhs }) => rhs.sign < 0 || (rhs.sign === 0 && relation === ">="));
+  const flip = constraints.map(isTurned);
   const equations = constraints.map(({ coefficients, relation, rhs }, i) => ({
     relation: flip[i] ? ({ "<=": ">=", ">=": "<=", "=": "=" } as const)[relation] : relation,
     rhs: flip[i] ? rhs.negated() : rhs,
