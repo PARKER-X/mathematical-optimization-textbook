@@ -1,0 +1,20 @@
+# Saved by "npm run code". Do not edit. b7895152ebd3dd9e
+clinic: optimal
+    first ['4', '2', '0', '0']
+    x ['4', '2', '0', '0']
+    value 1400
+    dropped []
+dough: optimal
+    first ['2', '2', '0']
+    x ['0', '6', '2']
+    value 12
+    dropped []
+tankers: optimal
+    first ['10', '90', '80', '0']
+    x ['90', '10', '0', '80']
+    value 660
+    dropped ['4']
+four beds: infeasible
+    missing 2
+    proof ['1', '-1']
+proof:  ['0', '0', '-1', '-1'] times variables that are not negative = 2

@@ -18,6 +18,8 @@ export const SimplexVertexViz = dynamic(() => import("./math-viz/SimplexVertexVi
 export const EdgeWalkViz = dynamic(() => import("./math-viz/EdgeWalkViz").then((file) => file.EdgeWalkViz));
 export const StandardFormViz = dynamic(() => import("./math-viz/StandardFormViz").then((file) => file.StandardFormViz));
 export const BasisPickerViz = dynamic(() => import("./math-viz/BasisPickerViz").then((file) => file.BasisPickerViz));
+export const PhaseOneViz = dynamic(() => import("./math-viz/PhaseOneViz").then((file) => file.PhaseOneViz));
+export const BigMViz = dynamic(() => import("./math-viz/BigMViz").then((file) => file.BigMViz));
 export const BoundsMeetViz = dynamic(() => import("./math-viz/BoundsMeetViz").then((file) => file.BoundsMeetViz));
 export const WriteDualViz = dynamic(() => import("./math-viz/WriteDualViz").then((file) => file.WriteDualViz));
 export const KKTViz = dynamic(() => import("./math-viz/KKTViz").then((file) => file.KKTViz));

@@ -501,11 +501,21 @@
       "of": "6c857fa7bf83ec94",
       "cannot": "OR-Tools"
     },
-    "two-phase-simplex-and-big-m/two_phase_big_m.py": {
-      "of": "e7cc1fcf2a82c1b4",
+    "two-phase-simplex-and-big-m/big_m_danger.py": {
+      "of": "1a870fcf37595661",
       "needs": [
         "numpy"
       ]
+    },
+    "two-phase-simplex-and-big-m/staff_gap.py": {
+      "of": "8ae4adcf39f35403",
+      "needs": [
+        "highspy"
+      ]
+    },
+    "two-phase-simplex-and-big-m/try_two_phase.py": {
+      "of": "b7895152ebd3dd9e",
+      "needs": []
     },
     "vectors-matrices-and-linear-algebra/linalg_basis.py": {
       "of": "c84ba2bdd6efc50c",
