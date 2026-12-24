@@ -188,6 +188,20 @@ The workshop of Apex has 100 machining hours and 80 assembly hours, makes 40 val
 *The sentence for the screen:* "Beyond 200 hours of assembly, more hours bring nothing. The machine is full." A planner who reads this will not buy the last ten hours.
 </WorkedExample>
 
+## When one table is not enough
+
+This chapter does everything with one database. <Ref to="PROD-14" /> speaks of more parts: **Redis**, a store in memory for things that change every second, and **ARQ**, a small library that takes jobs from Redis and gives them to workers. They change the tools, and not the ideas:
+
+| idea | in this chapter | in the larger version |
+| --- | --- | --- |
+| who is next | the order in the query | one queue for each price level |
+| at most two at a time | a condition in the query | a counter in Redis |
+| "I am still working" | a time in the row | a key in Redis that expires |
+| news and stopping | columns of the row | messages through Redis |
+| customers apart | rule in PostgreSQL | the same rule |
+
+*The new parts bring new accidents.* A counter that a dead worker never lowers locks a customer out. An order can be in the queue and not in the table. So change when you can measure the need: hundreds of jobs in a second, or news for thousands of open screens. Until then, the one table is the better design.
+
 ## In practice
 
 *Do these things in this order.* First keep customers apart. Then limits for memory and time. Then bills. Turns and news can wait until somebody complains, but build the table so that they fit in.
