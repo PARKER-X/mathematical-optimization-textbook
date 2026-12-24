@@ -407,8 +407,20 @@
       "of": "a525581123de59da",
       "needs": []
     },
-    "lp-relaxation/relaxation_gap.py": {
-      "of": "7b48a3e5f2ccf1cd",
+    "lp-relaxation/lot_bounds.py": {
+      "of": "c13b79e633083780",
+      "needs": [
+        "pulp"
+      ]
+    },
+    "lp-relaxation/tightening.py": {
+      "of": "c9d0a31ec0a403d4",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "lp-relaxation/two_models.py": {
+      "of": "ac860c60d58e65aa",
       "needs": [
         "numpy",
         "scipy"

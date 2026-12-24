@@ -1,224 +1,354 @@
 ---
 id: IP-05
-title: "LP Relaxation"
+title: "Relaxations and Strong Formulations"
 slug: "lp-relaxation"
-description: "Why dropping integrality gives provable bounds, the integrality gap, tight vs. weak formulations, and valid inequalities."
+description: "Two people write the same problem in two correct ways. One gets the answer from a single linear program, the other needs 175. The difference is the bound. We learn to see it, measure it and improve it."
 learningObjectives:
-  - "Construct the LP relaxation of any ILP/MILP."
-  - "Compute the integrality gap and explain why tighter formulations need less branching."
-  - "Explore LP relaxation vs. integer lattice points interactively."
+  - "Say what a relaxation proves, in which direction, and what it does not prove."
+  - "Compare two correct formulations of one problem, and prove which one is stronger."
+  - "Explain what the best possible formulation is, and why it is seldom written down."
+  - "Strengthen a model with finer limits, smaller numbers, rounding and more variables."
 prerequisites:
   - "[[IP-03|title]]"
 ---
 
-## 1. Problem Statement: Why Relaxing Integrality Gives Speed AND Bounds
+## Two correct models
 
-Discrete optimization problems cannot use Simplex directly because their feasible points sit isolated on the integer grid $\mathbb{Z}^n$ rather than forming a smooth polygon. If we temporarily delete the integer constraint ($z_i \in \{0, 1\} \to 0 \le z_i \le 1$), we obtain the **LP Relaxation**:
-- **Why Beginners Need It:** The LP relaxation is much easier to solve than the integer problem and provides a **provable optimistic bound**—for maximization, the integer optimum can *never* exceed $Z_{\text{LP}}^*$ (and for minimization, can never drop below $Z_{\text{LP}}^*$).
-- **Why SaaS Engineers Care About Gap Tightness:** The difference $|Z_{\text{LP}}^* - Z_{\text{MILP}}^*|$ is the **integrality gap**. Weak Big-$M$ constants create huge gaps (`90%+`), forcing **Branch-and-Bound (<Ref to="IP-06" />)** and **Case Study 2 (<Ref to="CASE-02" />)** to explore far more nodes than a tight formulation of the same problem would need.
+Ines and Paul get the same task. A company has 8 possible sites and 14 customers. Renting a site costs 90, and serving a customer costs its distance. Which sites should be rented?
 
-<LPRelaxationBranchBoundViz problem="max x1 + 2x2; 2x1 + 2x2 <= 7; -x1 + 2x2 <= 2" />
+Both use a switch $y_i$ for each site and a share $x_{ij}$ of customer $j$ that site $i$ serves. Both write that the shares of each customer add up to 1. They differ in one place: a closed site serves nobody.
 
-<Theorem title="LP Relaxation Bound, Meyer's Theorem & Monotonic Tightening">
-Let $F_{\text{MILP}} = \{(x, y) \in \mathbb{R}^n \times \mathbb{Z}^p : Ax + Gy \le b\}$ and let $P_{\text{LP}} = \{(x, y) \in \mathbb{R}^{n+p} : Ax + Gy \le b\}$ be its LP relaxation, with $(A, G, b)$ having **rational data**. Assume $F_{\text{MILP}} \neq \emptyset$ and the objective $c^T x + d^T y$ is **bounded** on $P_{\text{LP}}$ (or use the extended-real convention $\max \emptyset = -\infty$, $\min \emptyset = +\infty$). For maximizing $c^T x + d^T y$:
-$$Z_{\text{MILP}}^* \le Z_{\text{LP}}^* \qquad (\text{and } Z_{\text{LP}}^* \le Z_{\text{MILP}}^* \text{ for minimization}).$$
-By **Meyer's Theorem**, because $(A, G, b)$ is rational, $\operatorname{conv}(F_{\text{MILP}})$ is itself a polyhedron, so whenever $F_{\text{MILP}} \neq \emptyset$ and the MILP objective is bounded above, $Z_{\text{MILP}}^*$ is finite and attained. Moreover, adding any valid inequality $\alpha^T x + \beta^T y \le \gamma$ satisfied by all points in $F_{\text{MILP}}$ yields a tighter polyhedron $P_{\text{LP}}' \subseteq P_{\text{LP}}$ satisfying $Z_{\text{MILP}}^* \le Z_{\text{LP}}'^* \le Z_{\text{LP}}^*$.
+*Ines* writes one limit per site. All 14 customers together can use at most 14 shares, so
+
+$$
+\sum_j x_{ij} \le 14\,y_i.
+$$
+
+*Paul* writes one limit for each pair of a site and a customer:
+
+$$
+x_{ij} \le y_i.
+$$
+
+Check them. With $y_i = 0$, both say that site $i$ serves nobody. With $y_i = 1$, neither forbids anything. So both are right, and they have exactly the same plans. Ines has 8 limits, and Paul has 112. Which model would you rather solve?
+
+Here is a small program that solves both in the same way: with fractions first, and then by splitting on a site that is partly open.
+
+<PythonCode file="two_models.py" />
+
+Paul's model has 14 times as many limits, and one linear program is enough. Ines's needs 175. The best plan is the same, of course: 586.
+
+The reason is in the column "bound". Ines's relaxation says "maybe 354". That is far from the truth, and all the splitting is needed to raise it. Paul's says 586 at once, and nothing remains to be done. *For whole-number problems, the size of a model says little. The quality of its bound says nearly everything.* This chapter is about that quality.
+
+## Relaxations
+
+<Definition label="relaxation" title="Relaxation">
+A minimization problem $R$ is a **relaxation** of a minimization problem $P$ if every plan of $P$ is also a plan of $R$ and costs there at most as much. For a maximization, it is worth there at least as much.
+</Definition>
+
+You get one by leaving out a limit, by allowing more values, or by making the goal kinder. The most important one is the **LP relaxation**: allow fractions where whole numbers are required. In this chapter, *relaxation* means this one.
+
+<Theorem label="three-uses" title="What a relaxation tells you">
+Let $P$ be a minimization problem and $R$ a relaxation with a best plan.
+
+1. The best value of $R$ is a lower bound for every plan of $P$.
+2. If $R$ has no plan at all, neither has $P$.
+3. If a best plan of $R$ is also a plan of $P$ and costs the same there, it is a best plan of $P$.
 </Theorem>
 
-<Proof title="Set-Inclusion Bound & Edge Cases">
-Because $\mathbb{Z}^p \subset \mathbb{R}^p$, every discrete-feasible point $(x, y) \in F_{\text{MILP}}$ automatically belongs to $P_{\text{LP}}$, so $F_{\text{MILP}} \subseteq P_{\text{LP}}$. When $F_{\text{MILP}} \neq \emptyset$ and the problem is bounded (or by Meyer's Theorem under rational data when $\sup_{(x,y) \in F_{\text{MILP}}} (c^T x + d^T y) < +\infty$), let $(x^*, y^*) \in F_{\text{MILP}}$ attain $Z_{\text{MILP}}^*$. Since $(x^*, y^*) \in P_{\text{LP}}$, the maximum over the larger set $P_{\text{LP}}$ cannot be smaller:
-$$Z_{\text{MILP}}^* = c^T x^* + d^T y^* \le \sup_{(x, y) \in P_{\text{LP}}} (c^T x + d^T y) = Z_{\text{LP}}^*.$$
-When a valid inequality cuts off fractional points of $P_{\text{LP}}$ while preserving $F_{\text{MILP}} \subseteq P_{\text{LP}}' \subseteq P_{\text{LP}}$, the exact same inclusion chain gives $Z_{\text{MILP}}^* \le Z_{\text{LP}}'^* \le Z_{\text{LP}}^*$.
-
-*Edge Case (Unbounded LP vs. Infeasible MILP):* Even when $P_{\text{LP}}$ is **unbounded** ($Z_{\text{LP}}^* = +\infty$), $F_{\text{MILP}}$ can be bounded or even **infeasible** ($Z_{\text{MILP}}^* = -\infty$); for example, $\max x_1$ subject to $2x_2 = 1,\; x_2 \in \mathbb{Z}$ has an unbounded LP relaxation ($x_1 \to +\infty, x_2 = 0.5$) yet zero integer-feasible points. Under rational data, Meyer's Theorem still ensures $\operatorname{conv}(F_{\text{MILP}})$ is polyhedral, whereas irrational constraint coefficients in unbounded MILPs can prevent attainment of the supremum.
+<Proof>
+1. Take any plan of $P$. It is a plan of $R$ and costs there at most as much. The best of $R$ costs at most that.
+2. A plan of $P$ would be a plan of $R$.
+3. Its cost in $P$ equals the lower bound from the first point, and no plan of $P$ costs less than that.
 </Proof>
 
-## 2. Tight Formulations Win
+Be careful with the directions. For a minimization the bound is *below*, for a maximization *above*. If you forget which, think of the reason: a relaxation has more freedom, so it can only look better than the truth. It is an optimist.
 
-<WorkedExample title="Aggregated vs. Disaggregated Facility Location (First Principles)">
-#### 1. Operational Setup
-Consider a single warehouse ($f_1 = 1000$ USD fixed opening cost, capacity $K_1 = 500$ units) serving one customer whose demand is $d_1 = 20$ units ($x_{11} = 20$). Clearly, in any integer solution $y_1^* = 1$ and fixed cost $= 1000$ USD.
+And be careful with the second point, which cannot be turned around. If the relaxation has a plan, the real problem may still have none. For $2x = 1$ with a whole $x$, the relaxation is content with 0.5.
 
-#### 2. Comparing Two Equivalent MILP Formulations
-1. **Weak (Aggregated) Linking Constraint:** $x_{11} \le K_1 y_1 \implies 20 \le 500 y_1$.
-   When we relax $y_1 \in \{0, 1\}$ to $0 \le y_1 \le 1$, the LP sets $y_1 = \frac{20}{500} = 0.04$, pretending the fixed cost is only $0.04 \times 1000 = 40$ USD (**$96\%$ integrality gap!**).
-2. **Tight (Disaggregated) Valid Inequality:** Add $x_{11} \le d_1 y_1 \implies 20 \le 20 y_1$.
-   Now the LP relaxation forces $y_1 \ge \frac{20}{20} = 1.0$, recovering the exact $1000$ USD cost (**$0\%$ gap!**).
+<Definition label="integrality-gap" title="Integrality gap">
+The **integrality gap** of a model is the distance between its best value and the best value of its relaxation. As a percentage, it is divided by the best value.
+</Definition>
+
+For Ines it is $(586 - 354)/586 \approx 39.6$ percent, and for Paul 0. Do not confuse it with the gap that a solver reports. That one compares the best plan *found so far* with the best bound *so far*, and it shrinks during the search. The integrality gap belongs to the model and is there before the search begins.
+
+## One set of dots, many formulations
+
+Why can two models with the same plans have different bounds? Draw them.
+
+<FormulationsViz />
+
+The plans are the dots. The limits draw a region around them. For the plans, it does not matter where exactly a limit runs, as long as all dots stay in and no others come in. For the relaxation it matters a lot, because its best plan is a corner of the *region*.
+
+<Definition label="formulation" title="Formulation, stronger">
+Let $S$ be a set of whole plans. A region $P$ given by linear limits is a **formulation** of $S$ if the whole points in $P$ are exactly those of $S$. A formulation is **stronger** (or **tighter**) than another one if its region lies completely inside the other region and is not the same.
+</Definition>
+
+<Theorem label="stronger" title="A stronger formulation is never worse, for any goal">
+If $P$ lies inside $Q$, then the bound from $P$ is at least as good as the bound from $Q$, whatever linear goal you choose. If $P$ lies inside $Q$, both are closed, and they are not the same, then there is a goal for which $P$ is better.
+</Theorem>
+
+<Proof>
+Minimize over $P$ and over $Q$. The best point of $P$ is also in $Q$, so the best of $Q$ is at most as large. For the second part, take a point $q$ that is in $Q$ and not in $P$. By the theorem about separating lines in <Ref to="FND-06" />, there is a linear function that is smaller at $q$ than everywhere in $P$. With this goal, the bound from $Q$ is worse.
+</Proof>
+
+Now we can say exactly what happened to Ines and Paul.
+
+<WorkedExample label="paul-inside-ines" title="Paul's region lies inside Ines's">
+*Inside.* Take any point that satisfies Paul's limits $x_{ij} \le y_i$. Add them up over all 14 customers, and you get $\sum_j x_{ij} \le 14y_i$. That is Ines's limit. So every point of Paul's region is in hers.
+
+*Not the same.* Let site 1 serve one customer completely and nobody else. For Ines, $y_1 = 1/14 \approx 0.07$ is enough. For Paul, $y_1$ must be 1.
+
+So Paul's formulation is stronger. You need no computer to know this, and it holds for all rents, all distances and any number of sites.
+
+*In money.* Take one site with a rent of 1,000 USD and a capacity of 500 units, and one customer who needs 20. The limit $20 \le 500y$ lets the relaxation pay $20/500 \times 1{,}000 = 40$ USD. The limit $20 \le 20y$ makes it pay 1,000. The first gap is 96 percent, the second zero.
 </WorkedExample>
 
-> **What is a Valid Inequality?** A **valid inequality** is any linear inequality that is satisfied by *every* true integer-feasible solution, even though it cuts off fractional corners of a loose LP relaxation—shrinking the integrality gap without losing a single valid discrete plan.
+Remember the pattern. *Adding up limits makes them weaker.* Whoever writes one limit for many things has added them up, usually without knowing it. The solver cannot always take them apart again.
 
-<WorkedExample title="Deriving Chvátal-Gomory (CG) Cuts on a Fractional Tableau">
-#### 1. Integer Program & Fractional LP Relaxation
-Maximize $Z = x_1 + 2x_2$ subject to:
-$$2x_1 + 2x_2 + s_1 = 7 \quad (R_1), \qquad -x_1 + 2x_2 + s_2 = 2 \quad (R_2), \qquad x_1, x_2 \in \mathbb{Z}_{\ge 0}, \;\; s_1, s_2 \ge 0.$$
-Solving the LP relaxation at the intersection of both lines gives $B = \begin{bmatrix} 2 & 2 \\ -1 & 2 \end{bmatrix}$, $B^{-1} = \begin{bmatrix} 1/3 & -1/3 \\ 1/6 & 1/3 \end{bmatrix}$, and fractional optimum:
-$$x_{\text{LP}}^* = \left(\frac{5}{3}, \; \frac{11}{6}\right) \approx (1.67, 1.83), \qquad Z_{\text{LP}}^* = \frac{5}{3} + 2\left(\frac{11}{6}\right) = \frac{16}{3} \approx 5.33.$$
+## The best formulation of all
 
-#### 2. Reading the Fractional Tableau Row to Derive CG Cut 1
-Multiplying $[A \mid I \mid b]$ on the left by $B^{-1}$ yields the optimal Simplex tableau row for $x_2$:
-$$x_2 + \frac{1}{6}s_1 + \frac{1}{3}s_2 = \frac{11}{6}.$$
-Equivalently, using non-negative row multipliers $u = [1/6, 1/3]^T \ge 0$ on the original inequalities:
-$$u^T A x = \left(\frac{2}{6} - \frac{1}{3}\right) x_1 + \left(\frac{2}{6} + \frac{2}{3}\right) x_2 = 0\,x_1 + 1\,x_2 \le \frac{7}{6} + \frac{2}{3} = \frac{11}{6}.$$
-Because $x_1, x_2 \in \mathbb{Z}_{\ge 0}$, rounding down LHS coefficients ($\lfloor 0 \rfloor = 0, \; \lfloor 1 \rfloor = 1$) and RHS ($\lfloor 11/6 \rfloor = 1$) gives **CG Cut 1**:
-$$x_2 \le 1.$$
-At $x_{\text{LP}}^*$, $x_2 = \frac{11}{6} > 1$ (sliced off!). Re-solving the LP drops $Z_{\text{LP}}$ from $5.33$ to $4.50$ at $(2.5, 1)$.
+How far can we push the limits inward? In the figure, the first limit stops at 1 and the second at 3. Then every corner is a dot. Any further step loses one.
 
-#### 3. Second CG Cut Closes the Gap to Zero
-Applying multiplier $u^{(2)} = [1/2, 0]^T \ge 0$ to Row $1$ gives $x_1 + x_2 \le \frac{7}{2}$, and rounding down yields **CG Cut 2**:
-$$x_1 + x_2 \le 3.$$
-Adding both CG cuts restricts the LP corner to $(2, 1)$ with $Z_{\text{LP}}'^* = 4 = Z_{\text{ILP}}^*$ (**$0\%$ integrality gap**!).
+<Definition label="ideal" title="Ideal formulation">
+The smallest convex region that holds all plans of $S$ is their convex hull, from <Ref to="FND-04" />. A formulation whose region is the convex hull is called **ideal**.
+</Definition>
+
+<Theorem label="ideal-is-lp" title="With an ideal formulation, whole numbers are free">
+Let $S$ be a finite set of whole plans. Its convex hull can be described by finitely many linear limits, and every corner of it is a plan of $S$. So for every linear goal, the linear program over the hull has a best plan that is whole.
+</Theorem>
+
+<Proof>
+That finitely many limits are enough for the hull of finitely many points was shown in <Ref to="FND-04" />. A point of the hull is a mixture of points of $S$. If it is not itself in $S$, it is a true mixture of other points, and then it is no corner. So corners belong to $S$. And a linear program over a bounded region has a best corner.
+</Proof>
+
+This is a strange theorem. It says that every whole-number problem *is* a linear program. We only have to write down the right limits.
+
+So why is there anything left to do? Because there are far too many of them, and nobody knows them. For most hard problems the hull needs a number of limits that explodes with the size, and no simple rule lists them all. But you do not need the whole hull. You need it only near the best plan. Finding the few limits that matter, one after another, is the subject of <Ref to="IP-07" />.
+
+*When the set is not finite.* Suppose that the amounts have no upper limits, or that some variables may have fractions. Then the hull is still described by finitely many limits, as long as all numbers in the model are rational. This is Meyer's theorem. The condition sounds like a formality, and it is not. Maximize $y - \sqrt{2}\,x$ with whole numbers $x \ge 1$ and $y \ge 0$, under the limit $y \le \sqrt{2}\,x$. The value is never above 0, and it is never exactly 0, because $\sqrt{2}$ is not a fraction. But it comes as close as you like: $x = 5$ and $y = 7$ give about $-0.071$, and $x = 29$ and $y = 41$ about $-0.012$. So there is no best plan. Computers store only rational numbers, so this cannot happen to you in practice. But it shows why proofs in this field say "rational data".
+
+## Six ways to a stronger model
+
+### 1. One limit for each pair
+
+This is Paul's way. Wherever one limit switches many things off, write one for each thing. Take care of the numbers, too. If site $i$ has capacity $K_i$ and customer $j$ needs $d_j$, then
+
+$$
+x_{ij} \le \min(K_i, d_j)\,y_i
+$$
+
+is the right form when $x_{ij}$ is an amount. Keep the capacity limit as well. It is still needed, because many customers together can be too much.
+
+### 2. The smallest M
+
+In <Ref to="IP-02" /> you computed the smallest valid $M$ as the largest value that can occur. A smaller $M$ pushes the limit inward. It is the cheapest improvement there is, since the model does not get larger.
+
+### 3. Round
+
+If the left side of a limit is always a whole number, the right side may be rounded.
+
+<WorkedExample label="rounding-twice" title="Two rounded limits close the gap">
+Maximize $x_1 + 2x_2$ with whole numbers under
+
+$$
+\begin{aligned}
+2x_1 + 2x_2 &\le 7 \\
+-x_1 + 2x_2 &\le 2
+\end{aligned}
+$$
+
+These are the seven dots from the figure. The relaxation has the best corner $(5/3, 11/6)$ with the value $16/3 \approx 5.33$, and the best dot has 4.
+
+*First idea.* Divide the first limit by 2: $x_1 + x_2 \le 3.5$. The left side is whole for every plan. So it is at most 3:
+
+$$
+x_1 + x_2 \le 3.
+$$
+
+*Second idea.* Mix the two limits first. Take $\frac{1}{6}$ of the first and $\frac{1}{3}$ of the second, and add. The $x_1$ disappears, since $\frac{2}{6} - \frac{1}{3} = 0$. What remains is $x_2 \le \frac{7}{6} + \frac{2}{3} = \frac{11}{6}$. And $x_2$ is whole, so
+
+$$
+x_2 \le 1.
+$$
+
+*Result.* With both, the best corner is $(2, 1)$ with the value 4. It is a dot, so it is the best plan, and there was no splitting at all.
 </WorkedExample>
 
-<PythonCode file="relaxation_gap.py" />
+How did we find the factors $\frac{1}{6}$ and $\frac{1}{3}$? They are the shadow prices of a linear program that maximizes $x_2$. So the solution of the relaxation itself tells which mixture to round. <Ref to="IP-07" /> turns this into a method.
 
-Experiment with how $M$ controls the relaxation gap below:
+<PythonCode file="tightening.py" />
 
-<BigMRelaxationGapViz />
+Look at the last line. Somebody saw that the best plan is $(2, 1)$ and added $x_1 \le 2$. The bound is right, and the answer is right. But the plan $(3, 0)$ is lost. Next month the prices change, $(3, 0)$ becomes the best, and the model will never say so. *A limit is valid only if it holds for all plans, not only for today's best one.* Such limits are allowed too, if you know what you are doing. But then they must be computed again whenever the data change.
 
-<NumericCheck
-  prompt="For a 0-1 Knapsack max 10z1 + 9z2 s.t. 6z1 + 6z2 <= 9 (z in {0,1}), the integer optimum is Z_ILP = 10. What is Z_LP of the LP relaxation (0 <= z <= 1)?"
-  answer={14.5}
-  hint="Set z1 = 1 (weight 6, value 10), then take z2 = 3/6 = 0.5 (value 4.5)."
-  explanation="Fractional greedy ordering picks z1 = 1, z2 = 0.5, yielding Z_LP = 10 + 0.5(9) = 14.5 (gap = 4.5)."
-/>
+### 4. Groups instead of pairs
+
+Conflicts often come in pairs: these two bookings overlap, these two exams share a student. It is natural to write one limit for each pair, $z_a + z_b \le 1$. But look at three bookings that all overlap with one another. With $z = 0.5$ for each, all three pairs are content, and the relaxation sells the hall one and a half times. The single limit
+
+$$
+z_a + z_b + z_c \le 1
+$$
+
+says the same for whole plans and leaves no room for this.
+
+<Theorem label="clique" title="One limit for a group that excludes each other">
+Let $n \ge 3$ things exclude each other in pairs. For whole plans, the limit $z_1 + \dots + z_n \le 1$ says the same as all limits for pairs together. As a formulation it is stronger: with the pairs, the sum can be as large as $n/2$.
+</Theorem>
+
+<Proof>
+*Whole plans.* If at most one $z_i$ is 1, no pair has two. If no pair has two, at most one $z_i$ is 1.
+
+*The group implies the pairs.* The values are not negative, so $z_a + z_b$ is at most the whole sum, which is at most 1.
+
+*The pairs do not imply the group.* With $z_i = 0.5$ for all $i$, every pair adds up to 1, and the sum is $n/2$, which is more than 1. It cannot be larger: add up the limits of all $n(n-1)/2$ pairs. Each $z_i$ appears $n - 1$ times, so $(n - 1)\sum_i z_i \le n(n - 1)/2$.
+</Proof>
+
+For 10 things that exclude each other, the pairs allow a sum of 5, and the group allows 1. So the 45 limits are far worse than the single one.
+
+Compare this with Ines and Paul. There, many small limits were better than one large one. Here, one large limit is better than many small ones. Is that a contradiction? No. Ines's limit is the *sum* of Paul's, and a sum never knows more than its parts. The group limit is *not* the sum of the pairs. That sum gives only $n/2$. It uses the fact that the values are whole, and so it knows more. *Do not count limits. Ask which of them follows from the others when fractions are allowed.*
+
+Solvers look for such groups by themselves. But you often know them without a search: all bookings in the same hour, all trucks at the same ramp, all jobs on the same machine.
+
+### 5. More variables
+
+Sometimes no limit in the present variables helps, and new variables do. Look at lot sizing from <Ref to="IP-03" />, with six weeks of demand. The usual model has an amount made and an amount kept for each week, and a limit $x_t \le M_ty_t$. The other model asks more precisely: which *part of week $k$'s demand* is made in week $t$? Then the limit is $w_{tk} \le y_t$ for each pair of weeks. It is Paul's idea again, in time instead of space.
+
+<PythonCode file="lot_bounds.py" />
+
+The best plan costs 335 USD. With a careless $M$ the bound is 18. With the best single number for all weeks it is 80, and with a good number for each week about 161. With shares it is 335, and the problem is solved.
+
+A formulation that uses extra variables is called an **extended formulation**. The extra variables open a new dimension, and seen from there the region has a simpler shape. You may think of the shadow of a crystal: the shadow can have many more edges than the crystal has faces.
+
+### 6. Other options
+
+The strongest models often have a completely different kind of variable. Not "does item $i$ go into box $b$", but "how many boxes are packed in this pattern?" Not "does crew $c$ fly flight $f$", but "is this whole tour flown?" The rules within a pattern are then satisfied exactly, by whole patterns, and no longer by fractions of items. There can be millions of patterns, and <Ref to="BIG-01" /> shows how to use them without listing them.
+
+## Is stronger always faster?
+
+No. A stronger model is often larger, and each linear program in the search takes longer. Paul's 112 limits are no problem. With 1,000 sites and 10,000 customers there are 10 million. Then you have a choice:
+
+- Write the strong limits for the largest sites and the largest customers only.
+- Start with the short model, solve the relaxation, and add only those strong limits that the solution breaks. Repeat. Usually a small part of them is enough.
+- Trust the solver to find them. Good solvers recognize this pattern in many models. They do not recognize it in every model.
+
+The way to decide is to try: solve the relaxation of both models on real data, and compare the bounds and the effort. It takes an hour, and it is the best hour you can spend on a model.
+
+## In practice
+
+*Read the first bound.* Every solver prints the value of the relaxation at the start. Compare it with the best plan at the end. If they are far apart, the search was long because of the model. If they are close, look elsewhere.
+
+*Look at the fractions.* Print the variables that are not whole in the first relaxation. If all switches are 0.04, a limit adds up too much, or an $M$ is too large. If most are 0.5, there are conflicts between pairs, and a limit for each group would help.
+
+*Test every strengthening.* Solve twenty small instances with and without the new limit. The best values must be equal. If the new one is worse, the limit is not valid. This is a five-line program and finds nearly all mistakes.
+
+*Think about the goal, too.* "Minimize the longest day" has weak bounds, because fractions can spread everything evenly. If a sum would express the wish as well, use the sum.
+
+<CommonMistake title="Mistakes with relaxations">
+- *Counting limits to judge a model.* Fewer is not better.
+- *Rounding when the left side is not whole.* From $x_1 + 0.5x_2 \le 2.5$ it does not follow that $x_1 + 0.5x_2 \le 2$. The plan $(2, 1)$ has exactly 2.5.
+- *Mixing up the directions.* The relaxation of a minimization is below the truth.
+- *Adding limits that only the present best plan satisfies.*
+- *Comparing models by one instance.* Take ten, of different sizes.
+</CommonMistake>
+
+## In a product
+
+A customer's data will be larger than your tests. Record for each run the first bound, the best value and the gap at the end. If the first gap grows with the size of the data, you will be in trouble soon, and you know it before the customer does.
+
+When a run is stopped early, the bound is the most honest thing you have. "The plan costs 612. No plan costs less than 586." The better your formulation, the more such a sentence is worth. With Ines's bound, you would have to say "no plan costs less than 354", and the customer would ask what you are being paid for.
+
+## At the whiteboard
+
+Draw some dots, and two regions around them, one loose and one tight. Then everything can be said.
+
+*What is an LP relaxation?* The same problem, but fractions are allowed. It gives a bound, because it has more freedom.
+
+*What makes one formulation better than another?* Its region is smaller while the whole plans are the same. Then the bound is better for every goal.
+
+*What is an ideal formulation?* One whose region is the convex hull of the plans. Then the linear program solves the problem. It often has too many limits to be written down.
+
+*Your model takes too long. What do you try first?* I look at the first bound. If it is weak, I take apart limits that add up many things, compute the smallest $M$, and round where the left side is whole.
+
+*Would you add a hundred thousand limits?* If the bound improves much, perhaps. Or I add only the ones that are broken.
+
+## What to remember
 
 <ChapterSummary>
-- **LP Relaxation** provides fast, provable optimality bounds.
-- **Tight formulations** shrink the integrality gap before Branch and Bound even begins.
+- A relaxation has more freedom, so its value is a bound: from below for a minimization, from above for a maximization.
+- Many formulations have the same whole plans. The one with the smaller region gives the better bound, for every goal.
+- Adding up limits makes them weaker. One limit per pair is usually stronger than one per site.
+- The convex hull is the best formulation. With it, a linear program gives whole plans.
+- Small numbers for $M$, rounded right sides, groups, extra variables and patterns all make a model stronger.
+- A strengthening must hold for all plans. Test it on small instances.
 </ChapterSummary>
-
-<QuickCheck
-  question="Formulation F1 has LP relaxation bound 105 and Formulation F2 (for the exact same integer set) has LP relaxation bound 101, while the true integer max is 100. Which formulation is tighter?"
-  options={["F1", "F2", "They are equally tight"]}
-  correctIndex={1}
-  explanation="For maximization, a smaller LP upper bound (101 vs 105) is closer to the true integer optimum 100, so F2 is tighter."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Integrality Gap">
-If an MILP minimization problem has $Z_{\text{LP}}^* = 80$ and $Z_{\text{MILP}}^* = 100$, what is the relative integrality gap?
+<Exercise level="Beginner" title="How large is the gap?">
+A minimization problem has the best value 100, and its relaxation has 80. What is the integrality gap in percent? During a run, the solver has found a plan with 104 and proved the bound 95. Which gap does it report, and what do you know about the best value at this moment?
+
 <ExpandableSolution>
+The integrality gap is $(100 - 80)/100 = 20$ percent.
 
-**1. Intuition & First-Principles Motivation:**
-Relaxing integrality enlarges the feasible region, so in a minimization problem the LP optimum $Z_{\text{LP}}^* = 80$ provides an optimistic lower bound below the true integer optimum $Z_{\text{MILP}}^* = 100$. The integrality gap measures the fractional "air" between the continuous polyhedron and the integer points inside it, quantifying how tightly our formulation approximates the integer hull.
-
-**2. Variables & Parameters:**
-- $Z_{\text{LP}}^* = 80$: optimal objective value of the continuous LP relaxation.
-- $Z_{\text{MILP}}^* = 100$: true optimal objective value of the MILP.
-
-**3. Step-by-Step Gap Calculation:**
-1. **Absolute integrality gap:**
-   $$\text{Gap}_{\text{abs}} = |Z_{\text{MILP}}^* - Z_{\text{LP}}^*| = 100 - 80 = 20.$$
-2. **Relative integrality gap (normalized by the MILP optimum $|Z_{\text{MILP}}^*| = 100 > 0$):**
-   $$\text{Gap}_{\text{rel}} = \frac{|Z_{\text{MILP}}^* - Z_{\text{LP}}^*|}{|Z_{\text{MILP}}^*|} = \frac{100 - 80}{100} = \frac{20}{100} = 0.20 = 20\%.$$
-
-**4. Bound Verification:**
-Verify direction: $Z_{\text{LP}}^* = 80 \le 100 = Z_{\text{MILP}}^*$, consistent with minimization. (Note: normalizing by $Z_{\text{LP}}^*$ instead of $Z_{\text{MILP}}^*$ would give $20/80 = 25\%$, so standard MILP solvers normalize by the incumbent $|Z_{\text{MILP}}^*|$ to keep relative gap inside $[0\%, 100\%]$ for positive costs.)
-
+The solver compares what it has: $(104 - 95)/104 \approx 8.7$ percent. It does not know the value 100. It knows that the best value lies between 95 and 104.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="LP Relaxation Bound Direction">
-In a **minimization** MILP, can the LP relaxation optimum ever be strictly *greater* than the MILP optimum?
+<Exercise level="Beginner" title="Which way round?">
+Can the relaxation of a minimization problem have a larger best value than the problem itself? Can the two be equal? Can the relaxation have a best plan when the problem has none?
+
 <ExpandableSolution>
+*Larger:* no. Every plan of the problem is also a plan of the relaxation. So the relaxation can choose the problem's best plan, or something cheaper.
 
-**1. Intuition & First-Principles Motivation:**
-Imagine finding the lowest elevation on a trail. If you only allow yourself to step on discrete stepping stones ($F_{\text{MILP}}$), your minimum elevation is $Z_{\text{MILP}}^*$. If you remove the stepping-stone rule and allow standing anywhere on the continuous ground surrounding and connecting those stones ($P_{\text{LP}}$), every stone is still reachable—so the lowest point on the full ground can never be *higher* than the lowest stone!
+*Equal:* yes, whenever a best plan of the relaxation is whole. It can also happen that the relaxation has several best plans, and only some of them are whole.
 
-**2. Sets & Objective Function:**
-- Let $F_{\text{MILP}} = \{(x, y) \in \mathbb{R}^n \times \mathbb{Z}^p : A x + G y \le b\}$ be the MILP feasible set.
-- Let $P_{\text{LP}} = \{(x, y) \in \mathbb{R}^n \times \mathbb{R}^p : A x + G y \le b\}$ be the LP relaxation feasible set.
-- Let $f(x, y) = c^T x + d^T y$ be the linear objective being minimized.
-
-**3. Algebraic Proof:**
-1. Because $\mathbb{Z}^p \subset \mathbb{R}^p$, every integer-feasible point satisfies the exact same linear inequalities and therefore belongs to the relaxed polyhedron:
-   $$F_{\text{MILP}} \subseteq P_{\text{LP}}.$$
-2. If $F_{\text{MILP}} = \emptyset$, then $Z_{\text{MILP}}^* = +\infty$ by convention and $Z_{\text{LP}}^* \le +\infty$ holds trivially.
-3. Otherwise, let $(x^*, y^*) \in F_{\text{MILP}}$ be an optimal MILP solution with $Z_{\text{MILP}}^* = f(x^*, y^*)$. Since $(x^*, y^*) \in P_{\text{LP}}$, it is a feasible candidate for the LP relaxation.
-4. By definition of global minimum over $P_{\text{LP}}$:
-   $$Z_{\text{LP}}^* = \min_{(x, y) \in P_{\text{LP}}} f(x, y) \le f(x^*, y^*) = Z_{\text{MILP}}^*.$$
-
-**4. Bound Verification:**
-Therefore **no**, in minimization $Z_{\text{LP}}^*$ can **never** be strictly greater than $Z_{\text{MILP}}^*$ ($Z_{\text{LP}}^* \le Z_{\text{MILP}}^*$ always; conversely, in maximization $Z_{\text{LP}}^* \ge Z_{\text{MILP}}^*$ always).
-
+*No plan:* yes. Minimize $x$ with $2x = 1$ and whole $x$. The relaxation has the plan 0.5, and the problem has none.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Ideal Formulation">
-What is the **convex hull** of all feasible integer points called, and what is the integrality gap if we formulate over it directly?
+<Exercise level="Intermediate" title="Is this limit valid?">
+The numbers $x_1$ and $x_2$ are whole and not negative, and $3x_1 + 3x_2 \le 7$. Is $x_1 + x_2 \le 2$ valid? Is it stronger? What is the bound for $\max x_1 + x_2$ before and after? And is $x_1 + x_2 \le 2$ also valid if $x_2$ may have fractions?
+
 <ExpandableSolution>
+Divide by 3: $x_1 + x_2 \le 7/3 \approx 2.33$. The left side is whole, so it is at most 2. The limit is valid.
 
-**1. Intuition & First-Principles Motivation:**
-A weak LP relaxation $P$ wraps loosely around the integer points $S = P \cap \mathbb{Z}^n$, leaving fractional vertices protruding outside where Simplex gets lured away from the integer lattice. If we pull an elastic band tightly around only the integer points $S$, every protruding fractional vertex disappears and every corner of the new shrunk polytope becomes a true integer point.
+It is stronger, because the point $(7/3, 0)$ satisfies the old limit and breaks the new one, and everything that satisfies the new one also satisfies the old one.
 
-**2. Definitions & Notation:**
-- Let $P = \{x \in \mathbb{R}^n : Ax \le b\}$ be a nonempty rational polyhedron and $S = P \cap \mathbb{Z}^n$ its set of feasible integer points, assuming $\operatorname{conv}(S)$ is **pointed** (i.e., line-free—automatically true when $P$ is bounded or $x \ge 0$).
-- The convex hull $\text{conv}(S) = \left\{\sum_{k=1}^K \lambda_k x^{(k)} : x^{(k)} \in S, \; \lambda_k \ge 0, \; \sum_{k=1}^K \lambda_k = 1\right\}$ is called the **integer hull** (or convex hull of integer solutions), and a linear inequality description of $\text{conv}(S)$ is called an **ideal formulation**.
+The bound was $7/3$, and now it is 2. That is the best value, for example with $(2, 0)$. The gap is closed.
 
-**3. Algebraic Proof of Zero Integrality Gap:**
-1. Every extreme point (vertex) $v$ of $\text{conv}(S)$ must belong to $S \subseteq \mathbb{Z}^n$: any point in $\text{conv}(S) \setminus S$ can be written as a convex combination of at least two distinct points in $S$ with strictly positive weights, so it cannot be an extreme point.
-2. By Meyer's Theorem (rational data), $\text{conv}(S)$ is a polyhedron, and because $\text{conv}(S)$ is **pointed** (line-free), the Fundamental Theorem of Linear Programming guarantees that maximizing or minimizing any bounded linear objective $c^T x$ over $\text{conv}(S)$ attains its optimum at an **extreme point** $x^*$.
-3. Because every extreme point of $\text{conv}(S)$ lies in $S$, that LP optimum $x^*$ is automatically integer-feasible ($x^* \in S$), giving $Z_{\text{LP}}(\text{conv}(S)) = c^T x^* = Z_{\text{ILP}}^*$.
-
-**4. Bound Verification:**
-When formulated over the **integer hull** $\text{conv}(P \cap \mathbb{Z}^n)$, the integrality gap is **$0$** ($Z_{\text{LP}}^* = Z_{\text{ILP}}^*$ for *every* linear objective), and Simplex solves the integer program in a single LP run with zero branching!
-
+If $x_2$ may have fractions, the left side need not be whole. The plan $(2, 1/3)$ is allowed and has the sum $7/3$. So the limit is not valid any more.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Valid Inequality Check">
-For $3x_1 + 3x_2 \le 7$ with $x_1, x_2 \in \mathbb{Z}_{\ge 0}$, is $x_1 + x_2 \le 2$ a valid inequality?
+<Exercise level="Intermediate" title="How much of the rent?">
+A warehouse with rent $f$ can hold 300 units. Three customers need 15 units each, and it serves all of them. How large must the switch $y$ be in the relaxation with one limit for the capacity? How large with an extra limit for each customer? How many customers would make the first model as good as the second?
+
 <ExpandableSolution>
+*One limit.* $15 + 15 + 15 = 45 \le 300y$ needs $y \ge 0.15$. The relaxation pays 15 percent of the rent.
 
-**1. Intuition & First-Principles Motivation:**
-Scaling an inequality by a positive constant does not change the continuous half-space at all, yet it can reveal that the right-hand side is fractional while the integer left-hand side can only step by whole units. Because $x_1 + x_2$ must be an integer, the strip $(2, 7/3]$ contains zero lattice points, so pulling the boundary line inward from $7/3$ to $2$ chops off fractional corners safely.
+*One per customer.* $15 \le 15y$ needs $y = 1$, the whole rent.
 
-**2. Variables & Domain:**
-- $x_1, x_2 \in \mathbb{Z}_{\ge 0}$ (non-negative integer decision variables).
-
-**3. Algebraic Proof of Validity (Chvátal-Gomory Step):**
-1. Take any integer point $(x_1, x_2) \in \mathbb{Z}_{\ge 0}^2$ satisfying $3x_1 + 3x_2 \le 7$.
-2. Divide both sides by $3 > 0$:
-   $$x_1 + x_2 \le \frac{7}{3} = 2 + \frac{1}{3} \approx 2.333.$$
-3. Since $x_1 \in \mathbb{Z}$ and $x_2 \in \mathbb{Z}$, their sum $x_1 + x_2$ must be an integer.
-4. The largest integer less than or equal to $7/3$ is $\lfloor 7/3 \rfloor = 2$, which forces:
-   $$x_1 + x_2 \le 2.$$
-
-**4. Enumeration & Cut-Strength Verification:**
-- **Check all integer sums:** If $x_1 + x_2 \in \{0, 1, 2\}$, then $3(x_1 + x_2) \le 6 \le 7$ (valid). If $x_1 + x_2 \ge 3$, then $3(x_1 + x_2) \ge 9 > 7$ (infeasible originally). Thus **yes, $x_1 + x_2 \le 2$ is a valid inequality**!
-- **Tightening effect:** On $\max \; x_1 + x_2$, the original LP gives $Z_{\text{LP}} = 7/3 \approx 2.333$ at $(7/3, 0)$, whereas adding $x_1 + x_2 \le 2$ cuts off $(7/3, 0)$ and closes the integrality gap to $0$ ($Z_{\text{LP}} = 2 = Z_{\text{ILP}}^*$).
-
+*As good:* the first model needs $y = 1$ only if the warehouse is full. That takes $300/15 = 20$ customers. So one limit per site is no problem where sites are always full. The weakness shows where capacity is plentiful.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Weak vs. Strong Linking Comparison">
-In a network with $10$ customers of demand $d_j = 15$ and a warehouse of capacity $K = 300$, compare the minimum fractional $y_{\text{LP}}$ required to serve $3$ customers under $x_{11}+x_{12}+x_{13} \le 300 y$ vs. adding $x_{1j} \le 15 y$.
+<Exercise level="Advanced" title="The hull of a switch">
+An amount $x$ and a switch $z$ satisfy: if $z = 0$, then $x = 0$, and if $z = 1$, then $0 \le x \le 35$. Draw the possible points in the plane with $z$ and $x$ as axes. Show that $0 \le x \le 35z$ with $z \le 1$ is the convex hull. Then show that the relaxation of a model with *two* such switches and the limit $x_1 + x_2 \le 35$ need not have whole corners.
+
 <ExpandableSolution>
+*The points.* There is one point at $(0, 0)$, and a line from $(1, 0)$ to $(1, 35)$.
 
-**1. Intuition & First-Principles Motivation:**
-An aggregated capacity constraint $\sum_j x_{1j} \le K y$ allows a warehouse in the LP relaxation to pay a tiny fraction of its fixed opening cost $y$ whenever total shipped volume $\sum_j x_{1j}$ is much smaller than $K$. Disaggregating adds individual customer bounds $x_{1j} \le d_j y$, forcing $y$ to reach $1$ whenever *any single customer* receives its full demand from that warehouse.
+*The hull* must contain the triangle with these three corners. The limits $x \ge 0$, $x \le 35z$ and $z \le 1$ describe exactly this triangle: its three edges lie on the three lines. So it is the hull. Each corner has $z = 0$ or $z = 1$.
 
-**2. Variables & Units:**
-- $y \in \{0, 1\}$ (relaxed to $0 \le y \le 1$): warehouse opening binary variable.
-- $x_{1j} \ge 0$ (units shipped to customer $j \in \{1, 2, 3\}$), with each customer's demand $d_j = 15$ units satisfied ($x_{11} = x_{12} = x_{13} = 15$ units).
-- Warehouse capacity: $K = 300$ units.
+*Two switches.* Now $x_1 \le 35z_1$, $x_2 \le 35z_2$ and $x_1 + x_2 \le 35$. Take the point $x_1 = x_2 = 17.5$ with $z_1 = z_2 = 0.5$. Four limits hold with equality here for the four variables: the two links, the sum, and what else? Only three. So this point is not a corner.
 
-**3. Step-by-Step LP Comparison:**
-1. **Weak (Aggregated) Linking Constraint:**
-   $$x_{11} + x_{12} + x_{13} \le 300 y, \qquad 0 \le y \le 1.$$
-   Substituting $x_{11} + x_{12} + x_{13} = 15 + 15 + 15 = 45$:
-   $$45 \le 300 y \implies y \ge \frac{45}{300} = 0.15.$$
-   So the LP relaxation sets **$y_{\text{LP}}^{\text{weak}} = 0.15$** (paying only $15\%$ of the fixed warehouse cost!).
-2. **Strong (Disaggregated) Linking Constraints:**
-   Add $x_{1j} \le d_j y = 15 y$ for each $j \in \{1, 2, 3\}$. (Validity check: if $y = 0$, $x_{1j} = 0$; if $y = 1$, $x_{1j} \le 15 = d_j$, never cutting off valid shipments.)
-   Substituting $x_{1j} = 15$ into any single disaggregated inequality yields:
-   $$15 \le 15 y \implies y \ge \frac{15}{15} = 1.0.$$
-   With $y \le 1$, the LP relaxation must set **$y_{\text{LP}}^{\text{strong}} = 1.0$**.
-
-**4. Bound Verification:**
-Disaggregation raises the LP lower bound on $y$ from $0.15$ to $1.0$ (a $6.67\times$ improvement), completely eliminating the fractional warehouse solution and collapsing the fixed-cost integrality gap to $0\%$.
-
+But add one more limit that a real model may have, such as a demand $x_1 = 17.5$. Then $x_1 = 17.5$, $z_1 = 0.5$, $x_2 = 17.5$ and $z_2 = 0.5$ are fixed by four equations, and the point is a corner with two half switches. Each switch alone has an ideal model. *Together with other limits, ideal pieces do not make an ideal whole.* That is why strong models help a lot and still leave work for the search.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="IP-06" /> closes the gap that remains, by splitting.
+- <Ref to="IP-07" /> finds the limits that matter, one after another.
+- <Ref to="IP-08" /> compares strong and weak models for bent cost curves.
+- <Ref to="BIG-01" /> works with millions of patterns.

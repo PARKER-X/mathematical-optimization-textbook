@@ -160,7 +160,7 @@ The bound says 3, so this is the best. Large things first and small things into 
 Few sites mean low rent and long ways. Many sites mean the opposite. Site $i$ has a fixed cost $f_i$ and a capacity $K_i$. Customer $j$ needs $d_j$, and a unit costs $c_{ij}$ from site $i$. Let $y_i$ be 1 if site $i$ is open, and $x_{ij}$ be the amount that it sends to customer $j$.
 
 <EquationBlock
-  tex="\begin{aligned} \min \quad & \sum_i f_iy_i \\ & \quad + \sum_i\sum_j c_{ij}x_{ij} \\ \text{subject to} \quad & \sum_i x_{ij} = d_j \\ & \sum_j x_{ij} \le K_iy_i \\ & x_{ij} \ge 0, \quad y_i \in \{0, 1\} \end{aligned}"
+  tex="\begin{aligned} \min \quad & \sum_i f_iy_i \\ & \quad + \sum_i\sum_j c_{ij}x_{ij} \\ \text{s.t.} \quad & \sum_i x_{ij} = d_j \\ & \sum_j x_{ij} \le K_iy_i \\ & x_{ij} \ge 0, \quad y_i \in \{0, 1\} \end{aligned}"
   label="facility-location"
   caption="Facility location with capacities."
 />

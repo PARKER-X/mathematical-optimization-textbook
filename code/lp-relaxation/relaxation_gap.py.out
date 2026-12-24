@@ -1,5 +1,0 @@
-# Saved by "npm run code". Do not edit. 7b48a3e5f2ccf1cd
-Exact ILP: x*=[2 1], Z_ILP*=4.0000
-0. Raw LP relaxation         -> x=[1.6667 1.8333], Z_LP=5.3333, gap=33.33%
-1. + CG Cut 1 (x2 <= 1)      -> x=[2.5 1. ], Z_LP=4.5000, gap=12.50%
-2. + CG Cut 2 (x1+x2 <= 3)   -> x=[2. 1.], Z_LP=4.0000, gap=0.00%
