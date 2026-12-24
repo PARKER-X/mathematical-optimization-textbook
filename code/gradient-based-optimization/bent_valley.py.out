@@ -1,0 +1,6 @@
+# Saved by "npm run code". Do not edit. 8281babc65b54fbc
+slope           13756 steps  150555 values  13757 slopes  (1.0000, 1.0000)
+Newton             21 steps      49 values     22 slopes  (1.0000, 1.0000)
+BFGS               34 steps      87 values     35 slopes  (1.0000, 1.0000)
+SciPy BFGS         32 steps      39 values     39 slopes  (1.0000, 1.0000)
+SciPy L-BFGS-B     36 steps      44 values     44 slopes  (1.0000, 1.0000)

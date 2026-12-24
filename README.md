@@ -159,7 +159,7 @@ The interactives do not contain answers. They compute them with the algorithms i
 | `cuts.ts` | Cuts for whole numbers from a mix of limits, rounded down |
 | `curve-models.ts` | Five models with switches for a cost curve of four straight pieces |
 | `min-cost-flow.ts` | Cheapest flow through a network with capacities |
-| `smooth.ts` | Gradient descent, Newton's method and the closest point under a linear limit, in ordinary decimals |
+| `smooth.ts` | Gradient descent with several step rules, momentum, Newton's method and the closest point under a linear limit, in ordinary decimals |
 | `queue.ts` | Queues with random arrivals: the long run from balance equations, and the same queue run event by event |
 | `workshop.ts` | The Apex workshop problem, with prices and ranges for its hours |
 | `notation.ts`, `explain.ts` | Read a problem as the reader types it, and say in words why each step was taken |

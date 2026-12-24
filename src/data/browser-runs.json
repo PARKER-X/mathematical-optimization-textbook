@@ -381,13 +381,23 @@
         "scipy"
       ]
     },
-    "gradient-based-optimization/bfgs_vs_gd.py": {
-      "of": "34c51dc77abd3dc8",
+    "gradient-based-optimization/bent_valley.py": {
+      "of": "8281babc65b54fbc",
       "needs": [
+        "numpy",
         "scipy"
-      ],
-      "differs": [
-        "BFGS nit: 32 x*: [0.9999955  0.99999099] f(x*): 2.0243313190213974e-11  →  BFGS nit: 32 x*: [0.99999551 0.99999102] f(x*): 2.015339384496071e-11"
+      ]
+    },
+    "gradient-based-optimization/deliveries.py": {
+      "of": "17ed55ce1707aa7d",
+      "needs": [
+        "numpy"
+      ]
+    },
+    "gradient-based-optimization/small_samples.py": {
+      "of": "bac885460cdf60cf",
+      "needs": [
+        "numpy"
       ]
     },
     "graphical-solution-of-linear-programming/compare.py": {
