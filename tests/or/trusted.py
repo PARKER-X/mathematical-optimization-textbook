@@ -177,3 +177,25 @@ for _ in range(40):
         rows = [[r["state"], r["attempt"], r["lease_until"]] for r in jobs.rows("SELECT * FROM jobs ORDER BY created")]
         events.append([kind, details, result, rows])
     show("jobs", events=events)
+
+# Programs whose variables may also be negative, or anything
+BOUNDS = {">=0": (0, np.inf), "<=0": (-np.inf, 0), "free": (-np.inf, np.inf)}
+for _ in range(150):
+    goal, c, rows = random_program(random.randint(1, 4), random.randint(1, 4), ["<=", ">=", "="])
+    signs = [random.choice(list(BOUNDS)) for _ in c]
+    if random.random() < 0.6:  # Most random ones have no optimum. This one gets a feasible plan and allowed prices.
+        plan = [random.randint(*{">=0": (0, 5), "<=0": (-5, 0), "free": (-5, 5)}[sign]) for sign in signs]
+        rows = [[a, relation, sum(v * x for v, x in zip(a, plan)) + {"<=": 1, ">=": -1, "=": 0}[relation] * random.randint(0, 6)] for a, relation, _ in rows]
+        better = 1 if goal == "max" else -1
+        prices = [better * {"<=": 1, ">=": -1, "=": random.choice([1, -1])}[relation] * random.randint(0, 5) for _, relation, _ in rows]
+        slack = {">=0": -1, "<=0": 1, "free": 0}
+        c = [sum(row[0][j] * y for row, y in zip(rows, prices)) + better * slack[sign] * random.randint(0, 5) for j, sign in enumerate(signs)]
+    bounds = Bounds(*zip(*(BOUNDS[sign] for sign in signs)))
+    options = dict(constraints=limits(rows), bounds=bounds)
+    factor = -1 if goal == "max" else 1
+    if not milp(np.zeros(len(c)), **options).success:
+        status, value = "infeasible", None
+    else:
+        result = milp(factor * np.array(c, dtype=float), **options)
+        status, value = ("optimal", tidy(factor * result.fun)) if result.success else ("unbounded", None)
+    show("signed", goal=goal, c=c, rows=rows, signs=signs, status=status, value=value)

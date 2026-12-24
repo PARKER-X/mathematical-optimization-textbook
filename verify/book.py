@@ -41,8 +41,8 @@ UNSIGNED = (
 )
 NUMBER = rf"(?<!\d)(?<!\d\.)[-−+]?{UNSIGNED}"
 
-# Quizzes and exercises. They are still in the old chapters and go when those are rebuilt.
-BEING_REMOVED = re.compile(r"<(?:QuickCheck|NumericCheck)\b.*?/>|^## Exercises\b.*", re.S | re.M)
+# Quizzes. They are still in the old chapters and go when those are rebuilt.
+BEING_REMOVED = re.compile(r"<(?:QuickCheck|NumericCheck)\b.*?/>", re.S)
 
 # Digits that tell the reader nothing that could be worked out.
 NOT_NUMBERS = re.compile(

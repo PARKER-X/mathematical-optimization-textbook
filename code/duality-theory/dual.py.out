@@ -1,0 +1,22 @@
+# Saved by "npm run code". Do not edit. e0766aa8741f652c
+max 40x1 +50x2
+   2x1 +x2 <= 100
+   x1 +2x2 <= 80
+   x1 >= 0, x2 >= 0
+has the dual
+min 100y1 +80y2
+   2y1 +y2 >= 40
+   y1 +2y2 >= 50
+   y1 >= 0, y2 >= 0
+and the dual of that is the problem itself: True
+
+min 2x1 +3x2
+   x1 +x2 >= 4
+   2x1 -x2 = 1
+   x1 >= 0, x2 free
+has the dual
+max 4y1 +y2
+   y1 +2y2 <= 2
+   y1 -y2 = 3
+   y1 >= 0, y2 free
+and the dual of that is the problem itself: True

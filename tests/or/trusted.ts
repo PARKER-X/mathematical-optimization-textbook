@@ -1,4 +1,5 @@
 import { savedRuns } from "../../src/lib/saved-runs.mjs";
+import type { Sign } from "../../src/lib/or/dual.ts";
 import { type LinearProgram, linearProgram, type Relation } from "../../src/lib/or/simplex.ts";
 
 /** The problems and answers that trusted.py saved. */
@@ -13,6 +14,7 @@ interface Cases {
   fraction: { a: string; b: string; sum: string; difference: string; product: string; quotient: string; floor: number; ceil: number; order: number; float: number };
   lp: Program & { status: string; value: number | null };
   whole: Program & { status: string; value: number | null };
+  signed: Program & { signs: Sign[]; status: string; value: number | null };
   curve: Program & { row: number; values: (number | null)[] };
   flow: { arcs: [number, number, number, number][]; supplies: number[]; sent: number; cost: number };
   closest: { target: number[]; normal: number[]; limit: number; x: number[]; multiplier: number };

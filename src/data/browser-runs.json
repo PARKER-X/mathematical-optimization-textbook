@@ -89,6 +89,30 @@
         "scipy"
       ]
     },
+    "duality-theory/certificates.py": {
+      "of": "edfef3264a15179a",
+      "needs": []
+    },
+    "duality-theory/dual.py": {
+      "of": "e0766aa8741f652c",
+      "needs": []
+    },
+    "duality-theory/farkas.py": {
+      "of": "110f1c6df30c257b",
+      "needs": []
+    },
+    "duality-theory/highs_certificate.py": {
+      "of": "202bd7a11d3a1490",
+      "needs": [
+        "highspy"
+      ]
+    },
+    "duality-theory/scipy_signs.py": {
+      "of": "9a9f97a1f27d7e9a",
+      "needs": [
+        "scipy"
+      ]
+    },
     "dynamic-programming-and-bellman-optimality/dynamic_programming.py": {
       "of": "cb72950453a9adb3",
       "needs": []
