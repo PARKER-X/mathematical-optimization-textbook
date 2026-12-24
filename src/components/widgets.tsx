@@ -26,6 +26,7 @@ export const KKTViz = dynamic(() => import("./math-viz/KKTViz").then((file) => f
 export const ConstraintBuilderLab = dynamic(() => import("./math-viz/ConstraintBuilderLab").then((file) => file.ConstraintBuilderLab));
 export const BigMRelaxationGapViz = dynamic(() => import("./math-viz/BigMRelaxationGapViz").then((file) => file.BigMRelaxationGapViz));
 export const CostRangeViz = dynamic(() => import("./math-viz/CostRangeViz").then((file) => file.CostRangeViz));
+export const TryAPlanViz = dynamic(() => import("./math-viz/TryAPlanViz").then((file) => file.TryAPlanViz));
 export const FillInViz = dynamic(() => import("./math-viz/FillInViz").then((file) => file.FillInViz));
 export const PresolveViz = dynamic(() => import("./math-viz/PresolveViz").then((file) => file.PresolveViz));
 export const RestartViz = dynamic(() => import("./math-viz/RestartViz").then((file) => file.RestartViz));

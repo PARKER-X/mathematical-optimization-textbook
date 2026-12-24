@@ -1,0 +1,6 @@
+# Saved by "npm run code". Do not edit. 90cfbc0a7f361766
+(50, 0)   allowed     profit 2000  left {'machining hours': 0, 'assembly hours': 30}
+(0, 40)   allowed     profit 2000  left {'machining hours': 60, 'assembly hours': 0}
+(30, 15)  allowed     profit 1950  left {'machining hours': 25, 'assembly hours': 20}
+(45, 20)  NOT allowed profit 2800  left {'machining hours': -10, 'assembly hours': -5}
+(40, 20)  allowed     profit 2600  left {'machining hours': 0, 'assembly hours': 0}

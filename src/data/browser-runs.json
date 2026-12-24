@@ -303,6 +303,22 @@
         "pulp"
       ]
     },
+    "introduction-to-linear-programming/check_plan.py": {
+      "of": "90cfbc0a7f361766",
+      "needs": []
+    },
+    "introduction-to-linear-programming/endings.py": {
+      "of": "030706a1e5e7332d",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "introduction-to-linear-programming/feed.py": {
+      "of": "25f14aee64d0ec7e",
+      "needs": [
+        "highspy"
+      ]
+    },
     "inventory-optimization/inventory_policies.py": {
       "of": "a525581123de59da",
       "needs": []

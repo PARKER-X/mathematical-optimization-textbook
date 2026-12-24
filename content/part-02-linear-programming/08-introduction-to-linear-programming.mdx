@@ -1,252 +1,522 @@
 ---
 id: LP-01
-title: "Introduction to Linear Programming"
+title: "What a Linear Program Is"
 slug: "introduction-to-linear-programming"
-description: "Deriving the classical production planning LP from scratch: decision variables, resource limits, binding constraints, slack, surplus, and pathological cases."
+description: "From a question about next week to variables, limits and an objective. What the word linear demands, what happens when a real problem does not obey, and the only ways in which a linear program can end."
 learningObjectives:
-  - "Formulate multi-product resource allocation LPs from scratch."
-  - "Compute slack and surplus to classify binding vs. non-binding constraints."
-  - "Recognize redundant constraints, infeasibility, and unboundedness."
+  - "Turn a decision in words into variables, an objective and limits, with units that fit."
+  - "Check any plan by hand: is it allowed, what is it worth, and what does it leave unused?"
+  - "Prove for a small problem that no plan is better than yours."
+  - "Say what proportionality, additivity, divisibility and certainty mean, and what a model gets wrong when one of them fails."
+  - "Recognize infeasible and unbounded models, and know why an answer that is called optimal can still be wrong."
 prerequisites:
   - "[[part:foundations|title]]"
 ---
 
-## 1. Opening Problem: Production Planning
+## What should the workshop make this week?
 
-A furniture maker produces **Desks ($x_1$)** and **Tables ($x_2$)** using Carpentry ($2x_1 + x_2 \le 10$) and Finishing ($x_1 + 2x_2 \le 11$) hours, earning $40$ USD per desk and $30$ USD per table.
+The Apex workshop makes two products, valves and pumps. A valve earns 40 USD. It needs 2 hours on the machines and 1 hour of assembly. A pump earns 50 USD. It needs 1 hour on the machines and 2 hours of assembly. This week there are 100 machine hours and 80 assembly hours. Everything that is made can be sold. How many of each should Apex make?
 
-<EquationBlock
-  tex="\max_{x_1, x_2 \ge 0} \; 40x_1 + 30x_2 \quad \text{s.t.} \quad 2x_1 + x_2 \le 10, \quad x_1 + 2x_2 \le 11"
-  label="two-product-lp"
-  caption="Classical two-product LP."
-/>
+Start with what is easy. Suppose Apex makes only valves. The machines allow $100 / 2 = 50$ of them, and assembly would allow 80. So 50 valves are possible, and they earn 2,000 USD. But 30 assembly hours are left over.
 
-## 2. Notation, Slack, Surplus, and Binding Constraints
+Now only pumps. Assembly allows $80 / 2 = 40$, the machines would allow 100. So 40 pumps are possible. They also earn 2,000 USD, and this time 60 machine hours are left over.
 
-Before analyzing constraints, let's unpack the compact shorthand used throughout Linear Programming:
-- **Parameters $(c, A, b)$:** Fixed problem data from <Ref to="#two-product-lp" />—the unit profit vector $c = [40, 30]^T$, the resource-usage matrix $A = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ (one row per constraint), and the right-hand-side capacity vector $b = [10, 11]^T$.
-- **Row inequality $a_i^T x \le b_i$:** Here $a_i^T = [a_{i1}, a_{i2}, \dots, a_{in}]$ is the $i$-th row of matrix $A$ and $x = [x_1, x_2, \dots, x_n]^T$ is the column of decision variables. Multiplying row by column ($a_i^T x = a_{i1} x_1 + \dots + a_{in} x_n$) sums total usage of resource $i$, which must stay at or below capacity $b_i$.
-- **Optimal superscript ($^*$):** A star superscript—such as $x_1^*$, $x^*$, or $Z^*$—always marks an **optimal** decision or optimal objective value (never multiplication).
+Both plans waste hours, and they waste different ones. That is a hint: a valve is hard on the machines, a pump is hard on assembly, so a mixture might use both. Try 40 valves and 20 pumps. The machines need $2 \times 40 + 20 = 100$ hours. Assembly needs $40 + 2 \times 20 = 80$ hours. Nothing is left over, and the profit is $40 \times 40 + 50 \times 20 = 2600$ USD.
 
-For any $\le$ constraint $a_i^T x \le b_i$, **slack** is $s_i = b_i - a_i^T x \ge 0$ (unused capacity). For a $\ge$ constraint $a_i^T x \ge b_i$, **surplus** is $e_i = a_i^T x - b_i \ge 0$ (amount above the minimum floor). When $s_i = 0$ (or $e_i = 0$), the constraint is **binding**—it actively restricts the solution.
+That is 600 USD more than either simple plan. But is it the best? No hours are left, and yet that proves nothing: perhaps some other mixture uses the hours better. We could try more plans. In whole numbers alone there are 1,361 that fit, and after each one the question comes back. What we need is an argument that covers all plans at once.
 
-### Four Core Assumptions of Linear Programming
-Before trusting an LP model, check that your problem satisfies four structural assumptions:
-1. **Proportionality:** Making $2\times$ as many desks consumes exactly $2\times$ the carpentry hours and earns $2\times$ the profit (no setup fees or diminishing returns).
-2. **Additivity:** Total resource use and total profit equal the exact sum across individual products (no cross-product synergy terms like $x_1 x_2$).
-3. **Divisibility:** Fractional outputs such as $3.5$ hours or $2.7$ liters are allowed; indivisible items need Integer Programming (<Ref to="part:integer-programming" />).
-4. **Certainty:** Parameters ($c, A, b$) are treated as known deterministic constants rather than uncertain random variables.
+### An argument for all plans at once
 
-## 3. Worked Examples & Interactive Sandbox
+Write $x_1$ for the number of valves and $x_2$ for the number of pumps. Every plan that Apex can carry out satisfies two inequalities:
 
-<WorkedExample title="Slack, Surplus & Binding Constraints in Action">
-#### 1. Problem Setup
-Start with <Ref to="#two-product-lp" />: $\max \; 40x_1 + 30x_2$ s.t. $2x_1 + x_2 \le 10$ (Carpentry), $x_1 + 2x_2 \le 11$ (Finishing), and add a minimum total output contract $x_1 + x_2 \ge 5$.
+$$
+\begin{aligned}
+2x_1 + x_2 &\le 100 \\
+x_1 + 2x_2 &\le 80.
+\end{aligned}
+$$
 
-#### 2. Finding the Corner Vertex $(3, 4)$ & Evaluating Constraints
-To find where both Carpentry and Finishing run at $100\%$ capacity simultaneously, solve their boundary lines as a $2 \times 2$ linear system:
-1. Set $2x_1 + x_2 = 10$ (Carpentry) and $x_1 + 2x_2 = 11$ (Finishing).
-2. From the first equation, $x_2 = 10 - 2x_1$. Substitute into the second:
-   $$x_1 + 2(10 - 2x_1) = 11 \implies 20 - 3x_1 = 11 \implies 3x_1 = 9 \implies x_1^* = 3.$$
-3. Back-substitute to get $x_2^* = 10 - 2(3) = 4$. Thus the two walls intersect at vertex $(x_1^*, x_2^*) = (3, 4)$.
+An inequality stays true if both sides are multiplied by a positive number, and two inequalities of the same direction may be added. Multiply the first by 10 and the second by 20, and add them. On the left we get $20x_1 + 10x_2 + 20x_1 + 40x_2 = 40x_1 + 50x_2$, and on the right $1000 + 1600 = 2600$:
 
-Now evaluate slack, surplus, and profit at $(3, 4)$:
-1. **Carpentry slack:** $s_1 = 10 - (2(3) + 4) = 10 - 10 = 0\text{ hr}$. Because $s_1 = 0$, Carpentry is **binding** ($100\%$ utilized).
-2. **Finishing slack:** $s_2 = 11 - (3 + 2(4)) = 11 - 11 = 0\text{ hr}$. Also **binding**.
-3. **Order surplus:** $e_3 = (3 + 4) - 5 = 7 - 5 = 2\text{ units} > 0$. Because $e_3 > 0$, the minimum contract is **non-binding** (we exceed it by $2$ units).
-4. **Total Optimal Profit ($Z^*$):** $Z^* = 40(3) + 30(4) = 120 + 120 = 240$ USD.
+$$
+40x_1 + 50x_2 \le 2600.
+$$
+
+The left side is the profit. So *every* plan that respects the hours earns at most 2,600 USD, whether we have thought of it or not. The plan with 40 valves and 20 pumps earns exactly that. Nobody can do better.
+
+The question is answered, with a proof of three lines. Where did the numbers 10 and 20 come from? They were not guessed. They are the most interesting numbers in the whole problem, and <Ref to="LP-08" /> is about them. For now it is enough to see that such a proof can exist.
+
+## The same question in algebra
+
+Let us look at what we did when we wrote $x_1$ and $x_2$. A decision problem in words has three parts, and each has its place in the algebra.
+
+*What can we decide?* The numbers that we are free to choose are the **decision variables**. Here they are $x_1$, valves this week, and $x_2$, pumps this week. Write the unit and the time next to the name. "Valves" is not enough: per day, per week, finished or started?
+
+*What do we want?* The number that should be as large or as small as possible is the **objective**. Here it is the profit in USD, $40x_1 + 50x_2$.
+
+*What limits us?* Each limit is a **constraint**. The hours give two of them. A third kind is so natural that it is easy to forget: nobody can make a negative number of pumps. So $x_1 \ge 0$ and $x_2 \ge 0$. A person knows that. A solver does not, and would gladly "unmake" pumps to get hours back.
+
+Together:
+
+$$
+\begin{aligned}
+\text{maximize } & 40x_1 + 50x_2 && \text{USD} \\
+\text{subject to } & 2x_1 + x_2 \le 100 && \text{machines} \\
+& x_1 + 2x_2 \le 80 && \text{assembly} \\
+& x_1, x_2 \ge 0.
+\end{aligned}
+$$
+
+<Definition label="lp" title="Linear program">
+A **linear program** asks for numbers $x_1, \dots, x_n$ that make a sum $c_1x_1 + \dots + c_nx_n$ as large or as small as possible, while finitely many conditions hold. Each condition says that another sum of this kind, $a_1x_1 + \dots + a_nx_n$, is at most, at least or exactly a given number. The numbers $c_j$, $a_j$ and the right-hand sides are known in advance.
+</Definition>
+
+A choice of numbers for the variables is a **plan** or a **solution**. It is **feasible** if it satisfies every constraint, and **optimal** if it is feasible and no feasible plan is better. Be careful with the word "solution": in everyday language it means the answer, but here even a silly plan is a solution, only not a feasible or an optimal one.
+
+There is a test that finds many mistakes before any computer does: *follow the units*. In the first constraint, 2 is hours per valve and $x_1$ is valves, so $2x_1$ is hours. The other term is hours too, and so is the right side. You may only add things with the same unit, and both sides must have the same one. If a colleague writes $2x_1 + x_2 \le 80$ and the 80 are pumps, the units say so.
+
+Before we go on, try to find the best plan yourself, without the proof in mind. Keep the plans that you try. Something will appear.
+
+<TryAPlanViz />
+
+The allowed plans fill a shape with straight edges and sharp corners, and the best plan sits in one of the corners. Neither is a coincidence. <Ref to="LP-03" /> shows why, with nothing but a ruler.
+
+## What a plan leaves unused
+
+A plan like 30 valves and 15 pumps is feasible. It needs $2 \times 30 + 15 = 75$ machine hours, and $100 - 75 = 25$ stay unused. In assembly it needs $30 + 2 \times 15 = 60$ hours, and 20 stay unused.
+
+<Definition label="slack" title="Slack, surplus and binding">
+For a constraint with $\le$, the **slack** of a plan is the right side minus the left side: what is left over. For a constraint with $\ge$, the **surplus** is the left side minus the right side: how much more there is than required. A constraint is **binding** at a plan if the two sides are equal.
+</Definition>
+
+A feasible plan has no negative slack and no negative surplus. That is only another way to say feasible. Here are our plans in one table:
+
+| Valves | Pumps | Machine hours left | Assembly hours left | Profit in USD |
+| ---: | ---: | ---: | ---: | ---: |
+| 50 | 0 | 0 | 30 | 2,000 |
+| 0 | 40 | 60 | 0 | 2,000 |
+| 30 | 15 | 25 | 20 | 1,950 |
+| 45 | 20 | −10 | −5 | not possible |
+| 40 | 20 | 0 | 0 | 2,600 |
+
+Now a customer orders 15 pumps, and they must be delivered. That is a limit of the other kind, $x_2 \ge 15$. Our best plan makes 20 pumps, so it has a surplus of 5. It is still allowed. Is it still the best? Yes, because the new limit only takes plans away. It adds none. If the best of all plans is among those that remain, it is the best of them too.
+
+The opposite question is harder. Which limits could we *remove* without any effect?
+
+### The limits that do not matter
+
+Two different things are easily confused here.
+
+A constraint is **redundant** if it follows from the others. Suppose a safety rule says that no more than 60 valves may be made. From $2x_1 + x_2 \le 100$ and $x_2 \ge 0$ we already know $2x_1 \le 100$, so $x_1 \le 50$. The rule forbids nothing that was possible. It is redundant, whatever the profits are.
+
+Redundancy is not always so easy to see. Take the rule that the warehouse holds at most 65 pieces, $x_1 + x_2 \le 65$. Neither of the hour limits says anything about pieces. But add the two, and you get $3x_1 + 3x_2 \le 180$. So no plan has more than 60 pieces, and the rule of 65 is redundant.
+
+A constraint can also forbid plans that were possible, and still not be binding at the best one. Take the rule of at most 45 valves. It forbids the plan with 50 valves. But at 40 valves and 20 pumps it has room. Does it matter for the best plan? It does not, and this is a theorem.
+
+<Theorem label="not-binding" title="A limit with room does not decide the best plan">
+Let $x^*$ be an optimal plan of a linear program, and suppose that one of the inequalities is not binding at $x^*$. If this inequality is removed, $x^*$ is still optimal.
+</Theorem>
+
+<Proof>
+Suppose that after the removal some plan $z$ is feasible and better than $x^*$. Look at the plans on the straight way from $x^*$ to $z$. The plan after a share $t$ of the way is $x^* + t(z - x^*)$, where $t$ goes from 0 to 1.
+
+Each side of a linear constraint changes evenly along this way. Both ends satisfy the constraints that remain, so all plans between them do as well. The removed inequality has some room at $x^*$, and along the way this room also changes evenly. So for a small enough $t$ above zero there is still room. For this $t$ the plan satisfies *all* the original constraints.
+
+The objective changes evenly too, from the value of $x^*$ to the better value of $z$. So already after the share $t$ it is better than at $x^*$. Then $x^*$ was not optimal in the original problem. That contradicts the assumption, so no such $z$ exists.
+</Proof>
+
+This is why people who read a plan look at the binding limits first. The others have room, and more room changes nothing. In <Ref to="LP-09" /> this becomes a price: an extra hour of a resource with slack is worth zero.
+
+The proof used three times that things change "evenly" along a straight way. That is the word linear at work, and without it the theorem is false. Suppose that $x$ must be a whole number, that $2x \le 3$, and that $x$ should be as large as possible. The best is $x = 1$. The limit is not binding, since $2 < 3$. Remove it, and $x$ can be 5 or 5,000.
+
+## How strong the word "linear" is
+
+The definition allows only sums of numbers times variables. That looks like a rule about notation. It is really a claim about the world, and it can be split into two claims that you can check by asking people, without any algebra.
+
+*Proportionality.* Twice as much of everything uses twice as much of each resource and earns twice as much.
+
+*Additivity.* Two plans carried out together use what they use separately, and earn what they earn separately.
+
+<Theorem label="linear" title="Linear means proportional and additive">
+Let $f$ be a function of $n$ numbers. Suppose that $f(tx) = t f(x)$ for every $x$ and every number $t$, and that $f(x + z) = f(x) + f(z)$ for all $x$ and $z$. Then there are numbers $c_1, \dots, c_n$ with $f(x) = c_1x_1 + \dots + c_nx_n$. The other direction holds as well: every such sum is proportional and additive.
+</Theorem>
+
+<Proof>
+Let $e_1$ be the plan that makes one unit of the first product and nothing else, $e_2$ the plan that makes one unit of the second, and so on. Any plan is put together from these:
+
+$$
+x = x_1e_1 + x_2e_2 + \dots + x_ne_n.
+$$
+
+By additivity, $f(x) = f(x_1e_1) + \dots + f(x_ne_n)$. By proportionality, each part is $f(x_je_j) = x_jf(e_j)$. Now call $c_j = f(e_j)$, what one unit of product $j$ is worth. This gives the sum.
+
+For the other direction, put $tx$ or $x + z$ into the sum $c_1x_1 + \dots + c_nx_n$, and take out the factor $t$ or split the sum in two.
+</Proof>
+
+The proof also shows where the numbers of a model come from. $c_j$ is what *one unit of product $j$ alone* earns. If you ask the accountant for that number and they answer "it depends on how many you make", you have found a place where the model is not linear.
+
+Two more claims are hidden in the definition. *Divisibility*: the variables may take any value, such as 2.2. *Certainty*: the numbers in the model are known. No real problem obeys all four perfectly. The question is always how wrong the answer becomes. Let us break each one and measure it.
+
+### When twice as much is not twice as good
+
+Suppose the pump line must be prepared before the first pump, and that costs 300 USD. The profit from pumps is then $50x_2 - 300$ if any are made, and 0 if none are. One pump brings a loss of 250 USD, 20 pumps bring 700 USD, and 40 bring 1,700 USD. Doubling from 20 to 40 more than doubles the result. No single number "profit per pump" is right.
+
+What does our plan look like now? 40 valves and 20 pumps earn $2600 - 300 = 2300$ USD, and 50 valves alone still earn 2,000. So here the plan survives. With a cost of 700 USD it would not, because 1,900 is less than 2,000. A linear program cannot see this. It has no way to say "if any". That needs a variable that is 0 or 1, and <Ref to="IP-02" /> introduces it.
+
+Other cases can be saved, and it is worth knowing which. Suppose the first 10 pumps earn 70 USD each, because two loyal customers pay more, and all others earn 40. Split the pumps into two variables, $u$ for the first 10 and $v$ for the rest:
+
+$$
+\begin{aligned}
+\text{maximize } & 40x_1 + 70u + 40v \\
+\text{subject to } & 2x_1 + u + v \le 100 \\
+& x_1 + 2u + 2v \le 80 \\
+& u \le 10, \quad x_1, u, v \ge 0.
+\end{aligned}
+$$
+
+This is linear, and it is correct. Both kinds of pumps use the same hours, so the best plan fills the better paid $u$ first, by itself. The answer is 40 valves, $u = 10$ and $v = 10$, for 2,700 USD.
+
+Now turn it around. The first 10 pumps earn only 30 USD, because the team is still learning, and all others earn 70. The same trick gives the objective $40x_1 + 30u + 70v$, and the solver returns 40 valves, $u = 0$ and $v = 20$, for 3,000 USD. It has skipped the ten bad pumps and made only good ones, which nobody can do. The true profit of this plan is $1600 + 300 + 700 = 2600$ USD.
+
+The rule behind the two cases: *falling returns can be written as a linear program, rising returns cannot*. In the first case the solver wants to use the pieces in the right order. In the second it wants the wrong order, and nothing in a linear program can stop it.
+
+### When products disturb each other
+
+Suppose both products are bought by the same few customers, and each valve on the market makes each pump a little harder to sell. Say the profit is $40x_1 + 50x_2 - 0.5x_1x_2$. The product of two variables breaks additivity: valves alone and pumps alone bring what they always did, but together they bring less than the sum. The plan with 40 valves and 20 pumps now earns $2600 - 400 = 2200$ USD instead of 2,600.
+
+Ask for this in plain words: "Does making more of one change what the other costs or earns?" Shared cleaning, discounts for a whole order and products that replace each other are the usual answers. <Ref to="part:nonlinear-programming" /> deals with models of this kind.
+
+### When a fraction makes no sense
+
+<WorkedExample label="fleet" title="A fleet that cannot be rounded">
+A delivery firm buys vans and trucks. A van costs 20,000 USD and earns 300 USD a day. A truck costs 70,000 USD and earns 900 USD a day. There are 170,000 USD to spend, and there are 4 drivers. In units of 10,000 USD:
+
+$$
+\begin{aligned}
+\text{maximize } & 300x_1 + 900x_2 \\
+\text{subject to } & 2x_1 + 7x_2 \le 17 \\
+& x_1 + x_2 \le 4 \\
+& x_1, x_2 \ge 0.
+\end{aligned}
+$$
+
+*Without whole numbers.* If both limits are binding, $x_1 = 4 - x_2$, so $8 + 5x_2 = 17$ and $x_2 = 1.8$. The best plan is 2.2 vans and 1.8 trucks, with 2,280 USD a day.
+
+*Rounding.* Nobody sells 1.8 trucks. The nearest whole plan is 2 vans and 2 trucks. It costs 180,000 USD, which is too much. Next, 2 vans and 1 truck: possible, 1,500 USD. Then 3 vans and 1 truck: possible, 1,800 USD. And 3 vans and 2 trucks cost 200,000 USD. That was every way of rounding up or down.
+
+*The truth.* 1 van and 2 trucks cost 160,000 USD, need 3 drivers and earn 2,100 USD a day. No rounding leads there, because the number of vans is not 2 or 3. The best rounded plan loses 300 USD a day against it.
 </WorkedExample>
 
-<WorkedExample title="How to Spot a Redundant Constraint">
-#### 1. Scenario
-Suppose a new safety rule limits Desks to $x_1 \le 8$. Does this change our optimal plan $(3, 4)$?
+Rounding is harmless when the numbers are large. Nobody cares whether the plan says 4,012.4 or 4,012 bottles. It is dangerous when the numbers are small and each unit is expensive: trucks, machines, stores, people on a shift. Then use integer programming, from <Ref to="IP-01" /> on. The linear program remains useful even there, because it gives a bound. Whatever whole plan the firm finds, it cannot earn more than 2,280 USD.
 
-#### 2. First-Principles Proof
-From the Carpentry constraint $2x_1 + x_2 \le 10$ and non-negativity $x_2 \ge 0$, we already know $2x_1 \le 10 \implies x_1 \le 5$. Every feasible point already satisfies $x_1 \le 5 < 8$, so $x_1 \le 8$ never touches the feasible region—it is **redundant** and has zero impact on $Z^*$.
+### When the numbers are not certain
+
+The plan needs all 100 machine hours. What if a machine breaks and there are only 90? Then 40 valves and 20 pumps cannot be made. If Apex had known, it would have planned $33\tfrac{1}{3}$ valves and $23\tfrac{1}{3}$ pumps, for 2,500 USD. So the broken machine itself costs only 100 USD. *Not knowing* about it can cost much more, if the plan falls apart on Thursday.
+
+That is typical. A best plan leans on its limits. It uses everything it is told is there, so it is sensitive to exactly the numbers that it leans on. There are three answers, in rising order of effort. Plan with a little less than what you expect to have. Ask how much each number matters, with the methods of <Ref to="LP-09" />. Or put the uncertainty into the model, as in <Ref to="UNC-02" />.
+
+## Problems that look nonlinear and are not
+
+The other mistake is to give up too early. Many conditions do not look linear in the way people say them.
+
+*"At least a third of all pieces must be valves."* Said as a formula, that is $x_1 / (x_1 + x_2) \ge \tfrac{1}{3}$, with variables in the denominator. But the number of pieces is never negative, so we may multiply by $3(x_1 + x_2)$:
+
+$$
+3x_1 \ge x_1 + x_2, \quad \text{that is} \quad 2x_1 - x_2 \ge 0.
+$$
+
+This is linear. For the plan with nothing at all the fraction has no meaning, while the linear form allows it, which is usually what is wanted.
+
+*"The difference between valves and pumps must not be more than 5."* An absolute value is two limits: $x_1 - x_2 \le 5$ and $x_2 - x_1 \le 5$.
+
+*"The average must be at least 18 percent."* This one is worth a whole example, because every mixture leads to it: feed, fuel, steel, paint.
+
+<WorkedExample label="feed" title="The cheapest animal feed">
+A mill mixes 100 kg of feed. It must contain at least 18 percent protein and at most 5 percent fiber. There are three ingredients. The data are made up, but not unusual.
+
+| Ingredient | USD per kg | Protein | Fiber |
+| :--- | ---: | ---: | ---: |
+| corn | 0.24 | 8% | 2% |
+| soybean meal | 0.50 | 48% | 7% |
+| wheat bran | 0.16 | 16% | 10% |
+
+*The variables* are the kilograms $x_1$, $x_2$ and $x_3$ of corn, soybean meal and bran.
+
+*The percentages.* Do not average them. That would give each ingredient the same weight. Count kilograms of protein instead: $0.08x_1 + 0.48x_2 + 0.16x_3$. The batch needs 18 of its 100 kg. So:
+
+$$
+\begin{aligned}
+& \text{minimize} \\
+& \quad 0.24x_1 + 0.50x_2 + 0.16x_3 \\
+& \text{subject to} \\
+& \quad x_1 + x_2 + x_3 = 100 \\
+& \quad 0.08x_1 + 0.48x_2 + 0.16x_3 \ge 18 \\
+& \quad 0.02x_1 + 0.07x_2 + 0.10x_3 \le 5 \\
+& \quad x_1, x_2, x_3 \ge 0.
+\end{aligned}
+$$
+
+*A first plan, without bran.* With $x_1 = 100 - x_2$, the protein is $8 + 0.40x_2$. It reaches 18 at $x_2 = 25$. So 75 kg of corn and 25 kg of soybean meal, for $18.00 + 12.50 = 30.50$ USD. The fiber is 3.25 kg, so there is room.
+
+*A trade.* Bran is the cheapest ingredient, but how can it come in without changing the weight or the protein? Put in 5 kg of bran, and take out 4 kg of corn and 1 kg of soybean meal. The weight stays the same. The protein changes by $0.80 - 0.32 - 0.48 = 0$. The cost changes by $0.80 - 0.96 - 0.50 = -0.66$ USD, and the fiber grows by $0.50 - 0.08 - 0.07 = 0.35$ kg.
+
+*How often?* Every trade saves 66 cents, so do it as often as possible. The fiber has room for $5 - 3.25 = 1.75$ kg, which is 5 trades. The result is 55 kg of corn, 20 kg of soybean meal and 25 kg of bran, for $30.50 - 3.30 = 27.20$ USD.
 </WorkedExample>
 
-<WorkedExample title="Refinery Blending Cost Minimization (Complete Solve)">
-#### 1. Operational Problem
-A refinery blends **Crude A ($x_1$ barrels)** and **Crude B ($x_2$ barrels)** to produce an exact $100$-barrel batch with average octane $\ge 72\%$.
-- Crude A: $30$ USD/bbl, $80\%$ octane.
-- Crude B: $20$ USD/bbl, $60\%$ octane.
+We found this plan by making a good trade until something stopped us. With a few more ideas this becomes the simplex method of <Ref to="LP-05" />. Here is the model for you to change. Raise the price of bran to 0.30 USD and see what it does to the plan. Then put bran back to 0.16 and lower the fiber limit to 3 kg. The answer may surprise you, and our first plan explains it: even without any bran, the feed has 3.25 kg of fiber.
 
-#### 2. Formulating & Solving Step by Step
-1. **Objective (USD):** $\min \; C = 30x_1 + 20x_2$.
-2. **Batch volume:** $x_1 + x_2 = 100 \implies x_2 = 100 - x_1$.
-3. **Octane blend:** $\frac{80x_1 + 60x_2}{100} \ge 72 \implies 0.80 x_1 + 0.60 x_2 \ge 72$.
-4. **Substitute $x_2 = 100 - x_1$:**
-   $$0.80 x_1 + 0.60(100 - x_1) \ge 72 \implies 60 + 0.20 x_1 \ge 72 \implies x_1 \ge 60.$$
-5. **Economic choice:** Since Crude A ($30$ USD) is more expensive than Crude B ($20$ USD), we use the **minimum** required Crude A: $x_1^* = 60\text{ bbl}$, $x_2^* = 40\text{ bbl}$, for minimum cost $30(60) + 20(40) = 1800 + 800 = 2600$ USD!
+<SolverLab model="min 0.24corn + 0.50soy + 0.16bran; weight: corn + soy + bran = 100; protein: 0.08corn + 0.48soy + 0.16bran >= 18; fiber: 0.02corn + 0.07soy + 0.10bran <= 5" />
+
+One warning about mixtures. The calculation is exact for protein, because a kilogram of protein is still there after mixing. Other properties do not simply add up in a mixture, and then the average is an approximation or plain wrong. Ask a chemist before you ask a solver.
+
+## Many products, many places
+
+With two products we could write everything out. Real problems have thousands of variables, and nobody names them one by one. Two ways of writing keep them under control.
+
+<WorkedExample label="shipping" title="Two plants and two stores">
+Plant 1 has 50 pallets and plant 2 has 70. Store 1 needs 40 pallets and store 2 needs 80. Sending a pallet costs:
+
+| USD per pallet | to store 1 | to store 2 |
+| :--- | ---: | ---: |
+| from plant 1 | 4 | 6 |
+| from plant 2 | 5 | 3 |
+
+There is one decision for every *way* from a plant to a store. So give the variable two numbers: $x_{ij}$ is the number of pallets from plant $i$ to store $j$. We minimize the cost
+
+$$
+4x_{11} + 6x_{12} + 5x_{21} + 3x_{22}
+$$
+
+subject to
+
+$$
+\begin{aligned}
+& x_{11} + x_{12} \le 50 && \text{(plant 1)} \\
+& x_{21} + x_{22} \le 70 && \text{(plant 2)} \\
+& x_{11} + x_{21} \ge 40 && \text{(store 1)} \\
+& x_{12} + x_{22} \ge 80 && \text{(store 2)} \\
+& x_{ij} \ge 0.
+\end{aligned}
+$$
+
+Use the cheapest way first: 70 pallets from plant 2 to store 2 and 40 from plant 1 to store 1. Store 2 still lacks 10, and plant 1 has exactly 10 left. The cost is $210 + 160 + 60 = 430$ USD.
+
+*Is that the best?* Plants and stores have 120 pallets each, so everything must be sent. Change one number and the others follow: if $x_{21} = t$, then $x_{11} = 40 - t$, $x_{12} = 10 + t$ and $x_{22} = 70 - t$. The cost becomes $430 + (5 - 4 + 6 - 3)t = 430 + 4t$. So $t = 0$ is best.
 </WorkedExample>
 
-Toggle constraints on/off below to test how binding limits, infeasibility, and unboundedness arise:
+With $m$ plants and $n$ stores the same model needs only a few lines. The sign $\sum$ means "add over all":
 
-<ConstraintBuilderLab />
+$$
+\begin{aligned}
+& \text{minimize} \quad \sum_{i=1}^{m} \sum_{j=1}^{n} c_{ij}x_{ij} \quad \text{subject to} \\
+& \sum_{j=1}^{n} x_{ij} \le s_i \quad \text{for each plant } i \\
+& \sum_{i=1}^{m} x_{ij} \ge d_j \quad \text{for each store } j \\
+& x_{ij} \ge 0.
+\end{aligned}
+$$
 
-<NumericCheck
-  prompt="Given the Finishing constraint x1 + 2*x2 <= 11 hours, if a workshop produces (x1, x2) = (2, 3), how many hours of Finishing slack s2 = 11 - (x1 + 2*x2) remain?"
-  answer={3}
-  unit="hours"
-  hint="11 - (2 + 2*3) = 11 - 8."
-  explanation="2 + 2(3) = 8 hours used out of 11, leaving s2 = 3 hours of slack."
-/>
+This is how models are written in papers and in code: sets of things, data for them, and a rule for each limit. With 100 plants and 1,000 stores, these few lines describe 100,000 variables. The special structure of such problems has its own chapter, <Ref to="NET-01" />.
+
+### The matrix form
+
+For thinking about *all* linear programs at once, there is an even shorter way. Collect the numbers of the workshop:
+
+$$
+\begin{gathered}
+A = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}, \quad
+b = \begin{bmatrix} 100 \\ 80 \end{bmatrix}, \\[6pt]
+c = \begin{bmatrix} 40 \\ 50 \end{bmatrix}, \quad
+x = \begin{bmatrix} x_1 \\ x_2 \end{bmatrix}.
+\end{gathered}
+$$
+
+Then the problem is
+
+$$
+\begin{aligned}
+\text{maximize } & c^T x \\
+\text{subject to } & Ax \le b, \quad x \ge 0.
+\end{aligned}
+$$
+
+Here $c^T x$ is the sum $40x_1 + 50x_2$, and $Ax \le b$ means that the inequality holds in every row.
+
+Learn to read the matrix in both directions. A *row* is a resource: the first says that a valve needs 2 machine hours and a pump 1. A *column* is a recipe: the first says that a valve needs 2 machine hours and 1 assembly hour. A new product is a new column, a new rule is a new row. Much of this part of the book is a conversation between the rows and the columns.
+
+## The only ways it can end
+
+You give a linear program to a solver and wait. What can come back?
+
+*An optimal plan.* There may be exactly one, as for the workshop. There may also be many. If a pump earned only 20 USD, every machine hour would bring 20 USD in either product. Then 50 valves earn 2,000 USD, and so do 40 valves and 20 pumps, and so does every mixture of these two plans. The solver returns one of them and usually does not say that there are others. In practice this is good news. You can choose among equal plans by something that is not in the model.
+
+*Infeasible.* No plan satisfies all limits. Suppose Apex promised 30 valves and 30 pumps. Then assembly needs at least $30 + 2 \times 30 = 90$ hours, and there are 80. No cleverness helps, because the promises contradict the hours. A person sees this in a small model. In a large one the contradiction can involve ten limits, each of them reasonable.
+
+*Unbounded.* There are plans of any value. Nobody can earn unlimited money, so this says nothing about the world. It says that the model is wrong. Usually a limit is missing, a sign is turned around, or something can be bought for less than it brings, without a limit.
+
+Is that all? For linear programs it is, and <Ref to="LP-04#fundamental" /> proves it. It would not be true if we allowed strict inequalities. Look for the largest $x$ with $x < 1$. There are plans, and none is above 1, and yet no plan is best: after 0.9 comes 0.99, and after that 0.999. The set has an edge that does not belong to it. This is why every limit in a linear program is $\le$, $\ge$ or $=$. If someone tells you "less than 100 hours", ask how much less.
+
+<PythonCode file="endings.py" />
+
+The third line deserves attention. Someone typed $2x_1 - x_2 \le 100$ instead of $2x_1 + x_2 \le 100$. The solver does not complain. It says "optimal" and returns 56 valves and 12 pumps with 2,840 USD, more than the true best. But this plan needs $2 \times 56 + 12 = 124$ machine hours. The word "optimal" is a statement about the model that you typed. Whether the model says what you mean is your part. In the last line the assembly limit is gone as well, and now the solver finds a way to unlimited profit: each pump seems to *free* a machine hour.
+
+## In code
+
+The first program that you should write for any model is not a solver. It is a checker, which takes a plan and says what it does. It is short, needs no library, and you do not have to trust it, because you can read it.
+
+<PythonCode file="check_plan.py" />
+
+It accepts a plan from any source: your own idea, last week's plan, a competitor's software, a solver. The small tolerance is there because solvers calculate with rounded numbers, and a limit of 100 may come out as 100.0000000001. If the checker gets the *original* data, and not the ones that were given to the solver, it catches the wrong sign at once: 56 valves and 12 pumps leave −24 machine hours.
+
+The feed mill in a professional library looks almost like the model on paper:
+
+<PythonCode file="feed.py" />
+
+Notice what is separate. The data stand at the top, in the units in which people know them. The limits are written once and work for any number of ingredients. If the mill adds barley, one line changes. <Ref to="SOL-02" /> goes on from here.
+
+## In practice
+
+*Most of the work is before the algebra.* The hard questions are what may be decided, by whom, and until when. "How many valves?" is a different model if the material has been ordered already. Ask what the plan would look like on paper, and who would use it on Monday morning. The variables are the blanks in that paper.
+
+*Use the money that changes.* The objective should contain what depends on the decision and nothing else. The rent of the workshop is due in any case. It does not matter whether you include it, but a "profit per valve" in which the rent has been divided among the valves gives wrong plans. If rent is 1,000 USD and 50 valves carry 20 USD each, the model believes that not making a valve saves 20 USD. It does not.
+
+*A wish is not a limit.* People say "must" when they mean "should". Each wish that is written as a hard limit makes infeasibility more likely. If it may be broken for a price, give it a price. <Ref to="LP-06" /> shows how.
+
+*Test the model with plans that you know.* Put in last week's real plan. If the checker calls it infeasible, the model is wrong, not last week. If it is feasible and the profit does not match the books, find out why. This test finds more mistakes than any other.
+
+*Keep the numbers in a similar size.* Tons in one row and grams in another give coefficients from 0.001 to 1,000,000. Solvers work with rounded numbers and may then treat a real violation as a rounding error. <Ref to="LP-10" /> explains what happens there.
+
+<CommonMistake title="Mistakes in first models">
+- *Averaging percentages.* A mixture of 8 and 48 percent is not 28 percent, unless the amounts are equal. Count kilograms.
+- *A variable per product and not per decision.* If a product can be made on two machines, there are two decisions.
+- *Mixing periods.* The machine hours are per week and the demand per month. The units catch it, if they are written down.
+- *Forgetting that amounts are not negative.* Many programs assume it, some do not. State it.
+- *Multiplying by something that can be negative.* When you clear a fraction, the denominator must be positive for every plan. Otherwise the inequality turns around.
+</CommonMistake>
+
+## In a product
+
+Suppose you sell planning software to workshops like Apex. The solver call is one line. What the customer pays for is around it.
+
+They type or import hours and orders, not coefficients. So the program builds the rows, and the units live in the program and not in the user's head. When the answer comes, they need three things: the plan in their own words, what it leaves unused, and what stops it. "40 valves and 20 pumps. Machines and assembly are both full" is a complete message.
+
+And when there is no plan? "Infeasible" is the moment when a customer decides whether your tool is useful. The program knows which promises were made and how many hours there are. So it can say: "The orders need 90 assembly hours, and there are 80." To find the limits that contradict each other in a large model is a job in itself, and <Ref to="SOL-08" /> shows how solvers help.
+
+Last, run the checker on every plan before you show it, with the data as the customer entered them. One plan that breaks a limit costs more trust than a hundred good plans have earned.
+
+## At the whiteboard
+
+If someone asks what a linear program is, start with the workshop and not with matrices.
+
+"I have to choose some amounts. Each unit uses a fixed quantity of every resource and brings a fixed amount of money, whatever else I make. The resources are limited. I want the amounts that bring the most. If all of that is true, the problem is a linear program, and then there are methods that find the best amounts and prove it, even with very many products."
+
+Then expect these questions.
+
+*When is it not linear?* When a unit does not always cost or bring the same: setup costs, discounts that grow with the amount, products that influence each other. I check it with two questions. Does twice as much do twice as much? Do two plans together do what they do separately?
+
+*Can you still use it then?* If returns fall, yes, by splitting the variable into pieces. If they rise, or if there is an "if", I need whole-number variables. And a linear program always gives a bound.
+
+*Why not round?* With large amounts, I do. With a few trucks, no rounding may even be feasible, and the best whole plan can be somewhere else.
+
+*What does unbounded tell you?* That I made a mistake. Money is never unlimited, so a limit is missing or a sign is wrong.
+
+*How do you know that a plan is optimal?* From a proof that covers all plans, like the one with the factors 10 and 20. A solver has such factors too, and I can ask for them.
+
+## What to remember
 
 <ChapterSummary>
-- LP assumes proportionality, additivity, divisibility (continuous variables), and certainty.
-- Slack ($s_i$) measures unused capacity; surplus ($e_i$) measures excess above a $\ge$ requirement.
-- Unbounded LPs in practice always signal a missing capacity or demand limit.
+- A linear program has variables for what you decide, one linear objective, and finitely many linear limits with $\le$, $\ge$ or $=$.
+- Slack is what a plan leaves unused, and surplus is what it delivers beyond the requirement. A limit is binding when nothing is left.
+- A limit that is not binding at the best plan can be removed, and the plan stays best. This is true because everything is linear.
+- Linear means proportional and additive: twice as much does twice as much, and plans done together do what they do separately.
+- Falling returns can be written with extra variables. Rising returns and setup costs cannot.
+- Rounding a fractional plan can miss the best whole plan or break a limit. The linear program still gives a bound.
+- Percentages become linear when you count amounts instead of averaging.
+- A linear program is infeasible, unbounded, or has an optimal plan. "Optimal" speaks about the model that you typed.
 </ChapterSummary>
-
-<QuickCheck
-  question="If constraint 2x1 + x2 <= 10 has slack s1 = 4 at an optimal plan, what does this mean?"
-  options={[
-    "The constraint is violated by 4 units",
-    "The constraint is non-binding and 4 hours remain unused",
-    "The constraint must be removed",
-  ]}
-  correctIndex={1}
-  explanation="Positive slack (s1 > 0) means the resource limit is not tight—4 units of capacity sit idle."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Slack Calculation">
-At $(x_1, x_2) = (3, 4)$ in <Ref to="#two-product-lp" />, compute the slack on both constraints and the profit.
+<Exercise level="Beginner" title="What does this plan do?">
+Someone suggests 30 valves and 25 pumps. Is the plan feasible? Which limits are binding, what is the slack, and what is the profit? Is it possible to add one more valve? One more pump?
+
 <ExpandableSolution>
+Machines: $2 \times 30 + 25 = 85$ hours, slack 15. Assembly: $30 + 2 \times 25 = 80$ hours, slack 0. Both amounts are positive. So the plan is feasible, and only the assembly limit is binding. The profit is $1200 + 1250 = 2450$ USD.
 
-#### 1. Intuition & Geometric Meaning
-Geometrically, $(x_1, x_2) = (3, 4)$ sits right at the corner where the Carpentry boundary line $2x_1 + x_2 = 10$ meets the Finishing boundary line $x_1 + 2x_2 = 11$. Economically, **slack** measures idle workshop capacity: when $s_i = 0$, the workshop has $0$ unused hours in department $i$, meaning that resource is a **bottleneck** running at $100\%$ utilization.
+One more valve would need one more assembly hour, and one more pump two. There is none, so neither is possible, although 15 machine hours are idle.
 
-#### 2. Symbols & Units
-- $x_1 = 3\text{ desks}$, $x_2 = 4\text{ tables}$ (decision variables).
-- $s_1 \ge 0$ (unused Carpentry hours, in $\text{hr}$); $s_2 \ge 0$ (unused Finishing hours, in $\text{hr}$).
-- $Z$ (total profit, in $\text{USD}$), with margins $c_1 = 40\text{ USD/desk}$ and $c_2 = 30\text{ USD/table}$.
-
-#### 3. Step-by-Step Calculations
-1. **Carpentry slack ($s_1$):** Rewrite $2x_1 + x_2 \le 10$ as $2x_1 + x_2 + s_1 = 10$:
-   $$s_1 = 10 - (2x_1 + x_2) = 10 - \bigl(2(3) + 4\bigr) = 10 - (6 + 4) = 0\text{ hr}.$$
-   Since $s_1 = 0$, Carpentry is **binding** ($100\%$ utilized).
-2. **Finishing slack ($s_2$):** Rewrite $x_1 + 2x_2 \le 11$ as $x_1 + 2x_2 + s_2 = 11$:
-   $$s_2 = 11 - (x_1 + 2x_2) = 11 - \bigl(3 + 2(4)\bigr) = 11 - (3 + 8) = 0\text{ hr}.$$
-   Since $s_2 = 0$, Finishing is also **binding**.
-3. **Total Profit ($Z$):**
-   $$Z = 40x_1 + 30x_2 = 40(3) + 30(4) = 120 + 120 = 240\text{ USD}.$$
-
-#### 4. Verification
-All non-negativity conditions hold ($x_1 = 3 \ge 0$, $x_2 = 4 \ge 0$, $s_1 = 0 \ge 0$, $s_2 = 0 \ge 0$), and plugging back into the equality forms confirms $2(3) + 4 + 0 = 10$ and $3 + 2(4) + 0 = 11$.
-
+That does not make the plan the best one. A *trade* is possible: one pump less gives back 2 assembly hours, enough for 2 valves. The profit changes by $80 - 50 = 30$ USD, and the machines need $4 - 1 = 3$ hours more. The 15 idle hours allow 5 such trades, and they lead to 40 valves and 20 pumps.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Surplus Calculation">
-Given $3x_1 + 2x_2 \ge 18$ at $(x_1, x_2) = (4, 5)$, compute the surplus $e$.
+<Exercise level="Beginner" title="Which sentences are linear?">
+Write each sentence as linear limits for the workshop, or explain why it cannot be done.
+
+1. At least twice as many pumps as valves.
+2. The profit must be at least 44 USD per piece on average.
+3. If any pumps are made at all, then at least 10.
+4. No more than 30 pieces of the two products together may be left over from the 60 that are planned.
+
 <ExpandableSolution>
+1. $x_2 \ge 2x_1$, or $2x_1 - x_2 \le 0$. It is easy to put the 2 on the wrong side. Test it with a plan: 10 valves and 20 pumps should just be allowed, and $2 \times 10 - 20 = 0$ is.
 
-#### 1. Intuition & Geometric Meaning
-A $\ge$ constraint acts as a **floor** (such as a minimum production quota or dietary requirement). Geometrically, $(4, 5)$ lies strictly inside the feasible half-space $3x_1 + 2x_2 \ge 18$, away from the boundary line $3x_1 + 2x_2 = 18$. Economically, **surplus** measures how far our plan over-achieves above the required minimum.
+2. The average is $(40x_1 + 50x_2)/(x_1 + x_2)$. The number of pieces is not negative, so multiply: $40x_1 + 50x_2 \ge 44x_1 + 44x_2$, that is $-4x_1 + 6x_2 \ge 0$.
 
-#### 2. Symbols & Units
-- $x_1 = 4$, $x_2 = 5$ (activity levels, in units).
-- Left-hand side coefficients $a_1 = 3$, $a_2 = 2$ (requirement units per unit of $x_1, x_2$); right-hand side $b = 18$ (minimum required units).
-- $e \ge 0$ (surplus above the $18$-unit floor, in requirement units).
+3. Not linear. Suppose there were such limits. They would allow 0 pumps and 10 pumps, with the same number of valves. Along the straight way between two allowed plans, every linear limit stays satisfied, as in the proof of <Ref to="#not-binding" />. So 5 pumps would be allowed as well. The sentence forbids it.
 
-#### 3. Step-by-Step Calculations
-1. **Convert the $\ge$ inequality to equality form:** Subtract the non-negative surplus $e \ge 0$:
-   $$3x_1 + 2x_2 - e = 18 \implies e = (3x_1 + 2x_2) - 18.$$
-2. **Evaluate the left-hand side at $(4, 5)$:**
-   $$3(4) + 2(5) = 12 + 10 = 22\text{ units}.$$
-3. **Compute the surplus:**
-   $$e = 22 - 18 = 4\text{ units}.$$
-
-#### 4. Verification
-Checking the equality form gives $3(4) + 2(5) - 4 = 22 - 4 = 18$, and $e = 4 > 0$ confirms the constraint is feasible and **non-binding** (exceeded by $4$ units).
-
+4. If 60 pieces are planned, then $60 - x_1 - x_2$ are missing. "At most 30" gives $60 - x_1 - x_2 \le 30$, that is $x_1 + x_2 \ge 30$. The sentence is long, but the limit is simple. Always ask first which number is meant.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Detecting Infeasibility">
-Is the LP $\max \; x_1 + x_2$ subject to $x_1 + x_2 \le 4$, $x_1 \ge 3$, $x_2 \ge 2$ feasible? Explain.
+<Exercise level="Intermediate" title="A proof of your own">
+Maximize $5x_1 + 4x_2$ subject to $x_1 + x_2 \le 6$, $2x_1 + x_2 \le 9$ and $x_1, x_2 \ge 0$. Find a plan with both limits binding, and prove that it is optimal.
+
 <ExpandableSolution>
+*The plan.* Subtract the first equation from the second: $x_1 = 9 - 6 = 3$, and then $x_2 = 3$. The value is $15 + 12 = 27$.
 
-#### 1. Intuition & Geometric Meaning
-In the $(x_1, x_2)$-plane, $x_1 + x_2 \le 4$ restricts us to the lower-left triangle below the line $x_1 + x_2 = 4$, whereas $x_1 \ge 3$ and $x_2 \ge 2$ restrict us to the upper-right quadrant anchored at $(3, 2)$. Because the corner $(3, 2)$ already sits strictly above the line $x_1 + x_2 = 4$ (since $3 + 2 = 5 > 4$), the two regions do not overlap at all—their intersection is empty! Economically, the minimum commitments ($3$ and $2$) demand more total resources ($5$) than the available budget ($4$).
+*The proof.* We look for factors $y_1$ and $y_2$, zero or more, so that $y_1$ times the first limit plus $y_2$ times the second has the objective on its left side:
 
-#### 2. Symbols & Units
-- $x_1, x_2 \ge 0$ (decision quantities, in units).
-- Slack $s_1 \ge 0$ for $x_1 + x_2 + s_1 = 4$; surpluses $e_2, e_3 \ge 0$ for $x_1 - e_2 = 3$ and $x_2 - e_3 = 2$.
+$$
+\begin{aligned}
+y_1 + 2y_2 &= 5 \\
+y_1 + y_2 &= 4.
+\end{aligned}
+$$
 
-#### 3. Step-by-Step Algebraic Proof
-1. **Direct inequality contradiction:** Add the two lower-bound constraints together:
-   $$x_1 \ge 3 \quad \text{and} \quad x_2 \ge 2 \implies x_1 + x_2 \ge 3 + 2 = 5.$$
-   Comparing this with the upper-bound constraint $x_1 + x_2 \le 4$ forces:
-   $$5 \le x_1 + x_2 \le 4 \implies 5 \le 4,$$
-   which is impossible.
-2. **Slack/Surplus algebraic proof:** Subtract $x_1 - e_2 = 3$ and $x_2 - e_3 = 2$ from $x_1 + x_2 + s_1 = 4$:
-   $$(x_1 + x_2 + s_1) - (x_1 - e_2) - (x_2 - e_3) = 4 - 3 - 2 \implies s_1 + e_2 + e_3 = -1.$$
-   Because $s_1, e_2, e_3 \ge 0$, their sum must be $\ge 0$, contradicting $-1$.
+Subtracting gives $y_2 = 1$, and then $y_1 = 3$. So for every feasible plan
 
-#### 4. Verification
-Combining the three constraints in plain algebra—taking $1 \times (\text{budget cap})$ minus $1 \times (\text{each minimum quota})$—eliminates $x_1$ and $x_2$ completely and leaves $0 \le 4 - 3 - 2 = -1$. This simple weighted combination serves as an ironclad proof that no valid plan exists (in <Ref to="LP-08" />, we formalize such proofs as **Farkas infeasibility certificates** via LP Duality): the LP is **infeasible**.
+$$
+5x_1 + 4x_2 = 3(x_1 + x_2) + (2x_1 + x_2) \le 3 \times 6 + 9 = 27.
+$$
 
+Our plan reaches 27, so it is optimal. The factors were found from two equations, one for each product. If one of them had been negative, the argument would have failed, because multiplying by a negative number turns an inequality around. Then the plan with both limits binding would not have been the best.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Transportation Model Formulation">
-Two plants (supplies $50, 70$) ship to two stores (demands $40, 80$) at unit costs $c_{11}=4, c_{12}=6, c_{21}=5, c_{22}=3$. Formulate the LP.
+<Exercise level="Intermediate" title="Promises that cannot be kept">
+A budget allows $x_1 + x_2 \le 4$. Two departments insist on $x_1 \ge 3$ and $x_2 \ge 2$. Prove that there is no plan. What is the smallest budget with a plan? If each limit may be broken a little, which breaches are enough?
+
 <ExpandableSolution>
+Add the two demands: $x_1 + x_2 \ge 5$. Together with the budget this says $5 \le x_1 + x_2 \le 4$, which is impossible for any numbers. So the problem is infeasible. The budget has to be at least 5, and with 5 there is exactly one plan, $(3, 2)$.
 
-#### 1. Intuition & Network Meaning
-Each shipping lane $(i, j)$ from Plant $i$ to Store $j$ carries a flow $x_{ij}$ that consumes capacity at Plant $i$ and satisfies demand at Store $j$. Notice that total supply ($50 + 70 = 120$ units) equals total demand ($40 + 80 = 120$ units): the network is **balanced**, meaning every plant will ship $100\%$ of its supply in any feasible schedule.
-
-#### 2. Symbols & Units
-- Decision variables: $x_{ij} \ge 0$ (units shipped from Plant $i \in \{1, 2\}$ to Store $j \in \{1, 2\}$).
-- Unit shipping costs: $c_{11} = 4$, $c_{12} = 6$, $c_{21} = 5$, $c_{22} = 3$ ($\text{USD/unit}$).
-- Total shipping cost: $Z$ ($\text{USD}$); plant supplies $50, 70$ ($\text{units}$); store demands $40, 80$ ($\text{units}$).
-
-#### 3. Step-by-Step Formulation
-1. **Objective Function (minimize total shipping cost in USD):**
-   $$\min \; Z = 4x_{11} + 6x_{12} + 5x_{21} + 3x_{22}.$$
-2. **Plant Supply Constraints (cannot ship more than available supply):**
-   $$x_{11} + x_{12} \le 50 \quad (\text{Plant 1}), \qquad x_{21} + x_{22} \le 70 \quad (\text{Plant 2}).$$
-3. **Store Demand Constraints (must meet exact store demand):**
-   $$x_{11} + x_{21} = 40 \quad (\text{Store 1}), \qquad x_{12} + x_{22} = 80 \quad (\text{Store 2}).$$
-4. **Non-Negativity:**
-   $$x_{11}, \, x_{12}, \, x_{21}, \, x_{22} \ge 0.$$
-
-#### 4. Verification & Sample Optimal Check
-Summing the two demand equalities gives total flow $x_{11} + x_{12} + x_{21} + x_{22} = 40 + 80 = 120$, while summing the supply limits gives $\le 50 + 70 = 120$, confirming both supply slacks must equal $0$ ($s_1 = s_2 = 0$). Routing via the cheapest arcs—$x_{11} = 40$, $x_{12} = 10$, $x_{21} = 0$, $x_{22} = 70$—satisfies all four row balances ($40 + 10 = 50$, $0 + 70 = 70$, $40 + 0 = 40$, $10 + 70 = 80$) with $x_{ij} \ge 0$ and total cost $4(40) + 6(10) + 5(0) + 3(70) = 160 + 60 + 210 = 430\text{ USD}$.
-
+If the budget is exceeded by $u$ and the demands are missed by $v$ and $w$, the limits read $x_1 + x_2 \le 4 + u$, $x_1 \ge 3 - v$ and $x_2 \ge 2 - w$. Adding as before gives $5 - v - w \le 4 + u$, so $u + v + w \ge 1$. Any breaches with a total of 1 are enough. Which one is chosen is a question of prices or of politics, not of mathematics.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Multiple Optimal Solutions Condition">
-In <Ref to="#two-product-lp" />, if profit changes to $40x_1 + c_2 x_2$, what value of $c_2$ makes the entire Carpentry edge $2x_1 + x_2 = 10$ optimal?
+<Exercise level="Advanced" title="Is it worth preparing the line?">
+Preparing the pump line costs $F$ USD, as in the text, and pumps are made only after it has been paid. For which $F$ should Apex make pumps? Then suppose that the valve line needs a preparation for the same price. What is the best plan for each $F$ now?
+
 <ExpandableSolution>
+*Only the pumps need it.* There are two cases, and within each the problem is linear. Without the line, $x_2 = 0$ and the best is 50 valves for 2,000 USD. With the line, the cost is paid whatever the plan is, so the best plan is the old one, for $2600 - F$. Pumps are worth it as long as $2600 - F \ge 2000$, that is, up to $F = 600$.
 
-#### 1. Intuition & Geometric / Economic Meaning
-Think of a line of constant profit $40x_1 + c_2 x_2 = Z_0$ (an **iso-profit line**) sliding outward across the feasible region as target profit $Z_0$ rises. For the **entire** Carpentry edge $2x_1 + x_2 = 10$ to tie for maximum profit, the iso-profit line must lie completely flush against that edge—meaning both lines have the **exact same slope** (and profit increases outward away from $(0,0)$, requiring $c_2 > 0$). Economically, every Carpentry hour must earn the exact same profit whether spent on Desks or Tables, so trading Desks for Tables along the Carpentry frontier leaves total profit unchanged!
+*Both lines need it.* Now there are four cases: both lines for $2600 - 2F$, only valves for $2000 - F$, only pumps for $2000 - F$, or nothing for 0. Both lines are best while $2600 - 2F \ge 2000 - F$, again up to $F = 600$. After that a single line is best, and valves and pumps are equally good. When $F$ is above 2,000, doing nothing is best.
 
-#### 2. Symbols & Units
-- $x_1$ (desks), $x_2$ (tables), $c_1 = 40\text{ USD/desk}$, $c_2$ ($\text{USD/table}$).
-- Carpentry boundary: $2x_1 + x_2 = 10$ ($\text{hr}$).
-- Iso-profit line: $40x_1 + c_2 x_2 = Z_0$ ($\text{USD}$).
-
-#### 3. Step-by-Step Calculations
-1. **Rewrite both lines in slope-intercept form ($x_2 = m x_1 + k$):**
-   - Carpentry edge: $x_2 = 10 - 2x_1 \implies \text{slope} = -2$.
-   - Iso-profit line: $x_2 = \frac{Z_0}{c_2} - \frac{40}{c_2} x_1 \implies \text{slope} = -\frac{40}{c_2}$.
-2. **Match slopes (with $c_2 > 0$ so higher $x_1, x_2$ increases profit):**
-   $$-\frac{40}{c_2} = -2 \implies c_2 = 20\text{ USD/table}.$$
-3. **Economic sanity check (profit per Carpentry hour):** Desks earn $40 / 2 = 20\text{ USD/Carpentry hr}$ and Tables earn $20 / 1 = 20\text{ USD/Carpentry hr}$. Because both products pay identically per hour of the bottleneck, any mix along $2x_1 + x_2 = 10$ earns the exact same profit! (In vector terms, the objective coefficients $[40, c_2]$ are proportional to the Carpentry row $[2, 1]$ with multiplier $20\text{ USD/hr}$, the Carpentry shadow price we will explore in <Ref to="LP-08" />.)
-
-#### 4. Verification
-With $Z = 40x_1 + 20x_2$, evaluate all four corners of <Ref to="#two-product-lp" />:
-- Origin $(0, 0)$: $Z = 0\text{ USD}$.
-- Carpentry intercept $(5, 0)$: $Z = 40(5) + 20(0) = 200\text{ USD}$ (Carpentry $10 \le 10$, Finishing $5 \le 11$).
-- Intersection $(3, 4)$: $Z = 40(3) + 20(4) = 120 + 80 = 200\text{ USD}$ (Carpentry $10 \le 10$, Finishing $11 \le 11$).
-- Finishing intercept $(0, 5.5)$: $Z = 40(0) + 20(5.5) = 110\text{ USD}$.
-Both endpoints $(5, 0)$ and $(3, 4)$ tie for the maximum $Z^* = 200\text{ USD}$, so every point $\theta(5, 0) + (1 - \theta)(3, 4)$ for $\theta \in [0, 1]$ along the Carpentry edge is optimal!
-
+The number of cases doubles with every product. With 30 products there are more than a billion. Going through all cases is hopeless, and <Ref to="IP-05" /> shows how to avoid it.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="LP-03" /> draws problems with two variables, and shows why the best plan sits in a corner.
+- <Ref to="LP-04" /> brings every linear program into one form and proves the statements about corners.
+- <Ref to="LP-08" /> explains the factors 10 and 20.
+- Hillier and Lieberman<Cite source="hillier-lieberman" /> have many first models from industry. Bertsimas and Tsitsiklis<Cite source="bertsimas-tsitsiklis-1997" /> are the next step for readers who like proofs.
