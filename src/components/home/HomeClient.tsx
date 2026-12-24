@@ -186,12 +186,25 @@ const TAXONOMY_ROWS = [
       { label: `${ch("APP-01")}: Inventory Optimization`, slug: "inventory-optimization" },
       { label: `${ch("UNC-02")}: Stochastic & Robust`, slug: "stochastic-and-robust-optimization" },
       { label: `${ch("BIG-01")}: Decomposition`, slug: "decomposition-and-large-scale-optimization" },
-      { label: `${ch("STO-01")}: Queuing & MDPs`, slug: "markov-chains-queuing-and-mdps" },
+      { label: `${ch("STO-01")}: Markov Chains & MDPs`, slug: "markov-chains-queuing-and-mdps" },
       { label: `${ch("STO-03")}: Queues`, slug: "queues-you-can-solve-exactly" },
     ],
   },
   {
     num: "07",
+    name: "Steps, Rivals & Heuristics",
+    bg: "#a5f3fc",
+    pain: "Replacement dates, pricing rivals & huge routing plans",
+    summary: "Decisions made one after the other, decisions against somebody who decides too, several goals at once, and good plans when a proof takes too long.",
+    meta: "Bellman: V(s) = max [ r(s, a) + V(next s) ]",
+    links: [
+      { label: `${ch("DYN-01")}: Dynamic Programming`, slug: "dynamic-programming-and-bellman-optimality" },
+      { label: `${ch("GAM-04")}: Games & Goals`, slug: "game-theory-goal-and-multi-objective-optimization" },
+      { label: `${ch("BIG-06")}: Heuristics`, slug: "metaheuristics-and-routing-heuristics" },
+    ],
+  },
+  {
+    num: "08",
     name: "Opt SaaS",
     bg: "#fdba74",
     pain: "Fragile spreadsheets & multi-team ERP planning",
@@ -199,6 +212,7 @@ const TAXONOMY_ROWS = [
     meta: "Stack: FastAPI + HiGHS / PuLP / CVXPY + Postgres",
     links: [
       { label: `${ch("PROD-03")}: Service Architecture`, slug: "end-to-end-optimization-saas-project" },
+      { label: `${ch("PROD-05")}: Customers & Bills`, slug: "production-saas-billing-workers-and-iis-ux" },
       { label: `${ch("PROD-09")}: Build a Micro-SaaS`, slug: "four-shippable-or-micro-saas-blueprints" },
       { label: `${ch("PROD-14")}: End-to-End SaaS Project`, slug: "optimization-saas-from-math-to-production" },
     ],
@@ -206,12 +220,12 @@ const TAXONOMY_ROWS = [
 ];
 
 const NOTATION_GLOSSARY = [
-  { sym: "x ∈ ℝⁿ, ℤⁿ, {0,1}", name: "Decision Variables", desc: "Unknown quantities chosen by the solver: continuous amounts (ℝ), whole units (ℤ), or yes/no switches ({0,1})." },
-  { sym: "cᵀx", name: "Linear Objective", desc: "Weighted sum c₁x₁ + c₂x₂ + ... measuring weekly profit (maximize) or total cost (minimize)." },
-  { sym: "Ax ≤ b", name: "Resource Constraints", desc: "Machine hours, budget caps, or warehouse limits; sᵢ = bᵢ − aᵢᵀx measures idle leftover slack." },
-  { sym: "y* (duals)", name: "Shadow Prices", desc: "Extra profit gained per +1 unit of bottleneck resource bᵢ; automatically $0 whenever slack sᵢ > 0." },
-  { sym: "∇f(x), KKT", name: "Slope & Balance Rules", desc: "Gradient slope vector of a curved function; KKT checks when curved slopes balance constraint boundaries." },
-  { sym: "∇²f(x) ⪰ 0, E[·]", name: "Bowl Shape & Scenarios", desc: "Positive semidefinite Hessian curves upward in all directions (local = global); E[·] averages across random scenarios." },
+  { sym: "x ∈ ℝⁿ, ℤⁿ, {0,1}", name: "Decision Variables", id: "START-02", slug: "mathematics-of-decision-making", desc: "Unknown quantities chosen by the solver: continuous amounts (ℝ), whole units (ℤ), or yes/no switches ({0,1})." },
+  { sym: "cᵀx", name: "Linear Objective", id: "LP-01", slug: "introduction-to-linear-programming", desc: "Weighted sum c₁x₁ + c₂x₂ + ... measuring weekly profit (maximize) or total cost (minimize)." },
+  { sym: "Ax ≤ b", name: "Resource Constraints", id: "FND-04", slug: "geometry-of-optimization", desc: "Machine hours, budget caps, or warehouse limits; sᵢ = bᵢ − aᵢᵀx measures idle leftover slack." },
+  { sym: "y* (duals)", name: "Shadow Prices", id: "LP-08", slug: "duality-theory", desc: "Extra profit gained per +1 unit of bottleneck resource bᵢ; automatically $0 whenever slack sᵢ > 0." },
+  { sym: "∇f(x), KKT", name: "Slope & Balance Rules", id: "NLP-05", slug: "constrained-nonlinear-optimization", desc: "Gradient slope vector of a curved function; KKT checks when curved slopes balance constraint boundaries." },
+  { sym: "∇²f(x) ⪰ 0, E[·]", name: "Bowl Shape & Scenarios", id: "FND-06", slug: "convexity-the-most-important-bridge", desc: "Positive semidefinite Hessian curves upward in all directions (local = global); E[·] averages across random scenarios." },
 ];
 
 const PIPELINE_STAGES = [
@@ -220,8 +234,8 @@ const PIPELINE_STAGES = [
     title: "Real Problem",
     desc: "Identify decisions, trade-offs & bottlenecks",
     pills: [
-      { label: `${refText("part:foundations")}: Foundations`, color: "#5eead4" },
-      { label: `${refText("part:case-studies")}: Case Studies`, color: "#fdba74" },
+      { label: `${refText("part:foundations")}: Foundations`, color: "#5eead4", slug: "history-of-operations-research" },
+      { label: `${refText("part:case-studies")}: Case Studies`, color: "#fdba74", slug: "project-production-and-manufacturing" },
     ],
     detail: "Start with an operational bottleneck—never a bare formula. Separate controllable decisions from fixed parameters.",
     chapters: [
@@ -234,9 +248,9 @@ const PIPELINE_STAGES = [
     title: "Math Model",
     desc: "Variables, objective & tight constraints",
     pills: [
-      { label: `${refText("part:linear-programming")}: LP`, color: "#c4b5fd" },
-      { label: `${refText("part:integer-programming")}: MILP`, color: "#86efac" },
-      { label: `${refText("part:nonlinear-programming")}: NLP`, color: "#93c5fd" },
+      { label: `${refText("part:linear-programming")}: LP`, color: "#c4b5fd", slug: "introduction-to-linear-programming" },
+      { label: `${refText("part:integer-programming")}: MILP`, color: "#86efac", slug: "binary-decision-variables" },
+      { label: `${refText("part:nonlinear-programming")}: NLP`, color: "#93c5fd", slug: "why-nonlinear-programming" },
     ],
     detail: "Translate business rules into tight equations. Check units, convexity, and Big-M bounds before writing code.",
     chapters: [
@@ -250,8 +264,8 @@ const PIPELINE_STAGES = [
     title: "Relaxation",
     desc: "Drop integrality to bound the optimum",
     pills: [
-      { label: "LP Relaxation", color: "#fcd34d" },
-      { label: "Valid Cuts", color: "#f9a8d4" },
+      { label: "LP Relaxation", color: "#fcd34d", slug: "lp-relaxation" },
+      { label: "Valid Cuts", color: "#f9a8d4", slug: "cutting-plane-methods" },
     ],
     detail: "LP relaxations and cutting planes compute provable dual bounds without brute-force enumeration.",
     chapters: [
@@ -264,8 +278,8 @@ const PIPELINE_STAGES = [
     title: "Solver Engine",
     desc: "Simplex, Branch & Cut, Interior-Point, SQP",
     pills: [
-      { label: "HiGHS / CBC", color: "#5eead4" },
-      { label: "IPOPT / CVXPY", color: "#93c5fd" },
+      { label: "HiGHS / CBC", color: "#5eead4", slug: "the-python-optimization-ecosystem" },
+      { label: "IPOPT / CVXPY", color: "#93c5fd", slug: "nonlinear-optimization-algorithms-and-solvers" },
     ],
     detail: "Presolve, basis pivots, tree search, or Newton-KKT steps execute inside isolated Python/C++ solver kernels.",
     chapters: [
@@ -279,8 +293,8 @@ const PIPELINE_STAGES = [
     title: "Duals & Debug",
     desc: "Shadow prices, sensitivity & IIS diagnosis",
     pills: [
-      { label: "Duality", color: "#c4b5fd" },
-      { label: "IIS Debugging", color: "#fdba74" },
+      { label: "Duality", color: "#c4b5fd", slug: "duality-theory" },
+      { label: "IIS Debugging", color: "#fdba74", slug: "solver-engineering-and-debugging" },
     ],
     detail: "Extract shadow prices to value scarce resources, or compute an Irreducible Infeasible Subsystem (IIS) when constraints clash.",
     chapters: [
@@ -294,16 +308,16 @@ const PIPELINE_STAGES = [
     title: "Opt SaaS",
     desc: "Async queues, APIs & scenario UI",
     pills: [
-      { label: "FastAPI", color: "#86efac" },
-      { label: "Workers & Postgres", color: "#fcd34d" },
+      { label: "FastAPI", color: "#86efac", slug: "end-to-end-optimization-saas-project" },
+      { label: "Workers & Postgres", color: "#fcd34d", slug: "production-saas-billing-workers-and-iis-ux" },
     ],
     detail: "Wrap the reusable optimization engine in FastAPI, a job table with workers, versioned Postgres datasets, and scenario comparison views.",
     chapters: [
-      { label: `${ch("CASE-02")}: Facility & VRP`, slug: "project-warehouse-location-and-vrp" },
-        { label: `${ch("CASE-03")}: Inventory SaaS`, slug: "project-inventory-and-workforce" },
-        { label: `${ch("PROD-14")}: End-to-End SaaS`, slug: "optimization-saas-from-math-to-production" },
-        { label: `${ch("PROD-05")}: Billing & Workers`, slug: "production-saas-billing-workers-and-iis-ux" },
-      ],
+      { label: `${ch("PROD-03")}: Service`, slug: "end-to-end-optimization-saas-project" },
+      { label: `${ch("PROD-05")}: Customers & Bills`, slug: "production-saas-billing-workers-and-iis-ux" },
+      { label: `${ch("PROD-09")}: CutOpt`, slug: "four-shippable-or-micro-saas-blueprints" },
+      { label: `${ch("PROD-14")}: End-to-End SaaS`, slug: "optimization-saas-from-math-to-production" },
+    ],
   },
 ];
 
@@ -349,6 +363,27 @@ const LAB_DIRECTORY = [
     desc: "Equalize marginal conversions per $1k across competing media channels.",
     slug: "case-studies-telecom-pricing-capital",
     accent: "#f9a8d4",
+  },
+  {
+    tag: `${ch("CASE-03")} · Stock & Shifts`,
+    title: "Orders and Shifts",
+    desc: "Plan the orders of four weeks and the people on three shifts, and test your plan against the solver.",
+    slug: "project-inventory-and-workforce",
+    accent: "#fdba74",
+  },
+  {
+    tag: `${ch("STO-03")} · Queues`,
+    title: "A Queue Beside Its Formula",
+    desc: "Watch people arrive and wait, and compare the measured wait with the formula.",
+    slug: "queues-you-can-solve-exactly",
+    accent: "#c4b5fd",
+  },
+  {
+    tag: `${ch("BIG-06")} · Heuristics`,
+    title: "Search by Small Steps",
+    desc: "Improve a delivery tour step by step, and see where the search gets stuck.",
+    slug: "metaheuristics-and-routing-heuristics",
+    accent: "#5eead4",
   },
 ];
 
@@ -428,6 +463,8 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
   const selectedPillar =
     PILLARS.find((p) => p.id === activePillar) || PILLARS[0];
   const selectedStageObj = PIPELINE_STAGES[activeStage];
+  const studioChapterId = studioTab === "job" || studioTab === "rush" ? "PROD-03" : "PROD-14";
+  const studioChapter = allChapters.find((c) => c.id === studioChapterId) ?? allChapters[0];
 
   return (
     <div className="min-h-screen text-ink">
@@ -602,10 +639,11 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
               {PILLARS.map((p) => {
                 const isActive = p.id === activePillar;
                 return (
-                  <button
+                  <Link
                     key={p.id}
-                    type="button"
-                    onClick={() => setActivePillar(p.id)}
+                    href={`/chapters/${p.slug}`}
+                    onMouseEnter={() => setActivePillar(p.id)}
+                    onFocus={() => setActivePillar(p.id)}
                     style={{
                       left: `${p.x}%`,
                       top: `${p.y}%`,
@@ -623,7 +661,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                     <div className="mt-0.5 text-[10px] font-medium whitespace-nowrap">
                       {p.name}
                     </div>
-                  </button>
+                  </Link>
                 );
               })}
             </div>
@@ -636,7 +674,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                 {selectedPillar.plainDesc}
               </p>
               <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-muted">
-                <span>FIG. 1 — Click any node to preview</span>
+                <span>FIG. 1 — Click a box to open its chapter</span>
                 <Link
                   href={`/chapters/${selectedPillar.slug}`}
                   style={{ backgroundColor: selectedPillar.color }}
@@ -651,7 +689,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
 
         {/* GUIDED CURRICULUM ROUTES & NOTATION CHEAT SHEET */}
         <section className="space-y-4">
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Link
               href="/chapters/history-of-operations-research"
               className="brutal-card p-4 hover:bg-[#5eead4]/15 transition-colors space-y-1.5"
@@ -675,27 +713,42 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                 {refText("part:python-solvers")} · Solver Engineering ({ch("SOL-01..SOL-08")})
               </div>
               <div className="font-serif text-lg font-bold text-ink">
-                Python Solvers &amp; IIS Debugging →
+                Python Solvers &amp; Debugging →
               </div>
               <p className="text-xs text-muted leading-relaxed">
                 Master SciPy/HiGHS, PuLP, Pyomo, OR-Tools, CVXPY, scaling hygiene, and Irreducible Infeasible Subsystem (IIS) troubleshooting.
               </p>
             </Link>
 
-            <a
-              href="#saas-studio"
+            <Link
+              href="/chapters/project-production-and-manufacturing"
               className="brutal-card p-4 hover:bg-[#93c5fd]/15 transition-colors space-y-1.5"
             >
               <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-sky-800 dark:text-sky-300">
-                {refText("part:case-studies..part:optimization-saas")} · Applied &amp; SaaS ({ch("CASE-01..PROD-14")})
+                {refText("part:case-studies")} · Applied ({ch("CASE-01..CASE-05")})
               </div>
               <div className="font-serif text-lg font-bold text-ink">
-                Case Studies &amp; opt_saas/ Studio ↓
+                Case Studies →
               </div>
               <p className="text-xs text-muted leading-relaxed">
-                Plan a workshop, delivery routes, shifts, and a portfolio yourself. Then explore every file of a service built with FastAPI and Postgres.
+                Plan a workshop, delivery routes, shifts, a battery and a portfolio yourself, and compare your plan with the solver.
               </p>
-            </a>
+            </Link>
+
+            <Link
+              href="/chapters/end-to-end-optimization-saas-project"
+              className="brutal-card p-4 hover:bg-[#fdba74]/15 transition-colors space-y-1.5"
+            >
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-orange-800 dark:text-orange-300">
+                {refText("part:optimization-saas")} · Products ({ch("PROD-03..PROD-14")})
+              </div>
+              <div className="font-serif text-lg font-bold text-ink">
+                Optimization SaaS →
+              </div>
+              <p className="text-xs text-muted leading-relaxed">
+                Turn a solver into a service with customers, limits and bills. Then build a complete small product, file by file.
+              </p>
+            </Link>
           </div>
 
           <details className="brutal-card px-4 py-3 text-xs">
@@ -704,12 +757,13 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
             </summary>
             <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 pt-2 border-t border-hairline">
               {NOTATION_GLOSSARY.map((item) => (
-                <div key={item.sym} className="rounded border border-hairline bg-paper/60 p-2.5">
+                <Link key={item.sym} href={`/chapters/${item.slug}`} className="block rounded border border-hairline bg-paper/60 p-2.5 transition-colors hover:border-[var(--border-color)]">
                   <div className="font-mono text-xs font-bold text-ink">
                     {item.sym} <span className="font-sans font-semibold text-muted">— {item.name}</span>
                   </div>
                   <p className="mt-1 text-[11px] leading-relaxed text-muted">{item.desc}</p>
-                </div>
+                  <div className="mt-1 font-mono text-[11px] font-semibold text-ink">{ch(item.id)} →</div>
+                </Link>
               ))}
             </div>
           </details>
@@ -725,7 +779,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
               Match the business problem to the right math
             </h2>
             <p className="mt-2 max-w-2xl text-sm sm:text-base text-muted">
-              Choosing the right mathematical formulation matters far more than tweaking solver flags. Click or hover any family to inspect its business problems and jump to the chapters.
+              Choosing the right mathematical formulation matters far more than tweaking solver flags. Click a family to open its first chapter, or pick one of the chapters in its row.
             </p>
           </div>
 
@@ -736,11 +790,11 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                 <div
                   key={row.num}
                   onMouseEnter={() => setActiveTaxRow(idx)}
-                  onClick={() => setActiveTaxRow(idx)}
+                  onFocus={() => setActiveTaxRow(idx)}
                   style={{
                     backgroundColor: active ? row.bg : "transparent",
                   }}
-                  className={`grid gap-3 px-4 py-4 transition-colors cursor-pointer md:grid-cols-[72px_185px_1fr] items-start md:items-center ${
+                  className={`relative grid gap-3 px-4 py-4 transition-colors md:grid-cols-[72px_185px_1fr] items-start md:items-center ${
                     active ? "text-slate-950" : "text-ink"
                   }`}
                 >
@@ -748,7 +802,10 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                     {row.num}
                   </div>
                   <div>
-                    <div className="font-serif text-xl font-bold leading-tight">{row.name}</div>
+                    {/* The link reaches over the whole row. The chapters in the row lie above it. */}
+                    <Link href={`/chapters/${row.links[0].slug}`} className="font-serif text-xl font-bold leading-tight after:absolute after:inset-0 after:content-['']">
+                      {row.name}
+                    </Link>
                     <div className={`font-mono text-[10px] mt-0.5 ${active ? "text-slate-800 font-semibold" : "text-muted"}`}>
                       {row.pain}
                     </div>
@@ -769,7 +826,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                         <Link
                           key={l.slug}
                           href={`/chapters/${l.slug}`}
-                          className={`rounded border px-2 py-0.5 font-semibold transition-colors ${
+                          className={`relative z-10 rounded border px-2 py-0.5 font-semibold transition-colors ${
                             active
                               ? "border-slate-950 bg-white/95 text-slate-950 hover:bg-white"
                               : "border-hairline bg-paper text-ink hover:border-[var(--border-color)]"
@@ -797,7 +854,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                 The 6-stage optimization pipeline
               </h2>
               <p className="mt-2 max-w-2xl text-sm text-muted">
-                Every consulting engagement and SaaS system moves from a messy business problem to an audited decision along this six-stage spine.
+                Every consulting engagement and SaaS system moves from a messy business problem to an audited decision along this six-stage spine. Click a stage or one of its colored tags to open the chapter.
               </p>
             </div>
             <button
@@ -816,11 +873,11 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
             {PIPELINE_STAGES.map((st, idx) => {
               const isSelected = idx === activeStage;
               return (
-                <button
+                <div
                   key={st.stage}
-                  type="button"
-                  onClick={() => setActiveStage(idx)}
-                  className={`brutal-card p-3.5 text-left transition-all flex flex-col justify-between min-h-[168px] ${
+                  onMouseEnter={() => setActiveStage(idx)}
+                  onFocus={() => setActiveStage(idx)}
+                  className={`brutal-card relative p-3.5 text-left transition-all flex flex-col justify-between sm:min-h-[168px] ${
                     isSelected
                       ? "!bg-[#141413] !text-white ring-2 ring-[#fcd34d]"
                       : "hover:-translate-y-0.5"
@@ -834,9 +891,9 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                     >
                       {st.stage}
                     </div>
-                    <div className="mt-1 font-serif text-base font-bold leading-tight">
-                      {st.title}
-                    </div>
+                    <Link href={`/chapters/${st.chapters[0].slug}`} className="mt-1 block font-serif text-base font-bold leading-tight after:absolute after:inset-0 after:content-['']">
+                      {st.title} →
+                    </Link>
                     <p
                       className={`mt-1.5 text-xs leading-snug ${
                         isSelected ? "text-zinc-300" : "text-muted"
@@ -848,16 +905,17 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
 
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {st.pills.map((pill) => (
-                      <span
+                      <Link
                         key={pill.label}
+                        href={`/chapters/${pill.slug}`}
                         style={{ backgroundColor: pill.color }}
-                        className="rounded border border-slate-950 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-950"
+                        className="relative z-10 rounded border border-slate-950 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-950 hover:underline"
                       >
                         {pill.label}
-                      </span>
+                      </Link>
                     ))}
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -896,11 +954,16 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
               See the polytope, shadow prices &amp; industrial labs in action
             </h2>
             <p className="mt-1 text-sm text-muted max-w-2xl">
-              Drag factory resources below to watch vertices, alternative-optimal edges, degeneracy kinks, and overtime ROI update live—or launch any specialized case-study simulator directly.
+              Move the hours and the profits of a small workshop, and watch its corners, its best plan and the worth of one more hour. Or open a chapter below and work on its case yourself.
             </p>
           </div>
 
           <LPFeasibleRegionViz />
+          <p className="font-mono text-xs">
+            <Link href="/chapters/graphical-solution-of-linear-programming" className="font-semibold text-ink underline underline-offset-4">
+              {ch("LP-03")} explains this picture →
+            </Link>
+          </p>
 
           <div id="labs" className="space-y-3 scroll-mt-20">
             <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted">
@@ -1119,6 +1182,12 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
               );
             })}
           </div>
+
+          <p className="font-mono text-xs">
+            <Link href={`/chapters/${studioChapter.slug}`} className="font-semibold text-ink underline underline-offset-4">
+              Read the chapter: {ch(studioChapter.id)}, {studioChapter.title} →
+            </Link>
+          </p>
 
           <div>
             {studioTab === "course" && <TwelveLessonCourse embedded />}
