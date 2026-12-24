@@ -71,6 +71,23 @@
         "scipy"
       ]
     },
+    "binary-decision-variables/huge_m.py": {
+      "of": "4bb9b1f0c6ea761e",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "binary-decision-variables/ovens.py": {
+      "of": "a12b412c10ea6468",
+      "needs": [
+        "pulp"
+      ]
+    },
+    "binary-decision-variables/rules_to_limits.py": {
+      "of": "cd984639e9abaf58",
+      "needs": []
+    },
     "calculus-for-optimization/autodiff.py": {
       "of": "9756395b687785d6",
       "needs": []

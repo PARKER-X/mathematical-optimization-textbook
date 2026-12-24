@@ -1,0 +1,5 @@
+# Saved by "npm run code". Do not edit. 4bb9b1f0c6ea761e
+M = 6e+01, presolve False: cost 580.00 switches 0.0000000 1.0000000 0.0000000
+M = 1e+04, presolve False: cost 580.00 switches 0.0000000 1.0000000 0.0000000
+M = 1e+08, presolve False: cost 120.00 switches 0.0000006 0.0000000 0.0000000
+M = 1e+08, presolve True : cost 580.00 switches 0.0000000 1.0000000 0.0000000

@@ -1,219 +1,377 @@
 ---
 id: IP-02
-title: "Binary Decision Variables"
+title: "Binary Variables and Logic"
 slug: "binary-decision-variables"
-description: "Encoding yes/no business rules, AND/OR logic, implications, mutual exclusivity, conditional constraints, indicator constraints, and Big-M pitfalls."
+description: "A baker's rules sound like this: if we open the beach stand, we need the kitchen. We turn such sentences into limits, one forbidden case at a time, connect switches with quantities, and see how a careless number lets a plan cheat."
 learningObjectives:
-  - "Translate logical rules (AND, OR, IF-THEN, XOR) into linear inequalities over {0, 1}."
-  - "Formulate fixed-charge activation constraints using tight Big-M bounds."
-  - "Explain why oversized Big-M values cripple Branch-and-Bound solvers."
+  - "Turn any rule about yes-or-no decisions into linear limits, and test the result with a truth table."
+  - "Connect a switch with a quantity: fixed costs, smallest batches, either-or limits and products."
+  - "Work out the smallest valid big M, and explain what goes wrong with a careless one."
+  - "Write rules over time, such as an oven that must stay on for at least three hours."
 prerequisites:
   - "[[IP-01|title]]"
 ---
 
-## 1. Binary Switches as Linear Algebra
+## A baker makes rules
 
-Let $z_A, z_B \in \{0, 1\}$ represent yes/no decisions:
-- **Mutual exclusivity (at most one):** $z_A + z_B \le 1$
-- **Implication ($B \implies A$):** $z_B \le z_A$
-- **At least one ($A \lor B$):** $z_A + z_B \ge 1$
-- **Fixed-charge activation ($x > 0 \implies z = 1$):** $0 \le x \le M z$
+Rosa runs a bakery and wants to open stands: at the beach, at the market, at the station. She tells us what they bring, and then she tells us the rules.
 
-| Logical Rule | Linear Encoding ($z \in \{0, 1\}$) | Meaning |
-| :--- | :--- | :--- |
-| **AND** ($z = z_A \land z_B$) | $z \le z_A, \; z \le z_B, \; z \ge z_A + z_B - 1$ | $z = 1$ iff both $A$ and $B$ hold |
-| **OR** ($A \lor B$) | $z_A + z_B \ge 1$ | At least one of $A, B$ is chosen |
-| **XOR** ($A \oplus B$) | $z_A + z_B = 1$ | Exactly one of $A, B$ is chosen |
-| **Implication** ($B \implies A$) | $z_B \le z_A$ | Selecting $B$ forces selecting $A$ |
-| **Indicator** ($z = 1 \implies a^T x \le b$) | $a^T x \le b + M(1 - z)$ | Activates linear rule only when $z = 1$ |
+1. The beach and the station have no oven. If we open one of them, we need the central kitchen.
+2. We have staff for at most two stands.
+3. If we open the beach and the market together, we need a second van.
+4. The city lets us use its logo only if we are at the market or at the station. We want the logo.
 
-## 2. The Big-M Trap (Interactive Experiment)
+None of these sentences has a number that you could put into a table. But each decision has only two outcomes, so we can count with them:
 
-<CommonMistake title="The Big-M Trap">
-Setting $M = 10^9$ in $x \le M z$ creates a loose LP relaxation where $z = 10^{-7}$ permits $x = 100$ without paying the fixed cost! Always derive the **tightest valid upper bound $M$** from machine capacity or demand.
-</CommonMistake>
+$$
+B = \begin{cases} 1 & \text{if we open the beach stand} \\ 0 & \text{if not} \end{cases}
+$$
 
-Drag $M$ from $8$ (tightest valid bound) to $1000$ below and watch the LP relaxation collapse:
+and in the same way $M$ for the market, $S$ for the station, $K$ for the kitchen and $V$ for the van. Such a variable is a switch. The surprising thing is how far you get with sums of switches.
+
+- $M + B + S$ is the *number* of stands. So rule 2 is $B + M + S \le 2$.
+- Rule 4 is $M + S \ge 1$.
+- Rule 1 says that $B = 1$ and $K = 0$ must not happen together. $B \le K$ forbids just that. In the same way, $S \le K$.
+- Rule 3 is $V \ge B + M - 1$. If both are open, the right side is 1, and the van is needed. If at most one is open, the right side is 0 or $-1$ and demands nothing.
+
+<WorkedExample label="stands" title="Which stands does Rosa open?">
+In thousand USD, a season at the beach brings 10, at the market 7 and at the station 8. The kitchen costs 6 and the van 4. So we maximize
+
+$$
+10B + 7M + 8S - 6K - 4V
+$$
+
+under the five limits above.
+
+*Look at the choices that rules 2 and 4 allow.* They need at most two stands, and the market or the station among them.
+
+| Stands | Also needed | Profit |
+| :--- | :--- | ---: |
+| beach, station | kitchen | $10 + 8 - 6 = 12$ |
+| market, station | kitchen | $7 + 8 - 6 = 9$ |
+| beach, market | kitchen, van | $10 + 7 - 6 - 4 = 7$ |
+| market | nothing | 7 |
+| station | kitchen | $8 - 6 = 2$ |
+
+So the beach and the station it is. Notice that the kitchen is worth its cost only if two stands share it.
+
+*What if Rosa had staff for all three?* Then all would open, with the kitchen and the van, for $25 - 6 - 4 = 15$. So the staff rule costs her 3 thousand USD. That is a number she can use.
+</WorkedExample>
+
+## From any rule to limits
+
+The limits above came from looking and guessing. Is there a method that always works? There is, and it needs only one idea: *forbid the bad cases, one at a time.*
+
+<Theorem label="any-rule" title="Every rule can be written with linear limits">
+Take any rule about $n$ binary variables, that is, any list of combinations that are allowed. There are linear limits that allow exactly these combinations, at most one for each forbidden combination.
+</Theorem>
+
+<Proof>
+Take one forbidden combination $v$, a list of zeros and ones. A plan $x$ differs from it if at least one entry is different. For an entry with $v_i = 1$, the number $1 - x_i$ is 1 if $x$ differs there and 0 if not. For an entry with $v_i = 0$, the number $x_i$ does the same. So the sum of these numbers counts the differences, and the limit
+
+$$
+\sum_{i: \, v_i = 1} (1 - x_i) + \sum_{i: \, v_i = 0} x_i \ge 1
+$$
+
+is broken by $v$ and by no other combination. Write one such limit for each forbidden combination.
+</Proof>
+
+This is a proof and a recipe. For "if $A$ and $B$, then $C$", only one row is forbidden: $A = 1$, $B = 1$, $C = 0$. The recipe gives $(1 - A) + (1 - B) + C \ge 1$, and that is $C \ge A + B - 1$, the limit for the van.
+
+With many variables the list becomes long, and a shorter one often exists. Try to find it yourself. You write one limit, and the table checks all eight rows.
+
+<LogicViz />
+
+These are the rules that you will meet most often. $A$, $B$ and $C$ are binary.
+
+| Rule | Limits |
+| :--- | :--- |
+| At most $k$ of them, at least $k$, exactly $k$ | sum $\le k$, $\ge k$, $= k$ |
+| If $A$, then $B$ | $A \le B$ |
+| If $A$, then not $B$ | $A + B \le 1$ |
+| If not $A$, then $B$ | $A + B \ge 1$ |
+| If $A$ and $B$, then $C$ | $C \ge A + B - 1$ |
+| If $A$ or $B$, then $C$ | $C \ge A$ and $C \ge B$ |
+| If $A$, then $B$ and $C$ | $A \le B$ and $A \le C$ |
+| If $A$, then $B$ or $C$ | $A \le B + C$ |
+| $C$ exactly if both $A$ and $B$ | $C \le A$, $C \le B$, $C \ge A + B - 1$ |
+| $C$ exactly if $A$ or $B$ | $C \ge A$, $C \ge B$, $C \le A + B$ |
+
+### Two limits can be better than one
+
+For "if $A$ or $B$, then $C$", the single limit $A + B \le 2C$ is also right. Check the rows, and you will see that it forbids exactly the same ones. It is shorter. Is it better?
+
+Remember from <Ref to="IP-01" /> how these problems are solved: first with fractions, for a bound. With $A = 1$ and $B = 0$, the single limit lets $C = 0.5$ pass. So the relaxation opens half a kitchen for half the cost. The two limits $C \ge A$ and $C \ge B$ demand the whole one. *All limits agree about whole plans. They differ in what they let the fractions do.* More limits with a tighter relaxation usually win, and <Ref to="IP-05" /> says how to measure it.
+
+### Test your translation
+
+Sentences are slippery. "We open the beach only if we have the kitchen" and "if we have the kitchen, we open the beach" sound alike, and they are opposites. The first is $B \le K$, and the second is $K \le B$. Do not trust your eyes. Write the rule as a small function, and let a program compare all rows.
+
+<PythonCode file="rules_to_limits.py" />
+
+The last line of the output is a mistake that people make every day. $A + B \le C$ looks like "if $A$ or $B$, then $C$". But it also forbids $A$ and $B$ together. The plan stays allowed in most tests, and one day somebody wonders why the two are never chosen at the same time.
+
+## Switches and quantities
+
+Rosa's next question is how *much* to bake. A stand costs rent, but only if it opens. The quantity $x$ and the switch $z$ belong together: *if $x$ is more than zero, $z$ must be 1.*
+
+A linear limit can say this if we know some number $M$ that $x$ never exceeds:
+
+$$
+x \le Mz.
+$$
+
+If $z = 0$, then $x \le 0$, so nothing is baked. If $z = 1$, the limit says $x \le M$, which was true anyway. This is the **big M** method. It is used in nearly every model with fixed costs, and it is the most common source of trouble. (The letter $M$ is a tradition. It has nothing to do with the market.)
+
+We do not need to say "if $z = 1$, then $x > 0$". Paying rent for nothing costs money, so the best plan avoids it by itself. But be careful: this works only if the switch costs something.
+
+### How large should M be?
+
+"Large enough" is the first answer, and many people type 1,000,000. Move the slider and watch what this does. The problem is to deliver at least 8 units, at 2 USD each, with a fixed cost of 50 USD.
 
 <BigMRelaxationGapViz />
 
-## 3. Worked Examples
+With $M = 1{,}000$, the relaxation uses $z = 0.008$ and pays 0.40 of the 50 USD. The bound is nearly worthless, and the solver must find out by branching what we could have told it.
 
-<WorkedExample title="Conditional Minimum Batch Size (Semi-Continuous)">
-#### 1. Operational Rule
-If manufacturing line $A$ is turned on ($z_A = 1$), machine calibration requires producing **at least $50$ units** and capacity caps production at **$200$ units**. If the line is off ($z_A = 0$), production must be **zero** ($x_A = 0$).
+<Theorem label="smallest-m" title="The smallest valid M">
+To switch the limit $a^Tx \le b$ on with $z = 1$ and off with $z = 0$, write $a^Tx \le b + M(1 - z)$. The smallest $M$ that forbids no plan is the largest value of $a^Tx - b$ over all plans that are possible with $z = 0$.
+</Theorem>
 
-#### 2. Step-by-Step Verification
-Combine two linear bounds using binary switch $z_A \in \{0, 1\}$:
-$$50 z_A \le x_A \le 200 z_A.$$
-- **Test $z_A = 0$:** $0 \le x_A \le 0 \implies x_A = 0$ (forced off!).
-- **Test $z_A = 1$:** $50 \le x_A \le 200$ (valid operating batch!).
+<Proof>
+With $z = 0$ the limit says $a^Tx - b \le M$. It forbids nothing exactly if $M$ is at least as large as every value that the left side can have.
+</Proof>
+
+So $M$ is not a matter of taste. It is the answer to a small question, and often you can see it. How much can the oven bake in a day? How much can we sell? The smaller one is $M$. If you cannot see it, solve a linear program that maximizes $a^Tx$ under the other limits. Use a different $M$ for each limit, because one number for all is right for the largest and careless for the rest.
+
+<WorkedExample label="cheating" title="What a careless M really does">
+Three depots can deliver 60 pallets. Opening them costs 500, 400 and 700 USD, and a pallet costs 2, 3 and 1 USD from there. One depot is enough, so compare: $500 + 120 = 620$, $400 + 180 = 580$, and $700 + 60 = 760$. The second is the best, for 580 USD.
+
+The right $M$ is 60, because no depot delivers more than everything. Now somebody types $10^8$, to be on the safe side.
+
+<PythonCode file="huge_m.py" />
+
+*Look at the third line.* The program reports a cost of 120 USD and says that this is optimal. It uses the first depot without paying for it. How? The switch is $z = 60/10^8 = 0.0000006$. A solver works with ordinary decimals and accepts any number that is closer than one millionth to a whole one. So it takes this for zero, and pays nothing. But $M$ times this tiny number is 60, enough for all pallets.
+
+*The fourth line looks fine.* There the solver was allowed to tidy up the model first. It noticed that no depot can deliver more than 60 and replaced our $M$ by a smaller one. This is why careless models often work. It is not why you should write them. In a larger model, the solver cannot always see it, and then you get a wrong plan that is called optimal.
 </WorkedExample>
 
-<WorkedExample title="Either-Or Disjunctive Constraints via Big-M">
-#### 1. Problem Setup
-A factory must satisfy **at least one** of two alternative compliance rules:
-- Rule 1: $2x_1 + x_2 \le 10$
-- Rule 2: $x_1 + 3x_2 \le 12$
-where physical limits guarantee $2x_1 + x_2 \le 30$ and $x_1 + 3x_2 \le 37$ everywhere.
+A good rule: if $M$ is more than about a thousand times as large as the amounts that you expect, something is wrong. Look for a real limit.
 
-#### 2. Deriving the Exact Linearization
-Introduce a binary selector $z \in \{0, 1\}$ ($z = 0$ enforces Rule 1; $z = 1$ enforces Rule 2) and tight Big-$M$ slacks $M_1 = 30 - 10 = 20$, $M_2 = 37 - 12 = 25$:
-$$2x_1 + x_2 \le 10 + 20 z, \qquad x_1 + 3x_2 \le 12 + 25(1 - z).$$
-- If $z = 0$: Rule 1 ($2x_1 + x_2 \le 10$) is enforced, while Rule 2 becomes $x_1 + 3x_2 \le 37$ (always satisfied).
-- If $z = 1$: Rule 1 relaxes to $\le 30$, while Rule 2 ($x_1 + 3x_2 \le 12$) is enforced!
-</WorkedExample>
+### More things to do with a switch
 
-<NumericCheck
-  prompt="In min 50z + 2x s.t. x >= 8, x <= M*z (0 <= z <= 1), if someone lazily sets M = 200 instead of 8, what fractional value does z take in the LP relaxation?"
-  answer={0.04}
-  tolerance={0.005}
-  hint="z_LP = 8 / M."
-  explanation="z_LP = 8 / 200 = 0.04, paying only 2 USD of the 50 USD fixed cost in the LP relaxation!"
-/>
+*A smallest batch.* If the line runs at all, it must make at least 50 units, and it can make at most 200. Otherwise it makes none. Both ends get the switch:
+
+$$
+50z \le x \le 200z.
+$$
+
+With $z = 0$ both sides are 0, so $x = 0$. With $z = 1$ the limits are 50 and 200. This is a variable with a hole in its range, and it is called *semicontinuous*.
+
+*Either one limit or the other.* A factory must keep one of two rules, and it may choose which. The first is $2x_1 + x_2 \le 10$ and the second $x_1 + 3x_2 \le 12$. The amounts are never more than 10 and 9. One switch turns off one of the two:
+
+$$
+\begin{aligned}
+2x_1 + x_2 &\le 10 + 19z \\
+x_1 + 3x_2 &\le 12 + 25(1 - z)
+\end{aligned}
+$$
+
+The numbers come from the theorem. The left sides are at most $20 + 9 = 29$ and $10 + 27 = 37$, and so $M$ is $29 - 10 = 19$ and $37 - 12 = 25$.
+
+*A product of a switch and a quantity.* A rate that applies only if a contract is signed gives $w = zx$. That is not linear. But if $0 \le x \le U$, four limits say the same:
+
+$$
+\begin{aligned}
+w &\le Uz, & w &\le x, \\
+w &\ge x - U(1 - z), & w &\ge 0.
+\end{aligned}
+$$
+
+With $z = 0$, the first and the last leave only $w = 0$. With $z = 1$, the second and the third leave only $w = x$. A product of two switches is a special case, and it is one of the exercises.
+
+*Find out whether a limit holds.* Sometimes $z$ must be 1 exactly if $x \ge 100$, for example because a discount starts there. One half is easy: $x \ge 100z$. The other half says "if $z = 0$, then $x < 100$", and a solver knows no strict limits. You must decide how far below counts: $x \le 99 + (U - 99)z$ for whole pieces, or 99.99 for amounts in cents. In a program, ask yourself first which half you need. Most of the time one is enough, because the costs take care of the other.
+
+### Let the solver do it
+
+Many solvers accept a rule directly: "if $z = 1$, then this limit holds." This is called an *indicator constraint*. The solver then chooses $M$ itself or avoids it, by branching on $z$ and adding the limit only where it applies. That is safer when you do not know a good $M$. When you do know one, your own limit often gives the better bound, because the solver may start without the rule in its relaxation. If in doubt, try both.
+
+## Rules over time
+
+Rosa has a large oven for 6 trays an hour and a small one for 3. Heating them up costs energy. How do we plan a day?
+
+For each hour $t$ and each oven, let $u_t$ be 1 if it is on, and $v_t$ be 1 if it is started in this hour. A start is needed if it is on now and was off before:
+
+$$
+v_t \ge u_t - u_{t-1}.
+$$
+
+Each start costs money, so $v_t$ will not be 1 without need.
+
+The large oven must stay on for at least $L = 3$ hours after a start, because otherwise the bricks crack. A first attempt would be: if it starts at $t$, it must be on at $t + 1$ and at $t + 2$. That gives two limits for each hour. There is a way with one limit per hour, and it is also tighter.
+
+<Theorem label="stay-on" title="Staying on for L hours">
+Suppose that $v_t = 1$ whenever the oven starts in hour $t$. Then the limits
+
+$$
+v_{t-L+1} + \dots + v_t \le u_t,
+$$
+
+one for each hour $t$, hold for all schedules that stay on for at least $L$ hours after each start and use $v_t = 1$ only for real starts, and they are broken by all others.
+</Theorem>
+
+<Proof>
+*Good schedules satisfy them.* The left side counts the starts in the last $L$ hours. It cannot be 2, because after the first of them the oven stayed on for $L$ hours and could not start again. If it is 1, this start was less than $L$ hours ago, so the oven is still on and $u_t = 1$.
+
+*Bad schedules break one.* If the oven starts in hour $s$ and is off in some hour $t$ with $s < t < s + L$, then the limit for hour $t$ has at least 1 on the left and 0 on the right.
+</Proof>
+
+Staying off works in the same way: the starts of the last few hours, added up, are at most $1 - u$ of the hour before them.
+
+<PythonCode file="ovens.py" />
+
+Read the pictures. Each sign is one hour, and # means on. Without the rules, the large oven would run for a single hour in the morning, between two short runs of the small one. That costs 191 USD. With the rules, the large oven alone runs twice, for 3 and for 4 hours, and it costs 200 USD. *So the rules cost 9 USD a day.* If somebody offers bricks that stand more heat, Rosa knows what they are worth.
+
+Power stations are planned with the same limits. There, the ovens are turbines.
+
+## In practice
+
+*Name the switches by what is true when they are 1.* `open_beach` is good. `beach` is not, because after a month nobody remembers whether 1 means open or closed.
+
+*Write the rule in words next to the limit.* When a rule changes, somebody must find it. `# Rule 3: beach and market together need the van` takes a few seconds to write.
+
+*Test each rule alone.* Fix the switches to a combination that the rule forbids, and check that the solver says "infeasible". Fix them to one that it allows, and check that it does not. This finds nearly all mistakes in translation.
+
+*Use as few switches as possible, but not fewer.* If a quantity has no fixed cost and no smallest batch, it needs no switch.
+
+*Look at the values.* If a switch comes back as 0.0000006, an $M$ is too large. After solving, compute the cost of the plan again from rounded switches, in your own code. If it differs from what the solver reports, do not ship the plan.
+
+<CommonMistake title="Mistakes with switches">
+- *Turning a rule around.* "Only if" and "if" are different. Say the forbidden case aloud: "the beach is open and there is no kitchen."
+- *Using one large M everywhere.* It makes the search long, and it can make the answer wrong.
+- *Choosing M too small.* Then good plans are forbidden, and no program will tell you. An $M$ from last year's sales forbids this year's growth.
+- *Forgetting that nothing forces a switch down.* If opening costs nothing, $z = 1$ with $x = 0$ is allowed, and your report counts depots that do nothing.
+- *Multiplying two variables because the modeling language allows it.* Some solvers then use a much slower method. Write the four limits, or make sure that the solver does.
+</CommonMistake>
+
+## In a product
+
+Users of a planning product want to enter rules themselves. Do not let them write limits. Offer sentences with gaps: "If ___ is chosen, then ___ must be chosen", "At most ___ of ___". Behind each kind of sentence is one tested translation. Ten kinds cover most needs.
+
+When the rules contradict each other, "infeasible" is no answer. Tell the user which rules cannot hold together, in their own words. <Ref to="LP-08" /> showed where this information comes from for linear limits. For switches, solvers offer the same service: they look for a small set of limits that is already impossible.
+
+Show what a rule costs. Solve once with it and once without it, and report the difference, as we did with Rosa's staff rule and with the bricks. Many rules are habits. A price tag starts a good conversation.
+
+## At the whiteboard
+
+Somebody says: "If we use supplier A, we must order at least 100 units, and we cannot use supplier B." Do it in three steps.
+
+First the switches: $z_A$ and $z_B$. Then the forbidden cases: both suppliers, or A with an amount between 0 and 100. Then the limits: $z_A + z_B \le 1$, and $100z_A \le x_A \le Mz_A$, where $M$ is what A can deliver.
+
+*How do you choose M?* It is the largest amount that can ever occur. I look for a real limit such as capacity or demand.
+
+*What happens if it is too large?* The bound gets weak and the search long. If it is extremely large, a switch that is nearly zero lets the plan cheat.
+
+*Can every logical rule be written with linear limits?* Yes. Forbid each bad combination with one limit. For many variables you look for something shorter.
+
+*Which of two correct translations do you choose?* The one whose relaxation allows less, even if it has more limits.
+
+## What to remember
 
 <ChapterSummary>
-- Binary variables convert discrete business logic into linear inequalities.
-- Tight **Big-$M$** constants are the single highest-leverage modeling habit in MILP.
+- A binary variable is a switch, and sums of switches count.
+- To translate a rule, find the combinations that it forbids. One limit can forbid exactly one combination, so every rule can be written.
+- Correct translations agree on whole plans and may differ on fractions. The tighter one is better.
+- A quantity is tied to its switch by $x \le Mz$. The smallest valid $M$ is the largest value that can occur.
+- With a huge $M$, a solver can take a tiny fraction for zero and report a wrong plan as optimal.
+- Smallest batches, either-or limits, products and minimum running times all use the same few patterns.
+- Solve with and without a rule, and you know what the rule costs.
 </ChapterSummary>
-
-<QuickCheck
-  question="How do you linearly encode 'If facility B is opened (z_B = 1), then facility A must also be opened (z_A = 1)'?"
-  options={[
-    "z_A + z_B <= 1",
-    "z_B <= z_A",
-    "z_A <= z_B",
-  ]}
-  correctIndex={1}
-  explanation="When z_B = 1, z_B <= z_A forces 1 <= z_A, so z_A must equal 1. When z_B = 0, z_A is free to be 0 or 1."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Mutual Exclusivity">
-Model: "Choose at most $2$ out of $4$ candidate suppliers $S_1, S_2, S_3, S_4$."
+<Exercise level="Beginner" title="Choosing suppliers">
+There are four suppliers with switches $z_1$ to $z_4$. Write limits for: (a) at most two of them are used, (b) if the first is used, the second is not, (c) if the third is used, at least one of the first two is used as well. How many of the 16 combinations satisfy (a)? How many satisfy all three?
+
 <ExpandableSolution>
+(a) $z_1 + z_2 + z_3 + z_4 \le 2$. (b) $z_1 + z_2 \le 1$. (c) $z_3 \le z_1 + z_2$.
 
-**1. Intuition & First-Principles Motivation:**
-Continuous variables cannot model discrete selection counts cleanly: a fractional vector like $(0.5, 0.5, 0.5, 0.5)$ sums to $2$ while partially using all four suppliers. Restricting each indicator to $\{0, 1\}$ makes the linear sum $\sum_{i=1}^4 z_i$ equal the exact cardinality of active suppliers, slicing off every hypercube corner with $3$ or $4$ active choices.
+*Counting for (a).* There is 1 combination with no supplier, 4 with one, and 6 with two. Together 11.
 
-**2. Variables & Units:**
-- For $i \in \{1, 2, 3, 4\}$, let $z_i \in \{0, 1\}$ (dimensionless binary): $1$ if supplier $S_i$ is selected, $0$ otherwise.
-
-**3. Algebraic Formulation & Complete Cardinality Check:**
-$$z_1 + z_2 + z_3 + z_4 \le 2, \qquad z_i \in \{0, 1\} \;\; \forall i \in \{1, 2, 3, 4\}.$$
-Verify every possible count $k = \sum_{i=1}^4 z_i$ across all $2^4 = 16$ binary vectors:
-- $k = 0$ ($1$ vector): $0 \le 2$ (feasible).
-- $k = 1$ ($\binom{4}{1} = 4$ vectors): $1 \le 2$ (feasible).
-- $k = 2$ ($\binom{4}{2} = 6$ vectors): $2 \le 2$ (feasible).
-- $k = 3$ ($\binom{4}{3} = 4$ vectors): $3 > 2$ (excluded).
-- $k = 4$ ($1$ vector): $4 > 2$ (excluded).
-
-**4. Bound & Feasibility Verification:**
-Exactly $1 + 4 + 6 = 11$ binary vectors satisfy the inequality—precisely all subsets of at most $2$ suppliers. Combined with $0 \le z_i \le 1$, this cardinality inequality is already as tight as possible in $\{0, 1\}^4$ (no fractional extreme points exist when combined solely with box bounds $0 \le z_i \le 1$, because a single row with unit coefficients is Totally Unimodular).
-
+*All three.* With none, (b) and (c) hold: 1 combination. With one supplier, $z_3$ alone is forbidden by (c), which leaves 3. With two suppliers, the first and second together are forbidden by (b). The third with the fourth is forbidden by (c). The other four are fine: first with third, first with fourth, second with third, second with fourth. Together $1 + 3 + 4 = 8$.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Conditional Minimum Batch Size">
-Suppose if a factory produces product $A$ ($z_A = 1$), it must produce at least $50$ units and at most $200$ units; if $z_A = 0$, $x_A = 0$. Write the constraints.
+<Exercise level="Intermediate" title="A hole in the range">
+An amount $x$ lies between 0 and 50. Values between 10 and 25 are not possible: either $x \le 10$ or $x \ge 25$. Write this with one switch, and choose the numbers as small as you can. Then show what a careless $M = 1{,}000$ would allow in the relaxation.
+
 <ExpandableSolution>
+Let $z = 0$ mean "at most 10" and $z = 1$ mean "at least 25".
 
-**1. Intuition & First-Principles Motivation:**
-A semi-continuous variable $x_A \in \{0\} \cup [50, 200]$ has a forbidden gap $(0, 50)$, making the feasible set non-convex. No pure continuous linear system can exclude $(0, 50)$ without introducing a binary switch $z_A$ that separates the "off" point $0$ from the "on" interval $[50, 200]$. Pairing the exact minimum batch $50$ and exact capacity $200$ yields the tightest possible formulation.
+*Upper side.* $x \le 10 + Mz$. With $z = 1$ it must allow 50, so $M = 40$.
 
-**2. Variables & Parameters:**
-- $z_A \in \{0, 1\}$ (dimensionless binary): $1$ if production line $A$ is turned on, $0$ if off.
-- $x_A \in \mathbb{R}_{\ge 0}$ (or $\mathbb{Z}_{\ge 0}$, units of product $A$ produced).
-- Parameters: minimum batch $L = 50$ units, maximum capacity $U = 200$ units.
+*Lower side.* $x \ge 25 - M(1 - z)$. With $z = 0$ it must allow 0, so $M = 25$, and the limit becomes $x \ge 25z$.
 
-**3. Algebraic Formulation & Logic Table Verification:**
-$$50 z_A \le x_A \le 200 z_A, \qquad z_A \in \{0, 1\}.$$
-Verify both binary states:
-- **Case $z_A = 0$ (line off):** Substituting $z_A = 0$ gives $0 \le x_A \le 0$, forcing $x_A = 0$.
-- **Case $z_A = 1$ (line on):** Substituting $z_A = 1$ gives $50 \le x_A \le 200$, enforcing both the minimum batch size and capacity cap.
+Check: $z = 0$ gives $0 \le x \le 10$, and $z = 1$ gives $25 \le x \le 50$.
 
-**4. Optimality & Ideal-Hull Verification:**
-Notice that under the LP relaxation ($0 \le z_A \le 1$), every feasible $(x_A, z_A)$ satisfies $(x_A, z_A) = (1 - z_A)(0, 0) + z_A(x_A/z_A, 1)$ when $z_A > 0$, with $50 \le x_A/z_A \le 200$. Thus $50 z_A \le x_A \le 200 z_A$ with $0 \le z_A \le 1$ is the **exact convex hull** (ideal formulation) of $\{(0, 0)\} \cup ([50, 200] \times \{1\})$, ensuring no tighter linear relaxation of this constraint exists!
-
+*Careless.* With $x \le 10 + 1{,}000z$ and $x \ge 25 - 1{,}000(1 - z)$, the forbidden amount $x = 18$ is possible with $z = 0.008$. The relaxation hardly notices the hole. With our numbers, $x = 18$ needs $z \ge 0.2$. If the switch costs something, that is 25 times as much.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Either-Or Constraint">
-Model the rule: either $x \le 10$ OR $x \ge 25$ (with $0 \le x \le 50$).
+<Exercise level="Intermediate" title="A product of two switches">
+Let $w$ be 1 exactly if both $z_1$ and $z_2$ are 1. Write this with linear limits and check all four cases. Must you declare $w$ as binary?
+
 <ExpandableSolution>
+$w \le z_1$, $w \le z_2$, $w \ge z_1 + z_2 - 1$ and $w \ge 0$.
 
-**1. Intuition & First-Principles Motivation:**
-The union $[0, 10] \cup [25, 50]$ is disconnected (non-convex) because of the forbidden gap $(10, 25)$. Linear inequalities alone always intersect to form a convex interval, so we introduce a binary selector $z \in \{0, 1\}$ that turns one bound on while relaxing the other by the **tightest** valid Big-$M$ slack derived from $0 \le x \le 50$.
+| $z_1$ | $z_2$ | the limits say | so $w$ is |
+| ---: | ---: | :--- | ---: |
+| 0 | 0 | $w \le 0$, $w \ge 0$ | 0 |
+| 0 | 1 | $w \le 0$, $w \ge 0$ | 0 |
+| 1 | 0 | $w \le 0$, $w \ge 0$ | 0 |
+| 1 | 1 | $w \le 1$, $w \ge 1$ | 1 |
 
-**2. Variables & Parameters:**
-- $x \in [0, 50]$ (continuous or integer decision variable).
-- $z \in \{0, 1\}$: selector where $z = 0$ enforces $x \le 10$ and $z = 1$ enforces $x \ge 25$.
-
-**3. Deriving Tight Big-$M$ Constants & Logic Table Verification:**
-1. **Upper disjunction $x \le 10 + M_1 z$:** When $z = 1$, $x$ can take values up to $50$, so we need $10 + M_1 \ge 50 \implies M_1 = 50 - 10 = 40$.
-2. **Lower disjunction $x \ge 25 - M_2(1 - z)$:** When $z = 0$, $x$ can drop down to $0$, so we need $25 - M_2 \le 0 \implies M_2 = 25$, simplifying $25 - 25(1 - z)$ to $25z$.
-3. **Complete linear model:**
-   $$0 \le x \le 50, \qquad x \le 10 + 40z, \qquad x \ge 25z, \qquad z \in \{0, 1\}.$$
-4. **Verify both cases:**
-   - **Case $z = 0$:** $x \le 10 + 0 = 10$ and $x \ge 0$, yielding $x \in [0, 10]$.
-   - **Case $z = 1$:** $x \le 10 + 40 = 50$ and $x \ge 25$, yielding $x \in [25, 50]$.
-
-**4. Bound & Convex-Hull Verification:**
-With tight constants $M_1 = 40$ and $M_2 = 25$, the constraints $x \le 10 + 40z$ and $x \ge 25z$ together with $0 \le z \le 1$ form the **exact convex hull** of $([0, 10] \times \{0\}) \cup ([25, 50] \times \{1\})$—the vertices in $(x, z)$-space are $(0, 0), (10, 0), (25, 1), (50, 1)$, so no tighter linear Big-$M$ formulation exists. By contrast, a lazy $M = 1000$ would allow a point inside the gap like $x = 18$ at $z = 0.008$, badly weakening the LP relaxation.
-
+In each case the limits leave exactly one value. So $w$ needs no declaration. As soon as $z_1$ and $z_2$ are whole, $w$ is whole too, and the solver has fewer variables to branch on.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Linearizing Binary Product (AND Gate)">
-Given $z_1, z_2 \in \{0, 1\}$, introduce $w \in \{0, 1\}$ such that $w = 1 \iff z_1 = 1 \text{ AND } z_2 = 1$ using linear constraints.
+<Exercise level="Intermediate" title="The smallest M">
+A factory has 120 machine hours, and each unit of product A takes 3 hours. At most 35 units can be sold. What is the smallest valid $M$ in $x_A \le Mz_A$? The switch costs 1,000 USD. If the best plan makes 35 units, how much of this does the relaxation pay with the smallest $M$, with the $M$ from the machine hours, and with 1,000?
+
 <ExpandableSolution>
+The hours allow $120/3 = 40$ units, and the market 35. Both hold, so $x_A$ is never more than 35. That is the smallest $M$. With 34, a plan that makes 35 units would be forbidden, although it is possible.
 
-**1. Intuition & First-Principles Motivation:**
-The product $w = z_1 z_2$ is bilinear (nonlinear) and cannot appear directly in an MILP. Over the four corners $(z_1, z_2) \in \{0, 1\}^2$, the points $(0, 0, 0)$, $(1, 0, 0)$, $(0, 1, 0)$, and $(1, 1, 1)$ span a $3$D tetrahedron. Its four bounding faces (the McCormick envelope) convert the quadratic AND gate into exact linear inequalities.
+In the relaxation, the switch is only as large as it must be: $z_A = 35/M$.
 
-**2. Variables:**
-- $z_1, z_2 \in \{0, 1\}$: binary input decisions.
-- $w \in \{0, 1\}$ (or $w \ge 0$): binary output representing $z_1 \land z_2$.
+- $M = 35$: $z_A = 1$, and it pays the full 1,000 USD.
+- $M = 40$: $z_A = 0.875$, and it pays 875 USD.
+- $M = 1{,}000$: $z_A = 0.035$, and it pays 35 USD.
 
-**3. Algebraic Formulation & Complete $4$-Case Truth Table:**
-$$w \le z_1, \qquad w \le z_2, \qquad w \ge z_1 + z_2 - 1, \qquad w \ge 0.$$
-Verify all $2^2 = 4$ combinations of $(z_1, z_2) \in \{0, 1\}^2$:
-- **$(0, 0)$:** $w \le 0$, $w \le 0$, $w \ge -1$, $w \ge 0 \implies w = 0$.
-- **$(1, 0)$:** $w \le 1$, $w \le 0$, $w \ge 0$, $w \ge 0 \implies w = 0$.
-- **$(0, 1)$:** $w \le 0$, $w \le 1$, $w \ge 0$, $w \ge 0 \implies w = 0$.
-- **$(1, 1)$:** $w \le 1$, $w \le 1$, $w \ge 1 + 1 - 1 = 1$, $w \ge 0 \implies w = 1$.
-
-**4. Integrality & Bound Verification:**
-Notice that for every binary pair $(z_1, z_2)$, the four inequalities squeeze $w$ to an exact singleton ($0$ or $1$) even if $w$ is declared continuous ($w \ge 0$). Moreover, together with $0 \le z_1, z_2 \le 1$, these inequalities define the **exact convex hull** of $\{(z_1, z_2, z_1 z_2) : z_1, z_2 \in \{0, 1\}\}$, so the LP relaxation is as tight as mathematically possible.
-
+The first bound is exact, the second is fair, and the third is useless.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Computing Tight Big-M">
-A factory has $120$ machine hours, and each unit of product $A$ uses $3$ hours ($x_A \ge 0$). If market demand is capped at $35$ units, what is the tightest valid Big-$M$ for $x_A \le M z_A$?
+<Exercise level="Advanced" title="A compressor with a memory">
+A compressor is on ($u_t = 1$) or off in each hour. After a start it must stay on for 3 hours. Somebody writes, for each hour, $u_{t+1} \ge v_t$ and $u_{t+2} \ge v_t$. Show that this is correct. Then find fractional values that satisfy it and break the limit from the text.
+
 <ExpandableSolution>
+*Correct.* If $v_t = 1$, both limits say that the compressor is on in the next two hours. Together with hour $t$ these are 3 hours. If $v_t = 0$, they say nothing.
 
-**1. Intuition & First-Principles Motivation:**
-For $x_A \le M z_A$ to be valid, $M$ must be large enough never to cut off any feasible production level when $z_A = 1$. Yet making $M$ any larger than the true physical ceiling weakens the LP relaxation: at $x_A$ fixed, the LP chooses $z_A = x_A / M$, paying a smaller fraction of any fixed setup cost as $M$ grows. The tightest valid Big-$M$ is therefore the exact maximum feasible value of $x_A$.
+*Fractions.* The text demands $v_{t-2} + v_{t-1} + v_t \le u_t$. Let the compressor start "by a half" twice:
 
-**2. Variables & Parameters:**
-- $x_A \ge 0$: units of product $A$ produced.
-- $z_A \in \{0, 1\}$: $1$ if product $A$ is produced, $0$ otherwise.
-- Constraints: $3x_A \le 120$ (machine hours) and $x_A \le 35$ (market demand).
+| Hour | 1 | 2 | 3 | 4 |
+| :--- | ---: | ---: | ---: | ---: |
+| $u$ | 0.5 | 1 | 0.5 | 0.5 |
+| $v$ | 0.5 | 0.5 | 0 | 0 |
 
-**3. Step-by-Step Upper Bound Derivation:**
-1. **Machine-hour limit:** $3x_A \le 120 \implies x_A \le \frac{120}{3} = 40$ units.
-2. **Market demand limit:** $x_A \le 35$ units.
-3. **Intersection of constraints:** Every feasible $x_A$ must satisfy both upper bounds simultaneously, so
-   $$x_A \le \min(40, 35) = 35.$$
-   Therefore **$M = 35$** is the tightest valid Big-$M$, giving $x_A \le 35 z_A$.
-   - When $z_A = 0$: $x_A \le 0$ forces $x_A = 0$.
-   - When $z_A = 1$: $x_A \le 35$ matches the demand cap without cutting off any valid production plan.
+Every start is needed, since $u$ grows by 0.5 in the first two hours. The limits of the exercise hold, because $u$ is never below 0.5 in the two hours after a start. But in hour 3 the text demands $0.5 + 0.5 + 0 \le 0.5$, which is false.
 
-**4. Tightness & LP Gap Verification:**
-- Could any $M$ strictly below $35$ work? **No**: $x_A = 35$ uses $3(35) = 105 \le 120$ hours and meets demand $35 \le 35$, so setting $M = 34$ would illegally exclude a feasible point.
-- Compare LP relaxation behavior when $x_A = 35$: tight $M = 35$ forces $z_A \ge 35/35 = 1.0$ ($0\%$ fractionality), whereas using the machine-only bound $M = 40$ allows $z_A = 35/40 = 0.875$ ($12.5\%$ gap), and an arbitrary $M = 1000$ collapses $z_A$ down to $0.035$ ($96.5\%$ gap).
-
+So the longer list of limits allows more fractions. In long schedules such combinations appear often, and each of them makes the bound weaker. The sum forbids them with one limit per hour instead of two.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="IP-03" /> collects the models that you can now write, from packing to locating.
+- <Ref to="IP-05" /> explains which of two correct models is stronger.
+- <Ref to="IP-08" /> bends costs, chooses among many cases and removes symmetry.
+- <Ref to="LP-06" /> uses a big M for another purpose, to find a first corner.
