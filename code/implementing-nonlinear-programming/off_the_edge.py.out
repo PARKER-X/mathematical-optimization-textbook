@@ -1,0 +1,4 @@
+# Saved by "npm run code". Do not edit. 104dfc6b9c5e19bf
+no limit     success False  x [-8474.11]  value nan
+with limit   success True   x [3.]  value -0.2958
+x = exp(u)   success True   x [3.]  value -0.2958

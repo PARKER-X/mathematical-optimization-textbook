@@ -2,260 +2,496 @@
 id: FND-01
 title: "Functions, Equations and Inequalities"
 slug: "functions-equations-and-inequalities"
-description: "Why the mathematical shape of your objective and constraints—linear, quadratic, exponential, or logarithmic—determines which optimization solver can solve your problem."
+description: "One small print shop shows the shapes that costs, sales and growth can take. You learn to read them from a table, to write limits as inequalities, and to see which formulas a solver finds easy."
 learningObjectives:
-  - "Distinguish linear, quadratic, polynomial, exponential, and logarithmic functions."
-  - "Interpret equations as boundaries and inequalities as feasible regions."
-  - "Identify why different function classes lead to LP, QP, or general NLP."
+  - "Read a slope as a rate, with its unit."
+  - "Recognize a line, a square, growth by a factor and a logarithm from a table of numbers."
+  - "Write overtime, distances and the longest wait with straight lines, and say when this trick fails."
+  - "Turn a sentence about limits or shares into an inequality, and find the side that is allowed."
+  - "Read and write sums with indices, and turn them into code."
 prerequisites:
   - "[[START-02|title]]"
 ---
 
-## 1. Opening Problem: Pricing vs. Production
+## A print shop and its numbers
 
-A factory's **cost** for producing $x$ units at constant unit cost $c$ is linear: $C(x) = cx$. But when the marketing team models **advertising conversions** as a function of spend $s$, doubling the ad budget does *not* double sales—it follows a diminishing-returns curve such as $R(s) = \alpha \ln(1 + \beta s)$. Meanwhile, holding risk across stocks scales quadratically as $w^T \Sigma w$.
+Mira prints posters. She has written down four things that she would like to understand better.
 
-Why does this distinction matter? Because the **shape** of the functions in your model dictates whether your problem solves in milliseconds (LP) or requires iterative calculus (NLP).
+| | | | | | |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| posters printed | 0 | 100 | 200 | 300 | 400 |
+| **printing cost**, USD | 200 | 500 | 800 | 1,100 | 1,400 |
+| price of a poster, USD | 0 | 10 | 20 | 30 | 40 |
+| **sales a week**, USD | 0 | 1,600 | 2,400 | 2,400 | 1,600 |
+| month | 0 | 1 | 2 | 3 | 4 |
+| **subscribers** to her newsletter | 100 | 120 | 144 | 173 | 207 |
+| hours of her helper in a week | 20 | 40 | 60 | 80 | 100 |
+| **wages**, USD | 400 | 800 | 1,400 | 2,000 | 2,600 |
 
-## 2. Taxonomy of Functions in Optimization
+Each pair of rows is a **function**: a rule that takes a number and gives back exactly one number. Put in 200 posters, get 800 USD. That is all the word means. We write $f(200) = 800$ and read it "f of 200 is 800".
 
-<Definition label="linear-function" title="Linear vs. Nonlinear Functions">
-- **Linear (Affine):** $f(x) = a_1 x_1 + \dots + a_n x_n + b$. Constant slope everywhere; no products $x_1 x_2$, powers $x^2$, or logs.
-- **Quadratic:** $f(x) = \frac{1}{2} x^T Q x + c^T x$ (e.g., portfolio variance or squared tracking error). Intuitively, the diagonal entries of $Q$ capture squared self-effects (how steep a single variable bends, such as diminishing returns or overtime penalties), while off-diagonal entries $Q_{ij}$ capture pairwise interactions or correlations between variables $x_i$ and $x_j$.
-- **Exponential & Logarithmic:** $e^{ax}$, $\ln(1 + bx)$ (diminishing returns, entropy, survival models).
+All four grow at first. But they grow in different ways, and the way decides everything that follows: what 500 posters will cost, what the best price is, and which kind of solver can help. So the question of this chapter is: *how does a function change when its input changes?*
+
+## Read a change
+
+### The slope is a rate
+
+From 100 to 200 posters, the cost goes from 500 to 800 USD. That is 300 USD more for 100 posters more, so 3 USD per poster. This number is the **slope** between the two points:
+
+$$
+\begin{aligned}
+\text{slope} &= \frac{\text{change of value}}{\text{change of input}} \\
+&= \frac{800 - 500}{200 - 100} = 3.
+\end{aligned}
+$$
+
+Its unit is the unit of the value divided by the unit of the input, here USD per poster. Always say the unit aloud. "The slope is 3" means nothing. "One more poster costs 3 USD" is something that you can use and check.
+
+Do it again from 300 to 400 posters. Again 3. For printing, it does not matter where you start. The rule is $f(x) = 200 + 3x$: 200 USD to set up the machine, and 3 USD for each poster.
+
+Now the sales. From a price of 0 to 10 USD, the slope is 160 USD of sales per dollar of price. From 10 to 20 it is only 80, from 20 to 30 it is 0, and then it is −80. The slope depends on the place. The graph of such a function is curved.
+
+### Look at the changes, not at the values
+
+Take the differences between neighbors in the table, for all four functions:
+
+| | changes from one column to the next |
+| :--- | :--- |
+| printing cost | 300, 300, 300, 300 |
+| sales | 1,600, 800, 0, −800 |
+| subscribers | 20, 24, 29, 34 |
+| wages | 400, 600, 600, 600 |
+
+The changes of the cost are all the same. The changes of the sales are not, but they *fall by the same amount*, 800 each time. The subscribers grow by more and more, and here it helps to divide instead of subtract: $120/100$, $144/120$ and so on are all 1.2, except for rounding. The wages have a break and are regular on both sides of it.
+
+These are the four shapes that you will meet most. Look at each one as a formula, as a table and as a graph.
+
+<FunctionShapesViz />
+
+The patterns in the table are not a coincidence.
+
+<Theorem label="three-patterns" title="Three patterns that give a shape away">
+Let the input grow in equal steps of size $h$.
+
+- For a line $a + bx$, all changes are equal to $bh$.
+- For $a + bx + cx^2$, each change differs from the one before by $2ch^2$.
+- For $a \cdot r^x$ with $r > 0$, each value is $r^h$ times the one before.
+</Theorem>
+
+<Proof>
+*Line.* The change is $a + b(x + h) - (a + bx) = bh$. The place $x$ is gone.
+
+*Square.* The part $a + bx$ gives the same change $bh$ every time. For the square, $(x + h)^2 - x^2 = 2xh + h^2$. So the change from $x$ to $x + h$ is
+
+$$
+bh + 2chx + ch^2.
+$$
+
+At the next step, $x$ is larger by $h$, and so this change is larger by $2ch \cdot h = 2ch^2$.
+
+*Factor.* $a \cdot r^{x+h} = a \cdot r^x \cdot r^h$, by the rule that powers with the same base are multiplied by adding their exponents.
+</Proof>
+
+A program can use this to tell the shape from a table. Real data are never exact, so it allows for 1 percent.
+
+<PythonCode file="tell_the_shape.py" />
+
+A warning: a pattern in five numbers is a hint and no proof. Nobody knows what the 207 subscribers will do next month.
+
+## The shapes, one by one
+
+### Straight lines
+
+A function of one variable is a line if it has the form $a + bx$. With several variables, for instance posters and flyers, the same idea is
+
+$$
+f(x_1, \dots, x_n) = c_1x_1 + \dots + c_nx_n + d.
+$$
+
+Each variable is multiplied by a fixed number, and everything is added. The slope for $x_1$ is always $c_1$. It depends neither on $x_1$ nor on *any other variable*. The last part is easily forgotten. In $x_1x_2$, price times amount, no variable is squared. But the slope for $x_1$ is $x_2$, and that is not a fixed number. So this product is not linear.
+
+Strictly speaking, a function with $d \ne 0$ is called *affine*, and only with $d = 0$ is it linear. In optimization, most people say linear for both, because a fixed amount never changes which plan is the best.
+
+### Squares
+
+Squares appear when something is multiplied by itself, or when two things that depend on the same decision are multiplied.
+
+<WorkedExample label="price" title="The best price for a poster">
+At a price of $p$ USD, Mira sells $200 - 4p$ posters a week. One poster costs her 5 USD in paper, ink and work. Which price earns the most?
+
+*The formula.* Each poster earns $p - 5$, so the profit is
+
+$$
+\begin{aligned}
+& (p - 5)(200 - 4p) \\
+& \quad = -4p^2 + 220p - 1000.
+\end{aligned}
+$$
+
+*Make the square visible.* We look for a form where the price appears only once. The square $(p - 27.5)^2 = p^2 - 55p + 756.25$ has the right middle term, because $4 \times 55 = 220$. So
+
+$$
+\begin{aligned}
+& -4p^2 + 220p - 1000 \\
+& \quad = -4(p - 27.5)^2 + 2025.
+\end{aligned}
+$$
+
+Now the answer can be read off. The first part is never positive, because a square is never negative. It is zero only at $p = 27.5$. So the best price is 27.50 USD, with 90 posters a week and a profit of 2,025 USD. No price can do better.
+
+*Look at the sales again.* The sales alone, $p(200 - 4p)$, are largest at 25 USD, and they are 2,500 USD there. But at 25 USD the profit is 2,000. The price that sells the most money is not the price that earns the most.
+
+*How sure must the price be?* At 26 or at 29 USD, the profit is $4 \times 1.5^2 = 9$ USD less. Near its top, a curve is almost flat. Small mistakes in a decision cost very little there, and this is good news for everything that is computed from estimated numbers.
+</WorkedExample>
+
+A square with a negative factor is a hill, and one with a positive factor is a bowl. Hills are good for maximizing and bowls for minimizing. The other way around, there is no best point in the middle, and the answer is at an end of the allowed range.
+
+### Growth by a factor, and its opposite
+
+Subscribers bring more subscribers, so their number grows by a *share* of what is there: 20 percent each month. After $x$ months there are $100 \times 1.2^x$. In the beginning this looks harmless. After 12 months there are 892, and after 24 months 7,950. This is the growth that makes trying everything impossible in <Ref to="START-02" />. There each further decision multiplied the number of plans by 2.
+
+A question that comes up often: how long until the number has doubled? We need the $x$ with $1.2^x = 2$. The function that answers this kind of question is the logarithm.
+
+<Definition label="logarithm" title="Logarithm">
+$\log_2 x$ is the number of doublings that lead from 1 to $x$. In general, $\log_r x$ is the power to which $r$ must be raised to give $x$. It exists only for $x > 0$. For the base $e \approx 2.718$ it is written $\ln x$.
 </Definition>
 
-## 3. Equations, Inequalities, and Feasible Regions
+So $\log_2 8 = 3$, because $2 \times 2 \times 2 = 8$. All bases give the same shape, since one is a multiple of the other: $\ln x \approx 0.693 \log_2 x$. The time to double is $\ln 2 / \ln 1.2 \approx 3.8$ months.
 
-An **equality** $g(x) = b$ restricts decisions to a thin surface (e.g., flow conservation: inflow = outflow). An **inequality** $g(x) \le b$ carves out a solid half-space or volume (e.g., capacity limits). The intersection of all constraints is the **feasible region** $\mathcal{F}$:
+The logarithm is the natural model for *less and less*. Say Mira finds that $s$ dollars of advertising bring $60 \log_2(1 + s/100)$ orders. For 100 USD that is 60 orders. The next 60 need another 200 USD, and the next 60 another 400. Every doubling adds the same. Such curves describe advertising, study time, fertilizer and many other things of which the first bit helps the most.
 
-<EquationBlock
-  tex="\mathcal{F} = \{ x \in \mathbb{R}^n : g_i(x) \le b_i \;\forall i, \quad h_j(x) = d_j \;\forall j \}"
-  caption="General feasible region defined by inequalities and equalities."
-/>
+One property is worth a proof, because it turns products into sums: $\ln(xy) = \ln x + \ln y$. If $x$ takes $a$ doublings and $y$ takes $b$, then for $xy$ you do first the one and then the other, and that is $a + b$ doublings.
 
-## 4. Worked Examples & Interactive Activity
+<WorkedExample label="share" title="Why logarithms share fairly">
+10 hours of machine time are divided between two customers, who get $x_1$ and $x_2$ hours. With the objective "make $x_1 + x_2$ large", all divisions are equally good, and also 10 hours for one and none for the other. What if we make $\ln x_1 + \ln x_2$ large?
 
-<WorkedExample title="Classifying Models by Algebraic Structure">
-#### 1. Why Classification Comes First
-Before choosing a solver, inspect every term in the objective and constraints:
-1. **$\min \; 3x_1 + 5x_2$ s.t. $x_1 + 2x_2 \ge 10$:** Every term is degree-1 ($c_1 x_1 + c_2 x_2$). Constant slope everywhere $\implies$ **Linear Program (LP)** solved globally by HiGHS.
-2. **$\min \; x_1^2 + 4x_2^2$ s.t. $x_1 + x_2 = 1$:** Squared terms with positive coefficients ($Q = \text{diag}(2, 8) \succ 0$) over a linear plane $\implies$ **Convex Quadratic Program (QP)** solved globally by CVXPY/Clarabel.
-3. **$\min \; \sin(x_1) + x_2^2$ s.t. $x_1^2 + x_2^2 \le 4$:** Oscillating $\sin(x_1)$ creates multiple local valleys $\implies$ **Nonconvex NLP**, where gradient solvers only certify local optima.
+*Rewrite.* It equals $\ln(x_1x_2)$. The logarithm always grows, so we can make the product $x_1x_2$ large instead. With $x_2 = 10 - x_1$, the product is
+
+$$
+x_1(10 - x_1) = 25 - (x_1 - 5)^2.
+$$
+
+This is largest at $x_1 = 5$, and both get the same.
+
+*What the logarithm does here.* The first hour of a customer counts a lot, and the ninth counts little. If one customer gets nothing at all, the value falls without limit. So nobody is ever left with nothing. It works like a constraint that you never had to write.
+
+*The danger.* A computer cannot compute $\ln 0$. If a solver starts with all variables at zero, as many do, it stops at once with an error. Give it a start such as (5, 5), or demand at least 0.01 hours for each.
 </WorkedExample>
 
-<WorkedExample title="Turning a Nonlinear Ratio into a Linear Program">
-#### 1. The Operational Problem
-A logistics planner wants to maximize **profit per labor hour** across two routes:
-$$\max_{x_1, x_2 \ge 0} \; \frac{40x_1 + 50x_2}{2x_1 + x_2 + 10} \quad \text{subject to} \quad x_1 + x_2 \le 20.$$
+### Straight pieces
 
-#### 2. Step-by-Step Charnes-Cooper Linearization
-As written, dividing by $2x_1 + x_2 + 10$ makes the objective nonlinear. Yet we can rescue linearity from first principles:
-1. Define the scaling factor $t = \frac{1}{2x_1 + x_2 + 10} > 0$ and scaled variables $z_1 = t x_1, \; z_2 = t x_2$.
-2. By definition of $t$, $2z_1 + z_2 + 10t = 1$.
-3. Multiply $x_1 + x_2 \le 20$ by $t > 0$: $z_1 + z_2 \le 20t \implies z_1 + z_2 - 20t \le 0$.
-4. The problem becomes a pure **Linear Program**: $\max \; 40z_1 + 50z_2$ s.t. $2z_1 + z_2 + 10t = 1$, $z_1 + z_2 - 20t \le 0$, $z_1, z_2, t \ge 0$! Recover $x_i^* = z_i^* / t^*$.
+The helper earns 20 USD an hour for the first 40 hours and 30 USD for each hour of overtime. This is not a line, but it consists of two. Other examples are postage, tax and electricity.
+
+There are three useful building blocks, each made of two lines:
+
+- the *larger* of two values, $\max(a, b)$, for example "hours over the limit, or zero"
+- the *smaller*, $\min(a, b)$, for example "we sell what we have or what is wanted, whichever is less"
+- the *distance*, $|a - b| = \max(a - b, b - a)$, which is never negative.
+
+The wages are a larger-of-two as well. For $h$ hours they are
+
+$$
+\max(20h, \; 30h - 400).
+$$
+
+Try 40 hours, where both are 800. Below that the first is larger, and above it the second.
+
+Now comes one of the most useful tricks in this book. A linear program allows only straight lines. But the larger of several lines can be put into it, if we want it to be *small*.
+
+<Theorem label="largest-line" title="The larger of several lines">
+Suppose we want to make $\max(\ell_1(x), \dots, \ell_k(x))$ as small as possible, where each $\ell_i$ is linear. Add one variable $t$, minimize $t$, and demand $t \ge \ell_i(x)$ for each $i$. The best plans $x$ are the same.
+</Theorem>
+
+<Proof>
+For a fixed plan $x$, the number $t$ must be at least as large as every $\ell_i(x)$. That is the same as being at least as large as the largest of them. Since $t$ is minimized and nothing else holds it up, it goes down to exactly this largest value. So for each plan, the new problem gives the same value as the old one. Then the best plans are the same too.
+</Proof>
+
+<WorkedExample label="street" title="Where should the depot be?">
+Five shops lie along one street, at kilometers 1, 2, 3, 7 and 14. Where should Mira rent a room for deliveries, so that the total distance to all shops is as short as possible?
+
+*Think.* Let $x$ be the place. The total is $|x - 1| + |x - 2| + |x - 3| + |x - 7| + |x - 14|$. Stand at 5 and take one step to the left. You come one step closer to three shops and one step farther from two. So the total falls by one step. Go on, until there are as many shops on the left as on the right. That is at kilometer 3, the shop in the middle. The total is $2 + 1 + 0 + 4 + 11 = 18$ km.
+
+*The average is worse.* The average of the five places is 5.4. There the total is 20.4 km. The far shop pulls the average toward itself, but it has only one vote when we count steps.
+
+*Another goal, another answer.* Perhaps the *longest* way should be as short as possible, because no customer should wait too long. Then only the two ends matter, and the best place is in the middle between them: $(1 + 14)/2 = 7.5$, with a longest way of 6.5 km.
+
+*For the solver.* Each distance is the larger of two lines. The first goal needs one variable $d_i$ for each shop. In the second, one variable is above all of them.
 </WorkedExample>
 
-<WorkedExample title="How Logarithms Enforce Strict Positivity">
-#### 1. Problem Setup
-Suppose an allocation model maximizes utility $U(x_1, x_2) = \ln(x_1) + \ln(x_2)$ subject to $x_1 + x_2 \le 10$.
+<PythonCode file="street.py" />
 
-#### 2. First-Principles Domain Analysis
-Unlike $x_1 + x_2$, $\ln(x_i)$ is only defined for $x_i > 0$. As $x_1 \to 0^+$, $\ln(x_1) \to -\infty$, acting as a natural mathematical barrier that forces diversification ($x_1^* = x_2^* = 5$) and forbids shutting off either channel completely.
+The condition in the theorem matters. We wanted the larger of two lines to be *small*. What happens in the other direction?
+
+<WorkedExample label="discount" title="The same trick, and a wrong answer">
+Mira buys paper. The first 100 sheets cost 3 USD each, and all further sheets only 2 USD. She needs 150 sheets.
+
+*The true cost* is $100 \times 3 + 50 \times 2 = 400$ USD.
+
+*The model.* Somebody writes it as with the overtime: $u$ sheets at 3 USD, with $u \le 100$, and $v$ sheets at 2 USD. Minimize $3u + 2v$ with $u + v = 150$.
+
+*The answer of the solver* is $u = 0$ and $v = 150$, for 300 USD. It bought only cheap sheets. That is a correct solution of this model, and nonsense in the shop, because the cheap sheets exist only after 100 expensive ones.
+
+*Why did it work for overtime?* There, the cheap hours come first. A solver that wants to save uses the cheap ones first of its own will. With a discount, the order that the shop prescribes is against the interest of the solver, and nothing in the model enforces it.
+
+*The rule.* When you minimize, straight pieces are easy if they get steeper and steeper. If they get flatter, you need a yes-or-no variable, "have we bought the first 100?", and <Ref to="IP-02" /> shows how. When you maximize, it is the other way around.
 </WorkedExample>
 
-Test how changing equality and inequality bounds alters feasibility interactively:
+## Limits: equations and inequalities
+
+### Which side is allowed?
+
+An **equation** such as $2x_1 + x_2 = 100$ says that something is used up exactly. With two variables, all its solutions lie on a line. An **inequality** such as $2x_1 + x_2 \le 100$ allows this line and everything on one side of it.
+
+Which side? Do not try to remember it. *Test a point.* For (0, 0) the left side is 0, which is at most 100, so the side with the origin is allowed. If the line goes through the origin, test another point.
+
+You need four rules for working with inequalities:
+
+- You may add the same number on both sides.
+- You may multiply both sides by the same *positive* number.
+- If you multiply by a negative number, the sign turns around. From $3 < 5$ follows $-3 > -5$. This is how "at least" becomes "at most": $x_1 + 2x_2 \ge 10$ is the same as $-x_1 - 2x_2 \le -10$.
+- You may add two inequalities that point in the same direction, left to left and right to right.
+
+What you may not do is multiply by something whose sign you do not know. This catches people with shares.
+
+> At least 40 percent of the mixture must be recycled paper.
+
+With $x_1$ kilograms of recycled and $x_2$ of new paper, the sentence says $x_1/(x_1 + x_2) \ge 0.4$. This is not linear, because variables are divided. But the total $x_1 + x_2$ is positive, so we may multiply by it: $x_1 \ge 0.4x_1 + 0.4x_2$, or
+
+$$
+0.6x_1 - 0.4x_2 \ge 0.
+$$
+
+Now it is linear. As a bonus, it also makes sense when nothing is mixed at all, where the share would be zero divided by zero.
+
+### All limits at once
+
+A plan must satisfy *all* its limits. The set of these plans is the feasible region. In the notation that you will find in every textbook,
+
+$$
+\{\, x : g_i(x) \le b_i \text{ for all } i \,\}.
+$$
+
+Read it as "all $x$ for which each $g_i(x)$ is at most $b_i$". Each limit can only cut something away. Add one, and the region shrinks or stays as it is. So the best result can only get worse or stay. Remove one, and it can only get better or stay. We used this in <Ref to="START-02" /> to find bounds.
+
+Use the next figure to see what limits do together. Two of them leave a region, a third one can make it empty, and without any of them nothing stops the plan from growing.
 
 <ConstraintBuilderLab />
 
-<NumericCheck
-  prompt="Evaluate the quadratic cost f(x1, x2) = 2*x1^2 + 3*x2^2 - 4*x1 at (x1, x2) = (3, 2)."
-  answer={18}
-  hint="2*(3^2) + 3*(2^2) - 4*(3) = 18 + 12 - 12."
-  explanation="2(9) + 3(4) - 12 = 18 + 12 - 12 = 18."
-/>
+An equation costs you a dimension. With three variables and no limits, you can move in three independent directions. The equation $x_1 + x_2 + x_3 = 10$ leaves two, because the third value follows from the others. Usually, each further equation takes one more. An inequality takes away room, but usually no direction.
+
+### Why there is no "less than"
+
+You will never see $<$ in a model for a solver, only $\le$. Suppose a program says: minimize $x$ with $x > 0$. What is the answer? Not 0, because that is not allowed. Whatever number you name, half of it is allowed and smaller. So there is no best answer. With $x \ge 0$ there is one.
+
+If you mean "strictly less", say by how much. Whole boxes with $x < 10$ are $x \le 9$. For hours, "less than 10" may be $x \le 9.99$. For almost all real purposes, $x \le 10$ does the job.
+
+## Many variables: sums and indices
+
+With two products you write $40x_1 + 50x_2$. With 500 products you need a shorter way. The Greek letter $\Sigma$ is a big S for sum:
+
+$$
+\sum_{j=1}^{n} c_jx_j = c_1x_1 + c_2x_2 + \dots + c_nx_n.
+$$
+
+Below the sign stands the name of the index and where it begins, and above it where it ends. It is a loop. Read it as "for each $j$ from 1 to $n$, compute $c_jx_j$, and add them all".
+
+Two indices are a table. Let $x_{ij}$ be the number of boxes that go from plant $i$ to shop $j$, and $c_{ij}$ the cost of each. The total cost is
+
+$$
+\sum_{i} \sum_{j} c_{ij}x_{ij}.
+$$
+
+This adds all entries of a table, row by row. Column by column gives the same total, and so the two signs may change places.
+
+One thing confuses almost everybody at first. In the line
+
+$$
+\sum_{i} x_{ij} = d_j \quad \text{for all } j,
+$$
+
+the two indices do different jobs. The $i$ under the sum is used up: after adding, it is gone. The $j$ remains, and "for all $j$" means that there is *one such equation for each shop*. With 2 plants and 3 shops, it stands for three equations with two terms each. A good check is that every index in a line must either stand under a sum or in a "for all".
+
+<PythonCode file="sums.py" />
+
+The program has the same structure. An index under a sum becomes a `for` inside `sum(...)`. An index in a "for all" becomes a `for` that stands in front of the line.
+
+## Which shapes are easy for a solver?
+
+You can now look at a model and tell which kind it is. That is the first thing an experienced modeler does.
+
+| In the objective and the limits | Kind | What to expect |
+| :--- | :--- | :--- |
+| only lines | linear program | very large problems, and a proof that the answer is the best |
+| a bowl to minimize, limits are lines | convex quadratic program | almost as good |
+| other smooth curves | nonlinear program | good answers, proofs only for certain shapes |
+| yes-or-no variables with any of these | integer program | proofs, but the time is hard to predict |
+
+Three examples:
+
+1. Minimize $3x_1 + 5x_2$ with $x_1 + 2x_2 \ge 10$. All lines, so it is a linear program.
+2. Minimize $x_1^2 + 4x_2^2$ with $x_1 + x_2 = 1$. Both squares have positive factors, so it is a bowl. It is a convex quadratic program.
+3. Minimize $\sin x_1 + x_2^2$ with $x_1^2 + x_2^2 \le 4$. The sine goes up and down. In general such functions have many valleys, and a solver may stop in the wrong one.
+
+What does the word *convex* mean here? Roughly: the function bends upward everywhere, so that there are no separate valleys. <Ref to="FND-06" /> makes this precise. It explains why overtime was easy and the discount was not.
+
+Before you accept that a model is hard, see whether another way to write it is easy. Here is a famous case.
+
+<WorkedExample label="ratio" title="A ratio that turns into a linear program">
+A van can make trips of two kinds. The profit is $40x_1 + 50x_2$ and the hours are $2x_1 + x_2 + 10$, where 10 hours are needed for preparation in any case. At most 20 trips are possible. The owner wants the largest *profit per hour*:
+
+$$
+\begin{aligned}
+& \text{maximize} \quad \frac{40x_1 + 50x_2}{2x_1 + x_2 + 10} \\
+& \text{subject to} \\
+& \quad x_1 + x_2 \le 20, \quad x_1, x_2 \ge 0.
+\end{aligned}
+$$
+
+*The idea.* A ratio does not change if top and bottom are multiplied by the same positive number $t$. Choose $t$ so that the bottom becomes 1. Then only the top is left to maximize.
+
+*Do it.* Call the scaled trips $z_1 = tx_1$ and $z_2 = tx_2$. The bottom, times $t$, is $2z_1 + z_2 + 10t$. The limit $x_1 + x_2 \le 20$, times $t$, is $z_1 + z_2 \le 20t$. So we get
+
+$$
+\begin{aligned}
+& \text{maximize} \quad 40z_1 + 50z_2 \\
+& \text{subject to} \\
+& \quad 2z_1 + z_2 + 10t = 1 \\
+& \quad z_1 + z_2 - 20t \le 0 \\
+& \quad z_1, z_2, t \ge 0.
+\end{aligned}
+$$
+
+There are only lines, with one more variable.
+
+*Solve it and go back.* The best is $t = 1/30$, $z_1 = 0$ and $z_2 = 2/3$. Divide by $t$, and you have $x_1 = 0$ and $x_2 = 20$. Check: $1000/30 \approx 33.3$ USD per hour. With 20 trips of the first kind it would be $800/50 = 16$.
+
+*When does it work?* The bottom must be positive for every plan, as hours are. It is known as the Charnes–Cooper transformation.
+</WorkedExample>
+
+## In practice
+
+*Begin with straight lines.* They need the fewest numbers, and those numbers can be asked for: "What does one more cost?" If the answer is "that depends", ask on what. Two or three straight pieces are often as good as a curve that nobody can explain.
+
+*Do not trust a curve outside its data.* Mira's formula says that at 50 USD she sells nothing. She has never tried 50 USD. A line, a square and a logarithm can fit the same five points and disagree completely a little farther on. A solver goes to extremes by nature, so it will go exactly where you have no data. Put limits on the variables that keep it where you know something.
+
+*Choose units that give numbers of a human size.* If one variable counts single grams and another one thousands of tons, the same table contains numbers that differ by a factor of a billion. Computers calculate with a limited number of digits, and the small ones get lost. Tons and thousands of dollars are better.
+
+*Look for products of variables.* Price times amount, workers times hours, share times total. If both are decisions, the model is not linear. Often you can fix one of them, or solve for several fixed values and compare.
+
+<CommonMistake title="Mistakes with shapes and limits">
+- *Reading "linear" as "simple".* Large linear models are complicated. The word only says that each slope is fixed.
+- *Forgetting the fixed part.* "3 USD per poster" is the cost of *one more*. The average cost of 100 posters is 5 USD.
+- *Multiplying an inequality by a variable* that could be negative or zero.
+- *Using the trick with $t$ in the wrong direction.* If nothing pushes $t$ down onto the lines, it floats away.
+- *Counting equations wrongly.* "For all $i$ and $j$" with 40 plants and 500 shops is 20,000 lines.
+</CommonMistake>
+
+## In a product
+
+Your users do not think in formulas. They have price lists. Let them enter a table with the columns "from", "to" and "price", and let the program turn it into straight pieces. Then check two things before anything is solved. Are there gaps between the rows? And do the prices rise or fall? If they fall, the model needs yes-or-no variables and may take longer. The program can say so in time.
+
+Show the curve that results. A graph of the tariff beside the table reveals a missing zero faster than any test. And let people type a number and see the cost, so that they can compare it with a bill they know.
+
+Store the points that were entered, not only the formula that you fitted. Next year there will be new points, and somebody will ask where the old curve came from.
+
+## At the whiteboard
+
+If you are given a table or a story, say first how the value changes. "Each poster costs the same, so this is a line. The discount makes it bend." Then draw it. A rough picture with the right bend is worth more than a formula.
+
+*How can you put an absolute value into a linear program?* If it is minimized: a new variable that is at least $a - b$ and at least $b - a$. If it is maximized, this does not work, and I would need a yes-or-no variable.
+
+*Is price times quantity linear?* Not if both are decisions. If the price is given, yes.
+
+*Why do you prefer $x_1 \ge 0.4(x_1 + x_2)$ to a ratio?* It is linear, and it also works when the total is zero.
+
+*What is the difference between the average and the most central shop?* The average makes the sum of the squared distances small, and the middle shop makes the sum of the distances small. One far shop moves the average, but not the middle one.
+
+## What to remember
 
 <ChapterSummary>
-- Function structure determines solver choice: linear functions yield **LP**, quadratic yield **QP**, smooth curves yield **NLP**.
-- Inequalities define **volumes**; equalities define **surfaces**.
-- Watch out for cross-products ($x_1 x_2$) and ratios ($x_1 / x_2$): both make models nonlinear.
+- A slope is a rate. It has a unit, and it tells what one more brings.
+- In a table with equal steps, a line has equal changes, a square has changes that change evenly, and growth by a factor has equal ratios.
+- A logarithm counts doublings. It describes things that help less and less.
+- The larger of several lines can be minimized with one more variable that lies above all of them. The other direction needs yes-or-no variables.
+- Each limit keeps one side of a boundary. Test a point to find the side, and turn the sign around when you multiply by a negative number.
+- An index under a sum is a loop that adds. An index in a "for all" makes one line for each value.
+- The shapes in a model decide which solver can handle it. Look for an easier way to write it before you accept a hard one.
 </ChapterSummary>
-
-<QuickCheck
-  question="Which function is linear (affine) in decision variables (x1, x2)?"
-  options={[
-    "f(x1, x2) = 5*x1 - 3*x2 + 12",
-    "f(x1, x2) = 5*x1*x2 + 12",
-    "f(x1, x2) = 5*x1^2 - 3*x2",
-  ]}
-  correctIndex={0}
-  explanation="5*x1 - 3*x2 + 12 has only degree-1 terms plus a constant; x1*x2 and x1^2 are nonlinear."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Linearity Check">
-Is $f(x_1, x_2) = 3x_1 - 2x_1 x_2 + 5$ a linear function? Why or why not?
+<Exercise level="Beginner" title="Is it linear?">
+Is $f(x_1, x_2) = 3x_1 - 2x_1x_2 + 5$ linear? Decide by walking from (0, 0) to (1, 1) and to (2, 2), and then by looking at the slope for $x_1$.
+
 <ExpandableSolution>
+The values are $f(0, 0) = 5$, $f(1, 1) = 3 - 2 + 5 = 6$ and $f(2, 2) = 6 - 8 + 5 = 3$. Two equal steps change the value by $+1$ and then by $-3$. A linear function would change by the same amount both times. So it is not linear.
 
-**1. Intuition & What Is Happening**
-A linear (or affine) function has a **constant slope** everywhere: increasing $x_1$ by $1$ unit must always change $f$ by the exact same amount, no matter what $x_2$ happens to be. In $f(x_1, x_2) = 3x_1 - 2x_1 x_2 + 5$, the cross-product $-2x_1 x_2$ couples the two variables together so the slope in $x_1$ changes as $x_2$ varies.
+The slope for $x_1$, with $x_2$ held fixed, is $3 - 2x_2$. It is 3 when $x_2 = 0$, and $-7$ when $x_2 = 5$. How much one more $x_1$ brings depends on $x_2$, and that is what the product means.
 
-**2. Define Every Symbol & Unit**
-- $x = (x_1, x_2)^T \in \mathbb{R}^2$: vector of two real decision variables (dimensionless).
-- $f : \mathbb{R}^2 \to \mathbb{R}$: scalar function $f(x_1, x_2) = 3x_1 - 2x_1 x_2 + 5$.
-- Linear/affine form (<Ref to="#linear-function" />): $a_1 x_1 + a_2 x_2 + b$ with constants $a_1, a_2, b \in \mathbb{R}$.
-
-**3. Full Step-by-Step Verification**
-1. **Check the Slope (Partial Derivative) in $x_1$:**
-   $$\frac{\partial f}{\partial x_1} = 3 - 2x_2$$
-   Because $\frac{\partial f}{\partial x_1}$ depends on $x_2$, the slope is **not constant**: at $x_2 = 0$ the slope is $3$, whereas at $x_2 = 5$ the slope is $3 - 2(5) = -7$.
-2. **Verify Directly by Stepping Along a Straight Line:**
-   Take three evenly spaced points $p_0 = (0, 0)$, $p_1 = (1, 1)$, and $p_2 = (2, 2)$ along the line $x_1 = x_2$:
-   - $f(0, 0) = 3(0) - 2(0)(0) + 5 = 5$
-   - $f(1, 1) = 3(1) - 2(1)(1) + 5 = 3 - 2 + 5 = 6$ (change from $p_0$ to $p_1$: $6 - 5 = +1$)
-   - $f(2, 2) = 3(2) - 2(2)(2) + 5 = 6 - 8 + 5 = 3$ (change from $p_1$ to $p_2$: $3 - 6 = -3$)
-   For any linear/affine function, equal vector steps ($p_1 - p_0 = p_2 - p_1 = (1, 1)$) must produce equal changes in $f$. Here $+1 \neq -3$.
-3. **Conclusion:** **No.** The cross-product $-2x_1 x_2$ multiplies two variables together, making $f$ **bilinear** (a degree-$2$ polynomial), hence **nonlinear**.
-
-**4. Geometric Picture & Sanity Check**
-- A linear/affine function graphs as a **flat plane** with parallel straight contour lines. Because of $-2x_1 x_2$, the graph of $f(x_1, x_2)$ twists into a **warped saddle surface** whose contours are hyperbolas.
-- Notice also that $f$ is separately linear in $x_1$ (if $x_2$ is frozen) and in $x_2$ (if $x_1$ is frozen)—that is why it is called *bilinear*—but it is **not** jointly linear in $(x_1, x_2)$.
-
+If you hold either variable fixed, a line remains. That can be used: if $x_2$ can take only a few values, solve one linear problem for each and take the best.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Domain of Logarithmic Utility">
-For $U(x_1, x_2) = \ln(x_1 - 2) + \ln(10 - x_2)$, what open interval must $(x_1, x_2)$ belong to?
+<Exercise level="Beginner" title="Where does it exist?">
+For which $x_1$ and $x_2$ does $\ln(x_1 - 2) + \ln(10 - x_2)$ exist? How would you tell a solver?
+
 <ExpandableSolution>
+Each logarithm needs a positive number. So $x_1 - 2 > 0$ and $10 - x_2 > 0$, that is, $x_1 > 2$ and $x_2 < 10$. Both must hold. For example, (3, 9) gives $\ln 1 + \ln 1 = 0$, while (3, 11) does not exist.
 
-**1. Intuition & What Is Happening**
-In real-valued optimization, the natural logarithm $\ln(z)$ acts as a steep mathematical fence: it only exists when its input $z$ is strictly positive ($z > 0$). As $z$ creeps down toward $0^+$, $\ln(z)$ plunges to $-\infty$, and for $z \le 0$ it is undefined in $\mathbb{R}$. So each logarithm in $U(x_1, x_2)$ imposes a strict open bound on one coordinate.
-
-**2. Define Every Symbol & Unit**
-- $x_1, x_2 \in \mathbb{R}$: scalar decision variables (dimensionless).
-- $U : \mathcal{D} \to \mathbb{R}$: logarithmic utility function defined on its natural domain $\mathcal{D} \subseteq \mathbb{R}^2$.
-- $\ln(\cdot)$: natural logarithm (base $e$), defined exclusively on the open interval $(0, +\infty)$.
-
-**3. Full Step-by-Step Domain Derivation**
-1. **Require Strict Positivity of the First Argument:**
-   $$x_1 - 2 > 0 \implies x_1 > 2 \implies x_1 \in (2, +\infty)$$
-2. **Require Strict Positivity of the Second Argument:**
-   $$10 - x_2 > 0 \implies 10 > x_2 \implies x_2 < 10 \implies x_2 \in (-\infty, 10)$$
-3. **Intersect Both Conditions:**
-   For $U(x_1, x_2)$ to be defined and finite, **both** logarithms must be valid simultaneously:
-   $$x_1 \in (2, +\infty) \quad \text{and} \quad x_2 \in (-\infty, 10)$$
-   Equivalently, $(x_1, x_2)$ must belong to the open Cartesian product $(2, +\infty) \times (-\infty, 10) \subset \mathbb{R}^2$.
-
-**4. Geometric Picture & Sanity Check**
-- Geometrically, the valid region is an **open shifted quadrant** in the $(x_1, x_2)$-plane lying strictly to the right of the vertical boundary line $x_1 = 2$ and strictly below the horizontal boundary line $x_2 = 10$ (with the dashed boundaries excluded).
-- **Test points:**
-  - Interior point $(3, 9)$: $U(3, 9) = \ln(3 - 2) + \ln(10 - 9) = \ln(1) + \ln(1) = 0 + 0 = 0$ (well-defined).
-  - Boundary point $(2, 9)$: $\ln(2 - 2) = \ln(0)$ is undefined ($-\infty$).
-  - Outside point $(3, 11)$: $\ln(10 - 11) = \ln(-1)$ is undefined in $\mathbb{R}$.
-
+A solver has no strict inequality. Leave a small distance, for instance $x_1 \ge 2.001$ and $x_2 \le 9.999$, and start inside, for instance at (3, 9). If the answer lies on one of these limits, the small distance has decided it, and you should think about the model again.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Linearizing an Absolute Value Objective">
-Rewrite $\min \; |x - 5|$ (subject to $0 \le x \le 10$) as a purely linear program.
+<Exercise level="Intermediate" title="Three goals for one delivery time">
+Two customers want their parcels at 9 and at 13 o'clock. You choose one time $x$ for both, between 8 and 18. Write linear programs for these goals: (a) the total deviation is as small as possible, (b) the larger deviation is as small as possible, (c) the total deviation is as small as possible, but being late costs three times as much per hour as being early.
+
 <ExpandableSolution>
+(a) Minimize $d_1 + d_2$ with
 
-**1. Intuition & What Is Happening**
-The absolute value $|x - 5|$ has a sharp V-shaped corner at $x = 5$, so it cannot be entered directly as a single linear expression $c^T x$. We turn the V-shape into a pure Linear Program using the **epigraph trick**: introduce an auxiliary variable $t$ constrained to stay *above* both straight arms of the V ($x - 5$ and $5 - x$), and then ask the LP to minimize $t$ so it settles right onto the V!
+$$
+\begin{aligned}
+d_1 &\ge x - 9, & d_1 &\ge 9 - x, \\
+d_2 &\ge x - 13, & d_2 &\ge 13 - x,
+\end{aligned}
+$$
 
-**2. Define Every Symbol & Unit**
-- $x \in [0, 10]$: original decision variable (dimensionless).
-- $t \in \mathbb{R}$: auxiliary epigraph variable representing an upper bound on $|x - 5|$ (same units as $x$).
+and $8 \le x \le 18$. Every time from 9 to 13 is best, with a total of 4 hours. What one customer gains, the other loses. A solver returns one of these times, usually an end.
 
-**3. Full Step-by-Step Linearization**
-1. **Express $|x - 5|$ as a Pointwise Maximum of Two Linear Functions:**
-   $$|x - 5| = \max\{x - 5,\; -(x - 5)\} = \max\{x - 5,\; 5 - x\}$$
-2. **Replace the Maximum with Two Linear Inequalities:**
-   A number $t$ satisfies $t \ge \max\{x - 5,\; 5 - x\}$ if and only if it beats **both** branches individually:
-   $$t \ge x - 5 \qquad \text{and} \qquad t \ge 5 - x$$
-   *(Notice that adding these two inequalities gives $2t \ge (x - 5) + (5 - x) = 0 \implies t \ge 0$ automatically, though including $t \ge 0$ explicitly is helpful for standard form.)*
-3. **Verify Equivalence at Optimality:**
-   For any fixed feasible $x \in [0, 10]$, the feasible values of $t$ are all $t \ge |x - 5|$. Since we are **minimizing** $t$, the solver will push $t$ all the way down to the tightest active lower bound:
-   $$t^* = \max\{x^* - 5,\; 5 - x^*\} = |x^* - 5|$$
-4. **Write the Pure Linear Program in Standard Inequality Form:**
-   $$\min_{x, t} \; t \quad \text{subject to} \quad \begin{aligned} x - t &\le 5 \\ -x - t &\le -5 \\ 0 \le x &\le 10, \quad t \ge 0 \end{aligned}$$
+(b) Use one variable $d$ in all four lines, and minimize $d$. Now only the middle is best: $x = 11$ and $d = 2$.
 
-**4. Geometric Picture & Sanity Check**
-- In the $(x, t)$-plane, the two half-planes $t \ge x - 5$ and $t \ge 5 - x$ intersect to form a V-shaped wedge (the **epigraph** of $|x - 5|$) clipped between $x = 0$ and $x = 10$. Minimizing $t$ drops a horizontal line downward until it touches the bottom tip of the V at $(x^*, t^*) = (5, 0)$.
-- **Sanity check at $x = 8$:** The inequalities demand $t \ge 8 - 5 = 3$ and $t \ge 5 - 8 = -3$, so the lowest feasible $t$ is $3 = |8 - 5|$. At $x = 5$, they demand $t \ge 0$ and $t \ge 0$, giving $t^* = 0$.
-
+(c) Being late has slope 3 and being early slope 1. So the lines are $d_1 \ge 3(x - 9)$, $d_1 \ge 9 - x$, $d_2 \ge 3(x - 13)$ and $d_2 \ge 13 - x$. The slopes rise from $-1$ to 3, so the pieces get steeper, and the trick works. Between 9 and 13, one hour later costs 3 for the first customer and saves 1 for the second. So $x = 9$ is best, at a cost of 4.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Equality vs. Inequality Degrees of Freedom">
-In $\mathbb{R}^3$, you have constraints $x_1 + x_2 + x_3 = 10$ and $x_1, x_2, x_3 \ge 0$. Geometrically, what shape is this feasible region?
+<Exercise level="Intermediate" title="A triangle in space">
+Three amounts satisfy $x_1 + x_2 + x_3 = 10$ and $x_1, x_2, x_3 \ge 0$. What shape do the solutions have? How many directions are left to move in?
+
 <ExpandableSolution>
+The equation leaves two free directions: choose $x_1$ and $x_2$, and $x_3 = 10 - x_1 - x_2$ follows. So the solutions lie in a flat plane in space. The three inequalities cut it.
 
-**1. Intuition & What Is Happening**
-In $\mathbb{R}^3$ you begin with $3$ degrees of freedom. Adding one linear equality pins you onto a flat $2$-dimensional plane—removing $1$ full dimension. Then the three non-negativity inequalities chop that infinite plane down into a bounded $2$-dimensional triangle hovering symmetrically in the positive octant.
+The corners are where two of the amounts are zero: (10, 0, 0), (0, 10, 0) and (0, 0, 10). The region is the triangle between them. Each side has the length $\sqrt{10^2 + 10^2} \approx 14.1$, so all sides are equal.
 
-**2. Define Every Symbol & Unit**
-- $x = (x_1, x_2, x_3)^T \in \mathbb{R}^3$: vector of three non-negative quantities summing to $10$ (dimensionless).
-- $\mathcal{F} = \{x \in \mathbb{R}^3 : x_1 + x_2 + x_3 = 10,\; x_1 \ge 0,\; x_2 \ge 0,\; x_3 \ge 0\}$: feasible region.
-
-**3. Full Step-by-Step Geometric & Algebraic Derivation**
-1. **Dimension Count from the Equality Constraint:**
-   The equation $x_1 + x_2 + x_3 = 10$ defines a $2$-dimensional **hyperplane** in $\mathbb{R}^3$ with normal vector $a = [1, 1, 1]^T$. Once $x_1$ and $x_2$ are chosen, $x_3 = 10 - x_1 - x_2$ is uniquely fixed, leaving $3 - 1 = 2$ degrees of freedom.
-2. **Find the Three Vertices (Extreme Points):**
-   Each boundary edge occurs where one variable hits $0$. Setting **two** variables to $0$ yields the three corners:
-   - $x_2 = 0,\; x_3 = 0 \implies x_1 = 10 \implies v_1 = (10, 0, 0)$
-   - $x_1 = 0,\; x_3 = 0 \implies x_2 = 10 \implies v_2 = (0, 10, 0)$
-   - $x_1 = 0,\; x_2 = 0 \implies x_3 = 10 \implies v_3 = (0, 0, 10)$
-3. **Write $\mathcal{F}$ as a Convex Hull:**
-   For any $x \in \mathcal{F}$, define $\lambda_i = x_i / 10$. Then $\lambda_i \ge 0$ and $\lambda_1 + \lambda_2 + \lambda_3 = (x_1 + x_2 + x_3)/10 = 1$, and:
-   $$x = \lambda_1 (10, 0, 0) + \lambda_2 (0, 10, 0) + \lambda_3 (0, 0, 10)$$
-   Thus $\mathcal{F}$ is the convex hull of $\{v_1, v_2, v_3\}$: a **solid 2-dimensional equilateral triangle** (the scaled $2$-simplex) embedded in $\mathbb{R}^3$.
-
-**4. Geometric Picture & Sanity Check**
-- **Check the side lengths:**
-  $$\|v_1 - v_2\|_2 = \sqrt{(10 - 0)^2 + (0 - 10)^2 + (0 - 0)^2} = \sqrt{100 + 100} = 10\sqrt{2}$$
-  By symmetry, $\|v_2 - v_3\|_2 = \|v_1 - v_3\|_2 = 10\sqrt{2}$, confirming all three sides have equal length $10\sqrt{2}$ (an equilateral triangle).
-- **Center sanity check:** The centroid $\frac{1}{3}(v_1 + v_2 + v_3) = (10/3, 10/3, 10/3)$ has all entries $\ge 0$ and sums to $10/3 + 10/3 + 10/3 = 10$.
-
+The point in the middle divides everything evenly, about 3.33 each. This triangle appears whenever a whole is divided into shares: a budget, a mixture, or the probabilities of three events.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Proving Bilinear Nonconvexity">
-Show by evaluating $f(x_1, x_2) = x_1 x_2$ along the midpoint between $(1, 1)$ & $(-1, -1)$ and between $(1, -1)$ & $(-1, 1)$ that $x_1 x_2$ is neither convex nor concave on $\mathbb{R}^2$.
+<Exercise level="Advanced" title="Up in one direction, down in the other">
+Look at $f(x_1, x_2) = x_1x_2$. How does it behave along the line from $(-1, -1)$ to (1, 1)? And from $(-1, 1)$ to $(1, -1)$? What does this mean for a solver that looks for the smallest value with both variables between $-1$ and 1?
+
 <ExpandableSolution>
+On the first line both variables are equal to some number $s$, so $f = s^2$. That is a bowl: 1 at both ends and 0 in the middle.
 
-**1. Intuition & What Is Happening**
-A convex function always sags *below* (or on) the straight chord connecting any two points on its graph; a concave function always arches *above* (or on) the chord. The bilinear surface $f(x_1, x_2) = x_1 x_2$ behaves like a saddle: along one diagonal it curves upward like a valley ($+x_1^2$), while along the cross-diagonal it curves downward like a ridge ($-x_1^2$). Testing midpoints along both diagonals exposes both violations immediately.
+On the second line $x_2 = -x_1$, so $f = -s^2$. That is a hill: $-1$ at both ends and 0 in the middle.
 
-**2. Define Every Symbol & Unit**
-- $f(x_1, x_2) = x_1 x_2$ for $(x_1, x_2) \in \mathbb{R}^2$ (dimensionless scalar function).
-- Midpoint convexity test ($\lambda = \frac{1}{2}$): $f\left(\frac{u + v}{2}\right) \le \frac{1}{2}f(u) + \frac{1}{2}f(v)$ for all $u, v \in \mathbb{R}^2$.
-- Midpoint concavity test ($\lambda = \frac{1}{2}$): $f\left(\frac{u + v}{2}\right) \ge \frac{1}{2}f(u) + \frac{1}{2}f(v)$ for all $u, v \in \mathbb{R}^2$.
+So from the origin the function rises in one direction and falls in another. Such a point is called a *saddle*. At the origin itself, both slopes are zero. A method that follows slopes and starts there does not move at all, although the value 0 is not the smallest.
 
-**3. Full Step-by-Step Evaluation**
-1. **Test 1 — Along $x_1 = x_2$ (Disproving Concavity):**
-   Let $p_1 = (1, 1)$ and $p_2 = (-1, -1)$.
-   - Endpoint values: $f(p_1) = (1)(1) = 1$ and $f(p_2) = (-1)(-1) = 1$.
-   - Chord height at the midpoint:
-     $$\frac{1}{2}f(p_1) + \frac{1}{2}f(p_2) = \frac{1}{2}(1) + \frac{1}{2}(1) = 1$$
-   - Midpoint coordinates and function value:
-     $$\bar{p} = \frac{p_1 + p_2}{2} = \left(\frac{1 + (-1)}{2},\; \frac{1 + (-1)}{2}\right) = (0, 0), \qquad f(\bar{p}) = (0)(0) = 0$$
-   - Compare: $f(\bar{p}) = 0 < 1 = \frac{1}{2}f(p_1) + \frac{1}{2}f(p_2)$. Because the surface dips strictly *below* the chord, the concavity inequality fails—$f$ is **not concave**.
-
-2. **Test 2 — Along $x_1 = -x_2$ (Disproving Convexity):**
-   Let $q_1 = (1, -1)$ and $q_2 = (-1, 1)$.
-   - Endpoint values: $f(q_1) = (1)(-1) = -1$ and $f(q_2) = (-1)(1) = -1$.
-   - Chord height at the midpoint:
-     $$\frac{1}{2}f(q_1) + \frac{1}{2}f(q_2) = \frac{1}{2}(-1) + \frac{1}{2}(-1) = -1$$
-   - Midpoint coordinates and function value:
-     $$\bar{q} = \frac{q_1 + q_2}{2} = \left(\frac{1 + (-1)}{2},\; \frac{-1 + 1}{2}\right) = (0, 0), \qquad f(\bar{q}) = (0)(0) = 0$$
-   - Compare: $f(\bar{q}) = 0 > -1 = \frac{1}{2}f(q_1) + \frac{1}{2}f(q_2)$. Because the surface bulges strictly *above* the chord, the convexity inequality fails—$f$ is **not convex**.
-
-**4. Geometric Picture & Sanity Check**
-- Along the line $x_2 = x_1$, $f(t, t) = t^2$ (strictly convex parabola); along $x_2 = -x_1$, $f(t, -t) = -t^2$ (strictly concave upside-down parabola).
-- Looking ahead to <Ref to="FND-05" />, the Hessian of $x_1 x_2$ is $H = \begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$ with eigenvalues $+1$ and $-1$—confirming an **indefinite saddle** that is neither convex nor concave on $\mathbb{R}^2$.
-
+The smallest value is $-1$, and it is reached at two separate places, $(1, -1)$ and $(-1, 1)$. Between them lies the hill. This is why a product of two decisions makes a problem hard: there can be several valleys, and a local search does not see the others. For products of two variables with known limits there are special methods, and <Ref to="NLP-02" /> says when a problem is free of this difficulty.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="FND-02" /> puts many variables and many lines into one table, the matrix.
+- <Ref to="FND-05" /> finds the slope of a curve at a single point.
+- <Ref to="FND-06" /> explains the shape that keeps a problem free of false valleys.
+- <Ref to="LP-01" /> uses straight lines only, and shows how far they reach.

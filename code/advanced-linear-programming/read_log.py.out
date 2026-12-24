@@ -1,0 +1,14 @@
+# Saved by "npm run code". Do not edit. 80ae2ce6b69b0254
+LP has 35 rows; 40 cols; 291 nonzeros
+Coefficient ranges:
+  Matrix  [1e+00, 8e+00]
+  Cost    [6e+00, 5e+01]
+  Bound   [5e+00, 1e+06]
+  RHS     [5e+00, 1e+08]
+Presolve reductions: rows 16(-19); columns 36(-4); nonzeros 175(-116)
+Using dual simplex solver
+  Iteration        Objective     Infeasibilities num(sum)
+          0     0.0000000000e+00 Ph1: 0(0)
+         18    -7.1479301775e+04 Pr: 0(0)
+Model status        : Optimal
+Simplex   iterations: 18

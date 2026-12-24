@@ -1,0 +1,13 @@
+# Saved by "npm run code". Do not edit. 7df58cd8ad1b1b03
+people [10 10 10 10 10]
+  average  (4.20, 4.20)  walk  239.48
+  ours     (3.14, 4.46)  walk  235.66
+  library  (3.14, 4.46)  walk  235.66
+people [10 10 10 20 10]
+  average  (5.00, 5.00)  walk  303.36
+  ours     (4.39, 5.47)  walk  301.34
+  library  (4.39, 5.47)  walk  301.34
+people [10 10 10 40 10]
+  average  (6.00, 6.00)  walk  393.88
+  ours     (9.00, 9.00)  walk  365.49
+  library  (9.00, 9.00)  walk  365.49

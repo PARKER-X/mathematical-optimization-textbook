@@ -1,7 +1,8 @@
 """Brings a linear program into standard form, and brings answers back.
 
-The problem: maximize c·x with rows (coefficients, "<=" or ">=" or "=", right-hand side) and,
-for each variable, the lowest value it may take. None means that there is no lowest value.
+The problem: maximize c·x with rows (coefficients, relation, right-hand side),
+where the relation is "<=", ">=" or "=". For each variable, `lowest` holds the
+lowest value it may take, and None means that there is no lowest value.
 """
 
 import numpy as np
@@ -10,7 +11,8 @@ import numpy as np
 def standard_form(c, rows, lowest):
     n, m = len(c), len(rows)
     columns, costs = [], []  # one entry per variable of the new problem
-    meaning = []  # for each old variable: where it starts, and its columns with their factors
+    # For each old variable: where it starts, and its columns with their factors
+    meaning = []
     A_old = np.array([a for a, _, _ in rows], dtype=float)
     b = np.array([rhs for _, _, rhs in rows], dtype=float)
     constant = 0.0
@@ -20,7 +22,8 @@ def standard_form(c, rows, lowest):
         b -= A_old[:, j] * start
         constant += c[j] * start
         factors = [1, -1] if lowest[j] is None else [1]
-        meaning.append((start, [(len(columns) + k, factor) for k, factor in enumerate(factors)]))
+        parts = [(len(columns) + k, factor) for k, factor in enumerate(factors)]
+        meaning.append((start, parts))
         for factor in factors:
             columns.append(factor * A_old[:, j])
             costs.append(factor * c[j])
@@ -31,12 +34,15 @@ def standard_form(c, rows, lowest):
             costs.append(0.0)
 
     def back(x):
-        return [float(start + sum(factor * x[k] for k, factor in parts)) for start, parts in meaning]
+        return [
+            float(start + sum(factor * x[k] for k, factor in parts))
+            for start, parts in meaning
+        ]
 
     return np.array(costs), np.column_stack(columns), b, constant, back
 
 
-# Valves, pumps, and machining hours rented in (more than zero) or out (less than zero)
+# Valves, pumps, and machining hours rented in (above zero) or out (below zero)
 c = [40, 50, -8]
 rows = [([2, 1, -1], "=", 100), ([1, 2, 0], "<=", 80)]
 lowest = [0, 10, None]

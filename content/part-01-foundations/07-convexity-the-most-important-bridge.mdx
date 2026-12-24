@@ -1,301 +1,428 @@
 ---
 id: FND-06
-title: "Convexity — The Most Important Bridge"
+title: "Convexity"
 slug: "convexity-the-most-important-bridge"
-description: "Convex sets, convex functions, epigraphs, positive semidefinite Hessians, Jensen's inequality, and why local optima equal global optima under convexity."
+description: "In fog you can only feel whether the ground rises or falls. When is the lowest place around you the lowest place of all? One property answers this question. We define it, test it in three ways, build with it, and see what goes wrong without it."
 learningObjectives:
-  - "Test whether a set or function is convex using definition, first-order, and Hessian conditions."
-  - "Apply Jensen's inequality and understand epigraphs and sublevel sets."
-  - "Prove that every local minimum of a convex optimization problem is globally optimal."
+  - "Test a function for convexity with chords, with tangents and with its second derivative."
+  - "Prove that in a convex problem, a plan that no small step improves is the best of all."
+  - "Build convex functions from simple ones, and see from a formula where convexity is lost."
+  - "Explain why planning for the average costs more than you think."
+  - "Separate a point from a convex region by a line, and say what this has to do with prices."
 prerequisites:
   - "[[FND-04|title]]"
   - "[[FND-05|title]]"
 ---
 
-## 1. Why Convexity Divides All of Optimization
+## In the fog
 
-In general nonlinear optimization, a solver can get trapped in a shallow local valley while a much deeper global valley sits across the landscape. **Convexity** eliminates that trap forever: every local minimum is guaranteed to be the **global minimum**.
+You stand on a hillside in thick fog and want to reach the lowest place of the country. You can see nothing. You can only feel with your foot whether a step leads down. So you go down, step by step, until every step leads up. Now you are at the bottom of something. Is it the lowest place of the country?
 
-<Definition label="convex-function" title="Convex Function and Jensen's Inequality">
-A function $f : C \to \mathbb{R}$ on a convex set $C$ is **convex** if for all $x, y \in C$ and $\lambda \in [0, 1]$:
-$$f(\lambda x + (1-\lambda)y) \le \lambda f(x) + (1-\lambda)f(y).$$
-Equivalently, its **epigraph** $\{(x, t) : f(x) \le t\}$ is a convex set, and its first-order tangent hyperplane always lies below the graph: $f(y) \ge f(x) + \nabla f(x)^T(y - x)$.
-</Definition>
+Most likely not. It may be a small hollow, and the deep valley is behind the next ridge. You have no way of knowing, and searching the whole country in the fog would take forever.
 
-Test Jensen's inequality interactively below:
+Every method for large optimization problems is in this position. It knows the function where it stands and a little around it. If the best plan is to be found with certainty, the landscape must help. It must have no second hollow. The property that guarantees this is **convexity**. It is what divides easy problems from hard ones, much more than the division into linear and nonlinear.
 
-<ConvexVsNonconvexViz />
+## Convex functions
 
-## 2. Second-Order Convexity & Global Optimality
+### The chord test
 
-A twice-differentiable function $f$ on $\mathbb{R}^n$ is convex if and only if $\nabla^2 f(x) \succeq 0$ (**positive semidefinite**, i.e., $d^T \nabla^2 f(x) d \ge 0$ for all $d$) everywhere.
+Choose two points on a graph and join them by a straight line, a *chord*. If the function has a ridge between two hollows, the ridge rises above some chord. So we demand that this never happens.
 
-<Theorem title="Fundamental Theorem of Convex Optimization">
-If $f$ is convex on a convex set $C$, any **local minimum** $x^* \in C$ is a **global minimum** on $C$. If $f$ is **strictly convex**, the global minimum is **unique**.
-</Theorem>
-
-<Derivation title="Why a local minimum is global under convexity">
-<Step title="Suppose a better point exists">
-Let $x^*$ be a local minimum, and suppose that some other point $y \in C$ is better, however far away:
-
-$$
-f(y) < f(x^*).
-$$
-</Step>
-<Step title="Walk a little way towards it">
-For $0 < \lambda \le 1$ let $x(\lambda) = (1 - \lambda)x^* + \lambda y$. This point lies in $C$ because $C$ is convex. The convexity of $f$ then bounds its value:
+<Definition label="convex-function" title="Convex and concave functions">
+A function $f$ is **convex** if, for any two points $x$ and $y$ and any $\lambda$ between 0 and 1,
 
 $$
 \begin{aligned}
-f(x(\lambda)) &\le (1 - \lambda) f(x^*) + \lambda f(y) \\
-&= f(x^*) + \lambda \big( f(y) - f(x^*) \big) \\
-&< f(x^*).
+& f(\lambda x + (1 - \lambda)y) \\
+& \quad \le \lambda f(x) + (1 - \lambda)f(y).
 \end{aligned}
 $$
-</Step>
-<Step title="Compare with what a local minimum means">
-The point $x(\lambda)$ can be as close to $x^*$ as we like, because its distance shrinks with $\lambda$:
+
+It is **strictly convex** if $<$ holds whenever $x \ne y$ and $0 < \lambda < 1$. A function is **concave** if $-f$ is convex.
+</Definition>
+
+On the left is the height of the curve at a place between $x$ and $y$, and on the right the height of the chord there. In words: *the value of an average is at most the average of the values.*
+
+Lines satisfy it with equality, so they are convex and concave at once. The square $x^2$, the distance $|x|$, and the wages with overtime from <Ref to="FND-01" /> are convex. The cost of paper with a discount for large amounts is concave: its price per sheet falls, and the curve gets flatter.
+
+There are two more ways to test. Look at all three in one picture before we prove that they agree.
+
+<ConvexTestsViz />
+
+### Three tests that agree
+
+<Theorem label="three-tests" title="Chord, tangent and bend">
+Let $f$ be smooth. The following are the same:
+
+1. Every chord lies on or above the graph.
+2. Every tangent lies on or below the graph: $f(y) \ge f(x) + \nabla f(x)^T(y - x)$ for all $x$ and $y$.
+3. The graph nowhere bends downward: $\nabla^2f(x)$ is positive semidefinite for all $x$.
+</Theorem>
+
+<Proof>
+*From 1 to 2.* Go only a small part $t$ of the way from $x$ to $y$. By the chord test, $f(x + t(y - x)) \le f(x) + t(f(y) - f(x))$. So
 
 $$
-\| x(\lambda) - x^* \| = \lambda \, \| y - x^* \|.
+\begin{aligned}
+& \frac{f(x + t(y - x)) - f(x)}{t} \\
+& \quad \le f(y) - f(x).
+\end{aligned}
 $$
 
-So every neighborhood of $x^*$ contains a better point, and $x^*$ is not a local minimum. This contradicts the first step. No better $y$ exists, and $x^*$ is a global minimum.
-</Step>
-<Step title="See why strict convexity allows only one">
-Suppose $x^*$ and $y \ne x^*$ were both global minima with the value $f^*$. Their midpoint lies in $C$, and strict convexity makes it better than both, which is impossible:
+When $t$ goes to zero, the left side becomes the slope at $x$ along $y - x$, which is $\nabla f(x)^T(y - x)$.
+
+*From 2 to 1.* Let $z = \lambda x + (1 - \lambda)y$. The tangent at $z$ lies below the graph at $x$ and at $y$. Take $\lambda$ times the first inequality and $1 - \lambda$ times the second, and add:
 
 $$
-f\big(\tfrac{1}{2}x^* + \tfrac{1}{2}y\big) < \tfrac{1}{2} f^* + \tfrac{1}{2} f^* = f^*.
+\begin{aligned}
+& \lambda f(x) + (1 - \lambda)f(y) \ge f(z) \\
+& \quad + \nabla f(z)^T(\lambda x + (1 - \lambda)y - z).
+\end{aligned}
 $$
-</Step>
-</Derivation>
 
-## 3. Worked Examples
+The bracket is zero, and this is the chord test.
 
-<WorkedExample title="Proving Concavity of Diminishing Returns">
-#### 1. Operational Context
-In advertising, response follows $R(x) = \alpha \ln(1 + x)$ for spend $x \ge 0$ ($\alpha > 0$). Why can we maximize $\sum_k R_k(x_k)$ globally?
+*From 3 to 2.* By Taylor's formula from <Ref to="FND-05" />, $f(y)$ is the tangent plus $\frac{1}{2}d^T\nabla^2f(z)d$ with $d = y - x$ and some $z$ on the way. This is never negative.
 
-#### 2. Step-by-Step Second-Derivative Proof
-1. First derivative (marginal conversions per dollar): $R'(x) = \frac{\alpha}{1 + x} > 0$ (more spend always helps, but slows down).
-2. Second derivative: $R''(x) = -\frac{\alpha}{(1 + x)^2} < 0$ for all $x \ge 0$.
-3. Because $R''(x) < 0$, $R(x)$ is **strictly concave** (equivalently $-R(x)$ is strictly convex), so any stationary point or constrained boundary optimum (formalized in <Ref to="NLP-05" />) is the unique **global optimum**!
+*From 2 to 3.* Suppose that $d^T\nabla^2f(x)d < 0$ for some $x$ and $d$. Second derivatives are continuous, so the bend along $d$ is still negative close to $x$. By Taylor's formula, a small step along $d$ then leads below the tangent.
+</Proof>
+
+Each test has its use. The chord test needs no derivatives and also works at corners. The bend is the quickest with pencil and paper. And the tangent test says something remarkable: *from the slope at a single point, you get a bound for the function everywhere.* Nothing like this is true for other functions.
+
+<WorkedExample label="advertising" title="More advertising, less and less effect">
+Spending $x$ thousand dollars on a channel brings $R(x) = 100\ln(1 + x)$ new customers. Is it concave? This matters, because we want to maximize the total over several channels.
+
+The first derivative is $100/(1 + x)$. It is positive, so more money always helps. The second is $-100/(1 + x)^2$. It is negative everywhere. So $R$ is strictly concave, and $-R$ is strictly convex.
+
+*Use the tangent.* At $x = 4$ the value is about 161 and the slope 20. The tangent now lies *above* the graph. So with 9 thousand dollars we get at most $161 + 5 \times 20 = 261$ customers. The true number is about 230. If somebody promises 300, you know without any further data that it does not fit this curve.
 </WorkedExample>
 
-<WorkedExample title="Why Discrete Sets Break Convexity">
-#### 1. Counterexample
-Consider the binary decision set $S = \{0, 1\}$. Pick two valid decisions $x = 0 \in S$ and $y = 1 \in S$, and take their midpoint ($\lambda = 0.5$):
-$$0.5(0) + 0.5(1) = 0.5 \notin \{0, 1\}.$$
-Because the line segment between $0$ and $1$ leaves the feasible set, discrete optimization is **nonconvex**, which is why Integer Programming needs Branch and Bound instead of plain Simplex!
+## Why everybody wants it
+
+<Definition label="convex-problem" title="Convex problem">
+An optimization problem is **convex** if it minimizes a convex function, or maximizes a concave one, over a convex set of plans.
+</Definition>
+
+<Theorem label="local-global" title="In a convex problem, the nearby best is the best">
+Let $x$ be a plan that is at least as good as all allowed plans close to it. Then it is at least as good as all allowed plans. If the function is strictly convex, it is the only best plan.
+</Theorem>
+
+<Proof>
+We minimize. Suppose that some allowed plan $y$, however far away, is better: $f(y) < f(x)$. Walk from $x$ a small part $t$ of the way to $y$. All points on the way are allowed, because the set is convex. By the chord test,
+
+$$
+\begin{aligned}
+& f((1 - t)x + ty) \\
+& \quad \le (1 - t)f(x) + tf(y) < f(x).
+\end{aligned}
+$$
+
+This holds for every small $t > 0$. So there are better plans as close to $x$ as you like. But $x$ was at least as good as all plans close to it. So no better $y$ exists.
+
+Now let $f$ be strictly convex, and suppose that $x$ and $y$ are two different best plans. Then the plan halfway between them would be better than both, which is impossible.
+</Proof>
+
+Read the proof once more, because it uses both parts of the definition. The *set* must be convex, so that the way to $y$ is allowed. And the *function* must be convex, so that the way leads down from the first step.
+
+For a smooth function without limits there is an even simpler rule: if the gradient is zero, you are done. The tangent test says $f(y) \ge f(x) + 0$ for all $y$. In <Ref to="FND-05" /> a zero gradient could be a hill or a saddle. In a convex problem it is the proof that you have finished.
+
+<WorkedExample label="workshop-noise" title="One village, two answers">
+A noisy workshop must be at least 2 km away from the village at $(0, 0)$. Close to the village, at $(0.5, 0)$, is the main customer. The cost of a place is $(x - 0.5)^2 + 4y^2$, because roads to the north and south are bad.
+
+*The function* is convex: a sum of squares. *The set* is not. It is the whole plane with a round hole. The points $(2, 0)$ and $(-2, 0)$ are allowed, and the point halfway between them is the village.
+
+*What a solver does.* Started in the east, it finds $(2, 0)$ with cost 2.25. Started in the west, it finds $(-2, 0)$ with cost 6.25. Both times it reports success, and in its own terms it is right. Close to $(-2, 0)$ there is nothing better. The better place is on the other side of the hole.
+
+*What helps.* Split the problem. Demand $x \ge 2$ in one problem and $x \le -2$ in another, and similar for north and south. Each part is convex and has a certain answer. Then compare. This is the idea of branching, which <Ref to="IP-05" /> uses for whole numbers. It costs us a little, because the four parts do not cover the places near the diagonals of the hole. More parts cover more.
 </WorkedExample>
 
-<NumericCheck
-  prompt="For convex f(x) = x^2, compute the chord value 0.5*f(-2) + 0.5*f(4) minus the midpoint value f(0.5*(-2) + 0.5*(4))."
-  answer={9}
-  hint="Chord = 0.5*(4) + 0.5*(16) = 10. Midpoint = f(1) = 1."
-  explanation="Chord = 10, midpoint f(1) = 1, difference = 10 - 1 = 9 >= 0 (Jensen's inequality holds)."
-/>
+<PythonCode file="two_answers.py" />
+
+The word "success" is a trap. For a convex problem it means the best plan. For any other it means "I am at the bottom of something". The program cannot tell the difference. You must know it.
+
+## Averages
+
+The chord test speaks about two points. With more points the same holds.
+
+<Theorem label="jensen" title="Jensen's inequality">
+Let $f$ be convex. For weights $\lambda_i$ that are not negative and add up to 1,
+
+$$
+f\Big(\sum_i \lambda_ix_i\Big) \le \sum_i \lambda_if(x_i).
+$$
+</Theorem>
+
+<Proof>
+Let $m = \sum_i \lambda_ix_i$ be the average point. Take a line (or, with several variables, a plane) through the graph at $m$ that lies nowhere above the graph. For smooth functions it is the tangent, and further below we shall see that there is always one. Call its slope $g$. Then $f(x_i) \ge f(m) + g^T(x_i - m)$ for each $i$. Multiply each by $\lambda_i$ and add. The parts with $g$ cancel, because $\sum_i \lambda_i(x_i - m) = m - m = 0$. What remains is the claim.
+</Proof>
+
+If the weights are probabilities, the left side is the cost of the average case, and the right side is the average cost.
+
+<WorkedExample label="flaw-of-averages" title="The plan that is free on average">
+A call center has staff for 100 calls an hour. Each call above that costs 15 USD, because an outside company takes it. On average there are 100 calls. The manager concludes that the outside company costs nothing.
+
+*Look closer.* Half of the hours have 80 calls, and the other half have 120. In the quiet hours nothing is paid. In the busy ones it is $20 \times 15 = 300$ USD. On average that is 150 USD an hour.
+
+*What went wrong?* The cost $15\max(d - 100, 0)$ is convex in the demand $d$. By Jensen's inequality, the cost at the average is at most the average cost. Here it is 0 against 150. Quiet hours do not pay back what busy hours cost.
+
+*The direction is always the same.* For convex costs, planning with averages looks too cheap. This does not depend on the distribution. Only the size of the error does. <Ref to="UNC-02" /> shows how to plan with several cases at once.
+</WorkedExample>
+
+## Build, instead of testing
+
+For a function with 200 variables, nobody wants to compute a matrix of second derivatives and its eigenvalues. It is better to know a few convex pieces and the ways in which they can be put together.
+
+| Convex pieces | |
+| :--- | :--- |
+| $a^Tx + b$ | also concave |
+| $x^2$, and $x^TQx$ with $Q$ positive semidefinite | |
+| $\lvert x \rvert$, and the length $\|x\|$ | with corners |
+| $e^x$, and $-\ln x$ for $x > 0$ | |
+| $1/x$ for $x > 0$ | |
+
+<Theorem label="building" title="Ways to build that keep convexity">
+If $f$ and $g$ are convex, then so are
+
+1. $af + bg$ for numbers $a, b \ge 0$,
+2. the larger one, $\max(f, g)$,
+3. $f(Ax + b)$, with any matrix $A$ and vector $b$,
+4. $h(f(x))$, if $h$ is convex and never falls.
+</Theorem>
+
+<Proof>
+Let $z = \lambda x + (1 - \lambda)y$.
+
+1. Multiply the two chord inequalities by $a$ and $b$ and add.
+2. At $z$, the larger one is $f$ or $g$. Say it is $f$. Then $f(z) \le \lambda f(x) + (1 - \lambda)f(y)$, and this can only grow if $f(x)$ and $f(y)$ are replaced by the larger values.
+3. $Az + b$ is the same mixture of $Ax + b$ and $Ay + b$. So it is the chord test for $f$ at these two points.
+4. $f(z)$ is at most the mixture of $f(x)$ and $f(y)$. Since $h$ never falls, $h(f(z))$ is at most $h$ of the mixture, and by the chord test for $h$ this is at most the mixture of the values.
+</Proof>
+
+Now you can read formulas. The sum of squared errors $\|Ax - b\|^2$ of a regression is a sum of squares of linear expressions, so it is convex, whatever the data are. The wages $\max(20h, 30h - 400)$ are the larger of two lines.
+
+And you can see where it goes wrong:
+
+- *The smaller one* of two convex functions, $\min(f, g)$. Two valleys side by side.
+- *A difference*, $f - g$. Income minus cost is fine if the income is concave.
+- *A product*. Both $x$ and $y$ are linear, but $xy$ has a saddle.
+- *A convex function in an equation.* The plans with $x^2 = 4$ are $-2$ and 2, and nothing between them.
+
+Modeling languages such as CVXPY do this reading for you. They know a list of pieces and the rules, and go through your formula from the inside out.
+
+<PythonCode file="ask_cvxpy.py" />
+
+Look at the fifth line. $\sqrt{1 + x^2}$ is convex, but the program does not say so. The root is concave, and a concave function of a convex one follows no rule. The rules are safe but not complete: whatever they accept is convex, and some convex functions are not recognized. The last line of the table is the same function in another form, as the length of the vector $(1, x)$, and this is accepted. If a modeling language refuses your model, first look for such a rewriting, and only then for a mistake in the model.
+
+## Convex sets of plans
+
+<Ref to="FND-04" /> defined convex sets: with two points, the whole line between them belongs to the set. Where do they come from in a model?
+
+<Theorem label="sublevel" title="Limits on convex functions give convex sets">
+If $g$ is convex, the set of all $x$ with $g(x) \le b$ is convex. If several sets are convex, so is what they have in common.
+</Theorem>
+
+<Proof>
+Let $g(x) \le b$ and $g(y) \le b$. By the chord test, at a point between them $g$ is at most $\lambda b + (1 - \lambda)b = b$. For the second part: if $x$ and $y$ are in all the sets, then the line between them is in each of them.
+</Proof>
+
+So the direction of the sign decides. "The distance is at most 2" is a disk, and that is convex. "The distance is at least 2" is a hole. The same function appears in both.
+
+For a model this gives a list to check:
+
+- Minimize a convex function, or maximize a concave one.
+- Each limit has the form *convex $\le$ number* or *concave $\ge$ number*.
+- Each equation is linear.
+- No variable is restricted to whole numbers. Between 0 and 1 lies 0.5, and that is not allowed.
+
+All linear programs satisfy it. A model that breaks one point is not hopeless, but its answers need more care, and <Ref to="NLP-11" /> says what can be done.
+
+## Corners and lines that fit below
+
+At a corner there is no tangent. But for a convex function there are lines that touch the graph there and lie nowhere above it. For $|x|$ at 0, every line through the origin with a slope between $-1$ and 1 does this.
+
+<Definition label="subgradient" title="Subgradient">
+A vector $g$ is a **subgradient** of the convex function $f$ at $x$ if $f(y) \ge f(x) + g^T(y - x)$ for all $y$.
+</Definition>
+
+Where $f$ is smooth, the gradient is the only one. And the rule for the best plan becomes: *$x$ is best exactly if zero is a subgradient there.* Put $g = 0$ into the definition, and you read $f(y) \ge f(x)$.
+
+<WorkedExample label="median" title="The depot on the street, once more">
+In <Ref to="FND-01" />, five shops at kilometers 1, 2, 3, 7 and 14 wanted a common depot with the smallest total distance. The answer was the shop in the middle, at 3. Here is the reason in one line.
+
+At $x = 3$, the two shops on the left pull with slope 1 each, and the two on the right with $-1$ each. Together that is 0. The shop at 3 itself has a corner there, and contributes any slope between $-1$ and 1. So the possible slopes are all numbers from $-1$ to 1, and zero is among them. Since the function is convex, 3 is the best place anywhere.
+
+At $x = 2$ there is one shop on the left and three on the right. That gives $1 - 3 = -2$, plus something between $-1$ and 1. Zero is not possible, so 2 is not the best.
+</WorkedExample>
+
+## A line between a point and a region
+
+The last idea of this chapter is about sets, and it is the source of all prices in this book.
+
+<SeparationViz />
+
+<Theorem label="separation" title="A point outside can be cut off">
+Let $C$ be a convex set that contains its boundary, and let $p$ be a point outside. Then there is a hyperplane with $p$ on one side and all of $C$ strictly on the other.
+</Theorem>
+
+<Proof>
+Let $q$ be the point of $C$ that is closest to $p$. It exists because $C$ contains its boundary. Let $a = p - q$. We claim that $a^Tx \le a^Tq$ for all $x$ in $C$.
+
+Suppose that some $x$ in $C$ has $a^T(x - q) > 0$. Then the direction from $q$ to $x$ makes an angle with $a$ that is smaller than a right angle. So a small step from $q$ toward $x$ comes closer to $p$. But this step stays in $C$, because $C$ is convex. That contradicts the choice of $q$.
+
+Now $a^Tp = a^Tq + a^Ta$, which is larger than $a^Tq$. The hyperplane halfway, with the right side $a^Tq + \frac{1}{2}a^Ta$, has $p$ on one side and $C$ on the other.
+</Proof>
+
+If $p$ moves closer and closer to a boundary point of $C$, the hyperplanes turn into one that touches $C$ there. This is the *supporting hyperplane* from <Ref to="FND-04" />. The region above the graph of a convex function is a convex set, so there is a supporting line at every point of the graph. These are the subgradients, and we have paid the debt from the proof of Jensen's inequality.
+
+What does this have to do with prices? Think of all pairs of "resources used" and "profit made" that a company can reach. If this set is convex, then a point just above it, a slightly higher profit with the same resources, can be cut off by a line. The coefficients of the line say how many dollars one unit of each resource is worth. These are the shadow prices. In <Ref to="LP-08" /> they come out of linear programs, and in <Ref to="NLP-05" /> out of smooth ones. If the set has a dent, a point in the dent cannot be cut off, and no prices describe it. This is why whole-number problems have no perfect shadow prices.
+
+## How convex?
+
+A flat valley floor is convex, but in fog it is unpleasant. You cannot feel which way to go, and many places are equally low. It helps if the function bends upward by at least a certain amount everywhere.
+
+<Definition label="strongly-convex" title="Strongly convex">
+A smooth function is **strongly convex** with the number $m > 0$ if no eigenvalue of $\nabla^2f(x)$ is smaller than $m$, for any $x$.
+</Definition>
+
+Then Taylor's formula gives $f(y) \ge f(x) + \nabla f(x)^T(y - x) + \frac{m}{2}\|y - x\|^2$. Not only a line fits below the graph, but a whole parabola. Two useful facts follow.
+
+*You know how far you are from the end.* The parabola on the right is lowest at the value $f(x) - \frac{1}{2m}\|\nabla f(x)\|^2$, and the function is never below that. So if $m = 2$ and the gradient has length 0.1, the present value is at most $0.01/4 = 0.0025$ above the best. A solver can stop with a guarantee.
+
+*Methods are fast.* The ratio between the strongest and the weakest bend decides how many steps gradient descent needs, as <Ref to="NLP-03" /> shows.
+
+You can often make a problem strongly convex by adding a small term such as $0.001\|x\|^2$. It prefers small plans among equally good ones, and makes the answer unique.
+
+## A program that looks for counterexamples
+
+If you are not sure whether a function is convex, let a computer try many chords. This is a good habit, as long as you know what the answer means.
+
+<PythonCode file="look_for_a_counterexample.py" />
+
+The discount is caught, with a pair of points that proves it. But look at the last line. This function has a real dent at 2, very narrow, and 20,000 chords missed it. *One counterexample is a proof. No counterexample is not.*
+
+## In practice
+
+*Know before you solve.* Ask "is it convex?" before you choose a solver. If yes, use one that is made for convex problems, and trust its answer. If no, start from many points, compare, and do not say "optimal" to your client.
+
+*Look for the convex form.* Many models are convex after a change of variables or a different way of writing. A ratio limit becomes linear, as in <Ref to="FND-01" />. A product of positive variables becomes a sum when you take logarithms. An hour spent on this saves weeks later.
+
+*Approximate on purpose.* If the true cost has a discount that hardly matters, use a line and get a certain answer to a slightly wrong model. Then compute the true cost of the plan. This is often better than an uncertain answer to the exact model.
+
+*Economies of scale are not convex.* Fixed costs, discounts and learning effects all make larger amounts cheaper per piece. They are everywhere in business, and they are the main reason why real models need yes-or-no variables.
+
+<CommonMistake title="Mistakes about convexity">
+- *"It has only one lowest point, so it is convex."* A function can have a single valley with walls that first get steeper and then flatter. The chord test fails there.
+- *"Convex means easy."* It means that a local answer is a global one. The problem can still be very large.
+- *Mixing up the directions.* Minimize convex, maximize concave. Maximizing a convex function is hard, because its best points are at the ends of the region.
+- *Testing only the function.* A hole in the set of plans is just as bad.
+- *Testing along the axes only.* $xy$ is linear in each variable alone and has a saddle.
+</CommonMistake>
+
+## In a product
+
+Your program should know for each model whether an answer is certain. Store it with the result: "best possible", "within 1 percent of the best", or "best of 20 attempts". These are three different promises, and users should be able to see which one they get.
+
+If users can build their own cost curves, check them when they are entered. A table of prices per piece that rise is convex, and one with falling prices is not. Tell them what follows: "With this discount, the calculation may take longer." It is honest, and it prevents calls to support.
+
+And keep the average out of your reports where costs are convex. If demand varies, show the average of the costs and not the cost of the average. The example with the call center shows how large the difference can be.
+
+## At the whiteboard
+
+Draw two curves, one like a bowl and one with two hollows. Draw a chord on each. Then you have said the most important thing.
+
+*Define convex.* The line between two points of the graph never lies below the graph. For a set: the line between two of its points never leaves the set.
+
+*Why is it important?* Because then no hollow is a trap. If no small step helps, no large one does either.
+
+*Is a linear program convex?* Yes. Lines are convex, and half-spaces are convex sets, and so is what they have in common.
+
+*How do you show that something is not convex?* One counterexample: two allowed plans with a forbidden one between them, or a chord below the curve.
+
+*Is $x^4$ strictly convex, although its second derivative is zero at 0?* Yes. A positive second derivative is enough for strict convexity but not necessary.
+
+## What to remember
 
 <ChapterSummary>
-- **Convexity** means no hidden local traps: **local = global**.
-- $\nabla^2 f(x) \succeq 0$ everywhere is the cleanest algebraic test for smooth convexity.
-- Maximizing a **concave** function over a convex set is also a convex optimization problem.
+- A function is convex if every chord lies on or above the graph. For smooth functions this is the same as tangents below the graph, or second derivatives that never bend downward.
+- In a convex problem, a plan that no small step can improve is the best plan of all.
+- The cost of the average case is at most the average cost, if the cost is convex.
+- Sums, maxima and linear substitutions keep convexity. Differences, minima, products and curved equations usually destroy it.
+- A set is convex if it comes from limits of the form "convex at most a number", linear equations, and nothing else that needs whole numbers.
+- A point outside a convex set can be cut off by a line. The coefficients of such lines are prices.
+- Many successful tests do not prove convexity. One failure disproves it.
 </ChapterSummary>
-
-<QuickCheck
-  question="Which optimization problem is NOT convex?"
-  options={[
-    "Minimize x^2 + y^2 subject to x + y >= 4",
-    "Maximize ln(x) + ln(y) subject to x + y <= 10, x,y > 0",
-    "Minimize x^2 + y^2 subject to x^2 + y^2 >= 4",
-  ]}
-  correctIndex={2}
-  explanation="The constraint x^2 + y^2 >= 4 is the outside of a disk (a nonconvex 'hole'), violating convex feasible set rules."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Preserving Convexity">
-If $f_1(x)$ and $f_2(x)$ are convex, is $f(x) = 3f_1(x) + 5f_2(x)$ convex? What about $\max(f_1(x), f_2(x))$?
+<Exercise level="Beginner" title="Which of these are convex?">
+Let $f$ and $g$ be convex. Say for each whether it is always convex, and give a reason or a counterexample: (a) $3f + 5g$, (b) $f - g$, (c) $\max(f, g)$, (d) $\min(f, g)$, (e) $f(2x - 7)$.
+
 <ExpandableSolution>
+(a) Yes. The factors are not negative, so it is the first rule.
 
-**1. Intuition & What Is Happening**
-Think of $f_1$ and $f_2$ as two convex bowls. If you stretch each bowl vertically by positive numbers ($3$ and $5$) and stack them together, you get a steeper bowl. Likewise, if you weld them into an upper envelope $\max(f_1, f_2)$, any straight chord connecting two points on the graph stays above both bowls, so it automatically stays above their maximum!
+(b) No. With $f = 0$ and $g = x^2$ the difference is $-x^2$, a hill.
 
-**2. Define Every Symbol & Unit**
-- $C \subseteq \mathbb{R}^n$: shared convex domain of $f_1, f_2 : C \to \mathbb{R}$.
-- $x, y \in C$: arbitrary pair of points in the domain; $\lambda \in [0, 1]$: convex combination weight.
-- By <Ref to="#convex-function" /> (Jensen's inequality), for $i \in \{1, 2\}$:
-  $$f_i\big(\lambda x + (1 - \lambda)y\big) \le \lambda f_i(x) + (1 - \lambda)f_i(y)$$
+(c) Yes, by the second rule.
 
-**3. Full Step-by-Step Proof from First Principles**
-1. **Part A — Non-Negative Weighted Sum $f(x) = 3f_1(x) + 5f_2(x)$:**
-   Multiply $f_1$'s convexity inequality by $3 > 0$ and $f_2$'s convexity inequality by $5 > 0$ (multiplying by positive numbers preserves $\le$):
-   $$3f_1\big(\lambda x + (1 - \lambda)y\big) \le 3\lambda f_1(x) + 3(1 - \lambda)f_1(y)$$
-   $$5f_2\big(\lambda x + (1 - \lambda)y\big) \le 5\lambda f_2(x) + 5(1 - \lambda)f_2(y)$$
-   Add these two inequalities together and collect coefficients of $\lambda$ and $(1 - \lambda)$:
-   $$
-   \begin{aligned}
-   f\big(\lambda x + (1 - \lambda)y\big) &= 3f_1\big(\lambda x + (1 - \lambda)y\big) + 5f_2\big(\lambda x + (1 - \lambda)y\big) \\
-   &\le \lambda\big(3f_1(x) + 5f_2(x)\big) + (1 - \lambda)\big(3f_1(y) + 5f_2(y)\big) \\
-   &= \lambda f(x) + (1 - \lambda)f(y)
-   \end{aligned}
-   $$
-   Hence $f(x) = 3f_1(x) + 5f_2(x)$ is **convex**. *(Note: negative weights would flip $\le$ to $\ge$ and can destroy convexity.)*
-2. **Part B — Pointwise Maximum $g(x) = \max(f_1(x), f_2(x))$:**
-   By definition of $\max$, $f_1(z) \le g(z)$ and $f_2(z) \le g(z)$ for every $z \in C$. Using convexity of $f_1$ and $f_2$ at $z_\lambda = \lambda x + (1 - \lambda)y$:
-   $$f_1(z_\lambda) \le \lambda f_1(x) + (1 - \lambda)f_1(y) \le \lambda g(x) + (1 - \lambda)g(y)$$
-   $$f_2(z_\lambda) \le \lambda f_2(x) + (1 - \lambda)f_2(y) \le \lambda g(x) + (1 - \lambda)g(y)$$
-   Since **both** $f_1(z_\lambda)$ and $f_2(z_\lambda)$ are $\le \lambda g(x) + (1 - \lambda)g(y)$, the larger of the two satisfies the exact same bound:
-   $$g\big(\lambda x + (1 - \lambda)y\big) = \max\big(f_1(z_\lambda),\; f_2(z_\lambda)\big) \le \lambda g(x) + (1 - \lambda)g(y)$$
-   Hence $\max(f_1(x), f_2(x))$ is also **convex**! **Yes to both.**
+(d) No. Take $f = (x - 1)^2$ and $g = (x + 1)^2$. At $x = 1$ and at $x = -1$ the smaller value is 0, and at 0 it is 1. The chord between the two ends has height 0, and the curve is above it.
 
-**4. Geometric Picture & Sanity Check**
-- **Epigraph view:** A function is convex if and only if its epigraph $\{(x, t) : f(x) \le t\}$ is a convex set. For $g = \max(f_1, f_2)$, we have $g(x) \le t \iff f_1(x) \le t \text{ and } f_2(x) \le t$, so $\text{epi}(g) = \text{epi}(f_1) \cap \text{epi}(f_2)$. Since the intersection of two convex sets is always convex, $g$ is automatically convex!
-- **Concrete example:** $f_1(x) = x - 5$ and $f_2(x) = 5 - x$ are both convex, and $\max(x - 5, 5 - x) = |x - 5|$ is the familiar convex V-shape.
-
+(e) Yes. It is a linear substitution, the third rule.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Sublevel Set Test">
-What is the $4$-sublevel set $\{x \in \mathbb{R}^2 : x_1^2 + x_2^2 \le 4\}$, and is it convex?
+<Exercise level="Beginner" title="A disk and a hole">
+Describe the sets given by $x^2 + y^2 \le 4$, by $x^2 + y^2 = 4$ and by $x^2 + y^2 \ge 4$. Which of them are convex?
+
 <ExpandableSolution>
+The first is a disk with radius 2 around the origin. The function is a sum of squares, so it is convex, and the limit has the form "convex at most a number". The set is convex.
 
-**1. Intuition & What Is Happening**
-Picture the 3-D paraboloid bowl $f(x_1, x_2) = x_1^2 + x_2^2$ sliced horizontally at height $\alpha = 4$. Everything on or beneath that water level projects down onto the $(x_1, x_2)$-plane as a solid filled circle (a closed disk)—a round shape with no dents or holes, so any straight line segment between two points inside stays inside.
+The second is only the circle, without its inside. The points $(2, 0)$ and $(-2, 0)$ belong to it, and $(0, 0)$ between them does not. It is not convex. An equation must be linear.
 
-**2. Define Every Symbol & Unit**
-- $x = (x_1, x_2)^T \in \mathbb{R}^2$: vector in the plane (dimensionless).
-- $f(x) = x_1^2 + x_2^2 = \|x\|_2^2$: squared Euclidean norm of $x$.
-- $S_4 = \{x \in \mathbb{R}^2 : f(x) \le 4\}$: the $4$-sublevel set of $f$.
-- $\lambda \in [0, 1]$: interpolation weight for checking set convexity.
-
-**3. Full Step-by-Step Geometric & Algebraic Proof**
-1. **Identify the Exact Geometric Set:**
-   Take square roots of both non-negative sides of $x_1^2 + x_2^2 \le 4$:
-   $$\sqrt{x_1^2 + x_2^2} \le \sqrt{4} \iff \|x - (0, 0)\|_2 \le 2$$
-   This is the **closed disk of radius $R = 2$ centered at the origin $(0, 0)$**.
-2. **Prove Convexity Directly Using the Triangle Inequality:**
-   Take any two points $x, y \in S_4$ (so $\|x\|_2 \le 2$ and $\|y\|_2 \le 2$) and any $\lambda \in [0, 1]$. Set $z = \lambda x + (1 - \lambda)y$:
-   $$\|z\|_2 = \|\lambda x + (1 - \lambda)y\|_2 \le \|\lambda x\|_2 + \|(1 - \lambda)y\|_2 = \lambda \|x\|_2 + (1 - \lambda)\|y\|_2$$
-   Using $\|x\|_2 \le 2$, $\|y\|_2 \le 2$, and $\lambda, 1 - \lambda \ge 0$:
-   $$\|z\|_2 \le 2\lambda + 2(1 - \lambda) = 2\lambda + 2 - 2\lambda = 2$$
-   Squaring both sides gives $z_1^2 + z_2^2 = \|z\|_2^2 \le 4$, so $z \in S_4$. Thus $S_4$ is a **convex set**.
-3. **General Principle (Sublevel Sets of Convex Functions):**
-   Because $\nabla^2 f(x) = \begin{bmatrix} 2 & 0 \\ 0 & 2 \end{bmatrix} \succ 0$, $f$ is convex; for *any* convex function $f$, every sublevel set $\{x : f(x) \le \alpha\}$ is convex because $f(x) \le \alpha$ and $f(y) \le \alpha$ imply $f(\lambda x + (1 - \lambda)y) \le \lambda f(x) + (1 - \lambda)f(y) \le \alpha$.
-
-**4. Geometric Picture & Sanity Check**
-- **Midpoint test:** Take two boundary points $x = (2, 0) \in S_4$ ($4 + 0 = 4$) and $y = (0, 2) \in S_4$ ($0 + 4 = 4$). Their midpoint is $z = (1, 1)$, where $1^2 + 1^2 = 2 \le 4$ (strictly inside!).
-- **Contrast with superlevel sets:** Flipping the inequality to $x_1^2 + x_2^2 \ge 4$ carves out the exterior of the disk, which is *nonconvex* because the midpoint $(0, 0)$ between $(-2, 0)$ and $(2, 0)$ drops inside the hole ($0 < 4$).
-
+The third is everything outside the disk, with the circle. The same two points and the same point between them show that it is not convex.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Checking Strong Convexity">
-Find the strong convexity parameter $m > 0$ (such that $f''(x) \ge m$) for $f(x) = 2x^2 + e^x$ on $x \ge 0$.
+<Exercise level="Intermediate" title="A bound from one tangent">
+For $f(x) = x^2$, write the tangent at $x = 1$. Check the tangent test at $y = 3$. How large is the difference in general? Now let somebody tell you only that a convex function has $f(1) = 1$ and slope 2 there. What can you say about $f(3)$ and about $f(0)$?
+
 <ExpandableSolution>
+The tangent is $1 + 2(y - 1) = 2y - 1$. At 3 it gives 5, and $f(3) = 9$. The test passes with a difference of 4.
 
-**1. Intuition & What Is Happening**
-Ordinary convexity only asks that $f''(x) \ge 0$, which allows completely flat segments. **Strong convexity** with parameter $m > 0$ guarantees that $f$ curves upward *at least as sharply as the quadratic* $\frac{m}{2} x^2$ everywhere on its domain—eliminating flat plateaus and ensuring rapid convergence of gradient methods. Finding the best $m$ means finding the tightest lower bound (floor) on $f''(x)$ over $x \ge 0$.
+In general, $y^2 - (2y - 1) = (y - 1)^2$, which is never negative. So the difference is the squared distance from the point where the tangent touches.
 
-**2. Define Every Symbol & Unit**
-- $x \in [0, +\infty)$: scalar decision variable restricted to $x \ge 0$.
-- $f(x) = 2x^2 + e^x$: smooth scalar function on $[0, +\infty)$.
-- $m > 0$: strong convexity parameter, defined as the largest constant satisfying $f''(x) \ge m$ for all $x \ge 0$.
-
-**3. Full Step-by-Step Derivation**
-1. **Compute the First and Second Derivatives:**
-   $$f'(x) = \frac{d}{dx}(2x^2 + e^x) = 4x + e^x$$
-   $$f''(x) = \frac{d}{dx}(4x + e^x) = 4 + e^x$$
-2. **Bound $f''(x)$ from Below on the Domain $x \ge 0$:**
-   Since the exponential function $e^x$ is strictly increasing on $\mathbb{R}$, for every $x \ge 0$:
-   $$x \ge 0 \implies e^x \ge e^0 = 1$$
-   Adding $4$ to both sides yields:
-   $$f''(x) = 4 + e^x \ge 4 + 1 = 5 \quad \text{for all } x \ge 0$$
-3. **Check Tightness at the Boundary $x = 0$:**
-   At $x = 0$, $f''(0) = 4 + e^0 = 4 + 1 = 5$, so the lower bound $5$ is actually achieved and cannot be raised any higher. Hence $f$ is **$5$-strongly convex** on $x \ge 0$ with parameter $m = 5$.
-
-**4. Geometric Picture & Sanity Check**
-- **Why the domain $x \ge 0$ matters:** If $x$ were allowed to go negative ($x \to -\infty$), $e^x \to 0^+$ and $f''(x) = 4 + e^x$ would drop toward $4$, making $m = 4$ on all of $\mathbb{R}$. Restricting to $x \ge 0$ raises the curvature floor from $4$ to $5$.
-- **Equivalent quadratic-subtraction check:** $f$ is $m$-strongly convex iff $g(x) = f(x) - \frac{m}{2} x^2$ is convex ($g''(x) \ge 0$). With $m = 5$:
-  $$g(x) = 2x^2 + e^x - \frac{5}{2} x^2 = e^x - \frac{1}{2} x^2 \implies g''(x) = e^x - 1 \ge 0 \quad \forall x \ge 0$$
-  Confirmed!
-
+If you know only the value and the slope at 1, the tangent test still holds. So $f(3) \ge 5$ and $f(0) \ge -1$. You learn a lower bound for every point from a single look. Methods that solve large problems collect such bounds and use them as linear limits.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="First-Order Convexity Tangent">
-Verify $f(y) \ge f(x) + f'(x)(y - x)$ for $f(x) = x^2$ at $x = 1, y = 3$.
+<Exercise level="Intermediate" title="How far from the best?">
+Take $f(x) = 2x^2 + e^x$ for $x \ge 0$. Find the largest $m$ for which it is strongly convex there. A method that minimizes $h(x) = 2x^2 + e^x - 8x$ over all $x \ge 0$ stops at $x = 1.3$. How far is the value from the best, at most?
+
 <ExpandableSolution>
+$f''(x) = 4 + e^x$. For $x \ge 0$ the second part is at least 1, and it is 1 at 0. So $m = 5$.
 
-**1. Intuition & What Is Happening**
-A differentiable convex function always lies **on or above every tangent line** (its first-order Taylor approximation). Anchoring the tangent line to the parabola $z^2$ at $x = 1$ gives a straight-line lower bound; walking forward to $y = 3$, the true parabola bends upward away from that line, so $f(3)$ must strictly exceed the tangent prediction.
+The function $h$ has the same second derivative, because a linear term does not bend. At 1.3 its slope is $5.2 + e^{1.3} - 8 \approx 0.869$. By the bound in the text, the value is at most $0.869^2/(2 \times 5) \approx 0.0755$ above the best.
 
-**2. Define Every Symbol & Unit**
-- $f(z) = z^2$: convex quadratic function on $\mathbb{R}$, with derivative $f'(z) = 2z$.
-- $x = 1$: base anchor point for the tangent line.
-- $y = 3$: evaluation point.
-- $L(y) = f(x) + f'(x)(y - x)$: linear tangent-line value at $y$.
-
-**3. Full Step-by-Step Verification**
-1. **Evaluate the Left-Hand Side (True Function at $y = 3$):**
-   $$f(3) = 3^2 = 9$$
-2. **Compute Function Value and Slope at Anchor $x = 1$:**
-   $$f(1) = 1^2 = 1, \qquad f'(1) = 2(1) = 2$$
-3. **Evaluate the Right-Hand Side (Tangent Line at $y = 3$):**
-   $$f(1) + f'(1)(3 - 1) = 1 + 2(2) = 1 + 4 = 5$$
-4. **Verify the Inequality and Measure the Curvature Gap:**
-   $$f(3) = 9 \ge 5 = f(1) + f'(1)(3 - 1)$$
-   The first-order convexity inequality holds with a positive gap of $9 - 5 = 4$.
-
-**4. Geometric Picture & Sanity Check**
-- **Exact Taylor explanation for the gap $4$:** Because $f''(z) = 2$ everywhere, the exact second-order Taylor identity is $f(y) = f(x) + f'(x)(y - x) + \frac{1}{2} f''(x)(y - x)^2$. The extra curvature term is $\frac{1}{2}(2)(3 - 1)^2 = 1 \cdot 4 = 4$!
-- Geometrically, the tangent line at $x = 1$ is $t(z) = 1 + 2(z - 1) = 2z - 1$, and $z^2 - (2z - 1) = (z - 1)^2 \ge 0$ for every $z \in \mathbb{R}$, touching only at $z = 1$.
-
+The true best is near $x \approx 1.184$, and there the value is about 0.050 lower. The bound is not exact, but it needs only the slope at the point where we stand.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Positive Semidefiniteness of Gram Matrix">
-Prove that $f(x) = \|Ax - b\|_2^2$ is always convex for **any** matrix $A \in \mathbb{R}^{m \times n}$, even if $A$ has fewer rows than columns.
+<Exercise level="Advanced" title="Fitting a line is always convex">
+Show that $f(x) = \|Ax - b\|^2$ is convex for every matrix $A$ and vector $b$. When is it strictly convex? What does it mean for a regression if it is not?
+
 <ExpandableSolution>
+*With the rules.* Each entry of $Ax - b$ is linear in $x$. Its square is convex, by the third rule. The sum is convex, by the first.
 
-**1. Intuition & What Is Happening**
-Least-squares error $f(x) = \|Ax - b\|_2^2$ sits at the heart of linear regression and data fitting. When $A$ has fewer rows than columns ($m < n$, fewer equations than unknowns), $A^T A$ has zero eigenvalues—creating flat bottom valleys along the null space of $A$ where infinitely many $x$ give the same error. Even with flat valleys, a flat valley never bends *downward*, so $f(x)$ remains completely convex!
+*With the bend.* Written out, $f(x) = x^TA^TAx - 2b^TAx + b^Tb$. The Hessian matrix is $2A^TA$. For every $d$, $d^TA^TAd = \|Ad\|^2 \ge 0$. So it is positive semidefinite.
 
-**2. Define Every Symbol & Unit**
-- $A \in \mathbb{R}^{m \times n}$: arbitrary real matrix with $m$ rows and $n$ columns (any $m, n \ge 1$, including $m < n$).
-- $b \in \mathbb{R}^m$: target observation vector; $x \in \mathbb{R}^n$: decision vector.
-- $f(x) = \|Ax - b\|_2^2 = (Ax - b)^T(Ax - b)$: squared Euclidean residual norm.
-- $G = A^T A \in \mathbb{R}^{n \times n}$: symmetric Gram matrix.
-- $d \in \mathbb{R}^n$: arbitrary direction vector for testing positive semidefiniteness.
+*Strictly?* $\|Ad\|^2$ is zero exactly if $Ad = 0$. If the columns of $A$ are independent, this happens only for $d = 0$. Then the matrix is positive definite, and $f$ is strictly convex. With dependent columns there is some $d \ne 0$ along which $f$ does not change at all.
 
-**3. Full Step-by-Step Proof**
-1. **Expand $f(x)$ into Matrix-Quadratic Form:**
-   Using $(Ax - b)^T = x^T A^T - b^T$ and noting that the scalar $x^T A^T b$ equals its transpose $b^T A x$:
-   $$
-   \begin{aligned}
-   f(x) &= (Ax - b)^T (Ax - b) \\
-   &= (x^T A^T - b^T)(Ax - b) \\
-   &= x^T A^T A x - x^T A^T b - b^T A x + b^T b \\
-   &= x^T (A^T A) x - 2(A^T b)^T x + b^T b
-   \end{aligned}
-   $$
-2. **Compute the Gradient $\nabla f(x)$ and Hessian $\nabla^2 f(x)$:**
-   Because $A^T A$ is symmetric ($(A^T A)^T = A^T (A^T)^T = A^T A$), differentiating with respect to $x$ gives:
-   $$\nabla f(x) = 2 A^T A x - 2 A^T b = 2 A^T (Ax - b)$$
-   Differentiating a second time with respect to $x$ yields the constant $n \times n$ Hessian:
-   $$\nabla^2 f(x) = 2 A^T A$$
-3. **Prove $\nabla^2 f(x) \succeq 0$ for Any Direction $d \in \mathbb{R}^n$:**
-   Evaluate the quadratic form $d^T \nabla^2 f(x) d$ by regrouping parentheses around $Ad$:
-   $$d^T \nabla^2 f(x) d = d^T (2 A^T A) d = 2 (d^T A^T)(A d) = 2 (Ad)^T (Ad) = 2 \|Ad\|_2^2$$
-   Since the squared Euclidean norm $\|Ad\|_2^2 = \sum_{i=1}^m (Ad)_i^2$ is a sum of squares, it is non-negative for **every** $d \in \mathbb{R}^n$:
-   $$d^T \nabla^2 f(x) d = 2 \|Ad\|_2^2 \ge 0 \quad \forall d \in \mathbb{R}^n$$
-   Therefore $\nabla^2 f(x) = 2 A^T A \succeq 0$ (**positive semidefinite**) everywhere on $\mathbb{R}^n$, which proves $f(x)$ is **convex** for any $A \in \mathbb{R}^{m \times n}$.
-
-**4. Geometric Picture & Sanity Check**
-- **What happens when $m < n$?** By rank-nullity, $\text{rank}(A) \le m < n$, so there exists a non-zero vector $d \in \mathcal{N}(A)$ with $Ad = 0$. Along that direction, $d^T (2A^T A) d = 2\|0\|_2^2 = 0$: the Hessian has zero eigenvalue (flat curvature), meaning $A^T A$ is positive *semidefinite* rather than strictly positive definite.
-- **Concrete $1 \times 2$ check ($m < n$):** Take $A = [1, 1]$ and $b = [2]$, so $f(x_1, x_2) = (x_1 + x_2 - 2)^2$. Here $2 A^T A = \begin{bmatrix} 2 & 2 \\ 2 & 2 \end{bmatrix}$ has eigenvalues $4$ and $0$ (both $\ge 0$), forming a convex parabolic trough along the line $x_1 + x_2 = 2$!
-
+*For a regression:* the columns are the features. If one is a combination of others, for example the length in meters and the same length in feet, then many sets of coefficients fit equally well. The best error is still certain, but the coefficients are not. This also happens if there are fewer observations than features. Adding a small term $\varepsilon\|x\|^2$ makes the function strictly convex and picks the smallest coefficients.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="NLP-07" /> builds whole classes of convex problems and shows what solvers do with them.
+- <Ref to="NLP-11" /> is about life without convexity.
+- <Ref to="LP-08" /> turns separating lines into prices.
+- <Ref to="IP-05" /> cuts a problem that is not convex into parts that are.

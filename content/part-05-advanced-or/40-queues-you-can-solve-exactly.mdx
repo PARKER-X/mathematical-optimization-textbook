@@ -192,7 +192,7 @@ Little's law gives the rest. Divide by $\lambda$ for the stay $W$, and take away
 
 <EquationBlock
   label="mm1"
-  tex="L = \frac{\rho}{1-\rho}, \qquad W = \frac{1}{\mu - \lambda}, \qquad W_q = \frac{\rho}{\mu - \lambda}, \qquad \rho = \frac{\lambda}{\mu} < 1"
+  tex="\begin{aligned} L &= \frac{\rho}{1-\rho}, & W &= \frac{1}{\mu - \lambda}, \\ W_q &= \frac{\rho}{\mu - \lambda}, & \rho &= \frac{\lambda}{\mu} < 1 \end{aligned}"
   caption="One server, random arrivals, exponential service, nobody turned away: the queue called M/M/1."
 />
 
@@ -298,7 +298,10 @@ $$
 Among the moments when all are busy, the number waiting is $k$ for the fraction $(1-\rho)\rho^k$, as for one server. Its average is $\rho/(1-\rho)$. So
 
 $$
-L_q = C\,\frac{\rho}{1-\rho}, \qquad W_q = \frac{L_q}{\lambda} = \frac{C}{c\mu - \lambda}.
+\begin{aligned}
+L_q &= C\,\frac{\rho}{1-\rho}, \\
+W_q &= \frac{L_q}{\lambda} = \frac{C}{c\mu - \lambda}.
+\end{aligned}
 $$
 </Step>
 </Derivation>
@@ -307,7 +310,7 @@ This is the **Erlang C** formula. The argument about the length of the wait also
 
 <EquationBlock
   label="erlang-c"
-  tex="P(\text{wait} > t) = C(c, a)\, e^{-(c\mu - \lambda)t}, \qquad W_q = \frac{C(c, a)}{c\mu - \lambda}, \qquad \rho = \frac{a}{c} < 1"
+  tex="\begin{aligned} & P(\text{wait} > t) = C(c, a)\, e^{-(c\mu - \lambda)t}, \\ & W_q = \frac{C(c, a)}{c\mu - \lambda}, \quad \rho = \frac{a}{c} < 1 \end{aligned}"
   caption="Several servers and one line, first come, first served. With one server C is ρ, and the formulas for M/M/1 return."
 />
 

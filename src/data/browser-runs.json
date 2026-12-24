@@ -1,51 +1,167 @@
 {
-  "environment": "db3b4f48d7adb959",
+  "environment": "622f25415107d4ce",
   "listings": {
+    "advanced-linear-programming/bounds.py": {
+      "of": "abd07968f2e94be8",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
     "advanced-linear-programming/check_revised.py": {
-      "of": "f28b9380c0aeee9b",
+      "of": "6ae749a651f3627a",
       "needs": [
         "numpy",
         "scipy"
       ]
     },
     "advanced-linear-programming/dual_simplex.py": {
-      "of": "85b4c9dcda113f50",
+      "of": "c0621dd692a9991d",
       "needs": []
     },
     "advanced-linear-programming/fill_in.py": {
-      "of": "0c9aa9e5ddc2dce7",
+      "of": "33d578529894c821",
       "needs": [
         "numpy"
       ]
     },
     "advanced-linear-programming/interior_point.py": {
-      "of": "ab46b61a95e27e11",
+      "of": "13389562ab21e065",
       "needs": [
         "numpy"
       ]
     },
-    "advanced-linear-programming/ratio_test.py": {
-      "of": "38ccd8a11759e555",
+    "advanced-linear-programming/monday_morning.py": {
+      "of": "a32971f9a7af1ee4",
       "needs": [
+        "highspy"
+      ]
+    },
+    "advanced-linear-programming/ratio_test.py": {
+      "of": "515fecef0b68e5db",
+      "needs": [
+        "numpy"
+      ]
+    },
+    "advanced-linear-programming/read_log.py": {
+      "of": "80ae2ce6b69b0254",
+      "needs": [
+        "highspy",
         "numpy"
       ]
     },
     "advanced-linear-programming/revised_simplex.py": {
-      "of": "2261a07fbda90615",
+      "of": "c059dbdc645094bf",
       "needs": [
         "numpy",
         "scipy"
       ]
     },
     "advanced-linear-programming/warm_start.py": {
-      "of": "976077727daa2bf4",
+      "of": "2213ff965faaeaf5",
       "needs": [
         "highspy",
         "numpy"
       ]
     },
-    "advanced-milp-modeling/piecewise_sos2.py": {
-      "of": "6ac6a27abf341392",
+    "advanced-milp-modeling/five_curves.py": {
+      "of": "344a9b60fb5a0a83",
+      "needs": [
+        "highspy",
+        "numpy"
+      ],
+      "differs": [
+        "big_m           335      150     3925    7530    838  →  big_m           335      150     3925    7530    135",
+        "neighbors       185      225     5692    7530      9  →  neighbors       185      225     5692    7530      7",
+        "two_bits        135      175     5692    7530     28  →  two_bits        135      175     5692    7530     27"
+      ]
+    },
+    "advanced-milp-modeling/round_trip.py": {
+      "of": "e4713baaaea3de02",
+      "needs": [
+        "highspy",
+        "numpy"
+      ]
+    },
+    "advanced-milp-modeling/same_trucks.py": {
+      "of": "b8d86498c1237741",
+      "needs": [
+        "highspy"
+      ],
+      "differs": [
+        "names free      not looking        199    1206  →  names free      not looking        199     957",
+        "names free      solver looks       199     221  →  names free      solver looks       199     161",
+        "names in order  not looking        199     127  →  names in order  not looking        199      73",
+        "names in order  solver looks       199     127  →  names in order  solver looks       199      73"
+      ]
+    },
+    "advanced-milp-modeling/two_goals.py": {
+      "of": "05dc6f42956a61d9",
+      "needs": [
+        "highspy"
+      ],
+      "differs": [
+        "only the first goal        km  184   jobs not done: [5]  →  only the first goal        km  232   jobs not done: [5]"
+      ]
+    },
+    "binary-decision-variables/huge_m.py": {
+      "of": "4bb9b1f0c6ea761e",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "binary-decision-variables/ovens.py": {
+      "of": "a12b412c10ea6468",
+      "needs": [
+        "pulp"
+      ]
+    },
+    "binary-decision-variables/rules_to_limits.py": {
+      "of": "cd984639e9abaf58",
+      "needs": []
+    },
+    "branch-and-bound/good_enough.py": {
+      "of": "0e2092937dc0026b",
+      "needs": [
+        "highspy",
+        "numpy"
+      ],
+      "differs": [
+        "5.0%      742    779.0       1  →  5.0%      770    777.0       1",
+        "0.2%      770    771.0     437  →  0.2%      770    771.0     609",
+        "0.0%      770    770.0     627  →  0.0%      770    770.0     813"
+      ]
+    },
+    "branch-and-bound/search_order.py": {
+      "of": "d1408c222c5a6299",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "branch-and-bound/vans.py": {
+      "of": "ae299fa9d0229e67",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "branch-and-bound/worst_case.py": {
+      "of": "fca547be9fa7b013",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "calculus-for-optimization/autodiff.py": {
+      "of": "9756395b687785d6",
+      "needs": []
+    },
+    "calculus-for-optimization/differences.py": {
+      "of": "531671b661926f80",
+      "needs": []
+    },
+    "calculus-for-optimization/with_scipy.py": {
+      "of": "484e28e6558f6b61",
       "needs": [
         "numpy",
         "scipy"
@@ -114,50 +230,145 @@
       "of": "25cf71f534b356e5",
       "needs": []
     },
-    "convex-nonlinear-programming/gp_and_sdp.py": {
-      "of": "127e0da0c213345a",
+    "choosing-the-right-optimization-model/enough.py": {
+      "of": "fa4e770e5985d045",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "choosing-the-right-optimization-model/phone.py": {
+      "of": "505d295e44977e1f",
+      "needs": [
+        "numpy"
+      ]
+    },
+    "constrained-nonlinear-optimization/drone.py": {
+      "of": "e6996ba543e53e76",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "constrained-nonlinear-optimization/power.py": {
+      "of": "46550391d03971e3",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "convex-nonlinear-programming/matrices.py": {
+      "of": "cf3ec290519c5ba2",
       "error": "cvxpy.error.SolverError: Either candidate conic solvers (['SCIPY']) do not support the cones output by the problem (PSD), or there are not enough constraints in the problem."
     },
-    "convex-nonlinear-programming/socp_cvxpy.py": {
-      "of": "26f6dab59b8d29e6",
+    "convex-nonlinear-programming/one_wrong_row.py": {
+      "of": "82272ff7f44a1cfd",
       "needs": [
         "cvxpy",
         "numpy"
       ]
     },
-    "decomposition-and-large-scale-optimization/column_generation.py": {
-      "of": "afbd01a930dc1758",
+    "convex-nonlinear-programming/rules.py": {
+      "of": "84cd9b49b1bc7179",
+      "needs": [
+        "cvxpy"
+      ]
+    },
+    "convex-nonlinear-programming/three_rungs.py": {
+      "of": "c18057335c54e429",
+      "needs": [
+        "cvxpy",
+        "numpy"
+      ]
+    },
+    "convexity-the-most-important-bridge/ask_cvxpy.py": {
+      "of": "16ee203076d9ad89",
+      "needs": [
+        "cvxpy"
+      ]
+    },
+    "convexity-the-most-important-bridge/look_for_a_counterexample.py": {
+      "of": "9c24539f432c2a5c",
+      "needs": []
+    },
+    "convexity-the-most-important-bridge/two_answers.py": {
+      "of": "ce30fb02ce236b59",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "cutting-plane-methods/covers.py": {
+      "of": "721a62a67948214b",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "cutting-plane-methods/gomory.py": {
+      "of": "b76c92fb286ee6de",
+      "needs": []
+    },
+    "cutting-plane-methods/lot_cuts.py": {
+      "of": "a9f1407dd63715ba",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "decomposition-and-large-scale-optimization/benders.py": {
+      "of": "3dbaf4569781cd97",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "decomposition-and-large-scale-optimization/lagrange.py": {
+      "of": "46f39e3992b38244",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "decomposition-and-large-scale-optimization/patterns.py": {
+      "of": "0ce55c5b5961a775",
       "needs": [
         "numpy",
         "scipy"
       ]
     },
     "duality-theory/certificates.py": {
-      "of": "edfef3264a15179a",
+      "of": "8010b93d43921c29",
       "needs": []
     },
     "duality-theory/dual.py": {
-      "of": "e0766aa8741f652c",
+      "of": "31e087e2f82ad52c",
       "needs": []
     },
     "duality-theory/farkas.py": {
-      "of": "110f1c6df30c257b",
+      "of": "dde543bcbd946334",
       "needs": []
     },
     "duality-theory/highs_certificate.py": {
-      "of": "202bd7a11d3a1490",
+      "of": "2cb2119389d7e6fb",
       "needs": [
         "highspy"
       ]
     },
     "duality-theory/scipy_signs.py": {
-      "of": "9a9f97a1f27d7e9a",
+      "of": "a62fe0b8ce33319d",
       "needs": [
         "scipy"
       ]
     },
-    "dynamic-programming-and-bellman-optimality/dynamic_programming.py": {
-      "of": "cb72950453a9adb3",
+    "dynamic-programming-and-bellman-optimality/chance.py": {
+      "of": "5d55242f5cbba91c",
+      "needs": []
+    },
+    "dynamic-programming-and-bellman-optimality/one_rule.py": {
+      "of": "d02c41548a77712f",
+      "needs": []
+    },
+    "dynamic-programming-and-bellman-optimality/tour.py": {
+      "of": "9538267c2c5f0711",
       "needs": []
     },
     "end-to-end-optimization-saas-project/opt_saas/break_it.py": {
@@ -202,136 +413,431 @@
       "of": "cf481a44862316df",
       "needs": []
     },
-    "game-theory-goal-and-multi-objective-optimization/games_goals_pareto.py": {
-      "of": "a5fc58c6e32aa06f",
+    "functions-equations-and-inequalities/street.py": {
+      "of": "0907d3de62107d8b",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "functions-equations-and-inequalities/sums.py": {
+      "of": "6576957768617439",
       "needs": []
     },
-    "gradient-based-optimization/bfgs_vs_gd.py": {
-      "of": "34c51dc77abd3dc8",
+    "functions-equations-and-inequalities/tell_the_shape.py": {
+      "of": "4b8e3ebcbea782a9",
+      "needs": []
+    },
+    "game-theory-goal-and-multi-objective-optimization/goals.py": {
+      "of": "36a2c3aa1b8d9c26",
       "needs": [
         "scipy"
+      ]
+    },
+    "game-theory-goal-and-multi-objective-optimization/guard.py": {
+      "of": "6c1bae9bba61487d",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "game-theory-goal-and-multi-objective-optimization/roads.py": {
+      "of": "9e756bcd3116010b",
+      "needs": []
+    },
+    "game-theory-goal-and-multi-objective-optimization/tree.py": {
+      "of": "a973a708031627c3",
+      "needs": []
+    },
+    "geometry-of-optimization/corners.py": {
+      "of": "7c8b76b2ef2437e9",
+      "needs": []
+    },
+    "geometry-of-optimization/hull.py": {
+      "of": "bd38a5266a3167d8",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "gradient-based-optimization/bent_valley.py": {
+      "of": "8281babc65b54fbc",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "gradient-based-optimization/deliveries.py": {
+      "of": "17ed55ce1707aa7d",
+      "needs": [
+        "numpy"
+      ]
+    },
+    "gradient-based-optimization/small_samples.py": {
+      "of": "bac885460cdf60cf",
+      "needs": [
+        "numpy"
+      ]
+    },
+    "graphical-solution-of-linear-programming/compare.py": {
+      "of": "38f3e7a31999f656",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "graphical-solution-of-linear-programming/corners.py": {
+      "of": "0e78bdcc3ab1f0d7",
+      "needs": []
+    },
+    "history-of-operations-research/kiosk.py": {
+      "of": "9f96d31c53159146",
+      "needs": []
+    },
+    "history-of-operations-research/two_famous_problems.py": {
+      "of": "2a31e3f4a3b774c0",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "implementing-ilp-and-milp/in_scipy.py": {
+      "of": "d3f2c7e1c1c6aefa",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "implementing-ilp-and-milp/only_when_needed.py": {
+      "of": "76189c254179ae2b",
+      "needs": [
+        "highspy",
+        "numpy"
+      ]
+    },
+    "implementing-ilp-and-milp/start.py": {
+      "of": "4d62bababbef8831",
+      "needs": [
+        "highspy",
+        "numpy"
+      ]
+    },
+    "implementing-ilp-and-milp/stop_early.py": {
+      "of": "506e4f07b7249fec",
+      "needs": [
+        "highspy",
+        "numpy"
       ],
       "differs": [
-        "BFGS nit: 32 x*: [0.9999955  0.99999099] f(x*): 2.0243313190213974e-11  â†’  BFGS nit: 32 x*: [0.99999551 0.99999102] f(x*): 2.015339384496071e-11"
+        "20%    5195.6  4497.6     13.4%       1  →  20%    4731.1  4498.4      4.9%       1",
+        "5%    4733.5  4500.1      4.9%       1  →  5%    4731.1  4498.4      4.9%       1",
+        "1%    4695.1  4648.6      1.0%      15  →  1%    4695.1  4648.5      1.0%      13",
+        "0%    4695.1  4695.1      0.0%      41  →  0%    4695.1  4695.1      0.0%      37"
       ]
     },
-    "graphical-solution-of-linear-programming/graphical_lp.py": {
-      "of": "2fa4a1705b56b1ef",
-      "needs": [
-        "scipy"
-      ]
+    "implementing-ilp-and-milp/three_plans.py": {
+      "of": "fcf55fbf70c25ab3",
+      "cannot": "OR-Tools"
     },
-    "history-of-operations-research/or_landscape_preview.py": {
-      "of": "4add5acb548fd24c",
-      "needs": [
-        "numpy",
-        "scipy"
-      ]
-    },
-    "implementing-ilp-and-milp/facility_milp.py": {
-      "of": "3f4907dae1b54221",
+    "implementing-ilp-and-milp/two_warehouses.py": {
+      "of": "ffa4d83b7318a19f",
       "needs": [
         "pulp"
       ]
     },
-    "implementing-ilp-and-milp/facility_scipy_milp.py": {
-      "of": "c516c19369230735",
+    "implementing-ilp-and-milp/what_optimal_means.py": {
+      "of": "218e00829b676c85",
       "needs": [
+        "highspy",
         "numpy",
-        "scipy"
+        "pulp"
+      ],
+      "differs": [
+        "{'gapRel': 0.3} | Optimal | Optimal Solution Found | 4695.1  →  {'gapRel': 0.3} | Optimal | Optimal Solution Found | 5814.0",
+        "{'maxNodes': 0} | Optimal | Solution Found | 4695.1  →  {'maxNodes': 0} | Optimal | Optimal Solution Found | 4695.1"
       ]
     },
-    "implementing-linear-programming/lp_pulp.py": {
-      "of": "56b2e196385a02c3",
+    "implementing-linear-programming/check.py": {
+      "of": "f93740580b4c38d1",
       "needs": [
         "pulp"
       ]
     },
-    "implementing-linear-programming/lp_pyomo.py": {
-      "of": "1080cd36f4a260ee",
-      "cannot": "Pyomo"
-    },
-    "implementing-linear-programming/lp_scipy_duals.py": {
-      "of": "ae33301ee0dd4491",
-      "needs": [
-        "scipy"
-      ]
-    },
-    "implementing-nonlinear-programming/cvxpy_portfolio.py": {
-      "of": "d71c898b5a1b5e7c",
+    "implementing-linear-programming/in_cvxpy.py": {
+      "of": "1057df2287669654",
       "needs": [
         "cvxpy",
         "numpy"
       ]
     },
-    "implementing-nonlinear-programming/scipy_slsqp_multistart.py": {
-      "of": "509434ca00d65a97",
+    "implementing-linear-programming/in_highspy.py": {
+      "of": "e6a972533d9d7647",
+      "needs": [
+        "highspy"
+      ]
+    },
+    "implementing-linear-programming/in_pulp.py": {
+      "of": "9e15b894588d37ae",
+      "needs": [
+        "pulp"
+      ]
+    },
+    "implementing-linear-programming/in_pyomo.py": {
+      "of": "77d0d2127d7fe19c",
+      "cannot": "Pyomo"
+    },
+    "implementing-linear-programming/in_scipy.py": {
+      "of": "8884ec9b3b70313c",
       "needs": [
         "numpy",
         "scipy"
+      ]
+    },
+    "implementing-nonlinear-programming/budget.py": {
+      "of": "0491dae9470dd960",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "implementing-nonlinear-programming/many_starts.py": {
+      "of": "02b2f42dabf39b05",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "implementing-nonlinear-programming/many_targets.py": {
+      "of": "5b68cfcd31e09ffa",
+      "needs": [
+        "cvxpy",
+        "numpy"
+      ]
+    },
+    "implementing-nonlinear-programming/off_the_edge.py": {
+      "of": "104dfc6b9c5e19bf",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "implementing-nonlinear-programming/slopes.py": {
+      "of": "824f1cea8d2af100",
+      "needs": []
+    },
+    "implementing-nonlinear-programming/wrong_slope.py": {
+      "of": "914e7293ca37e0d9",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "integer-programming-formulations/exams.py": {
+      "of": "669651db0fd56822",
+      "needs": [
+        "pulp"
       ]
     },
     "integer-programming-formulations/facility_location_pulp.py": {
-      "of": "538fb2960c1e1e36",
+      "of": "1dd6e52d17702043",
       "needs": [
         "pulp"
       ]
     },
-    "integer-programming-formulations/knapsack_pulp.py": {
-      "of": "71c62323f86dbfcb",
-      "needs": [
-        "pulp"
-      ]
-    },
-    "inventory-optimization/inventory_policies.py": {
-      "of": "a525581123de59da",
+    "integer-programming-formulations/knapsack_two_ways.py": {
+      "of": "0c3cdb5aa0c39935",
       "needs": []
     },
-    "lp-relaxation/relaxation_gap.py": {
-      "of": "7b48a3e5f2ccf1cd",
+    "introduction-to-linear-programming/check_plan.py": {
+      "of": "90cfbc0a7f361766",
+      "needs": []
+    },
+    "introduction-to-linear-programming/endings.py": {
+      "of": "030706a1e5e7332d",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "introduction-to-linear-programming/feed.py": {
+      "of": "25f14aee64d0ec7e",
+      "needs": [
+        "highspy"
+      ]
+    },
+    "inventory-optimization/chance.py": {
+      "of": "27d48733a0594542",
       "needs": [
         "numpy",
         "scipy"
       ]
     },
-    "markov-chains-queuing-and-mdps/markov_queuing_mdp.py": {
-      "of": "730a6b0df1d7ebb8",
+    "inventory-optimization/steady.py": {
+      "of": "e2eba8721c21115d",
+      "needs": []
+    },
+    "inventory-optimization/weeks.py": {
+      "of": "7bb95349d8b636ba",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "lp-relaxation/lot_bounds.py": {
+      "of": "c13b79e633083780",
+      "needs": [
+        "pulp"
+      ]
+    },
+    "lp-relaxation/tightening.py": {
+      "of": "c9d0a31ec0a403d4",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "lp-relaxation/two_models.py": {
+      "of": "ac860c60d58e65aa",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "markov-chains-queuing-and-mdps/arrivals.py": {
+      "of": "d1efb9f4fb7030b2",
+      "needs": []
+    },
+    "markov-chains-queuing-and-mdps/chain.py": {
+      "of": "34e3054b138c1ded",
       "needs": [
         "numpy"
       ]
     },
-    "mathematics-of-decision-making/workshop.py": {
-      "of": "25a5bcd01d95673c",
-      "needs": [
-        "scipy"
-      ]
-    },
-    "metaheuristics-and-routing-heuristics/routing_metaheuristics.py": {
-      "of": "ba04782d3b0f5ec4",
-      "needs": []
-    },
-    "network-optimization/hungarian_assignment.py": {
-      "of": "3be346933cfb319d",
+    "markov-chains-queuing-and-mdps/decide.py": {
+      "of": "0ea2dbe9bef33c5b",
       "needs": [
         "numpy",
         "scipy"
       ]
     },
-    "network-optimization/min_cost_flow.py": {
-      "of": "637b72dc0c9b7ddf",
+    "markov-chains-queuing-and-mdps/funnel.py": {
+      "of": "ee10ec477b198763",
+      "needs": [
+        "numpy"
+      ]
+    },
+    "markov-chains-queuing-and-mdps/learn.py": {
+      "of": "1fc6b136c2cf7532",
+      "needs": []
+    },
+    "mathematics-of-decision-making/projects.py": {
+      "of": "ca6d02f3da598486",
+      "needs": []
+    },
+    "mathematics-of-decision-making/try_all.py": {
+      "of": "d3f1f4687df811b8",
+      "needs": []
+    },
+    "mathematics-of-decision-making/with_a_solver.py": {
+      "of": "418ff2f6b1b806e7",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "metaheuristics-and-routing-heuristics/exact.py": {
+      "of": "255728349fd6821a",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "metaheuristics-and-routing-heuristics/pool.py": {
+      "of": "4fa108c33bc17a63",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "metaheuristics-and-routing-heuristics/race.py": {
+      "of": "9d4768ee362d9c3d",
+      "needs": []
+    },
+    "network-optimization/broken.py": {
+      "of": "69aac985248b23a7",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "network-optimization/libraries.py": {
+      "of": "29b4d0cdd0f40593",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "network-optimization/one_method.py": {
+      "of": "3b1a3f569a813c63",
+      "needs": []
+    },
+    "nonconvex-optimization/any_curve.py": {
+      "of": "a09d98151bd8dc9a",
+      "needs": []
+    },
+    "nonconvex-optimization/pooling.py": {
+      "of": "6dff2100a3bf9755",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "nonconvex-optimization/prove_it.py": {
+      "of": "4fbee707d39d1cfd",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "nonlinear-optimization-algorithms-and-solvers/ask_scipy.py": {
+      "of": "ea03fb2a0b707928",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "nonlinear-optimization-algorithms-and-solvers/four_ways.py": {
+      "of": "86138197646d956e",
+      "needs": [
+        "numpy"
+      ]
+    },
+    "nonlinear-optimization-algorithms-and-solvers/units.py": {
+      "of": "f8aaf065c7355f80",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "production-saas-billing-workers-and-iis-ux/opt_saas/bills.py": {
+      "of": "f24609abbfc15647",
+      "needs": []
+    },
+    "production-saas-billing-workers-and-iis-ux/opt_saas/keys.py": {
+      "of": "c246022021a2379b",
+      "needs": []
+    },
+    "production-saas-billing-workers-and-iis-ux/opt_saas/news.py": {
+      "of": "b269041c7c0932cf",
+      "needs": [
+        "highspy"
+      ],
+      "differs": [
+        "a plan for 7820, no plan is above inf  →  a plan for 7560, no plan is above inf"
+      ]
+    },
+    "production-saas-billing-workers-and-iis-ux/opt_saas/no_plan.py": {
+      "of": "50a4765acdf0bce0",
       "needs": [
         "pulp"
       ]
     },
-    "network-optimization/transportation_lp.py": {
-      "of": "95c6ec7d6131ad80",
+    "production-saas-billing-workers-and-iis-ux/opt_saas/turns.py": {
+      "of": "eb82c116ea5831f1",
       "needs": []
-    },
-    "nonlinear-optimization-algorithms-and-solvers/slsqp_constrained.py": {
-      "of": "0cb49f133fc9bf06",
-      "needs": [
-        "scipy"
-      ]
     },
     "project-inventory-and-workforce/by_stock.py": {
       "of": "8801c32a46a16693",
@@ -445,150 +951,282 @@
       "of": "d9b98aa9d80f4917",
       "needs": []
     },
-    "scheduling-and-production-optimization/scheduling_milp.py": {
-      "of": "a1a70b7ea41074b8",
+    "scheduling-and-production-optimization/job_shop.py": {
+      "of": "62fdc46416f397bb",
+      "cannot": "OR-Tools"
+    },
+    "scheduling-and-production-optimization/machines.py": {
+      "of": "a506454656dc75b4",
+      "needs": []
+    },
+    "scheduling-and-production-optimization/project.py": {
+      "of": "62bfe06840e1a912",
       "needs": [
-        "pulp"
+        "numpy",
+        "scipy"
+      ]
+    },
+    "scheduling-and-production-optimization/rules.py": {
+      "of": "5a7e4f48f6dbd8cd",
+      "needs": []
+    },
+    "scheduling-and-production-optimization/two_models.py": {
+      "of": "2bd4900577bad82c",
+      "needs": [
+        "numpy",
+        "scipy"
       ]
     },
     "sensitivity-and-post-optimality-analysis/highs_ranging.py": {
-      "of": "731fc347922bda8f",
+      "of": "eef9dd4c3a83bca9",
+      "needs": [
+        "highspy"
+      ]
+    },
+    "sensitivity-and-post-optimality-analysis/message.py": {
+      "of": "2b8698c18417bbb8",
       "needs": [
         "highspy"
       ]
     },
     "sensitivity-and-post-optimality-analysis/overtime.py": {
-      "of": "7450f6ac38994978",
+      "of": "18d6c4efccba525c",
       "needs": [
         "highspy"
       ]
     },
     "sensitivity-and-post-optimality-analysis/ranges.py": {
-      "of": "035acf3f734d8912",
+      "of": "fcaa0dcf1d5d2ab2",
       "needs": [
         "numpy"
       ]
     },
     "sensitivity-and-post-optimality-analysis/two_prices.py": {
-      "of": "e7b040860ce4b7ab",
+      "of": "88ad612e31eab41f",
       "needs": [
         "scipy"
       ]
     },
     "sensitivity-and-post-optimality-analysis/value_curve.py": {
-      "of": "221d897e0d9fffca",
+      "of": "5f84531def0fb7bb",
       "needs": []
     },
     "simplex-algorithm-first-principles/count_pivots.py": {
-      "of": "62ec18eea28274c2",
+      "of": "2bf77eb7577edcdd",
       "needs": [
         "numpy"
       ]
     },
     "simplex-algorithm-first-principles/one_step.py": {
-      "of": "89581d7c67437651",
+      "of": "dae5bc6fd88a0604",
       "needs": [
         "numpy"
       ]
     },
     "simplex-algorithm-first-principles/try_simplex.py": {
-      "of": "36398326477bf23c",
+      "of": "1ea0c68d122ea6c5",
       "needs": []
     },
     "simplex-algorithm-first-principles/with_highs.py": {
-      "of": "072144bddf0966eb",
+      "of": "70f02c5018eada9e",
       "needs": [
         "highspy"
       ]
     },
-    "solver-engineering-and-debugging/elastic_debugger.py": {
-      "of": "94d522cb7e073c1a",
+    "solver-engineering-and-debugging/almost_closed.py": {
+      "of": "76d5f8fe68f6416e",
+      "needs": [
+        "highspy"
+      ]
+    },
+    "solver-engineering-and-debugging/fair_race.py": {
+      "of": "ae2e8d663a064054",
+      "needs": [
+        "highspy",
+        "numpy"
+      ],
+      "differs": [
+        "steps for town 6, five seeds: [1013, 1333, 1217, 1171, 1342]  →  steps for town 6, five seeds: [1270, 1205, 1028, 1642, 1094]",
+        "short model:  [462, 310, 311, 581, 421, 771, 1013, 1199, 659, 178, 721, 206]  →  short model:  [615, 351, 517, 1094, 346, 945, 1270, 1441, 904, 269, 1520, 272]",
+        "longer model: [200, 213, 210, 1360, 191, 345, 1439, 1126, 908, 140, 1364, 141]  →  longer model: [217, 225, 237, 1363, 199, 300, 1504, 1021, 1199, 140, 1626, 141]",
+        "plain mean             569     636  →  plain mean             795     681",
+        "shifted geometric      501     457  →  shifted geometric      682     479"
+      ]
+    },
+    "solver-engineering-and-debugging/find_conflict.py": {
+      "of": "7afd0a5452d80769",
       "needs": [
         "pulp"
       ]
     },
-    "solver-engineering-and-debugging/iis_deletion_filter.py": {
-      "of": "3e37d3fbe5446e84",
+    "solver-engineering-and-debugging/four_tests.py": {
+      "of": "afa9774c7852bc85",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "solver-engineering-and-debugging/how_much.py": {
+      "of": "cd0d1d67afe956a5",
       "needs": [
         "pulp"
+      ]
+    },
+    "solver-engineering-and-debugging/no_limit.py": {
+      "of": "783942000b6a8073",
+      "needs": [
+        "pulp"
+      ],
+      "differs": [
+        "today:     Infeasible  →  today:     Unbounded"
       ]
     },
     "standard-form-and-canonical-form/all_bases.py": {
-      "of": "aca6026fde44e9ec",
+      "of": "d7eb564e71841395",
       "needs": [
         "numpy"
       ]
     },
     "standard-form-and-canonical-form/forgotten_sign.py": {
-      "of": "803a7cb71e9d4dac",
+      "of": "49c919edb2371cbe",
       "needs": [
         "scipy"
       ]
     },
     "standard-form-and-canonical-form/highs_form.py": {
-      "of": "fc48875830db86ad",
+      "of": "cd75bcd36075adeb",
       "needs": [
         "highspy"
       ]
     },
     "standard-form-and-canonical-form/standard_form.py": {
-      "of": "474f82f0692bd60b",
+      "of": "d1627be32a92432d",
       "needs": [
         "numpy"
       ]
     },
     "standard-form-and-canonical-form/to_corner.py": {
-      "of": "f85f838b1fb78b46",
+      "of": "a09269606641c804",
       "needs": []
     },
-    "stochastic-and-robust-optimization/stochastic_and_robust.py": {
-      "of": "c17022453500f8de",
+    "stochastic-and-robust-optimization/flexible.py": {
+      "of": "31e73f0b364240cb",
       "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "stochastic-and-robust-optimization/risk.py": {
+      "of": "b1a8384ba1eb4ec5",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "stochastic-and-robust-optimization/robust.py": {
+      "of": "80a1ef9646fc6076",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "stochastic-and-robust-optimization/samples.py": {
+      "of": "40e1fd321547014d",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "the-python-optimization-ecosystem/arrays.py": {
+      "of": "900e87e711b3eea4",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "the-python-optimization-ecosystem/integers.py": {
+      "of": "1c24a75988182a90",
+      "cannot": "OR-Tools"
+    },
+    "the-python-optimization-ecosystem/one_file.py": {
+      "of": "1fc381a1a17fe4f7",
+      "needs": [
+        "highspy",
         "pulp"
       ]
     },
-    "the-python-optimization-ecosystem/compare_apis.py": {
-      "of": "3741acd2e2a34b18",
+    "the-python-optimization-ecosystem/one_model.py": {
+      "of": "986b20ce7b3f439a",
       "needs": [
+        "cvxpy",
         "pulp",
         "scipy"
       ]
     },
-    "the-python-optimization-ecosystem/cvxpy_quickstart.py": {
-      "of": "48c6fb93e85689d1",
-      "needs": [
-        "cvxpy",
-        "numpy"
-      ]
-    },
-    "the-python-optimization-ecosystem/ortools_quickstart.py": {
-      "of": "6c857fa7bf83ec94",
-      "cannot": "OR-Tools"
-    },
     "two-phase-simplex-and-big-m/big_m_danger.py": {
-      "of": "1a870fcf37595661",
+      "of": "e6b0ebccb35b5137",
       "needs": [
         "numpy"
       ]
     },
     "two-phase-simplex-and-big-m/staff_gap.py": {
-      "of": "8ae4adcf39f35403",
+      "of": "533d2edf8a646a8b",
       "needs": [
         "highspy"
       ]
     },
     "two-phase-simplex-and-big-m/try_two_phase.py": {
-      "of": "b7895152ebd3dd9e",
+      "of": "55801294b8540cc5",
       "needs": []
     },
-    "vectors-matrices-and-linear-algebra/linalg_basis.py": {
-      "of": "c84ba2bdd6efc50c",
+    "unconstrained-nonlinear-optimization/flat_points.py": {
+      "of": "39ac18a209a88b63",
       "needs": [
         "numpy"
       ]
     },
-    "why-integer-variables/rounding_vs_ilp.py": {
-      "of": "b3abcda042a3ef87",
+    "unconstrained-nonlinear-optimization/kiosk.py": {
+      "of": "7df58cd8ad1b1b03",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "unconstrained-nonlinear-optimization/price.py": {
+      "of": "6e5448ecc25a5e70",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "vectors-matrices-and-linear-algebra/by_hand.py": {
+      "of": "44dca2fde535fd3a",
+      "needs": []
+    },
+    "vectors-matrices-and-linear-algebra/with_numpy.py": {
+      "of": "f6feac5973a052ab",
+      "needs": [
+        "numpy"
+      ]
+    },
+    "why-integer-variables/count_the_dots.py": {
+      "of": "663582daad4d606e",
+      "needs": []
+    },
+    "why-integer-variables/how_often.py": {
+      "of": "951d9ced969e6179",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "why-nonlinear-programming/budget.py": {
+      "of": "946dd63e796c47ef",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "why-nonlinear-programming/pieces.py": {
+      "of": "8a7f300d780adfea",
       "needs": [
         "numpy",
         "scipy"

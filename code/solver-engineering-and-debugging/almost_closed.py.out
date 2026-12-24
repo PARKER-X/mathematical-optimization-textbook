@@ -1,0 +1,4 @@
+# Saved by "npm run code". Do not edit. 76d5f8fe68f6416e
+M =          20: open 1, boxes 20, cost 520.0000, after rounding: 20 <= 20 True
+M =       1,000: open 1, boxes 20, cost 520.0000, after rounding: 20 <= 1000 True
+M = 100,000,000: open 2e-07, boxes 20, cost 20.0001, after rounding: 20 <= 0 False

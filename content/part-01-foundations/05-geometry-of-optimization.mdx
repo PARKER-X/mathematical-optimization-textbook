@@ -1,280 +1,385 @@
 ---
 id: FND-04
-title: "Geometry of Optimization"
+title: "The Geometry of Feasible Regions"
 slug: "geometry-of-optimization"
-description: "Hyperplanes, half-spaces, polytopes, convex hulls, and supporting hyperplanes—the geometric proof of why LP optima always live at vertices."
+description: "Every linear limit is one straight cut. We cut a block of cheese, find out what its corners, edges and faces mean, and prove why a best plan can always be found in a corner, and when it cannot."
 learningObjectives:
-  - "Visualize linear constraints as half-spaces and feasible regions as polytopes."
-  - "Define extreme points, convex combinations, and convex hulls."
-  - "Explain geometrically why an LP optimum occurs at a vertex."
+  - "See a linear limit as a cut, and read its direction and its distance from the coefficients."
+  - "Explain why a region made of linear limits has no dents and no holes, and what follows for models."
+  - "Recognize a corner in three ways, and count the limits that meet there."
+  - "Describe every plan as a mixture of corners, plus directions without end."
+  - "Say exactly when some corner is a best plan."
 prerequisites:
   - "[[FND-02|title]]"
 ---
 
-## 1. Opening Problem: Why Corners Win
+## Cutting cheese
 
-When you draw resource inequalities on paper, you get a flat-sided polygon. Why does the best profit always happen at one of the sharp corners, and never strictly in the middle of the interior?
+Take a block of cheese and a long knife. Each cut goes straight through, and you throw away one side. After a few cuts, what can the rest look like?
 
-## 2. Hyperplanes, Half-Spaces, and Polytopes
+It has flat faces, straight edges and sharp corners. It can be long or thin. But some things you will never get, however often you cut: a dent, a hole, or two separate pieces.
 
-- A single linear equation $a^T x = b$ defines a **hyperplane** perpendicular to normal vector $a$.
-- An inequality $a^T x \le b$ defines a **closed half-space** (everything on one side of the hyperplane).
-- Intersecting finitely many half-spaces yields a **polyhedron** $P = \{x : Ax \le b\}$; if bounded, it is a **polytope**.
+This is exactly how linear limits work. Say a workshop makes three products, $x_1$, $x_2$ and $x_3$ hundred pieces a week. It can make at most 4 of each. That is a block with sides of length 4. And there is storage for only 9 in total: $x_1 + x_2 + x_3 \le 9$. That is one more cut, and it takes off a corner of the block.
 
-<Definition title="Convex Combination and Convex Hull">
-A **convex combination** of points $x_1, \dots, x_k$ is $\sum_{i=1}^k \lambda_i x_i$ with $\lambda_i \ge 0$ and $\sum \lambda_i = 1$. The **convex hull** $\text{conv}(S)$ is the smallest convex set containing $S$.
+If each product earns a fixed profit, which plan is best? It is always in a corner. Try it first, and then we shall find out why.
+
+<PolyhedronViz />
+
+With two products you could draw all this on paper. With three you need the figure. With 300 products nobody can see anything. But the words face, edge and corner still have an exact meaning, and the proofs in this chapter do not care how many products there are. The picture in your head may stay the cheese.
+
+## One cut
+
+### The coefficients are a direction
+
+<Definition label="half-space" title="Hyperplane and half-space">
+All points with $a^Tx = b$, for a vector $a \ne 0$ and a number $b$, form a **hyperplane**. All points with $a^Tx \le b$ form a **half-space**.
 </Definition>
 
-## 3. Extreme Points and the Fundamental Theorem of LP
+In the plane, a hyperplane is a line. In space, it is a flat sheet. In general it has one dimension less than the space around it. The half-space is what the knife leaves.
 
-<Theorem label="fundamental-theorem" title="Fundamental Theorem of Linear Programming">
-If a linear program $\min \{ c^T x : Ax \le b, x \ge 0 \}$ has a finite optimal value, then at least one **extreme point (vertex)** of the feasible polyhedron is optimal.
+Where does the knife run? The coefficients tell.
+
+<Theorem label="normal" title="The coefficients point straight out">
+The vector $a$ is at a right angle to the hyperplane $a^Tx = b$, and it points to the side that is cut away. The distance of a point $p$ from the hyperplane is $|b - a^Tp| / \|a\|$.
 </Theorem>
 
-<Derivation title="Why some vertex is as good as any other point">
-<Step title="Find a direction with room on both sides">
-Let $x$ be a feasible point that is not a vertex. By the definition of an extreme point, it then lies strictly between two other feasible points. Move the farther one closer until $x$ is exactly halfway, and call them $y$ and $z$. Let $d = y - z \ne 0$. The whole segment from $z$ to $y$ is feasible, so we can move from $x$ both ways:
+<Proof>
+Take two points $x$ and $y$ on the hyperplane. Then $a^T(x - y) = b - b = 0$. So $a$ is at a right angle to every direction inside the hyperplane.
+
+Now start at $p$ and walk along $a$ to the point $p + ta$. There the left side is $a^Tp + t\|a\|^2$. It grows with $t$, so $a$ points to the side with larger values, which is cut away. The walk reaches the hyperplane when $a^Tp + t\|a\|^2 = b$, that is, for $t = (b - a^Tp)/\|a\|^2$. Its length is $|t| \cdot \|a\|$, which is the formula. Because the walk meets the hyperplane at a right angle, no other way is shorter.
+</Proof>
+
+For $3x_1 + 4x_2 \le 10$, the vector is (3, 4), with length 5. The origin has the distance $10/5 = 2$ from the line. The point (1, 1) has $|10 - 7|/5 = 0.6$.
+
+The number $b - a^Tp$ is the slack, what is left of the resource. So slack and distance are the same thing up to a factor. This factor matters when you compare. Two limits may both have a slack of 10, one in hours and one in grams. Which of them is the plan closer to breaking? Divide by $\|a\|$ first, or ask how many pieces more would use it up.
+
+### Moving a cut and turning it
+
+If only $b$ changes, the cut moves in parallel. That is more or less of a resource. If $a$ changes, the cut turns. That is another way of working, for instance a faster machine. In <Ref to="LP-09" /> these are two different kinds of questions, and the picture tells you why the first is easier. A parallel cut changes the shape slowly. A cut that turns can sweep far away from where it started.
+
+## Many cuts
+
+<Definition label="polyhedron" title="Polyhedron">
+A **polyhedron** is what a finite number of half-spaces have in common, so all $x$ with $Ax \le b$. If it fits into a box, it is a **polytope**.
+</Definition>
+
+An equation is allowed too, since $a^Tx = b$ is the same as $a^Tx \le b$ and $-a^Tx \le -b$: two cuts that leave only a sheet between them. Conditions such as $x \ge 0$ are cuts as well.
+
+So the feasible region of every linear program is a polyhedron. Now for the thing that a knife cannot do.
+
+<Definition label="convex-set" title="Convex set">
+A set is **convex** if, for any two of its points, the whole straight line between them belongs to the set.
+</Definition>
+
+<Theorem label="no-dents" title="Cuts leave no dents">
+Every polyhedron is convex.
+</Theorem>
+
+<Proof>
+A point on the line between $x$ and $y$ is $\lambda x + (1 - \lambda)y$ with $\lambda$ between 0 and 1. Suppose that $a^Tx \le b$ and $a^Ty \le b$. Then
 
 $$
 \begin{aligned}
-& x = \tfrac{1}{2}(y + z), \\
-& x + t\,d \in P \quad \text{for } -\tfrac{1}{2} \le t \le \tfrac{1}{2}.
+& a^T(\lambda x + (1 - \lambda)y) \\
+& \quad = \lambda a^Tx + (1 - \lambda)a^Ty \\
+& \quad \le \lambda b + (1 - \lambda)b = b.
 \end{aligned}
 $$
-</Step>
-<Step title="Pick the side that does not cost more">
-Along this line the cost changes at a constant rate:
 
-$$
-c^T(x + t\,d) = c^T x + t\,(c^T d).
-$$
+So one cut never separates the points between two points that it keeps. This holds for each cut, and so for all of them together.
+</Proof>
 
-If $c^T d > 0$, replace $d$ by $-d$. So we may assume $c^T d \le 0$, and moving with $t > 0$ never raises the cost.
-</Step>
-<Step title="Slide until a limit stops you">
-Some limit has to stop the slide. If $c^T d < 0$ and nothing stopped it, the cost would fall forever, but the optimal value is finite. If $c^T d = 0$, both directions cost the same, so take the one in which some variable decreases. That variable reaches its limit $x_j \ge 0$ at the latest.
+This small theorem tells you at once that some rules cannot be written with linear limits, no matter how clever you are.
 
-Where we stop, a limit that had room before is now tight. The limits that were tight already stay tight. Each of them, with coefficients $a_i$, allows a small move in both directions, which is possible only if $a_i^T d = 0$.
-</Step>
-<Step title="Repeat until you stand on a vertex">
-The new limit has $a_i^T d \ne 0$, since it stopped us, while $a_i^T d = 0$ for all earlier ones. So each slide adds a limit that is linearly independent of those before it. There can be at most $n$ of these, so after at most $n$ slides no such direction is left. We have reached a vertex $v$, and no slide raised the cost:
+<WorkedExample label="either-or" title="A rule that no cut can make">
+A product needs a special tool, and so the rule is: *make none, or at least 10*. Somebody writes $x \ge 0$ and hopes to find another limit for the rest.
 
-$$
-c^T v \le c^T x.
-$$
+*Test it.* The plans $x = 0$ and $x = 10$ are both allowed. The point halfway between them is $x = 5$. It is forbidden. So the allowed plans are not convex, and no collection of linear limits describes them.
 
-A polyhedron has finitely many vertices. The cheapest of them costs no more than any feasible point, so it is optimal.
-</Step>
-</Derivation>
+*What goes wrong in practice.* If you leave the rule out and hope, the solver will probably return something like $x = 3$. If you write $x \ge 10$, you have removed the choice to make none.
 
-## 4. Worked Examples & Interactive Visualization
-
-<WorkedExample title="Testing Interior vs. Extreme Points via Convex Combinations">
-#### 1. Given Vertices
-Consider the triangle formed by vertices $v_1 = (0, 0)$, $v_2 = (4, 0)$, and $v_3 = (0, 4)$.
-
-#### 2. Step-by-Step Verification
-Take non-negative weights $\lambda_1 = 0.25$, $\lambda_2 = 0.50$, $\lambda_3 = 0.25$ (note $0.25 + 0.50 + 0.25 = 1.0$):
-$$p = 0.25(0, 0) + 0.50(4, 0) + 0.25(0, 4) = (2.0, 1.0).$$
-1. Check feasibility: $2 + 1 = 3 \le 4$ and $2, 1 \ge 0$, so $p$ lies strictly inside the triangle.
-2. Check objective **Maximize** $Z = 3x_1 + 2x_2$: $Z(p) = 8$, which is strictly worse than $Z(v_2) = 12$—illustrating why an interior convex combination can never beat the best vertex!
+*What helps.* A second variable that is 0 or 1 and means "we make it". <Ref to="IP-02" /> shows how. The test with two allowed plans and the point between them takes a moment. Do it for every rule that contains the words "or", "if" or "either".
 </WorkedExample>
 
-<WorkedExample title="Counterexample: When a Polyhedron Has Zero Extreme Points">
-#### 1. Problem Setup
-Minimize $Z = x_1$ subject to $x_1 + x_2 \ge 1$ where **no non-negativity** is imposed ($x_1, x_2 \in \mathbb{R}$).
+## Mixtures
 
-#### 2. Geometric Proof
-The feasible set is a single half-plane extending infinitely along the boundary line $x_1 + x_2 = 1$. Every boundary point $(x_1, 1 - x_1)$ is the exact midpoint of $(x_1 - 1, 2 - x_1)$ and $(x_1 + 1, -x_1)$, so **zero vertices exist**—and letting $x_1 \to -\infty, x_2 = 1 - x_1$ drives $Z \to -\infty$!
+The point $\lambda x + (1 - \lambda)y$ has a simple meaning. Follow plan $x$ on some days and plan $y$ on the others, and look at the average day. With 3 days of the first plan and 1 of the second, $\lambda$ is $3/4$. The same works for more than two plans.
+
+<Definition label="hull" title="Convex combination and convex hull">
+A **convex combination** of points $x_1, \dots, x_k$ is $\lambda_1x_1 + \dots + \lambda_kx_k$, where no weight $\lambda_i$ is negative and the weights add up to 1. All convex combinations of a set of points together form its **convex hull**.
+</Definition>
+
+Think of nails in a board and a rubber band around them. The band encloses the hull. Some nails touch it, and the others are inside.
+
+<MixtureViz />
+
+<WorkedExample label="triangle" title="Inside is never better than the best corner">
+The corners of a triangle are (0, 0), (4, 0) and (0, 4). Mix them with the weights 0.25, 0.5 and 0.25. The result is (2, 1).
+
+Let the profit be $3x_1 + 2x_2$. At the corners it is 0, 12 and 8. At the mixture it is $6 + 2 = 8$. But you can also get this number without the point: $0.25 \times 0 + 0.5 \times 12 + 0.25 \times 8 = 8$. *The profit of a mixture is the mixture of the profits.* This is so because the profit is linear.
+
+And an average is never larger than the largest of its parts. So no mixture of these corners can earn more than 12. That is already the whole idea of why corners win. What remains to be shown is that every plan *is* a mixture of corners.
 </WorkedExample>
 
-Drag resource bounds and profit slopes below to watch the feasible polytope and optimal extreme point shift live:
+## What is a corner?
 
-<LPFeasibleRegionViz />
+You know a corner when you see one. For 300 dimensions we need words. Here are three ways to say it, and they all mean the same.
 
-<NumericCheck
-  prompt="Compute the convex combination lambda*v1 + (1 - lambda)*v2 for v1 = (2, 6), v2 = (10, 2) with lambda = 0.25. What is the x1-coordinate?"
-  answer={8}
-  hint="0.25 * 2 + 0.75 * 10"
-  explanation="0.25(2) + 0.75(10) = 0.5 + 7.5 = 8."
-/>
+<Theorem label="corner" title="Three descriptions of a corner">
+Let $v$ be a point of the polyhedron $Ax \le b$ with $n$ variables. The following are the same:
+
+1. *It is not between others.* $v$ is not halfway between two other points of the polyhedron.
+2. *It is held by its limits.* Among the limits that hold with equality at $v$, there are $n$ with independent coefficients.
+3. *It can win alone.* For some profits $c$, the point $v$ is better than every other point of the polyhedron.
+</Theorem>
+
+<Proof>
+*From 1 to 2.* Suppose the tight limits do not contain $n$ independent ones. Then some direction $d \ne 0$ has $a_i^Td = 0$ for all of them. Walk a little from $v$ along $d$, and a little the other way. The tight limits stay tight, and the others had room. So both points are allowed, and $v$ is halfway between them.
+
+*From 2 to 3.* Let $c$ be the sum of the coefficients $a_i$ of all tight limits. For any point $x$ of the polyhedron, each of these limits gives $a_i^Tx \le b_i = a_i^Tv$. Add them, and $c^Tx \le c^Tv$. If the two sides are equal, all these limits are tight at $x$ too. But $n$ independent equations have only one solution, and that is $v$.
+
+*From 3 to 1.* If $v$ were halfway between $y$ and $z$, its profit would be the average of theirs. One of them would earn at least as much as $v$. Then $v$ would not be better than every other point.
+</Proof>
+
+In books, a point as in the first line is called an *extreme point*, and one as in the third line a *vertex*. The second line is what a computer uses. In <Ref to="LP-04" /> it appears once more in another dress, as a *basic feasible solution*.
+
+The second line also gives a method. Choose $n$ limits, solve them as equations, and see whether the point obeys all the others. This program does it for the block.
+
+<PythonCode file="corners.py" />
+
+It finds 10 corners. The block had 8. The cut removed one of them, (4, 4, 4), and made three new ones. When all profits are equal, these three are equally good.
+
+*More limits than necessary.* The tip of a pyramid with a square base lies on four faces, although three would fix it. Such a corner is called **degenerate**. It is a proper corner, and nothing is wrong with it. But there are several ways to choose the three limits, and a method that thinks in limits and not in points can go around in circles there. <Ref to="LP-06" /> deals with this.
+
+### How many corners are there?
+
+At most as many as there are ways to choose $n$ of the $m$ limits, so there are always finitely many. But finitely many can be a lot.
+
+Take a cube: every variable lies between 0 and 1. Each corner is a list of zeros and ones. In the plane there are 4, in space 8, and with $n$ variables $2^n$. With 30 variables, that is more than a billion corners, although there are only 60 limits. So "look at all corners" is a proof and not a method. The simplex method walks along edges from corner to corner and usually meets very few of them.
+
+## Faces and edges
+
+At a corner, $n$ independent limits are tight. What if there is one less? Then you can still move back and forth along one line. That is an *edge*. With two less, you can move in a plane, and that is a flat side of the block.
+
+<Definition label="face" title="Face, edge">
+Choose some limits of a polyhedron and demand that they hold with equality. If any points are left, they form a **face**. A face of dimension 0 is a corner, and one of dimension 1 is an **edge**.
+</Definition>
+
+Why do faces matter? Because the set of all best plans is always one of them.
+
+<Theorem label="best-face" title="The best plans form a face">
+If a linear program has a best plan, all its best plans together form a face of the polyhedron.
+</Theorem>
+
+<Proof>
+Let the best profit be $z$. Among all limits, take those that are tight at *every* best plan, and let $F$ be the face where these hold with equality. All best plans lie in $F$. We show that all of $F$ is best.
+
+For every other limit there is a best plan that leaves room in it. The average of these best plans, call it $w$, is also best, and it leaves room in all other limits. Let $x$ be any point of $F$. Walk from $x$ to $w$ and a little farther. The chosen limits stay tight, and the others have room at $w$, so the point behind $w$ is allowed. Now $w$ lies between $x$ and this point. If $x$ earned less than $z$, the point behind $w$ would earn more than $z$, since the profit changes evenly along a line. That is impossible. So $x$ is best.
+</Proof>
+
+In the first figure, set the three profits equal: a whole triangle is best. If your solver returns one plan, there may be many others that are just as good. They all have the same tight limits as this face. This is where you have freedom to consider something else, such as fairness or a calm schedule.
+
+## Regions without end
+
+Some regions are not closed. "At least 2 of these two products, no upper limit on the first" is a region that you can walk through forever. In the figure, it is the third example.
+
+<Definition label="ray" title="Direction without end">
+A **direction without end** of a polyhedron is a vector $d \ne 0$ such that you can start at any of its points and walk along $d$ forever without leaving it. For $Ax \le b$, these are the $d \ne 0$ with $Ad \le 0$.
+</Definition>
+
+Why is it $Ad \le 0$? Along the walk, the left side of limit $i$ is $a_i^Tx + t \cdot a_i^Td$. If $a_i^Td$ were positive, it would pass $b_i$ at some time. If it is zero or negative, it never does.
+
+Now we can describe every polyhedron from the inside. Until now we said what is cut away. The following says what it is made of.
+
+<Theorem label="representation" title="What a polyhedron is made of">
+Suppose a polyhedron has at least one point and contains no complete line, that is, no line that runs through it without end in both directions. Then it has a corner. Each of its points is a mixture of corners, plus possibly some directions without end.
+</Theorem>
+
+<Proof>
+Take a point $x$ that is not a corner. By the second description, there is a direction $d$ along which all limits that are tight at $x$ stay tight. Walk along $d$ until a new limit stops you, at a point $y$. Then walk from $x$ the other way until you are stopped at $z$. At least one of the two walks ends, because there is no complete line.
+
+*Both end.* Then $x$ lies between $y$ and $z$, so it is a mixture of them.
+
+*Only one ends*, say at $z$. Then $d$ is a direction without end, and $x$ is $z$ plus a multiple of $d$.
+
+In both cases the new points have more independent tight limits than $x$. The old ones stay tight, and the one that stopped us is independent of them, because $a_i^Td$ is zero for the old ones and not for the new one. Now do the same with $y$ and $z$. After at most $n$ rounds, all points that remain have $n$ independent tight limits. These are corners. A mixture of mixtures is a mixture, so $x$ is a mixture of corners, plus multiples of directions without end.
+</Proof>
+
+If the polyhedron fits into a box, there are no such directions. Then it is the convex hull of its corners. So the same body can be given in two ways, by its cuts or by its corners. Going from one to the other can be a lot of work, as the cube showed: 60 cuts, or a billion corners.
+
+## When is a corner best?
+
+We have all the pieces. The proof is now short.
+
+<Theorem label="fundamental-theorem" title="Some corner is a best plan">
+Let a linear program have a feasible plan, and let its region have a corner. Then either the profit grows without end, or some corner is a best plan.
+</Theorem>
+
+<Proof>
+Write any plan as $x = \lambda_1v_1 + \dots + \lambda_kv_k + s_1d_1 + \dots + s_rd_r$, with corners $v_i$ and directions without end $d_j$, where no $s_j$ is negative. If some direction had $c^Td_j > 0$, we could walk along it forever and the profit would grow without end. Otherwise $c^Td_j \le 0$ for each $j$, and
+
+$$
+\begin{aligned}
+c^Tx &\le \lambda_1c^Tv_1 + \dots + \lambda_kc^Tv_k \\
+&\le \max_i \; c^Tv_i.
+\end{aligned}
+$$
+
+The last step holds because an average is at most the largest of its parts. So no plan beats the best of the corners. There are finitely many corners, so there is a best one.
+</Proof>
+
+There was a condition: *the region has a corner*. A region with a corner contains no complete line, so the earlier theorem applies. Is the condition only for lawyers? No.
+
+<WorkedExample label="no-corner" title="A best plan, but no corner">
+Minimize $x_1 + x_2$ with the single limit $x_1 + x_2 \ge 1$. The variables may be negative, as with bank balances or temperatures.
+
+*What is best?* The value cannot fall below 1, and it is 1 for every point of the line $x_1 + x_2 = 1$. So there are best plans, infinitely many.
+
+*Is one of them a corner?* No. With two variables, a corner needs two independent tight limits, and there is only one limit. For example, (1, 0) is halfway between (0, 1) and (2, $-1$). The region is a half-plane. It contains complete lines, and it has no corner at all.
+
+*What about minimizing $x_1$ alone?* Then you can walk along the edge forever: ($-5$, 6), ($-50$, 51) and so on. There is no best plan.
+
+*What does a solver do?* A program that looks only at corners would find nothing in the first case, although the answer is 1. Real solvers avoid this. They write each free variable as a difference of two that are not negative, or treat it separately. If all variables are at least zero, you need not think about it. The region then lies in a quarter of the plane, or its counterpart in more dimensions, and that contains no complete line.
+</WorkedExample>
+
+### The last touch
+
+There is another way to see the best plan. Take the hyperplane of equal profit $c^Tx = z$ and move it outward. At the last moment before it leaves the region, it touches it. The whole region lies on one side. Such a hyperplane is called a **supporting hyperplane**.
+
+The point is this: *at a best plan, the line of equal profit is itself a valid limit.* You may add $c^Tx \le z$ to the model, and it cuts nothing away. Where can such a limit come from? It must follow from the others, as a sum of them with weights that are not negative. These weights are the shadow prices, and this is the geometric side of duality in <Ref to="LP-08" />.
+
+## Corners with a library
+
+SciPy finds corners from limits and hulls from points. The second half of this program asks a question of its own: if you have 1,000 plans, how many of them could be the best for some profits?
+
+<PythonCode file="hull.py" />
+
+With two products, only 18 of the 1,000 random plans are corners of the hull. All others can be thrown away, because no profits would ever choose them. With six products it is almost half. In high dimensions nearly everything is close to the surface. This is a reason to distrust pictures in two dimensions, including those in this book.
+
+## In practice
+
+*Limits that do nothing.* Many cuts in a real model miss the region completely. "At most 500 hours" is no limit if a week has 168. Such limits are called redundant. They cost a little time but do no harm, and solvers remove many of them. They are interesting for people, though. If a department believes that its limit is what holds the company back, and the limit is redundant, that is worth a conversation.
+
+*Thin regions.* If you demand that a value lies between 99.99 and 100.01, the region is as thin as paper. In theory that is fine. A solver works with a small tolerance, and for thin regions this tolerance may be as large as the region. Ask whether you need the condition so exactly.
+
+*Corners are extreme plans.* A corner has as many tight limits as possible, and many of them are usually $x_j = 0$. So a linear program tends to give plans in which most activities are not used at all. People often dislike this: "Why do we make nothing of product 7?" It is the price of a linear profit. If you want a balanced plan, you must say so in the model.
+
+*Averages of plans.* If two plans are allowed and all limits are linear, then so is their average. That can help in a negotiation between two departments. If whole numbers or yes-or-no decisions are involved, it is wrong. Half of a truck is no truck.
+
+<CommonMistake title="Mistakes about regions">
+- *"The best plan is where two lines cross."* The crossing must also obey all other limits.
+- *"There is always a corner."* Not without limits like $x \ge 0$.
+- *"The best plan is unique."* Whole faces can be best.
+- *"More limits mean more corners to choose from, so a better plan."* More limits can only make the region smaller.
+- *Trusting the picture for two products.* In a plane, each corner has two neighbors. With 300 products it has 300 or more.
+</CommonMistake>
+
+## In a product
+
+Users ask two questions that are about geometry, even though nobody calls them that.
+
+*"What is holding us back?"* These are the tight limits of the plan. Show them as a short list, not as a table of 2,000 rows with a slack column. A typical plan has many tight conditions of the kind $x_j = 0$. Leave them out and show only real resources.
+
+*"How close are we to trouble?"* For each limit that is not tight, show how much room is left in a unit that people know. "Room for 12 more orders" says more than "slack 37.5".
+
+And one feature is almost free: after the plan is found, offer *other plans that are just as good*, or within 1 percent. Add the limit "the profit is at least 99 percent of the best", and let the user choose a second goal. The region of all these plans is again a polyhedron, so the same solver can search it.
+
+## At the whiteboard
+
+Draw a polygon with five sides and an arrow for the profit. You can explain nearly everything from this one drawing.
+
+*Why is an optimum at a corner?* Every plan is a mixture of corners, and the profit of a mixture is the average of the profits. An average cannot be larger than its largest part.
+
+*What if somebody asks for the condition?* The region needs a corner, and the profit must not grow without end. If all variables are at least zero and there is a feasible plan, there is a corner.
+
+*How would you test whether a point is a corner?* Take the limits that are tight there, and compute the rank of their coefficients. If it equals the number of variables, it is a corner.
+
+*Can two corners be equally good?* Yes. Then everything between them is just as good, because the profit changes evenly along the way.
+
+## What to remember
 
 <ChapterSummary>
-- Half-spaces intersect to form **polyhedra** and **polytopes**.
-- **Supporting hyperplanes** (iso-profit lines) touch the feasible polytope at an optimal **extreme point**.
+- A linear limit is a straight cut. Its coefficients point at a right angle to it, toward the side that is removed.
+- Slack divided by the length of the coefficients is the distance to the cut.
+- What linear limits leave is convex: with two plans, everything between them is allowed. Rules with "or" are usually not convex and need yes-or-no variables.
+- A corner is a point that is not between others. The same thing said with limits: $n$ independent limits are tight there.
+- Every point of a region that contains no complete line is a mixture of corners, plus directions without end.
+- If the region has a corner and the profit does not grow without end, some corner is a best plan. All best plans together form a face.
+- A region with few limits can have an enormous number of corners.
 </ChapterSummary>
-
-<QuickCheck
-  question="What is the geometric relationship between vector a and the hyperplane a^T x = b?"
-  options={[
-    "a is parallel to the hyperplane",
-    "a is normal (perpendicular) to the hyperplane",
-    "a always lies on the hyperplane",
-  ]}
-  correctIndex={1}
-  explanation="For any two points x1, x2 on the hyperplane, a^T(x1 - x2) = b - b = 0, so a is orthogonal to every direction in the hyperplane."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Hyperplane Normal">
-Find a unit normal vector to the hyperplane $3x_1 + 4x_2 = 10$.
+<Exercise level="Beginner" title="Direction and distance">
+Take the line $3x_1 + 4x_2 = 10$. Give an arrow of length 1 at a right angle to it. Check the right angle with two points of the line. How far is the point (4, 2) from it, and on which side?
+
 <ExpandableSolution>
+The coefficients (3, 4) have the length $\sqrt{9 + 16} = 5$. Divide by it: (0.6, 0.8).
 
-**1. Intuition & What Is Happening**
-A hyperplane $a^T x = b$ is a flat line in $\mathbb{R}^2$, and its coefficient vector $a$ points perpendicularly out of that line at a $90^\circ$ angle. Scaling $a$ by dividing by its Euclidean length strips away magnitude and leaves a **unit normal vector** $\hat{a}$ of length $1$—giving pure perpendicular direction.
+Two points of the line are (2, 1) and ($-2$, 4). The way from the second to the first is (4, $-3$), and $0.6 \times 4 - 0.8 \times 3 = 0$. It is a right angle.
 
-**2. Define Every Symbol & Unit**
-- $x = [x_1, x_2]^T \in \mathbb{R}^2$: coordinate vector in the plane (dimensionless).
-- $a = [3, 4]^T \in \mathbb{R}^2$: coefficient (normal) vector in $a^T x = b$, with scalar $b = 10$.
-- $\|a\|_2 = \sqrt{a_1^2 + a_2^2}$: Euclidean ($L_2$) length of $a$.
-- $\hat{a} = a / \|a\|_2 \in \mathbb{R}^2$: unit normal vector satisfying $\|\hat{a}\|_2 = 1$.
-
-**3. Full Step-by-Step Derivation**
-1. **Read Off the Normal Vector $a$:**
-   Write the hyperplane $3x_1 + 4x_2 = 10$ as a dot product:
-   $$\begin{bmatrix} 3 & 4 \end{bmatrix} \begin{bmatrix} x_1 \\ x_2 \end{bmatrix} = 10 \implies a = \begin{bmatrix} 3 \\ 4 \end{bmatrix}$$
-   Why is $a$ perpendicular to the line? Take any two points $p, q$ on the line ($a^T p = 10$ and $a^T q = 10$). Subtracting gives $a^T(p - q) = 10 - 10 = 0$, so $a$ is orthogonal to every vector $p - q$ running along the hyperplane.
-2. **Compute the Euclidean Norm $\|a\|_2$:**
-   $$\|a\|_2 = \sqrt{3^2 + 4^2} = \sqrt{9 + 16} = \sqrt{25} = 5$$
-3. **Divide $a$ by $\|a\|_2$ to Normalize:**
-   $$\hat{a} = \frac{1}{5} \begin{bmatrix} 3 \\ 4 \end{bmatrix} = \begin{bmatrix} 3/5 \\ 4/5 \end{bmatrix} = \begin{bmatrix} 0.6 \\ 0.8 \end{bmatrix}$$
-   *(Note: $-\hat{a} = [-0.6, -0.8]^T$ is equally a unit normal vector pointing to the opposite side of the line.)*
-
-**4. Geometric Picture & Sanity Check**
-- **Unit-length check:** $\|\hat{a}\|_2 = \sqrt{0.6^2 + 0.8^2} = \sqrt{0.36 + 0.64} = \sqrt{1.00} = 1$.
-- **Orthogonality check:** Pick two points on $3x_1 + 4x_2 = 10$, say $p = (2, 1)$ ($6 + 4 = 10$) and $q = (-2, 4)$ ($-6 + 16 = 10$). The direction along the line is $p - q = [4, -3]^T$, and its dot product with $\hat{a}$ is $0.6(4) + 0.8(-3) = 2.4 - 2.4 = 0$.
-- **Bonus distance insight:** Dividing $3x_1 + 4x_2 = 10$ by $\|a\|_2 = 5$ gives $0.6x_1 + 0.8x_2 = 2$, showing immediately that the perpendicular distance from the origin $(0, 0)$ to the line is $2$!
-
+For (4, 2), the left side is $12 + 8 = 20$. The distance is $|10 - 20|/5 = 2$. The value is larger than 10, so the point lies on the side to which the arrow points. The limit $3x_1 + 4x_2 \le 10$ cuts it away.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Half-Space Membership">
-Does point $p = (2, 3)$ lie in the closed half-space $4x_1 - x_2 \le 5$?
+<Exercise level="Beginner" title="On the edge">
+Does the point (2, 3) satisfy $4x_1 - x_2 \le 5$? What happens if you increase $x_1$ a little? And $x_2$?
+
 <ExpandableSolution>
+$4 \times 2 - 3 = 5$, so the limit holds with equality. The point is on the boundary, and the boundary belongs to the half-space. The slack is 0.
 
-**1. Intuition & What Is Happening**
-A hyperplane $a^T x = b$ divides $\mathbb{R}^2$ into two regions. The **closed** half-space $a^T x \le b$ contains every point on the "less-than-or-equal" side *plus* the boundary line $a^T x = b$ itself. Evaluating $a^T p$ measures exactly where $p$ stands relative to that boundary wall.
-
-**2. Define Every Symbol & Unit**
-- $p = [2, 3]^T \in \mathbb{R}^2$: candidate point to test.
-- $a = [4, -1]^T \in \mathbb{R}^2$: outward normal vector of the inequality; $b = 5$: scalar right-hand side bound.
-- $H_- = \{x \in \mathbb{R}^2 : 4x_1 - x_2 \le 5\}$: closed half-space.
-
-**3. Full Step-by-Step Evaluation**
-1. **Compute the Dot Product $a^T p$:**
-   $$a^T p = \begin{bmatrix} 4 & -1 \end{bmatrix} \begin{bmatrix} 2 \\ 3 \end{bmatrix} = 4(2) + (-1)(3) = 8 - 3 = 5$$
-2. **Test Against the Bound $b = 5$:**
-   $$5 \le 5 \quad (\text{True, holds with exact equality!})$$
-3. **Check Slack & Membership Conclusion:**
-   The constraint slack is $s = b - a^T p = 5 - 5 = 0$. Because the half-space is **closed** ($\le$, which includes equality), **yes**, $p = (2, 3)$ belongs to $H_-$—specifically, it sits directly on the boundary hyperplane $4x_1 - x_2 = 5$.
-
-**4. Geometric Picture & Sanity Check**
-- **Check both sides of the boundary:** The origin $(0, 0)$ satisfies $4(0) - 0 = 0 \le 5$ (strictly inside $H_-$), whereas $(3, 0)$ gives $4(3) - 0 = 12 > 5$ (outside $H_-$, on the side toward which the normal $a = [4, -1]^T$ points).
-- Standing at $p = (2, 3)$ on the boundary, taking even a tiny step $+\epsilon a$ pushes you outside $H_-$, while stepping in $-\epsilon a$ moves strictly inside $H_-$.
-
+A little more $x_1$ makes the left side larger, and the point leaves the region. A little more $x_2$ makes it smaller, and the point moves inside. The arrow (4, $-1$) says the same: it points outward, to more $x_1$ and less $x_2$.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Extreme Point Test">
-Is $p = (2, 2)$ an extreme point of the square $[0, 4] \times [0, 4]$? Why or why not?
+<Exercise level="Intermediate" title="Three tests for a square">
+The square is given by $0 \le x_1 \le 4$ and $0 \le x_2 \le 4$. Use each of the three descriptions of a corner to decide whether (2, 2), (4, 2) and (4, 4) are corners.
+
 <ExpandableSolution>
+*Between others?* (2, 2) is halfway between (0, 2) and (4, 2). (4, 2) is halfway between (4, 0) and (4, 4). For (4, 4) there are no such points: both would need $x_1 = 4$ and $x_2 = 4$, since neither coordinate can be larger than 4 and the average must be 4.
 
-**1. Intuition & What Is Happening**
-Geometrically, an **extreme point** (vertex) is a sharp corner of a convex set—a point that cannot sit strictly between two other distinct points of the set on a straight line segment. Because $p = (2, 2)$ lies right in the middle of the square $[0, 4] \times [0, 4]$, you can draw line segments passing straight through $(2, 2)$ in every direction while staying completely inside the square!
+*Tight limits.* At (2, 2) there are none. At (4, 2) there is one, $x_1 \le 4$. At (4, 4) there are two, with the coefficients (1, 0) and (0, 1), which are independent. Two are needed.
 
-**2. Define Every Symbol & Unit**
-- $S = [0, 4] \times [0, 4] = \{(x_1, x_2) \in \mathbb{R}^2 : 0 \le x_1 \le 4,\; 0 \le x_2 \le 4\}$: feasible square.
-- $p = (2, 2) \in S$: candidate point being tested.
-- Extreme point criterion: $p \in S$ is an extreme point if there exist **no** two distinct points $y, z \in S$ ($y \neq z$) and scalar $\lambda \in (0, 1)$ such that $p = \lambda y + (1 - \lambda) z$.
+*Winning alone.* With the profits (1, 1), the point (4, 4) earns 8, and every other point earns less. The point (4, 2) can be best, with the profits (1, 0). But then the whole side is best, so it does not win alone. The point (2, 2) is best only when both profits are zero.
 
-**3. Full Step-by-Step Proof**
-1. **Confirm $p$ Belongs to $S$:** Both coordinates satisfy $0 \le 2 \le 4$, so $p \in S$.
-2. **Construct Two Distinct Feasible Points Straddling $p$:**
-   Slice horizontally through $(2, 2)$ to the left and right edges of the square: pick $y = (0, 2)$ and $z = (4, 2)$.
-   - $y = (0, 2) \in S$ since $0 \le 0 \le 4$ and $0 \le 2 \le 4$.
-   - $z = (4, 2) \in S$ since $0 \le 4 \le 4$ and $0 \le 2 \le 4$.
-   - Clearly $y \neq z$.
-3. **Express $p$ as a Strict Convex Combination ($\lambda = \frac{1}{2} \in (0, 1)$):**
-   $$\frac{1}{2} y + \frac{1}{2} z = \frac{1}{2} \begin{bmatrix} 0 \\ 2 \end{bmatrix} + \frac{1}{2} \begin{bmatrix} 4 \\ 2 \end{bmatrix} = \begin{bmatrix} 0 \\ 1 \end{bmatrix} + \begin{bmatrix} 2 \\ 1 \end{bmatrix} = \begin{bmatrix} 2 \\ 2 \end{bmatrix} = p$$
-4. **Conclusion:** **No.** Because $p = (2, 2)$ can be written as a strict convex combination of two distinct points in $S$, it is **not** an extreme point.
-
-**4. Geometric Picture & Sanity Check**
-- Many other segments also expose $(2, 2)$ as an interior point—for example, the diagonal corners $(0, 0)$ and $(4, 4)$ satisfy $\frac{1}{2}(0, 0) + \frac{1}{2}(4, 4) = (2, 2)$.
-- **Algebraic degree-of-freedom check:** In $\mathbb{R}^2$, an extreme point of a polyhedron requires $n = 2$ linearly independent **binding** constraints. At $(2, 2)$, **zero** of the four inequalities ($x_1 \ge 0, x_1 \le 4, x_2 \ge 0, x_2 \le 4$) are binding—only the four corners $(0, 0), (4, 0), (0, 4), (4, 4)$ are true extreme points.
-
+So only (4, 4) is a corner. (4, 2) lies on an edge, and (2, 2) inside.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Convex Hull of Four Points">
-Find the convex hull of $S = \{(0,0), (4,0), (0,4), (1,1)\}$. Which point is redundant?
+<Exercise level="Intermediate" title="Which plan is superfluous?">
+Four plans are (0, 0), (4, 0), (0, 4) and (1, 1). Show that one of them is a mixture of the others. What does this mean for a manager who chooses the plan with the largest profit?
+
 <ExpandableSolution>
+We look for weights for the first three plans that give (1, 1). The first coordinate needs $4\lambda_2 = 1$ and the second $4\lambda_3 = 1$. So both are 0.25, and 0.5 is left for (0, 0). No weight is negative, and they add up to 1.
 
-**1. Intuition & What Is Happening**
-Imagine hammering four nails into a flat board at $(0, 0)$, $(4, 0)$, $(0, 4)$, and $(1, 1)$, then stretching a tight rubber band around all four. The rubber band snaps tightly around the outer three nails and leaves $(1, 1)$ untouched strictly inside the triangle—meaning $(1, 1)$ adds nothing to the convex hull.
+The hull is the triangle with the corners (0, 0), (4, 0) and (0, 4), and (1, 1) is inside it.
 
-**2. Define Every Symbol & Unit**
-- $S = \{v_1, v_2, v_3, v_4\} \subset \mathbb{R}^2$, where $v_1 = (0, 0)$, $v_2 = (4, 0)$, $v_3 = (0, 4)$, and $v_4 = (1, 1)$.
-- $\text{conv}(S) = \left\{\sum_{i=1}^4 \lambda_i v_i : \lambda_i \ge 0,\; \sum_{i=1}^4 \lambda_i = 1\right\}$: convex hull of $S$.
-
-**3. Full Step-by-Step Derivation**
-1. **Solve for Convex Combination Weights Representing $v_4 = (1, 1)$ Using $\{v_1, v_2, v_3\}$:**
-   Seek $\lambda_1, \lambda_2, \lambda_3 \ge 0$ with $\lambda_1 + \lambda_2 + \lambda_3 = 1$ such that:
-   $$\lambda_1 \begin{bmatrix} 0 \\ 0 \end{bmatrix} + \lambda_2 \begin{bmatrix} 4 \\ 0 \end{bmatrix} + \lambda_3 \begin{bmatrix} 0 \\ 4 \end{bmatrix} = \begin{bmatrix} 1 \\ 1 \end{bmatrix}$$
-2. **Solve Component by Component:**
-   - First coordinate: $0\lambda_1 + 4\lambda_2 + 0\lambda_3 = 1 \implies 4\lambda_2 = 1 \implies \lambda_2 = \frac{1}{4} = 0.25$.
-   - Second coordinate: $0\lambda_1 + 0\lambda_2 + 4\lambda_3 = 1 \implies 4\lambda_3 = 1 \implies \lambda_3 = \frac{1}{4} = 0.25$.
-   - Weight normalization ($\sum \lambda_i = 1$): $\lambda_1 = 1 - 0.25 - 0.25 = 0.50$.
-3. **Verify Weights & Identify the Convex Hull:**
-   All weights are non-negative ($0.50, 0.25, 0.25 > 0$), sum to $1$, and reconstruct $(1, 1)$:
-   $$0.50(0, 0) + 0.25(4, 0) + 0.25(0, 4) = (0, 0) + (1, 0) + (0, 1) = (1, 1)$$
-   Therefore $(1, 1)$ already belongs to $\text{conv}\{(0, 0), (4, 0), (0, 4)\}$, so **$(1, 1)$ is the redundant point**, and the convex hull is the filled right triangle:
-   $$\text{conv}(S) = \text{conv}\{(0, 0), (4, 0), (0, 4)\} = \{(x_1, x_2) \in \mathbb{R}^2 : x_1 \ge 0,\; x_2 \ge 0,\; x_1 + x_2 \le 4\}$$
-
-**4. Geometric Picture & Sanity Check**
-- **Strict-interior check:** Plug $(1, 1)$ into the three boundary inequalities of the triangle:
-  - $x_1 = 1 > 0$ (strictly inside)
-  - $x_2 = 1 > 0$ (strictly inside)
-  - $x_1 + x_2 = 1 + 1 = 2 < 4$ (strictly inside, with slack $2$)
-  Because all three weights $\lambda_1, \lambda_2, \lambda_3$ are strictly positive and all three inequalities hold strictly, $(1, 1)$ sits strictly inside the triangle, while $(0, 0)$, $(4, 0)$, and $(0, 4)$ are the three true extreme points.
-
+Whatever the profits are, the plan (1, 1) earns half of the first plus a quarter of the second plus a quarter of the third. So at least one of the three is at least as good. If the profit is linear, the manager never needs the fourth plan. If there is a fixed cost for each product that is used, or if the profit is curved, this is no longer true.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Supporting Hyperplane at Optimality">
-For $\max \; 3x_1 + 2x_2$ over $x_1 + x_2 \le 4, \; x_1, x_2 \ge 0$, write the equation of the supporting hyperplane at the optimum.
+<Exercise level="Advanced" title="The last touch">
+Maximize $3x_1 + 2x_2$ with $x_1 + x_2 \le 4$ and $x_1, x_2 \ge 0$. Find the best plan and the supporting line. Then write the inequality of this line as a sum of the limits, with weights that are not negative.
+
 <ExpandableSolution>
+The corners are (0, 0), (4, 0) and (0, 4), with the profits 0, 12 and 8. So (4, 0) is best, and the supporting line is $3x_1 + 2x_2 = 12$.
 
-**1. Intuition & What Is Happening**
-Imagine sweeping parallel iso-profit lines $3x_1 + 2x_2 = Z$ outward in the direction of $c = [3, 2]^T$ until the line is just about to leave the feasible triangle. At that final moment of contact, the line touches the optimal corner without cutting through the interior of the triangle—that boundary line is the **supporting hyperplane** at optimality!
+To show that it cuts nothing away, we need $3x_1 + 2x_2 \le 12$ for all allowed plans. The limits are $x_1 + x_2 \le 4$, $-x_1 \le 0$ and $-x_2 \le 0$. Take three times the first and once the last:
 
-**2. Define Every Symbol & Unit**
-- $x = [x_1, x_2]^T \in \mathbb{R}^2$: vector of decision variables.
-- $c = [3, 2]^T \in \mathbb{R}^2$: objective profit vector; $Z(x) = c^T x = 3x_1 + 2x_2$.
-- $P = \{x \in \mathbb{R}^2 : x_1 + x_2 \le 4,\; x_1 \ge 0,\; x_2 \ge 0\}$: feasible polytope (right triangle).
+$$
+\begin{aligned}
+& 3(x_1 + x_2) - x_2 \\
+& \quad = 3x_1 + 2x_2 \le 3 \times 4 + 0 = 12.
+\end{aligned}
+$$
 
-**3. Full Step-by-Step Solution**
-1. **Locate All Extreme Points (Vertices) of $P$:**
-   Intersecting the three boundary lines $x_1 = 0$, $x_2 = 0$, and $x_1 + x_2 = 4$ pairwise yields three vertices:
-   - $v_1 = (0, 0)$ (where $x_1 = 0$ and $x_2 = 0$)
-   - $v_2 = (4, 0)$ (where $x_2 = 0$ and $x_1 + x_2 = 4$)
-   - $v_3 = (0, 4)$ (where $x_1 = 0$ and $x_1 + x_2 = 4$)
-2. **Evaluate the Objective at Each Vertex (<Ref to="#fundamental-theorem" />):**
-   - $Z(v_1) = 3(0) + 2(0) = 0$
-   - $Z(v_2) = 3(4) + 2(0) = 12 + 0 = 12$
-   - $Z(v_3) = 3(0) + 2(4) = 0 + 8 = 8$
-   Thus the unique optimal extreme point is $x^* = (4, 0)$ with optimal objective value $Z^* = 12$.
-3. **Write the Supporting Hyperplane Equation $c^T x = Z^*$:**
-   Substituting $c = [3, 2]^T$ and $Z^* = 12$ gives:
-   $$3x_1 + 2x_2 = 12$$
-
-**4. Geometric Picture & Sanity Check**
-- **Verify both properties of a supporting hyperplane:**
-  1. *Contact at $x^*$:* $3(4) + 2(0) = 12$, so $x^* = (4, 0) \in P$ lies directly on the hyperplane.
-  2. *Entire feasible region on one side:* For every $(x_1, x_2) \in P$, since $x_2 \ge 0$ and $x_1 + x_2 \le 4$ (so $x_1 \le 4$):
-     $$3x_1 + 2x_2 = 2(x_1 + x_2) + x_1 \le 2(4) + 4 = 12$$
-     with equality only at $(4, 0)$.
-- **Slope comparison:** The constraint edge $x_1 + x_2 = 4$ has slope $-1$, while the supporting hyperplane $3x_1 + 2x_2 = 12$ has steeper slope $-3/2 = -1.5$, confirming it kisses only the single vertex $(4, 0)$ rather than an entire edge.
-
+This is a complete proof that nothing beats 12, without any picture. The weight 3 of the first limit is its shadow price: one more unit of the resource brings 3 more. The weight 1 of $x_2 \ge 0$ says that forcing in one unit of the second product would cost 1. The other weight is zero, since $x_1 \ge 0$ is not tight.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="FND-06" /> takes convex sets and convex functions further.
+- <Ref to="LP-03" /> uses all this in the plane, with pencil and paper.
+- <Ref to="LP-04" /> translates corners into the language of equations.
+- <Ref to="LP-06" /> walks from corner to corner along the edges.

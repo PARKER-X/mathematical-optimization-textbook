@@ -1,0 +1,9 @@
+# Saved by "npm run code". Do not edit. cf3ec290519c5ba2
+by hand: a 1.000, b 4.000, value 8.000
+eigenvalues of the guess: [-0.19   1.097  2.093]
+risk of the mix 1, -0.9, 0.9: -0.422
+closest true correlations:
+ [[ 1.     0.78  -0.606]
+ [ 0.78   1.     0.025]
+ [-0.606  0.025  1.   ]]
+eigenvalues now: [0.    1.024 1.976]

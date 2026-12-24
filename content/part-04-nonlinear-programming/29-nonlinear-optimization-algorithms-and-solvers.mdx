@@ -1,236 +1,433 @@
 ---
 id: NLP-09
-title: "Nonlinear Optimization Algorithms and Solvers"
+title: "Nonlinear Solvers: Four Ways to a Wall"
 slug: "nonlinear-optimization-algorithms-and-solvers"
-description: "Inside industrial NLP engines: Sequential Quadratic Programming (SQP), Barrier / Interior-Point (IPOPT), Active-Set, Penalty, and Augmented Lagrangian methods."
+description: "Walking downhill is easy until there is a wall. We build the four ideas behind every solver for curved problems with limits: a spring, a learned price, a push from a distance and a straight picture. Then we learn to read what a solver tells us, and to notice when its success is none."
 learningObjectives:
-  - "Compare SQP, Interior-Point (Barrier), Active-Set, and Augmented Lagrangian methods."
-  - "Select the right NLP algorithm for small dense vs. large sparse problems."
+  - "Explain penalty, augmented Lagrangian, barrier and sequential quadratic programming, each from one picture."
+  - "Carry out one round of each by hand."
+  - "Read the log and the last message of a solver."
+  - "Choose a method, and scale a problem so that it can work."
 prerequisites:
   - "[[NLP-05|title]]"
 ---
 
-## 1. How Industrial NLP Solvers Work Under the Hood
+## Downhill, and then a wall
 
-Real-world constrained NLPs (power grids, chemical reactors, diminishing-return marketing curves) combine nonlinear objectives with thousands of constraints. Modern solvers replace constrained problems with sequences of easier subproblems—differing sharply in scaling and numerical conditioning:
+In <Ref to="NLP-03" /> we walked downhill. The best step came from a bowl that fits the ground where we stand. But that walk knows nothing about limits. It goes through a wall as if it were not there.
 
-| Algorithm | Subproblem Solved per Step | Best Scale / Regime | Key Evaluation Metric |
-| :--- | :--- | :--- | :--- |
-| **SQP (`SLSQP`)** | Dense Convex QP of Lagrangian | Small/medium ($n \le 500$), tight tolerances | KKT residual norm & QP step counts |
-| **Interior-Point (`IPOPT`**<Cite source="wachter-biegler-2006" />**)** | Sparse Primal-Dual Barrier Newton | Large sparse ($n \sim 10^4\text{--}10^5$) | Barrier $\mu \to 0$, primal-dual residual |
-| **Augmented Lagrangian** | Unconstrained smooth minimization | Simple box/equality large problems | Constraint violation $\|h(x_k)\|_2$ at finite $\rho$ |
-| **Active-Set QP** | Equality-constrained linear KKT systems | Parametric small/medium warm-started QPs | Condition number & active-set flips |
+In <Ref to="NLP-05" /> we learned how the best point at a wall *looks*: the wall pushes back exactly as hard as the goal pulls. That is a test, not a way to get there.
 
-<WorkedExample title="Why Augmented Lagrangian Beats Pure Quadratic Penalties">
-Consider $\min_x \; f(x) = x^2$ subject to $h(x) = x - 3 = 0$ (exact optimum $x^* = 3, \; \lambda^* = -6$):
-1. **Pure Quadratic Penalty ($P_\rho(x) = x^2 + \frac{\rho}{2}(x - 3)^2$):** Differentiating $2x + \rho(x - 3) = 0 \implies x(\rho) = \frac{3\rho}{2 + \rho}$. At finite $\rho = 2$, $x(2) = 1.50$ (`50%` feasibility error!); reaching $x = 2.94$ forces $\rho = 100$ ($\rho \to \infty$ destroys Hessian conditioning!).
-2. **Augmented Lagrangian ($\mathcal{L}_\rho(x, \lambda) = x^2 + \lambda(x - 3) + \frac{\rho}{2}(x - 3)^2$, keeping $\rho = 2$ FIXED):** Update $\lambda_{k+1} = \lambda_k + \rho(x_k - 3)$ cleanly starting from $\lambda_0 = 0$:
-   - $k=1$: $x_1 = \frac{2(3) - 0}{2+2} = 1.5000 \implies \lambda_1 = 0 + 2(1.5 - 3) = -3.0000$.
-   - $k=2$: $x_2 = \frac{6 - (-3)}{4} = 2.2500 \implies \lambda_2 = -3 + 2(2.25 - 3) = -4.5000$.
-   - $k=3, 4$: $x_3 = 2.6250 \to x_4 = 2.8125$, $\lambda_4 = -5.6250 \to -6.0$—halving the error every iteration while $\rho = 2$ stays perfectly well-conditioned!
+This chapter connects the two. How does a computer *find* the point where the forces are in balance? There are four ideas. Each of them turns the problem with walls into something that we can already do.
+
+1. **A spring.** You may go through the wall, but it costs.
+2. **A learned price.** The spring stays soft, and a price does the work.
+3. **A push from a distance.** You never touch the wall, and the push fades.
+4. **A straight picture.** Replace the curved wall by a straight one, solve, and look again.
+
+Here is a problem on which they compete. Minimize $(x - 3)^2 + 2(y - 2)^2$ inside a circle of radius 2. The wish $(3, 2)$ is outside.
+
+<WallsViz />
+
+Two methods come from outside, one from inside, and one jumps. All of them arrive at $(1.494, 1.330)$. Now let us see why each one works, and where it hurts.
+
+## A spring
+
+Take a limit that must be exact, $h(x) = 0$. Drop it, and add a cost for breaking it:
+
+$$
+f(x) + \frac{\rho}{2}h(x)^2.
+$$
+
+This is a **penalty method**. The number $\rho$ is the stiffness of the spring. Without limits, we can walk downhill.
+
+<WorkedExample label="spring" title="Never quite there">
+Minimize $x^2$ such that $x = 3$. The answer is 3, of course. What does the spring say?
+
+*Balance.* The slope of $x^2 + \frac{\rho}{2}(x - 3)^2$ is $2x + \rho(x - 3)$. It is zero at
+
+$$
+x = \frac{3\rho}{2 + \rho}.
+$$
+
+*Soft:* $\rho = 2$ gives 1.5, half of what we need. *Stiff:* $\rho = 100$ gives 2.94. *Very stiff:* $\rho = 10{,}000$ gives 2.9994.
+
+It is never 3. That is no accident. At the answer, the goal pulls with a slope of 6. A spring that is not stretched does not push. So *some* error must remain, to make the push.
 </WorkedExample>
 
-<WorkedExample title="Interior-Point Log-Barrier Step Trace (Central Path)">
-Consider $\min \; f(x) = x^2 + 2x$ subject to $x \ge 0$ (exact constrained optimum $x^* = 0$, $f^* = 0$, dual multiplier $\lambda^* = f'(0) = 2$). Replace $x \ge 0$ with the logarithmic barrier objective on the strict interior $x > 0$:
-$$\phi_\mu(x) = f(x) - \mu \ln(x) = x^2 + 2x - \mu \ln(x), \qquad \mu > 0.$$
+Why not take a gigantic $\rho$ at once? Because then the ground becomes a narrow gorge: very steep across the wall, almost flat along it. In our circle problem, with $\rho = 1000$, the ground bends about 16,000 across the wall and about 5 along it. You saw in <Ref to="NLP-03" /> what such a gorge does to a walk. So people start soft and make the spring stiffer from round to round, and each round starts where the last one ended.
 
-#### 1. Exact Central Path Minimizer $x^*(\mu)$
-Set $\phi_\mu'(x) = 2x + 2 - \frac{\mu}{x} = 0 \implies 2x^2 + 2x - \mu = 0$. Taking the strictly positive root yields the central path and dual multiplier estimate $\lambda(\mu) = \mu / x^*(\mu)$:
-$$x^*(\mu) = \frac{-1 + \sqrt{1 + 2\mu}}{2}, \qquad \lambda(\mu) = \frac{\mu}{x^*(\mu)} = 2x^*(\mu) + 2.$$
+*There is a spring that is exact.* Take the distance instead of its square: $f(x) + \sigma\,|h(x)|$. If $\sigma$ is larger than the price of the limit, the best point is exactly on the wall. The price of this wonder is a kink, and a downhill walk does not like kinks. We will need this function later, but as a judge, not as a landscape.
 
-#### 2. Numerical Trace for Decreasing Barrier Parameter $\mu$
+## A learned price
 
-| Barrier $\mu$ | Primal $x^*(\mu)$ | Objective $f(x^*(\mu))$ | Dual Estimate $\lambda(\mu) = \mu / x^*(\mu)$ | Complementarity Gap $\lambda(\mu) x^*(\mu)$ |
-| ---: | ---: | ---: | ---: | ---: |
-| $10.00$ | $1.7913$ | $6.7913$ | $5.5826$ | $10.00$ |
-| $1.00$ | $0.3660$ | $0.8660$ | $2.7321$ | $1.00$ |
-| $0.10$ | $0.0477$ | $0.0977$ | $2.0954$ | $0.10$ |
-| $0.01$ | $0.0050$ | $0.0100$ | $2.0100$ | $0.01$ |
+The spring makes a push of the size $\rho\,h(x)$. That push is what the wall should have given. So why not *remember* it?
 
-Every $10\times$ reduction in $\mu$ keeps $x^*(\mu) > 0$ strictly feasible while driving $x^*(\mu) \to 0$, $\lambda(\mu) \to 2 = \lambda^*$, and the perturbed KKT complementarity residual $\lambda(\mu) x^*(\mu) = \mu \to 0$.
-</WorkedExample>
-
-<Derivation title="One iteration of sequential quadratic programming (SQP)">
-<Step title="Model the objective and its curvature">
-We want to minimize $f(x)$ subject to $g_i(x) \le 0$ and $h_j(x) = 0$. At the current point $x_k$, with multipliers $\mu_k$ for the inequalities and $\lambda_k$ for the equations, compute the gradient $\nabla f(x_k)$ and a matrix $B_k$ that approximates the curvature of the Lagrangian:
+<Derivation title="The method that learns the price">
+<Step title="Give the price a place">
+Add a price $\lambda$ to the function with the spring:
 
 $$
-B_k \approx \nabla_{xx}^2 \mathcal{L}(x_k, \mu_k, \lambda_k).
-$$
-
-The curvature of $f$ alone would not be enough: when a constraint is curved, following it changes the cost as well.
-</Step>
-<Step title="Straighten the constraints">
-Replace each constraint by its first-order approximation at $x_k$, which is linear in the step $d$:
-
-$$
-\begin{aligned}
-g_i(x_k) + \nabla g_i(x_k)^T d &\le 0, \\
-h_j(x_k) + \nabla h_j(x_k)^T d &= 0.
-\end{aligned}
+f(x) + \lambda h(x) + \frac{\rho}{2}h(x)^2.
 $$
 </Step>
-<Step title="Solve the quadratic program">
-Minimize the model over these straightened constraints:
+<Step title="Minimize, and look at the balance">
+At the lowest point, the slope is zero:
 
 $$
-\min_d \; \nabla f(x_k)^T d + \tfrac{1}{2} d^T B_k d.
+\nabla f + \bigl(\lambda + \rho\,h(x)\bigr)\nabla h = 0.
 $$
-
-The solution is the direction $d_k$, and the multipliers of this problem serve as $\mu_{k+1}$ and $\lambda_{k+1}$. The problem is convex if $B_k$ is positive semidefinite, so solvers build $B_k$ to stay that way.
 </Step>
-<Step title="Move, but only as far as it helps">
-The model can be trusted only near $x_k$, so take a step of length $\alpha_k \in (0, 1]$:
+<Step title="Compare with the truth">
+The best plan has $\nabla f + \lambda^*\nabla h = 0$, with the true price $\lambda^*$. It is the same equation, with $\lambda + \rho\,h(x)$ in the place of the true price. So take this number as the next price:
 
 $$
-x_{k+1} = x_k + \alpha_k d_k.
+\lambda_{\text{new}} = \lambda + \rho\,h(x).
 $$
-
-A line search picks $\alpha_k$ so that a **merit function** falls. It adds a penalty for broken constraints to $f$, so progress in one cannot hide a loss in the other. When $d_k = 0$ solves the quadratic program, $x_k$ satisfies the KKT conditions and the method stops.
+</Step>
+<Step title="Why it ends on the wall">
+If the price stops changing, then $\rho\,h(x) = 0$. So the plan is on the wall, *although the spring is still soft*.
 </Step>
 </Derivation>
 
-## 2. Worked Example in Python (`SLSQP`)
+This is the **augmented Lagrangian method**, also called the method of multipliers.
 
-<PythonCode file="slsqp_constrained.py" />
+<WorkedExample label="price" title="The same problem with a memory">
+Again $x^2$ with $x = 3$, and the soft spring $\rho = 2$. The slope is $2x + \lambda + 2(x - 3)$, which is zero at $x = \frac{6 - \lambda}{4}$.
 
-<NumericCheck
-  prompt="In slsqp_constrained.py (min (x1-3)^2 + (x2-2)^2 s.t. x1 + x2 <= 3), what is the optimal objective value f(x*) at x* = (2, 1)?"
-  answer={2}
-  hint="(2 - 3)^2 + (1 - 2)^2"
-  explanation="(-1)^2 + (-1)^2 = 1 + 1 = 2."
-/>
+| round | price before | plan | price after |
+| --- | --- | --- | --- |
+| 1 | 0 | 1.5 | $0 + 2 \times (1.5 - 3) = -3$ |
+| 2 | $-3$ | 2.25 | $-4.5$ |
+| 3 | $-4.5$ | 2.625 | $-5.25$ |
+| 4 | $-5.25$ | 2.8125 | $-5.625$ |
+
+The error is halved in each round. The price goes to $-6$, the true one, because the slope of $x^2$ at 3 is 6. The spring never got stiffer.
+</WorkedExample>
+
+*For a limit like* $g(x) \le 0$, one thing changes. A wall can push, but never pull. So the new price is $\max(0, \mu + \rho\,g(x))$.
+
+This idea is popular when the problem is huge and falls into pieces that are held together by few limits. Each piece solves its own part, and only the prices go around. <Ref to="BIG-01" /> continues there.
+
+## A push from a distance
+
+The spring acts when you are already through the wall. The opposite is a wall that you feel *before* you touch it. For a limit $g(x) \le 0$, the room that is left is $-g(x)$. Add a cost that explodes when the room disappears:
+
+$$
+f(x) - \mu\ln\bigl(-g(x)\bigr).
+$$
+
+This is a **barrier method**. While $\mu$ is large, the plan stays in the middle. Then we lower $\mu$, and it comes closer.
+
+<WorkedExample label="barrier" title="Coming closer">
+Minimize $x^2 + 2x$ such that $x \ge 0$. The best point is $x = 0$. The slope there is 2, so the wall must push with 2.
+
+*With the barrier,* the slope of $x^2 + 2x - \mu\ln x$ is $2x + 2 - \frac{\mu}{x}$. It is zero where $2x^2 + 2x = \mu$, so
+
+$$
+x = \frac{-1 + \sqrt{1 + 2\mu}}{2}.
+$$
+
+*The push of the barrier* is $\frac{\mu}{x}$. It takes the place of the price.
+
+| $\mu$ | plan $x$ | push $\frac{\mu}{x}$ | push times room |
+| --- | --- | --- | --- |
+| 10 | 1.7913 | 5.5826 | 10 |
+| 1 | 0.3660 | 2.7321 | 1 |
+| 0.1 | 0.0477 | 2.0954 | 0.1 |
+| 0.01 | 0.0050 | 2.0100 | 0.01 |
+
+The plan goes to 0 and the push goes to 2, without ever touching the wall.
+</WorkedExample>
+
+Look at the last column. For the true price, the product of price and room is *zero*: a wall with room does not push. Here it is $\mu$. So the barrier solves the conditions of balance, with one of them loosened a little.
+
+This leads to the method that modern solvers use. They do not minimize the function with the logarithm. They treat plan and prices as unknowns of the same rank, and write down the loosened conditions as equations:
+
+$$
+\begin{aligned}
+\nabla f(x) + p\,\nabla g(x) &= 0, \\
+p \cdot \bigl(-g(x)\bigr) &= \mu.
+\end{aligned}
+$$
+
+Then they take *one* Newton step for both together, lower $\mu$, and take the next step. A step is made shorter if it would hit a wall or make a price negative. This is the **interior-point method**. You met it for straight problems in <Ref to="LP-10" />. For curved ones, the best-known free solver is Ipopt<Cite source="wachter-biegler-2006" />.
+
+*Its strength:* the number of rounds hardly grows with the number of walls, because it never asks *which* walls count. *Its weakness:* it does not like to start close to a wall. If you already have a very good plan from yesterday, that hardly helps.
+
+## A straight picture
+
+The fourth idea is the bravest. We can solve problems with a bowl and *straight* walls. So make it one.
+
+<Derivation title="One round of sequential quadratic programming">
+<Step title="Straighten the walls">
+Near the present point $x$, a step $d$ changes the limit $g$ by about $\nabla g(x)^\top d$. So replace the wall by
+
+$$
+g(x) + \nabla g(x)^\top d \le 0.
+$$
+</Step>
+<Step title="Fit a bowl">
+Near $x$, the goal is about $\nabla f(x)^\top d + \frac{1}{2}d^\top B d$. But which $B$? *Not only the bend of the goal.* If the wall is curved, walking along it bends too. The right matrix is the bend of $f + \mu g$, with the present price $\mu$.
+</Step>
+<Step title="Solve the picture">
+A bowl with straight walls is a quadratic program, as in <Ref to="NLP-07" />. Its solution is the step, and its prices are the new prices.
+</Step>
+<Step title="Go, but not blindly">
+The picture is right only nearby. So test the whole step first, and halve it until it is a real improvement.
+</Step>
+</Derivation>
+
+The name is **sequential quadratic programming**, or SQP.
+
+<WorkedExample label="round" title="One round by hand">
+In our circle problem, the method stands at $(1.5, 1)$, inside, with the price 0. This is round 1 in the figure.
+
+*Slopes.* The goal has $(2 \times (-1.5), 4 \times (-1)) = (-3, -4)$, and the bowl bends 2 in $x$ and 4 in $y$. The limit $x^2 + y^2 - 4$ has the value $-0.75$ and the slope $(3, 2)$.
+
+*Without the wall,* the best step is $(1.5, 1)$, right to the wish. It would raise the straight limit by $3 \times 1.5 + 2 \times 1 = 6.5$. There is room for only 0.75.
+
+*With a price* $\mu$, the step is $(1.5 - 1.5\mu,\ 1 - 0.5\mu)$. It uses $6.5 - 5.5\mu$ of the limit. This is 0.75 for $\mu = \frac{23}{22} = 1.045$.
+
+*So* the step is $(-0.068, 0.477)$, and the new point is $(1.432, 1.477)$. It lies on the straight wall. The real one is round, so we are outside it by 0.23. Two rounds later, the error is below 0.001.
+</WorkedExample>
+
+Why is it so fast at the end?
+
+<Theorem label="same" title="The same as Newton's method">
+If all limits are equations $h(x) = 0$, a round of SQP is one step of Newton's method for the conditions of balance.
+</Theorem>
+
+<Proof>
+The conditions are $\nabla f(x) + \lambda\nabla h(x) = 0$ and $h(x) = 0$. Newton's method replaces them by straight equations in the step $d$ and the new price $\lambda'$. With $B$, the bend of $f + \lambda h$:
+
+$$
+\begin{aligned}
+\nabla f(x) + \lambda'\,\nabla h(x) + B\,d &= 0, \\
+h(x) + \nabla h(x)^\top d &= 0.
+\end{aligned}
+$$
+
+These are exactly the conditions of balance for the quadratic program: minimize $\nabla f(x)^\top d + \frac{1}{2}d^\top Bd$ such that $h(x) + \nabla h(x)^\top d = 0$, with the price $\lambda'$.
+</Proof>
+
+So it inherits what we know about Newton's method: near the answer, the number of correct digits doubles from round to round. And it shows why the bend of the *wall* belongs into $B$.
+
+### Which walls count?
+
+Inside each round sits a small question. Which of the straight walls are touched at the answer? If you knew, you could treat them as equations and forget the rest. The **active-set method** guesses, and repairs its guess:
+
+- *Is a wall in the way* that is not in the guess? Add it.
+- *Does a wall in the guess pull* instead of push, so that its price is negative? Drop it.
+- *Neither?* Done.
+
+It is the simplex method in new clothes: a list of touched walls, changed one at a time. And it has the same talent. If yesterday's list is nearly right, only a few changes are needed. That is why controllers that solve almost the same problem a hundred times per second often use it.
+
+## Here is all of it in code
+
+The program runs all four on the circle problem, from the middle, with the same Newton steps inside.
+
+<PythonCode file="four_ways.py" />
+
+*Read the columns.* The penalty is always outside, by ten times less in each later round. The learned price does the same with a soft spring. The barrier is never outside, and pays with more steps. The straight models have overshot in round 1, and four rounds later they have every digit.
+
+In this program, the last method always takes the full step. The figure tests its steps, so its first round is different. That test is our next subject.
+
+## Better in what sense?
+
+A new plan is cheaper, but it breaks the limit a little more. Is it better? Every method that moves outside needs an answer.
+
+*A judge with one number.* Add the breaking with a weight: $f(x) + \sigma\,|h(x)|$, the exact spring from above. A step is accepted if this **merit function** falls. The weight has to be larger than the prices, and nobody knows them at the start.
+
+*A judge with two numbers.* A **filter** keeps a list of pairs: how much was broken, and what it cost. A new plan is accepted if no pair in the list is at least as good in *both*.
+
+<WorkedExample label="filter" title="A filter at work">
+The list has three pairs (broken, cost): $(0.5, 10)$, $(0.1, 14)$ and $(0, 20)$.
+
+*A new plan with* $(0.3, 12)$: compared with the first pair, it breaks less. Compared with the second and the third, it is cheaper. Nobody beats it in both, so it is accepted.
+
+*A new plan with* $(0.2, 15)$: the second pair breaks less *and* is cheaper. It is refused, and the step is halved.
+</WorkedExample>
+
+Filters need no weight. Ipopt uses one<Cite source="ipopt-home" />. If no step passes the filter, it forgets the cost for a while and only tries to break the limits less. This is called the *restoration phase*, and an "r" in the log tells you that you are in it<Cite source="ipopt-output" />.
+
+## Reading what a solver says
+
+While it runs, a solver prints one line per round. The names differ, the content does not. In the log of Ipopt<Cite source="ipopt-output" /> you find:
+
+| column | what it is | what you want to see |
+| --- | --- | --- |
+| `objective` | the cost now | it may rise at first, while the limits are repaired |
+| `inf_pr` | how much the limits are broken | falling to nearly 0 |
+| `inf_du` | how far the forces are from balance | falling to nearly 0 |
+| `lg(mu)` | the barrier, as a power of ten | falling step by step |
+| `alpha_pr` | which share of the step was taken | often 1. Tiny numbers mean trouble |
+
+*Three patterns* are worth knowing.
+
+- `inf_pr` *stays large:* the limits contradict each other, or the start is hopeless.
+- `inf_pr` *is fine and* `inf_du` *stays large:* wrong derivatives, a kink, or bad units.
+- *Tiny steps for many rounds:* the picture of the ground is wrong. Again, derivatives and units.
+
+*At the end* comes a message. "Optimal Solution Found" is, by its own description, a *locally* optimal point. "Solved To Acceptable Level" means that it gave up on the last digits. "Converged to a point of local infeasibility" is not a proof that no plan exists. It is only the place where breaking the limits less was no longer possible *nearby*.
+
+SciPy has two methods for general limits. SLSQP is of the fourth kind, and `trust-constr` uses barriers if there are inequalities<Cite source="scipy-minimize" />.
+
+<PythonCode file="ask_scipy.py" />
+
+The first two agree with our own code, also in the price. The third shows a classic trap: with the sign of the limit turned around, the solver happily returns the wish *outside* the circle and reports success. The last problem has no solution at all, because $x$ should be at least 2.5 in a circle of radius 2. The message does not say so. It says that it cannot find a direction.
+
+## Success after one step
+
+<WorkedExample label="units" title="Going wrong: the cost in billions">
+A company wants its costs in billions of USD, because the board thinks in billions. A developer divides the goal by a billion, inside the function that the solver calls. That cannot change the best plan, can it?
+
+<PythonCode file="units.py" />
+
+*With billions, the solver returns the starting point.* It costs 15,630 USD instead of 3,167, five times as much. And the message says that all went well.
+
+*What happened?* A solver stops when an improvement is "small". Small compared with what? With a fixed number, such as 0.000001. In billions, *every* improvement in this problem is smaller than that. So the solver looked around once, saw nothing worth doing, and stopped with a good conscience.
+
+*The repair.* Give the solver a goal whose usual changes are around 1. Convert to billions when you *print*. And add a test that would have caught this: a plan equal to its starting point is suspicious.
+</WorkedExample>
+
+The same holds for decisions and limits. If one decision is 0.000002 m³ and another is 400,000 W, the ground is a gorge before you even start. *Choose units so that typical values, typical changes and typical violations lie between about 0.01 and 100.* This one habit repairs more failed solves than any change of method.
+
+## In practice
+
+*Which method?* Ask these questions in this order.
+
+| question | then |
+| --- | --- |
+| Is it convex, and can you write it by the rules? | a solver for cones, <Ref to="NLP-07" /> |
+| Large, and each limit has few decisions? | interior point, such as Ipopt |
+| Small, or almost the same problem as before? | SQP, with yesterday's plan as the start |
+| Pieces held together by a few limits? | learned prices |
+| No derivatives, only a simulation? | methods without slopes, and patience |
+| Only simple limits like $0 \le x \le 1$? | a downhill method that stops at the walls |
+
+*Give exact derivatives.* A solver that has to guess them from differences needs one call per decision and gets noise. Tools such as CasADi, JuMP or Pyomo derive them from your formulas.
+
+*Keep the few-numbers structure.* With 100,000 decisions, a full matrix has ten billion entries. That is 80 GB. If each decision meets ten others, it is one million entries, and a laptop is enough. Never build a full matrix "for the moment".
+
+*Start inside the sensible.* No zeros where a logarithm or a division waits. Put bounds on every variable, so that the solver cannot walk to places where your formulas have no meaning.
+
+*Check the result yourself.* Put the plan into the *original* formulas and units. How much is each limit broken? What does it cost? Compare with the start.
+
+<CommonMistake title="Mistakes with solvers for curves">
+- *The sign of a limit.* Every tool has its own convention. Test each limit with one plan that must pass and one that must fail.
+- *A `max`, an `abs` or an `if` inside a formula.* It is a kink. Rewrite it with an extra variable.
+- *An equation $x \cdot y = 0$* for "one of the two". At such points walls have no clean slopes. Use a switch.
+- *Raising the limit of rounds* when the log shows no progress after the first fifty.
+- *Believing the status, without looking at the plan.*
+</CommonMistake>
+
+## In a product
+
+*Store the log.* When a customer writes "yesterday the plan was strange", the last line of the log answers half of the question.
+
+*Translate the messages.* A user can do something with "The limits on tank 3 and on the pump contradict each other". Nobody can do anything with "Restoration Failed". The point that the solver returns in this case helps: look which limits are broken there, and by how much.
+
+*Always have a second plan.* Curved solves fail sometimes, on an ordinary Tuesday, with ordinary data. Decide before that day what happens then: another start, a straight version of the model, or yesterday's plan, clearly marked.
+
+*Watch the number of rounds.* If a problem that needed 20 rounds for months suddenly needs 200, something in the data has changed. That is a better alarm than a failure.
+
+## At the whiteboard
+
+*What is wrong with a pure penalty?* The plan is always a little outside, because an unstretched spring does not push. Making the spring stiffer helps, and makes the problem hard to solve.
+
+*How does the augmented Lagrangian repair that?* It adds the push of the spring to a price after each round. In the end the price holds the plan on the wall, and the spring can stay soft.
+
+*Interior point or SQP?* Interior point for large problems with many limits, solved from scratch. SQP or active sets for small ones that change little from call to call, because they can use the last answer.
+
+*Derive the interior-point equations.* Take the logarithm of the room as a barrier, write down the balance, and call $\frac{\mu}{\text{room}}$ the price. Then price times room is $\mu$ instead of 0. Newton's method solves both equations together.
+
+*The solver says "optimal" after one round. Your reaction?* I compare the plan with the start. If they are the same, I look at the units of the goal and at the tolerance.
+
+## What to remember
 
 <ChapterSummary>
-- **SQP** suits small and medium dense NLPs; **IPOPT (Interior-Point)** suits large sparse ones.
-- **Augmented Lagrangian** avoids the $\rho \to \infty$ ill-conditioning of pure penalty methods.
+- Four ideas turn a wall into something that a downhill walk can handle: a spring, a learned price, a push from a distance, a straight picture.
+- A spring alone never reaches the wall. The error times the stiffness is the price that you need.
+- A barrier keeps the plan inside. Price times room equals the barrier's strength, and goes to 0.
+- Sequential quadratic programming is Newton's method for the conditions of balance. The bend of the walls belongs into it.
+- A new plan has to be judged by cost and by broken limits, with one number or with a filter.
+- "Success" means that the solver's own test was passed. Units decide what that test is worth.
 </ChapterSummary>
-
-<QuickCheck
-  question="In scipy.optimize.minimize(..., method='SLSQP'), how must an inequality constraint g(x) <= 0 be written?"
-  options={[
-    "As 'fun': lambda x: g(x)",
-    "As 'fun': lambda x: -g(x) (because SciPy requires fun(x) >= 0)",
-    "SciPy does not support inequalities",
-  ]}
-  correctIndex={1}
-  explanation="SciPy SLSQP defines inequality constraints as fun(x) >= 0, so a <= b becomes b - a >= 0."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Barrier Intuition">
-Why does $-\mu \ln(-g(x))$ keep iterates strictly inside $g(x) < 0$?
+<Exercise level="Beginner" title="A spring, then a price">
+Minimize $x^2$ such that $x = 2$. Use a spring with $\rho = 10$. Where does the plan end? Then learn the price once and solve again.
+
 <ExpandableSolution>
+*Spring alone.* The slope $2x + 10(x - 2)$ is zero at $x = \frac{20}{12} = \frac{5}{3} = 1.667$. The plan is short by $\frac{1}{3}$.
 
-**Intuition & Geometry:** Picture the strictly feasible set $\{x : g(x) < 0\}$ as a sunken valley whose rim is the boundary $g(x) = 0$. The logarithmic barrier $B_\mu(x) = -\mu \ln(-g(x))$ acts like a repulsive energy wall lining the rim: deep in the interior it is mild, but as an iterate approaches the boundary $g(x) \to 0^-$, the wall shoots vertically toward $+\infty$. Any descent algorithm minimizing the barrier objective cannot climb an infinite energy cliff in finite steps, keeping every iterate strictly inside $g(x) < 0$.
+*Price.* $0 + 10 \times \left(-\frac{1}{3}\right) = -3.333$. The true one is $-4$, because the slope of $x^2$ at 2 is 4.
 
-**Symbols & Calculus:** For $\mu > 0$ on the strict interior $\{x : g(x) < 0\}$, define the barrier objective $\phi_\mu(x) = f(x) - \mu \ln(-g(x))$. Differentiating via the chain rule (with $-g(x) > 0$) gives:
-$$\nabla \phi_\mu(x) = \nabla f(x) + \frac{\mu}{-g(x)} \nabla g(x),$$
-$$\nabla^2 \phi_\mu(x) = \nabla^2 f(x) + \frac{\mu}{-g(x)} \nabla^2 g(x) + \frac{\mu}{g(x)^2} \nabla g(x) \nabla g(x)^T.$$
+*Again.* $2x - \frac{10}{3} + 10(x - 2) = 0$ gives $x = \frac{35}{18} = 1.944$. Now it is short by $\frac{1}{18}$, six times less.
 
-**Step-by-Step Limit & KKT Central-Path Analysis:**
-1. **Infinite Potential Wall:** As $g(x) \to 0^-$, the positive slack $-g(x) \to 0^+$, so $\ln(-g(x)) \to -\infty$ and hence:
-   $$\lim_{g(x) \to 0^-} \big(-\mu \ln(-g(x))\big) = +\infty.$$
-   (For $g(x) \ge 0$, $\ln(-g(x))$ is undefined.) Thus any line search requiring $\phi_\mu(x_{k+1}) \le \phi_\mu(x_k)$ starting from $g(x_0) < 0$ is physically trapped inside the open feasible interior.
-2. **Central Path Convergence to KKT:** At a stationary point $x_\mu^*$ of $\phi_\mu$, setting $\tilde{\mu} = \frac{\mu}{-g(x_\mu^*)} > 0$ transforms $\nabla \phi_\mu(x_\mu^*) = \mathbf{0}$ into:
-   $$\nabla f(x_\mu^*) + \tilde{\mu} \nabla g(x_\mu^*) = \mathbf{0}, \qquad \tilde{\mu} \cdot \big(-g(x_\mu^*)\big) = \mu.$$
-   As $\mu \to 0^+$, the perturbed complementary slackness $\tilde{\mu} g(x_\mu^*) = -\mu \to 0$, guiding the smooth "central path" $x_\mu^*$ cleanly to the exact KKT optimum $x^*$.
-
-**Sanity & Second-Order Verification:** When $f$ and $g$ are convex, every term in $\nabla^2 \phi_\mu(x)$ is positive semidefinite (note $\frac{\mu}{g(x)^2} \nabla g \nabla g^T \succeq 0$ grows like $1/g(x)^2$ normal to the boundary). Because pure Newton on $\phi_\mu$ becomes ill-conditioned as $g \to 0^-$, practical solvers like IPOPT instead apply Newton's method directly to the well-scaled primal-dual KKT equations with slack variables $s = -g(x) > 0$.
-
+*In general* the error shrinks by the factor $\frac{2}{2 + \rho}$ in each round. For $\rho = 10$ that is $\frac{1}{6}$. A stiffer spring learns faster, and makes each round harder.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Solver Choice">
-Which solver would you pick for a $100,000$-variable sparse chemical plant NLP: `SLSQP` or `IPOPT`?
+<Exercise level="Beginner" title="A barrier you can solve in your head">
+Minimize $2x$ such that $x \ge 1$, with the barrier $-\mu\ln(x - 1)$. Where is the plan for a given $\mu$? What is the push? Why does the plan never touch the wall?
+
 <ExpandableSolution>
+*Plan.* The slope is $2 - \frac{\mu}{x - 1}$, which is zero at $x = 1 + \frac{\mu}{2}$. For $\mu = 1$ this is 1.5, for $\mu = 0.01$ it is 1.005.
 
-**Intuition & Geometry:** A $100,000$-variable chemical plant flowsheet is overwhelmingly **sparse**: each reactor, distillation column, or heat exchanger connects only to its immediate inlet and outlet streams, so $>99.9\%$ of entries in the constraint Jacobian and Lagrangian Hessian are exact zeros. Dense solvers treat every variable as interacting with every other variable, exploding memory and flop counts, whereas sparse solvers exploit the plant's sparse network graph.
+*Push.* $\frac{\mu}{x - 1} = 2$ for *every* $\mu$. The price is right from the first round. That is special: the goal is straight, so it pulls equally hard everywhere.
 
-**Symbols & Complexity Comparison:** Let $n = 10^5$ variables and $m \sim 10^5$ constraints, with sparse Jacobian $J_k \in \mathbb{R}^{m \times n}$ and Lagrangian Hessian $H_k = \nabla^2_{xx}\mathcal{L} \in \mathbb{R}^{n \times n}$ having only $O(n)$ non-zeros.
-
-**Step-by-Step Computational Algebra Comparison:**
-1. **Why `SLSQP` Fails at Scale (Dense BFGS + Dense QP):**
-   `SLSQP` maintains a dense quasi-Newton matrix $B_k \in \mathbb{R}^{n \times n}$ and solves dense QP subproblems. Storing just one dense $10^5 \times 10^5$ `float64` matrix demands:
-   $$10^{10} \text{ entries} \times 8 \text{ bytes} = 80 \text{ GB of RAM},$$
-   and each dense factorization costs $O(n^3) \sim 10^{15}$ operations—making even a single iteration infeasible on standard hardware.
-2. **Why `IPOPT` Succeeds (Sparse Interior-Point Newton):**
-   `IPOPT` exploits exact sparse second derivatives to solve the symmetric indefinite KKT linear system at each iteration:
-   $$\begin{bmatrix} H_k + \Sigma_k + \delta_w I & J_k^T \\ J_k & -\delta_c I \end{bmatrix} \begin{bmatrix} \Delta x \\ \Delta \lambda \end{bmatrix} = -\begin{bmatrix} r_{\text{dual}} \\ r_{\text{prim}} \end{bmatrix}$$
-   using sparse $LDL^T$ factorizations (e.g., MUMPS, MA27, or Pardiso). Memory scales as $O(n)$ (tens of megabytes) and each step runs in roughly $O(n^{1.2}\text{–}n^{1.5})$ operations, solving $100,000$-variable flowsheets in seconds to minutes.
-
-**Sanity & Practical Caveat:** Choose **IPOPT** (paired with an algebraic modeling environment like Pyomo, CasADi, or JuMP that supplies sparse exact Hessians/Jacobians). Keep in mind that if the plant contains nonconvex thermodynamic or bilinear equations, IPOPT converges rapidly to a local KKT point rather than certifying global optimality.
-
+*Never touching.* When $x$ comes close to 1, the logarithm goes to $-\infty$ and the barrier to $+\infty$. A method that only accepts lower values can never cross it. But a computer takes *steps*, and a long step could jump over the wall. So every step must be cut before the wall.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise label="penalty-bias" level="Intermediate" title="Pure Penalty Bias">
-For $\min x^2$ s.t. $x = 2$, minimize the quadratic penalty $P_\rho(x) = x^2 + \frac{\rho}{2}(x - 2)^2$ for $\rho = 10$. How close is $x_\rho^*$ to $2$?
+<Exercise level="Intermediate" title="Guess the walls">
+Minimize $(x - 3)^2 + (y - 2)^2$ such that $x + y \le 3$ and $x \le 2.5$. Start with the guess that only the second wall counts, and repair the guess until it is right.
+
 <ExpandableSolution>
+*Guess: the second wall.* With $x = 2.5$, the best $y$ is 2. The sum is 4.5, more than 3. The first wall is in the way. Add it.
 
-**Intuition & Geometry:** Think of the quadratic penalty $\frac{\rho}{2}(x - 2)^2$ as a stiff spring pulling $x$ toward the target $x = 2$, while the objective $x^2$ acts as a spring of stiffness $2$ pulling $x$ toward $0$. For any finite $\rho$, the two springs balance at an equilibrium strictly *between* $0$ and $2$—meaning a pure quadratic penalty is inherently **infeasible (biased)** unless $\rho \to \infty$!
+*Guess: both.* The only point is $(2.5, 0.5)$. The goal pulls there with $(2 \times 0.5, 2 \times 1.5) = (1, 3)$. The walls push with $\mu_1(1, 1) + \mu_2(1, 0)$. So $\mu_1 = 3$ and $\mu_2 = -2$. The second wall would have to *pull*. Drop it.
 
-**Symbols & Conditions:** Objective $f(x) = x^2$, equality constraint $h(x) = x - 2 = 0$, and unconstrained quadratic penalty function $P_\rho(x) = x^2 + \frac{\rho}{2}(x - 2)^2$ with $\rho > 0$.
-
-**Step-by-Step Calculus & Bias Calculation:**
-1. **First and Second Derivatives of $P_\rho(x)$:**
-   $$P'_\rho(x) = 2x + \rho(x - 2) = (2 + \rho)x - 2\rho, \qquad P''_\rho(x) = 2 + \rho > 0.$$
-2. **Closed-Form Minimizer for General $\rho > 0$:** Setting $P'_\rho(x) = 0$ gives:
-   $$(2 + \rho)x_\rho^* = 2\rho \implies x_\rho^* = \frac{2\rho}{2 + \rho} = 2 - \frac{4}{2 + \rho}.$$
-3. **Evaluate at $\rho = 10$:**
-   $$x_{10}^* = \frac{2(10)}{2 + 10} = \frac{20}{12} = \frac{5}{3} \approx 1.667.$$
-   The feasibility gap is $|x_{10}^* - 2| = \left|\frac{5}{3} - 2\right| = \frac{1}{3} \approx 0.333$ ($16.7\%$ short of $2$!), and $P_{10}(5/3) = (5/3)^2 + 5(-1/3)^2 = \frac{30}{9} \approx 3.333 < f^* = 4$.
-
-**Sanity & Augmented Lagrangian Fix:** Since $P''_{10}(x) = 12 > 0$, $x_{10}^* = 5/3$ is the unique global minimum of $P_{10}(x)$, yet it violates $x = 2$. Driving the bias $\frac{4}{2+\rho} \to 0$ with a pure penalty requires $\rho \to \infty$, which blows up the Hessian curvature $P''_\rho = 2 + \rho$ and causes severe ill-conditioning in $n$ dimensions ($\kappa \propto \rho$). Adding the linear multiplier term $\lambda(x - 2)$ via an **Augmented Lagrangian** cancels the gradient $f'(2) = 4$ with $\lambda^* = -4$, giving exact feasibility $x^* = 2$ at finite $\rho = 10$!
-
+*Guess: the first wall.* The nearest point to $(3, 2)$ on the line $x + y = 3$ is $(2, 1)$. The pull is $(2, 2)$, so $\mu_1 = 2$. And $x = 2$ is below 2.5. No wall is in the way and none pulls. Done, with the value 2.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Active-Set Strategy">
-How does an Active-Set QP solver solve $\min \frac{1}{2}x^T Q x + c^T x$ s.t. $Ax \le b$?
+<Exercise level="Intermediate" title="What went wrong?">
+Three logs end like this. What do you suspect, and what do you do first?
+
+1. `inf_pr` is $10^{-9}$, `inf_du` moves between 100 and 5,000 for 300 rounds.
+2. `inf_pr` falls to 12 and stays there. The message speaks of local infeasibility.
+3. The solver stops after round 1 with success. The plan is the start.
+
 <ExpandableSolution>
+*First log.* The limits are fine, but the forces never balance. The slopes that the solver gets are probably wrong, or there is a kink. First compare your derivatives with differences at one random point. Then search for `abs`, `max` and `if`. Then look at units.
 
-**Intuition & Geometry:** The solution to a convex QP lies on an unknown face (intersection of active inequality hyperplanes) of the feasible polyhedron $Ax \le b$. If we knew the exact active set in advance, solving the QP would collapse to a single equality-constrained linear KKT system! An Active-Set solver walks from face to face: it maintains a working guess $\mathcal{W}_k$ of tight walls, steps toward the quadratic minimum *along* that face, adds any new wall that blocks its path, or releases a wall whose multiplier turns negative (meaning the objective wants to pull inward away from that wall).
+*Second log.* The limits seem to contradict each other. Look at the returned point: which limits are broken, and by how much? If one limit is broken by 12 and everything else is fine, ask whether its number is right. Then try another start, because the message is only about the neighborhood.
 
-**Symbols & Equality Subproblem:** Given symmetric $Q \succeq 0$, feasible iterate $x_k$ ($Ax_k \le b$), and working set $\mathcal{W}_k \subseteq \{1, \dots, m\}$ where $a_i^T x_k = b_i$ for $i \in \mathcal{W}_k$ (with matrix $A_{\mathcal{W}}$ stacking those active rows), define the step $p = x - x_k$.
-
-**Step-by-Step Active-Set Algorithm:**
-1. **Solve One Equality-Constrained KKT Linear System:** Minimize $\frac{1}{2}(x_k + p)^T Q (x_k + p) + c^T(x_k + p)$ subject to $A_{\mathcal{W}} p = \mathbf{0}$:
-   $$\begin{bmatrix} Q & A_{\mathcal{W}}^T \\ A_{\mathcal{W}} & \mathbf{0} \end{bmatrix} \begin{bmatrix} p_k \\ \mu_{\mathcal{W}} \end{bmatrix} = \begin{bmatrix} -(Q x_k + c) \\ \mathbf{0} \end{bmatrix}.$$
-2. **Case 1 ($p_k \neq \mathbf{0}$, step along current face):** Move as far as possible toward $x_k + p_k$ without violating inactive constraints $i \notin \mathcal{W}_k$:
-   $$\alpha_k = \min\left(1, \; \min_{i \notin \mathcal{W}_k : \, a_i^T p_k > 0} \frac{b_i - a_i^T x_k}{a_i^T p_k}\right), \qquad x_{k+1} = x_k + \alpha_k p_k.$$
-   If $\alpha_k < 1$, a blocking constraint $j$ was hit, so add it: $\mathcal{W}_{k+1} = \mathcal{W}_k \cup \{j\}$.
-3. **Case 2 ($p_k = \mathbf{0}$, stationary on current face):** Now $x_k$ satisfies primal feasibility and stationarity on $\mathcal{W}_k$. Inspect the working multipliers $\mu_{\mathcal{W}}$:
-   - If $\mu_i \ge 0$ for all $i \in \mathcal{W}_k$: **Terminate**—all 4 KKT conditions hold!
-   - Otherwise, pick $j = \arg\min_{i \in \mathcal{W}_k} \mu_i$ (most negative $\mu_j < 0$) and **drop** it: $\mathcal{W}_{k+1} = \mathcal{W}_k \setminus \{j\}$, allowing the next step to move strictly inside $a_j^T x < b_j$ and lower the objective.
-
-**Sanity & Second-Order Verification:** When $Q \succ 0$ and the active rows are linearly independent (non-degenerate vertices), the objective decreases strictly on every move and working sets never cycle, guaranteeing exact global optimality in finitely many linear solves (and enabling millisecond warm-starts in Model Predictive Control).
-
+*Third log.* Either the start is really the best, or the goal has numbers so small that every improvement counts as nothing. Multiply the goal by 1,000 and solve again. If the plan changes, you have found it.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Augmented Lagrangian Update">
-Given $\mathcal{L}_\rho(x, \lambda) = f(x) + \lambda h(x) + \frac{\rho}{2} h(x)^2$, what is the standard dual multiplier update after finding $x_k$?
+<Exercise level="Advanced" title="How large is a round?">
+A model of a chemical plant has 100,000 decisions. SLSQP keeps a full matrix. How much memory is that? Solving with such a matrix takes about $\frac{1}{3}n^3$ operations. Compare it with an interior-point method that stores only ten numbers per row.
+
 <ExpandableSolution>
+*Full.* $10^5 \times 10^5 = 10^{10}$ numbers with 8 bytes each: 80 GB.
 
-**Intuition & Geometry:** Pure penalties suffer from feasibility bias because nothing offsets the objective's pull $\nabla f(x^*)$ at finite $\rho$. The Augmented Lagrangian pairs the linear multiplier term $\lambda h(x)$ with the quadratic stabilizer $\frac{\rho}{2}h(x)^2$. Comparing the subproblem's first-order stationarity against the true KKT condition reveals that $\lambda_k + \rho h(x_k)$ directly estimates the missing true Lagrange multiplier $\lambda^*$, shifting the minimum onto $h(x) = 0$ without driving $\rho \to \infty$!
+*Work.* $\frac{1}{3} \times 10^{15}$ operations. A machine that does $10^{11}$ per second needs about 3,300 seconds, almost an hour, for one round.
 
-**Symbols & Conditions:** Equality-constrained NLP $\min f(x)$ s.t. $h(x) = 0$ ($h : \mathbb{R}^n \to \mathbb{R}^m$), with Augmented Lagrangian:
-$$\mathcal{L}_\rho(x, \lambda) = f(x) + \lambda^T h(x) + \frac{\rho}{2} \|h(x)\|_2^2$$
-(for scalar $h$, $\mathcal{L}_\rho(x, \lambda) = f(x) + \lambda h(x) + \frac{\rho}{2} h(x)^2$). Let $x_k \approx \arg\min_x \mathcal{L}_\rho(x, \lambda_k)$.
+*Few numbers.* $10^6$ numbers are 8 MB, plus as much again for where they stand. The elimination creates more of them, but in plants, where each unit touches only its neighbors, often only some ten times more.
 
-**Step-by-Step First-Principles Derivation:**
-1. **Unconstrained Stationarity at $x_k$:** Taking the gradient with respect to $x$ at the subproblem minimizer $x_k$:
-   $$\nabla_x \mathcal{L}_\rho(x_k, \lambda_k) = \nabla f(x_k) + \lambda_k \nabla h(x_k) + \rho \, h(x_k) \nabla h(x_k) = \nabla f(x_k) + \big(\lambda_k + \rho \, h(x_k)\big)\nabla h(x_k) = \mathbf{0}.$$
-2. **Match to True KKT Stationarity:** Exact KKT stationarity at $(x^*, \lambda^*)$ demands $\nabla f(x^*) + \lambda^* \nabla h(x^*) = \mathbf{0}$. Matching the coefficient of $\nabla h$ yields the standard dual multiplier update (Hestenes–Powell Method of Multipliers):
-   $$\lambda_{k+1} = \lambda_k + \rho \, h(x_k).$$
-3. **Numerical Verification on <Ref to="#penalty-bias" /> ($\min x^2$ s.t. $x - 2 = 0$, $\rho = 10$, $\lambda^* = -4$):**
-   Starting from $\lambda_0 = 0$, <Ref to="#penalty-bias" /> gave $x_0 = \frac{5}{3}$ and $h(x_0) = -\frac{1}{3}$.
-   - Update: $\lambda_1 = 0 + 10\left(-\frac{1}{3}\right) = -\frac{10}{3} \approx -3.333$.
-   - Next subproblem: $2x + \lambda_1 + 10(x - 2) = 0 \implies 12x_1 = 20 + \frac{10}{3} \implies x_1 = \frac{35}{18} \approx 1.944$, cutting the infeasibility from $-\frac{1}{3}$ to $-\frac{1}{18}$ (a $6\times$ reduction in one outer step at fixed $\rho = 10$!).
-
-**Sanity & Dual Ascent Verification:** Viewing $q_\rho(\lambda) = \min_x \mathcal{L}_\rho(x, \lambda)$ as the smoothed dual function, the Envelope Theorem gives $\nabla_\lambda q_\rho(\lambda_k) = h(x_k)$. Thus $\lambda_{k+1} = \lambda_k + \rho \, h(x_k)$ is **exact dual gradient ascent with step size $\rho$**, driving $h(x_k) \to 0$ geometrically at finite $\rho$ while avoiding Hessian ill-conditioning.
-
+*The lesson* is about structure, not about names. If each decision really meets every other one, the second method would not help either. Ask first who meets whom.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="SOL-04" /> builds and debugs a curved model in Python, step by step.
+- <Ref to="NLP-11" /> asks what to do when the wall was the right one, but the valley was not.
+- <Ref to="SOL-08" /> has more about units, tolerances and tests.
+- The book by Nocedal and Wright<Cite source="nocedal-wright-2006" /> is the standard work on everything in this chapter.

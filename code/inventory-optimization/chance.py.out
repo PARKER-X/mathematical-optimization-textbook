@@ -1,0 +1,14 @@
+# Saved by "npm run code". Do not edit. 27d48733a0594542
+bake 8: earn 16.0
+bake 9: earn 17.7
+bake 10: earn 18.8
+bake 11: earn 18.7
+bake 12: earn 18.0
+jackets: 476
+  order 400: 24410 USD
+  best: 25320 USD
+truck ±0: spread 24.00, order at 239, short per round 0.50
+truck ±1.5: spread 78.75, order at 330, short per round 1.65
+order at 200: 51% good rounds, 38% if we look once a day
+order at 330: 95% good rounds, 90% if we look once a day
+order at 355: 97% good rounds, 95% if we look once a day

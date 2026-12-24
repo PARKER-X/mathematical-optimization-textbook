@@ -1,226 +1,197 @@
 ---
 id: NET-01
-title: "Network Optimization"
+title: "Network Flows: Whole Numbers for Free"
 slug: "network-optimization"
-description: "Graph theory, Total Unimodularity, Shortest Path (Dijkstra, Bellman-Ford, Floyd-Warshall), Max-Flow & Min-Cut, Minimum Spanning Trees (Kruskal & Prim), Transportation (Vogel & UV), Assignment & the Hungarian Algorithm, Min-Cost Flow, and Multi-Commodity Flow."
+description: "Routes, pipes, deliveries and jobs look like different problems. They are one: things that move through a network and never get lost. We solve them by hand and by one short program, prove why the answers are whole numbers without asking for them, and see what destroys this gift."
 learningObjectives:
-  - "Recognize how Shortest Path, Max-Flow, MST, Transportation, and Assignment unify under Network Optimization."
-  - "Apply Dijkstra, Bellman-Ford, Edmonds-Karp, Kruskal/Prim, and the Hungarian (Kuhn-Munkres) algorithm step by step."
-  - "Explain Total Unimodularity (TUM) and identify when side constraints or multiple commodities break integrality."
+  - "Recognize shortest route, most flow, transport, assignment and cheapest flow as one model."
+  - "Run the classic methods by hand, and prove that they are right."
+  - "Explain why a network gives whole numbers, and which extra limit takes that away."
+  - "Use a cut, a price or a tree as a proof that a plan is best."
 prerequisites:
   - "[[part:integer-programming|title]]"
 ---
 
-## 1. Graph Theory, Incidence Matrices & Total Unimodularity (TUM)
+## A strange gift
 
-Many practical Operations Research models—freight routing, electrical grids, telecom routing, crew pairing, and supply-chain distribution—live on a **graph** $G = (V, E)$ with node (vertex) set $V$ and arc (edge) set $E$.
+In <Ref to="IP-01" /> we learned a hard lesson. If the answer must be whole, you cannot solve the easy problem and round. You need a search, and a search can take forever.
 
-- **Directed vs. Undirected Graphs:** Directed arcs $(i, j) \in E$ enforce one-way flow from tail $i$ to head $j$ (shipping lanes, pipelines, precedence). Undirected edges $\{i, j\}$ allow symmetric traversal (fiber cables, road grids).
-- **Bipartite Graphs:** $V$ splits into two disjoint sets $I$ (origins/workers) and $J$ (destinations/tasks) where every edge connects $I$ to $J$—the exact backbone of **Transportation** and **Assignment** problems.
-- **Node-Arc Incidence Matrix $A \in \{-1, 0, +1\}^{|V| \times |E|}$:** Each column corresponds to arc $e = (i, j)$ and contains **only two nonzeros**: $+1$ in row $i$ (outflow) and $-1$ in row $j$ (inflow).
+Now look at this. Four technicians, four customers, one each, lowest total cost. That is sixteen decisions of the kind yes or no. You give them to a solver for *linear* programs, which knows nothing about whole numbers. It could answer "half of technician 1". It never has to. There is always a best answer that is whole, and the simplex method finds one.
 
-<EquationBlock
-  tex="(A x)_i = \sum_{j:\,(i,j)\in E} x_{ij} - \sum_{k:\,(k,i)\in E} x_{ki} = b_i \qquad \forall i \in V"
-  caption="Flow conservation across every node i in V, where b_i > 0 is supply, b_i < 0 is demand, and b_i = 0 is a transshipment hub."
-/>
+This chapter is about the problems with this gift. They are everywhere: roads, pipes, cables, deliveries, schedules. And they are fast, even with very many arcs.
 
-### Why Network LPs Automatically Yield Integer Solutions
-By the **Heller–Tompkins Theorem (1956)**<Cite source="heller-tompkins-1956" />, a matrix $A \in \{-1, 0, +1\}^{m \times n}$ with **at most two nonzeros per column** is **Totally Unimodular (TUM)** (every square submatrix has determinant $0, +1$, or $-1$) whenever its rows can be partitioned into two sets $R_1, R_2$ such that:
-- entries of the **same sign** in a column lie in **different** sets, and
-- entries of **opposite sign** in a column lie in the **same** set.
+## Nothing gets lost
 
-*(This is a special case of **Ghouila-Houri's Theorem**<Cite source="unimodular-matrix" />, which characterizes arbitrary $\{0, \pm 1\}$ matrices: $A$ is TUM if and only if every subset of rows $R$ can be partitioned into $R_1 \cup R_2$ with $\left|\sum_{i \in R_1} a_{ij} - \sum_{i \in R_2} a_{ij}\right| \le 1$ for all $j$.)*
+A **network** has places and connections. We call the places **nodes**. A connection with a direction is an **arc**. Something flows along the arcs: trucks, water, data, money, people.
 
-For a directed node-arc incidence matrix, set $R_1 = V$ and $R_2 = \emptyset$: every column has one $+1$ and one $-1$ in $R_1$, proving $A$ is **TUM**. For a bipartite undirected graph ($V = I \cup J$), set $R_1 = I$ and $R_2 = J$: every column has two $+1$ entries across $R_1$ and $R_2$, also proving $A$ is **TUM**!
-
-By Cramer's rule, every invertible LP basis $B$ satisfies $\det(B) = \pm 1$, so $x_B = B^{-1} b$ is **purely integer** whenever $b$ and arc capacities $u$ are integers—solving discrete routing problems that would otherwise appear **NP-hard** (i.e., lacking any known polynomial-time exact algorithm) at continuous **LP speed**!
-
----
-
-## 2. Shortest Path Problems
-
-Finding the minimum-cost (or fastest) path from source $s$ to sink $t$ with arc weights $c_{ij}$ appears inside navigation engines, network routing, and Column Generation subproblems.
-
-### Three Classical Shortest Path Algorithms
-
-| Algorithm | Weight Assumption | Scope | Time Complexity | SaaS / OR Use Case |
-| :--- | :--- | :--- | :--- | :--- |
-| **Dijkstra**<Cite source="dijkstra-1959" /> | $c_{ij} \ge 0$ (non-negative) | Single-source ($s \to$ all $v$) | $O((\lvert V \rvert + \lvert E \rvert)\log \lvert V \rvert)$ | GPS routing, dispatch latency |
-| **Bellman-Ford** | Negative weights allowed (detects negative cycles) | Single-source ($s \to$ all $v$) | $O(\lvert V \rvert\cdot\lvert E \rvert)$ | FX currency arbitrage, pricing subproblems with duals |
-| **Floyd-Warshall** | Negative weights allowed (no neg. cycles) | All-pairs ($u \to v \;\forall u, v$) | $O(\lvert V \rvert^3)$ | Precomputing all-pairs Vehicle Routing Problem (VRP) distance matrices |
-
-### Shortest Path as a Unit-Flow LP
-
-Send **exactly $1$ unit of flow** into $s$ ($b_s = +1$), extract $1$ unit at $t$ ($b_t = -1$), and keep $b_v = 0$ at all intermediate nodes:
+There is a single law. *What comes in goes out*, except where something is produced or used up. For every node $i$:
 
 $$
-\min_{x \ge 0} \sum_{(i,j)\in E} c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_j x_{ij} - \sum_k x_{ki} = \begin{cases} +1 & i = s \\ -1 & i = t \\ 0 & \text{otherwise.} \end{cases}
+\sum_{\text{arcs out}} x - \sum_{\text{arcs in}} x = b_i.
 $$
 
-Because $A$ is TUM, assuming the graph contains **no negative-cost cycles** (otherwise sending infinite flow around a negative cycle makes the LP unbounded at $-\infty$), every optimal extreme point satisfies $x_{ij}^* \in \{0, 1\}$, tracing an exact simple path!
+The number $b_i$ is positive if the node has something to give, negative if it needs something, and 0 if it only passes things on. This law is called **conservation of flow**. If each unit on an arc costs $c$, and an arc carries at most $u$, the full problem is the **minimum-cost flow problem**:
 
-<WorkedExample title="Dijkstra Trace vs. Bellman-Ford Negative-Weight Rescue">
-#### 1. Dijkstra on Non-Negative Road Network
-Nodes $\{S, A, B, C, T\}$ with directed distances: `S->A (4)`, `S->B (2)`, `B->A (1)`, `B->C (5)`, `A->C (3)`, `A->T (8)`, `C->T (2)`.
-1. Initialize $d = \{S:0, A:\infty, B:\infty, C:\infty, T:\infty\}$. Pop `S (0)`: update `A=4`, `B=2`.
-2. Pop min unvisited `B (2)`: relax `B->A` ($2+1=3 < 4 \implies A=3$), `B->C` ($2+5=7$).
-3. Pop `A (3)`: relax `A->C` ($3+3=6 < 7 \implies C=6$), `A->T` ($3+8=11$).
-4. Pop `C (6)`: relax `C->T` ($6+2=8 < 11 \implies T=8$). Optimal path: **`S -> B -> A -> C -> T` (`8` units)**.
+$$
+\begin{aligned}
+\min\quad & \textstyle\sum c\,x \\
+\text{s.t.}\quad & \text{out} - \text{in} = b_i \quad \text{for every node} \\
+& 0 \le x \le u \quad \text{for every arc}.
+\end{aligned}
+$$
 
-#### 2. Why Dijkstra Breaks on Negative Arcs (and Bellman-Ford Fixes It)
-Suppose `S->A (5)`, `S->B (6)`, `B->A (-3)`. Dijkstra pops `A (5)` first and locks `d[A] = 5` forever, missing `S -> B -> A` (`6 - 3 = 3`)! **Bellman-Ford** relaxes all $|E|$ arcs for $|V| - 1$ passes so late negative shortcuts propagate cleanly—and if a $|V|$-th pass still improves any distance, it certifies a **negative-cost cycle**.
+Now watch how many problems hide in it.
+
+| problem | nodes that give and need | cost | capacity |
+| --- | --- | --- | --- |
+| shortest route | 1 at the start, 1 at the end | length | none |
+| most flow | as much as goes | 0 | given |
+| transport | factories give, stores need | freight | none |
+| assignment | each person gives 1, each job needs 1 | cost of the pair | none |
+
+*First check, always:* what is given must equal what is needed, because nothing gets lost. If there is too much, add a **dummy** node that takes the rest for free. If there is too little, add one that supplies the missing part at the price of a complaint.
+
+## The cheapest way through
+
+Here is the smallest interesting case. The upper route is cheap, but its first arc has a capacity.
+
+<NetworkMinCostFlowViz />
+
+You found the rule yourself: use the cheap route until it is full, then the next one. Is that always right? Almost. There is one more thing that you must be allowed to do, and the next figure is about it.
+
+## Pushing, and changing your mind
+
+Forget the cost. How much water can go from $S$ to $T$?
+
+<PushFlowViz />
+
+If you start with the route $S \to A \to B \to T$, you send 6, then 2 more, and you are stuck at 8. Nothing is wrong with a single step, and yet the result is bad. The first push used pipe $A \to B$, and that was a mistake.
+
+*You do not have to start again.* Send 6 along $S \to B$. At $B$, the 6 units from $A$ are no longer needed, so they can stay at $A$ and leave through $A \to T$. On paper, this is a route $S \to B \to A \to T$, which runs *against* the pipe from $A$ to $B$. Now 14 arrive.
+
+So for each pipe, the network of what is left has two arcs: one forward with the free capacity, and one backward with the present flow. It is called the **residual network**. A route in it is an **augmenting path**. This idea of Ford and Fulkerson<Cite source="ford-fulkerson-1956" /> is what makes networks easy: *a mistake can be repaired by a later step.*
+
+### When nothing is open anymore
+
+<Theorem label="cut" title="Most flow, smallest cut">
+A **cut** divides the nodes in two groups, one with $S$ and one with $T$. Its capacity is the sum over the arcs from the first group to the second. The largest flow equals the smallest capacity of a cut.
+</Theorem>
+
+<Proof>
+*No flow is larger than a cut.* Everything has to cross from the first group to the second.
+
+*The method finds a flow that equals a cut.* Go on until no augmenting path is left. Let $W$ be the nodes that $S$ can still reach in the residual network. $T$ is not among them. Take an arc from $W$ to the outside. It must be full, or its end would be reachable. Take an arc from the outside into $W$. It must be empty, or its flow could be taken back, and its start would be reachable. So the flow across is exactly the capacity of this cut.
+
+If capacities are whole numbers, each push adds at least 1, so the method ends.
+</Proof>
+
+A cut is a proof that everyone can check. "These two pipes can carry 14 together, and everything has to pass through them." You do not have to trust the program. Take the routes with the fewest arcs first, and the number of pushes stays small, whatever the capacities are<Cite source="edmonds-karp-1972" />.
+
+*Cuts answer more questions than pipes.* How many roads must close before a village is cut off? Which machines are the bottleneck of the factory? If you extend a pipe that is not in the smallest cut, nothing changes at all.
+
+## Why the numbers are whole
+
+Write the law of conservation as a matrix: one row per node, one column per arc. An arc leaves one node and enters another. So *each column has exactly one $+1$ and one $-1$*, and zeros elsewhere.
+
+<Theorem label="whole" title="Networks give whole numbers">
+Every square piece of such a matrix has the determinant 0, 1 or $-1$. So if all $b_i$ and all capacities are whole, every corner of the problem is whole.
+</Theorem>
+
+<Proof>
+*The determinant,* by induction on the size. For one row it is an entry: 0, 1 or $-1$. For a larger piece, look at its columns.
+
+- *A column has only zeros.* Then the determinant is 0.
+- *A column has exactly one entry that is not zero.* Expand along it. The determinant is $\pm 1$ times the one of a smaller piece, which is 0, 1 or $-1$.
+- *Every column has two such entries.* Then they are $+1$ and $-1$. Add up all rows, and you get a row of zeros. So the rows depend on each other, and the determinant is 0.
+
+*The corners.* A corner of a linear program solves a square system $Bx = b$, as in <Ref to="LP-04" />. By Cramer's rule, each component of $x$ is a whole number divided by $\det B$. And $\det B$ is $1$ or $-1$. A limit $x \le u$ only fixes a variable at a whole number, and that changes nothing.
+</Proof>
+
+A matrix with this property is called **totally unimodular**. There is a second useful case: tables with one $+1$ for a row and one $+1$ for a column, as in "each person one job, each job one person". Multiply the rows of the jobs by $-1$, and it is a network. Heller and Tompkins gave a test for all matrices with at most two entries per column<Cite source="heller-tompkins-1956" />.
+
+*So the theorem is about corners.* A method that stops in the middle of an edge, such as an interior-point method without its last step, can return halves if there are several best plans. Ask it for a corner.
+
+## The shortest route
+
+One unit goes from $S$ to $T$, and the cost is the length. We could use the general method. But one special method is so simple that every phone has it.
+
+<WorkedExample label="route" title="Dijkstra's method by hand">
+The roads are $S \to A$ 4, $S \to B$ 2, $B \to A$ 1, $B \to C$ 5, $A \to C$ 3, $A \to T$ 8, $C \to T$ 2. Keep for each place the best length found so far. In each step, *finish the nearest place that is not finished*, and look at the roads that leave it.
+
+| finish | $A$ | $B$ | $C$ | $T$ |
+| --- | --- | --- | --- | --- |
+| $S$ at 0 | 4 | 2 | – | – |
+| $B$ at 2 | 3 | done | 7 | – |
+| $A$ at 3 | done | done | 6 | 11 |
+| $C$ at 6 | done | done | done | 8 |
+
+The route is $S \to B \to A \to C \to T$ with the length 8. The direct road to $A$ was not the shortest way to $A$.
 </WorkedExample>
 
----
+<Theorem label="dijkstra" title="Why finished means finished">
+If no road has a negative length, a place has its final length when it is finished.
+</Theorem>
 
-## 3. Maximum Flow & Min-Cut Duality
+<Proof>
+Let $v$ be the nearest unfinished place, with the length $d$. Take any other route to $v$. At some point it leaves the finished places for the first time, at a place $w$. The route up to $w$ has at least the length written at $w$, and that is at least $d$, because $v$ is the nearest. The rest of the route is not negative. So the other route is not shorter than $d$.
+</Proof>
 
-Given pipe capacities $u_{ij} \ge 0$, how much total flow $F$ can travel from source $s$ to sink $t$?
+Dijkstra published it in 1959 on three pages<Cite source="dijkstra-1959" />.
 
-- **Residual Graph $G_f$:** For current flow $f_{ij}$, each forward arc has remaining push capacity $u_{ij} - f_{ij}$, and each backward arc $(j, i)$ gains **undo capacity** $f_{ij}$ so the algorithm can reroute earlier suboptimal pushes!
-- **Ford-Fulkerson / Edmonds-Karp:**<Cite source="ford-fulkerson-1956, edmonds-karp-1972" /> Repeatedly find an augmenting $s \to t$ path in $G_f$ and push bottleneck capacity $\Delta = \min_{(i,j)\in P} r_{ij}$. Note that vanilla Ford-Fulkerson with arbitrary path choices is only **pseudo-polynomial** on integer capacities ($O(|E| \cdot F^*)$) and can fail to terminate on **irrational** capacities; choosing the **fewest-hops BFS path** (Edmonds-Karp) fixes both caveats and guarantees $O(|V|\cdot|E|^2)$ strongly polynomial runtime.
-- **Max-Flow Min-Cut Theorem (LP Strong Duality):** Partitioning nodes into $(W, \overline{W})$ with $s \in W, t \in \overline{W}$ defines an $s$-$t$ cut with capacity $C(W, \overline{W}) = \sum_{i \in W, j \in \overline{W}} u_{ij}$. At termination, the nodes reachable from $s$ in $G_f$ form the **exact minimum cut**, and:
-  $$\max F = \min_{(W, \overline{W})} C(W, \overline{W}).$$
+*The word "negative" matters.* Say $S \to A$ is 5, $S \to B$ is 6 and $B \to A$ is $-3$. The method finishes $A$ at 5, but over $B$ it is only 3. Negative lengths are not exotic. They appear when a step *earns* something, and in the residual network, where taking flow back returns its cost. Then use the method of **Bellman and Ford**: go through all roads and improve what can be improved, again and again. With $n$ places, $n - 1$ rounds are enough. If a round after that still improves something, there is a circle that earns money each time you go around it, and no shortest route exists.
 
-<WorkedExample title="Max-Flow & Min-Cut via Residual Backtracking">
-#### 1. Network Setup
-Pipes from $S$ to $T$: `S->A (10)`, `S->B (8)`, `A->B (4)`, `A->T (6)`, `B->T (9)`.
+*For all pairs at once,* the method of Floyd and Warshall allows one more stopover after the other: is it shorter from $i$ to $j$ if we may pass through $k$? Three nested loops, and the table of all distances is done. Route planners compute such a table before they start.
 
-#### 2. Augmenting Paths & Cut Verification
-1. Push `6` along `S -> A -> T` (saturates `A->T`). Remaining: `S->A` has `4`, `A->T` has `0`.
-2. Push `8` along `S -> B -> T` (saturates `S->B`). Remaining: `B->T` has `1`.
-3. Can we push more? Look at `S -> A (4) -> B (4) -> T (1)`! Push **`1`** unit along `S -> A -> B -> T` (saturates `B->T`). Total flow $= 6 + 8 + 1 = \mathbf{15}$.
-4. **Saturated Min-Cut Check:** From $S$, residual edges reach `A` (`4` left) and `B` (`3` left via `A->B`), so $W = \{S, A, B\}$, $\overline{W} = \{T\}$. Forward capacity crossing $(W, \overline{W})$ is $u_{AT} + u_{BT} = 6 + 9 = \mathbf{15} = F^*$, certifying global optimality!
+## Factories and stores
+
+<WorkedExample label="transport" title="A plan, its prices and a loop">
+Three factories have 7, 9 and 18 units. Four stores need 5, 8, 7 and 14. Both sums are 34. The table shows the freight per unit.
+
+| | store 1 | store 2 | store 3 | store 4 | has |
+| --- | --- | --- | --- | --- | --- |
+| factory 1 | 19 | 30 | 50 | 10 | 7 |
+| factory 2 | 70 | 30 | 40 | 60 | 9 |
+| factory 3 | 40 | 8 | 70 | 20 | 18 |
+| needs | 5 | 8 | 7 | 14 | 34 |
+
+*A good start.* Vogel's rule: for each row and column, ask what it costs to miss the cheapest cell and take the second one. Fill where this regret is largest. In column 2 it is $30 - 8 = 22$, the largest of all, so factory 3 sends 8 to store 2. Go on like this, and you get:
+
+$$
+\begin{aligned}
+&5 \times 19 + 2 \times 10 + 7 \times 40 \\
+&\quad + 2 \times 60 + 8 \times 8 \\
+&\quad + 10 \times 20 = 779.
+\end{aligned}
+$$
+
+*Is it the best?* Give each factory a price $u$ and each store a price $v$, so that $u + v$ equals the freight in every cell that is *used*. Start with $u_1 = 0$. Then $v_1 = 19$ and $v_4 = 10$. From $v_4$ follow $u_2 = 50$ and $u_3 = 10$. From these, $v_3 = -10$ and $v_2 = -2$.
+
+*Compare with the empty cells.* Factory 2 and store 2: the prices say $50 - 2 = 48$, but the freight is only 30. So this cell saves 18 per unit.
+
+*Close the loop.* Send one unit from factory 2 to store 2. Then store 2 needs one less from factory 3, factory 3 sends it to store 4, and store 4 needs one less from factory 2. The costs change by $30 - 8 + 20 - 60 = -18$, as the prices said. Two units can go around, because factory 2 sent only 2 to store 4. The new cost is $779 - 2 \times 18 = 743$.
+
+*Again.* The new prices are $u = (0, 32, 10)$ and $v = (19, -2, 8, 10)$. Now no empty cell is cheaper than its two prices. So 743 is the best.
 </WorkedExample>
 
----
-
-## 4. Minimum Spanning Trees (MST): Kruskal & Prim
-
-Unlike Shortest Path (which minimizes distance from *one* source to each node independently), a **Minimum Spanning Tree (MST)** connects **all $|V|$ nodes** in an undirected weighted graph using exactly $|V| - 1$ edges with **minimum total construction cost** and zero cycles.
-
-- **Kruskal's Algorithm ($O(|E|\log|E|)$):**<Cite source="kruskal-1956" /> Sort all edges by ascending weight $c_e$; greedily add edge $e = \{u, v\}$ if $u$ and $v$ lie in different components (checked in near-$O(1)$ via **Disjoint-Set / Union-Find**), stopping at $|V| - 1$ edges.
-- **Prim's Algorithm ($O((|V|+|E|)\log|V|)$):**<Cite source="prim-1957" /> Grow a single connected tree $T$ from a root node; repeatedly add the minimum-weight edge crossing the cut $(T, V \setminus T)$ using a min-heap.
-- **Cut Property (Optimality Proof):** For any subset $S \subset V$, the lightest edge crossing $(S, V \setminus S)$ always belongs to some MST.
-- **SaaS Design Distinction (MST vs. Shortest Path Tree):** Laying fiber-optic cable between $4$ offices minimizes total cable trenching cost (**MST**), whereas routing live packets minimizes latency from HQ (**Shortest Path Tree**)—they often choose completely different edges!
-
----
-
-## 5. The Transportation Problem (Balanced & Unbalanced)
-
-A classical Operations Research staple: ship goods from $m$ factories (supplies $s_i$) to $n$ warehouses (demands $d_j$) along bipartite lanes at unit freight cost $c_{ij}$:
-
-<EquationBlock
-  tex="\min_{x \ge 0} \sum_{i=1}^m \sum_{j=1}^n c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_{j=1}^n x_{ij} = s_i \;\; \forall i, \qquad \sum_{i=1}^m x_{ij} = d_j \;\; \forall j"
-  caption="Balanced Transportation LP (TUM: integer supplies and demands always yield integer shipments)."
-/>
-
-- **Handling Unbalanced Supply/Demand:**
-  - If $\sum s_i > \sum d_j$ (excess factory capacity), add a **Dummy Destination** with demand $\sum s_i - \sum d_j$ and $c_{i,\text{dummy}} = 0$ (representing unshipped idle inventory).
-  - If $\sum s_i < \sum d_j$ (supply shortfall), add a **Dummy Source** with supply $\sum d_j - \sum s_i$ and unmet-demand penalty costs $c_{\text{dummy},j}$.
-- **Classical Transportation Simplex (Vogel + UV/MODI):**
-  1. **Vogel's Approximation Method (VAM):** Build a high-quality starting basis of $m + n - 1$ cells by prioritizing rows/columns with the largest cost penalty between their cheapest and second-cheapest active cells. (Because $\sum_i s_i = \sum_j d_j$ introduces one redundant balance equation, a non-degenerate basic feasible solution contains exactly $m + n - 1$ basic cells forming a spanning tree of the bipartite graph; if a row and column hit zero simultaneously, keep one zero-valued cell in the basis to maintain $m + n - 1$ cells.)
-  2. **UV (MODI) Dual Pricing:** Assign dual potentials $u_i + v_j = c_{ij}$ on all $m + n - 1$ basic cells (fixing $u_1 = 0$), compute reduced costs $\bar{c}_{ij} = c_{ij} - u_i - v_j$ on every nonbasic cell, and terminate with a **globally optimal** schedule if every $\bar{c}_{ij} \ge 0$.
-  3. **Stepping-Stone Cycle Pivot:** If some nonbasic cell has $\bar{c}_{pq} < 0$, trace the unique alternating horizontal/vertical closed loop starting at $(p, q)^+$ through basic cells $(-, +, -, \dots)$. Push $\theta = \min_{(i,j)\in\text{minus}} x_{ij}$ around the loop, lowering total cost by $|\bar{c}_{pq}| \cdot \theta$, and update the basis.
-
-<WorkedExample title="Complete VAM + MODI (u_i + v_j = c_ij) & Stepping-Stone Trace">
-#### 1. Cost Matrix, Supplies, and Demands ($3 \times 4$ Balanced Network)
-Three factories ($S_1, S_2, S_3$) with supplies $s = [7, 9, 18]$ serve four warehouses ($D_1, D_2, D_3, D_4$) with demands $d = [5, 8, 7, 14]$ ($\sum s_i = \sum d_j = 34$). Unit freight costs $c_{ij}$ (USD/unit) are:
-
-| Factory $\setminus$ Warehouse | $D_1$ (`5`) | $D_2$ (`8`) | $D_3$ (`7`) | $D_4$ (`14`) | Supply |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **$S_1$** | `19` | `30` | `50` | `10` | **7** |
-| **$S_2$** | `70` | `30` | `40` | `60` | **9** |
-| **$S_3$** | `40` | `8` | `70` | `20` | **18** |
-| **Demand** | **5** | **8** | **7** | **14** | **34** |
-
-#### 2. Step-by-Step Vogel's Approximation Method (VAM)
-At each step, compute the penalty (second-smallest minus smallest active cost) for every active row and column, pick the highest penalty, and allocate as much as possible to its cheapest active cell:
-1. **Pass 1:** Row penalties $[19-10=9,\; 40-30=10,\; 20-8=12]$; Col penalties $[40-19=21,\; 30-8=\mathbf{22},\; 50-40=10,\; 20-10=10]$. Max is **$D_2$ (`22`)** $\implies$ allocate **$\min(18, 8) = 8$** to cheapest cell **$(S_3, D_2)$** ($c = 8$). Cross out $D_2$; $S_3$ has `10` left.
-2. **Pass 2:** Row penalties $[9,\; 20,\; 20]$; Col penalties $[21,\; \text{--},\; 10,\; 10]$. Max is **$D_1$ (`21`)** $\implies$ allocate **$\min(7, 5) = 5$** to **$(S_1, D_1)$** ($c = 19$). Cross out $D_1$; $S_1$ has `2` left.
-3. **Pass 3:** Row penalties $[50-10=40,\; 60-40=20,\; 70-20=\mathbf{50}]$; Col penalties $[\text{--},\; \text{--},\; 10,\; 10]$. Max is **$S_3$ (`50`)** $\implies$ allocate **$\min(10, 14) = 10$** to **$(S_3, D_4)$** ($c = 20$). Cross out $S_3$; $D_4$ has `4` left.
-4. **Pass 4:** Row penalties $[40,\; 20,\; \text{--}]$; Col penalties $[\text{--},\; \text{--},\; 10,\; 60-10=\mathbf{50}]$. Max is **$D_4$ (`50`)** $\implies$ allocate **$\min(2, 4) = 2$** to **$(S_1, D_4)$** ($c = 10$). Cross out $S_1$; $D_4$ has `2` left.
-5. **Passes 5–6:** Only $S_2$ (`9`) remains across $D_3$ (`7`) and $D_4$ (`2`), assigning **$(S_2, D_4) = 2$** ($c = 60$) and **$(S_2, D_3) = 7$** ($c = 40$).
-
-VAM yields $m + n - 1 = 6$ basic cells: $x_{11}=5,\; x_{14}=2,\; x_{23}=7,\; x_{24}=2,\; x_{32}=8,\; x_{34}=10$.
-$$\text{VAM Cost} = 5(19) + 2(10) + 7(40) + 2(60) + 8(8) + 10(20) = 95 + 20 + 280 + 120 + 64 + 200 = \mathbf{779\text{ USD}}.$$
-
-#### 3. MODI ($u_i + v_j = c_{ij}$) Pricing & Stepping-Stone Pivot
-Fix $u_1 = 0$ and solve $u_i + v_j = c_{ij}$ across the 6 basic cells:
-- $(1,1): 0 + v_1 = 19 \implies v_1 = 19$; $(1,4): 0 + v_4 = 10 \implies v_4 = 10$.
-- $(2,4): u_2 + 10 = 60 \implies u_2 = 50$; $(2,3): 50 + v_3 = 40 \implies v_3 = -10$.
-- $(3,4): u_3 + 10 = 20 \implies u_3 = 10$; $(3,2): 10 + v_2 = 8 \implies v_2 = -2$.
-
-Now compute reduced costs $\bar{c}_{ij} = c_{ij} - u_i - v_j$ on all 6 nonbasic cells:
-- $\bar{c}_{12} = 30 - 0 - (-2) = +32$, $\bar{c}_{13} = 50 - 0 - (-10) = +60$
-- $\bar{c}_{21} = 70 - 50 - 19 = +1$, **$\bar{c}_{22} = 30 - 50 - (-2) = \mathbf{-18 < 0}$** (entering cell!)
-- $\bar{c}_{31} = 40 - 10 - 19 = +11$, $\bar{c}_{33} = 70 - 10 - (-10) = +70$
-
-Trace the **Stepping-Stone Cycle** starting at $(S_2, D_2)^+$:
-$$(S_2, D_2)^+ \;\to\; (S_2, D_4)^- \;\to\; (S_3, D_4)^+ \;\to\; (S_3, D_2)^- \;\to\; (S_2, D_2).$$
-The bottleneck on the minus cells is $\theta = \min\{x_{24}, x_{32}\} = \min\{2, 8\} = \mathbf{2}$. Updating along the cycle sets $x_{22} = 2$, $x_{24} = 0$ (leaves the basis), $x_{34} = 10 + 2 = 12$, and $x_{32} = 8 - 2 = 6$, reducing cost by $18 \times 2 = 36$ to **$779 - 36 = \mathbf{743\text{ USD}}$**!
-
-#### 4. Second MODI Optimality Certificate
-With the updated basis $\{(1,1), (1,4), (2,2), (2,3), (3,2), (3,4)\}$ and $u_1 = 0$:
-- $u = [0,\; 32,\; 10]$ and $v = [19,\; -2,\; 8,\; 10]$ (since $u_2 + (-2) = 30 \implies u_2 = 32$ and $32 + v_3 = 40 \implies v_3 = 8$).
-- Nonbasic reduced costs: $\bar{c}_{12} = 32,\; \bar{c}_{13} = 42,\; \bar{c}_{21} = 19,\; \bar{c}_{24} = 18,\; \bar{c}_{31} = 11,\; \bar{c}_{33} = 52$.
-Every reduced cost is strictly positive, proving **$743$ USD** ($x_{11}=5, x_{14}=2, x_{22}=2, x_{23}=7, x_{32}=6, x_{34}=12$) is the **unique global optimum**!
-</WorkedExample>
-
-<PythonCode file="transportation_lp.py" />
-
----
-
-## 6. The Assignment Problem & the Hungarian Algorithm (Kuhn-Munkres)
-
-When $n$ workers/trucks must be matched **1-to-1** to $n$ jobs/routes at minimum total cost $c_{ij}$, the Transportation problem specializes to $s_i = 1$ and $d_j = 1$:
+Why do the prices prove it? They are the dual of <Ref to="LP-08" />. Take the last prices. Every unit costs at least $u + v$, in *any* plan, because no cell is below. The sum over all units is the same in every plan:
 
 $$
-\min_{x_{ij} \ge 0} \sum_{i=1}^n \sum_{j=1}^n c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_{j=1}^n x_{ij} = 1 \;\; \forall i, \qquad \sum_{i=1}^n x_{ij} = 1 \;\; \forall j.
+\begin{aligned}
+&7 \times 0 + 9 \times 32 + 18 \times 10 \\
+&\quad + 5 \times 19 - 8 \times 2 \\
+&\quad + 7 \times 8 + 14 \times 10 = 743.
+\end{aligned}
 $$
 
-Its LP feasible set is the **Birkhoff polytope** of doubly stochastic matrices (non-negative $n \times n$ matrices whose rows and columns each sum to $1$, representing fractional worker-to-job allocations), whose extreme points are strictly the $n!$ permutation matrices ($x_{ij} \in \{0, 1\}$). While general LP solvers solve this easily, the **Hungarian Algorithm** (Kuhn 1955, Munkres 1957<Cite source="kuhn-1955, munkres-1957" />) solves $n \times n$ matching directly, using pure matrix duality. In its later, faster form it takes **$O(n^3)$** steps<Cite source="edmonds-karp-1972, tomizawa-1971" />.
+So no plan can cost less. And why exactly six cells? The used cells connect three factories and four stores without a circle. That is a *tree*, and a tree on seven nodes has six arcs. So a corner of a network problem is a tree. A special simplex method moves from tree to tree, without any matrix.
 
-### Why Row & Column Subtraction Preserves the Optimal Matching
-Subtracting a constant $u_i$ from every entry of row $i$ shifts the cost of *every* valid permutation by exactly $-u_i$ (since every permutation picks one entry per row!). Likewise, subtracting $v_j$ from column $j$ shifts every permutation by $-v_j$. Therefore, the reduced cost matrix $c'_{ij} = c_{ij} - u_i - v_j \ge 0$ has the **exact same optimal assignment** as $c_{ij}$—and if we find $n$ independent zeros ($c'_{ij} = 0$, one per row and column), those zeros achieve zero reduced cost and are **guaranteed globally optimal**!
+## One person, one job
 
-<Derivation title="The four steps of the Hungarian algorithm">
-<Step title="Subtract the smallest entry of each row">
-Every row then has at least one zero, and no entry is negative:
+<WorkedExample label="hungarian" title="Going wrong: the nearest one first">
+Four technicians and four calls. The table shows the cost of each pair.
 
 $$
-c'_{ij} = c_{ij} - u_i, \qquad u_i = \min_k c_{ik}.
-$$
-</Step>
-<Step title="Subtract the smallest entry of each column">
-Now every column has at least one zero as well:
-
-$$
-c''_{ij} = c'_{ij} - v_j, \qquad v_j = \min_r c'_{rj}.
-$$
-</Step>
-<Step title="Cover all zeros with as few lines as possible">
-A line covers a whole row or a whole column. By **König's theorem**, the smallest number $k$ of lines that cover all zeros equals the largest number of zeros of which no two share a row or a column. An augmenting-path matching algorithm finds both.
-
-If $k = n$, there are $n$ such zeros, one in each row and column. They form an assignment with reduced cost zero, which is optimal: **stop**.
-</Step>
-<Step title="If the zeros do not suffice, make a new one">
-If $k < n$, let $\varepsilon$ be the smallest entry that no line covers. It is positive, because every zero is covered. Then change the matrix as follows:
-
-$$
-c''_{ij} \leftarrow \begin{cases} c''_{ij} - \varepsilon & \text{if uncovered}, \\ c''_{ij} & \text{if covered once}, \\ c''_{ij} + \varepsilon & \text{if covered twice}. \end{cases}
-$$
-
-This is the same as subtracting $\varepsilon$ from every uncovered row and adding $\varepsilon$ to every covered column. So it shifts all assignments by the same amount, and the best one stays the best. Go back to step 3.
-
-This cannot go on forever. The total subtracted so far grows by $\varepsilon(n - k)$ each time, which is at least 1 if all costs are whole numbers. It can never exceed the cost of the best assignment, because no entry becomes negative.
-</Step>
-</Derivation>
-
-<WorkedExample title="Step-by-Step 4x4 Hungarian Algorithm Trace (Cost = 7)">
-#### 1. Cost Matrix (4 Technicians -> 4 Service Calls, USD)
-$$
-C = \begin{bmatrix}
+\begin{bmatrix}
 8 & 4 & 2 & 6 \\
 0 & 9 & 5 & 5 \\
 3 & 8 & 9 & 2 \\
@@ -228,212 +199,224 @@ C = \begin{bmatrix}
 \end{bmatrix}
 $$
 
-#### 2. Step-by-Step Reduction
-1. **Row reduction:** Row mins are $[2, 0, 2, 0]$. Subtracting gives:
-   $$
-   \begin{bmatrix}
-   6 & 2 & 0 & 4 \\
-   0 & 9 & 5 & 5 \\
-   1 & 6 & 7 & 0 \\
-   4 & 3 & 1 & 0
-   \end{bmatrix}
-   $$
-2. **Column reduction:** Column mins are $[0, \mathbf{2}, 0, 0]$. Subtract `2` from Col 2:
-   $$
-   \begin{bmatrix}
-   6 & 0 & 0 & 4 \\
-   0 & 7 & 5 & 5 \\
-   1 & 4 & 7 & 0 \\
-   4 & 1 & 1 & 0
-   \end{bmatrix}
-   $$
-3. **Line cover check (`k < 4`):** Cover Row 1 (`[6, 0, 0, 4]`), Col 1 (`0` in Row 2), and Col 4 (`0` in Rows 3–4). Only **$k = 3 < 4$** lines cover all zeros!
-4. **$\epsilon$-shift:** Uncovered entries are `{7, 5}` (Row 2), `{4, 7}` (Row 3), `{1, 1}` (Row 4). Smallest uncovered entry is **$\epsilon = 1$**.
-   - Subtract `1` from uncovered entries; add `1` at intersections `(Row 1, Col 1)` and `(Row 1, Col 4)`:
-   $$
-   \begin{bmatrix}
-   7 & 0 & 0 & 5 \\
-   0 & 6 & 4 & 5 \\
-   1 & 3 & 6 & 0 \\
-   4 & 0 & 0 & 0
-   \end{bmatrix}
-   $$
-5. **Re-check zeros (`k = 4`!):** Pick independent zeros cleanly:
-   - Row 2 has only Col 1 (`0`) $\implies$ **Tech 2 $\to$ Call 1** (cost `0`)
-   - Row 3 has only Col 4 (`0`) $\implies$ **Tech 3 $\to$ Call 4** (cost `2`)
-   - Row 1 & Row 4 share Cols 2 and 3 (`0`s): pick **Tech 1 $\to$ Call 3** (`2`) and **Tech 4 $\to$ Call 2** (`3`) [or alternatively **Tech 1 $\to$ Call 2** (`4`) + **Tech 4 $\to$ Call 3** (`1`), both pairs costing $5\text{ USD}$].
-   - **Total Optimal Cost** $= 0 + 2 + 2 + 3 = \mathbf{7\text{ USD}}$. **Strong Duality Check:** The total dual shift subtracted from the matrix equals $(2 + 0 + 2 + 0) + 2 + 1 = \mathbf{7\text{ USD}}$ (row minimums $4$, column minimum $2$, plus net $\epsilon$-shift $1$), matching the primal assignment cost to the penny!
-</WorkedExample>
+A dispatcher takes the cheapest pair, then the cheapest one of the rest, and so on: technician 2 to call 1 for 0, technician 4 to call 4 for 0, technician 1 to call 3 for 2. What is left is technician 3 with call 2, for 8. Total: 10.
 
-<PythonCode file="hungarian_assignment.py" />
+*Each step looked perfect.* But technician 4, who was good at everything, took the only call that technician 3 could do cheaply.
 
----
+*Now all at once.* An idea: subtract the same number from a whole row. Every possible assignment uses exactly one entry of the row, so all of them get cheaper by this number, and the best one stays the best. The same holds for columns.
 
-## 7. Minimum-Cost Network Flow & Multi-Commodity Flow (MCNF)
-
-All single-commodity models above (Shortest Path, Max-Flow, Transportation, Assignment) are special cases of **Minimum-Cost Network Flow**:
+*Rows:* subtract 2, 0, 2 and 0. *Columns:* column 2 still has no zero, so subtract 2 there:
 
 $$
-\min \sum_{(i,j)\in E} c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_j x_{ij} - \sum_k x_{ki} = b_i \;\forall i, \quad 0 \le x_{ij} \le u_{ij}.
+\begin{bmatrix}
+6 & 0 & 0 & 4 \\
+0 & 7 & 5 & 5 \\
+1 & 4 & 7 & 0 \\
+4 & 1 & 1 & 0
+\end{bmatrix}
 $$
 
-Experiment with integer flows and capacity spillover interactively below:
+*Look for four zeros,* one in each row and column. There are only three such: technicians 3 and 4 both have their only zero at call 4. All zeros are covered by three lines: row 1, column 1 and column 4.
 
-<NetworkMinCostFlowViz />
+*Make a new zero.* The smallest number that no line covers is 1. Subtract it from all uncovered entries, and add it where two lines cross:
 
-### When Real-World SaaS Breaks TUM: Multi-Commodity Flow (MCNF)
-In cloud routing, parcel sorting, or telecom traffic engineering, $K$ distinct customer shipments (**commodities**) share the same pipe capacities:
-- Flow conservation applies **per commodity $k$**: $\sum_j x_{ij}^k - \sum_m x_{mi}^k = b_i^k$.
-- **Bundle capacity constraints** couple all commodities on shared arcs: $\sum_{k=1}^K x_{ij}^k \le u_{ij}$.
+$$
+\begin{bmatrix}
+7 & 0 & 0 & 5 \\
+0 & 6 & 4 & 5 \\
+1 & 3 & 6 & 0 \\
+4 & 0 & 0 & 0
+\end{bmatrix}
+$$
 
-Those shared bundle rows break Total Unimodularity—making integer Multi-Commodity Flow **NP-hard** (so no known polynomial-time exact algorithm exists, requiring MILP solvers or Column Generation in <Ref to="BIG-01" />)!
+*Now it works:* technician 2 to call 1, technician 3 to call 4, technician 1 to call 3, technician 4 to call 2. The cost is $0 + 2 + 2 + 3 = 7$.
 
-<WorkedExample title="4-Node Minimum-Cost Flow With Shared Capacities (67 USD)">
-#### 1. Network Problem Statement
-Ship $10$ units from Origin $S$ ($b_S = +10$) to Destination $T$ ($b_T = -10$) across transshipment hubs $A, B$ ($b_A = b_B = 0$) along directed arcs `(cost/u, cap)`:
-`S->A (2, 6)`, `S->B (4, 8)`, `A->B (1, 3)`, `A->T (5, 4)`, `B->T (3, 7)`.
-
-#### 2. Step-by-Step Path Allocation Proof
-1. Compare all three $S \to T$ paths:
-   - `S -> A -> B -> T`: unit cost $= 2 + 1 + 3 = \mathbf{6\text{ USD/u}}$ (cheapest path; bottleneck is `A->B` cap $= 3$). Send **`3` units** (`18` USD).
-   - `S -> A -> T` vs `S -> B -> T`: both cost $2 + 5 = 7\text{ USD/u}$ and $4 + 3 = 7\text{ USD/u}$. Remaining supply at $S$ is `7` units: `S->A` has $6 - 3 = 3$ left, and `B->T` has $7 - 3 = 4$ left.
-2. Fill the ties cleanly: send **`3` units** on `S -> A -> T` (`21` USD) and **`4` units** on `S -> B -> T` (`28` USD).
-3. Check conservation: total shipped $= 3 + 3 + 4 = 10$ units; `x = (x_SA=6, x_SB=4, x_AB=3, x_AT=3, x_BT=7)` $\implies$ Optimal Cost $= 2(6)+4(4)+1(3)+5(3)+3(7) = 12+16+3+15+21 = \mathbf{67\text{ USD}}$! Every arc flow is automatically **pure integer** thanks to Total Unimodularity.
+*The proof is in the subtractions.* We took away $4 + 2 + 1 = 7$ in total, and no entry is negative. So every assignment costs at least 7.
 </WorkedExample>
 
-<PythonCode file="min_cost_flow.py" />
+This is the **Hungarian method**, published by Kuhn<Cite source="kuhn-1955" /> and studied by Munkres<Cite source="munkres-1957" />. In its later form it needs about $n^3$ steps for $n$ people<Cite source="edmonds-karp-1972, tomizawa-1971" />.
 
-<NumericCheck
-  prompt="In the Interactive Min-Cost Network Flow widget above (where S->A->T costs 5 USD/unit with capacity u_SA = 5 and uncapacitated A->T, S->B->T costs 7 USD/unit uncapacitated, and there is no A->B arc), what is the minimum cost to ship D = 9 units?"
-  answer={53}
-  unit="USD"
-  hint="Send 5 units on S->A->T ($25) and remaining 4 units on S->B->T ($28)."
-  explanation="5*5 + 4*7 = 25 + 28 = 53 USD."
-/>
+<Derivation title="Why the last step is allowed, and why it ends">
+<Step title="It is again a subtraction of rows and columns">
+Let $\varepsilon$ be the smallest uncovered entry. Subtract $\varepsilon$ from every row without a line, and add $\varepsilon$ to every column with a line. An uncovered entry loses $\varepsilon$. An entry under one line does not change. An entry under two lines gains $\varepsilon$. That is exactly our step, so the best assignment stays the best.
+</Step>
+<Step title="The total grows">
+If $k$ lines cover all zeros and $k < n$, then the total that we took away grows by $\varepsilon(n - k)$. With whole costs, this is at least 1.
+</Step>
+<Step title="It cannot grow forever">
+No entry is ever negative. So the total never exceeds the cost of the best assignment. After finitely many steps, $n$ lines are needed. A theorem by Kőnig says that then there are $n$ zeros, no two of them in the same row or column.
+</Step>
+</Derivation>
+
+The same problem is hidden in many products: drivers and orders, nurses and beds, ads and places, tracks on two video frames.
+
+## Cheapest net
+
+One classic does not fit into the model of flow, but it belongs to every talk about networks. Which cables should we lay, so that all places are connected and the total cost is smallest? No circle is needed, so the answer is a tree: the **minimum spanning tree**.
+
+*Kruskal's method:* take the cheapest cable first. Skip a cable if its ends are already connected. Stop when everything is connected<Cite source="kruskal-1956" />. *Prim's method:* start at one place, and always add the cheapest cable that leads out of what you have<Cite source="prim-1957" />.
+
+Both are greedy, and the dispatcher above taught us to be suspicious of that. Why is it right here?
+
+<Theorem label="tree" title="The cheapest bridge is safe">
+Divide the places in two groups. If one cable between them is cheaper than all others between them, then every cheapest tree contains it.
+</Theorem>
+
+<Proof>
+Take a tree without this cable. Add the cable. Now there is a circle, and the circle must cross between the two groups a second time, by a dearer cable. Remove that one. Everything is still connected, and the net is cheaper. So the first tree was not the cheapest.
+</Proof>
+
+In both methods, each cable is the cheapest one between two groups: what is connected so far, and the rest.
+
+*Do not confuse the two trees.* In a triangle with $AB$ 4, $BC$ 4 and $AC$ 5, the cheapest net is $AB$ and $BC$, for 8. But the shortest way from $A$ to $C$ is the direct one, 5, not 8. The first tree is cheap to *build*, the second is good to *use*. And a tree has no spare way: one cut cable divides the company.
+
+## One program for all
+
+Except for the net, everything in this chapter is one problem. So one method must solve it all: *send flow along the cheapest route that is left, and allow taking back.* Here it is, in some thirty lines.
+
+<PythonCode file="one_method.py" />
+
+All answers agree with what we did by hand. The last line is a network with costs *and* capacities. The cheapest route $S \to A \to B \to T$ costs $2 + 1 + 3 = 6$ but carries only 3 units. The other two cost 7 each. So 3 units for 6 and 7 units for 7 make $18 + 49 = 67$.
+
+For real work, use a library. SciPy has a fast function for each special case:
+
+<PythonCode file="libraries.py" />
+
+Look at the matrix in the output. One $+1$ and one $-1$ in each column. That is the whole secret.
+
+## What takes the gift away
+
+<PythonCode file="broken.py" />
+
+*A budget.* One more row with the numbers 10 and 25, and the determinants reach 25. The plan sends 1.667 units one way and 3.333 the other. If units are trucks, you now need whole-number variables and a search. The same happens with "at most 40 hours of driving in total" or "if this arc is used, that one must be used".
+
+*Several goods on the same road.* On a ring with three tracks, three trains each need two of them. Each track takes one train. The linear program sends *half* of each train, 1.5 in total. In truth only one train can go. Each train alone is a network. But the shared tracks tie them together, and the matrix has the determinant 2. This is called **multicommodity flow**, and it is hard in general.
+
+*Fixed costs.* "Opening this depot costs 5,000" needs a switch. The rest stays a network.
+
+*What to do then?* Do not throw the network away. Solve it without the extra limit first, because it gives a bound in no time. Often the plan already fits the budget. If not, put a price on the extra limit, or let a method for large problems use the network as its engine. <Ref to="BIG-01" /> shows both.
+
+## In practice
+
+*Draw it.* If you can draw the problem as places and arrows, with things that do not get lost, you probably have a network. Time can be a direction too: the node "depot, 14:00" has an arc to "depot, 15:00", and its flow is the trucks that wait. Such *time-expanded networks* turn schedules into flows.
+
+*Use the smallest method.* One start, no negative lengths: Dijkstra. A one-to-one table: `linear_sum_assignment`. Costs and capacities: a solver for minimum-cost flow, or any linear solver.
+
+*Keep the numbers whole.* If amounts are 0.1 tons, count in units of 100 kg. Then the theorem works for you.
+
+*Compute distances once.* In most route problems, the time goes into the table of distances and not into the optimization.
+
+<CommonMistake title="Mistakes with networks">
+- *Sums that do not match.* A solver then says "infeasible", and nobody knows why. Print what is given and what is needed first.
+- *Dijkstra with negative numbers,* for example with profits.
+- *Whole-number variables where they are not needed.* They cost time and bring nothing.
+- *No whole-number variables after the first extra limit,* because "networks are always whole".
+- *Real roads as symmetric.* There and back are not equally long.
+- *A `0` for "no connection"* in a table of costs. The solver will love this connection.
+</CommonMistake>
+
+## In a product
+
+*Assign in small batches.* If a delivery service gives each order to the nearest driver the moment it arrives, it makes the dispatcher's mistake all day. Collect orders for a short time, then solve one assignment. The customers do not notice the delay, but they do notice the shorter way.
+
+*Show the cut.* If a plan cannot deliver everything, do not say "infeasible". Say "The lanes from plant 2 and the dock in Lyon can carry 140 together, and you asked for 160". The method knows it already.
+
+*Show the price.* For each store, the price $v$ says what one more unit there would cost. Sales people can use that number.
+
+*Expect ties.* Networks often have many best plans. Users see two different plans on two days and lose trust. Add a tiny cost for changing yesterday's plan.
+
+## At the whiteboard
+
+*Why does the assignment problem need no whole-number variables?* Its matrix has two entries per column, one for the person and one for the job. All its determinants are 0, 1 or $-1$, so all corners are whole. The simplex method ends at a corner.
+
+*Prove that a flow is the largest.* I show a cut with the same capacity. I find it by marking everything that the source can still reach.
+
+*Why does Dijkstra fail with negative lengths?* It finishes the nearest place and never returns. A negative arc from a place that is farther away could still make it shorter.
+
+*Your network has a budget. What now?* The whole numbers are no longer guaranteed. I solve without the budget for a bound and check the plan. If the budget is broken, I add whole-number variables, or I put a price on the budget.
+
+*Is greedy right for the cheapest net and wrong for the assignment?* Yes. In a net, exchanging one cable never spoils the others. In an assignment, one pair takes away two choices from everybody else.
+
+## What to remember
 
 <ChapterSummary>
-- **Shortest Path** (Dijkstra, Bellman-Ford, Floyd-Warshall), **Max-Flow/Min-Cut**, **Transportation**, and **Assignment (Hungarian Algorithm)** are classical polynomial-time network models unified by **Min-Cost Flow** and **TUM**.
-- **Minimum Spanning Trees** (Kruskal/Prim) minimize total network build cost across all nodes, whereas Shortest Path Trees minimize individual origin-to-destination travel.
-- **Side constraints** and **Multi-Commodity bundle capacities** break TUM and turn network LPs into NP-hard MILPs.
+- In a network, nothing gets lost: out minus in equals what a node gives.
+- Shortest route, most flow, transport and assignment are one model with different numbers.
+- A backward arc takes earlier flow back. That is why simple steps lead to the best plan.
+- Each column has one $+1$ and one $-1$. So all corners are whole.
+- Cuts and prices are proofs that anyone can check.
+- A budget, several goods or a fixed cost can bring the halves back.
 </ChapterSummary>
-
-<QuickCheck
-  question="Why does the Hungarian Algorithm solve n x n Assignment Problems in O(n^3) without Branch-and-Bound?"
-  options={[
-    "Because it guesses permutations randomly",
-    "Because row/column reductions preserve optimal matchings via bipartite LP duality (TUM), converging on n independent zeros",
-    "Because assignment costs must all be equal",
-  ]}
-  correctIndex={1}
-  explanation="Row/column dual shifts preserve the optimal permutation while monotonically raising the dual lower bound until n zero-reduced-cost independent assignments exist."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Flow Conservation">
-If hub $H$ has $b_H = 0$ and incoming flow is $45$, what must outgoing flow equal?
+<Exercise level="Beginner" title="Make the sums match">
+Three warehouses have 30, 40 and 20 units. Two stores need 50 and 35. How do you set this up as a network? What do you change if the second store needs 50 instead?
+
 <ExpandableSolution>
+*Given:* $30 + 40 + 20 = 90$. *Needed:* $50 + 35 = 85$. There are 5 too many. Add a dummy store that needs 5, with a freight of 0 from everywhere. What it receives stays in the warehouses.
 
-**Intuition & Structural Insight:**
-In network optimization, each column of the node-arc incidence matrix $A$ has $+1$ in tail row $i$ and $-1$ in head row $j$. A transshipment hub $H$ has net supply $b_H = 0$, obeying Kirchhoff's conservation law (total inflow equals total outflow).
+*Then* the stores need 100, and 10 are missing. Add a dummy warehouse with 10 units. Its freight is the price of a missing unit, perhaps different for each store. The plan then says which store has to wait.
 
-**Step-by-Step Derivation:**
-$$(Ax)_H = \sum_{j:(H,j)\in E} x_{Hj} - \sum_{k:(k,H)\in E} x_{kH} = F_{\text{out}}(H) - F_{\text{in}}(H) = b_H.$$
-With $F_{\text{in}}(H) = 45$ and $b_H = 0$:
-$$F_{\text{out}}(H) - 45 = 0 \implies F_{\text{out}}(H) = 45.$$
-
-**Practical Takeaway:**
-Total outflow ($45$ units) balances inflow ($45$ units), keeping the incidence matrix sparse with at most $2|E|$ nonzeros.
-
+Both networks still have one $+1$ and one $-1$ per column, so the plan is whole.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Total Supply Balance">
-In an uncapacitated Min-Cost Flow problem, supplies are $b_1 = +20, b_2 = +15$, and demands are $b_3 = -12, b_4 = -23$. Does $\sum b_i = 0$ hold?
+<Exercise level="Beginner" title="Build or use?">
+Four places: $AB$ 1, $BC$ 2, $CD$ 1, $AD$ 3, $AC$ 4. Find the cheapest net. Then find the shortest ways from $A$ to all other places. Which cables do both use?
+
 <ExpandableSolution>
+*Net.* Kruskal takes $AB$ (1), $CD$ (1) and $BC$ (2). Now all are connected, and the cost is 4.
 
-**Intuition & Structural Insight:**
-Adding all rows of $A$ yields $\mathbf{1}^T A = \mathbf{0}^T$, so $Ax = b$ can only be consistent if $\sum_{i} b_i = 0$.
+*Ways from* $A$: $B$ is at 1. $C$ is at $1 + 2 = 3$ over $B$, better than 4. $D$ is at 3 directly, better than $3 + 1 = 4$ over $C$. So the ways use $AB$, $BC$ and $AD$, which would cost 6 to build.
 
-**Step-by-Step Derivation:**
-$$\sum_{i=1}^{4} b_i = 20 + 15 - 12 - 23 = 35 - 35 = 0.$$
-Yes, total supply ($+35$) equals total demand ($35$).
-
-**Practical Takeaway:**
-If $\sum s_i \neq \sum d_j$ in a Transportation or Network problem, always balance the model first using a **dummy sink** or **dummy source**.
-
+*Both* use $AB$ and $BC$. For $D$ they differ: in the cheap net, the way from $A$ to $D$ has the length 4 instead of 3.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Max-Flow Bottleneck">
-In a pipeline $S \xrightarrow{10} A \xrightarrow{6} B \xrightarrow{12} T$, what is the maximum $S\to T$ flow and which edge forms the min-cut?
+<Exercise level="Intermediate" title="Find the cut">
+Pipes: $S \to A$ 10, $S \to B$ 8, $A \to B$ 4, $A \to T$ 6, $B \to T$ 9. Find the largest flow and a cut that proves it. Which pipe would you extend first?
+
 <ExpandableSolution>
+*Push:* 6 along $S \to A \to T$, 8 along $S \to B \to T$, and 1 along $S \to A \to B \to T$. Then $B \to T$ is full with 9. In total, $6 + 8 + 1 = 15$ arrive.
 
-**Step-by-Step Derivation:**
-Serial flow conservation requires $F = x_{SA} = x_{AB} = x_{BT}$, capped by $F^* = \min\{10, 6, 12\} = 6$. The cut $(\{S, A\}, \{B, T\})$ crosses only $(A, B)$ with capacity $6 = F^*$, certifying optimality by Max-Flow Min-Cut duality.
+*Reach:* $S$ still reaches $A$, because $10 - 7 = 3$ are free, and from there $B$. Not $T$. The cut consists of $A \to T$ and $B \to T$ with $6 + 9 = 15$. So 15 is the largest flow.
 
+*Extend* one of these two. Three more units can reach $A$, and all of them could go on through $A \to T$. So this pipe is worth up to 3 more units. The pipe $S \to B$ is full too, but it is not in the cut: extending it brings nothing.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Hungarian Algorithm First Pass">
-Apply Row Reduction and Column Reduction (Steps 1–2 of the Hungarian Algorithm) to the $3\times 3$ cost matrix $C = \begin{bmatrix} 9 & 11 & 14 \\ 6 & 15 & 13 \\ 12 & 13 & 6 \end{bmatrix}$ and find the optimal assignment cost.
+<Exercise level="Intermediate" title="Three by three">
+Solve the assignment with the costs $\begin{bmatrix} 9 & 11 & 14 \\ 6 & 15 & 13 \\ 12 & 13 & 6 \end{bmatrix}$ by the Hungarian method, and prove the answer.
+
 <ExpandableSolution>
+*Rows:* subtract 9, 6 and 6. *Columns:* the second one has no zero, so subtract 2.
 
-**Intuition & Structural Insight:**
-Row and column subtractions correspond to updating dual variables $(u_i, v_j)$ such that $u_i + v_j \le c_{ij}$ while preserving every permutation's relative ranking.
+$$
+\begin{bmatrix} 0 & 2 & 5 \\ 0 & 9 & 7 \\ 6 & 7 & 0 \end{bmatrix} \to \begin{bmatrix} 0 & 0 & 5 \\ 0 & 7 & 7 \\ 6 & 5 & 0 \end{bmatrix}
+$$
 
-**Step-by-Step Derivation:**
-1. **Row reduction:** Row mins are $[9, 6, 6]$. Subtracting gives:
-   $$\begin{bmatrix} 0 & 2 & 5 \\ 0 & 9 & 7 \\ 6 & 7 & 0 \end{bmatrix}.$$
-2. **Column reduction:** Column mins are $[0, 2, 0]$. Subtracting `2` from Col 2 gives:
-   $$\begin{bmatrix} 0 & 0 & 5 \\ 0 & 7 & 7 \\ 6 & 5 & 0 \end{bmatrix}.$$
-3. **Check independent zeros ($k = 3$!):**
-   - Row 2 has its only zero at **Col 1** $\implies (2, 1)$ with original cost $6$.
-   - Row 1 then takes **Col 2** (`0` in reduced matrix) $\implies (1, 2)$ with original cost $11$.
-   - Row 3 takes **Col 3** $\implies (3, 3)$ with original cost $6$.
-4. **Total cost check:** $6 + 11 + 6 = \mathbf{23}$, matching sum of reductions $(9 + 6 + 6) + 2 = \mathbf{23}$!
+*Zeros:* row 2 has only column 1. Then row 1 takes column 2, and row 3 takes column 3. The cost is $6 + 11 + 6 = 23$.
 
+*Proof:* we subtracted $9 + 6 + 6 + 2 = 23$, and no entry is negative. So no assignment is below 23.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="MST vs. Shortest Path Tree">
-Consider a triangle of cities $\{A, B, C\}$ with undirected fiber costs $c_{AB} = 4, c_{BC} = 4, c_{AC} = 5$. Which edges belong to the MST, and which belong to the Shortest Path Tree rooted at $A$?
+<Exercise level="Advanced" title="One row too many">
+Five trucks go from $S$, some to $A$ and some to $B$. A truck to $A$ costs 10, a truck to $B$ costs 25, and the budget is 100. We want as many trucks as possible at $B$. What does the linear program say, and what is the true answer? Where does the proof of whole numbers break?
+
 <ExpandableSolution>
+*Linear:* $x_A + x_B = 5$ and $10x_A + 25x_B = 100$. So $15x_B = 50$, and $x_B = 3.33$ with $x_A = 1.67$.
 
-**Intuition & Structural Insight:**
-MST minimizes the **sum of edge weights** across the entire spanning network, whereas Shortest Path Tree minimizes **individual path distances** from root $A$.
+*Whole:* $x_B = 3$ and $x_A = 2$ cost $20 + 75 = 95$. With $x_B = 4$ it is $10 + 100 = 110$, too much. So 3. Here rounding down would have worked. With several budgets it often does not.
 
-**Step-by-Step Derivation:**
-- **MST (Kruskal):** Sort edges: $c_{AB} = 4$, $c_{BC} = 4$, $c_{AC} = 5$. Pick $\{A, B\}$ and $\{B, C\}$ for total build cost $4 + 4 = \mathbf{8}$ (skipping $\{A, C\}$ of weight $5$). Notice $A \to C$ through $B$ has path length $4 + 4 = 8 > 5$.
-- **Shortest Path Tree from $A$ (Dijkstra):** Direct edge $\{A, B\}$ reaches $B$ in $4$, and direct edge $\{A, C\}$ reaches $C$ in $5 < 8$, giving total edge cost $4 + 5 = 9$!
-
-**Practical Takeaway:**
-In Telecom and Logistics SaaS, **cable/road construction** uses MST, whereas **live routing/latency** uses Shortest Path Trees.
-
+*The proof* needs columns with at most one $+1$ and one $-1$. The budget adds a third entry, and it is not 1. The matrix $\begin{bmatrix} 1 & 1 \\ 10 & 25 \end{bmatrix}$ has the determinant 15, so corners are whole numbers divided by 15.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Unbalanced Transportation Dummy">
-Three warehouses have supplies $[30, 40, 20]$ and two stores have demands $[50, 35]$. How do you balance the Transportation LP?
-<ExpandableSolution>
+## Where to go next
 
-**Step-by-Step Derivation:**
-Total supply is $30 + 40 + 20 = 90$, while total demand is $50 + 35 = 85$. Because supply exceeds demand by $90 - 85 = 5$ units, add a **Dummy Store** $j = 3$ with demand $d_3 = 5$ and zero shipping costs $c_{i3} = 0$ for $i \in \{1, 2, 3\}$. Now $\sum s_i = \sum d_j = 90$, preserving TUM and integer shipments.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Advanced" title="Breaking Total Unimodularity">
-If you add a single **side constraint** (e.g., total budget $10 x_{SA} + 25 x_{SB} \le 100$) to a Min-Cost Flow LP, are LP vertices still guaranteed to be integer?
-<ExpandableSolution>
-
-**Intuition & Structural Insight:**
-**No!** Adding an arbitrary budget row or a multi-commodity bundle capacity destroys the $+1/-1$ node-arc incidence structure, allowing basis determinants $|\det(B)| \ge 2$ and fractional vertices.
-
-**Step-by-Step Counterexample:**
-Combine source balance $x_{SA} + x_{SB} = 5$ with tight budget $10 x_{SA} + 25 x_{SB} = 100$:
-$$B = \begin{bmatrix} 1 & 1 \\ 10 & 25 \end{bmatrix} \implies \det(B) = 25 - 10 = 15 \neq \pm 1.$$
-Solving gives fractional vertex $(x_{SA}, x_{SB}) = (5/3, 10/3) \approx (1.667, 3.333)$, proving explicit `Integer` variables and MILP Branch-and-Bound are required once side constraints enter.
-
-</ExpandableSolution>
-</Exercise>
+- <Ref to="APP-04" /> uses networks for projects and machines.
+- <Ref to="BIG-01" /> treats networks with several goods.
+- <Ref to="BIG-06" /> is about tours, where a route must visit *every* place. That small change makes the problem hard.
+- The book by Ahuja, Magnanti and Orlin<Cite source="ahuja-magnanti-orlin-1993" /> covers all of this in depth.

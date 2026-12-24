@@ -1,0 +1,8 @@
+# Saved by "npm run code". Do not edit. 16ee203076d9ad89
+x^2 + 3|x - 1|       convex
+log(1 + x)           concave
+max(20x, 30x - 400)  convex
+min(3x, 2x + 100)    concave
+sqrt(1 + x^2)        quasiconvex
+length of (1, x)     convex
+x^2 >= 4: Problem does not follow DCP rules. Specifically:

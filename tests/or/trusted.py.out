@@ -1,4 +1,4 @@
-# Saved by "npm run trusted". Do not edit. 1f21933d94e49818
+# Saved by "npm run trusted". Do not edit. 3d36266d37cdbf2d
 {"kind":"fraction","a":"237/17","b":"359/23","sum":"11554/391","difference":"-652/391","product":"85083/391","quotient":"5451/6103","floor":13,"ceil":14,"order":-1,"float":13.941176470588236}
 {"kind":"fraction","a":"307/54","b":"17/2","sum":"383/27","difference":"-76/27","product":"5219/108","quotient":"307/459","floor":5,"ceil":6,"order":-1,"float":5.685185185185185}
 {"kind":"fraction","a":"71","b":"38/25","sum":"1813/25","difference":"1737/25","product":"2698/25","quotient":"1775/38","floor":71,"ceil":71,"order":1,"float":71.0}
@@ -1249,3 +1249,303 @@
 {"kind":"signed","goal":"min","c":[-3,7,9,5],"rows":[[[-4,8,0,0],">=",0],[[0,0,8,0],"<=",2]],"signs":[">=0",">=0","free","free"],"status":"unbounded","value":null}
 {"kind":"signed","goal":"min","c":[-5,5,-1,6],"rows":[[[0,0,0,2],">=",28],[[-1,0,0,0],"=",9.0],[[4,0,9,0],"<=",17.0],[[1,0,0,5],"=",0]],"signs":["<=0","<=0",">=0","free"],"status":"infeasible","value":null}
 {"kind":"signed","goal":"max","c":[8],"rows":[[[3],"<=",-12],[[1],">=",-9],[[4],"<=",-17]],"signs":["<=0"],"status":"optimal","value":-34.0}
+{"kind":"formula","text":"square(sqrt(inv(p) - 2))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"min(inv(x), 1)","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"min(log(x), abs(p)) - 0.5 * (square(x))","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"abs(norm(x, x) - 2 + 4)","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"2 * (square(p)) + 0.5 * (x + x)","bend":"convex","sign":"unknown"}
+{"kind":"formula","text":"max(-3 * (x), 1)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"0.5 * (abs(norm(x, p))) - 2","bend":"convex","sign":"unknown"}
+{"kind":"formula","text":"p - 2","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"inv(min(log(x), log(x)))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"square(log(abs(abs(p))))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"2 * (max(min(0.5 * (x), 1), inv(log(p))))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"2 * (x)","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"exp(sqrt(square(p + 4)))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"0.5 * (2 * (0.5 * (p) - 2 * (x)))","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"square(exp(x - x))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"-3 * (p)","bend":"straight","sign":"minus"}
+{"kind":"formula","text":"log(sqrt(p))","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"abs(-3 * (x - x))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"sqrt(min(2 * (p), 1))","bend":"concave","sign":"plus"}
+{"kind":"formula","text":"sqrt(square(exp(p)) + 1)","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"abs(max(p, 1))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"sqrt(-3 * (-3 * (x)))","bend":"concave","sign":"plus"}
+{"kind":"formula","text":"exp(abs(sqrt(square(x))))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"min(square(2 * (x) - abs(p)), 2 * (x + 2 - 2))","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"0.5 * (2 * (inv(p)) + 3)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"min(abs(x - 1), inv(max(x, 1)))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"2 * (x)","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"log(max(x, x))","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"exp(2 * (0.5 * (x - p)))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"2 * (x) - 3 + 3 - 3","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"norm(exp(x), exp(p))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"-3 * (log(min(log(x), abs(x))))","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"0.5 * (2 * (x))","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"exp(norm(p + 4, 1))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"min(log(log(log(x))), 1)","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"square(max(p, p))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"0.5 * (x)","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"norm(x, 1)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"inv(p)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"min(2 * (p), max(p, x))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"max(x, x)","bend":"convex","sign":"unknown"}
+{"kind":"formula","text":"sqrt(x)","bend":"concave","sign":"plus"}
+{"kind":"formula","text":"abs(exp(square(p) - 2))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"0.5 * (max(-3 * (x - 4), max(x, x) + 2))","bend":"convex","sign":"unknown"}
+{"kind":"formula","text":"norm(square(x), 1)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"-3 * (norm(p, 1) - 3)","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"min(x - 2, max(x, x))","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"abs(x - 1) + max(p, x) - max(p, x) - 4","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"2 * (square(p) + min(x, p))","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"max(x, p) + inv(x)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"min(max(0.5 * (x), 1), min(min(x, 1), 1))","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"min(inv(x), exp(x))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"inv(0.5 * (exp(p)))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"square(x)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"0.5 * (square(inv(x)))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"-3 * (min(p, 1))","bend":"convex","sign":"minus"}
+{"kind":"formula","text":"log(log(x) + log(x)) + exp(min(log(p), -3 * (x)))","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"sqrt(x)","bend":"concave","sign":"plus"}
+{"kind":"formula","text":"2 * (norm(sqrt(p - 3), 1))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"sqrt(x + 1)","bend":"concave","sign":"plus"}
+{"kind":"formula","text":"x + 1 - 2 * (x)","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"exp(p - p)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"max(square(inv(exp(x))), 1)","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"abs(square(max(x, 1)))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"inv(abs(p))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"square(min(sqrt(p), 1)) - 3","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"square(x)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"p - 4 - 3","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"2 * (abs(sqrt(x)))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"-3 * (max(x, x))","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"abs(log(x) + sqrt(x))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"inv(x)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"exp(sqrt(x - p))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"exp(max(x, p))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"exp(x)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"exp(p)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"inv(log(max(x, x)))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"square(x)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"abs(x)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"log(sqrt(exp(p)) + 1)","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"max(exp(sqrt(x)) + x - 1 - log(x), 1)","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"x + 1 + 2 * (x)","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"square(-3 * (p))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"square(2 * (x + x))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"-3 * (2 * (p) - p - x)","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"sqrt(inv(inv(p)))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"-3 * (min(x, x))","bend":"convex","sign":"unknown"}
+{"kind":"formula","text":"log(x)","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"exp(-3 * (abs(p)))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"inv(exp(abs(p)))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"2 * (abs(x))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"2 * (-3 * (square(p)))","bend":"concave","sign":"minus"}
+{"kind":"formula","text":"square(inv(p) + p + x)","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"-3 * (x)","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"norm(min(exp(sqrt(x)), 1), -3 * (min(x - 4, inv(x))))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"-3 * (2 * (x))","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"max(0.5 * (0.5 * (x)) - 4, 1)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"inv(max(exp(0.5 * (p)), 2 * (sqrt(x))))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"2 * (norm(0.5 * (x), 0.5 * (x)))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"0.5 * (square(x + 1))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"0.5 * (0.5 * (square(p)))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"square(x)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"square(x - x) - inv(x) + sqrt(x)","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"abs(-3 * (abs(square(p))))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"square(-3 * (norm(p, 1))) + exp(max(x, 1) + norm(x, x))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"sqrt(x) - 1 - 3","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"abs(-3 * (log(x))) - 1","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"square(exp(p))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"sqrt(sqrt(max(x, x))) - 2","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"exp(-3 * (-3 * (p)) + 2)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"square(0.5 * (abs(x))) + 3","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"max(exp(p - x), 1)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"p - x","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"min(abs(x), -3 * (p))","bend":"unknown","sign":"minus"}
+{"kind":"formula","text":"2 * (exp(p) - 1)","bend":"convex","sign":"unknown"}
+{"kind":"formula","text":"inv(p)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"abs(norm(x, p))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"min(x - 2, -3 * (x)) + x + p - sqrt(x)","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"2 * (p)","bend":"straight","sign":"plus"}
+{"kind":"formula","text":"norm(p, x)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"0.5 * (p)","bend":"straight","sign":"plus"}
+{"kind":"formula","text":"x + x","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"-3 * (x)","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"sqrt(max(0.5 * (x), max(x, x)))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"exp(sqrt(x))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"x - x","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"2 * (abs(norm(exp(x), 1)))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"0.5 * (-3 * (p) - 1)","bend":"straight","sign":"minus"}
+{"kind":"formula","text":"inv(-3 * (2 * (x))) - 1","bend":"convex","sign":"unknown"}
+{"kind":"formula","text":"max(0.5 * (log(abs(x))), 1)","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"max(max(p, 1), 2 * (p))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"max(sqrt(square(x) + square(p)), 2 * (2 * (0.5 * (x))))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"max(abs(-3 * (p)), norm(log(p), p - 4))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"norm(square(inv(x)) - norm(p, 1) + x + p, max(square(norm(x, 1)), 1))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"min(max(p - x, 1), 1)","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"0.5 * (log(abs(x)))","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"0.5 * (x)","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"p + 4","bend":"straight","sign":"plus"}
+{"kind":"formula","text":"min(abs(exp(sqrt(p))), inv(inv(2 * (x))))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"log(x)","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"inv(x) - p - p","bend":"convex","sign":"unknown"}
+{"kind":"formula","text":"abs(x) - x - x + 4","bend":"convex","sign":"unknown"}
+{"kind":"formula","text":"-3 * (0.5 * (p))","bend":"straight","sign":"minus"}
+{"kind":"formula","text":"inv(min(p, x) - 3)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"abs(abs(square(p + 3)))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"inv(min(log(p), inv(x)) + 2)","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"min(square(x) - 2, 1)","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"min(inv(inv(x)), exp(p + 3))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"p - 3 + sqrt(x) - 3 + 2","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"sqrt(x - x)","bend":"concave","sign":"plus"}
+{"kind":"formula","text":"0.5 * (x)","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"abs(max(p, 1))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"max(square(2 * (x)) + 1, -3 * (sqrt(x - p)))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"log(x)","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"max(0.5 * (log(p)), norm(p + 3, sqrt(x)))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"square(square(x))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"abs(min(-3 * (x), 1))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"square(x)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"sqrt(x + x) + 4","bend":"concave","sign":"plus"}
+{"kind":"formula","text":"0.5 * (abs(log(p)))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"norm(square(min(p, 1)), 1)","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"inv(abs(exp(sqrt(x))))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"x + x","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"inv(2 * (x))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"2 * (abs(inv(x)))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"0.5 * (p)","bend":"straight","sign":"plus"}
+{"kind":"formula","text":"exp(min(2 * (sqrt(x)), 0.5 * (x) + x + p))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"-3 * (x)","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"2 * (x) - exp(x)","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"-3 * (log(p))","bend":"convex","sign":"unknown"}
+{"kind":"formula","text":"0.5 * (-3 * (x))","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"exp(0.5 * (x))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"norm(-3 * (x - 3), 1)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"square(2 * (max(x, 1)))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"exp(x - 4)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"inv(abs(inv(x + x)))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"log(-3 * (p))","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"0.5 * (norm(x, 1))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"sqrt(p + p)","bend":"concave","sign":"plus"}
+{"kind":"formula","text":"x - x - 2 * (x)","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"2 * (max(inv(x), 1))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"max(exp(x), 0.5 * (p)) + 4","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"x + x","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"0.5 * (sqrt(exp(0.5 * (x))))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"min(x, 1)","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"abs(abs(x))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"max(p, x)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"-3 * (x + 4)","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"log(inv(x) + 4)","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"abs(square(min(x, 1)))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"2 * (inv(exp(x)))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"abs(abs(p))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"0.5 * (-3 * (x))","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"min(log(x) + 3, abs(x + p)) + 2","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"min(x, 1)","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"min(p, 1)","bend":"concave","sign":"plus"}
+{"kind":"formula","text":"0.5 * (p) + norm(p, 1)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"0.5 * (exp(abs(p)))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"exp(p)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"inv(square(norm(x, 1)))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"sqrt(norm(p, p))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"min(norm(min(inv(x), 1), 0.5 * (p + x)), 1)","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"x + x","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"abs(min(x + 2 - square(p), sqrt(abs(x))))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"sqrt(2 * (p))","bend":"concave","sign":"plus"}
+{"kind":"formula","text":"inv(x)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"x + 2","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"sqrt(x - 4)","bend":"concave","sign":"plus"}
+{"kind":"formula","text":"log(x)","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"abs(p)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"exp(abs(0.5 * (exp(x))))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"norm(norm(x, x), 1)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"inv(x)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"0.5 * (norm(-3 * (x - 3), 2 * (x) + 4))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"abs(exp(sqrt(p)))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"2 * (x + x)","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"max(square(x - 3 - 3), 1)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"log(exp(2 * (x)))","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"log(log(x))","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"abs(p)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"0.5 * (square(0.5 * (p)))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"log(p + x) - -3 * (exp(x))","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"p + x + p - x","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"max(x, 1) + 1","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"2 * (log(inv(min(x, x))))","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"max(norm(max(-3 * (x), 1), 1), 1)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"p - x - 3","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"norm(inv(2 * (x) - max(p, 1)), 1)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"sqrt(min(x, 1))","bend":"concave","sign":"plus"}
+{"kind":"formula","text":"p + p","bend":"straight","sign":"plus"}
+{"kind":"formula","text":"log(x) - 1","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"2 * (abs(p))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"exp(x)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"square(inv(square(p) + max(p, x)))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"square(x)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"max(p, 1)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"min(abs(x), inv(p)) - 4","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"0.5 * (x + p)","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"norm(p, x)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"2 * (exp(p - 3)) - min(norm(0.5 * (x), 0.5 * (x)), 1)","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"abs(square(log(x)))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"log(log(x))","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"max(log(x), 1)","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"0.5 * (log(p - p + 4))","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"min(norm(x, x), x + p)","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"max(x, p)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"inv(-3 * (p))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"norm(log(2 * (p) + abs(x)), max(max(min(x, x), x - x), 1))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"min(x, 1)","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"2 * (inv(sqrt(p)))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"max(max(log(sqrt(x)), log(x) - 4), 1)","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"abs(p + 2)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"x + 3","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"x - x","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"abs(abs(-3 * (x)))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"norm(abs(log(p)), 1)","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"p - 3","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"log(abs(x + 3))","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"p - x","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"min(abs(x), x - 3)","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"0.5 * (abs(log(square(x))))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"norm(2 * (p + 3), 1) + abs(sqrt(p - 2))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"0.5 * (log(x)) - inv(log(x))","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"log(-3 * (p) + 4)","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"p - 1","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"2 * (2 * (x))","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"norm(square(x + 1), min(x - p, sqrt(x))) + inv(-3 * (x + p))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"inv(x - 2 + square(x)) + log(2 * (x) + 2)","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"-3 * (sqrt(log(x + 1)))","bend":"convex","sign":"minus"}
+{"kind":"formula","text":"max(abs(p), x + 4) - 2","bend":"convex","sign":"unknown"}
+{"kind":"formula","text":"sqrt(square(x)) + 3 - 3","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"max(2 * (x), 1)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"inv(log(x))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"sqrt(p)","bend":"concave","sign":"plus"}
+{"kind":"formula","text":"0.5 * (p + x) - abs(x + p)","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"0.5 * (inv(square(p)))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"square(square(x))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"sqrt(x)","bend":"concave","sign":"plus"}
+{"kind":"formula","text":"x - x","bend":"straight","sign":"unknown"}
+{"kind":"formula","text":"log(x)","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"min(sqrt(p), 1)","bend":"concave","sign":"plus"}
+{"kind":"formula","text":"0.5 * (log(norm(-3 * (x), 1)))","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"log(x)","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"log(x + 1)","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"min(p, 1)","bend":"concave","sign":"plus"}
+{"kind":"formula","text":"2 * (min(sqrt(x), max(x, x)))","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"0.5 * (inv(abs(x) + 1))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"log(p) - p + 3 - 2","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"-3 * (min(norm(x + x, 0.5 * (x)), 1))","bend":"unknown","sign":"minus"}
+{"kind":"formula","text":"log(log(2 * (x - 3)))","bend":"concave","sign":"unknown"}
+{"kind":"formula","text":"log(square(2 * (sqrt(x))))","bend":"unknown","sign":"unknown"}
+{"kind":"formula","text":"abs(log(x))","bend":"unknown","sign":"plus"}
+{"kind":"formula","text":"2 * (exp(2 * (inv(x))))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"square(x)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"norm(x, p)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"0.5 * (abs(-3 * (2 * (x))))","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"sqrt(p - 1)","bend":"concave","sign":"plus"}
+{"kind":"formula","text":"inv(x)","bend":"convex","sign":"plus"}
+{"kind":"formula","text":"sqrt(-3 * (x - p))","bend":"concave","sign":"plus"}
+{"kind":"formula","text":"norm(2 * (x), sqrt(x))","bend":"unknown","sign":"plus"}

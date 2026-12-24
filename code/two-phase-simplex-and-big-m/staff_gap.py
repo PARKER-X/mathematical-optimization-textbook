@@ -13,11 +13,16 @@ agency = [model.addVariable(lb=0, ub=free) for free in agency_free]
 gap = [model.addVariable(lb=0) for _ in NIGHTS]
 for t in range(7):
     model.addConstr(own[t] + agency[t] + gap[t] >= needed[t])
-model.minimize(sum(200 * own[t] + 300 * agency[t] + GAP * gap[t] for t in range(7)))
+model.minimize(sum(
+    200 * own[t] + 300 * agency[t] + GAP * gap[t] for t in range(7)
+))
 
 value = model.getSolution().col_value
 for t, night in enumerate(NIGHTS):
     missing = value[gap[t].index]
     note = f"  {missing:.0f} still to find" if missing > 0 else ""
-    print(f"{night}  {value[own[t].index]:.0f} own  {value[agency[t].index]:.0f} agency{note}")
-print("nurses cost", sum(200 * value[own[t].index] + 300 * value[agency[t].index] for t in range(7)))
+    called = value[own[t].index], value[agency[t].index]
+    print(f"{night}  {called[0]:.0f} own  {called[1]:.0f} agency{note}")
+wages = [200 * value[own[t].index] + 300 * value[agency[t].index]
+         for t in range(7)]
+print("nurses cost", sum(wages))

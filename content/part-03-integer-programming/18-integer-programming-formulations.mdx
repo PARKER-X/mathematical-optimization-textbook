@@ -1,201 +1,425 @@
 ---
 id: IP-03
-title: "Integer Programming Formulations"
+title: "The Classic Integer Models"
 slug: "integer-programming-formulations"
-description: "Canonical ILP/MILP templates: Knapsack, Set Covering, Set Packing, Set Partitioning, Assignment, Facility Location, Lot Sizing, and Capital Budgeting."
+description: "A truck to load, stations to build, exams to schedule. Behind thousands of business questions are about eight models. Learn to hear them in what people say, to write them down, and to know what makes each one easy or hard."
 learningObjectives:
-  - "Formulate Knapsack, Set Covering, Assignment, and Fixed-Charge Facility Location."
-  - "Distinguish Set Covering (>= 1), Set Packing (<= 1), and Set Partitioning (= 1)."
-  - "Implement a complete Facility Location MILP in Python."
+  - "Hear a knapsack, a covering, a packing or a location problem in a business request."
+  - "Write each classic model with its variables, objective and limits."
+  - "Solve a small instance by hand and give a bound for it."
+  - "Know which of the models are easy, which are hard, and where the difficulty comes from."
 prerequisites:
   - "[[IP-02|title]]"
 ---
 
-## 1. The Core MILP Archetypes
+## The same questions again and again
 
-1. **0-1 Knapsack:** $\max \sum v_i z_i$ s.t. $\sum w_i z_i \le W, \; z_i \in \{0,1\}$.
-2. **Set Covering / Packing / Partitioning:** $\sum_{j : i \in S_j} z_j \ge 1$ (cover), $\le 1$ (pack), $= 1$ (partition).
-3. **Capacitated Facility Location:**
+An experienced modeler seldom starts with an empty page. A customer tells a long story about ambulances, and after two minutes the modeler thinks: "this is covering." Then half of the work is done. The model has a known form. Its difficulties are known. There are methods for it, and people have made its mistakes before.
+
+This chapter teaches you to hear the model in the story. There are eight of them, and each gets the same treatment: how people ask for it, how to write it down, a small instance, and the catch. Most real problems are one of these with extra rules, or two of them together.
+
+Try five of them before you read about them. Click to make a plan, and see how good you are.
+
+<ClassicModelsViz />
+
+## Knapsack: a limited space and too many wishes
+
+*How it sounds.* "We have a budget of 5 million and forty project proposals." "The truck has room for 50 units. What do we load?" "Which jobs fit into tonight's shift?"
+
+Each item $i$ has a value $v_i$ and a size $w_i$. There is room for $W$. Let $z_i$ be 1 if we take item $i$:
+
+$$
+\begin{aligned}
+\max \quad & \sum_i v_iz_i \\
+\text{subject to} \quad & \sum_i w_iz_i \le W \\
+& z_i \in \{0, 1\}
+\end{aligned}
+$$
+
+There is one single limit, and yet the problem is hard in general. Everybody's first idea is to take first what is worth most for its size.
+
+<WorkedExample label="best-ratio" title="The best ratio is not the best plan">
+There are three crates and room for 50. They are worth 60, 100 and 120, and their sizes are 10, 20 and 30.
+
+*By ratio.* Per unit of room they are worth 6, 5 and 4. So take the first and the second. Together they are worth 160 and need 30. The third does not fit into the remaining 20.
+
+*Better:* leave out the one with the best ratio. The second and the third fill the truck exactly and are worth 220.
+
+*What went wrong?* The rule fills the truck well at the start and leaves a hole at the end. With large items, the hole is what matters.
+</WorkedExample>
+
+The rule is still useful. It solves the relaxation, and so it gives a bound without any solver.
+
+<Theorem label="knapsack-relaxation" title="With fractions, the ratio rule is right">
+In the relaxation of the knapsack problem, where $0 \le z_i \le 1$, it is best to take the items in the order of $v_i/w_i$, largest first, until the room is full. Then at most one item is taken in part.
+</Theorem>
+
+<Proof>
+Take any plan in which some item $j$ is taken in part or not at all, although an item $k$ with a smaller ratio has $z_k > 0$. Give a little room $\varepsilon$ from $k$ to $j$. The plan loses $\varepsilon v_k/w_k$ and wins $\varepsilon v_j/w_j$, which is more. So that plan was not the best. In the best plan, therefore, every item with a better ratio is full before the next one starts. (Items with equal ratios can be ordered in any way.) Only the item at which the room ends can be taken in part.
+</Proof>
+
+For the three crates, the relaxation is worth $60 + 100 + 120 \times 20/30 = 240$. So no plan can be worth more than 240, and we have one with 220.
+
+For whole numbers and moderate sizes there is an exact method that is just as short. Keep a table that says, for each amount of room from 0 to $W$, the best value with the items seen so far. Each new item either stays out, or it uses its size and adds its value to the best plan for the rest.
+
+<PythonCode file="knapsack_two_ways.py" />
+
+The table has $W$ columns, and each item passes over it once. With a room of 50 that is nothing. With a budget in cents it is a table with hundreds of millions of columns. <Ref to="DYN-01" /> explains this way of thinking.
+
+*Relatives.* With several limits, such as money, staff and floor space, it is called *capital budgeting*. If items come in groups and you may take one of each group, it is a *multiple-choice knapsack*, and one of the exercises is about it.
+
+## Covering, packing, partitioning
+
+*How it sounds.* "Every district must have an ambulance nearby." "Every flight needs a crew." "Two bookings cannot share the hall."
+
+These three models share one picture. There are things that need attention: districts, flights, hours. And there are options, each of which takes care of several things at once. Let $z_j$ be 1 if option $j$ is chosen, with cost or value $c_j$. For each thing $i$, add up the options that contain it:
+
+| Model | For each thing $i$ | Goal | Example |
+| :--- | :--- | :--- | :--- |
+| Covering | $\sum_{j \ni i} z_j \ge 1$ | cheapest | ambulances |
+| Packing | $\sum_{j \ni i} z_j \le 1$ | most valuable | bookings |
+| Partitioning | $\sum_{j \ni i} z_j = 1$ | cheapest | crews |
+
+(The sign $j \ni i$ reads "all options $j$ that contain $i$".)
+
+<WorkedExample label="fire-stations" title="Fire stations for four districts">
+Station 1 can reach districts 1 and 2, and it costs 10. Station 2 reaches 2, 3 and 4 and costs 14. Station 3 reaches 1 and 4 and costs 9. One limit for each district:
+
+$$
+\begin{aligned}
+\text{district 1:} \quad & z_1 + z_3 \ge 1 \\
+\text{district 2:} \quad & z_1 + z_2 \ge 1 \\
+\text{district 3:} \quad & z_2 \ge 1 \\
+\text{district 4:} \quad & z_2 + z_3 \ge 1
+\end{aligned}
+$$
+
+*Look for things that only one option can do.* District 3 can only be reached by station 2, so $z_2 = 1$. This also takes care of districts 2 and 4. What remains is district 1, by station 1 for 10 or by station 3 for 9. So build 2 and 3, for 23.
+
+Solvers do the same before they start. Two more such rules help by hand: an option that reaches nothing new can be left out, and a district whose limit is implied by another one can be forgotten.
+</WorkedExample>
+
+*The catch.* The relaxation of a covering problem can be weak. In the figure it promises 24, while the best plan costs 28. Three things of which each pair has an option show it most clearly: take a half of each option, and everything is covered for 1.5, but whole plans need 2.
+
+*A happy exception.* If each option covers things that lie next to each other in a row, such as hours in a day, the relaxation always has a whole best plan. So booking one hall, or covering a day with shifts without breaks, is a linear program. The matrix has all its ones in a row, and <Ref to="NET-01" /> tells why this helps.
+
+*Where the options come from.* For crews, an option is a complete tour: fly out, fly on, come back, within the rules for rest. There can be millions of them. One does not write them all down. <Ref to="BIG-01" /> generates only the useful ones. The model stays as simple as here, because all the complicated rules went into the options. Remember this trick. It is one of the best in this book.
+
+## Assignment: one to one
+
+*How it sounds.* "Who does which job?" "Which gate for which plane?"
+
+Let $x_{ij}$ be 1 if person $i$ does job $j$, at cost $c_{ij}$. Each person does one job, and each job has one person:
+
+$$
+\begin{aligned}
+\min \quad & \sum_i\sum_j c_{ij}x_{ij} \\
+\text{subject to} \quad & \sum_j x_{ij} = 1 \quad \text{(each } i) \\
+& \sum_i x_{ij} = 1 \quad \text{(each } j) \\
+& x_{ij} \ge 0
+\end{aligned}
+$$
+
+There is no rule that $x$ must be whole, and that is no mistake. This model always has a whole best plan. It is a linear program, and a very quick one even with thousands of people.
+
+*The catch.* The gift is lost as soon as you add a rule that ties assignments together. "Each machine has 40 hours, and jobs take different times" makes it a *generalized assignment problem*, which contains a knapsack for each machine. It is hard. So look at your extra rules one by one, and ask for each whether you really need it.
+
+## Bin packing: how few boxes?
+
+*How it sounds.* "How many trucks do we need tonight?" "How many boards of 6 meters for this list of pieces?" "How many servers for these programs?"
+
+Items of size $w_i$ go into bins that hold $W$. Use as few bins as possible. Let $y_b$ be 1 if bin $b$ is used, and $x_{ib}$ be 1 if item $i$ goes there:
+
+$$
+\begin{aligned}
+\min \quad & \sum_b y_b \\
+\text{subject to} \quad & \sum_b x_{ib} = 1 \quad \text{(each } i) \\
+& \sum_i w_ix_{ib} \le Wy_b \quad \text{(each } b) \\
+& x_{ib}, y_b \in \{0, 1\}
+\end{aligned}
+$$
+
+<WorkedExample label="bins" title="Six parcels, three boxes">
+The boxes hold 10 kg, and the parcels weigh 5, 4, 3, 7, 6 and 5 kg, in the order of their arrival.
+
+*A bound.* Together they weigh 30 kg, so at least 3 boxes are needed. This is all that the relaxation says too.
+
+*First fit.* Put each parcel into the first box where it fits. The boxes become 5 + 4, then 3 + 7, then 6, then 5. That is 4 boxes.
+
+*First fit, largest first.* Sort them: 7, 6, 5, 5, 4, 3. Now the boxes become 7, then 6, then 5 + 5. The 4 goes to the 6, and the 3 to the 7. Three boxes, and all of them full.
+
+The bound says 3, so this is the best. Large things first and small things into the gaps: every person who has packed a car knows this. Here a bound turns the good habit into a proof.
+</WorkedExample>
+
+*The catch.* The boxes are all alike. Exchange the contents of two of them, and you have a "new" plan that is the same as before. With 10 boxes there are $10! = 3{,}628{,}800$ copies of each plan, and a search may look at many of them. This is called *symmetry*. <Ref to="IP-08" /> shows how to remove it. And for long lists with few different sizes, there is a much better model whose options are complete ways to fill a box, just as with the crews.
+
+## Facility location: rent or drive
+
+*How it sounds.* "How many warehouses do we need, and where?" "Which machines do we buy?" "Where should our servers stand?"
+
+Few sites mean low rent and long ways. Many sites mean the opposite. Site $i$ has a fixed cost $f_i$ and a capacity $K_i$. Customer $j$ needs $d_j$, and a unit costs $c_{ij}$ from site $i$. Let $y_i$ be 1 if site $i$ is open, and $x_{ij}$ be the amount that it sends to customer $j$.
 
 <EquationBlock
-  tex="\min \sum_i f_i y_i + \sum_{i,j} c_{ij} x_{ij} \quad \text{s.t.} \quad \sum_i x_{ij} = d_j, \quad \sum_j x_{ij} \le K_i y_i, \quad y_i \in \{0,1\}"
+  tex="\begin{aligned} \min \quad & \sum_i f_iy_i \\ & \quad + \sum_i\sum_j c_{ij}x_{ij} \\ \text{s.t.} \quad & \sum_i x_{ij} = d_j \\ & \sum_j x_{ij} \le K_iy_i \\ & x_{ij} \ge 0, \quad y_i \in \{0, 1\} \end{aligned}"
   label="facility-location"
-  caption="Capacitated Facility Location MILP."
+  caption="Facility location with capacities."
 />
 
-> **Connecting Knapsack & Facility Location:** Notice how **Knapsack** and **Facility Location** share the exact same binary backbone: both choose binary selection switches $y_i \in \{0, 1\}$ under capacity limits, while <Ref to="#facility-location" /> attaches continuous freight flows $x_{ij} \ge 0$ gated by $K_i y_i$ (solved end-to-end in Python in <Ref to="SOL-03" /> and Case Study <Ref to="CASE-02" />).
+There is one limit of the first kind for each customer and one of the second kind for each site. The amounts need not be whole. Only the switches are. Once they are fixed, the rest is a linear program.
 
-## 2. Worked Examples & Python Solver
+<WorkedExample label="three-warehouses" title="Three warehouses, four customers">
+Opening costs 400, 350 and 450 USD. The capacities are 60, 50 and 70 units. The customers need 25, 30, 20 and 25, together 100. The costs per unit are in the program below.
 
-<WorkedExample title="Set Covering Fire Stations">
-A city has 4 neighborhoods ($N_1 \dots N_4$) and 3 candidate station sites covering subsets $S_1 = \{N_1, N_2\}$, $S_2 = \{N_2, N_3, N_4\}$, $S_3 = \{N_1, N_4\}$ with costs $10, 14, 9$. Minimize $\sum c_j z_j$ s.t. $z_1 + z_3 \ge 1$, $z_1 + z_2 \ge 1$, $z_2 \ge 1$, $z_2 + z_3 \ge 1$. Since $z_2 \ge 1 \implies z_2 = 1$, only $N_1$ remains uncovered: pick $z_3 = 1$ (cost $9 < 10$) for total cost $14 + 9 = 23$!
-</WorkedExample>
+*First the switches.* No single warehouse has room for 100, so at least two must open. That leaves four combinations, and for each of them the cheapest deliveries are a small linear program:
 
-<WorkedExample label="lot-sizing" title="Multi-Period Lot-Sizing MILP from Scratch">
-#### 1. Operational Problem
-A manufacturer plans production over $T$ weeks to meet known demand $d_t$ at minimum setup ($K_t$), unit production ($c_t$), and inventory holding ($h_t$) cost.
+| Open | Rent | Deliveries | Together |
+| :--- | ---: | ---: | ---: |
+| first, second | 750 | 415 | 1,165 |
+| second, third | 800 | 375 | 1,175 |
+| first, third | 850 | 385 | 1,235 |
+| all three | 1,200 | 350 | 1,550 |
 
-#### 2. Step-by-Step Formulation
-1. **Decision Variables:** $x_t \ge 0$ (units made in week $t$), $I_t \ge 0$ (ending inventory), and $y_t \in \{0, 1\}$ ($1$ if factory line runs in week $t$).
-2. **Inventory Flow Balance:** Ending inventory equals prior inventory plus production minus demand: $I_t = I_{t-1} + x_t - d_t$.
-3. **Tight Setup Linking:** You can only produce if $y_t = 1$, and never more than total remaining demand: $x_t \le \left(\sum_{k=t}^T d_k\right) y_t$.
-</WorkedExample>
-
-<PythonCode file="knapsack_pulp.py" />
-
-<WorkedExample title="Capacitated Facility Location Instance (Eq. [[#facility-location|number]])">
-Suppose $3$ candidate warehouses have fixed opening costs $f = [400, 350, 450]$ USD and capacities $K = [60, 50, 70]$ units, serving $4$ customers with demands $d = [25, 30, 20, 25]$ (total demand $100$) and unit shipping costs $c_{ij}$. Opening Warehouses $0$ and $1$ ($y^* = [1, 1, 0]$, fixed cost $400 + 350 = 750$) provides capacity $60 + 50 = 110 \ge 100$; shipping $(25, 25)$ from Warehouse $0$ to Customers $\{0, 3\}$ ($25(4) + 25(5) = 225$) and $(30, 20)$ from Warehouse $1$ to Customers $\{1, 2\}$ ($30(3) + 20(5) = 190$) yields total minimum cost **$750 + 415 = 1165$ USD** (beating $\{1, 2\}$ at $800 + 375 = 1175$ and $\{0, 2\}$ at $850 + 385 = 1235$).
+The first two are only 10 USD apart. Before you sign a lease for years, ask how sure the numbers are.
 </WorkedExample>
 
 <PythonCode file="facility_location_pulp.py" />
 
-<NumericCheck
-  prompt="In knapsack_pulp.py above (values=[60, 100, 120], weights=[10, 20, 30], capacity=50), what is the optimal 0-1 Knapsack value?"
-  answer={220}
-  hint="Compare {0,1} (160), {0,2} (180), and {1,2} (weight 20+30=50)."
-  explanation="Items 1 and 2 have weight 20 + 30 = 50 <= 50 and total value 100 + 120 = 220."
-/>
+Look at the last limits in the program, with the names `Link`. They say that a site which is closed sends nothing to customer $j$, and that no customer gets more than it needs. For whole plans they add nothing, since the capacity limit says the same. But the relaxation without them is worth 1,015.95, and with them 1,065. That is a better bound for nothing, and <Ref to="IP-05" /> explains why.
+
+*Without capacities* the model gets simpler: each customer goes to the cheapest open site. That is the version in the figure.
+
+*The catch.* It is seldom in the model. The distances are easy to get. The fixed costs, the demand in five years, and the reasons why a site is politically impossible are not. <Ref to="CASE-02" /> works through a complete case.
+
+## Lot sizing: make it now or make it often
+
+*How it sounds.* "Changing the machine over takes half a day. How much do we make each time?" "How often should we order?"
+
+Each week $t$ has a demand $d_t$. A setup costs $K$, each unit costs $c_t$ to make, and a unit in stock costs $h$ a week. Let $x_t$ be the amount made, $s_t$ the stock at the end of the week, and $y_t$ be 1 if there is a setup:
+
+$$
+\begin{aligned}
+\min \quad & \sum_t (Ky_t + c_tx_t + hs_t) \\
+\text{subject to} \quad & s_{t-1} + x_t = d_t + s_t \\
+& x_t \le M_ty_t \\
+& x_t, s_t \ge 0, \quad y_t \in \{0, 1\}
+\end{aligned}
+$$
+
+The first limit is a balance: what was there and what is made is either used or kept. In the second, $M_t$ is the demand that is still to come, $d_t + d_{t+1} + \dots$, because nobody makes more than can still be sold.
+
+<Theorem label="empty-stock" title="Set up only when the stock is empty">
+If a unit costs the same to make in every week and $h > 0$, then in a best plan no week has both a setup with production and stock left from the week before.
+</Theorem>
+
+<Proof>
+Suppose that a best plan has $x_t > 0$ and $s_{t-1} > 0$. Some of this stock was made in an earlier week. Make one small amount less then, and the same amount more in week $t$. The setup in week $t$ is paid anyway, making costs the same, and nothing is missing, because the amount was still in stock at the start of week $t$. But it is no longer stored in between, and this saves money. So the plan was not the best.
+</Proof>
+
+So each week's demand comes from *one* setup, the latest one. You do not have to decide amounts at all, only the weeks. That is why the figure needs nothing but switches.
+
+<WorkedExample label="lots" title="Six weeks of demand">
+The demand is 20, 60, 10, 50, 70 and 15. A setup costs 80 USD, and keeping a unit for a week costs 1 USD.
+
+*A setup every week:* $6 \times 80 = 480$ USD, and no stock.
+
+*One setup for everything:* 80 USD, and the storage costs $60 + 2 \times 10 + 3 \times 50 + 4 \times 70 + 5 \times 15 = 585$. Together 665 USD.
+
+*Think in weeks.* Is it worth setting up in week 2 for its 60 units? It would save 60 for them and 10 for week 3, together 70, and costs 80. No. In week 4, a setup saves $3 \times 50 + 3 \times 70 + 3 \times 15 = 405$ compared with week 1. Yes. In week 5 it saves $70 + 15 = 85$. Just worth it.
+
+*The result:* setups in weeks 1, 4 and 5. They cost 240, and storage costs $60 + 20 + 15 = 95$. Together 335 USD. The figure confirms that nothing is better.
+</WorkedExample>
+
+*The catch.* One product is easy. Many products that share a machine are not, because then the setups compete for time. <Ref to="CASE-01" /> goes in this direction, and <Ref to="APP-01" /> looks at orders when demand is uncertain.
+
+## Graph coloring: who must not meet
+
+*How it sounds.* "Two exams with a common student cannot be at the same time." "Neighboring radio stations need different frequencies." "Which chemicals can share a room?"
+
+Draw a dot for each exam and a line between two that clash. Give each dot a color, so that no line has the same color at both ends. The colors are the time slots, and we want as few as possible. With $x_{es} = 1$ if exam $e$ is in slot $s$, and $u_s = 1$ if the slot is used:
+
+$$
+\begin{aligned}
+\min \quad & \sum_s u_s \\
+\text{subject to} \quad & \sum_s x_{es} = 1 \quad \text{(each } e) \\
+& x_{es} + x_{fs} \le u_s 
+\end{aligned}
+$$
+
+where the last limit holds for each slot $s$ and for each two exams $e$ and $f$ that clash. All variables are 0 or 1.
+
+<PythonCode file="exams.py" />
+
+Six exams need 4 slots. The last line of the output is the reason, and it is much easier to explain than a search: these four exams all clash with one another, so each of them needs a slot of its own. Whenever you can find such a group, you have a bound that a school principal will accept.
+
+*The catch.* The slots are alike, as the boxes were, so there is symmetry again. The program weakens it with the rule that slot 2 may be used only if slot 1 is. And the relaxation is very weak: with half of each exam in one slot and half in another, 2 slots satisfy every limit.
+
+## Quadratic assignment: what depends on both
+
+*How it sounds.* "Where should each department be, so that people walk less?" "Which keys go where on a keyboard?"
+
+Put departments into rooms. The cost depends on *pairs*: how often people walk between $i$ and $k$, times the distance between their two rooms. With $x_{ij} = 1$ if department $i$ is in room $j$, flow $f_{ik}$ and distance $d_{jl}$, the cost is
+
+$$
+\sum_{i,k}\sum_{j,l} f_{ik}\,d_{jl}\,x_{ij}\,x_{kl}.
+$$
+
+It is a sum of products of two switches, with the limits of the assignment problem.
+
+<WorkedExample label="three-rooms" title="Three rooms on a corridor">
+Three rooms lie in a row, 20 meters from one to the next. Each day people walk 30 times between laboratory and ward, 10 times between laboratory and office, and 20 times between ward and office. Who gets the room in the middle?
+
+Neighbors are 20 meters apart, and the two outer rooms 40. So every pair walks 20 meters, and the pair at the ends walks 20 more. The first part is the same for every plan: $60 \times 20 = 1{,}200$ meters. The second is smallest if the pair with the fewest walks is at the ends: laboratory and office, with $10 \times 20 = 200$ meters.
+
+So the ward is in the middle, for 1,400 meters a day.
+</WorkedExample>
+
+*The catch.* This is the hardest model in the chapter. With 3 rooms there are 6 plans, with 10 rooms 3,628,800, and with 30 rooms about $2.65 \times 10^{32}$. Each product of switches can be replaced by a new variable with the limits from <Ref to="IP-02" />, but with 30 departments and rooms there are hundreds of thousands of products, and the relaxation says almost nothing. In practice one uses heuristics for it, as in <Ref to="BIG-06" />, and gives up the proof.
+
+## Hearing the model
+
+| When they say | Think of | Ask next |
+| :--- | :--- | :--- |
+| "We can't afford everything" | knapsack | Do the wishes depend on one another? |
+| "Everybody must be reached" | covering | How near is near enough? |
+| "Not at the same time" | packing, coloring | Are the time slots all equal? |
+| "Exactly one for each" | partitioning, assignment | What if nobody fits? |
+| "As few as possible" | bin packing | Is one box really like another? |
+| "Is it worth opening it?" | facility location | What happens to the old ones? |
+| "It takes so long to change over" | lot sizing | Does the order of the products matter? |
+| "They must be close to each other" | quadratic assignment | Which pairs matter at all? |
+
+The third column is as important as the second. The first model that you hear is a guess. One good question shows whether it is right.
+
+Routes, such as a tour for a delivery van, are missing from the list. They combine partitioning (each customer in one tour) with an order of the stops. <Ref to="CASE-02" /> and <Ref to="BIG-06" /> show them.
+
+## In practice
+
+*Say the name.* "This is a covering problem with a budget" tells a colleague in one line what a page of formulas would not. It also tells you what to search for.
+
+*Start with the pure model.* Solve it without the extra rules. You learn whether the data make sense, and you get a bound for everything that follows, since rules can only make things worse. Then add the rules one at a time, and look at what each one costs.
+
+*Decide what goes into the options.* If a rule concerns a single tour, a single shift or a single box, it can be checked when the option is made. Then the model never sees it. Only rules that connect several options must be limits.
+
+*Look for the easy part.* After fixing a few switches, many problems fall apart into assignments, flows or single knapsacks. <Ref to="BIG-01" /> uses this for problems that are too large to solve in one piece.
+
+<CommonMistake title="Mistakes with the classics">
+- *Forcing the story into a model that you know.* If the customer says "yes, but", listen.
+- *Demanding "exactly one" where "at least one" is enough.* Partitioning is harder than covering, and it can be impossible. If covering a flight twice costs a little and does no harm, allow it.
+- *Using an assignment model for tasks of different length.* It is easy to write and answers a different question.
+- *Counting boxes when the boxes differ in price.* Then minimize the price.
+- *Forgetting the sites that exist already.* Closing something costs money too.
+</CommonMistake>
+
+## In a product
+
+Each classic model can be a small product of its own: a tool that loads trucks, one that schedules exams, one that chooses projects. The model is known, so you do not compete with a better formula. You compete with how easy it is to enter the data, how well the result is explained, and how quickly somebody can change it by hand.
+
+Give reasons from the model. For exams, show the four that all clash. For a covering plan, show the district that only one station can reach. For a knapsack, show the first item that did not get in. People accept a plan when they see what forced it.
+
+If your users bring many kinds of problems, let them choose from the sentences in the table and not from the names. Nobody looks for "set partitioning". Many people look for "every flight needs exactly one crew".
+
+## At the whiteboard
+
+"We want to place charging stations for electric cars in a city. How would you model this?" Do not write anything yet. Ask: Must every place be near a station? That is covering. Is there a budget, and you want to reach as many people as possible? That is covering with a budget. Do drivers choose the nearest station, and do ways cost something? That is facility location. Same story, three models.
+
+*What is the difference between covering, packing and partitioning?* At least one, at most one, exactly one. The options are the same.
+
+*Which of the classics are easy?* Assignment, covering with hours in a row, and lot sizing for one product. The others are hard in general, but small and medium instances are solved every day.
+
+*How do you get a bound without a solver?* For a knapsack, fill up by ratio and take a part of the last item. For boxes, divide the total size by the size of a box. For coloring, find a group that all clash.
+
+## What to remember
 
 <ChapterSummary>
-- Recognizing canonical templates (Knapsack, Set Cover, Facility Location, Lot Sizing) lets you formulate complex business problems rapidly.
+- Most whole-number problems in business are one of about eight models with extra rules.
+- Knapsack chooses under a limit. Covering, packing and partitioning say at least, at most and exactly one.
+- Assignment is a linear program. It stops being one when tasks have different lengths.
+- Facility location and lot sizing weigh a fixed cost against a running one.
+- Bin packing and coloring have many equal copies of each plan and weak bounds.
+- Complicated rules about one tour or one box belong into the options and not into the limits.
+- A simple bound, by ratio, by total size or by a group that all clash, often explains a plan better than a solver does.
 </ChapterSummary>
-
-<QuickCheck
-  question="In airline crew scheduling, every flight leg must be covered by AT LEAST one crew (with deadheading allowed). Which template is this?"
-  options={["Set Packing", "Set Covering", "Assignment"]}
-  correctIndex={1}
-  explanation="At least one (>= 1) is Set Covering; exactly one (= 1) is Set Partitioning; at most one (<= 1) is Set Packing."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Set Partitioning vs Covering">
-In airline crew pairing, every flight leg must be flown by **exactly one** crew. Which template is this?
+<Exercise level="Beginner" title="Crews for flights">
+An airline has a list of possible tours, each with a cost and the flights it contains. Every flight must have exactly one crew. Which model is it? Write it down. What changes if crews may travel as passengers on a flight that another crew flies? Which version is cheaper?
+
 <ExpandableSolution>
+It is set partitioning. Let $z_j$ be 1 if tour $j$ is flown, at cost $c_j$. Minimize $\sum_j c_jz_j$ with $\sum_{j \ni i} z_j = 1$ for each flight $i$.
 
-**1. Intuition & First-Principles Motivation:**
-Set Covering, Set Packing, and Set Partitioning share the exact same $0$-$1$ incidence matrix $A$ ($a_{ij} = 1$ if leg $i$ belongs to crew pairing $j$, $0$ otherwise), differing solely in whether rows require $\ge 1$, $\le 1$, or $= 1$. Requiring **exactly one** active crew per flight leg prohibits both uncovered flights ($0$) and duplicate crews ($2$ or more), which partitions the set of flight legs into disjoint subsets.
+If crews may travel as passengers, a flight may be in several chosen tours. Then $\ge 1$ is enough, and it is a covering problem.
 
-**2. Variables & Parameters:**
-- $I$: set of flight legs; $J$: set of candidate crew pairings, where pairing $j$ covers leg subset $S_j \subseteq I$ at cost $c_j$.
-- $z_j \in \{0, 1\}$ (binary): $1$ if crew pairing $j$ is selected, $0$ otherwise.
-
-**3. Algebraic Formulation & Case Check:**
-$$\min \sum_{j \in J} c_j z_j \quad \text{s.t.} \quad \sum_{j : i \in S_j} z_j = 1 \;\; \forall i \in I, \qquad z_j \in \{0, 1\} \;\; \forall j \in J.$$
-This is **Set Partitioning**. For any leg $i \in I$:
-- Sum $= 0$ means leg $i$ is unstaffed (forbidden).
-- Sum $\ge 2$ means two selected pairings fly leg $i$ simultaneously (forbidden).
-- Sum $= 1$ guarantees leg $i$ is covered by **exactly one** pairing, so the chosen sets $\{S_j : z_j = 1\}$ form a mathematical partition of $I$.
-
-**4. Bound & Structural Verification:**
-Because equality constraints $= 1$ are strictly narrower than Set Covering inequalities $\ge 1$ (which allow deadheading / over-coverage), every Set Partitioning solution is feasible for Set Covering on the same matrix, so $Z_{\text{Partition}}^* \ge Z_{\text{Cover}}^*$.
-
+Every plan of the first version is also a plan of the second. So the second is never more expensive. It also always has a plan if each flight is in some tour, which is not true for the first.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Assignment Model">
-3 workers must be assigned 1-to-1 to 3 tasks with cost matrix $c_{ij}$. Write the linear constraints.
+<Exercise level="Beginner" title="Three workers, three tasks">
+Write all limits of the assignment problem for three workers and three tasks. How many plans are there? One of the six limits is not needed. Why?
+
 <ExpandableSolution>
+For the workers: $x_{11} + x_{12} + x_{13} = 1$, $x_{21} + x_{22} + x_{23} = 1$, $x_{31} + x_{32} + x_{33} = 1$.
 
-**1. Intuition & First-Principles Motivation:**
-A $1$-to-$1$ assignment between $3$ workers and $3$ tasks corresponds to choosing a $3 \times 3$ permutation matrix—each row has a single $1$ and each column has a single $1$. Because the constraint matrix is the node-arc incidence matrix of a bipartite graph, it is Totally Unimodular (the Birkhoff–von Neumann theorem), so the LP relaxation automatically yields integer $0$-$1$ assignments without needing Branch and Bound!
+For the tasks: $x_{11} + x_{21} + x_{31} = 1$, $x_{12} + x_{22} + x_{32} = 1$, $x_{13} + x_{23} + x_{33} = 1$. And all $x_{ij} \ge 0$.
 
-**2. Variables & Parameters:**
-- Indices $i \in \{1, 2, 3\}$ (workers) and $j \in \{1, 2, 3\}$ (tasks).
-- $x_{ij} \in \{0, 1\}$ (binary): $1$ if worker $i$ is assigned to task $j$, $0$ otherwise.
-- $c_{ij}$: cost of assigning worker $i$ to task $j$.
+The first worker has 3 choices, the second 2, and the third 1. So there are $3 \times 2 \times 1 = 6$ plans.
 
-**3. Complete Linear Constraints & Verification:**
-$$\min \sum_{i=1}^3 \sum_{j=1}^3 c_{ij} x_{ij}$$
-subject to:
-1. **Worker assignment (each worker gets exactly one task):**
-   $$\sum_{j=1}^3 x_{ij} = 1 \qquad \text{for } i = 1, 2, 3.$$
-2. **Task coverage (each task gets exactly one worker):**
-   $$\sum_{i=1}^3 x_{ij} = 1 \qquad \text{for } j = 1, 2, 3.$$
-3. **Integrality:** $x_{ij} \in \{0, 1\}$ for all $i, j \in \{1, 2, 3\}$.
-
-Checking feasibility: Row 1 chooses $1$ of $3$ tasks, Row 2 chooses $1$ of the $2$ remaining tasks, and Row 3 takes the last task, giving exactly $3! = 6$ feasible assignment matrices.
-
-**4. Bound & Integrality Verification:**
-Even if $x_{ij} \in \{0, 1\}$ is relaxed to $x_{ij} \ge 0$ (noting $x_{ij} \le 1$ is automatically implied by $\sum_j x_{ij} = 1$), the resulting Birkhoff polytope has only the $6$ permutation matrices as extreme points, yielding $Z_{\text{LP}}^* = Z_{\text{ILP}}^*$ ($0\%$ integrality gap).
-
+The three limits for the workers add up to "the sum of all nine variables is 3". So do the three for the tasks. If five of the limits hold, the sixth follows. It does no harm, and you can leave it in for clarity.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Fixed-Charge Production">
-Product $A$ has setup cost $500$, unit cost $10$, and demand $100$. Formulate minimizing total cost using $x \ge 0$ and $y \in \{0,1\}$.
+<Exercise level="Intermediate" title="A setup cost">
+A product has a setup cost of 500 USD and a unit cost of 10 USD. Exactly 100 units are needed. Write the model with an amount $x$ and a switch $y$. What does its relaxation cost with the smallest $M$, and what with $M = 10{,}000$?
+
 <ExpandableSolution>
+Minimize $500y + 10x$ with $x = 100$, $x \le My$ and $y \in \{0, 1\}$. The smallest $M$ is 100.
 
-**1. Intuition & First-Principles Motivation:**
-A fixed-charge cost function jumps discontinuously at zero: $\text{Cost}(x) = 0$ if $x = 0$, and $500 + 10x$ if $x > 0$. A linear objective cannot create a jump at $x = 0$ on its own, so we pair continuous quantity $x$ with a binary setup switch $y \in \{0, 1\}$ and link them with the tightest valid Big-$M$ bound ($M = 100$).
+The best plan sets up and pays $500 + 1{,}000 = 1{,}500$ USD.
 
-**2. Variables & Units:**
-- $x \ge 0$ (continuous, in units): quantity of product $A$ produced.
-- $y \in \{0, 1\}$ (dimensionless binary): $1$ if production setup is paid, $0$ otherwise.
-- Parameters: setup cost $K = 500$ USD, unit cost $c = 10$ USD/unit, demand $d = 100$ units.
+*With $M = 100$,* the relaxation needs $y \ge 1$ and costs 1,500 USD. The bound is exact.
 
-**3. Algebraic Formulation & Case Check:**
-$$\min \; 500y + 10x \quad \text{s.t.} \quad x \ge 100 \;\; (\text{or } x = 100), \quad x \le 100y, \quad x \ge 0, \quad y \in \{0, 1\}.$$
-Verify both binary states:
-- **Case $y = 0$:** $x \le 0$ contradicts $x \ge 100$ (**infeasible**—cannot meet demand without setting up).
-- **Case $y = 1$:** $x \ge 100$ and $x \le 100$ force $x = 100$, giving minimum total cost $500(1) + 10(100) = 1500$ USD.
-
-**4. LP Relaxation & Tightness Verification:**
-In the continuous LP relaxation ($0 \le y \le 1$), $x \ge 100$ and $x \le 100y$ force $y \ge x/100 \ge 1$, so $y_{\text{LP}}^* = 1$ and $Z_{\text{LP}}^* = 1500$ USD (**$0\%$ integrality gap**). By contrast, using a loose bound like $M = 10{,}000$ would let the LP pick $y = 100/10{,}000 = 0.01$ and pay only $5$ USD of the $500$ USD setup cost!
-
+*With $M = 10{,}000$,* it needs only $y = 0.01$ and costs $5 + 1{,}000 = 1{,}005$ USD. It has lost 495 of the 500 USD.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Tight Big-M in Lot Sizing">
-In <Ref to="#lot-sizing" />, if remaining demands from period $t$ to $T$ sum to $\sum_{k=t}^T d_k = 340$, what is the tightest valid Big-$M_t$ for $x_t \le M_t y_t$?
+<Exercise level="Intermediate" title="The M of a lot-sizing model">
+In the lot-sizing model, the demand from week $t$ to the end adds up to 340 units. Show that $M_t = 340$ is valid, and that no smaller number is valid in general. Why is it better than one $M$ for all weeks?
+
 <ExpandableSolution>
+*Valid.* Add up the balance equations from week $t$ to the last week. All stocks in between cancel, and what remains is: stock at the start, plus everything made, equals 340 plus the stock at the end. A best plan leaves no stock at the end, because it would cost money and serve nobody. So $x_t$ is at most 340.
 
-**1. Intuition & First-Principles Motivation:**
-In uncapacitated lot sizing without backlogging or salvage value, production $x_t$ in week $t$ can only serve demands in weeks $t, t+1, \dots, T$. Making more than the entire remaining future demand would force wasted leftover inventory $I_T > 0$ at the end of the horizon, strictly increasing production and holding costs. Thus the sum of remaining future demands is the exact upper ceiling on $x_t$.
+*Not smaller.* If the stock at the start of week $t$ is empty and there is no other setup afterward, all 340 units are made in week $t$. A smaller $M$ would forbid this plan.
 
-**2. Variables & Parameters:**
-- $x_t \ge 0$: units produced in period $t$.
-- $I_t \ge 0$: ending inventory after period $t$, obeying flow balance $I_t = I_{t-1} + x_t - d_t$.
-- $y_t \in \{0, 1\}$: $1$ if a setup occurs in period $t$, $0$ otherwise.
-- Remaining demand parameter: $\sum_{k=t}^T d_k = 340$ units.
-
-**3. Algebraic Proof of Validity and Tightness:**
-1. Sum the flow balance equations $x_k = d_k + I_k - I_{k-1}$ from $k = t$ to $T$:
-   $$\sum_{k=t}^T x_k = \sum_{k=t}^T d_k + I_T - I_{t-1}.$$
-2. At any optimal solution (with non-negative costs $c_k, h_k \ge 0$), no excess inventory is kept past the horizon, so $I_T = 0$. Since $x_k \ge 0$ for $k > t$ and $I_{t-1} \ge 0$:
-   $$x_t \le \sum_{k=t}^T x_k = \sum_{k=t}^T d_k - I_{t-1} \le \sum_{k=t}^T d_k = 340.$$
-3. Hence **$M_t = 340$** is valid for $x_t \le M_t y_t$. Furthermore, if $I_{t-1} = 0$ and a single setup in week $t$ supplies weeks $t \dots T$, we actually need $x_t = 340$, proving no smaller horizon bound $M_t < 340$ can be valid in general.
-
-**4. Bound Verification:**
-Setting $M_t = 340$ prevents artificial LP fractionality relative to a global constant like $M = \sum_{k=1}^T d_k$, because $M_t$ shrinks monotonically as $t$ approaches $T$. (For an even stronger ideal formulation, one disaggregates $x_t = \sum_{k=t}^T w_{tk}$ with $w_{tk} \le d_k y_t$.)
-
+*Better than one for all.* One number for all weeks must be the total demand of the whole horizon. For the last weeks, $M_t$ is much smaller. There the relaxation must pay a larger part of each setup, and the bound gets better.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Multi-Choice Knapsack">
-Extend 0-1 Knapsack so items are partitioned into disjoint groups $G_1, \dots, G_m$, and **at most one** item may be picked from each group.
+<Exercise level="Advanced" title="One from each group">
+A company buys a laptop, a screen and a chair for a new office and has 1,500 USD. Of each kind there are three models with a price and a rating. At most one of each kind may be chosen. Write the model for any number of groups. Then show with an example that choosing the best rating per dollar in each group can leave most of the money unused.
+
 <ExpandableSolution>
+Let $G_1, \dots, G_m$ be the groups, and let item $i$ have price $w_i$ and rating $v_i$:
 
-**1. Intuition & First-Principles Motivation:**
-Standard $0$-$1$ Knapsack allows any subset of items within weight budget $W$. Partitioning the items into disjoint groups $G_1, \dots, G_m$ (for example, choosing at most one server tier per category) restricts the feasible hypercube by intersecting it with $m$ non-overlapping Generalized Upper Bound (GUB) cardinality hyperplanes, preventing more than one pick per group.
+$$
+\begin{aligned}
+\max \quad & \sum_i v_iz_i \\
+\text{subject to} \quad & \sum_i w_iz_i \le W \\
+& \sum_{i \in G_k} z_i \le 1 \quad \text{(each } k) \\
+& z_i \in \{0, 1\}
+\end{aligned}
+$$
 
-**2. Variables & Parameters:**
-- Disjoint item groups $G_1, \dots, G_m$ partitioning item set $N = \bigsqcup_{k=1}^m G_k$.
-- $z_i \in \{0, 1\}$ (binary): $1$ if item $i$ is selected, $0$ otherwise.
-- Parameters: item values $v_i$, item weights $w_i \ge 0$, knapsack capacity $W$.
+If each kind *must* be bought, write $= 1$.
 
-**3. Complete Formulation & Cardinality Verification:**
-$$\max \sum_{k=1}^m \sum_{i \in G_k} v_i z_i$$
-subject to:
-1. **Global knapsack budget:** $\sum_{k=1}^m \sum_{i \in G_k} w_i z_i \le W$.
-2. **At most one item per group (GUB / SOS1 constraints):**
-   $$\sum_{i \in G_k} z_i \le 1 \qquad \text{for every } k = 1, \dots, m.$$
-3. **Binary domain:** $z_i \in \{0, 1\}$ for all $i \in N$.
+*An example.* In each of the three groups there is a cheap model for 100 USD with rating 3 and a good one for 500 USD with rating 9. Per 100 USD the cheap ones have 3 points and the good ones 1.8. The rule buys three cheap ones, for 9 points and 300 USD, and 1,200 USD are left. The good ones cost exactly 1,500 USD and have 27 points.
 
-Check any group $G_k$: because $z_i \in \{0, 1\}$, $\sum_{i \in G_k} z_i$ counts selected items in $G_k$. Values $0$ and $1$ satisfy $\le 1$, whereas picking $2$ or more items in $G_k$ violates the constraint. (If *exactly* one item were required per group, change $\le 1$ to $= 1$.)
-
-**4. LP Relaxation Verification:**
-Notice that in the continuous LP relaxation ($0 \le z_i \le 1$), adding $\sum_{i \in G_k} z_i \le 1$ stops the LP from assigning $z_i = 1$ to multiple attractive items in the same group, tightly capping each group's total fractional weight at $1$.
-
+*A better rule* looks at the steps: going from cheap to good costs 400 USD and brings 6 points. As long as there is money, take the step with the most points per dollar. With fractions this is exact, and it gives the bound.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="IP-05" /> shows how to write these models so that their bounds are good.
+- <Ref to="NET-01" /> explains the easy ones: assignments, flows and hours in a row.
+- <Ref to="CASE-01..CASE-05" /> use them in complete projects.
+- <Ref to="BIG-01" /> handles models with millions of options.

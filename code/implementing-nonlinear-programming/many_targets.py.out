@@ -1,0 +1,7 @@
+# Saved by "npm run code". Do not edit. 5b68cfcd31e09ffa
+follows the rules: True | the translation can be reused: True
+target 9%: risk 11.8%, shares [0.621, 0.232, 0.147]
+target 11%: risk 12.4%, shares [0.44, 0.307, 0.253]
+target 13%: risk 16.6%, shares [0.092, 0.452, 0.456]
+target 15%: risk 26.5%, shares [0.0, 0.0, 1.0]
+target 25%: infeasible, shares None

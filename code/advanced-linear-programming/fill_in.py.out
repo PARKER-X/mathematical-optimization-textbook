@@ -1,4 +1,4 @@
-# Saved by "npm run code". Do not edit. 0c9aa9e5ddc2dce7
-n =   5: B has   13 entries, its inverse     25, LU     25, LU in the other order   13
-n =  50: B has  148 entries, its inverse   2500, LU   2500, LU in the other order  148
-n = 200: B has  598 entries, its inverse  40000, LU  40000, LU in the other order  598
+# Saved by "npm run code". Do not edit. 33d578529894c821
+n =   5: B has   13 entries, its inverse     25, LU     25, LU backwards   13
+n =  50: B has  148 entries, its inverse   2500, LU   2500, LU backwards  148
+n = 200: B has  598 entries, its inverse  40000, LU  40000, LU backwards  598

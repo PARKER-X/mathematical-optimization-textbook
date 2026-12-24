@@ -66,7 +66,7 @@ Look at the units before you write the goal. The lease is for a quarter, so the 
 The goal is leases plus freight:
 
 <EquationBlock
-  tex="\text{minimize}\quad \sum_i f_i \, o_i \;+\; \sum_i \sum_j c_{ij} \, x_{ij}"
+  tex="\begin{aligned} & \text{minimize} \\ & \sum_i f_i \, o_i \;+\; \sum_i \sum_j c_{ij} \, x_{ij} \end{aligned}"
   label="network-cost"
   caption="Cost of a quarter: leases plus freight."
 />
@@ -74,7 +74,7 @@ The goal is leases plus freight:
 *Alone,* this is easy to satisfy: rent nothing, ship nothing, pay nothing. So the first line has to say what must happen.
 
 <EquationBlock
-  tex="\sum_i x_{ij} = d_j \qquad \text{for each customer } j"
+  tex="\begin{aligned} & \sum_i x_{ij} = d_j \\ & \text{for each customer } j \end{aligned}"
   label="served"
   caption="Every customer gets everything."
 />
@@ -82,7 +82,7 @@ The goal is leases plus freight:
 *With these two,* the solver ships every pallet over its cheapest way, rents nothing, and reports 66,500 USD. As with the setups in <Ref to="CASE-01" />, nobody has told it that pallets can leave only from a site that has been rented.
 
 <EquationBlock
-  tex="\sum_j x_{ij} \le K_i \, o_i \qquad \text{for each site } i"
+  tex="\sum_j x_{ij} \le K_i \, o_i \quad \text{for each site } i"
   label="room"
   caption="A rented site has its room. A site that is not rented has none."
 />
@@ -151,7 +151,7 @@ The first piece of news is the most important one. At 20% growth, South and Cent
 Here is a second way to say that nothing leaves from a site that is not rented. It is longer: one line for each site *and* customer.
 
 <EquationBlock
-  tex="x_{ij} \le d_j \, o_i \qquad \text{for each site } i \text{ and customer } j"
+  tex="\begin{aligned} & x_{ij} \le d_j \, o_i \\ & \text{for each site } i \text{ and customer } j \end{aligned}"
   label="pairs"
   caption="No customer gets more than it wants from a site, and nothing if the site is not rented."
 />
@@ -212,7 +212,7 @@ The second candidate leads to a surprising model. Forget streets for a moment. A
 Now each group $g$ is one thing that we either do or do not do. Let $y_g$ be 1 if a van drives group $g$, and let $c_g$ be its cost, 60 USD plus 2 USD per kilometer.
 
 <EquationBlock
-  tex="\begin{aligned} \text{minimize} \quad & \sum_g c_g \, y_g \\ \text{so that} \quad & \sum_{g \text{ contains } s} y_g = 1 \;\text{ for each shop } s, \qquad \sum_g y_g \le 3 \end{aligned}"
+  tex="\begin{aligned} \text{minimize} \quad & \sum_g c_g \, y_g \\ \text{so that} \quad & \sum_{g \text{ contains } s} y_g = 1 \\ & \text{for each shop } s, \\ & \sum_g y_g \le 3 \end{aligned}"
   label="tour-choice"
   caption="Choose tours so that every shop is on exactly one of them."
 />

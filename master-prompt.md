@@ -257,7 +257,7 @@ The steps number themselves, are always visible and stay whole on paper. Give ea
 **Things that will catch you out**
 
 - Register a new interactive in `src/components/widgets.tsx`, never in `MDXComponents.tsx`, or every page downloads it. Any other new component goes in `MDXComponents.tsx`.
-- Never paste code into a page. Put it in `code/<slug>/`, show it with `<PythonCode file="name.py" />`, and run `npm run code`. Editing the file or its saved output afterwards stops the build until it is run again. The README has the rules for code that cannot be run.
+- Never paste code into a page. Put it in `code/<slug>/`, show it with `<PythonCode file="name.py" />`, and run `npm run code`. Editing the file or its saved output afterwards stops the build until it is run again. The README has the rules for code that cannot be run. Keep every line of a program and of its output within 80 characters, because longer ones run off the side of the page.
 - `npm run code` also tries each listing in the browser's Python, and the page then gets a Run button by itself. Prefer NumPy, SciPy, CVXPY, highspy and PuLP where they suit the topic, since OR-Tools and Pyomo do not run there. Do not use SciPy's optimizer and highspy in one listing: together they crash in the browser. Read every `browser differs` and `ERROR in browser` line that it reports.
 - In MDX prose, a bare `<` or `{` is read as code. Put mathematics between dollar signs.
 - Two identical headings in one chapter produce the same link target, which stops the build. Name what each section is about.

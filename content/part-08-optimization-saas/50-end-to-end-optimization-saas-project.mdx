@@ -113,7 +113,7 @@ And this is what the service demands of every order, written with Pydantic, the 
 
 Each rule prevents a particular trouble:
 
-- Amounts are not negative, not infinite, and at most a million. A solver given a mixture of tiny and gigantic numbers loses accuracy, as <Ref to="SOL-04" /> explains.
+- Amounts are not negative, not infinite, and at most a million. A solver given a mixture of tiny and gigantic numbers loses accuracy, as <Ref to="SOL-08" /> explains.
 - There are at most 500 products and 50 machines. Without a limit, one customer could send a model that fills the memory of any machine.
 - Unknown fields are refused. If a customer writes `at_mots` for `at_most`, the friendly reaction would be to ignore it. Then the plan would ignore their limit as well, and nobody would find out.
 - A product that uses no hours and has no upper limit is refused, since we could make infinitely many of it. The model would be unbounded. That is a mistake in the data, and it is better reported to the person who can correct it than to a solver.
@@ -307,7 +307,10 @@ Let a claim hold for the time $L$ and be renewed at intervals of $\beta$. Suppos
 At its last sign of life the claim was set to run for $L$. Of that, $s$ has passed. The job is free again after
 
 $$
-L - s, \qquad \text{which lies between } L - \beta \text{ and } L.
+\begin{aligned}
+& L - s, \quad \text{which lies} \\
+& \text{between } L - \beta \text{ and } L.
+\end{aligned}
 $$
 </Step>
 <Step title="Take the average">
@@ -507,7 +510,7 @@ Then draw five boxes and ask yourself aloud, for each arrow, what happens if the
 
 ## Where to go next
 
-<Ref to="PROD-05" /> makes this service ready for paying customers: separate customers, limits on memory, news while the solver runs, bills, and help when no plan exists. <Ref to="PROD-09" /> builds a complete small product, with its screen, its accounts and its deployment, and needs no queue. <Ref to="STO-03" /> explains the formulas behind the number of workers, and <Ref to="SOL-04" /> helps when the solver itself is the slow part.
+<Ref to="PROD-05" /> makes this service ready for paying customers: separate customers, limits on memory, news while the solver runs, bills, and help when no plan exists. <Ref to="PROD-09" /> builds a complete small product, with its screen, its accounts and its deployment, and needs no queue. <Ref to="STO-03" /> explains the formulas behind the number of workers, and <Ref to="SOL-08" /> helps when the solver itself is the slow part.
 
 For more on the subjects of this chapter:
 

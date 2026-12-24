@@ -1,0 +1,8 @@
+# Saved by "npm run code". Do not edit. d1408c222c5a6299
+Take next    split on   best  first plan  best plan  all nodes
+deepest      first     252          15        222        222
+deepest      half      252          14        123        123
+deepest      strong    252          15        105        114
+best bound   first     252          56         56        108
+best bound   half      252          41         41         80
+best bound   strong    252          34         34         67

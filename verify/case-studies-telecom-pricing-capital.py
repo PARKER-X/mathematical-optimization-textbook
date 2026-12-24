@@ -66,7 +66,7 @@ for label, name in [("Search", "search"), ("Social media", "social media"), ("Te
 given("Orders from the first 1,000 USD, about", "the unit is a thousand")
 given("$1/\\beta$ is the amount at which the slope has fallen to half", "1 / (1 + 1)")
 says("after # thousand. Television", round(1 / CURVES["social media"][1]))
-given("\\alpha_i \\ln(1 + \\beta_i x_i) \\qquad \\text{so that} \\quad \\sum_i x_i \\le 200, \\quad x_i \\ge 0", "the message")
+given("\\alpha_i \\ln(1 + \\beta_i x_i) \\\\ \\text{so that} \\quad & \\sum_i x_i \\le 200, \\\\ & x_i \\ge 0", "the message")
 given("compare the *next* 1,000 USD", "the unit")
 given("The slope of a curve is what the next 1,000 USD bring", "the unit")
 given("\\frac{\\alpha \\beta}{1 + \\beta x}", "the derivative of the curve")

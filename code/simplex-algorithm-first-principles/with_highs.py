@@ -12,14 +12,15 @@ limits = {
 for limit in limits.values():
     model.addConstr(limit)
 
-# As in the worked example: the primal simplex method on the model exactly as it is written
+# As in the worked example: the primal simplex method on the model as written
 model.setOptionValue("solver", "simplex")
 model.setOptionValue("simplex_strategy", 4)
 model.setOptionValue("presolve", "off")
 model.maximize(sum(profit * x[name] for name, profit in products.items()))
 
 solution, info, basis = model.getSolution(), model.getInfo(), model.getBasis()
-print(model.modelStatusToString(model.getModelStatus()), "after", info.simplex_iteration_count, "iterations")
+print(model.modelStatusToString(model.getModelStatus()), "after",
+      info.simplex_iteration_count, "iterations")
 print("profit", info.objective_function_value)
 
 
@@ -28,6 +29,10 @@ def status(value):
 
 
 for j, name in enumerate(products):
-    print(f"{name:10}  value {solution.col_value[j]:5.1f}  reduced cost {solution.col_dual[j] + 0:5.1f}  {status(basis.col_status[j])}")
+    value, reduced = solution.col_value[j], solution.col_dual[j] + 0
+    print(f"{name:10}  value {value:5.1f}  reduced cost {reduced:5.1f}  "
+          f"{status(basis.col_status[j])}")
 for i, name in enumerate(limits):
-    print(f"{name:10}  used  {solution.row_value[i]:5.1f}  price        {solution.row_dual[i] + 0:5.1f}  {status(basis.row_status[i])}")
+    used, price = solution.row_value[i], solution.row_dual[i] + 0
+    print(f"{name:10}  used  {used:5.1f}  price        {price:5.1f}  "
+          f"{status(basis.row_status[i])}")

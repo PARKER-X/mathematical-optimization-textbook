@@ -1,0 +1,7 @@
+# Saved by "npm run code". Do not edit. cd984639e9abaf58
+forbidden (0, 1, 0) -> A + (1 - B) + C >= 1
+forbidden (1, 0, 0) -> (1 - A) + B + C >= 1
+forbidden (1, 1, 0) -> (1 - A) + (1 - B) + C >= 1
+A <= C and B <= C: True
+A + B <= 2C: True
+A + B <= C: False

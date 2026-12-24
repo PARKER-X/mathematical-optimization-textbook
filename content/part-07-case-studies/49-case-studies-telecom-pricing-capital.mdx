@@ -45,7 +45,7 @@ Here is one to compare with. The costs are in USD per gigabit.
 The important decision is to have *two* amounts for a cable, one for each customer. A cable does not care whose data it carries, so why not one? Because then the model could take the office park's data, deliver it to the video company, and report that everything has arrived. In the sum, it has.
 
 <EquationBlock
-  tex="x_{uv} = \text{video traffic from } u \text{ to } v, \qquad y_{uv} = \text{office traffic from } u \text{ to } v"
+  tex="\begin{aligned} & x_{uv} = \text{video traffic from } u \text{ to } v, \\ & y_{uv} = \text{office traffic from } u \text{ to } v \end{aligned}"
   label="two-flows"
   caption="Each customer has its own amounts. In the literature they are called commodities."
 />
@@ -63,7 +63,7 @@ The office traffic starts at A, so it has fewer lines: $y_{AT} + y_{AB} = 6$ and
 What connects the two customers is only the cables:
 
 <EquationBlock
-  tex="x_{uv} + y_{uv} \le \text{what the cable from } u \text{ to } v \text{ carries}"
+  tex="\begin{aligned} & x_{uv} + y_{uv} \le \text{what the cable} \\ & \text{from } u \text{ to } v \text{ carries} \end{aligned}"
   label="shared"
   caption="One line for each cable. Without these lines, there would be two separate shortest-path problems."
 />
@@ -161,7 +161,7 @@ The analysts describe each channel by a curve with two numbers. If $x$ thousand 
 *Is the logarithm true?* No. It is a shape that bends in the right way and has only two numbers to estimate. Other shapes would do as well. What matters is that the slope only falls. Everything that follows uses this, and at the end of the case you will see what happens when it is false.
 
 <EquationBlock
-  tex="\text{maximize} \quad \sum_i \alpha_i \ln(1 + \beta_i x_i) \qquad \text{so that} \quad \sum_i x_i \le 200, \quad x_i \ge 0"
+  tex="\begin{aligned} \text{maximize} \quad & \sum_i \alpha_i \ln(1 + \beta_i x_i) \\ \text{so that} \quad & \sum_i x_i \le 200, \\ & x_i \ge 0 \end{aligned}"
   label="budget"
   caption="The curved model of Mika's budget. As with the portfolio, the editor cannot read curves, so you solve this one by hand."
 />

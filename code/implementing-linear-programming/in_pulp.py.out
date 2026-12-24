@@ -1,0 +1,4 @@
+# Saved by "npm run code". Do not edit. 9e15b894588d37ae
+cost 500.0
+{('north', 'Ada'): 40.0, ('north', 'Cy'): 10.0, ('south', 'Bo'): 30.0, ('south', 'Cy'): 20.0}
+{'out_north': 0.0, 'out_south': -1.0, 'in_Ada': 4.0, 'in_Bo': 4.0, 'in_Cy': 9.0}

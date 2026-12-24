@@ -1,0 +1,11 @@
+# Saved by "npm run code". Do not edit. 84cd9b49b1bc7179
+square(x)              convex    CVXPY says convex
+sqrt(1 + square(x))    unknown   CVXPY says unknown
+norm(1, x)             convex    CVXPY says convex
+exp(square(x))         convex    CVXPY says convex
+square(x + exp(x))     unknown   CVXPY says unknown
+square(1 + exp(x))     convex    CVXPY says convex
+inv_pos(sqrt(x))       convex    CVXPY says convex
+log(x) + sqrt(x)       concave   CVXPY says concave
+log(x) + exp(x)        unknown   CVXPY says unknown
+x * x                  unknown   CVXPY says unknown

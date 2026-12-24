@@ -1,165 +1,284 @@
 ---
 id: START-01
-title: "The History, Applications & Landscape of Operations Research"
+title: "What Operations Research Is, and Where It Came From"
 slug: "history-of-operations-research"
-description: "The complete origin story of Operations Research—from Erlang, Kantorovich, WWII radar rooms, and Dantzig's Simplex to modern MIP and SaaS—plus flagship industry applications, a map of classical OR problems and algorithms, how they connect, and the modern solver and literature ecosystem."
+description: "The science of deciding: how it differs from describing and predicting, how it grew out of telephones, factories and a war, which problems it can solve today, and what the people who use it do all week."
 learningObjectives:
-  - "Trace the historical evolution of Operations Research from 1909–1939 industrial roots and WWII 'Blackett's Circus' to modern cloud solvers."
-  - "Identify high-impact OR applications across aviation, logistics, manufacturing, energy, healthcare, finance, and cloud SaaS."
-  - "Connect classical OR problems (LP, Network/Hungarian, MILP, Inventory, DP, Queuing/MDP, NLP, Stochastic) to their core algorithms and complexity."
-  - "Choose among modern modeling APIs, open-source and commercial solvers, benchmark libraries, and authoritative textbooks."
+  - "Say what operations research does that describing and predicting do not."
+  - "Tell the story of the field from Erlang and Kantorovich to today's solvers, and explain what each step added."
+  - "Recognize the main families of problems, and name the branch that answers a given decision."
+  - "Describe the work of an operations researcher, and why good mathematics sometimes fails."
 prerequisites:
-  - "High school curiosity and basic arithmetic"
+  - "School arithmetic and curiosity"
 ---
 
-## 1. The History of Operations Research: From Wartime Radar Rooms to Cloud SaaS
+## Knowing is not deciding
 
-**Operations Research (OR)**—originally called **Operational Research** in the United Kingdom—is the science of making the best possible decisions in complex, resource-constrained systems. Unlike pure mathematics, which asks what is abstractly true, or machine learning, which predicts what is likely to happen next, Operations Research asks: *"Given our goals, our physical limits, and our uncertainty, what exact action should we take right now?"*
+A kiosk sells sandwiches. The owner buys them in the morning for 1 USD each and sells them for 5 USD. What is left in the evening is thrown away. On the last ten days, customers asked for
 
-### Era I: Pre-OR Industrial & Mathematical Roots (1909–1939)
-Long before the name "Operations Research" was coined, four pioneers laid its mathematical cornerstones while solving concrete operational problems:
+$$
+42, \; 47, \; 38, \; 55, \; 61, \; 44, \; 50, \; 72, \; 36, \; 55
+$$
 
-- **1909–1917 — Agner Krarup Erlang (Queuing Theory):** Working for the Copenhagen Telephone Company, the Danish mathematician A. K. Erlang showed in 1909 that telephone calls made at random follow a Poisson distribution. In 1917 he published formulas for lost calls and waiting times, which telephone companies in many countries soon used<Cite source="mactutor-erlang" />. They are now called **Erlang-B** and **Erlang-C**, and they began **Queuing Theory** (<Ref to="STO-01" />).
-- **1913 — Ford Whitman Harris (Economic Order Quantity):** In an article in *Factory, The Magazine of Management*, Harris balanced the fixed cost of setting up a machine against the cost of holding stock. The result is the square-root law of the **Economic Order Quantity (EOQ)**, $Q^* = \sqrt{2KD/h}$<Cite source="harris-1913" />. The article was later forgotten, and it was unclear where the formula came from until the article was found again in 1988<Cite source="erlenkotter-1990" /> (<Ref to="APP-01" />).
-- **1928 — John von Neumann (Minimax Game Theory):** Von Neumann proved the Minimax Theorem for two-player zero-sum games<Cite source="von-neumann-1928, minimax-theorem" />, establishing the duality between opposing decision-makers (<Ref to="GAM-04" />).
-- **1939 — Leonid Kantorovich (Linear Resource Allocation & Dual Multipliers):** A plywood trust asked the Leningrad mathematician Leonid Kantorovich how to share work among eight lathes. His booklet *Mathematical Methods of Organizing and Planning Production*<Cite source="kantorovich-1960" /> solved that problem and sketched how to choose crop rotations, route goods and cut material with little waste, all of them linear programs<Cite source="mactutor-kantorovich" />. The multipliers in his method are an early form of **dual shadow prices** (<Ref to="LP-08" />). He shared the 1975 Nobel Memorial Prize in Economic Sciences with Tjalling Koopmans<Cite source="nobel-1975" />.
+sandwiches. How many should the owner buy tomorrow?
 
-### Era II: World War II & the Birth of "Operational Research" (1939–1945)
-Operations Research emerged as an organized discipline in Britain during the existential crisis of World War II:
+There are three different questions in this story, and people often answer the wrong one.
 
-- **Late 1930s — Bawdsey Research Station & Radar:** Britain's radar chain could see aircraft coming, but a sighting only helped once it reached a fighter in time. Scientists at the Bawdsey radar station therefore studied the *operation* of the whole warning system and not just its equipment, and the name *operational research* comes from one of their reports<Cite source="slide-rule-strategy" />.
-- **1940–1942 — Patrick Blackett & "Blackett's Circus":** The physicist Patrick Blackett became science adviser to Anti-Aircraft Command in 1940 and moved to RAF Coastal Command in March 1941. His group of physicists, physiologists, a mathematician and an astronomer was nicknamed **"Blackett's Circus"**<Cite source="slide-rule-strategy" />. Instead of redesigning weapons, they analyzed what happened in the field:
-  - **U-Boat Depth-Charge Timing:** Aircraft dropped depth charges set to explode at $100\text{ ft}$. The attack data showed that a U-boat already that deep had usually turned away, while one still near the surface was in the right place but far above the explosion. A setting near $25\text{ ft}$ hit the boats that could be hit, and the share of attacks that sank one rose<Cite source="slide-rule-strategy, or-in-the-atlantic" />.
-  - **Convoy Sizing Mathematics:** An attack sank about the same *number* of ships whether the convoy was large or small, and a large convoy was hardly easier to find. So *fewer, larger convoys* lost a smaller *share* of their ships, and each could have more escorts<Cite source="or-in-the-atlantic" />.
-- **1942–1945 — U.S. Navy Operations Research Group (Morse & Kimball):** Philip Morse and George Kimball built up the same kind of work in the U.S. Navy and later turned it into one of the field's first textbooks, *Methods of Operations Research*<Cite source="morse-kimball-1951" />.
+*What happened?* The quietest day had 36 customers and the busiest 72. This is description. Reports and dashboards do it.
 
-### Era III: The Golden Age of Mathematical Programming (1947–1959)
-After WWII, peacetime airlines, oil refineries, manufacturers, and governments realized that the exact same mathematical tools could optimize factories, supply chains, and power grids:
+*What will happen?* The average is 50, so 50 is a reasonable forecast for tomorrow. This is prediction. Statistics and machine learning do it, often much better than with an average.
 
-- **1947 — George Dantzig & the Simplex Method:** Working in the U.S. Air Force's Project SCOOP, George Dantzig formulated general **Linear Programming (LP)** and invented the **Simplex Method** (<Ref to="LP-05..LP-06" />)<Cite source="dantzig-2002, bixby-2012" />. Its first large test was George Stigler's minimum-cost diet from 1945<Cite source="stigler-1945" />, with 77 foods to choose from. In the autumn of 1947, nine clerks with desk calculators needed about 120 working days between them, and found a diet only 24 cents a year cheaper than Stigler's own estimate<Cite source="diet-history" />. You may also read that linear programming ran the **Berlin Airlift** of 1948–1949. Dantzig's group did build a model of it, but a study of the period concludes that it was made to show the method and was used neither to prepare the airlift nor to run it<Cite source="vahrenkamp-2023" />.
-- **1948–1951 — Activity Analysis & KKT Conditions:** Tjalling Koopmans connected LP to economic equilibrium, while Harold Kuhn and Albert Tucker published optimality conditions for nonlinear constraints in 1951. They did not know that William Karush had proved the same result in his 1939 master's thesis. The conditions now carry all three names: **Karush–Kuhn–Tucker (KKT)**<Cite source="cottle-2012, kkt-conditions" /> (<Ref to="NLP-05" />).
-- **1953–1957 — Richard Bellman & Dynamic Programming:** At the RAND Corporation, Richard Bellman developed **Dynamic Programming (DP)** and the **Principle of Optimality**<Cite source="mactutor-bellman, bellman-1954" />, and then **Markov Decision Processes (MDPs)**<Cite source="bellman-1957" /> (<Ref to="DYN-01..STO-01" />). Both sequential OR and modern reinforcement learning are built on them.
-- **1954–1958 — Networks, Hungarian Matching, Cutting Planes & Dynamic Lot-Sizing:**
-  - **1954:** Dantzig, Fulkerson, and Johnson solved a 49-city **Traveling Salesman Problem (TSP)** to proven optimality using linear programming and cutting planes<Cite source="dantzig-fulkerson-johnson-1954, tsp-history" />.
-  - **1955:** Harold Kuhn published an algorithm for one-to-one assignment<Cite source="kuhn-1955" /> and named it the **Hungarian method** after Dénes Kőnig and Jenő Egerváry, on whose work it builds. His version takes $O(n^4)$ steps. Edmonds and Karp, and separately Tomizawa, later brought that down to the $O(n^3)$ quoted today<Cite source="kim-2010, edmonds-karp-1972, tomizawa-1971" /> (<Ref to="NET-01" />).
-  - **1956:** Lester Ford and Delbert Fulkerson proved the **Max-Flow Min-Cut Theorem** and launched modern **Network Flow** optimization<Cite source="ford-fulkerson-1956" /> (<Ref to="NET-01" />).
-  - **1958:** Ralph Gomory published a **Cutting-Plane Algorithm** for integer programming<Cite source="gomory-1958" /> (<Ref to="IP-07" />), and Harvey Wagner and Thomson Whitin their **Dynamic Lot-Sizing** algorithm<Cite source="wagner-whitin-1958" /> (<Ref to="APP-01" />).
+*What should we do?* It seems natural to buy 50, since that is what we expect to sell. But look at what a mistake costs. A sandwich too many costs 1 USD. A sandwich too few costs 4 USD, the profit on a customer who leaves without lunch. So the owner should lean to the side of too many.
 
-### Era IV: Complexity, Interior-Point & the Modern MIP + SaaS Revolution (1960–Present)
-- **1960–1964 — Branch-and-Bound & Vehicle Routing:** Ailsa Land and Alison Doig (1960) introduced **Branch-and-Bound**<Cite source="land-doig-1960" /> (<Ref to="IP-06" />), and G. Clarke and J. W. Wright (1964) introduced the **Savings Algorithm** for Vehicle Routing<Cite source="clarke-wright-1964" /> (<Ref to="BIG-06" />).
-- **1971–1972 — NP-Completeness (Cook & Karp):** Stephen Cook proved in 1971 that a basic problem of logic is **NP-complete**<Cite source="cook-1971" />. A year later Richard Karp showed the same for 21 problems<Cite source="karp-1972, karp-list" />, among them knapsack, set covering, job sequencing and the Hamilton circuit, which is the heart of the TSP. No one knows a polynomial-time algorithm for any of them, which is why integer routing and scheduling need tight formulations and clever branching while network flows and LPs do not.
-- **1979 & 1984 — Polynomial-Time LP (Khachiyan & Karmarkar):** Leonid Khachiyan proved with the Ellipsoid Method that LP can be solved in polynomial time<Cite source="khachiyan-1980" />, and Narendra Karmarkar published an **Interior-Point Method** (1984) that cuts through the interior of the feasible region rather than walking along polytope edges<Cite source="karmarkar-1984" /> (<Ref to="LP-10" />).
-- **1990s–Present — Faster Solvers & Optimization SaaS:** Presolve, cutting planes, heuristics and better branching made solvers far faster, even on the same computer. Robert Bixby ran the same 1,892 MILP models on every CPLEX version from 1.2 to 11 and found a combined speedup of over **29,000 times**, and then another 16 times in the first releases of Gurobi<Cite source="bixby-2012" />. A later study of the years 2001–2020 found that MILP algorithms became about 50 times faster on average, with large differences between models<Cite source="koch-2022" />. Today, permissive open-source tools like **HiGHS** (inside Python's `scipy.optimize`), **Google OR-Tools**, and **CVXPY** let software engineers build industrial-grade OR directly into cloud **Optimization SaaS** products (<Ref to="part:python-solvers..part:optimization-saas" />).
+Let us check this with the ten days. If the owner had bought 50 every morning, the average profit would have been 178.50 USD a day. With 55 it would have been 183.50 USD. The forecast was as good as it can be, and still the best decision was a different number.
 
----
+<PythonCode file="kiosk.py" />
 
-## 2. Real-World Applications of Operations Research Across Industries
+This is the subject of the book. **Operations research**, or OR, helps people decide: which action is the best, given what we want, what is possible, and what we do not know. In Britain, where the name comes from, it is called operational research. It uses descriptions and forecasts, but it begins where they end.
 
-Every major physical and digital industry relies on Operations Research to turn scarce capacity into measurable dollars, reliability, or lives saved:
+To answer the third question we needed something that the first two did not. We needed to know *what can be chosen* (the order), *what is good* (the profit), and *how one leads to the other*, day by day. Put together, these make a model of the decision. Building such models, and finding the best choice in them, is the whole field. <Ref to="START-02" /> starts to do it.
 
-| Industry | Core Decision Problem | Classical OR Model & Algorithm | Real-World Impact |
-| :--- | :--- | :--- | :--- |
-| **Aviation & Airlines** | Match aircraft fleets to legs, build legal pilot/crew pairings, and price seats dynamically | **Set Partitioning MILP + Column Generation** (<Ref to="BIG-01" as="short" />), Dynamic Pricing DP | Delta expected its fleet assignment model to save 300 million USD over three years<Cite source="subramanian-1994" />; American Airlines put the benefit of yield management at 1.4 billion USD over three years<Cite source="smith-1992" />. |
-| **Parcel & Last-Mile Logistics** | Route delivery vans with time windows, capacities, and pickup/drop-off rules | **VRPTW, Clarke–Wright, 2-Opt, ALNS** (<Ref to="BIG-06, CASE-02" as="short" />) | UPS plans the routes of 55,000 U.S. drivers with **ORION** and expected it to save 300–400 million USD a year<Cite source="holland-2017" />. |
-| **Ride-Hailing & Dispatch** | Pair live drivers with riders or technicians to service calls in milliseconds | **Bipartite Matching / Hungarian & Min-Cost Flow** (<Ref to="NET-01" as="short" />) | Cuts empty deadhead driving and keeps rider wait times predictable. |
-| **Manufacturing & Fabrication** | Mix products under CNC/labor caps, sequence jobs, cut steel/wood bars with minimal scrap | **LP, Disjunctive Scheduling MILP, Cutting Stock Column Gen** (<Ref to="APP-04, BIG-01, PROD-09" as="short" />) | Wastes less material and gets more out of the machines already there. |
-| **Retail & Supply Chain** | Decide warehouse locations, reorder quantities $(Q, R)$, and multi-echelon safety stock | **Facility Location MILP, EOQ, Newsvendor, Wagner-Whitin** (<Ref to="APP-01, CASE-02, CASE-03" as="short" />) | Procter & Gamble reports 1.5 billion USD in cash savings in 2009 from a planning effort supported by inventory optimization<Cite source="farasyn-2011" />. |
-| **Energy & EV Fleets** | Commit power plants day-ahead, balance AC/DC transmission grids, shave battery peaks | **Unit Commitment MILP, OPF (SOCP/NLP), Peak-Shaving LP** (<Ref to="CASE-04, PROD-09" as="short" />) | MISO, which runs the grid in much of the U.S. Midwest, decides with MILP which power plants run. It puts the savings of its new markets at 2.1–3.0 billion USD from 2007 to 2010<Cite source="carlson-2012" />. |
-| **Healthcare & Public Sector** | Build kidney-exchange transplant chains, schedule operating rooms, place ambulances | **Cycle-Packing MILP, Nurse Rostering CP-SAT, Set Cover** (<Ref to="IP-03, PROD-09" as="short" />) | Kidney exchanges use integer programming to find the matches that give the most transplants<Cite source="anderson-2015" />. |
-| **Finance, Ads & Cloud SaaS** | Optimize portfolio risk (Markowitz/CVaR), pace ad budgets, pack containers onto VMs | **Convex QP / CVaR LP, KKT Water-Filling, Bin-Packing MILP** (<Ref to="NLP-07, CASE-04, CASE-05" as="short" />) | Controls tail risk, boosts conversion ROI, and lowers cloud server spend. |
+## Before it had a name
 
----
+People solved problems of this kind long before anyone thought of them as one field. Four of them each found a piece.
 
-## 3. Canonical Problems & Algorithms in Operations Research
+**Telephones.** How many lines does a telephone exchange need? With one line for each customer, nobody ever waits, and the company goes bankrupt. With too few, nobody gets through. The difficulty is that people call at random. Agner Krarup Erlang, who worked for the Copenhagen Telephone Company, showed in 1909 that calls made at random follow a certain pattern, the Poisson distribution. In 1917 he published formulas for the share of lost calls and for the waiting time, and telephone companies in many countries soon used them<Cite source="mactutor-erlang" />. That was the beginning of the theory of queues, and call centers are staffed with his ideas to this day. See <Ref to="STO-03" />.
 
-To read any OR paper—or architect an Optimization SaaS—you must recognize the **nine core problem archetypes** and the exact algorithms that solve them:
+**A machine and a stockroom.** Setting up a machine takes the same work for ten parts as for a thousand. So make many at once? Then they lie in the stockroom and tie up money. Ford Whitman Harris balanced the two costs in a magazine for factory managers. The best batch size turned out to be a square root:
 
-| Problem Family | Canonical Question | Core Mathematical Structure | Classical Algorithms | Complexity | Book Chapters |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **1. Linear Programming (LP)** | How to blend or allocate continuous resources? | Linear objective + linear inequalities ($Ax \le b, x \ge 0$) | **Simplex**, **Dual Simplex**, **Interior-Point (Barrier)** | Polynomial ($P$) | <Ref to="LP-01..LP-10, SOL-02" as="short" /> |
-| **2. Network Flows & Matching** | How to route shortest paths, max flow, freight, or 1-to-1 pairs? | Graphs + **Totally Unimodular (TUM)** incidence matrices | **Dijkstra**, **Bellman-Ford**, **Edmonds-Karp**, **Kruskal/Prim**, **MODI/UV**, **Hungarian $O(n^3)$** | Polynomial ($P$) | <Ref to="NET-01" as="short" /> |
-| **3. Integer & MILP** | Which yes/no sites to open, routes to drive, or batches to run? | Linear constraints + discrete $x \in \mathbb{Z}^n$ or $\{0, 1\}^n$ | **LP Relaxation**, **Branch-and-Bound**, **Gomory/Valid Cuts**, **CP-SAT** | NP-hard | <Ref to="IP-01..IP-08, SOL-03" as="short" /> |
-| **4. Inventory & Lot-Sizing** | When and how much stock to order under fixed fees & demand risk? | Square-root cost trade-offs + time-indexed balance | **EOQ / EPQ**, **Newsvendor Critical Fractile**, **$(Q,R)$ Safety Stock**, **Wagner-Whitin DP** | $P$ (uncap.) / NP-hard (cap.) | <Ref to="APP-01, CASE-03" as="short" /> |
-| **5. Scheduling & Project Networks** | In what order to run jobs or crash tasks on shared machines? | Precedence DAGs + disjunctive non-overlap switches | **SPT / WSPT / EDD**, **Moore-Hodgson**, **Johnson's $F_2$**, **PERT/CPM**, **Disjunctive MILP** | $P$ (simple) / NP-hard | <Ref to="APP-04" as="short" /> |
-| **6. Dynamic Programming (DP)** | How to make sequential decisions across stages over time? | Stage/state/action transitions ($V_t(s) = \max_a \{r + V_{t+1}\}$) | **Backward / Forward DP Recursion**, **Bellman Equation** | Poly in states (Curse of Dim.) | <Ref to="DYN-01" as="short" /> |
-| **7. Markov, Queuing & MDPs** | How long are waits, and how to control a random system over time? | Transition matrices $P$, Poisson/general arrivals, Bellman control | **Steady-State $\pi P = \pi$**, **Erlang-C**, **Value/Policy Iteration**, **MDP Dual LP** | Polynomial ($P$) | <Ref to="STO-01" as="short" /> |
-| **8. Nonlinear & Conic (NLP)** | How to optimize curved physics, risk variance, or diminishing returns? | Smooth/convex curves ($\nabla f, \nabla^2 f$) or cones (QP/SOCP/SDP/GP) | **Gradient Descent**, **Newton / L-BFGS**, **KKT**, **Log-Barrier**, **SQP** | $P$ (Convex) / NP-hard (Nonconvex) | <Ref to="NLP-01..BIG-09, SOL-04" as="short" /> |
-| **9. Uncertainty, Scale & Heuristics** | How to hedge unknown demand or solve million-variable routes fast? | Scenario recourse, uncertainty sets, block-angular structure | **SAA**, **CVaR LP**, **Bertsimas-Sim**, **Column Gen**, **Benders**, **2-Opt**, **SA / Tabu / ALNS** | Varies | <Ref to="UNC-02..BIG-01, GAM-04..BIG-06" as="short" /> |
+$$
+Q^* = \sqrt{\frac{2KD}{h}},
+$$
 
----
+where $K$ is the cost of one setup, $D$ the demand per year, and $h$ the cost of keeping one part for a year. That was in 1913<Cite source="harris-1913" />. The surprising part is the root: four times the demand needs only twice the batch. The article was then forgotten. For decades people used the formula without knowing where it came from, until the article was found again in 1988<Cite source="erlenkotter-1990" />. <Ref to="APP-01" /> derives it.
 
-## 4. How All OR Problems Connect: The Structural Family Tree
+**Two players.** If you choose a move and an opponent chooses the answer, what is a good move? In 1928 John von Neumann proved that in a game where one side wins what the other loses, there is a pair of strategies that neither side wants to leave<Cite source="von-neumann-1928, minimax-theorem" />. This was a theorem about parlor games. Twenty years later it turned out to be the same mathematics as sharing out scarce resources, as <Ref to="GAM-04" /> shows.
 
-Beginners often see OR as dozens of unrelated formulas. In reality, **every major OR problem grows out of one unified mathematical tree** (<Ref to="#or-map" />):
+**Eight lathes.** In 1939 a plywood trust in Leningrad asked the mathematician Leonid Kantorovich how to divide its work among eight machines, each of which was better at some kinds of wood than at others. He saw that this was not one problem but hundreds. His booklet *Mathematical Methods of Organizing and Planning Production*<Cite source="kantorovich-1960" /> solved it, and sketched the same treatment for crop rotations, freight, and cutting material with little waste<Cite source="mactutor-kantorovich" />. All of them are what we now call linear programs. He solved them with the help of numbers that he attached to each resource, an early form of the prices that you will meet in <Ref to="LP-08" />. In 1975 he and Tjalling Koopmans shared the Nobel Memorial Prize in Economic Sciences for this line of work<Cite source="nobel-1975" />.
 
-<MermaidDiagram label="or-map"
-  chart={`flowchart TD
-    LP["1. Linear Programming (LP)\nSimplex & Interior-Point ([[LP-01..LP-10|short]])"] --> NET["2. Network Flows & Hungarian\nTUM Incidence Graphs = Free Integers! ([[NET-01|short]])"]
-    LP --> MILP["3. Integer & MILP\nAdd Binary/Integer Decisions ([[IP-01..IP-08|short]])"]
-    LP --> CONIC["4. Convex & Conic NLP\nAdd Curves: QP, SOCP, GP, SDP ([[NLP-01..BIG-09|short]])"]
-    LP --> UNCERT["5. Stochastic, Robust & Games\nAdd Scenarios, CVaR, Zero-Sum Duals ([[UNC-02, GAM-04|short]])"]
-    NET -->|"Add side constraints / multiple commodities"| MILP
-    MILP -->|"Scale to millions of routes/patterns"| DECOMP["6. Decomposition & Matheuristics\nColumn Gen, Benders, Branch-and-Price, ALNS ([[BIG-01, BIG-06|short]])"]
-    DP["7. Dynamic Programming & MDPs\nSequential Bellman Recursion ([[DYN-01..STO-01|short]])"] -->|"Pricing Subproblems & Lot-Sizing"| DECOMP
-    DP -->|"Control under Uncertainty"| UNCERT
-    NET -->|"VRP, Facility & Scheduling"| SaaS["8. Python Solvers & Production OR SaaS\nHiGHS, OR-Tools, CVXPY, FastAPI, 4 Micro-SaaS ([[SOL-01..PROD-09|short]])"]
-    DECOMP --> SaaS
-    CONIC --> SaaS
-    UNCERT --> SaaS`}
-  caption="How every classical OR problem connects—from polynomial-time LPs and TUM networks to MILP, Dynamic Programming, Uncertainty, Decomposition, and Production SaaS."
-/>
+Each of the four had a difficult decision, a trade-off that common sense could not settle, and an answer from mathematics. None of them knew that there was a field.
 
-Notice the four **golden bridges** that unify the entire field:
-1. **Duality (<Ref to="LP-08" as="short" />):** Links LP shadow prices to Max-Flow Min-Cut (<Ref to="NET-01" as="short" />), Zero-Sum Game equilibria (<Ref to="GAM-04" as="short" />), Bertsimas-Sim Robust counterparts (<Ref to="UNC-02" as="short" />), Benders cuts, and Column Generation pricing (<Ref to="BIG-01" as="short" />).
-2. **Total Unimodularity (<Ref to="NET-01" as="short" />):** Explains why Shortest Path, Max-Flow, Transportation, and Hungarian Assignment give exact $0$-$1$ integers at LP speed—until you add a budget side constraint or multiple commodities, crossing straight into MILP (<Ref to="IP-01..IP-08" as="short" />)!
-3. **Relaxation & Convexity (<Ref to="FND-06, IP-05, NLP-07" as="short" />):** Dropping integrality turns an NP-hard MILP into a fast LP lower bound, while convexity guarantees that local optima equal global optima in QP, SOCP, GP, SDP, and CVaR models.
-4. **Software Abstraction (<Ref to="SOL-01..PROD-09" as="short" />):** In production SaaS, one reusable architecture (`FastAPI + Pydantic + Postgres + Redis Worker + Validator`) powers any OR kernel—whether it optimizes factory production, cutting stock, staff rosters, vehicle routes, or battery dispatch.
+## The war gives it a name
 
----
+In the late 1930s Britain built a chain of radar stations. They could see aircraft coming from far away. But seeing was not enough: a sighting had to be reported, checked and passed on, and a fighter had to be in the air in time. The scientists at the Bawdsey radar station realized that better equipment would not help if the *operation* of the whole system was slow. So they studied the operation. One of their reports used the words *operational research*, and the name stayed<Cite source="slide-rule-strategy" />.
 
-## 5. The Modern OR Tools, Solvers & Authoritative Resources Ecosystem
+The physicist Patrick Blackett became science adviser to the anti-aircraft forces in 1940, and moved to the Royal Air Force's Coastal Command in 1941. He gathered physicists, physiologists, a mathematician and an astronomer. People called the group "Blackett's Circus"<Cite source="slide-rule-strategy" />. They built no weapons. They looked at records of what had happened and asked what could be done differently with the equipment that was there. Two of their questions are still the best introduction to the field.
 
-### A. Modeling APIs vs. Solver Engines (Python & Beyond)
-When building OR software, separate the **Modeling API** (where you write variables and constraints in code) from the **Solver Engine** (the compiled C/C++/Rust math kernel that executes Simplex, Branch-and-Cut, or Interior-Point):
+<WorkedExample title="How deep should a depth charge explode?">
+Aircraft attacked submarines with charges that were set to explode 100 feet under water. Few attacks succeeded. The obvious reading is that crews aimed badly or that the charges were too weak.
 
-| Layer | Open-Source Tools | Commercial Benchmarks | Best Use Case |
-| :--- | :--- | :--- | :--- |
-| **Python Modeling APIs** | **SciPy (`linprog`/`milp`)**, **PuLP**, **Pyomo**, **CVXPY**, **Google OR-Tools** | `gurobipy`, `docplex`, `AMPL`, `GAMS` | Write clean algebraic models (<Ref to="SOL-01..SOL-08" as="short" />) |
-| **LP / MILP Solvers** | **HiGHS** (`MIT`<Cite source="highs-license" />, default in SciPy<Cite source="scipy-highs" />), **CBC** (`EPL 2.0`<Cite source="cbc-license" />), **SCIP** (`Apache 2.0`<Cite source="scip-license" />), **GLPK** (`GPL 3`<Cite source="glpk-license" />: read it before you ship GLPK inside a product) | **Gurobi**, **IBM CPLEX**, **FICO Xpress** | Resource allocation, network design, scheduling, cutting stock |
-| **Constraint Programming & VRP** | **OR-Tools CP-SAT** & **Routing (`pywrapcp`)** (`Apache 2.0`<Cite source="ortools-license" />) | IBM CP Optimizer | Staff rostering, job shops, time-window vehicle routing |
-| **Convex / Conic & Nonlinear** | **Clarabel** (`Apache 2.0`<Cite source="clarabel-license" />), **OSQP** (`Apache 2.0`<Cite source="osqp-license" />), **SCS** (`MIT`<Cite source="scs-license" />), **IPOPT** (`EPL 2.0`<Cite source="ipopt-license" />), **SciPy `minimize`** | **MOSEK**, **KNITRO** | Markowitz portfolio QP, SOCP, GP, SDP, engineering physics |
-| **Production SaaS Stack** | **FastAPI + Pydantic v2 + PostgreSQL (RLS) + Redis/ARQ + Docker** | Managed cloud queues / K8s | Multi-tenant async solver execution (<Ref to="PROD-03..PROD-09" as="short" />) |
+The analysts sorted the attacks by where the submarine was. If it had seen the aircraft early, it was deep, but it had also had time to turn, and nobody knew where it was. If it had been surprised, it was still close to the surface. Then the aim was good, but the charge exploded far below it.
 
-### B. Authoritative Textbooks, Benchmarks & Communities
-Once you master this interactive book, these canonical references form the gold-standard library of Operations Research:
+So the setting was right only for submarines that could not be hit anyway. The proposal was to set the charges to about 25 feet and to *give up* on the deep ones. The share of successful attacks rose<Cite source="slide-rule-strategy, or-in-the-atlantic" />.
 
-- **Comprehensive Intro OR:** Frederick S. Hillier & Gerald J. Lieberman, *Introduction to Operations Research*<Cite source="hillier-lieberman" />; Wayne L. Winston, *Operations Research: Applications and Algorithms*<Cite source="winston" />.
-- **Linear Optimization & Network Flows:** Dimitris Bertsimas & John N. Tsitsiklis, *Introduction to Linear Optimization*<Cite source="bertsimas-tsitsiklis-1997" />; Ravindra K. Ahuja, Thomas L. Magnanti & James B. Orlin, *Network Flows: Theory, Algorithms, and Applications*<Cite source="ahuja-magnanti-orlin-1993" />.
-- **Integer & Combinatorial Programming:** Laurence A. Wolsey, *Integer Programming*<Cite source="wolsey-2020" />; Michele Conforti, Gérard Cornuéjols & Giacomo Zambelli, *Integer Programming*<Cite source="conforti-2014" />.
-- **Dynamic Programming, MDPs & Queuing:** Martin L. Puterman, *Markov Decision Processes*<Cite source="puterman-1994" />; John F. Shortle et al., *Fundamentals of Queueing Theory*<Cite source="shortle-2018" />; Michael L. Pinedo, *Scheduling: Theory, Algorithms, and Systems*<Cite source="pinedo-2022" />.
-- **Inventory & Supply Chain Systems:** Steven Nahmias & Tava Lennon Olsen, *Production and Operations Analysis*<Cite source="nahmias" />; Edward A. Silver, David F. Pyke & Douglas J. Thomas, *Inventory and Production Management in Supply Chains*<Cite source="silver-2017" />.
-- **Convex & Nonlinear Optimization:** Stephen Boyd & Lieven Vandenberghe, *Convex Optimization* (free to read online)<Cite source="boyd-vandenberghe-2004" />; Jorge Nocedal & Stephen J. Wright, *Numerical Optimization*<Cite source="nocedal-wright-2006" />.
-- **Societies, Case Papers & Benchmarks:** **INFORMS** (*Interfaces* / *INFORMS Journal on Applied Analytics* & the annual **Franz Edelman Award** case studies), **EURO**, **MIPLIB** (the standard MILP test set<Cite source="miplib" />), and **CVRPLIB** (routing benchmarks<Cite source="cvrplib" />).
-
----
-
-## 6. Worked Example & First Python Preview
-
-<WorkedExample title="One Company, Five Connected OR Lenses">
-Suppose **Apex Regional Logistics** runs a fulfillment hub in a major city. Notice how five different teams inside the *same* startup use five different OR families from the map above:
-1. **Truck-to-Dock Assignment (<Ref to="NET-01" as="short" /> Hungarian Algorithm):** Match $20$ arriving trailers to $20$ unloading doors minimizing cross-dock walking distance ($O(n^3)$, polynomial time).
-2. **Inventory Replenishment (<Ref to="APP-01" as="short" /> EOQ & Newsvendor):** Decide how many pallets of each SKU to reorder from factories and how much safety stock to hold against uncertain demand.
-3. **Last-Mile Courier Dispatch (<Ref to="BIG-06, CASE-02" as="short" /> VRPTW & 2-Opt):** Sequence $300$ customer stops across $18$ delivery vans before strict evening time windows (NP-hard routing + metaheuristics).
-4. **Shift Rostering (<Ref to="APP-04, PROD-09" as="short" /> CP-SAT / ILP):** Schedule warehouse pickers across morning and night shifts without illegal back-to-back shifts.
-5. **EV Depot Charging (<Ref to="CASE-04, PROD-09" as="short" /> Peak-Shaving LP):** Charge electric delivery vans during cheap off-peak hours and discharge stationary batteries during peak utility spikes!
+The lesson is not about water. It is that the average case can be a case that does not matter. Ask which cases your decision can change, and decide for those.
 </WorkedExample>
 
-Below is a quick, runnable Python preview showing how **one clean library (`scipy.optimize`)** solves both a classical **Hungarian Assignment** problem (matching 3 drivers to 3 delivery zones) and a **Linear Program** in under $15$ lines of code:
+<WorkedExample title="Large convoys or small ones?">
+Merchant ships crossed the Atlantic in groups, protected by warships. Many people felt that small groups were safer, since a large one is a large target.
 
-<PythonCode file="or_landscape_preview.py" />
+The records said something else. When submarines attacked a convoy, they sank about the same *number* of ships, whether the convoy was large or small. And a large convoy was hardly easier to find than a small one<Cite source="or-in-the-atlantic" />.
+
+Now do the arithmetic with made-up numbers. Suppose 120 ships must cross, each convoy that is found loses 4 ships, and half of the convoys are found.
+
+- With 4 convoys of 30 ships, 2 are found, and 8 ships are lost.
+- With 2 convoys of 60 ships, 1 is found, and 4 ships are lost.
+
+The loss is halved without a single new warship. Besides, each convoy now has twice the escorts.
+
+Nobody could see this from the deck of a ship. It becomes visible when you ask what the losses depend on, and what they do not depend on.
+</WorkedExample>
+
+In the United States, Philip Morse and George Kimball built up the same kind of work for the Navy. After the war they wrote down what they had learned in one of the first textbooks of the field, *Methods of Operations Research*<Cite source="morse-kimball-1951" />.
+
+What was new in the war was less a method than a habit: go to where the work is done, take the records seriously, find out what the result really depends on, and propose something that can be done with what is there. No theorem in this book replaces that habit.
+
+## The great decade
+
+After the war, factories, airlines and refineries had the same kind of problem as the military. What they lacked was a general way to solve them.
+
+**Linear programming.** In 1947 George Dantzig worked on planning for the U.S. Air Force. He wrote its problems in one common form, a linear objective with linear limits, and found a method that solves all of them, the simplex method<Cite source="dantzig-2002, bixby-2012" />. One of the first large tests was a problem of the economist George Stigler from 1945: what is the cheapest diet that contains everything a person needs?<Cite source="stigler-1945" /> There were 77 foods to choose from. Nine clerks with desk calculators needed about 120 working days between them. The result was only 24 cents a year cheaper than Stigler's own clever guess<Cite source="diet-history" />. Any computer now does it before you can lift your finger from the key. <Ref to="LP-01" /> starts there, and <Ref to="LP-05" /> builds the method.
+
+**Curves.** In 1951 Harold Kuhn and Albert Tucker published conditions that tell whether a plan is the best when costs and limits are curved. Only later did it become known that William Karush had proved them in his master's thesis in 1939. They now carry all three names<Cite source="cottle-2012, kkt-conditions" />, and <Ref to="NLP-05" /> derives them.
+
+**Step by step.** In the 1950s Richard Bellman studied decisions that follow each other, where today's choice limits tomorrow's. His principle: whatever you did before, the rest of your plan must be the best for the place where you are now. From it he built dynamic programming<Cite source="mactutor-bellman, bellman-1954" />, and then a theory for the case in which chance plays a part as well<Cite source="bellman-1957" />. A large part of today's reinforcement learning rests on it. See <Ref to="DYN-01" />.
+
+**And then one result after another.**
+
+- *Forty-nine cities, 1954.* What is the shortest round trip through 49 cities in the United States? Dantzig, Ray Fulkerson and Selmer Johnson found one and proved that no other is shorter, with linear programming and additional limits that cut off wrong answers<Cite source="dantzig-fulkerson-johnson-1954, tsp-history" />. The number of possible round trips has more than 60 digits. They needed a few extra inequalities.
+- *Who does what?* Harold Kuhn published a fast method for giving each worker one job. He named it the Hungarian method, after Dénes Kőnig and Jenő Egerváry, on whose work it rests<Cite source="kuhn-1955" />. Later authors made it faster still<Cite source="kim-2010, edmonds-karp-1972, tomizawa-1971" />.
+- *How much fits through?* Lester Ford and Ray Fulkerson proved that the largest flow through a network equals the smallest cut that separates its two ends<Cite source="ford-fulkerson-1956" />. Both are in <Ref to="NET-01" />.
+- *Whole numbers.* Ralph Gomory showed how to reach whole-number answers by adding one cut after another to a linear program<Cite source="gomory-1958" />, as in <Ref to="IP-07" />.
+- *When to produce.* Harvey Wagner and Thomson Whitin extended Harris' batches to demand that changes from month to month<Cite source="wagner-whitin-1958" />.
+
+In a little more than ten years, the field got most of the tools that you will learn in this book.
+
+You may read that linear programming ran the Berlin Airlift of 1948 and 1949. Dantzig's group did build a model of it. But a historian who studied the period concludes that it served to show the method, and was used neither to prepare the airlift nor to run it<Cite source="vahrenkamp-2023" />. Keep this example in mind. Success stories in our field are told by the people who sell the methods, so always ask who used the result, and for what.
+
+## Limits, and how they moved
+
+Then came a disappointment. The methods for whole numbers were general, but often they did not finish. Was that lack of skill, or something deeper?
+
+In 1960 Ailsa Land and Alison Doig proposed to split a problem into smaller ones and to skip those that cannot contain the best answer<Cite source="land-doig-1960" />. This is branch and bound (<Ref to="IP-06" />), and it is still the heart of every solver for whole numbers. In 1964 G. Clarke and J. W. Wright gave up on perfection and published a simple rule that builds good routes for trucks quickly<Cite source="clarke-wright-1964" />. Their savings rule is still used, and it is in <Ref to="BIG-06" />.
+
+The deeper answer came in 1971 and 1972. Stephen Cook<Cite source="cook-1971" /> and Richard Karp<Cite source="karp-1972, karp-list" /> showed that many of these problems belong together: whoever finds a fast method for one of them has found a fast method for all. Karp's list has 21 problems, among them packing a knapsack and finding a round trip. Nobody has found such a method, and most people believe that there is none. That does not mean that such problems cannot be solved. It means that no method is fast on *every* case, so the work lies in good models and in methods that are fast on the cases that occur.
+
+Linear programs are on the good side of this line. Leonid Khachiyan proved in 1979 that they can always be solved in reasonable time<Cite source="khachiyan-1980" />, and in 1984 Narendra Karmarkar published a method that goes through the middle of the set of plans instead of along its edges<Cite source="karmarkar-1984" />. <Ref to="LP-10" /> explains how solvers use both ideas.
+
+And the solvers grew faster and faster, not only because of better computers. Robert Bixby ran old and new versions of the same program on the same computer, on 1,892 problems with whole numbers. From the first version to the eleventh, the methods alone had become more than 29,000 times faster<Cite source="bixby-2012" />. A later study found that from 2001 to 2020 the methods became about 50 times faster again on average, with large differences between problems<Cite source="koch-2022" />. Computers became faster too, and the two factors multiply. A question that was hopeless when your teachers studied may take a second now.
+
+The last change is about who can use all this. A good solver was once a large investment. Today HiGHS comes for free with the Python library SciPy<Cite source="scipy-highs" />, and it runs even in the browser window in which you are reading. A single programmer can put a planning tool on the web. Parts of this book, from <Ref to="PROD-03" /> on, show how.
+
+## Who uses it
+
+These numbers come from the people who did the work. They are what a company expected or reported, not what an outsider has measured.
+
+| Where | The decision | Reported result |
+| :--- | :--- | :--- |
+| Delta Air Lines | which type of aircraft flies which route | expected savings of 300 million USD over three years<Cite source="subramanian-1994" /> |
+| American Airlines | how many seats to sell cheaply, how many to hold back | a benefit of 1.4 billion USD over three years<Cite source="smith-1992" /> |
+| UPS | the routes of 55,000 drivers | expected savings of 300 to 400 million USD a year<Cite source="holland-2017" /> |
+| Procter & Gamble | how much stock to keep, and where | 1.5 billion USD less tied up in stock in 2009, in an effort that these methods supported<Cite source="farasyn-2011" /> |
+| MISO, a power grid in the U.S. Midwest | which power plants run tomorrow | savings of 2.1 to 3.0 billion USD in four years<Cite source="carlson-2012" /> |
+| Kidney exchanges | which donor gives to which patient, in long chains | the matches with the most transplants<Cite source="anderson-2015" /> |
+
+The kidney example deserves a second look. Somebody wants to give a kidney to a relative, but the two do not match. Another pair has the same trouble. If the two pairs swap, both patients live. With hundreds of pairs, the question "which swaps?" is an integer program, and there the unit of the objective is not a dollar.
+
+## A map of the field
+
+Every branch of the field grew out of one more thing that a decision can have. Amounts and limits alone give linear programming. Add yes or no, and you need integer programming. Add chance, and you need stochastic models. Real decisions have several of these at once.
+
+Describe a decision below. The branches that light up are where to read.
+
+<FieldMap />
+
+The same map as a table, with the questions, the classical methods, and how hard the problems are. You do not need to know these words yet. Come back when a chapter mentions one.
+
+| Family | A typical question | Methods | How hard? | Read |
+| :--- | :--- | :--- | :--- | :--- |
+| Linear programming | how to blend, how to share capacity | simplex, interior point | easy, even when large | <Ref to="LP-01..LP-10" as="short" /> |
+| Networks | shortest way, largest flow, pairs | Dijkstra, Ford–Fulkerson, Hungarian method | easy | <Ref to="NET-01" as="short" /> |
+| Integer programming | which sites, which projects | branch and bound, cuts | hard in general | <Ref to="IP-01..IP-08" as="short" /> |
+| Nonlinear programming | risk, physics, saturation | gradient, Newton and barrier methods | easy if convex, otherwise hard | <Ref to="NLP-01..BIG-09" as="short" /> |
+| Inventory | how much, and when | square-root rule, critical ratio, lot sizing | mostly easy | <Ref to="APP-01" as="short" /> |
+| Scheduling | in what order | sorting rules, critical path, search | some easy, most hard | <Ref to="APP-04" as="short" /> |
+| Uncertainty | what to do before we know | scenarios, robust models | depends on the model inside | <Ref to="UNC-02" as="short" /> |
+| Dynamic programming | what to do next | working backward | easy if there are few situations | <Ref to="DYN-01, STO-01" as="short" /> |
+| Queues | how long is the wait | Erlang's formulas, simulation | formulas for simple systems | <Ref to="STO-03" as="short" /> |
+| Games, several goals | what if they react | equilibrium, trade-off curves | varies | <Ref to="GAM-04" as="short" /> |
+| Very large problems | millions of routes | decomposition, heuristics | hard, but good answers are possible | <Ref to="BIG-01, BIG-06" as="short" /> |
+
+Three ideas run through all of it, and it helps to know their names from the beginning.
+
+- *Duality.* Behind each question about the best plan there is a second question about prices, and the two have the same answer. It explains why a flow equals a cut, why games have a value, and how large problems can be split. See <Ref to="LP-08" />.
+- *Relaxation.* If a problem is too hard, drop a condition and solve the easier one. Its answer is a bound for the hard one. Nearly all methods for whole numbers live from this. See <Ref to="IP-05" />.
+- *Convexity.* If a problem has no hidden valleys, then an answer that is the best nearby is the best of all. That is the real border between easy and hard, more than the border between straight and curved. See <Ref to="FND-06" />.
+
+<WorkedExample title="One company, five branches">
+A company runs a warehouse and a fleet of electric vans. Five of its teams have a question.
+
+1. *Twenty trailers arrive, and there are 20 doors.* Which trailer goes to which door, so that the forklifts drive as little as possible? Each trailer gets one door: a pairing, and therefore a network problem.
+2. *When do we reorder pallets, and how many?* Orders have a fixed cost and demand is uncertain. That is inventory, with a safety stock.
+3. *Which van visits which customers, and in what order?* With 300 stops and 18 vans, this is a routing problem. Nobody solves it to the last meter. A good heuristic finds a very good plan in the time that is there.
+4. *Who works on Saturday night?* Yes or no for each person and shift, with rules about rest: integer programming.
+5. *When do we charge the vans?* Electricity is cheap at night, and the company pays extra for its highest peak. Amounts of energy per hour, with limits: linear programming.
+
+The five models share data. The routes decide how much energy the vans need, and the shifts decide how many drivers there are. A model of everything would be too large and nobody would understand it. So a large part of the craft is to decide *where to cut*, and what to pass across the cut.
+</WorkedExample>
+
+## What the work is like
+
+The U.S. Bureau of Labor Statistics lists what operations research analysts typically do. They identify problems, collect information, talk to the people who do the work, analyze data, develop and test models, and write reports with recommendations. The median pay in the United States was 88,940 USD in May 2025, and a bachelor's degree is the usual entry, with a master's preferred by some employers<Cite source="bls-or-analysts" />.
+
+Look at how few of these duties are mathematics. A project usually goes like this.
+
+1. *Listen.* Somebody says "our trucks are late". You ask: late for whom? Who decides when they leave? What have you tried? The first statement of the problem is seldom the problem.
+2. *Look.* Go to the depot. You will learn that the trucks wait for a signature.
+3. *Write it down.* Decisions, goal, limits, on one page, in words that the client can check.
+4. *Get the data.* They are incomplete, two systems disagree, and one column has not meant what its title says for years.
+5. *Model, solve, look, repeat.* The first plan is absurd, because a rule was missing that everybody knows and nobody mentioned. Add it, and run again.
+6. *Compare with what they do now.* Not with nothing, and not with the worst.
+7. *Hand it over.* A plan that nobody follows has saved nothing. Who runs it when you have left? What happens on the day when the data are missing?
+
+The mathematics happens mostly in the fifth step. This book spends most of its pages there, because this step has to be learned, but the case studies from <Ref to="CASE-01" /> on go through the others as well.
+
+## When it fails
+
+The field likes to tell its successes. You learn more from this one.
+
+In 2017 researchers from MIT helped the public schools of Boston with their buses. In a first project they planned the bus routes with an algorithm, and the city needed 50 buses fewer out of about 650. That saved about 5 million USD a year<Cite source="stone-2020" />.
+
+The second project went further. Buses can serve several schools one after another if the schools start at different times. At the same time, there are good reasons for teenagers to start later. The researchers built a model that chose the starting times and the buses together, and it promised 120 buses fewer<Cite source="stone-2020" />. The school committee approved the approach unanimously<Cite source="larkin-2017" />. The new times would have changed the day at 84 percent of the 125 schools, and at 17 elementary schools by two hours or more<Cite source="decosta-klipa-2017" />. Parents, community groups and city councilors protested, and within about two weeks the city dropped the plan<Cite source="larkin-2017" />. It was never carried out. The bus routing is still in use<Cite source="stone-2020" />.
+
+Was the mathematics wrong? As far as anyone has said, no. The model did what it was asked. But a family's morning is a plan too, with jobs, grandparents and a younger brother in it. The disruption was a cost, it fell on people who had not been asked, and it came all at once.
+
+Notice that the same people succeeded with the same skills in the first project. A bus route that changes by a few streets asks little of a family. A school that starts two hours earlier asks a lot.
+
+<CommonMistake title="Why projects fail although the model is right">
+- *A cost is missing because nobody can put a number on it.* Say so openly, and show plans with more and less of it.
+- *Those who bear the change were not asked.* Then you learn about the missing limit from a protest.
+- *The plan is too different from today's.* Limit the change, or go in steps.
+- *The goal is the one that can be measured, not the one that matters.*
+- *Nobody owns the result.* The analyst leaves and the spreadsheet comes back.
+</CommonMistake>
+
+The kiosk at the beginning shows the technical side of the same point. The forecast was right and the order was wrong, because the cost of a mistake had not been taken into account. In Boston the savings were right, and the cost of a change had been left out.
+
+## In code
+
+You will need very little code to begin. These two famous problems are now one line each. The first gives three drivers three districts. The second is a workshop with two products, which will be with us for many chapters.
+
+<PythonCode file="two_famous_problems.py" />
+
+For the drivers we also tried all 6 ways ourselves, and the library is right: 27 minutes is the best. With 20 drivers there are more than two billion billion ways, and the library still answers at once. How that is possible is what this book is about.
+
+The tools have two layers. In a *modeling language* you write down your variables and limits. A *solver* does the calculation. You can exchange one without the other.
+
+| Layer | Free | Commercial |
+| :--- | :--- | :--- |
+| modeling in Python | SciPy, PuLP, Pyomo, CVXPY, OR-Tools | gurobipy, docplex, AMPL, GAMS |
+| linear and integer solvers | HiGHS<Cite source="highs-license" />, CBC<Cite source="cbc-license" />, SCIP<Cite source="scip-license" />, GLPK<Cite source="glpk-license" /> | Gurobi, CPLEX, Xpress |
+| schedules and routes | OR-Tools, with CP-SAT and a routing library<Cite source="ortools-license" /> | CP Optimizer |
+| curved problems | Clarabel<Cite source="clarabel-license" />, OSQP<Cite source="osqp-license" />, SCS<Cite source="scs-license" />, Ipopt<Cite source="ipopt-license" /> | MOSEK, Knitro |
+
+If you want to sell a product, read the licenses first. HiGHS, OR-Tools and SCIP may be used inside a commercial program. GLPK is under the GPL, which has conditions for anyone who ships it with their own software<Cite source="glpk-license" />. <Ref to="SOL-01" /> compares the tools.
+
+## At the whiteboard
+
+Someone at a party, or in an interview, asks what operations research is. Try the kiosk.
+
+"You know what you sold last week, and you have a forecast for tomorrow. How many do you order? The forecast does not tell you, because running out and throwing away do not cost the same. We work on that last step: from what we know to what we should do. For one kiosk you can think it through. For an airline with thousands of flights you need mathematics and a computer."
+
+*How is that different from data science?* Much of data science ends with a prediction. We take the prediction as an input and ask for the best action. Good teams have both.
+
+*Is it the same as machine learning?* No, but they need each other. Training a model is an optimization problem, and an optimization model often needs a forecast.
+
+*Does it still matter, now that computers are so fast?* The number of possible plans grows much faster than computers do. The 49 cities are still far beyond trying all round trips.
+
+*What is the hardest part?* To find out what people really want, and what they know without saying it.
+
+## What to remember
 
 <ChapterSummary>
-- **Operations Research** evolved from early queuing/EOQ/Kantorovich roots and **WWII Operational Research (Blackett's Circus)** into Dantzig's **Linear Programming**, **Network Flows & Hungarian Matching**, **DP**, **MILP**, **Interior-Point**, and modern **Cloud Optimization SaaS**.
-- Every OR problem sits on a connected mathematical family tree (`LP -> TUM Networks -> MILP -> Decomposition/Heuristics -> Convex NLP -> Stochastic/MDPs`), bridged by **Duality**, **Total Unimodularity**, and **Convexity**.
-- The licences of open-source tools such as **HiGHS**, **OR-Tools**, **CVXPY** and **SCIP** let software engineers build a decision engine into a commercial SaaS app. Not every open-source licence does, so read it first.
+- Description says what happened, prediction says what will happen, and operations research says what to do about it. A perfect forecast is not yet a decision, because mistakes in the two directions cost differently.
+- A decision model needs three things: what can be chosen, what is good, and how one leads to the other.
+- The field grew from separate problems, got its name in Britain before and during the Second World War, and most of its tools in about ten years after it.
+- Linear programs are easy even when they are large. Whole numbers make problems hard in general, and yet better methods alone have made solvers many thousand times faster.
+- The features of a decision, such as yes or no, chance, time and opponents, tell you which branch to read.
+- Most of the work is to understand the problem and the people. A model that leaves out a cost can be right and still fail.
 </ChapterSummary>
+
+## Where to go next
+
+<Ref to="START-02" /> takes the workshop with two products and turns the question into variables, a goal and limits. If you want to see a whole project first, read <Ref to="CASE-01" />.
+
+Books that have accompanied many people through the field:
+
+- *All of it:* Hillier and Lieberman<Cite source="hillier-lieberman" />, or Winston<Cite source="winston" />.
+- *Linear programming and networks:* Bertsimas and Tsitsiklis<Cite source="bertsimas-tsitsiklis-1997" />, and Ahuja, Magnanti and Orlin<Cite source="ahuja-magnanti-orlin-1993" />.
+- *Whole numbers:* Wolsey<Cite source="wolsey-2020" />, and Conforti, Cornuéjols and Zambelli<Cite source="conforti-2014" />.
+- *Curved problems:* Boyd and Vandenberghe<Cite source="boyd-vandenberghe-2004" />, which is free to read online, and Nocedal and Wright<Cite source="nocedal-wright-2006" />.
+- *Chance and time:* Puterman<Cite source="puterman-1994" /> on decisions, Shortle and others<Cite source="shortle-2018" /> on queues.
+- *Factories and stock:* Pinedo<Cite source="pinedo-2022" /> on schedules, Nahmias and Olsen<Cite source="nahmias" />, and Silver, Pyke and Thomas<Cite source="silver-2017" />.
+
+To test a method of your own, use the public collections of problems: MIPLIB<Cite source="miplib" /> for whole numbers and CVRPLIB<Cite source="cvrplib" /> for routes. The societies INFORMS and EURO publish case papers, and the finalists of the yearly Franz Edelman Award describe their projects in detail.

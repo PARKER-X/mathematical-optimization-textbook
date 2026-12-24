@@ -1,0 +1,5 @@
+# Saved by "npm run code". Do not edit. f93740580b4c38d1
+cost 500.0 problems []
+without south to Bo: {('north', 'Ada'): 30.0, ('north', 'Bo'): 30.0, ('south', 'Ada'): 10.0, ('south', 'Cy'): 30.0}
+error: 5 units are missing in the depots
+error: unknown route south to Ada

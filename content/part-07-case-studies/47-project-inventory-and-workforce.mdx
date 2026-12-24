@@ -80,7 +80,7 @@ In week 1 nothing arrives, because there was no order the week before. If there 
 </Derivation>
 
 <EquationBlock
-  tex="s_1 = s_0 - d_1, \qquad s_t = s_{t-1} + q_{t-1} - d_t \quad \text{for } t = 2, 3, 4"
+  tex="\begin{aligned} & s_1 = s_0 - d_1, \\ & s_t = s_{t-1} + q_{t-1} - d_t \\ & \text{for } t = 2, 3, 4 \end{aligned}"
   label="stock"
   caption="Stock carries over, and orders arrive one week later."
 />
@@ -90,7 +90,7 @@ If the goods took $L$ weeks, $q_{t-1}$ would become $q_{t-L}$, and the first $L$
 The other lines you know from <Ref to="CASE-01" />. A truck is like a setup, and the smallest order is like the smallest batch:
 
 <EquationBlock
-  tex="80 \, z_t \le q_t \le 400 \, z_t, \qquad s_t \ge 30 \qquad \text{for each week } t"
+  tex="\begin{aligned} & 80 \, z_t \le q_t \le 400 \, z_t, \quad s_t \ge 30 \\ & \text{for each week } t \end{aligned}"
   label="order-size"
   caption="An order has 80 to 400 bags or does not happen. The reserve is never touched."
 />
@@ -98,7 +98,7 @@ The other lines you know from <Ref to="CASE-01" />. A truck is like a setup, and
 And the goal adds the three costs of four weeks:
 
 <EquationBlock
-  tex="\text{minimize} \quad \sum_t \left( 250 \, z_t + 12 \, q_t + 1.5 \, s_t \right)"
+  tex="\begin{aligned} & \text{minimize} \\ & \sum_t \left( 250 \, z_t + 12 \, q_t + 1.5 \, s_t \right) \end{aligned}"
   label="month-cost"
   caption="Trucks, bags, and keeping what is left at the end of each week."
 />
@@ -232,7 +232,7 @@ A table says which shift covers which part of the day. A 1 means present.
 Read the table by rows and you have the model:
 
 <EquationBlock
-  tex="\begin{aligned} \text{minimize} \quad & 160 m + 170 d + 180 a \\ \text{so that} \quad & m \ge 2, \quad m + d \ge 5, \quad d + a \ge 4, \quad a \ge 2 \\ & m, d, a \in \{0, 1, 2, \dots\} \end{aligned}"
+  tex="\begin{aligned} \text{minimize} \ & 160 m + 170 d + 180 a \\ \text{so that} \ & m \ge 2, \quad m + d \ge 5, \\ & d + a \ge 4, \quad a \ge 2, \\ & m, d, a \in \{0, 1, 2, \dots\} \end{aligned}"
   label="day"
   caption="Each part of the day has enough people."
 />

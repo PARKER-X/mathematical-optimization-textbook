@@ -1,0 +1,6 @@
+# Saved by "npm run code". Do not edit. b76c92fb286ee6de
+bound 20.250 at 5.750 0.750   cut: 3 x1 + 2 x2 <= 18
+bound 20.000 at 5.333 1.000   cut: 4 x1 + 5 x2 <= 26
+bound 19.800 at 5.000 1.200   cut: 3 x1 + 4 x2 <= 19
+bound 19.000 at 5.667 0.500   cut: 5 x1 + 5 x2 <= 30
+bound 19.000 at 5.000 1.000   whole, so it is the best plan

@@ -1,0 +1,6 @@
+# Saved by "npm run code". Do not edit. c9d0a31ec0a403d4
+7 whole plans, the best is worth 4
+as written           corner (1.67, 1.83)  bound 5.33  lost plans: none
++ x2 <= 1            corner (2.50, 1.00)  bound 4.50  lost plans: none
++ x1 + x2 <= 3       corner (2.00, 1.00)  bound 4.00  lost plans: none
++ x1 <= 2, wrong!    corner (2.00, 1.00)  bound 4.00  lost plans: [(3, 0)]

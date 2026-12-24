@@ -430,7 +430,10 @@ A shop makes 50 tables. Each needs 2 rails of 39 inches and 4 legs of 30 inches,
 *Another way.* One rail and two legs need
 
 $$
-39 + 30 + 30 + 2 \cdot 0.125 = 99.25 \text{ inches}.
+\begin{aligned}
+& 39 + 30 + 30 + 2 \cdot 0.125 \\
+& \quad = 99.25 \text{ inches}.
+\end{aligned}
 $$
 
 They fit. A hundred bars cut this way give 100 rails and 200 legs. That is 17 bars less.
@@ -454,9 +457,11 @@ Let $x_p$ be the number of bars cut with pattern $p$, and $u_i$ the number of pi
 
 $$
 \begin{aligned}
-\text{minimize}\quad & \sum_p c_{b(p)}\, x_p + F \sum_i u_i \\
-\text{subject to}\quad & \sum_p a_{ip}\, x_p + u_i \ge q_i && \text{for each piece } i, \\
-& \sum_{p:\, b(p) = b} x_p \le s_b && \text{for each kind of bar } b, \\
+\text{min}\ & \sum_p c_{b(p)}\, x_p + F \sum_i u_i \\
+\text{s.t.}\ & \sum_p a_{ip}\, x_p + u_i \ge q_i \\
+& \quad \text{for each piece } i, \\
+& \sum_{p:\, b(p) = b} x_p \le s_b \\
+& \quad \text{for each kind of bar } b, \\
 & x_p,\, u_i \ge 0 \text{ and whole.}
 \end{aligned}
 $$
@@ -488,7 +493,11 @@ $$
 The pattern helps only if this is negative. So for each kind of bar $b$ we look for the pattern whose pieces are worth the most:
 
 $$
-\max \sum_i \pi_i a_i \quad\text{subject to}\quad \sum_i (\ell_i + w)\, a_i \le L_b + w, \quad a_i \le q_i, \quad a_i \ge 0 \text{ and whole.}
+\begin{aligned}
+\max\ & \sum_i \pi_i a_i \\
+\text{s.t.}\ & \sum_i (\ell_i + w)\, a_i \le L_b + w, \\
+& a_i \le q_i, \quad a_i \ge 0 \text{ and whole.}
+\end{aligned}
 $$
 
 This is a knapsack problem: fill one bar with the most valuable pieces.

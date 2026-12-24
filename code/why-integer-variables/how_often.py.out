@@ -1,0 +1,5 @@
+# Saved by "npm run code". Do not edit. 951d9ced969e6179
+choices  nearest allowed  best found  average loss
+      2              30%         61%          5.2%
+      5              35%         26%          6.6%
+     20              35%         11%          1.8%

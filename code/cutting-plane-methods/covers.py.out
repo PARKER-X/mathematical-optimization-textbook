@@ -1,0 +1,8 @@
+# Saved by "npm run code". Do not edit. 721a62a67948214b
+Without cuts: 252 135
+round  0  bound 263.217  new cuts 3
+round  1  bound 262.701  new cuts 3
+round  2  bound 262.220  new cuts 3
+round  3  bound 262.142  new cuts 3
+round  4  bound 262.073  new cuts 0
+With cuts: 252 119

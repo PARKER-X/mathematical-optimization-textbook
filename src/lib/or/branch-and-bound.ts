@@ -34,10 +34,16 @@ export interface TreeSearch {
   value: Fraction | null;
 }
 
-/** `whole` says which variables must be whole numbers. Leave it out for all of them. */
+/**
+ * `whole` says which variables must be whole numbers. Leave it out for all of them.
+ * `next` chooses the open node: the one with the best bound, or the newest one, which goes deep first.
+ * `split` chooses the variable: the one closest to a half, or the first with a fraction.
+ */
 export function branchAndBound(
   problem: LinearProgram,
-  { whole = problem.names.map(() => true), nodeLimit = 200 }: { whole?: boolean[]; nodeLimit?: number } = {}
+  { whole = problem.names.map(() => true), nodeLimit = 200, next: order = "bound", split = "half" }: {
+    whole?: boolean[]; nodeLimit?: number; next?: "bound" | "deep"; split?: "half" | "first";
+  } = {}
 ): TreeSearch {
   type Open = Pick<TreeNode, "parent" | "depth" | "bounds"> & { bound: Fraction | null };
   const nodes: TreeNode[] = [];
@@ -52,8 +58,8 @@ export function branchAndBound(
   while (open.length > 0) {
     if (nodes.length >= nodeLimit) return finish("stopped");
 
-    // The open node that could still hold the best plan
-    const next = open.reduce((a, b) => (a.bound && b.bound && better(b.bound, a.bound) ? b : a));
+    // The open node that could still hold the best plan, or the newest one
+    const next = order === "deep" ? open[open.length - 1] : open.reduce((a, b) => (a.bound && b.bound && better(b.bound, a.bound) ? b : a));
     open.splice(open.indexOf(next), 1);
     const { parent, depth, bounds } = next;
     const node: TreeNode = {
@@ -70,7 +76,7 @@ export function branchAndBound(
       } else if (!best || better(relaxation.value!, best.value)) {
         const x = relaxation.x!;
         const value = relaxation.value!;
-        const variable = mostFractional(x, whole);
+        const variable = split === "half" ? mostFractional(x, whole) : x.findIndex((value, j) => whole[j] && !value.equals(value.floor()));
         if (variable < 0) {
           node.outcome = "whole";
           best = { x, value };

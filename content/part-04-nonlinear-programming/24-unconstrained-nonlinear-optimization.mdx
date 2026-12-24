@@ -1,219 +1,413 @@
 ---
 id: NLP-02
-title: "Unconstrained Nonlinear Optimization"
+title: "Unconstrained Optimization: Flat Places"
 slug: "unconstrained-nonlinear-optimization"
-description: "First- and second-order optimality conditions for unconstrained NLP: stationary points, local minima, maxima, and saddle points."
+description: "At the best point the ground is flat. But it is also flat on a summit, on a mountain pass and at a dead end. We learn to tell them apart, prove it, and find the right one with values only, with slopes, and with bends."
 learningObjectives:
-  - "Find stationary points by solving grad f(x) = 0."
-  - "Classify stationary points using Hessian eigenvalues (positive definite, negative definite, indefinite)."
+  - "Explain why the slope is zero at a best point, and when it need not be."
+  - "Tell a lowest point from a summit and a saddle by the two bends of the surface."
+  - "Say when a best point exists at all, and when it is the only one."
+  - "Find the best value of one variable by halving, by golden section and by Newton's method, and know how each can fail."
 prerequisites:
   - "[[NLP-01|title]]"
 ---
 
-## 1. First- and Second-Order Optimality
+## What should a cup cost?
 
-For smooth unconstrained $\min_{x \in \mathbb{R}^n} f(x)$:
-1. **First-Order Necessary Condition:** $\nabla f(x^*) = 0$ (stationary point).
-2. **Second-Order Sufficient Condition:** $\nabla f(x^*) = 0$ and $\nabla^2 f(x^*) \succ 0$ (strictly positive definite) guarantees $x^*$ is a **strict local minimum**. If $\nabla^2 f(x^*)$ has both positive and negative eigenvalues, $x^*$ is a **saddle point**.
-
-<Derivation title="Solving an unconstrained quadratic with one linear system">
-<Step title="Start from the general quadratic">
-Let $Q$ be a symmetric matrix and
+A kiosk sells coffee. A cup costs 1 USD to make. At a high price few people buy, and at a low price nothing is left. From a few weeks of trying, the owner knows roughly how many cups they sell at the price $p$: $\frac{600}{1 + e^{p - 3}}$ a day. So the profit is
 
 $$
-f(x) = \tfrac{1}{2} x^T Q x - b^T x + c.
+f(p) = (p - 1)\,\frac{600}{1 + e^{p - 3}}.
 $$
 
-This case matters beyond quadratics. By Taylor's theorem, a function with continuous second derivatives is close to such a quadratic near its minimum.
-</Step>
-<Step title="Set the gradient to zero">
-A minimum has to be a stationary point:
+At 1 USD it is zero. At 6 USD it is 142. Somewhere between them it is best. There is no limit to push against, no corner, no edge. How do you recognize the best price when you stand on it?
 
-$$
-\nabla f(x^*) = Qx^* - b = 0.
-$$
+## The slope must be zero
 
-For a quadratic, this condition is nothing more than the linear system $Qx^* = b$.
-</Step>
-<Step title="Check the curvature">
-Move from $x^*$ by any vector $d$ and expand. The term that is linear in $d$ vanishes, because $Qx^* - b = 0$:
+<Theorem label="first" title="First-order condition">
+Let $f$ have a slope in every direction at $x^*$, and let $x^*$ be the lowest point among all points nearby. Then $\nabla f(x^*) = 0$.
+</Theorem>
+
+<Proof>
+Suppose it is not zero. Take a small step $t$ against the gradient. By the definition of the gradient,
 
 $$
 \begin{aligned}
-f(x^* + d) &= f(x^*) + (Qx^* - b)^T d \\
-&\quad + \tfrac{1}{2} d^T Q d \\
-&= f(x^*) + \tfrac{1}{2} d^T Q d.
+&f(x^* - t\nabla f(x^*)) \\
+&\quad = f(x^*) - t\,\|\nabla f(x^*)\|^2 + r(t),
 \end{aligned}
 $$
 
-If $Q$ is positive definite (all eigenvalues positive), the last term is positive for every $d \ne 0$. Then $x^* = Q^{-1}b$ is the unique global minimum. If $Q$ has a negative eigenvalue, $f$ falls without limit along its eigenvector, and there is no minimum at all.
+where $r(t)$ becomes small compared with $t$. So for a small enough $t$ the middle term wins, and the new point is lower. That contradicts the assumption.
+</Proof>
+
+For a highest point the same holds, with a step the other way. And notice that the proof also tells you what to do when the slope is *not* zero. <Ref to="NLP-03" /> makes a method of it.
+
+For the coffee, let $s = \frac{1}{1 + e^{p-3}}$ be the share of people who buy. Its slope is $-s(1 - s)$. So
+
+$$
+f'(p) = 600\,s\,\bigl(1 - (p - 1)(1 - s)\bigr).
+$$
+
+It is zero if $(p - 1)(1 - s) = 1$. At $p = 3$ we have $s = 0.5$ and $2 \times 0.5 = 1$. The best price is 3 USD. The kiosk sells 300 cups and earns 600 USD.
+
+A point where the slope is zero is called a **stationary point**. In this chapter we call it a flat place.
+
+## Not every flat place is good
+
+The condition works in one direction only. Best points are flat, but flat points need not be best. On a summit it is flat, and on the way through a mountain pass as well. The slope cannot tell them apart. The *bend* can.
+
+At a flat place $x^*$, Taylor's formula from <Ref to="FND-05" /> leaves
+
+$$
+f(x^* + d) = f(x^*) + \tfrac{1}{2}\,d^\top H d + r(d),
+$$
+
+where $H = \nabla^2 f(x^*)$ holds the second derivatives, and $r(d)$ is small compared with $\|d\|^2$. The first-order term is missing because the slope is zero. So the sign of $d^\top H d$ decides, for each direction $d$.
+
+<FlatPointViz />
+
+The two dashed lines are special. Along them the surface bends most and least. They are the eigenvectors of $H$, and the bends are its eigenvalues. You need only these two numbers: every other direction has a bend between them.
+
+<Theorem label="second" title="Second-order conditions">
+Let $\nabla f(x^*) = 0$ and let the second derivatives be continuous.
+
+1. If all eigenvalues of $H$ are positive, then $x^*$ is lower than every other point nearby.
+2. If $x^*$ is a lowest point nearby, then no eigenvalue is negative.
+3. If one eigenvalue is positive and another one negative, then $x^*$ is a **saddle point**: up in one direction, down in another.
+</Theorem>
+
+<Proof>
+*Part 1.* Let $m > 0$ be the smallest eigenvalue. Write $d$ as a mixture of the eigenvectors, which are perpendicular. Then $d^\top Hd \ge m\|d\|^2$. The rest $r(d)$ is smaller than $\frac{1}{4}m\|d\|^2$ when $d$ is short enough. So $f(x^* + d) \ge f(x^*) + \frac{1}{4}m\|d\|^2$, which is more than $f(x^*)$.
+
+*Part 2.* If there were a negative eigenvalue $\lambda$ with an eigenvector $v$ of length 1, a step $d = tv$ would change the value by $\frac{1}{2}\lambda t^2 + r(tv)$. For small $t$ that is negative, so $x^*$ would not be lowest.
+
+*Part 3* uses the same step twice, once along each of the two eigenvectors.
+</Proof>
+
+Between the first two parts there is a gap: an eigenvalue that is exactly zero. There the second derivatives do not decide.
+
+<WorkedExample label="cube" title="Three functions, one silent test">
+Look at $x^3$, $x^4$ and $-x^4$ at the point 0. In all three cases the slope is 0 and the bend is 0 too.
+
+- $x^4$ is positive on both sides. Zero is the lowest point.
+- $-x^4$ is negative on both sides. Zero is the highest point.
+- $x^3$ is $-0.001$ at $-0.1$ and $0.001$ at $0.1$. It rises, pauses, and rises on.
+
+Same slope, same bend, three different answers. If the test is silent, look at higher derivatives, or compare values nearby.
+</WorkedExample>
+
+### Without eigenvalues
+
+For two variables there is a short test. Write the bend as $ax^2 + 2bxy + cy^2$ and complete the square, for $a \ne 0$:
+
+$$
+a\Bigl(x + \frac{b}{a}y\Bigr)^2 + \frac{ac - b^2}{a}\,y^2.
+$$
+
+Both terms are positive exactly if $a > 0$ and $ac - b^2 > 0$. If $ac - b^2 < 0$, the two terms have opposite signs, and it is a saddle. So *the first entry and the determinant* are enough. For many variables, a computer does the same: it completes one square after another, and if a negative number shows up on the way, it is no lowest point. That is the Cholesky factorization, and it is cheaper than eigenvalues.
+
+<WorkedExample label="bowl" title="A bowl, twice">
+Minimize $f(x_1, x_2) = x_1^2 + 2x_2^2 - 4x_1 - 8x_2 + 15$.
+
+*Slope.* $2x_1 - 4 = 0$ and $4x_2 - 8 = 0$, so the only flat place is $(2, 2)$.
+
+*Bend.* The second derivatives are 2 and 4, and the mixed one is 0. Both bends are positive. It is a lowest point, with the value $4 + 8 - 8 - 16 + 15 = 3$.
+
+*The second way* needs no derivative: $f = (x_1 - 2)^2 + 2(x_2 - 2)^2 + 3$. Squares are never negative, so 3 is the least value *anywhere*, not only nearby. Completing the square gives more than the test, whenever you can do it.
+</WorkedExample>
+
+This works for every quadratic function $\frac{1}{2}x^\top Qx - b^\top x$ with a symmetric matrix $Q$. The slope is $Qx - b$. So a flat place is the solution of the linear system $Qx = b$. And from there, a step $d$ changes the value by exactly $\frac{1}{2}d^\top Qd$, with no rest. If all bends are positive, the flat place is the best point of all. If one is negative, the function falls without end in this direction, and there is no best point.
+
+<WorkedExample label="axes" title="Going wrong: checking one variable at a time">
+An engineer has a design with two sizes, $x$ and $y$, and the cost $x^2 + 3xy + y^2$ above the present cost. The present design is $(0, 0)$.
+
+*The check.* They change $x$ alone: the cost is $x^2$, so it rises in both directions. They change $y$ alone: the cost is $y^2$, and it rises too. The report says: "The design is optimal."
+
+*It is not.* Change both, $x$ up and $y$ down by the same amount $t$: the cost is $t^2 - 3t^2 + t^2 = -t^2$. It falls. With $t = 2$, the design costs 4 less.
+
+*What the test says.* $a = 1$, $b = 1.5$, $c = 1$, so $ac - b^2 = 1 - 2.25 = -1.25$. A saddle. The bends are $1 + 1.5 = 2.5$ along $(1, 1)$ and $1 - 1.5 = -0.5$ along $(1, -1)$.
+
+*What to remember.* "No single change helps" is a much weaker statement than "nothing nearby helps". Decisions that influence each other must be moved together.
+</WorkedExample>
+
+## All flat places of one surface
+
+Nearby is not everywhere. A surface can have several lowest points, and the tests above treat each one alone. Take
+
+$$
+x^4 - 4x^2 + x + \bigl(y - \tfrac{x}{2}\bigr)^2.
+$$
+
+Along $x$ it has the shape of a W that is slightly tilted. The program starts from 40 random places, walks from each to a flat place, and uses the bends to name it.
+
+<PythonCode file="flat_points.py" />
+
+Three flat places: two valleys and a saddle between them. The left valley is deeper, $-5.44$ against $-2.62$. If you had only found the right one, every test in this chapter would have told you that it is a lowest point. That is true, and it is not the best point.
+
+And even the search does not *prove* that there are only three. Here algebra does. The slope in $y$ is zero only for $y = \frac{x}{2}$. Then the slope in $x$ is $4x^3 - 8x + 1$, and a polynomial of degree 3 has at most three zeros.
+
+How does the walk pass from one valley to the other? Over the saddle, because it is the lowest place on the ridge between them. That is why saddles matter in chemistry, where a reaction has to climb over one, and in training large models, where a method can get slow near one.
+
+## Is there a best point at all?
+
+It sounds like a question for lawyers. But $e^{-x}$ has no lowest point: it falls for ever and never reaches 0. A program would walk to the right until somebody stops it. Then it would report the last point.
+
+<Theorem label="exists" title="When a lowest point exists">
+Let $f$ be continuous.
+
+1. On a set that is closed and bounded, $f$ has a lowest point.
+2. If $f(x)$ grows beyond every bound when $\|x\|$ does, then $f$ has a lowest point on the whole space.
+</Theorem>
+
+<Proof>
+The first part is a theorem of Weierstrass, which every book on analysis proves. *The second follows from it.* Take any point $x_0$. Far enough outside, at $\|x\| > R$, all values are larger than $f(x_0)$. So nothing outside can be best. The ball $\|x\| \le R$ is closed and bounded, so $f$ has a lowest point in it. This point is at most $f(x_0)$, so it beats the outside too.
+</Proof>
+
+This gives a complete recipe. *If a lowest point exists, and $f$ has a slope everywhere, then it is one of the flat places.* So find all flat places, compare their values, and take the least. You need no second derivatives for it.
+
+And there is one large class where you do not even have to compare. If $f$ is convex, every flat place is a best point of the whole space. <Ref to="FND-06" /> has the proof in one line: a convex function lies above its tangents, and here the tangent is level.
+
+## Finding the place
+
+For the coffee we could solve the equation. Mostly you cannot. Here are three ways, for one variable. They need more and more knowledge about the function, and get faster and faster.
+
+### Halving
+
+You know the slope, or at least its sign. For the profit, a positive slope means that the top is to the right. So look at the middle, and throw away the wrong half. After $k$ steps the piece is $2^k$ times shorter. Ten steps make it about a thousand times shorter.
+
+### Golden section
+
+You know only values. Think of an experiment that takes a day each time. We need one assumption: from left to right, the function first rises and then falls.
+
+One value inside a piece says nothing about the side. *Two* do. Let $a < b$ be two points inside. If $f(a) < f(b)$, the top cannot be left of $a$, because the function is still rising there. So the part up to $a$ can go. In the other case, the part from $b$ can go.
+
+<Derivation title="Where to put the two points">
+<Step title="One value should be used twice">
+Let the piece have length 1, and put the points at $1 - g$ and $g$, with $g$ larger than a half. In both cases a piece of length $g$ remains. It already contains one of the two old points. We want this point to be in the right position for the next step. Then each step costs only *one* new value.
+</Step>
+<Step title="The equation">
+Say the right part goes. The new piece runs from 0 to $g$. Its right inner point should be at $g \cdot g$. The old point there is at $1 - g$. So
+
+$$
+g^2 = 1 - g.
+$$
+</Step>
+<Step title="The solution">
+$$
+g = \frac{\sqrt{5} - 1}{2} \approx 0.618.
+$$
+
+This is the golden ratio. Every value shortens the piece by 38 percent.
 </Step>
 </Derivation>
 
-Specifically, when $Q = Q^T$ is symmetric, the matrix calculus rule
-$$\nabla_x \left(\frac{1}{2} x^T Q x - b^T x + c\right) = Q x - b$$
-generalizes $\frac{d}{dx}\left(\frac{1}{2} q x^2 - bx + c\right) = qx - b$ cleanly to $n$ dimensions—and the $\frac{1}{2}$ factor is placed there purposefully so it cancels the factor of $2$ from differentiating quadratic squares!
+### Newton's method
 
-## 2. Worked Examples & Interactive Descent
+You know slope and bend. Replace the function near the present point $x_k$ by the parabola with the same value, slope and bend, and go to its flat place:
 
-<WorkedExample title="Solving and Certifying a 2D Quadratic Bowl">
-#### 1. Problem Setup
-Minimize $f(x_1, x_2) = x_1^2 + 2x_2^2 - 4x_1 - 8x_2 + 15$ over $\mathbb{R}^2$.
+$$
+x_{k+1} = x_k - \frac{f'(x_k)}{f''(x_k)}.
+$$
 
-#### 2. Step-by-Step First-Principles Solution
-1. **First-Order Necessary Condition ($\nabla f = 0$):**
-   $$\frac{\partial f}{\partial x_1} = 2x_1 - 4 = 0 \implies x_1^* = 2, \qquad \frac{\partial f}{\partial x_2} = 4x_2 - 8 = 0 \implies x_2^* = 2.$$
-2. **Second-Order Verification ($\nabla^2 f \succ 0$):** $H = \begin{bmatrix} 2 & 0 \\ 0 & 4 \end{bmatrix}$ has strictly positive eigenvalues $2 > 0$ and $4 > 0$, certifying $(2, 2)$ as the **unique global minimum**.
-3. **Evaluate Optimal Value:** $f(2, 2) = 4 + 2(4) - 4(2) - 8(2) + 15 = 4 + 8 - 8 - 16 + 15 = 3$.
+<Theorem label="newton" title="Newton's method doubles the digits">
+Let $f'(x^*) = 0$ and $f''(x^*) \ne 0$, and let $f$ have three continuous derivatives. If $x_0$ is close enough to $x^*$, then the error $e_k = |x_k - x^*|$ satisfies $e_{k+1} \le C e_k^2$ for some number $C$.
+</Theorem>
+
+<Proof>
+Write Taylor's formula for the slope at $x^*$, seen from $x_k$. For some $\xi$ between them,
+
+$$
+\begin{aligned}
+0 = {}&f'(x_k) \\
+&+ f''(x_k)(x^* - x_k) \\
+&+ \tfrac{1}{2}f'''(\xi)(x^* - x_k)^2.
+\end{aligned}
+$$
+
+Divide by $f''(x_k)$, which is not zero near $x^*$. The first two terms on the right become $x^* - x_{k+1}$. So
+
+$$
+x_{k+1} - x^* = \frac{f'''(\xi)}{2f''(x_k)}\,(x_k - x^*)^2.
+$$
+
+Near $x^*$ the fraction is bounded by some $C$. If $Ce_0 < 1$, the errors shrink, and all later points stay near.
+</Proof>
+
+An error of 0.01 becomes about 0.0001, then 0.00000001. All three methods on the price of coffee:
+
+<PythonCode file="price.py" />
+
+- *Halving* and *golden section* are slow and safe. After five steps they know the price to 0.16 and 0.45 USD.
+- *Newton* is at 2.985, then 2.99995, then 2.9999999993. The number of nines about doubles each time.
+- *The library* mixes golden section with steps to the top of a parabola through values that it already has. So it is nearly as fast as Newton without any derivative. After 10 values it is done.
+
+<WorkedExample label="newton-fails" title="Going wrong: Newton runs away">
+The owner has a price of 5 USD today and starts Newton's method there.
+
+*What happens.* The next prices are 7.74, 8.98, 10.15 and 11.29. The program gets farther and farther away from 3.
+
+*Why?* At 5 USD the slope is $-180$: a lower price is better. But the bend is $+66$. The curve bends *up* there, because it flattens out toward zero. The parabola that fits has a lowest point, no highest one. Newton's method looks for a flat place, and it went to that one.
+
+*From 4 USD* the bend has the right sign, but it is weak. So the step is far too long: 1.34, 3.99, 1.41, 3.84, back and forth.
+
+*The repair.* Before each step, look at two things. If the bend has the wrong sign, do not trust it, and walk in the direction of the slope instead. If the new point is not better than the old one, halve the step. With these two rules the method is safe far away and still fast nearby. Every good library has them, or something like them.
 </WorkedExample>
 
-<WorkedExample title="Counterexample: Flat Inflection Point (f'' = 0)">
-#### 1. Why $f'(x^*) = 0$ and $f''(x^*) \ge 0$ Are Not Sufficient
-Test $f(x) = x^3$ at $x = 0$: $f'(0) = 3(0)^2 = 0$ and $f''(0) = 6(0) = 0$. Yet $f(-0.1) = -0.001 < 0 = f(0) < +0.001 = f(+0.1)$: sliding left strictly lowers $f$, so $x = 0$ is an **inflection point**, not a minimum! Compare with $g(x) = x^4$ ($g''(0) = 0$ too, yet $g(x) \ge 0$ everywhere—a minimum). You must check higher-order derivatives when $f''(x^*) = 0$.
-</WorkedExample>
+## A best point without a slope
 
-<GradientDescentViz />
+The first theorem has a condition: there must be a slope. Sometimes the best point is exactly where there is none.
 
-<NumericCheck
-  prompt="For f(x1, x2) = 2*x1^2 + 5*x2^2 - 8*x1 - 20*x2 + 30, find the x1-coordinate of the global minimum."
-  answer={2}
-  hint="Set partial f / partial x1 = 4*x1 - 8 = 0."
-  explanation="4*x1 - 8 = 0 => x1* = 2 (and 10*x2 - 20 = 0 => x2* = 2)."
-/>
+Five homes, and a new kiosk. Where should it stand so that all people together walk least? For one home, the distance is a cone: it has a sharp tip at the home. The sum of five cones is convex, so there are no false valleys. Away from the homes, the slope is a sum of arrows. Each home pulls with a force equal to the number of its people, and *the distance does not matter*. The kiosk stands still where the pulls cancel.
+
+Setting the slope to zero gives a method. With $w_i$ people at the home $h_i$, the condition is $\sum_i w_i\frac{x - h_i}{\|x - h_i\|} = 0$. Solve for the $x$ in the numerators:
+
+$$
+x = \frac{\sum_i \frac{w_i}{\|x - h_i\|}\,h_i}{\sum_i \frac{w_i}{\|x - h_i\|}}.
+$$
+
+The $x$ is still on both sides, inside the distances. So put in the old $x$ on the right, get a new one on the left, and repeat. It is an average in which near homes count more. The method is known as Weiszfeld's.
+
+<PythonCode file="kiosk.py" />
+
+With equal homes, the best place is not the average place. The average minimizes the *squared* distances, and it is pulled too much by far homes. With 40 people in the fourth home, the kiosk stands *exactly at their door*. No slope is zero there, because there is no slope.
+
+<Theorem label="half" title="Half of the people decide">
+If at least half of all people live at one place, that place is best, wherever the others live.
+</Theorem>
+
+<Proof>
+Let $w$ people live at $h$, and move the kiosk from there by a distance $t$. These people walk $t$ more each, together $wt$. Everybody else saves at most $t$ each, by the triangle inequality. There are at most $w$ of them, so together they save at most $wt$. Nothing is won.
+</Proof>
+
+So look for kinks in your function before you set a slope to zero: absolute values, distances, a maximum of several things, steps in a price list. The best point likes to sit in a kink. For the coffee, 2.99 may be such a point, if people see 3.00 as a different kind of price.
+
+## In practice
+
+*The top is flat, and this is good news.* Near the best price, the profit is about $600 - 150\,(p - 3)^2$. With 3.30 instead of 3.00, a price that is 10 percent wrong, the profit is 587, only 2 percent less. So do not fight for the last digit of a decision. Spend the time on the curve instead.
+
+*The same fact limits what you can know from values.* A computer holds about 16 digits. When $x$ is wrong by one part in $10^8$, the value changes by about one part in $10^{16}$, and the computer sees no difference. So from values alone, you get about 8 digits of the position. If you ask for 12, a method can run for ever.
+
+*Stop for a reason.* Common rules are: the slope is nearly zero, the step is tiny, or the value hardly changes. "Nearly" depends on the units. A slope of 0.001 is small if the variable is in dollars, and large if it is in millions.
+
+*Check the derivative.* Wrong derivatives are the most frequent cause of trouble. Compare with a difference of two values at a random point. <Ref to="FND-05" /> shows how.
+
+*Start from more than one place,* if you do not know that the function is convex. If ten starts lead to one place, that is a good sign, and no proof.
+
+<CommonMistake title="Mistakes with flat places">
+- *"The slope is zero, so it is the best."* It may be a saddle, a summit, or the wrong valley.
+- *Maximizing with a method that minimizes* and forgetting one of the signs. Minimize $-f$, and turn the sign of the answer back.
+- *Checking each variable alone.*
+- *Forgetting the ends.* If the price may only be between 1 and 2.50, the best price is 2.50, and the slope there is not zero.
+- *Newton without a guard.*
+</CommonMistake>
+
+## In a product
+
+*Show the curve, not only the point.* A shop owner who sees that the profit is almost level between 2.80 and 3.20 can choose a price that looks nice. That is a better service than "3.0000".
+
+*Give a range.* Compute the prices at which at most 1 percent of the profit is lost, and offer them all. It answers the question "do I have to change this today?", which is the one that users really have.
+
+*Say which kind of best it is.* In the code, keep a field for the reason why the search stopped: *flat*, *at a limit*, *out of steps*, *no progress*. "Out of steps" must never look like "best" on the screen.
+
+*Protect the user from a runaway.* Put a lowest and a highest value around everything, also when the mathematics needs none. A price of 11.29 should be impossible before the method starts.
+
+*Remember where the curve came from.* It was fitted to prices between, say, 2.50 and 3.50. If the best price lies outside, the honest answer is a suggestion to try a price a little farther out.
+
+## At the whiteboard
+
+*When is a point a minimum?* Necessary: the slope is zero and no bend is negative. Sufficient: the slope is zero and all bends are positive. In the case of zero bends, I have to look closer.
+
+*What is a saddle, and how do you leave it?* A flat place with a direction down. The eigenvector of a negative eigenvalue is such a direction. I step along it, either way.
+
+*Halving, golden section or Newton?* If I have only values, golden section. If I have the slope, halving. If I have both derivatives and a good start, Newton, with a guard that keeps it from running away.
+
+*Why does Newton's method need so few steps?* It fits a parabola. The error of the fit is of third order in the step, so the next error is the square of the last one, times a constant.
+
+*Can a function have one flat place, a lowest point nearby, that is not the best?* With one variable no, because between two valleys there must be a summit, and it is flat too. With two variables yes. That surprises many people, and it is a reason to be careful with pictures of curves.
+
+## What to remember
 
 <ChapterSummary>
-- $\nabla f(x^*) = 0$ finds candidate optima; $\nabla^2 f(x^*)$ confirms whether it is a minimum, maximum, or saddle.
+- At a best point the slope is zero, if there is a slope and no limit is in the way.
+- The bends decide what a flat place is: all up means lowest, all down highest, mixed a saddle. A zero bend decides nothing.
+- Test all directions, not only the axes. For two variables, the first entry and the determinant are enough.
+- A best point exists if the function grows without bound in all directions. If the function is convex, a flat place is the best of all.
+- Halving uses slopes, golden section values, Newton slopes and bends.
+- Newton doubles the correct digits near the goal and can run away far from it.
+- Near the best point, small errors in the decision cost almost nothing.
 </ChapterSummary>
-
-<QuickCheck
-  question="If f'(x*) = 0 and f''(x*) = 0 for a 1D smooth function, what can you conclude?"
-  options={[
-    "x* is guaranteed to be a minimum",
-    "x* is guaranteed to be a maximum",
-    "The second-derivative test is inconclusive (e.g. x^3 vs x^4)",
-  ]}
-  correctIndex={2}
-  explanation="x^4 has a strict minimum at 0 with f''(0)=0, whereas x^3 has an inflection point at 0 with f''(0)=0."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="1D Stationary Points">
-Find all stationary points of $f(x) = x^3 - 6x^2 + 9x + 1$ and classify them.
+<Exercise level="Beginner" title="Summit and valley">
+Find all flat places of $f(x) = x^3 - 6x^2 + 9x + 1$ and say what they are. Is one of them the lowest point of all?
+
 <ExpandableSolution>
+*Slope.* $f'(x) = 3x^2 - 12x + 9 = 3(x - 1)(x - 3)$. It is zero at $x = 1$ and $x = 3$.
 
-**Intuition & Geometry:** The cubic polynomial $f(x) = x^3 - 6x^2 + 9x + 1$ rises from $-\infty$, crests over a smooth hill, dips into a valley, and climbs to $+\infty$. Stationary points occur where the tangent line is horizontal ($f'(x) = 0$). Between the hill and the valley sits an inflection point where the curvature flips from downward (concave) to upward (convex).
+*Bend.* $f''(x) = 6x - 12$. At 1 it is $-6$, so this is a highest point nearby, with $f(1) = 5$. At 3 it is $6$, so this is a lowest point nearby, with $f(3) = 1$.
 
-**Symbols & Conditions:** Let $f : \mathbb{R} \to \mathbb{R}$ be $f(x) = x^3 - 6x^2 + 9x + 1$ (unconstrained). First-order necessary condition (FONC) is $f'(x) = 0$, and second-order condition uses $f''(x)$.
-
-**Step-by-Step Calculus & Algebra:**
-1. **First Derivative (FONC):**
-   $$f'(x) = 3x^2 - 12x + 9 = 3(x^2 - 4x + 3) = 3(x - 1)(x - 3).$$
-   Setting $f'(x) = 0$ yields two stationary points: **$x_1 = 1$** and **$x_2 = 3$**.
-2. **Second Derivative (Curvature):**
-   $$f''(x) = 6x - 12 = 6(x - 2).$$
-   - At $x_1 = 1$: $f''(1) = 6(1 - 2) = -6 < 0$ (concave downward $\implies$ **strict local maximum**, with $f(1) = 1 - 6 + 9 + 1 = 5$).
-   - At $x_2 = 3$: $f''(3) = 6(3 - 2) = +6 > 0$ (concave upward $\implies$ **strict local minimum**, with $f(3) = 27 - 54 + 27 + 1 = 1$).
-   - Note that $f''(2) = 0$ marks the inflection point separating the concave region ($x < 2$) from the convex region ($x > 2$).
-
-**Sanity & Second-Order Verification:** Because $f''(x)$ changes sign across $x = 2$, $f$ is **nonconvex** on $\mathbb{R}$. Local optimality does not imply global optimality here: $\lim_{x \to -\infty} f(x) = -\infty$ and $\lim_{x \to +\infty} f(x) = +\infty$, so $x = 3$ is only a *local* minimum (for instance, $f(-1) = -1 - 6 - 9 + 1 = -15 < 1$) and $x = 1$ is only a *local* maximum.
-
+*Of all?* No. For very negative $x$, the cube wins, and the function falls without end. Already $f(-1) = -15$ is lower than 1. The second theorem on existence does not apply, because the function does not grow in *both* directions.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Stationary Point Test">
-Find and classify the stationary point of $f(x, y) = x^2 - 4x + y^2 + 6y$.
+<Exercise level="Intermediate" title="Is it a pass?">
+What kind of place is $(0, 0)$ for $f(x, y) = x^2 + 4xy + y^2$? Find a direction that goes down, and the two bends.
+
 <ExpandableSolution>
+*Slope.* $(2x + 4y,\ 4x + 2y)$ is zero at $(0, 0)$.
 
-**Intuition & Geometry:** Completing the square reveals the exact geometry: $f(x, y) = (x - 2)^2 + (y + 3)^2 - 13$. Its contours are concentric circles centered at $(2, -3)$, and its graph is a circular bowl (elliptic paraboloid) opening upward with equal curvature in every direction. At the bottom of the bowl, the tangent plane is horizontal.
+*Test.* The second derivatives are 2, 4 and 2. The determinant is $2 \times 2 - 4 \times 4 = -12$. So it is a saddle.
 
-**Symbols & Conditions:** Let $\mathbf{x} = [x, y]^T \in \mathbb{R}^2$ and $f(x, y) = x^2 - 4x + y^2 + 6y$ (unconstrained). Stationary points satisfy $\nabla f(\mathbf{x}) = \mathbf{0}$, and definiteness is determined by the Hessian $H = \nabla^2 f(\mathbf{x})$.
+*Bends.* The eigenvalues are $2 + 4 = 6$ along $(1, 1)$ and $2 - 4 = -2$ along $(1, -1)$. To check it, put in $x = y = t$: the value is $6t^2$. With $x = t$ and $y = -t$ it is $-2t^2$, so this direction goes down.
 
-**Step-by-Step Calculus & Algebra:**
-1. **Gradient & Stationary Point:**
-   $$\nabla f(x, y) = \begin{bmatrix} \frac{\partial f}{\partial x} \\ \frac{\partial f}{\partial y} \end{bmatrix} = \begin{bmatrix} 2x - 4 \\ 2y + 6 \end{bmatrix} = \begin{bmatrix} 0 \\ 0 \end{bmatrix} \implies x^* = 2, \quad y^* = -3.$$
-2. **Hessian & Eigenvalue / Determinant Test:** Differentiating $\nabla f$ gives the constant Hessian:
-   $$H = \nabla^2 f(x, y) = \begin{bmatrix} \frac{\partial^2 f}{\partial x^2} & \frac{\partial^2 f}{\partial x \partial y} \\ \frac{\partial^2 f}{\partial y \partial x} & \frac{\partial^2 f}{\partial y^2} \end{bmatrix} = \begin{bmatrix} 2 & 0 \\ 0 & 2 \end{bmatrix}.$$
-   Since $H$ is diagonal, its eigenvalues are read directly off the diagonal: $\lambda_1 = 2 > 0$ and $\lambda_2 = 2 > 0$. Equivalently, Sylvester's leading principal minors satisfy $\Delta_1 = 2 > 0$ and $\Delta_2 = \det(H) = 4 > 0$, so $H \succ 0$ (positive definite) everywhere.
-
-**Sanity & Second-Order Verification:** Because $\nabla^2 f(\mathbf{x}) = 2I \succ 0$ for all $(x, y) \in \mathbb{R}^2$, $f$ is **strictly convex** globally. Under strict convexity, any stationary point is necessarily the **unique strict global minimum**. Checking the objective confirms $f(2, -3) = 4 - 8 + 9 - 18 = -13$, and for any perturbation $\Delta \mathbf{x} \neq \mathbf{0}$, $f(\mathbf{x}^* + \Delta \mathbf{x}) = -13 + \|\Delta \mathbf{x}\|_2^2 > -13$.
-
+*Does a lowest point exist?* No. Along $(1, -1)$ the function falls without end.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="2D Saddle Point Detection">
-Classify $(0, 0)$ for $f(x, y) = x^2 + 4xy + y^2$.
+<Exercise level="Intermediate" title="The best line through two points">
+Find the slope $w$ of the line $y = wx$ that comes closest to the points $(1, 2)$ and $(3, 4)$, in the sense that the sum of the squared vertical distances is least.
+
 <ExpandableSolution>
+*Goal.* $L(w) = (w - 2)^2 + (3w - 4)^2 = 10w^2 - 28w + 20$.
 
-**Intuition & Geometry:** Near $(0, 0)$, the surface $f(x, y) = x^2 + 4xy + y^2$ looks like a mountain pass (a Pringle saddle). Walking Northeast along the line $y = x$ takes you uphill along $f(t, t) = 6t^2$, whereas walking Northwest along $y = -x$ drops downhill along $f(t, -t) = -2t^2$. Even though the surface is flat at $(0, 0)$, opposite curvatures along perpendicular axes prevent $(0, 0)$ from being either a minimum or a maximum.
+*Slope.* $L'(w) = 20w - 28 = 0$, so $w = 1.4$. The bend is 20 everywhere, so the function is convex, and this is the best $w$ of all.
 
-**Symbols & Conditions:** Let $\mathbf{x} = [x, y]^T \in \mathbb{R}^2$ and $f(x, y) = x^2 + 4xy + y^2$. We inspect $\nabla f(0, 0)$ and the symmetric Hessian $H = \nabla^2 f(0, 0)$.
+*Result.* The line passes the first point at a distance of 0.6 and the second at $-0.2$. The sum of squares is $0.36 + 0.04 = 0.4$.
 
-**Step-by-Step Calculus & Eigenvalue Analysis:**
-1. **Verify Stationarity:**
-   $$\nabla f(x, y) = \begin{bmatrix} 2x + 4y \\ 4x + 2y \end{bmatrix} \implies \nabla f(0, 0) = \begin{bmatrix} 0 \\ 0 \end{bmatrix}.$$
-2. **Compute Hessian & Determinant:**
-   $$H = \nabla^2 f(x, y) = \begin{bmatrix} 2 & 4 \\ 4 & 2 \end{bmatrix}.$$
-   The determinant is $\det(H) = (2)(2) - (4)(4) = 4 - 16 = -12 < 0$. Because $\det(H) = \lambda_1 \lambda_2 < 0$, the two eigenvalues must have opposite signs.
-3. **Exact Eigenvalues & Eigenvectors:** Solve $\det(H - \lambda I) = 0$:
-   $$(2 - \lambda)^2 - 16 = \lambda^2 - 4\lambda - 12 = (\lambda - 6)(\lambda + 2) = 0 \implies \lambda_1 = +6 > 0, \quad \lambda_2 = -2 < 0.$$
-   (Sanity check: $\text{trace}(H) = 2 + 2 = 4 = 6 + (-2)$, $\det(H) = -12 = 6(-2)$.)
-   - For $\lambda_1 = 6$: $(H - 6I)v_1 = \mathbf{0} \implies v_1 = [1, 1]^T$.
-   - For $\lambda_2 = -2$: $(H + 2I)v_2 = \mathbf{0} \implies v_2 = [1, -1]^T$.
-
-**Sanity & Second-Order Verification:** Since $H$ is **indefinite** (one positive eigenvalue, one negative eigenvalue), $(0, 0)$ is a **saddle point**. Rotating coordinates to orthonormal eigenvectors $u = \frac{x+y}{\sqrt{2}}$ and $v = \frac{x-y}{\sqrt{2}}$ diagonalizes the quadratic form into $f = 3u^2 - v^2$, confirming positive curvature along $u$ and negative curvature along $v$ (so $f$ is nonconvex and unbounded both above and below).
-
+*Another view.* The errors $(0.6, -0.2)$ are perpendicular to the data $(1, 3)$: $0.6 - 0.6 = 0$. "Slope zero" and "error perpendicular to the data" are the same statement. With many data columns it gives the linear system of regression.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Least-Squares Linear Regression">
-Given points $(1, 2)$ and $(3, 4)$, find slope $w$ minimizing $L(w) = (w \cdot 1 - 2)^2 + (w \cdot 3 - 4)^2$.
+<Exercise level="Intermediate" title="Counting experiments">
+The best temperature of an oven lies in a range of 50 degrees. You want to know it to a range of 1 degree. How many trial runs do you need with golden section? How many with halving, if you estimate each slope from two runs that are close together?
+
 <ExpandableSolution>
+*Golden section.* We need $50 \times 0.618^k \le 1$, so $k \ge \frac{\ln 50}{\ln 1.618} \approx 8.1$. That is 9 steps. The first step needs two runs, every other one needs one: 10 runs.
 
-**Intuition & Geometry:** Fitting a line $y = wx$ through $(1, 2)$ and $(3, 4)$ is an overdetermined system: no single slope $w$ hits both $w = 2$ and $w = 4/3$. In Gilbert Strang's linear algebra picture, we are projecting the target vector $b = [2, 4]^T$ orthogonally onto the 1D column space spanned by $a = [1, 3]^T$. The minimum residual $r = b - a w^*$ must stand perpendicular to $a$ ($a^T r = 0$), which minimizes the squared Euclidean distance $L(w) = \|aw - b\|_2^2$.
+*Halving.* We need $50 / 2^k \le 1$, so $k = 6$ steps, with two runs each: 12 runs.
 
-**Symbols & Conditions:** Let $w \in \mathbb{R}$ be the slope, $a = [1, 3]^T$, $b = [2, 4]^T$, and objective $L(w) = (w - 2)^2 + (3w - 4)^2$. Unconstrained optimality requires $L'(w) = 0$ and $L''(w) > 0$.
-
-**Step-by-Step Calculus & Normal Equation:**
-1. **First Derivative (Chain Rule):**
-   $$L'(w) = 2(w - 2)(1) + 2(3w - 4)(3) = 2w - 4 + 18w - 24 = 20w - 28.$$
-   Setting $L'(w) = 0$ gives $20w = 28 \implies w^* = \frac{28}{20} = \frac{7}{5} = 1.4$.
-2. **Linear Algebra Check (Normal Equation $a^T a w = a^T b$):**
-   $$a^T a = 1^2 + 3^2 = 10, \qquad a^T b = 1(2) + 3(4) = 14 \implies 10 w^* = 14 \implies w^* = 1.4.$$
-   Check orthogonality of the residual $r = b - a w^* = [2 - 1.4, 4 - 4.2]^T = [0.6, -0.2]^T$:
-   $$a^T r = 1(0.6) + 3(-0.2) = 0.6 - 0.6 = 0.$$
-
-**Sanity & Second-Order Verification:** Expanding $L(w) = (w^2 - 4w + 4) + (9w^2 - 24w + 16) = 10w^2 - 28w + 20$ gives second derivative $L''(w) = 20 > 0$ (which equals $2 a^T a > 0$). Because $L$ is strictly convex globally, **$w^* = 1.4$** is the unique strict global minimum with residual sum of squares $L(1.4) = (0.6)^2 + (-0.2)^2 = 0.40$.
-
+*So golden section wins,* although each of its steps is weaker. And it has a second advantage. Two runs that are close together give almost the same result, and with noise you may get the wrong sign. Golden section compares points that are far apart, at least at the beginning.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Multiple Local Minima">
-Show that $f(x) = x^4 - 4x^2 + x$ has two local minima and one local maximum.
+<Exercise level="Advanced" title="A kiosk on a street">
+Five homes stand along a street, at 1, 2, 4, 9 and 14. Where should the kiosk be so that the sum of the distances is least? Prove it. What changes if the last home moves from 14 to 50?
+
 <ExpandableSolution>
+*Idea.* The sum is $\sum_i |x - h_i|$. Between two homes it is a straight line. A step to the right makes the way longer for every home on the left, and shorter for every home on the right. So the slope is the number of homes on the left minus the number on the right.
 
-**Intuition & Geometry:** Picture the classic symmetric "double-well" potential $x^4 - 4x^2$, shaped like the letter **W** with two equal troughs at $\pm\sqrt{2}$ and a central peak at $0$. Adding the linear tilt $+x$ lowers the left valley and raises the right valley slightly, breaking symmetry without destroying the W shape: the curve still has two separate local minima separated by a single local maximum barrier.
+*Proof.* Left of 4 there are at most two homes on the left and at least three on the right, so the slope is negative. Right of 4 it is the other way round, and the slope is positive. The function falls up to 4 and rises after it. So 4 is the best place, with $3 + 2 + 0 + 5 + 10 = 20$.
 
-**Symbols & Conditions:** Let $f(x) = x^4 - 4x^2 + x$ on $\mathbb{R}$. Stationary points solve $f'(x) = 0$, and their classification depends on the sign of $f''(x)$.
+*Compare.* The average is 6, with $5 + 4 + 2 + 3 + 8 = 22$.
 
-**Step-by-Step Calculus & Intermediate Value Proof:**
-1. **First and Second Derivatives:**
-   $$f'(x) = 4x^3 - 8x + 1, \qquad f''(x) = 12x^2 - 8.$$
-   Note that $f''(x) = 0$ at the two inflection points $x_{\text{inf}} = \pm\sqrt{\frac{2}{3}} \approx \pm 0.8165$; $f$ is concave ($f'' < 0$) inside $(-\sqrt{2/3}, \sqrt{2/3})$ and convex ($f'' > 0$) outside it.
-2. **Prove Three Distinct Real Roots via Sign Changes:** Evaluate $f'(x)$ at four bracketing points:
-   - $f'(-2) = 4(-8) - 8(-2) + 1 = -15 < 0$,
-   - $f'(-1) = 4(-1) - 8(-1) + 1 = +5 > 0$,
-   - $f'(0) = +1 > 0$,
-   - $f'(0.5) = 4(0.125) - 8(0.5) + 1 = -2.5 < 0$,
-   - $f'(1) = 4 - 8 + 1 = -3 < 0$,
-   - $f'(2) = 32 - 16 + 1 = +17 > 0$.
-   By the Intermediate Value Theorem, $f'$ has at least one root in each disjoint interval: $r_1 \in (-2, -1)$, $r_2 \in (0, 0.5)$, and $r_3 \in (1, 2)$. Since a cubic polynomial has at most $3$ roots, these are **all** the stationary points ($r_1 \approx -1.473$, $r_2 \approx 0.126$, $r_3 \approx 1.347$).
-3. **Rigorous Second-Order Classification (without relying on approximations):**
-   - For $r_1 \in (-2, -1)$: $|r_1| > 1 \implies f''(r_1) = 12r_1^2 - 8 > 12(1) - 8 = 4 > 0 \implies$ **strict local minimum** ($f(-1.473) \approx -5.445$).
-   - For $r_2 \in (0, 0.5)$: $r_2^2 < 0.25 \implies f''(r_2) = 12r_2^2 - 8 < 12(0.25) - 8 = -5 < 0 \implies$ **strict local maximum** ($f(0.126) \approx +0.063$).
-   - For $r_3 \in (1, 2)$: $r_3^2 > 1 \implies f''(r_3) = 12r_3^2 - 8 > 12(1) - 8 = 4 > 0 \implies$ **strict local minimum** ($f(1.347) \approx -2.619$).
-
-**Sanity & Second-Order Verification:** Because $f''(x) < 0$ on $(-\sqrt{2/3}, \sqrt{2/3})$, $f$ is **nonconvex**. Consequently, local optimality does not guarantee global optimality: a gradient solver initialized at $x_0 = 2$ converges to the shallow right well $r_3 \approx 1.347$ ($f \approx -2.619$) and gets trapped behind the barrier at $r_2$, missing the true **global minimum** in the deeper left well at $r_1 \approx -1.473$ ($f \approx -5.445$).
-
+*If the last home moves to 50,* the count of homes on each side of 4 is the same. So the kiosk stays. The average moves to 13.2. The best place is the *middle home*, the median. This is why medians are used when some data may be wrong: one wild value cannot move them far. And notice that the function has a kink at the best place, and nowhere a slope of zero.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="NLP-03" /> takes the step from one variable to a million.
+- <Ref to="NLP-05" /> adds limits, and asks what replaces "slope zero" at a border.
+- <Ref to="NLP-11" /> searches for the best of many valleys, with proof.

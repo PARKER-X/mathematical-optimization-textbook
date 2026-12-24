@@ -1,0 +1,10 @@
+# Saved by "npm run code". Do not edit. a32971f9a7af1ee4
+{"plan": [40.0, 20.0], "profit": 2600.0, "columns": [1, 1], "rows": [2, 2]}
+steps from the stored basis: 1
+
+With 10 casings:
+  valves: 45 instead of 40 (+5)
+  pumps: 10 instead of 20 (-10)
+  profit: 2,300 USD instead of 2,600 USD
+  assembly hours that are now free: 15
+  one more casing would bring 30 USD

@@ -4,7 +4,7 @@ from scipy.sparse import csc_array
 
 
 class Basis:
-    """B as an LU factorization of an old basis and a list of swaps since then."""
+    """B as an LU factorization of an old basis and the swaps since then."""
 
     def __init__(self, A, basic):
         self.A, self.basic = A, list(basic)
@@ -14,7 +14,7 @@ class Basis:
         self.lu, self.swaps = lu_factor(self.A[:, self.basic].toarray()), []
 
     def solve(self, right):
-        """x with B x = right: first the old basis, then one swap after the other."""
+        """x with B x = right: first the old basis, then swap after swap."""
         x = lu_solve(self.lu, right)
         for row, d in self.swaps:
             x[row] /= d[row]
@@ -41,7 +41,10 @@ def largest(reduced, basic, full):
 
 
 def revised_simplex(c, A, b, rule=largest, report=None):
-    """maximize c x with A x <= b, x >= 0 and b >= 0. Returns the plan, the prices and the number of steps."""
+    """maximize c x with A x <= b, x >= 0 and b >= 0.
+
+    Returns the plan, the prices and the number of steps.
+    """
     m, n = A.shape
     full = csc_array(np.hstack([A, np.eye(m)]))
     cost = np.concatenate([c, np.zeros(m)])
@@ -57,7 +60,8 @@ def revised_simplex(c, A, b, rule=largest, report=None):
             plan = np.zeros(n + m)
             plan[B.basic] = x
             return plan[:n], y, step
-        d = B.solve(full[:, [entering]].toarray().ravel())  # 3. how the basic variables react
+        # 3. how the basic variables react
+        d = B.solve(full[:, [entering]].toarray().ravel())
         ratios = np.full(m, np.inf)
         np.divide(x, d, out=ratios, where=d > 1e-9)  # 4. the ratio test
         row = int(ratios.argmin())
@@ -74,7 +78,12 @@ if __name__ == "__main__":
     names = ["valves", "pumps", "idle machining", "idle assembly"]
 
     def show(step, basic, x, y, reduced):
-        values = ", ".join(f"{names[j]} {value:g}" for j, value in zip(basic, x))
-        print(f"step {step}: {values}\n        prices {y.round(4) + 0.0}, reduced costs {reduced.round(4) + 0.0}")
+        pairs = zip(basic, x)
+        print(f"step {step}:",
+              ", ".join(f"{names[j]} {value:g}" for j, value in pairs))
+        print(f"  prices {y.round(4) + 0.0}, "
+              f"reduced costs {reduced.round(4) + 0.0}")
 
-    revised_simplex(np.array([40.0, 50.0]), np.array([[2.0, 1.0], [1.0, 2.0]]), np.array([100.0, 80.0]), report=show)
+    A = np.array([[2.0, 1.0], [1.0, 2.0]])
+    c, b = np.array([40.0, 50.0]), np.array([100.0, 80.0])
+    revised_simplex(c, A, b, report=show)

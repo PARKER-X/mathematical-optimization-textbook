@@ -1,0 +1,7 @@
+# Saved by "npm run code". Do not edit. 17ed55ce1707aa7d
+km and kg:    ratio of bends   12,986,094   steps 200,000
+  fixed 0.28, per km 2.862, per kg 0.01498
+scaled:       ratio of bends         1.23   steps      10
+  fixed 12.63, per km 2.483, per kg 0.01009
+library:
+  fixed 12.63, per km 2.483, per kg 0.01009

@@ -1,0 +1,7 @@
+# Saved by "npm run code". Do not edit. ae2e8d663a064054
+steps for town 6, five seeds: [1013, 1333, 1217, 1171, 1342]
+short model:  [462, 310, 311, 581, 421, 771, 1013, 1199, 659, 178, 721, 206]
+longer model: [200, 213, 210, 1360, 191, 345, 1439, 1126, 908, 140, 1364, 141]
+longer wins in 8 of 12
+plain mean             569     636
+shifted geometric      501     457

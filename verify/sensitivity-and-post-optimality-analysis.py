@@ -242,3 +242,8 @@ says("with # hours can be, and what is the least that it can be with # hours", 1
 says("From # to # hours the profit rises by # USD, which is # USD per hour. From # to # hours it rises by # USD, which is # USD per hour", 80, 100, 400, 20, 100, 130, 900, 30)
 says(r"the average slope after # hours is at most # USD, so the profit with # hours is at most $# + # \times # = #$ USD", 100, 20, 130, 3000, 30, 20, 3600)
 says(r"The line rises by # USD in # hours, which is # USD per hour. So with # hours the profit is at least $# + # \times # = #$ USD. The solver that reported # USD", 1300, 50, 26, 100, 2600, 20, 26, 3120, 3000)
+
+# The third message: the plan of 170 and 80 hours: the price holds up to 85 assembly hours
+same([apex(170, 80 + k)[1] - apex(170, 79 + k)[1] for k in (1, 5)], [40, 40])
+assert apex(170, 86)[1] - apex(170, 85)[1] < 39
+says("the hours are worth a lot, but only # of them", 5)

@@ -1,0 +1,5 @@
+# Saved by "npm run code". Do not edit. 82272ff7f44a1cfd
+squares    15.54 + 1.84 per km   typical error  5.37   largest 62.09
+absolute    9.47 + 2.55 per km   typical error  1.35   largest 74.45
+largest   -12.01 + 1.97 per km   typical error 28.53   largest 37.94
+Huber      10.30 + 2.45 per km   typical error  1.50   largest 72.82

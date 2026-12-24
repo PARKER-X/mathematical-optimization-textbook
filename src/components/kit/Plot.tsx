@@ -128,6 +128,22 @@ export function Dot({ scale, at: [x, y], label, open = false, below = false }: D
   );
 }
 
+/** An arrow from one point to another. The class gives the stroke colour. */
+export function Arrow({ scale, from: start, to, className = BLUE, dashed = false }: { scale: PlotScale; from: Position; to: Position; className?: string; dashed?: boolean }) {
+  const [x1, y1, x2, y2] = [scale.x(start[0]), scale.y(start[1]), scale.x(to[0]), scale.y(to[1])];
+  const length = Math.hypot(x2 - x1, y2 - y1);
+  if (length < 1) return null;
+  const [ux, uy] = [(x2 - x1) / length, (y2 - y1) / length];
+  const head = Math.min(9, length);
+  const side = (turn: number) => `${(x2 - head * ux + turn * uy * head * 0.45).toFixed(1)},${(y2 - head * uy - turn * ux * head * 0.45).toFixed(1)}`;
+  return (
+    <g className={clsx("fill-none", className)} strokeWidth={2.5} strokeLinejoin="round">
+      <line x1={x1} y1={y1} x2={x2} y2={y2} strokeDasharray={dashed ? "5 4" : undefined} />
+      <polyline points={`${side(1)} ${x2.toFixed(1)},${y2.toFixed(1)} ${side(-1)}`} />
+    </g>
+  );
+}
+
 /** Words inside a picture. */
 export function Note({ scale, at: [x, y], anchor = "start", children }: { scale: PlotScale; at: Position; anchor?: "start" | "middle" | "end"; children: React.ReactNode }) {
   return (

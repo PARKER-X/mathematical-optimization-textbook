@@ -1,6 +1,0 @@
-# Saved by "npm run code". Do not edit. 730a6b0df1d7ebb8
-DTMC Steady State: [0.1081, 0.6216, 0.2703]
-Fundamental Matrix N: [[1.9048, 1.4286], [0.4762, 2.8571]]
-M/M/3 (lam=20, mu=12): {'rho': 0.5556, 'P_wait': 0.2998, 'Lq': 0.3747, 'Wq_min': 1.1241}
-M/G/1 (rho=0.75, Cs^2=4): (0.75, 5.625, 18.75)
-MDP V*: [40.0, 31.6667] | Optimal Policy: [1, 0]

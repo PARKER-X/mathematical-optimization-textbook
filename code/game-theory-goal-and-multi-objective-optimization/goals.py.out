@@ -1,0 +1,9 @@
+# Saved by "npm run code". Do not edit. 36a2c3aa1b8d9c26
+weights 1, 15, 10:       x 15, y 10, profit 650, missed [100.   0.   0.]
+weights 3, 15, 10:       x 14, y 12, profit 660, missed [90.  1.  0.]
+one after the other:     x 10, y 20, profit 700, missed [50.  5.  8.]
+  y at most 20: profit 700
+  y at most 16: profit 680
+  y at most 12: profit 660
+  y at most  8: profit 640
+  y at most  4: profit 620

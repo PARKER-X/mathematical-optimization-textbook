@@ -1,0 +1,6 @@
+# Saved by "npm run code". Do not edit. 0ce55c5b5961a775
+515.31 rolls, prices [0.5   0.5   0.333 0.143], new [0, 2, 0, 2] is worth 1.286
+485.17 rolls, prices [0.5   0.5   0.333 0.   ], new [0, 1, 2, 0] is worth 1.167
+452.25 rolls, prices [0.5  0.5  0.25 0.  ], new [0, 2, 0, 0] is worth 1.000
+rounded up: 454 rolls, never below 453
+all 37 patterns, whole rolls: 453, we used 6 patterns

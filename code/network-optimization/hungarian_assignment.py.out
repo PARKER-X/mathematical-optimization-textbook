@@ -1,6 +1,0 @@
-# Saved by "npm run code". Do not edit. 3be346933cfb319d
-Tech 1 -> Call 3 (cost = 2)
-Tech 2 -> Call 1 (cost = 0)
-Tech 3 -> Call 4 (cost = 2)
-Tech 4 -> Call 2 (cost = 3)
-Optimal Assignment Cost: 7

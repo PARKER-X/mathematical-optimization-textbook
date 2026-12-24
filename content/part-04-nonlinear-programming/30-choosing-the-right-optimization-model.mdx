@@ -1,73 +1,263 @@
 ---
 id: BIG-09
-title: "Choosing the Right Optimization Model"
+title: "Choosing a Model: The Smallest One That Tells the Truth"
 slug: "choosing-the-right-optimization-model"
-description: "Bridging LP, ILP, MILP, NLP, MIQP, and MINLP: how to select the simplest mathematical family that captures operational reality."
+description: "People do not ask for a mixed-integer program. They ask how many vans they need. We learn to go from a request to a class of models, a method and an honest promise, with ten requests worked out, and to notice when no model is needed at all."
 learningObjectives:
-  - "Compare LP, ILP, MILP, QP, NLP, and MINLP across tractability and solver guarantees."
-  - "Avoid unnecessary nonlinearity or integrality when a simpler model suffices."
+  - "Turn a request into five answers that decide the class of the model."
+  - "Move a model to an easier class, and say whether that was exact, bounded or a lie."
+  - "Choose between a proof, a bound, a good plan and a rule."
+  - "Estimate size and data before writing code."
 prerequisites:
   - "[[part:linear-programming..part:nonlinear-programming]]"
 ---
 
-## 1. How to Diagnose and Classify Any Optimization Model
+## Nobody asks for an integer program
 
-Choosing the wrong mathematical family can inflate solve times by $10{,}000\times$ or lose global optimality certificates. Before writing solver code, answer three foundational questions:
-1. **Nature of the Decisions:** Can you order `2.7` trucks or turn on `0.4` factories? If *no*, discrete variables (**ILP/MILP**) are mandatory; if decisions involve large bulk flows (`50,000` liters), keep variables continuous (**LP**), which is much easier to solve.
-2. **Shape of Objective & Constraints:** Does every rule have constant slope, or do quadratic risk terms ($w^T \Sigma w$), diminishing returns ($\ln(1+x)$), or bilinear products ($x_1 x_2$) appear? Always reformulate hidden linearizable expressions (`|x|`, `min max`, `y * x` binary $\times$ continuous) down into **LP/MILP** whenever exact!
-3. **Optimality Guarantees Required:** Does the application require a **certified global optimum** (`LP`, `MILP`, `Convex QP/SOCP`) or accept fast multi-start local solutions (`Nonconvex NLP`)?
+A manager says: "We need artificial intelligence for our vans." A student hears "vans" and writes a routing model with 40,000 switches. Three weeks later it has not finished its first run. It turns out that the vans always drive the same tours. The real question was *who drives which tour*, for nine drivers. That fits on half a page.
 
-| Family | Variables | Functions | Global Proof? | Typical Scale |
-| :--- | :--- | :--- | :--- | :--- |
-| **LP** | Continuous | Linear | Yes (polynomial/Simplex) | $10^6+$ vars |
-| **ILP / MILP** | Discrete + Cont. | Linear | Yes (Branch & Cut) | $10^3\text{--}10^5$ binaries |
-| **Convex QP/SOCP** | Continuous | Convex Quadratic / Cone | Yes (KKT / IPM) | $10^4\text{--}10^5$ vars |
-| **Nonconvex NLP** | Continuous | General Smooth | Local only (unless Spatial B&B) | $10^2\text{--}10^4$ vars |
-| **MINLP** | Discrete + Cont. | Nonlinear | Hardest class | $10^1\text{--}10^3$ vars |
+The mistake was not in the model. It came before. Between the request and the first formula there is a step that no solver does for you: *what kind of question is this?*
 
-### Essential Reformulation Cheat-Sheet (Simplifying Up/Down)
-- **Minimax Peak Shaving ($\min \max_t g_t$):** Introduce scalar $P_{\max}$ with $g_t \le P_{\max}$ $\to$ pure **LP** (**Case Study 6, <Ref to="CASE-04" as="short" />**).
-- **$\ell_1$ Turnover Penalty ($\min \sum |w_i - w_i^{\text{prev}}|$):** Split $w_i - w_i^{\text{prev}} = b_i - s_i$ with $b_i, s_i \ge 0$ $\to$ pure **LP/QP**.
-- **Binary $\times$ Bounded Continuous ($w = y \cdot x$):** Apply exact McCormick bounds (**<Ref to="#binary-times-continuous" />**) $\to$ **MILP**.
+You now know the classes: straight in <Ref to="LP-01" />, whole numbers in <Ref to="IP-01" />, curves in <Ref to="NLP-01" />. This chapter is about choosing. The rule is short:
 
-## 2. Worked Examples: Reformulating Up or Down
+> Take the smallest model that tells the truth about the decision.
 
-<WorkedExample label="binary-times-continuous" title="Exact Linearization of Binary x Continuous (MINLP -> MILP)">
-#### 1. Operational Problem
-Suppose a generator can either be off ($y = 0$) or on ($y = 1$), producing power $0 \le x \le U$. Its fuel cost includes a product term $w = y \cdot x$, which looks like an MINLP!
+*Smallest*, because every extra feature costs work, time and trust. *Tells the truth*, because a small model that lies is worse than none.
 
-#### 2. Step-by-Step Exact Reformulation
-Replace $y \cdot x$ with a new continuous variable $w$ and four linear inequalities:
-$$0 \le w \le U y, \qquad x - U(1 - y) \le w \le x.$$
-- **Check $y = 0$:** First pair forces $0 \le w \le 0 \implies w = 0 = 0 \cdot x$. Second pair reads $x - U \le 0 \le x$ (always true!).
-- **Check $y = 1$:** Second pair forces $x \le w \le x \implies w = x = 1 \cdot x$. First pair reads $0 \le x \le U$ (always true!).
-We eliminated the nonlinearity with **zero approximation error**!
-</WorkedExample>
+## Five questions
 
-<WorkedExample title="When Continuous LP Beats Unnecessary Integer Modeling">
-#### 1. Operational Rule
-A fuel distributor ships $50,000$ liters of diesel across $30$ regional depots. A junior engineer marks every $x_{ij}$ as `cat="Integer"`. Because liters are tiny relative to $50,000$, forcing integers triggers expensive Branch-and-Bound for zero business benefit—keeping $x_{ij} \ge 0$ continuous leaves a plain **LP**, which needs no branching at all.
-</WorkedExample>
+**What do you decide?** Amounts, such as liters? Or choices and counts, such as "open or not" and "three trucks"? Whole numbers make a search necessary.
 
-<LPFeasibleRegionViz />
+*A test.* Imagine the answer 2.7. If you can round it without pain, it is an amount. 2,741.3 liters is fine. 2.7 trucks is not.
 
-<WorkedExample title="Making the Worst Case as Good as Possible">
-Three regions each receive a benefit that is linear in the plan $x$: $c_1^T x$, $c_2^T x$ and $c_3^T x$. The goal is to make the smallest of the three as large as possible. The function $\min(c_1^T x, c_2^T x, c_3^T x)$ has kinks, so it does not look like an LP.
+**How do effects grow?** If twice as much costs twice as much, the formulas are straight. If each more helps less, they bend the friendly way, and one valley remains. If bigger gets cheaper, or two decisions are multiplied, there may be many valleys. And sometimes nobody can write a formula at all.
 
-Add one variable $t$ that stands for a floor under all three, and push the floor up:
+**What do you know when you decide?** Enough? Or does chance answer *after* your decision? And if so, do you decide once, or again and again?
+
+**How many decisions are there?** Count them. We will do that in a minute.
+
+**What do you need?** A proof, a bound, or a good plan before six o'clock?
+
+Try them. The presets are requests from the next section.
+
+<Advisor />
+
+Watch which answers change the *promise*, the sentence that you may write under the plan. Whole numbers alone do not cost you the proof. Whole numbers *and* size do.
+
+## Ten requests
+
+Here are ten sentences as they are really said. For each one: what is decided, what kind of question it is, what to do, and what would be a mistake.
+
+**1. "How much of each product should we make next week?"** Amounts, limited by hours and wood. Effects grow in proportion. *A linear program.* Mistake: whole numbers for things you make by the hundred.
+
+**2. "Who works when?"** Each nurse and shift is a yes or no. The rules are straight: enough people, enough rest. *An integer program, with a time limit and a gap.* Mistake: forgetting the rules that nobody wrote down. The first plan will find them.
+
+**3. "Which van goes where? They leave at six."** Yes or no, in a huge number, and little time. *A heuristic: build tours, then improve them.* Mistake: waiting for a proof. But compute a bound once, on a Sunday, to know how good your mornings are.
+
+**4. "How many winter coats should we order?"** One number. Demand is unknown, and you decide once. *A formula or a small stochastic model*, as in <Ref to="APP-01" />. Mistake: ordering the average demand. Too many coats and too few coats do not cost the same.
+
+**5. "How should I spread my savings?"** Amounts, and risk is a square that bends the friendly way. *A quadratic program*, as in <Ref to="CASE-04" />. Mistake: ten digits of precision with guessed returns.
+
+**6. "What price should we ask?"** Price times demand, one number. *A drawing.* Try every price from 5 to 50 in a table and take the best. Mistake: a solver. With a hundred products that influence each other, the question changes, and so does the answer.
+
+**7. "How many agents do we need on the phone?"** Counts, and everything depends on random calls. *A formula for queues, or a simulation*, for each number of agents. Mistake: dividing the work by the hours. We will see below what happens then.
+
+**8. "How do we mix juice when all of it goes through one tank?"** Amount times quality. *A nonconvex program.* Fix the quality and the rest is straight, as in <Ref to="NLP-11" />. Mistake: one start of a local solver.
+
+**9. "When should we replace the old machine?"** Each month you look at it, decide, and chance does the rest. *Decisions in stages*, as in <Ref to="DYN-01" />. The answer is no date. It is a rule: "replace it as soon as it is in state 3." Mistake: one plan for the whole year.
+
+**10. "In which order should the machine do today's jobs, so that the largest delay is as small as possible?"** Orders of 40 jobs are more than any computer can try. And yet: *no model at all.* Sort the jobs by their due date. This can be proved to be best.
+
+The last one deserves a proof, because it teaches something about models.
+
+<Proof>
+Take any order in which two neighbors stand the wrong way around: job $a$ comes right before job $b$, but $b$ is due earlier. Exchange them. All other jobs keep their times. Job $b$ gets earlier, so its delay cannot grow. Job $a$ now ends when $b$ ended before. But $a$ is due later than $b$ was. So the new delay of $a$ is at most the old delay of $b$. The largest delay did not grow.
+
+Repeat this until no pair stands the wrong way around. That is the order by due date.
+</Proof>
+
+*Look for a rule first.* If there is one, it needs no solver, no data team and no explanation. <Ref to="APP-04" /> collects more of them. And it breaks as soon as the question changes: with two machines, or with times for changing over, the rule is no longer the best one.
+
+## Moving to an easier class
+
+Often the first model is in a hard class, and a small step makes it easy. Such a step is one of three things.
+
+- **Exact.** The new model has the same best plan. Do it without a second thought.
+- **Bounded.** The plan changes a little, and you can say how little. Do it, and write the bound down.
+- **A guess.** Nobody knows what it changes. Sometimes you must. Then test it.
+
+| step | from | to | honest? |
+| --- | --- | --- | --- |
+| a variable for the largest of several | a kink | straight | exact, if you make it *small* |
+| a distance $\lvert x - y\rvert$ as two parts | a kink | straight | exact, if it costs something |
+| a switch times a bounded amount | a product | straight with a switch | exact |
+| products of powers through logarithms | valleys | a bowl | exact |
+| decimals for large counts | whole numbers | straight | bounded, by the rounding |
+| straight pieces for a curve | a curve | straight | bounded, by the largest gap |
+| weeks instead of days | huge | small | a guess |
+| the average for a random number | chance | known | a guess |
+
+Two of these conditions are easy to overlook, so here are the examples.
+
+<WorkedExample label="binary-times-continuous" title="A switch times an amount">
+A generator is off or on, $y$ is 0 or 1. It delivers $x$, at most 50. The heat it needs is $w = y \cdot x$. A product of two decisions.
+
+*Four straight limits* do the same:
 
 $$
 \begin{aligned}
-\max \quad & t \\
-\text{s.t.} \quad & t \le c_1^T x, \quad t \le c_2^T x, \quad t \le c_3^T x, \\
-& x \in P.
+0 &\le w \le 50y, \\
+x - 50(1 - y) &\le w \le x.
 \end{aligned}
 $$
 
-At an optimum, $t$ equals the smallest benefit. It cannot be larger, because every row forbids that, and if it were smaller it could still rise. If $P$ is given by linear limits, this is an LP. The same step with a ceiling instead of a floor handles $\min \max$. It does not work for $\max \max$: there a ceiling would rise without end.
+*Check* $y = 0$: the first line says $w = 0$. The second says that $w$ is between $x - 50$ and $x$, which is true for 0. Right.
+
+*Check* $y = 1$: the second line says $w = x$. The first says that $w$ is at most 50, which is true. Right.
+
+*So it is exact*, for both values of $y$, without any error. But it needs the 50. Without a real limit on $x$ there is no such step. And with 1,000,000 instead of 50, it is still correct, but the search becomes slow, as <Ref to="IP-05" /> explains.
 </WorkedExample>
 
+<WorkedExample label="smallest" title="Making the worst one as good as possible">
+A budget of 12 is divided between three regions. One unit brings 2 in the first region, 3 in the second and 6 in the third. The smallest benefit should be as large as possible. The smallest of three is a function with kinks.
+
+*Add a floor* $t$ below all three, and push it up:
+
+$$
+\begin{aligned}
+\max\quad & t \\
+\text{s.t.}\quad & t \le 2x_1 \\
+& t \le 3x_2 \\
+& t \le 6x_3 \\
+& x_1 + x_2 + x_3 \le 12.
+\end{aligned}
+$$
+
+*Solve it.* At the best plan all three are equal to $t$. So $\frac{t}{2} + \frac{t}{3} + \frac{t}{6} = t = 12$. The plan is $(6, 4, 2)$, and each region gets 12.
+
+*Why it is exact:* $t$ cannot be above the smallest one, and nothing keeps it from rising to it.
+
+*When it is a lie:* if you *minimize* the smallest benefit. Then the floor falls through the ground and says nothing about the regions. The same step needs the right direction.
+</WorkedExample>
+
+<WorkedExample label="liters" title="Whole liters">
+A distributor sends 50,000 liters of diesel to 30 depots. A colleague marks all amounts as whole numbers, "because the pump shows whole liters".
+
+*What does rounding cost?* Round each amount down, and send what is left over to one depot. No amount changes by more than 30 liters, and most by less than one. If a liter costs at most 0.40 USD to deliver, the plan changes by less than $30 \times 0.40 = 12$ USD, on a bill of thousands.
+
+*What do whole numbers cost?* The class. A linear program becomes an integer program, and a new source of slow mornings.
+
+*So* leave them out, round at the end, and write one line in the documentation: "Amounts are rounded to liters. The error is below 12 USD."
+</WorkedExample>
+
+## How good is good enough?
+
+A hard class has four kinds of answers. They differ in what you know at the end.
+
+| answer | you know |
+| --- | --- |
+| exact | that nothing better exists |
+| with a gap | that nothing is better by more than, say, 2 % |
+| heuristic | that this plan is allowed, and what it costs |
+| simulation | how a plan behaves, but not which plan to try next |
+
+*A cheap bound often settles the question.* Leave out the whole numbers and solve. The value is a bound: nothing whole can beat it. Then compare it with your rule of thumb.
+
+The program does this for the same request twice: which projects should we choose for our budget? The rule takes the project with the most gain per USD first.
+
+<PythonCode file="enough.py" />
+
+*With 60 small projects,* the rule is at most 0.4 % away from anything possible. We know this without any search. A better method could earn 0.4 % at most, and the data is hardly that exact. Stop here.
+
+*With three large ones,* the same rule picks the first project and has no room for another. The bound says that up to 38.4 % could be missing. That is a reason to search. The search finds 140 instead of 90.
+
+It is the same request and the same rule. *The numbers decide which method you need.* So compute the bound before you decide.
+
+## The straight line that broke
+
+<WorkedExample label="phone" title="Going wrong: six agents for six hours of work">
+A call center gets 60 calls per hour, and a call takes 6 minutes. That is $60 \times 6 = 360$ minutes, or 6 hours of talk in each hour. A linear program with the limit "talk at most agents times hours" says: *6 agents.* It is even optimal, with no idle minute.
+
+Then the center opens.
+
+<PythonCode file="phone.py" />
+
+*What happened?* Calls do not come like a train. For ten minutes there are few, and the agents wait. Then there are many. The lost minutes never come back, because nobody can answer a call before it comes. With no spare capacity, the line can only grow. The longer the center is open, the longer people wait.
+
+*One more agent changes everything:* the wait falls below 4 minutes. With 8 it is about one minute.
+
+*Where was the lie?* The straight model answered a question about *averages*. The request was about *waiting*, and waiting comes from the difference between the average and the moment. No precision of the solver could repair that.
+</WorkedExample>
+
+The lesson is not that straight models are bad for call centers. *Find the right number of agents for each hour* with a formula or a simulation. Then *use this number* as data in an integer program that builds the shifts. Two small models, each telling the truth about its part.
+
+## Count before you build
+
+*Size.* Multiply the index ranges. For 50 nurses, 28 days and 3 shifts there are $50 \times 28 \times 3 = 4{,}200$ switches. That is fine. For 200 stops and 12 vans, with a switch for each van and each pair of stops, there are $12 \times 200 \times 199 = 477{,}600$. That is a reason to look for another way of writing it.
+
+The count is no verdict. Some models with a million switches are easy, and some with sixty are not. But it takes a minute, and it tells you when to be careful.
+
+*Time.* Ask when the answer is needed, and how often. A plan for a new factory may take a weekend. A price on a web page has less than a second. In that case, solve ahead: a table of prices for typical situations, computed at night.
+
+*Data.* For each number in the model, ask: *who will give it to me, every day, and how wrong is it?* A model that needs a number which nobody has is not a model. It is a wish. If your costs are only known to within 10 %, a gap of 0.01 % means nothing. Solve quickly, and spend the time on testing the plan with other costs.
+
+*The people.* Who will use the plan, and what can they change? If a dispatcher moves two vans every morning, show them what each move costs. That is worth more than one percent.
+
+## In practice
+
+*Start two classes lower than you think.* First a table with today's plan and its cost. Then a rule. Then the straight model without whole numbers. Then the real one. Each step gives you a number to compare with, and each step may be the last.
+
+*Write the class down with its reasons.* "Integer program, because a crew is not divisible. Straight, because overtime is paid at one rate. Known demand, because orders are fixed two days before." When one of the reasons changes, you know what to rebuild.
+
+*Look at what the simple model does wrong*, before you add anything. Give its plan to somebody who knows the work. If the first complaint is about something that you left out, put exactly that in.
+
+*Combine classes.* Real systems are chains: a forecast, a simulation, an integer program, a rule for the exceptions. Each link should be the smallest that tells the truth.
+
+<CommonMistake title="Mistakes in choosing">
+- *Starting with the method.* "Let us use a genetic algorithm" is an answer without a question.
+- *Leaving the class because of one detail.* One curve in a straight model with a thousand rows? Cut it into three pieces.
+- *Keeping the class although the question is another one.* That was the call center.
+- *Measuring the model by its beauty.* The measure is the difference between its plan and today's plan, in money.
+- *Forgetting the empty model.* Sometimes the best advice is: sort by due date, and go home.
+</CommonMistake>
+
+## In a product
+
+*Let the customer's data choose the method.* The same product serves a shop with 3 vans and one with 300. Compute the size and a quick bound at the start, and branch: exact for small cases, a gap for middle ones, a heuristic with a bound for large ones. Tell the user which one it was.
+
+*Promise only what the class allows.* The figure above writes the sentence for you. "Best plan" for a simulation is a legal problem waiting to happen.
+
+*Keep the simple version alive.* Run the rule beside the model every day and store both values. The difference is what your product earns. It is the best sales argument you will ever have, and on the day when the model does worse, it is your alarm.
+
+*Do not sell the class.* No customer pays for a mixed-integer program. They pay for fewer vans.
+
+## At the whiteboard
+
+*A customer wants to "optimize the warehouse". What do you ask first?* Who decides what, how often, and what happens today? Then: which of these decisions costs the most money when it goes wrong? I take one decision, not the warehouse.
+
+*When do you accept a heuristic?* If the time is too short for a search, or if a cheap bound shows that little can be missing. I keep the bound, so that I can say how good we are.
+
+*Your model has a product of two variables. Is it nonconvex?* As it stands, yes. But if one of them is a switch and the other one is bounded, four straight limits replace it exactly. If both are positive and everything else consists of products too, logarithms help.
+
+*Is it always right to add uncertainty to a model?* No. First I play the simple plan through with different futures. If it holds, I leave it. If it breaks, I know which uncertainty matters.
+
+*Why not always the most general class?* Every class includes the smaller ones, so it would be correct. But the general solver does not see the structure. You would lose the proof, the speed, or both.
+
+## What to remember
+
 <ChapterSummary>
-- Always choose the **simplest** model class (LP before MILP, convex QP before general NLP) that faithfully represents the business decision.
-- Exact binary-times-continuous linearization turns many apparent MINLPs into clean MILPs.
+- Between the request and the formula there is one step: what kind of question is this?
+- Five answers decide it: what you decide, how effects grow, what you know, how many decisions there are, and what you need.
+- Take the smallest model that tells the truth.
+- Moving to an easier class is exact, bounded or a guess. Say which one it is.
+- A cheap bound shows whether a better method can earn anything.
+- Averages cannot answer questions about waiting and risk.
+- Sometimes a rule is provably best. Look for it before you build.
 </ChapterSummary>
+
+## Where to go next
+
+- <Ref to="NET-01" /> is about a class that sits between two others: whole numbers for free.
+- <Ref to="UNC-02" /> and <Ref to="DYN-01" /> take up the third question, chance.
+- <Ref to="BIG-06" /> is about good plans without a proof.
+- <Ref to="SOL-01" /> compares the tools for each class.

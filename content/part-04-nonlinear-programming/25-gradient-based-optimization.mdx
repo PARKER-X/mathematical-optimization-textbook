@@ -1,224 +1,412 @@
 ---
 id: NLP-03
-title: "Gradient-Based Optimization"
+title: "Gradient Methods: The Way Downhill"
 slug: "gradient-based-optimization"
-description: "Gradient descent, backtracking line search, momentum intuition, Newton's method, BFGS / L-BFGS quasi-Newton methods, and trust-region algorithms."
+description: "Walk against the slope, again and again. We derive how long a step may be, prove how many steps it takes, see why the units of your data can cost you a hundred thousand of them, and build momentum, Newton, BFGS and training on small samples."
 learningObjectives:
-  - "Derive Gradient Descent and Newton's step from Taylor approximations."
-  - "Diagnose step-size oscillation and divergence interactively."
-  - "Compare O(n) gradient descent vs. O(n^3) Newton vs. BFGS/L-BFGS."
+  - "Derive the longest safe step from the largest bend, and find a good step without knowing it."
+  - "Explain how the ratio of the bends decides the number of steps, and what to do about it."
+  - "Derive momentum, Newton's method in many variables and BFGS, and say what each one costs."
+  - "Decide between exact slopes and slopes from a small sample of the data."
 prerequisites:
   - "[[NLP-02|title]]"
 ---
 
-## 1. Steepest Descent & Armijo Backtracking Line Search
+## Three numbers that would not come
 
-Given any descent direction $d_k$ satisfying $\nabla f(x_k)^T d_k < 0$ (for steepest descent, $d_k = -\nabla f(x_k)$ gives $\nabla f(x_k)^T d_k = -\|\nabla f(x_k)\|^2 < 0$), we update $x_{k+1} = x_k + \alpha_k d_k$. Choosing step size $\alpha_k > 0$ by **Armijo backtracking line search** prevents both divergence (steps that overshoot the valley) and stalling (infinitesimal steps).
+A delivery company wants to know how long a delivery takes: a fixed time, plus some minutes per kilometer, plus some minutes per kilogram. It has 200 past deliveries. A programmer writes the usual ten lines: start with zeros, compute the slope of the squared error, take a small step downhill, repeat.
 
-Consider the 1D slice $\phi(\alpha) = f(x_k + \alpha d_k)$. By Taylor's theorem for $f \in C^1$:
-$$f(x_k + \alpha d_k) = f(x_k) + \alpha \nabla f(x_k)^T d_k + o(\alpha).$$
-Merely requiring $f(x_k + \alpha d_k) < f(x_k)$ is too weak—tiny reductions can stall far from any minimum. Instead, the **Armijo sufficient-decrease condition** demands at least a fraction $c_1 \in (0, 1)$ (SciPy uses $c_1 = 10^{-4}$ unless told otherwise<Cite source="scipy-line-search" />) of the tangent line's predicted linear drop:
+After 200 thousand steps the program says that the fixed time is 0.28 minutes. The right answer is 12.63. Nothing is wrong with the code. Then a colleague changes *two lines*. They subtract the average from each column and divide by its spread. Now the right answer is there after 10 steps.
 
-<EquationBlock
-  tex="f(x_k + \alpha d_k) \le f(x_k) + c_1 \alpha \nabla f(x_k)^T d_k"
-  label="armijo"
-  caption="Armijo sufficient-decrease condition for step size alpha > 0."
-/>
+By the end of this chapter you will know why, and you could have predicted both numbers roughly. The methods here move nearly everything that is large and smooth: regression, the training of neural networks, the inside of many solvers for nonlinear problems.
 
-**Backtracking algorithm:** Start from a trial step $\alpha = \alpha_0$ (typically $\alpha_0 = 1$ for Newton/BFGS) and repeatedly shrink $\alpha \leftarrow \rho \alpha$ ($\rho \in (0, 1)$, e.g., $\rho = 0.5$) until <Ref to="#armijo" as="long" /> holds. Because $c_1 < 1$ and $\nabla f(x_k)^T d_k < 0$,
-$$\lim_{\alpha \to 0^+} \frac{f(x_k + \alpha d_k) - f(x_k)}{\alpha} = \nabla f(x_k)^T d_k < c_1 \nabla f(x_k)^T d_k,$$
-so the $o(\alpha)$ curvature error vanishes faster than the linear gap $(1 - c_1)\alpha |\nabla f(x_k)^T d_k|$, guaranteeing finite termination at every non-stationary point. Explore step size $\eta$ in 1D below:
+## How long may a step be?
+
+The method is called **gradient descent**:
+
+$$
+x_{k+1} = x_k - \eta\,\nabla f(x_k).
+$$
+
+The gradient points uphill most steeply (<Ref to="FND-05" />), so we go the other way. The number $\eta$ is the step size, often called the learning rate. It is the whole problem. Start with one variable.
 
 <GradientDescentViz />
 
-## 2. Why Gradient Descent Zig-Zags (and How Newton Fixes It)
+If the step is too short, you crawl. If it is too long, you land on the other side, higher than before, and the next slope is steeper, so the next step is longer still.
 
-In narrow elliptical valleys ($f(x, y) = 0.5x^2 + 5y^2$), the gradient points mostly across the steep canyon walls rather than along the valley floor! **Newton's method** rescales by the inverse Hessian:
+<WorkedExample label="three-steps" title="One point, three steps">
+Take $f(x) = x^4 - 6x^2 + 4x$ and start at 2. There the slope is $4x^3 - 12x + 4 = 12$ and the bend is $12x^2 - 12 = 36$.
 
-<EquationBlock
-  tex="x_{k+1} = x_k - \left[\nabla^2 f(x_k)\right]^{-1} \nabla f(x_k)"
-  caption="Newton's step using inverse Hessian curvature."
-/>
+- With $\eta = 0.05$ the next point is $2 - 0.05 \times 12 = 1.4$.
+- With $\eta = 0.2$ it is $2 - 2.4 = -0.4$. That is beyond the lowest point of this valley, which is near 1.53, and over the hill into another valley.
+- Newton's step from <Ref to="NLP-02" /> is $2 - \frac{12}{36} \approx 1.67$. In effect it chose $\eta = \frac{1}{36} \approx 0.028$ by itself.
 
-Compare zig-zagging Gradient Descent against Newton's 1-step quadratic convergence interactively:
-
-<NewtonVsGradient2D />
-
-## 3. Quasi-Newton Methods: The BFGS Secant Equation
-
-Exact Newton's method requires assembling and solving an $n \times n$ Hessian system at $O(n^3)$ cost per iteration—prohibitive when $n$ is large or second derivatives are unavailable. **Quasi-Newton methods** achieve superlinear convergence using only first-order gradients by maintaining a symmetric positive definite (SPD) curvature approximation $B_k \approx \nabla^2 f(x_k)$ (or its inverse $H_k = B_k^{-1}$).
-
-After stepping from $x_k$ to $x_{k+1}$, define the **step displacement** $s_k$ and **gradient difference** $y_k$:
-$$s_k = x_{k+1} - x_k, \qquad y_k = \nabla f(x_{k+1}) - \nabla f(x_k).$$
-By the Fundamental Theorem of Calculus along the segment $x_k + t s_k$ ($t \in [0, 1]$),
-$$y_k = \left(\int_0^1 \nabla^2 f(x_k + t s_k)\, dt\right) s_k.$$
-To build a local quadratic model $m_{k+1}(d) = f(x_{k+1}) + \nabla f(x_{k+1})^T d + \frac{1}{2} d^T B_{k+1} d$ whose gradient $\nabla m_{k+1}(d) = \nabla f(x_{k+1}) + B_{k+1} d$ matches $\nabla f(x_k)$ at $d = -s_k$, $B_{k+1}$ must satisfy the **Quasi-Newton Secant Equation**:
-
-<EquationBlock
-  tex="B_{k+1} s_k = y_k \qquad \Longleftrightarrow \qquad H_{k+1} y_k = s_k"
-  caption="Quasi-Newton secant equation enforcing curvature consistency along step s_k."
-/>
-
-**The Curvature Condition ($s_k^T y_k > 0$):** For the next quasi-Newton direction $d_{k+1} = -B_{k+1}^{-1}\nabla f(x_{k+1})$ to be a guaranteed descent direction, we need $B_{k+1} \succ 0$. Left-multiplying the secant equation by $s_k^T$ shows that positive definiteness along $s_k$ requires:
-$$s_k^T y_k = s_k^T B_{k+1} s_k > 0.$$
-Enforcing the **Wolfe curvature condition** $\nabla f(x_{k+1})^T s_k \ge c_2 \nabla f(x_k)^T s_k$ (with $0 < c_1 < c_2 < 1$) during line search guarantees $s_k^T y_k \ge (c_2 - 1)\nabla f(x_k)^T s_k > 0$ whenever $s_k$ is a descent step.
-
-Given $B_k \succ 0$ and $s_k^T y_k > 0$, the **BFGS update** performs a symmetric rank-2 correction that preserves positive definiteness ($B_{k+1} \succ 0$) and satisfies $B_{k+1}s_k = y_k$:
-$$B_{k+1} = B_k - \frac{B_k s_k s_k^T B_k}{s_k^T B_k s_k} + \frac{y_k y_k^T}{y_k^T s_k}.$$
-Applying the Sherman–Morrison–Woodbury formula updates the inverse Hessian directly in $O(n^2)$ time without solving any linear system:
-$$H_{k+1} = \left(I - \rho_k s_k y_k^T\right) H_k \left(I - \rho_k y_k s_k^T\right) + \rho_k s_k s_k^T, \qquad \rho_k = \frac{1}{s_k^T y_k}.$$
-For very large $n$, **L-BFGS**<Cite source="liu-nocedal-1989" /> drops the $O(n^2)$ matrix $H_k$ entirely and computes $H_k \nabla f(x_k)$ via a two-loop recursion over only the last $m \approx 10$ pairs $(s_i, y_i)$ in $O(mn)$ time and memory.
-
-## 4. Worked Examples & Python BFGS
-
-<WorkedExample title="Gradient Descent vs. Newton Step Side by Side">
-#### 1. Problem Setup
-Minimize $f(x) = x^4 - 6x^2 + 4x$ starting from $x_0 = 2$.
-
-#### 2. Comparing One Step of Each Method
-1. **Compute Local Slope & Curvature at $x_0 = 2$:**
-   - First derivative: $f'(x) = 4x^3 - 12x + 4 \implies f'(2) = 32 - 24 + 4 = +12$ (positive slope, so we step left!).
-   - Second derivative: $f''(x) = 12x^2 - 12 \implies f''(2) = 48 - 12 = +36 > 0$.
-2. **Gradient Descent ($\eta = 0.05$):** $x_1^{\text{GD}} = 2 - 0.05(12) = 1.40$. Note that choosing $\eta = 0.20$ overshoots to $2 - 2.4 = -0.40$!
-3. **Newton's Step (Scale-Invariant):** $x_1^{\text{N}} = 2 - \frac{f'(2)}{f''(2)} = 2 - \frac{12}{36} = \frac{5}{3} \approx 1.667$, automatically dividing by local curvature $36$ without tuning $\eta$!
+So the bend tells you how long a step may be.
 </WorkedExample>
 
-<PythonCode file="bfgs_vs_gd.py" />
+Now for any number of variables. Suppose that no bend is larger than $L$, in any direction and at any place. (In words: when you move by a distance $t$, the slope changes by at most $Lt$.) Then the function lies below a parabola through the present point:
 
-<NumericCheck
-  prompt="For f(x) = 3x^2 - 12x + 5, starting at x0 = 5 with learning rate eta = 0.1, what is x1 after one Gradient Descent step?"
-  answer={3.2}
-  hint="f'(5) = 6(5) - 12 = 18. Compute 5 - 0.1 * 18."
-  explanation="f'(5) = 18, so x1 = 5 - 0.1(18) = 3.2."
+$$
+\begin{aligned}
+f(x + d) \le{}& f(x) + \nabla f(x)^\top d \\
+&+ \tfrac{L}{2}\|d\|^2.
+\end{aligned}
+$$
+
+<Theorem label="safe-step" title="The safe step">
+With $\eta = \frac{1}{L}$, each step of gradient descent lowers the value by at least $\frac{1}{2L}\|\nabla f(x)\|^2$.
+</Theorem>
+
+<Proof>
+Put $d = -\frac{1}{L}\nabla f(x)$ into the parabola. The second term becomes $-\frac{1}{L}\|\nabla f(x)\|^2$ and the third $+\frac{1}{2L}\|\nabla f(x)\|^2$. Together that is $-\frac{1}{2L}\|\nabla f(x)\|^2$.
+</Proof>
+
+This needs no convexity. If the function cannot fall for ever, the slopes must go to zero, because each slope that is not small buys a real piece of descent. So the method ends at a flat place, whatever the function. *Which* flat place is another question.
+
+## How many steps?
+
+Say that all bends lie between $m > 0$ and $L$. The ratio $\kappa = L/m$ is the **condition number**. It says how much the valley is longer than wide.
+
+<Theorem label="rate" title="The rate of gradient descent">
+Let $f$ have all its bends between $m > 0$ and $L$. With $\eta = \frac{1}{L}$, each step multiplies the distance to the best value by at most $1 - \frac{m}{L}$.
+</Theorem>
+
+<Proof>
+Because the bends are at least $m$, the function lies *above* a parabola too: $f(y) \ge f(x) + \nabla f(x)^\top(y - x) + \frac{m}{2}\|y - x\|^2$. Take the least value over $y$ on both sides. On the left it is the best value $f^*$. On the right the least value is at $y = x - \frac{1}{m}\nabla f(x)$, and it is $f(x) - \frac{1}{2m}\|\nabla f(x)\|^2$. So
+
+$$
+\|\nabla f(x)\|^2 \ge 2m\,(f(x) - f^*).
+$$
+
+*If you are high above the goal, the slope is steep.* Put this into the safe step. The value falls by at least $\frac{2m}{2L}(f(x) - f^*)$, which is the share $\frac{m}{L}$ of the distance.
+</Proof>
+
+What does it mean in steps? To make the distance a million times smaller, you need at most about $14\,\kappa$ steps, because $\ln 10^6 \approx 13.8$. With $\kappa = 10$ that is 140 steps. With $\kappa = 1000$ it is 14 thousand.
+
+If the function is convex, but some bends may be zero, there is no such factor. A slower law holds.
+
+<Theorem label="slow" title="Without a smallest bend">
+Let $f$ be convex, with bends of at most $L$ and a best point $x^*$. With $\eta = \frac{1}{L}$, after $k$ steps
+
+$$
+f(x_k) - f(x^*) \le \frac{L\,\|x_0 - x^*\|^2}{2k}.
+$$
+</Theorem>
+
+<Proof>
+Write $g$ for the slope at $x_i$. The safe step gives $f(x_{i+1}) \le f(x_i) - \frac{1}{2L}\|g\|^2$. Convexity gives $f(x_i) \le f(x^*) + g^\top(x_i - x^*)$. Add them:
+
+$$
+\begin{aligned}
+&f(x_{i+1}) - f(x^*) \\
+&\quad \le g^\top(x_i - x^*) - \tfrac{1}{2L}\|g\|^2 \\
+&\quad = \tfrac{L}{2}\|x_i - x^*\|^2 \\
+&\quad\quad - \tfrac{L}{2}\|x_{i+1} - x^*\|^2.
+\end{aligned}
+$$
+
+The last line is only the square of $x_{i+1} - x^* = x_i - x^* - \frac{1}{L}g$ written out. Now add this up over the $k$ steps. On the right everything cancels except the first and the last term, so the sum is at most $\frac{L}{2}\|x_0 - x^*\|^2$. On the left the values fall, so the last one is at most the average.
+</Proof>
+
+Ten times the accuracy costs ten times the steps here. Digits are expensive on flat ground.
+
+## The two lines that saved the day
+
+For the deliveries, the bends are the eigenvalues of $X^\top X$ divided by the number of rows, where $X$ holds the data. The column of kilograms has values up to 2,000, and squares up to 4 million. The column for the fixed time holds ones.
+
+<PythonCode file="deliveries.py" />
+
+*A ratio of 13 million.* The step must be short enough for the direction of the kilograms. In the direction of the fixed time, this step does nearly nothing. The theorem would allow more than a hundred million steps, and the program stopped after 200 thousand.
+
+*After scaling, the ratio is 1.23.* All columns now have the same spread and do not influence the fixed time. The valley is almost a round bowl.
+
+Notice what is dangerous here. The wrong answer does not look wrong. The error in minutes is not large either, because the long flat direction is flat for a reason: along it, the prediction changes little. But the company wanted to know the *fixed time*.
+
+*The rule: give all variables the same size, and all columns the same spread.* It costs two lines, and it changes nothing about the answer, only about the way to it. A change of units like this is called **preconditioning** when it is done inside a method.
+
+## A step without knowing L
+
+Mostly nobody knows the largest bend. Then try, and look.
+
+**Backtracking** begins with a long step and halves it until the value falls enough. "Enough" means at least a small part $c$ of what the slope promises:
+
+<EquationBlock
+  tex="\begin{aligned} &f(x + \eta d) \\ &\quad \le f(x) + c\,\eta\,\nabla f(x)^\top d \end{aligned}"
+  label="armijo"
+  caption="Armijo's condition. The direction d must go downhill, so the last term is negative."
 />
+
+Usually $c = 0.0001$, which is also the default in SciPy<Cite source="scipy-line-search" />. So nearly any real descent will do. Why not only ask that the value falls? Because then the falls may become smaller and smaller, and their sum may never reach the bottom.
+
+<WorkedExample label="halving" title="Four tries for one step">
+Take $f(x) = 4x^2$ at $x = 1$. The value is 4 and the slope is 8. So the direction is $d = -8$, and the condition asks for a value of at most $4 - 0.0001 \cdot 64\,\eta$.
+
+| $\eta$ | new $x$ | value | enough? |
+| --- | --- | --- | --- |
+| 1 | −7 | 196 | no |
+| 0.5 | −3 | 36 | no |
+| 0.25 | −1 | 4 | no |
+| 0.125 | 0 | 0 | yes |
+
+*Look at the third try.* The value is exactly as high as before. If you only asked that it does not rise, the method would jump from 1 to −1 and back for ever. The small part $c$ forbids this.
+
+The largest bend here is 8, and $\frac{1}{8}$ is the step that we would have taken if we had known it.
+</WorkedExample>
+
+*It always ends.* For a very short step, the value falls by almost $\eta$ times the slope along $d$. That is more than the small part $c$ of it. So after enough halvings, <Ref to="#armijo" as="long" /> holds.
+
+You could also look for the best step in this direction each time, an *exact line search*. It sounds better, and it is often a waste. Look at the race.
+
+<DescentRaceViz />
+
+At $\kappa = 10$, the start at $(4, 1)$ takes the fixed step 64 steps to a millionth of the height. The best step each time takes 20, halving takes 28, and momentum 15. Newton needs one.
+
+## Momentum
+
+Across the valley, the slope changes its sign with every swing. Along the valley it always points the same way. So keep a part $\beta$ of the last move. Swings cancel, and the small steps along the valley add up. A heavy ball behaves like this:
+
+$$
+\begin{aligned}
+x_{k+1} ={}& x_k - \eta\,\nabla f(x_k) \\
+&+ \beta\,(x_k - x_{k-1}).
+\end{aligned}
+$$
+
+<Derivation title="Why momentum needs only the square root">
+<Step title="Look at one direction">
+On a quadratic function, each eigenvector direction lives alone. With the bend $\lambda$, the distance $e_k$ to the best point obeys
+
+$$
+e_{k+1} = (1 + \beta - \eta\lambda)\,e_k - \beta\,e_{k-1}.
+$$
+</Step>
+<Step title="Try a power">
+Put in $e_k = z^k$. Then $z^2 - (1 + \beta - \eta\lambda)z + \beta = 0$. The product of the two solutions is $\beta$. If they are complex, they have the same size, so *both have the size $\sqrt{\beta}$*, whatever $\lambda$ is.
+</Step>
+<Step title="When are they complex?">
+If $(1 + \beta - \eta\lambda)^2 < 4\beta$. That means $\eta\lambda$ lies between $(1 - \sqrt{\beta})^2$ and $(1 + \sqrt{\beta})^2$.
+</Step>
+<Step title="Fit all bends into this window">
+Set $\eta m = (1 - \sqrt{\beta})^2$ and $\eta L = (1 + \sqrt{\beta})^2$. Divide the second by the first and take the root: $\sqrt{\kappa} = \frac{1 + \sqrt{\beta}}{1 - \sqrt{\beta}}$. So
+
+$$
+\sqrt{\beta} = \frac{\sqrt{\kappa} - 1}{\sqrt{\kappa} + 1}.
+$$
+
+Every direction shrinks by about this factor per step.
+</Step>
+</Derivation>
+
+For large $\kappa$ the factor is about $1 - \frac{2}{\sqrt{\kappa}}$. Before, it had $\kappa$ where now stands $\sqrt{\kappa}$. At $\kappa = 10{,}000$ that means about a hundred times fewer steps, for one more vector in memory.
+
+The proof is for quadratic functions, and for others the heavy ball can fail. A small change by Nesterov, computing the slope at the point where the momentum would carry you, gives a guarantee with $\sqrt{\kappa}$ for every convex function of this kind. And no method that uses only slopes can do better than $\sqrt{\kappa}$ in general. For quadratic problems, the *conjugate gradient method* finds the best $\eta$ and $\beta$ by itself in every step.
+
+## Newton in many variables
+
+If you know all second derivatives $H = \nabla^2f(x_k)$, go to the flat place of the fitted quadratic function:
+
+$$
+x_{k+1} = x_k - H^{-1}\nabla f(x_k).
+$$
+
+You never compute $H^{-1}$. You solve $Hd = -\nabla f(x_k)$.
+
+*Newton does not care about units.* Put $x = Az$ with any invertible matrix $A$, and take the step in $z$. The slope there is $A^\top\nabla f$ and the bends are $A^\top HA$. So the step in $z$ is $-A^{-1}H^{-1}\nabla f$. Back in $x$ it is $-H^{-1}\nabla f$, the same as before. The condition number has disappeared, because every scaling gives the same walk.
+
+*The price.* With $n$ variables, $H$ has $n^2$ entries, and solving takes about $n^3$ operations. With a thousand variables that is nothing. With a million, the matrix has $10^{12}$ entries, and it does not fit into any normal computer, unless most of them are zero. In many OR problems most of them *are* zero.
+
+<WorkedExample label="saddle" title="Going wrong: Newton walks to a saddle">
+Take $f(x, y) = x^2 - y^2 + \frac{1}{4}y^4$. It has two lowest points, at $y = \pm\sqrt{2}$ and $x = 0$, with the value $-1$. At $(0, 0)$ there is a saddle.
+
+Start at $(1, 0.5)$. The slope is $(2x,\ -2y + y^3) = (2, -0.875)$. The bends are 2 along $x$ and $-2 + 3y^2 = -1.25$ along $y$. The slope says: go *up* in $y$. But Newton divides by the bend, $-\frac{-0.875}{-1.25} = -0.7$. So it goes *down* in $y$, to $(0, -0.2)$, toward the saddle, and the next steps end there.
+
+*Why?* Newton looks for a flat place, and a saddle is one. A negative bend turns the direction around.
+
+*The repair.* Add a number $\tau$ to all bends, large enough to make them positive: solve $(H + \tau I)d = -\nabla f$. For small $\tau$ this is Newton. For large $\tau$ it is a short step downhill. The same formula comes out if you say: "minimize the fitted function, but only within a distance $r$ from here, because I do not trust it farther out". That is a **trust region**. If the step brings what the model promised, make $r$ larger, otherwise smaller.
+</WorkedExample>
+
+For sums of squares, as in curve fitting, there is a cheap trick. If the errors are $r_i(x)$ with the matrix of slopes $J$, then $J^\top J$ is a good stand-in for $H$ as long as the errors are small. It needs only first derivatives and never has a negative bend. This is the *Gauss–Newton* method, and with $\tau I$ added it is the *Levenberg–Marquardt* method.
+
+## Learning the bends on the way
+
+Can you have Newton's speed without second derivatives? After each step you know two things: the move $s = x_{k+1} - x_k$, and how the slope changed, $y = \nabla f(x_{k+1}) - \nabla f(x_k)$. On a quadratic function, $y = Hs$. So each step tells you what $H$ does in one direction. Collect it.
+
+We want a matrix $B$ that plays the role of $H^{-1}$. So it must turn the change of slope back into the move:
+
+$$
+By = s.
+$$
+
+With one variable this fixes $B = s/y$, and the method is the secant method. With many variables, it leaves much freedom. The method **BFGS**, named after Broyden, Fletcher, Goldfarb and Shanno, changes the old matrix as little as possible, in a certain sense, and keeps it symmetric:
+
+$$
+\begin{aligned}
+B_{\text{new}} &= T B\,T^\top + \rho\,ss^\top, \\
+T &= I - \rho\,sy^\top, \quad \rho = \frac{1}{s^\top y}.
+\end{aligned}
+$$
+
+*Check it.* $T^\top y = y - \rho\,y(s^\top y) = y - y = 0$. So $B_{\text{new}}\,y = \rho\,s(s^\top y) = s$. That is what we wanted.
+
+*Does it stay positive?* If $s^\top y > 0$, yes. For any $v \ne 0$, $v^\top B_{\text{new}}v = (T^\top v)^\top B(T^\top v) + \rho(s^\top v)^2$. Both terms are at least zero. If the second is zero, then $T^\top v = v$, and the first is positive. So the direction $-B\nabla f$ always goes downhill. And $s^\top y > 0$ means that the slope along the move has increased. The line search can take care of that.
+
+One update costs about $n^2$ operations instead of $n^3$. And for really many variables, do not store the matrix at all. Keep only the last few pairs $(s, y)$, for example ten, and apply the formula from them when you need a direction. This is **L-BFGS**<Cite source="liu-nocedal-1989" />. Its memory grows like $n$.
+
+The next program walks through a famous test function: a narrow valley that is also bent, so that no single scaling can fix it.
+
+<PythonCode file="bent_valley.py" />
+
+- *The slope alone* takes 13,756 steps and 150,555 values, although each step is chosen with care.
+- *Newton* takes 21 steps. The price is the function `bends`, which somebody had to write.
+- *BFGS* takes 34 steps with slopes only. Our 6 lines are about as good as SciPy's version, which uses a better line search and so needs fewer values.
+
+## Slopes from a small sample
+
+In machine learning, the goal is an average over many rows of data. One exact slope reads all of them. With a hundred thousand rows that is much work for a single step. But if you want to know the average height of a country, you do not measure everybody.
+
+**Stochastic gradient descent** takes a few rows at random, computes the slope from these rows only, and makes a step. The slope is wrong each time, but it is right on average.
+
+<PythonCode file="small_samples.py" />
+
+*At the start, small samples win by far.* One exact step reads 100,000 rows and leaves a distance of 2.26. With 100 rows per step, a tenth of this reading already brings 0.07. When you are far away, even a rough slope shows the way.
+
+*At the end, they get stuck.* Reading ten or a hundred times more does not help: 0.11, then 0.10. The steps have a fixed length, and near the goal they consist only of noise. Ten exact steps are at 0.005.
+
+*The repair is to make the steps shorter with time.* With one pass and shrinking steps, the distance is 0.04. The rule behind it: the steps must add up to infinity, so that you can reach any place, but their squares must not, so that the noise dies out. $\frac{1}{k}$ is of this kind.
+
+*When does it matter?* If the goal is a forecast, the data themselves are noisy, and the last digits mean nothing. Then small samples are the right tool. In planning problems, a constraint must hold and a cost must be right. There, exact slopes and methods with bends are usual.
+
+## In practice
+
+*First check the slope.* Compare it with a difference of two values. Wrong slopes are the most frequent reason why a method stops early with a strange message.
+
+*Then scale.* Look at the size of each variable at a typical solution, and divide by it.
+
+*Then choose.*
+
+| your problem | first choice |
+| --- | --- |
+| up to a few thousand variables, second derivatives known | Newton with a guard |
+| the same, slopes only | BFGS |
+| many variables, slopes only | L-BFGS |
+| an average over very many rows | small samples with momentum |
+| a sum of squares | Levenberg–Marquardt |
+| limits on the variables | see <Ref to="NLP-09" /> |
+
+*Read the end of the run.* A method stops because the slope is small, because the steps are tiny, or because it ran out of steps. Only the first is good news. In the delivery example, the third was the truth.
+
+*If the value jumps up and down,* the step is too long. If it falls steadily but slowly, look at the scaling before you look at the method.
+
+<CommonMistake title="Mistakes on the way down">
+- *Making the step size smaller and smaller* to cure what is a problem of scaling.
+- *Scaling with the test data.* Compute the average and the spread from the training data only, and store them with the model.
+- *Forgetting to scale back.* The numbers per kilometer must be divided by the spread again.
+- *Comparing methods by steps.* A step of Newton costs more than a step of descent. Count values, slopes and time.
+- *Believing that a small slope means the best point.* In a long flat valley, it may be far away.
+</CommonMistake>
+
+## In a product
+
+*Fit in the background, and keep the last good numbers.* If tonight's fit does not end properly, use yesterday's. Write down why it did not end.
+
+*Start from yesterday's answer.* The data change little from day to day. A good start saves most of the steps.
+
+*Store the scaling as a part of the model.* A model without its averages and spreads is useless, and mixing the numbers of two versions gives nonsense that looks plausible.
+
+*Watch three numbers over time:* the steps needed, the size of the last slope, and the condition number of the data. If the condition number jumps, a customer has probably changed a unit, for example from kilograms to grams. You will see it there before anybody complains.
+
+*Use the library.* Our own BFGS is there to be understood. SciPy's version has met more strange functions than yours ever will.
+
+## At the whiteboard
+
+*Derive gradient descent.* The gradient gives the best linear picture of the function. The largest bend $L$ says how wrong this picture can be. Minimizing the parabola with bend $L$ gives a step of $\frac{1}{L}$ times the slope.
+
+*What is the condition number, and why does it matter?* The ratio between the largest and the smallest bend. The step is limited by the largest, and the progress by the smallest. Gradient descent needs a number of steps proportional to it, momentum to its square root, Newton does not feel it.
+
+*Why not always Newton?* It needs second derivatives and the solution of a linear system in each step. And without a guard it walks to saddles.
+
+*What does BFGS do?* It learns the inverse of the bends from the changes of the slope. The condition is that the matrix turns the last change of slope into the last move.
+
+*Why does training with small samples work?* The slope is right on average, and it is cheap. Far from the goal, many rough steps beat one exact one. Near the goal, the noise dominates, so the steps must shrink.
+
+## What to remember
 
 <ChapterSummary>
-- Gradient descent zig-zags in ill-conditioned valleys; **Newton / BFGS** rescales by curvature for rapid convergence.
-- **L-BFGS** stores only the last $m \approx 10$ gradient vectors ($O(mn)$ memory), scaling to millions of variables.
+- A step of one over the largest bend is safe and lowers the value every time.
+- The number of steps grows with the ratio of the largest to the smallest bend.
+- Scale your variables and data. It is the cheapest speedup there is.
+- Backtracking finds a step without knowing any bend.
+- Momentum replaces the ratio by its square root, for one more vector.
+- Newton does not depend on scaling, but costs a linear system per step and needs a guard.
+- BFGS learns the bends from slopes, and L-BFGS does it with little memory.
+- Slopes from small samples are best at the start. For the end, make the steps shrink.
 </ChapterSummary>
-
-<QuickCheck
-  question="Why do large-scale optimization libraries prefer BFGS or L-BFGS over exact Newton's method when n = 50,000?"
-  options={[
-    "Exact Newton requires forming and inverting a 50,000 x 50,000 Hessian (O(n^3) per step)",
-    "Newton's method is less accurate near a quadratic minimum",
-    "BFGS requires no gradients",
-  ]}
-  correctIndex={0}
-  explanation="Inverting a dense n x n Hessian is prohibitive at n = 50,000; L-BFGS approximates curvature in O(n) memory using recent gradient differences."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Step-Size Limit">
-For $f(x) = \frac{1}{2} L x^2$, for what learning rates $\eta$ does $x_{k+1} = x_k - \eta L x_k = (1 - \eta L) x_k$ converge?
+<Exercise level="Beginner" title="The limit for the step">
+For $f(x) = \frac{1}{2}Lx^2$, for which $\eta$ does gradient descent reach 0? What happens at $\eta = \frac{1}{L}$, and what at $\eta = \frac{2}{L}$?
+
 <ExpandableSolution>
+The slope is $Lx$, so $x_{k+1} = (1 - \eta L)\,x_k$. Each step multiplies by the same number. The distance shrinks exactly if $|1 - \eta L| < 1$, that is for $0 < \eta < \frac{2}{L}$.
 
-**Intuition & Geometry:** Visualize $f(x) = \frac{1}{2}Lx^2$ as a symmetric parabolic bowl of stiffness (curvature) $L > 0$ centered at $x^* = 0$. At any $x_k > 0$, the negative gradient $-Lx_k$ points left toward $0$ with magnitude proportional to $L$:
-- If $\eta < 1/L$, the step undershoots $0$ and glides monotonically down the right wall.
-- If $\eta = 1/L$, the step lands directly on $x^* = 0$ in one shot.
-- If $1/L < \eta < 2/L$, the step overshoots $0$ onto the left wall at a *lower* elevation ($|x_{k+1}| < |x_k|$) and zig-zags inward.
-- If $\eta \ge 2/L$, each overshoot lands at the same height ($\eta = 2/L$, oscillating forever) or higher ($\eta > 2/L$, exploding to $\pm\infty$).
+- *Below* $\frac{1}{L}$ the point walks down on one side.
+- *At* $\frac{1}{L}$ the factor is 0, and one step is enough.
+- *Between* $\frac{1}{L}$ and $\frac{2}{L}$ it jumps from side to side and comes closer.
+- *At* $\frac{2}{L}$ the factor is $-1$. It jumps between two points of the same height for ever. *Beyond*, it flies away.
 
-**Symbols & Conditions:** Objective $f(x) = \frac{1}{2} L x^2$ with $L > 0$, gradient $f'(x) = Lx$, and Hessian $f''(x) = L > 0$. Gradient descent with constant step size $\eta > 0$ generates $x_{k+1} = x_k - \eta f'(x_k)$.
-
-**Step-by-Step Algebra & Convergence Proof:**
-1. Substitute $f'(x_k) = L x_k$ into the update rule:
-   $$x_{k+1} = x_k - \eta L x_k = (1 - \eta L) x_k.$$
-2. Unroll the recurrence from any $x_0 \neq 0$:
-   $$x_k = (1 - \eta L)^k x_0, \qquad f(x_k) = (1 - \eta L)^{2k} f(x_0).$$
-3. For $\lim_{k \to \infty} x_k = 0$ from any $x_0 \neq 0$, the amplification factor $\rho = 1 - \eta L$ must satisfy $|\rho| < 1$:
-   $$-1 < 1 - \eta L < 1 \iff -2 < -\eta L < 0 \iff 0 < \eta < \frac{2}{L}.$$
-
-**Sanity & Second-Order Verification:** Since $f''(x) = L > 0$, $f$ is $L$-smooth and $L$-strongly convex, with unique global minimum $x^* = 0$. In $n$ dimensions for $f(\mathbf{x}) = \frac{1}{2}\mathbf{x}^T H \mathbf{x}$ with $H \succ 0$, decomposing along eigenvectors $H q_i = \lambda_i q_i$ gives scalar modes $(1 - \eta \lambda_i)^k$, so stability is governed by the steepest curvature eigenvalue: $0 < \eta < \frac{2}{\lambda_{\max}(H)}$.
-
+With several variables, each direction has its own bend, and the largest one sets the limit for all.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Exact Line Search Step">
-For $f(x) = (x - 3)^2$, starting at $x_0 = 7$, what step size $\eta$ reaches $x^* = 3$ in 1 gradient step?
+<Exercise level="Beginner" title="The best step">
+Start at $x_0 = 7$ with $f(x) = (x - 3)^2$. Which $\eta$ leads to the best point in one step? How is it related to the bend?
+
 <ExpandableSolution>
-
-**Intuition & Geometry:** The function $f(x) = (x - 3)^2$ is a parabola shifted to $x^* = 3$ with constant curvature $f''(x) = 2$. Exact line search minimizes $f$ along the ray $x_0 - \eta f'(x_0)$ starting at $x_0 = 7$. Because the steepest descent ray in 1D passes straight through the vertex of the parabola, exact line search jumps directly to the global minimum in a single iteration.
-
-**Symbols & Conditions:** Let $f(x) = (x - 3)^2$, $f'(x) = 2(x - 3)$, $f''(x) = 2 > 0$, and initial point $x_0 = 7$. Define the line-search objective $\phi(\eta) = f(x_0 - \eta f'(x_0))$.
-
-**Step-by-Step Calculus & Algebra:**
-1. Compute the gradient at $x_0 = 7$:
-   $$f'(7) = 2(7 - 3) = 8 \implies x_1(\eta) = x_0 - \eta f'(x_0) = 7 - 8\eta.$$
-2. **Method 1 (Direct Target):** Setting $x_1(\eta) = x^* = 3$ gives:
-   $$7 - 8\eta = 3 \implies 8\eta = 4 \implies \eta^* = \frac{1}{2} = 0.5.$$
-3. **Method 2 (Exact Line Search Calculus):** Express $\phi(\eta) = f(7 - 8\eta) = ((7 - 8\eta) - 3)^2 = (4 - 8\eta)^2$. Differentiate with respect to $\eta$:
-   $$\phi'(\eta) = 2(4 - 8\eta)(-8) = -16(4 - 8\eta) = 0 \implies \eta^* = \frac{4}{8} = 0.5.$$
-   Since $\phi''(\eta) = 128 > 0$, $\eta^* = 0.5$ uniquely minimizes $\phi(\eta)$.
-
-**Sanity & Second-Order Verification:** Notice $\eta^* = 0.5 = \frac{1}{2} = \frac{1}{f''(7)}$: for a quadratic function, exact line search in 1D automatically matches the inverse Hessian step! Because $f''(x) = 2 > 0$ everywhere, $x_1 = 3$ ($f(3) = 0$) is the unique global minimum.
-
+The slope at 7 is $2 \times 4 = 8$. We need $7 - 8\eta = 3$, so $\eta = 0.5$. The bend is 2 everywhere, and $0.5 = \frac{1}{2}$. For a parabola in one variable, the best step is always one over the bend, wherever you start.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Newton Step in 2D">
-Minimize $f(x_1, x_2) = 2x_1^2 + 8x_2^2$ starting at $(4, 2)$. Compute the Newton step $d = -H^{-1}\nabla f(4, 2)$.
+<Exercise level="Intermediate" title="Two directions">
+Minimize $f(x_1, x_2) = 2x_1^2 + 8x_2^2$ from $(4, 2)$. Take one step of gradient descent with the safe step size, and one Newton step. Compare.
+
 <ExpandableSolution>
+*Slope and bends.* The slope is $(4x_1, 16x_2) = (16, 32)$. The bends are 4 and 16, so $\kappa = 4$ and the safe step is $\frac{1}{16}$.
 
-**Intuition & Geometry:** The contours $2x_1^2 + 8x_2^2 = c$ are ellipses four times stiffer along $x_2$ than along $x_1$ (condition number $\kappa = 16/4 = 4$). The negative gradient $-\nabla f(4, 2) = [-16, -32]^T$ is skewed toward the steep $x_2$ wall and misses the origin. Newton's method multiplies by $H^{-1}$, rescaling coordinates by the curvature so the elliptical contours turn into round circles—sending the step $d$ straight to the center $(0, 0)$ in one jump.
+*Gradient descent.* $(4, 2) - \frac{1}{16}(16, 32) = (3, 0)$. The steep direction is done, and the flat one has moved by a quarter. The value fell from 64 to 18.
 
-**Symbols & Conditions:** Objective $f(x_1, x_2) = 2x_1^2 + 8x_2^2$, starting point $\mathbf{x}_0 = [4, 2]^T$. Gradient and Hessian are:
-$$\nabla f(\mathbf{x}) = \begin{bmatrix} \frac{\partial f}{\partial x_1} \\ \frac{\partial f}{\partial x_2} \end{bmatrix} = \begin{bmatrix} 4x_1 \\ 16x_2 \end{bmatrix}, \qquad H = \nabla^2 f(\mathbf{x}) = \begin{bmatrix} 4 & 0 \\ 0 & 16 \end{bmatrix}.$$
+*Newton.* Divide each slope by its own bend: $(4, 2) - (4, 2) = (0, 0)$. The value is 0.
 
-**Step-by-Step Linear Algebra & Update:**
-1. **Evaluate Gradient at $\mathbf{x}_0 = [4, 2]^T$:**
-   $$\nabla f(4, 2) = \begin{bmatrix} 4(4) \\ 16(2) \end{bmatrix} = \begin{bmatrix} 16 \\ 32 \end{bmatrix}.$$
-2. **Invert the Diagonal Hessian:**
-   $$H^{-1} = \begin{bmatrix} 1/4 & 0 \\ 0 & 1/16 \end{bmatrix}.$$
-3. **Compute Newton Step and Next Iterate ($\alpha = 1$):**
-   $$d = -H^{-1}\nabla f(4, 2) = -\begin{bmatrix} 1/4 & 0 \\ 0 & 1/16 \end{bmatrix}\begin{bmatrix} 16 \\ 32 \end{bmatrix} = \begin{bmatrix} -4 \\ -2 \end{bmatrix},$$
-   $$\mathbf{x}_1 = \mathbf{x}_0 + d = \begin{bmatrix} 4 \\ 2 \end{bmatrix} + \begin{bmatrix} -4 \\ -2 \end{bmatrix} = \begin{bmatrix} 0 \\ 0 \end{bmatrix}.$$
-
-**Sanity & Second-Order Verification:** Check $\nabla f(0, 0) = [0, 0]^T$ and $f(0, 0) = 0$. The Hessian eigenvalues are $\lambda_1 = 4 > 0$ and $\lambda_2 = 16 > 0$ ($H \succ 0$), so $f$ is strictly convex and $(0, 0)$ is the unique strict global minimum. Also verify $d$ is a descent direction: $\nabla f(4, 2)^T d = 16(-4) + 32(-2) = -128 < 0$. Because $f$ is purely quadratic, Newton's second-order Taylor model has zero remainder, guaranteeing 1-step exact convergence.
-
+*The difference* is that Newton uses a step size for each direction. If the axes were turned, "each direction" would mean each eigenvector, and the linear system takes care of that.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Armijo Backtracking Condition">
-At $x = 2$ with $f(2) = 10$, $f'(2) = -4$, descent direction $d = +1$, and $c_1 = 0.1$, does trial step $\eta = 1$ with $f(3) = 9.8$ pass Armijo sufficient decrease $f(x + \eta d) \le f(x) + c_1 \eta f'(x) d$?
+<Exercise level="Intermediate" title="Is this step accepted?">
+At $x = 2$ we have $f(2) = 10$ and the slope $-4$. The direction is $d = 1$. Trying $\eta = 1$ gives $f(3) = 9.8$. Is this accepted with $c = 0.1$? And with $c = 0.0001$? What comes next if it is not?
+
 <ExpandableSolution>
+*With* $c = 0.1$ the value must be at most $10 + 0.1 \times 1 \times (-4) = 9.6$. But $9.8$ is larger, so the step is refused. The next try is $\eta = 0.5$, where $f(2.5)$ must be at most $10 - 0.2 = 9.8$.
 
-**Intuition & Geometry:** At $x = 2$, the tangent line drops at rate $f'(2)d = -4$, predicting $f(3) \approx 10 - 4 = 6$. Because smooth convex bowls curve upward, we relax our expectation to only $c_1 = 10\%$ of the tangent drop—defining the shallow Armijo acceptance line $L(\eta) = 10 - 0.4\eta$. If the actual curve $f(2 + \eta d)$ sits *above* this gentle line, the step overshot the valley floor and climbed too far up the opposite side, so backtracking cuts $\eta$ in half.
+*With* $c = 0.0001$ the limit is $9.9996$, and the step is accepted.
 
-**Symbols & Conditions:** Current iterate $x = 2$, $f(2) = 10$, $f'(2) = -4$, descent direction $d = +1$ (so directional derivative $f'(2)d = -4 < 0$), and Armijo parameter $c_1 = 0.1$. The Armijo sufficient-decrease condition is:
-$$f(x + \eta d) \le f(x) + c_1 \eta f'(x) d.$$
-
-**Step-by-Step Arithmetic Check:**
-1. **Left-Hand Side (Actual Value at Trial $\eta = 1$):**
-   $$x_{\text{trial}} = 2 + (1)(1) = 3 \implies \text{LHS} = f(3) = 9.8.$$
-2. **Right-Hand Side (Armijo Upper Bound):**
-   $$\text{RHS} = 10 + (0.1)(1)(-4)(1) = 10 - 0.4 = 9.6.$$
-3. **Decision:** Since $9.8 > 9.6$, the condition **fails** (the actual reduction $10 - 9.8 = 0.2$ is less than the required $0.4$). Reject $\eta = 1$, halve the step size to $\eta = 0.5$, and test $f(2.5)$ against $10 + 0.1(0.5)(-4)(1) = 9.8$.
-
-**Sanity & Convergence Guarantee:** Why does halving $\eta$ eventually pass? By Taylor's theorem, $f(2 + \eta) = 10 - 4\eta + o(\eta)$. Since $c_1 = 0.1 < 1$, for sufficiently small $\eta > 0$ the linear drop $-4\eta$ beats $-0.4\eta$, so $f(2 + \eta) \le 10 - 0.4\eta$ must hold in finitely many halvings whenever $f'(x)d < 0$ and $f$ is continuously differentiable.
-
+*Which is better?* The slope promised a fall of 4 and the step brought only 0.2. That is a sign that the step went across the valley to nearly the same height. A shorter one is probably better. But each try costs a value. Most libraries use a small $c$, and make sure by a second condition that the slope at the new point has become flatter.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Newton on Nonconvex Saddle">
-If $\nabla^2 f(x_k)$ has a negative eigenvalue, what goes wrong with pure Newton $x_{k+1} = x_k - H^{-1}\nabla f$?
+<Exercise level="Advanced" title="When does Newton go uphill?">
+Let $g$ be the slope and $H$ the matrix of bends, with eigenvalues $\lambda_i$ and perpendicular eigenvectors $q_i$ of length 1. Show that the value changes at first by $-\sum_i \frac{(q_i^\top g)^2}{\lambda_i}$ per unit along Newton's step. When does it go uphill? Why does adding $\tau$ help?
+
 <ExpandableSolution>
+*Write it in the eigenvectors.* $g = \sum_i (q_i^\top g)\,q_i$, and $H^{-1}q_i = \frac{1}{\lambda_i}q_i$. So Newton's step is $d = -\sum_i \frac{q_i^\top g}{\lambda_i}\,q_i$. The slope along $d$ is $g^\top d = -\sum_i \frac{(q_i^\top g)^2}{\lambda_i}$.
 
-**Intuition & Geometry:** Pure Newton approximates $f$ locally by the quadratic surface $m_k(d) = f(x_k) + \nabla f(x_k)^T d + \frac{1}{2} d^T H_k d$ and jumps to the point where $\nabla m_k(d) = \mathbf{0}$. When $H_k \succ 0$, that stationary point is the bottom of a bowl. When $H_k$ has a negative eigenvalue $\lambda_i < 0$, the quadratic model bends *downward* like an upside-down arch or saddle along eigenvector $q_i$, so its stationary point is a **peak or saddle**, causing Newton to step *uphill* toward a maximum or saddle point!
+*Signs.* With positive $\lambda_i$ every term helps. With a negative $\lambda_i$ its term is positive, so this part of the step goes uphill. If all are negative, the whole step goes uphill, to a summit. If they are mixed, it depends on the numbers. In the example of the text, it is $-\frac{2^2}{2} - \frac{0.875^2}{-1.25} = -2 + 0.6125 \approx -1.39$. The step goes downhill as a whole, and still toward the saddle. So "downhill" alone is not a sufficient guard.
 
-**Symbols & Eigen-Decomposition:** Let $g = \nabla f(x_k)$ and $H = \nabla^2 f(x_k) = Q \Lambda Q^T$ with orthonormal eigenvectors $q_1, \dots, q_n$ and eigenvalues $\lambda_1, \dots, \lambda_n$ (assuming $\lambda_i \neq 0$).
-
-**Step-by-Step Linear Algebra Proof:**
-1. Expand $g$ in the eigenbasis of $H$: $g = \sum_{i=1}^n (q_i^T g) q_i$. Then the pure Newton step is:
-   $$d_N = -H^{-1} g = -\sum_{i=1}^n \frac{q_i^T g}{\lambda_i} q_i.$$
-2. Compute the directional derivative of $f$ along $d_N$:
-   $$g^T d_N = -g^T H^{-1} g = -\sum_{i=1}^n \frac{(q_i^T g)^2}{\lambda_i}.$$
-3. **Sign Failure:** Along any eigenvector with $\lambda_i < 0$, the term $-\frac{(q_i^T g)^2}{\lambda_i} = +\frac{(q_i^T g)^2}{|\lambda_i|} > 0$ is **strictly positive**!
-   - If $H \prec 0$ (all $\lambda_i < 0$), then $g^T d_N > 0$ for every $g \neq \mathbf{0}$: $d_N$ is strictly an **ascent direction** pointing uphill to a local maximum!
-   - If $H$ is indefinite (saddle region), $d_N$ can be an ascent direction ($g^T d_N > 0$) or get attracted to the saddle point; worse, if any $\lambda_i \approx 0$, $\|d_N\|$ explodes wildly.
-
-**Sanity & Practical Remedy:** To guarantee descent ($g^T d < 0$), **Modified Newton / Levenberg–Marquardt** or **Trust-Region** methods replace $H$ with $H_{\text{mod}} = H + \tau I$, choosing $\tau > \max(0, -\lambda_{\min}(H))$ (or using modified Cholesky). Then every shifted eigenvalue satisfies $\lambda_i + \tau > 0 \implies H_{\text{mod}} \succ 0$, restoring strict descent $g^T d_{\text{mod}} = -g^T(H + \tau I)^{-1}g < 0$.
-
+*Adding* $\tau$ replaces $\lambda_i$ by $\lambda_i + \tau$. If $\tau$ is larger than $-\lambda_i$ for every $i$, all denominators are positive, and *every* part of the step goes downhill.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="NLP-05" /> adds limits: what stops a walk downhill, and what does the wall push back with?
+- <Ref to="NLP-09" /> turns the methods of this chapter into methods with limits.
+- <Ref to="FND-05" /> shows how a program gets slopes without mistakes.

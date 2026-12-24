@@ -1,211 +1,390 @@
 ---
 id: IP-08
-title: "Advanced MILP Modeling"
+title: "Advanced Modeling"
 slug: "advanced-milp-modeling"
-description: "Indicator constraints, SOS1/SOS2 piecewise linear functions, symmetry breaking, warm starts, lazy constraints, and why formulation quality beats solver tuning."
+description: "Bent cost curves in five ways, rooms with a wall between them, twelve hundred boxes caused by nothing but names, thirty-three million limits of which seven are enough, and two bosses who want different things."
 learningObjectives:
-  - "Model piecewise linear functions using SOS2 variables."
-  - "Eliminate symmetric search trees using symmetry-breaking constraints."
-  - "Use warm starts and lazy constraints for large combinatorial models."
+  - "Model a cost curve with straight pieces in five ways, and choose one by its bound and its size."
+  - "Write the best formulation for 'either this region or that one', and prove that it is the best."
+  - "Find symmetry in a model and remove it without losing the best value."
+  - "Add limits only when they are broken, and handle several goals without magic weights."
 prerequisites:
   - "[[IP-07|title]]"
 ---
 
-## 1. Problem Statement, Piecewise Linear Freight & SOS2
+## The same freight, five times
 
-Real supply contracts are rarely purely linear or cleanly binary: freight tariffs offer **volume discounts** (piecewise linear curves), identical delivery trucks create **combinatorial symmetry**, and $50$-city routing problems generate **$10^{15}$ subtour constraints**. Advanced MILP modeling resolves all three without leaving linear Branch-and-Cut:
+A company sends goods from 5 plants to 5 cities. Freight has a discount: the first 10 tons cost the most per ton, the next 15 a little less, then 25, then 40. So each of the 25 roads has a cost curve made of four straight pieces.
 
-- **SOS2 for Piecewise Linear Curves:** When a shipping or energy cost curve bends across breakpoints $(a_k, f(a_k))$, **Special Ordered Sets of Type 2 (SOS2)** allow at most two *adjacent* weights $\lambda_k, \lambda_{k+1}$ to be non-zero:
+Five people write the model. They all know the last chapters. All five models are correct. Here is what happens when the same solver gets them, without any help from presolve.
 
-<EquationBlock
-  tex="x = \sum_{k=1}^K \lambda_k a_k, \qquad \hat{f}(x) = \sum_{k=1}^K \lambda_k f(a_k), \qquad \sum_{k=1}^K \lambda_k = 1, \quad \lambda \in \text{SOS2}"
-  caption="Piecewise linear approximation via SOS2 convex combinations."
-/>
+<PythonCode file="five_curves.py" />
 
-> **Hand-Worked SOS2 Check (`x = 150` tons):** Suppose freight costs `5 USD/ton` for the first `100` tons (`f(0)=0, f(100)=500`) and `3 USD/ton` from `100` to `300` tons (`f(300) = 500 + 200*3 = 1100`). Setting $\lambda_1 = 0, \; \lambda_2 = 0.75, \; \lambda_3 = 0.25$ (adjacent pair!) gives $x = 0.75(100) + 0.25(300) = 150$ tons and exact tariff $\hat{f}(150) = 0.75(500) + 0.25(1100) = 375 + 275 = \mathbf{650\text{ USD}}$! (Without the SOS2 adjacency rule, mixing $\lambda_1$ and $\lambda_3$ would illegally interpolate along a chord skipping breakpoint $a_2 = 100$.)
+The column "boxes" is the number of boxes in the search. The best cost is the same everywhere, 7,530. But the first model needs 838 boxes, and the last two need one. (With another version of the solver, the numbers change, and the first model stays the worst by far.)
 
-## 2. Worked Examples: Symmetry Breaking & Lazy Constraints
+This chapter is about such choices. It has four parts: *curves and regions*, *symmetry*, *limits that you add later*, and *several goals*. What they have in common is that the model stays right in every version, and only one of the versions gets solved.
 
-<WorkedExample title="Breaking Fleet Symmetry to Slash Search Trees">
-#### 1. Why Identical Trucks Create Exponential Waste
-Suppose $4$ identical delivery trucks ($t = 1, 2, 3, 4$) serve regional routes with total route loads $L_t$ and activation binaries $y_t \in \{0, 1\}$. If $2$ trucks are needed, swapping truck IDs creates $\binom{4}{2} = 6$ (and for $10$ trucks, $10! = 3.6 \times 10^6$) **mathematically identical** optimal solutions! Branch-and-Bound wastes hours proving they all have the same cost.
+## A curve made of pieces
 
-#### 2. Canonical Symmetry-Breaking Fix
-Add ordering inequalities forcing lower-indexed trucks to activate and carry heavier loads first:
-$$y_1 \ge y_2 \ge y_3 \ge y_4, \qquad L_1 \ge L_2 \ge L_3 \ge L_4.$$
-This collapses $4! = 24$ symmetric permutations down to **one canonical branch** without losing the optimal cost!
+Let the curve have the corners $(a_0, f_0), (a_1, f_1), \dots, (a_K, f_K)$, with straight lines between them. It has $K$ pieces, and piece $k$ goes from $a_{k-1}$ to $a_k$ with the slope $s_k$. We look for a cost $c$ that belongs to the amount $x$.
+
+*Do you need switches at all?* Suppose that you minimize the cost and that the curve only gets steeper, like wages with overtime. Then the cheap pieces are used first by themselves. A few limits $c \ge \text{line}$ are enough, one for each piece, and the problem stays a linear program. You saw this in <Ref to="LP-09" />. With a discount it is the other way round. The cheap tons come *last*, and a linear program would take them first. Then you need switches that say on which piece you are.
+
+### 1. Big M
+
+Give each piece a switch $z_k$, with exactly one switch on. If $z_k = 1$, then $x$ lies between $a_{k-1}$ and $a_k$, and the cost lies on line $k$. Write each of these rules with a big $M$, as in <Ref to="IP-02" />. This is what most people try first.
+
+### 2. Neighbors
+
+Every point of the curve is a mixture of two corners. So give each corner a weight:
+
+$$
+\begin{aligned}
+x = \sum_{j} w_j a_j, \quad c = \sum_j w_j f_j, \\
+\sum_j w_j = 1, \quad w \ge 0.
+\end{aligned}
+$$
+
+That alone is not enough, because one could mix the first corner with the last and skip the expensive part. *Only two neighbors may have a weight.* A list of variables with this rule is called a **special ordered set of type 2**, or SOS2. (In a set of type 1, only one variable may be different from zero.)
+
+With switches: exactly one $z_k$ is 1, and corner $j$ may be used only if a piece beside it is chosen, so $w_j \le z_j + z_{j+1}$.
+
+<WorkedExample label="weights" title="150 tons by hand">
+Freight costs 5 USD per ton for the first 100 tons and 3 USD after that, up to 300 tons. The corners are $(0, 0)$, $(100, 500)$ and $(300, 1100)$.
+
+*150 tons* lie between the second and the third corner. The weights are 0.75 and 0.25, since $0.75 \times 100 + 0.25 \times 300 = 150$. The cost is $0.75 \times 500 + 0.25 \times 1{,}100 = 650$ USD. Check it directly: $100 \times 5 + 50 \times 3 = 650$.
+
+*Without the rule about neighbors,* one could mix the first and the third corner, with 0.5 each. That also makes 150 tons, for $0.5 \times 1{,}100 = 550$ USD. Such a tariff does not exist. The model would cheat, and it would always do so, because it is cheaper.
 </WorkedExample>
 
-<WorkedExample title="Lazy Subtour Elimination in Traveling Salesman (TSP)">
-#### 1. The Combinatorial Constraint Explosion
-In a $50$-city TSP, requiring every subset $S \subset V$ ($2 \le |S| \le 48$) to have no isolated subtour needs $2^{50} - 2 \approx 10^{15}$ linear constraints—impossible to fit in RAM!
+### 3. Two bits
 
-#### 2. How Lazy Constraint Callbacks Solve It
-Start the MILP with only the $2n$ degree constraints ($\sum_j x_{ij} = 1, \sum_i x_{ij} = 1$). Whenever Branch-and-Bound finds an integer candidate $x^*$, inspect its connected components in $O(n)$ time: if a disconnected subtour $S$ exists (e.g., $1 \to 2 \to 3 \to 1$), dynamically inject $\sum_{i,j \in S} x_{ij} \le |S| - 1$ as a **lazy constraint** and continue!
+For four pieces, four switches are more than you need. Two switches have four combinations. Number the pieces so that neighbors differ in one bit only, and let each bit forbid two corners at a time:
+
+| piece | $p$ | $q$ | corners allowed |
+| --- | --- | --- | --- |
+| 1 | 1 | 0 | $w_0, w_1$ |
+| 2 | 1 | 1 | $w_1, w_2$ |
+| 3 | 0 | 1 | $w_2, w_3$ |
+| 4 | 0 | 0 | $w_3, w_4$ |
+
+$$
+\begin{aligned}
+w_0 + w_1 &\le p, & w_3 + w_4 &\le 1 - p, \\
+w_2 &\le q, & w_0 + w_4 &\le 1 - q.
+\end{aligned}
+$$
+
+Go through the four rows of the table, and you will see that exactly the right corners remain. In general, a curve with $K$ pieces needs only about $\log_2 K$ switches<Cite source="vielma-2011" />. For 1,024 pieces that is 10 instead of 1,024.
+
+### 4. One piece
+
+Give each piece its own amount $x_k$. If the piece is chosen, its amount lies in its range. If not, it is zero:
+
+$$
+a_{k-1} z_k \le x_k \le a_k z_k.
+$$
+
+Then $x = \sum_k x_k$, exactly one $z_k$ is 1, and the cost is $\sum_k (s_k x_k + b_k z_k)$, where $b_k$ is the height at which line $k$ would start.
+
+### 5. Fill up
+
+Let $d_k$ between 0 and 1 say how much of piece $k$ is used. Then $x$ is the sum of all $d_k(a_k - a_{k-1})$, and $c$ the sum of all $d_k(f_k - f_{k-1})$. A piece may start only when the one before is full. A switch between each two pieces says so:
+
+$$
+d_{k+1} \le z_k \le d_k.
+$$
+
+If $z_k = 1$, piece $k$ is full. If $z_k = 0$, piece $k + 1$ is empty.
+
+## Which one is best?
+
+Look at what the relaxation makes of each model.
+
+<CurveModelsViz />
+
+For four of the five, the orange line is the same: a rope pulled tight under the curve. That is no accident.
+
+<Theorem label="rope" title="The tight rope is the best that one curve allows">
+The relaxation of a correct model of a curve can never say more than the largest convex function below the curve. The models 2 to 5 reach it.
+</Theorem>
+
+<Proof>
+*Never more.* All points of the curve are allowed in every correct model. A relaxation is a region without dents, so it also allows every mixture of them. The cheapest mixtures form the rope.
+
+*Reached.* It is enough to show that every plan of the relaxation is a mixture of corners. In the models 2 and 3, the weights say so directly. In model 4, take the pieces with $z_k > 0$. The point $x_k/z_k$ lies in the range of piece $k$, so it is a mixture of its two ends, and the cost is on the line between them. The whole plan is a mixture of these points with the factors $z_k$. In model 5, the numbers $1 \ge d_1 \ge d_2 \ge \dots \ge d_K \ge 0$ get smaller. Use the weight $d_j - d_{j+1}$ for corner $j$, with $d_0 = 1$ and $d_{K+1} = 0$. They are not negative, they add up to 1, and they give the same $x$ and $c$.
+</Proof>
+
+So the first column to look at is the bound, and big M loses. Among the others, the bounds are equal at the root. But they behave differently *after a split*. In "one piece" and "fill up", a split keeps the model as tight as before. These two have only corners with whole switches, as long as you look at one curve alone. In "neighbors", a corner can have switches of one half. And with "two bits", one split decides less, so the tree can be deeper, while each box is cheaper.
+
+*A recommendation.* Start with "fill up" or "one piece". If the curves have dozens of pieces, try the bits. Never use big M for curves.
+
+Some solvers let you hand over the list of weights and declare it as SOS2. Then no switches are needed. The solver splits the list itself: either all weights left of a corner are zero, or all right of it. That is short to write. But the solver then knows less at the root, so compare.
+
+<WorkedExample label="suppliers" title="200 tons from two suppliers">
+A plant needs 200 tons. Supplier A has a discount: 6 USD per ton for the first 100 tons, 4 USD up to 250, and 2.50 USD up to 400. Supplier B takes 3.50 USD per ton and 80 USD for each delivery, and delivers either nothing or between 80 and 120 tons.
+
+*B's rule* is a switch with two sides: $80y \le x_B \le 120y$. An amount that is zero or in a range is called **semicontinuous**.
+
+*Only A:* 200 tons cost $600 + 100 \times 4 = 1{,}000$ USD.
+
+*With B:* on the first tons, A costs 6 USD and B 3.50 USD. So take as much as B gives, 120 tons for $80 + 420 = 500$ USD. The other 80 tons from A cost 480 USD. Together 980 USD.
+
+*What would the relaxation say* without the rule about neighbors? A could mix the corners 0 and 400, and sell 200 tons for half of 1,575, which is 787.50 USD. The best real plan costs 980. That is the size of the lie that a missing rule allows.
 </WorkedExample>
 
-<WorkedExample title="SOS2 Piecewise-Linear Procurement + Indicator Constraint">
-#### 1. Operational Setup
-A plant must procure $D = 200\text{ tons}$ from two suppliers:
-- **Supplier A ($x_A \in [0, 400]$):** Piecewise-linear volume discount across breakpoints $a = [0, 100, 250, 400]$ with cumulative costs $f_A(a) = [0, 600, 1200, 1575]\text{ USD}$ (marginal rates `6 USD/t`, `4 USD/t`, and `2.5 USD/t`).
-- **Supplier B ($x_B$):** Flat `3.5 USD/t` rate plus an `80 USD` dispatch fee if activated ($y_B \in \{0, 1\}$), subject to a minimum-truckload **indicator constraint**:
-  $$y_B = 1 \implies 80 \le x_B \le 120, \qquad y_B = 0 \implies x_B = 0.$$
+## Either this room or that one
 
-#### 2. SOS2 & Binary Segment Formulation
-Express $x_A = \sum_{k=1}^4 \lambda_k a_k$, $\hat{f}_A(x_A) = \sum_{k=1}^4 \lambda_k f_A(a_k)$ with $\sum_{k=1}^4 \lambda_k = 1$, $\lambda_k \ge 0$, and binary segment indicators $z_1, z_2, z_3 \in \{0, 1\}$ enforcing SOS2 adjacency:
-$$z_1 + z_2 + z_3 = 1, \qquad \lambda_1 \le z_1, \quad \lambda_2 \le z_1 + z_2, \quad \lambda_3 \le z_2 + z_3, \quad \lambda_4 \le z_3.$$
-- **If $y_B = 0$:** $x_B = 0 \implies x_A = 200$ uses adjacent pair $(\lambda_2, \lambda_3) = (1/3, 2/3)$ for $f_A(200) = \frac{1}{3}(600) + \frac{2}{3}(1200) = 1000\text{ USD}$. (Without SOS2 adjacency, mixing $\lambda_1 = \lambda_4 = 0.5$ would illegally interpolate along the chord to $787.5\text{ USD}$!)
-- **If $y_B = 1$:** Indicator bounds force $x_B \in [80, 120]$. Since $3.5\text{ USD/t} < 6\text{ USD/t}$, pushing $x_B^* = 120$ leaves $x_A^* = 80$ ($\lambda_1 = 0.2, \; \lambda_2 = 0.8$), giving optimal cost:
-  $$f_A(80) + 80 y_B^* + 3.5 x_B^* = 480 + 80 + 420 = \mathbf{980\text{ USD}} < 1000\text{ USD}.$$
+A curve is a special case of something more general: a plan must lie in one of several regions, and between them is a wall. *Either* the machine runs in the slow mode, with one set of limits, *or* in the fast mode, with another one.
+
+Let the regions be $A_kx \le b_k$ for $k = 1, \dots, K$, each of them bounded. Make a copy of the plan for each region, and let the switch scale the limits:
+
+$$
+\begin{aligned}
+& x = \sum_k x^k, \qquad \sum_k z_k = 1, \\
+& A_kx^k \le b_kz_k \quad \text{(each } k\text{)}, \\
+& z_k \in \{0, 1\}.
+\end{aligned}
+$$
+
+<Theorem label="rooms" title="Copies give the convex hull">
+Let every region be bounded and not empty. Allow the switches to be fractions. Then the possible values of $x$ are exactly the convex hull of all the regions together.
+</Theorem>
+
+<Proof>
+*Every mixture is possible.* Let $x = \sum_k z_k p^k$ with $p^k$ in region $k$ and factors that add up to 1. Put $x^k = z_kp^k$. Then $A_kx^k = z_kA_kp^k \le b_kz_k$.
+
+*Nothing else is possible.* Take a solution. If $z_k > 0$, the point $p^k = x^k/z_k$ satisfies $A_kp^k \le b_k$, so it lies in region $k$. If $z_k = 0$, then $A_kx^k \le 0$. If $x^k$ were not zero, you could start at any point of region $k$ and walk in this direction for ever without leaving it. But the region is bounded. So $x^k = 0$. Therefore $x = \sum z_kp^k$ over the regions with $z_k > 0$, and this is a mixture.
+</Proof>
+
+This is Balas's theorem, the starting point of *disjunctive programming*<Cite source="balas-1998" />. It is a recipe: whenever you have written "either – or" with a big $M$ and the bound is weak, you can write it again with copies. "One piece" is this recipe for a curve. B's rule in the example is the recipe for a single point and a range. The price is one copy of $x$ for each region.
+
+## Twelve hundred boxes for nothing
+
+Four repair teams with the same skills share 11 jobs. How early can all of them go home?
+
+You find a plan that ends after 199 minutes. Now exchange the names of teams 1 and 2. It is another plan for the model and the same plan for the world. With four teams, each plan exists in $4! = 24$ versions. If the search has to prove that no plan ends after 198 minutes, it must prove this for all 24 versions, one after another. This is called **symmetry**.
+
+<PythonCode file="same_trucks.py" />
+
+The first line is the plain model. In the second, the solver looks for symmetry by itself. In the last two we helped: jobs are on a list, and a team may start only after the team before it has a job from higher up on the list.
+
+$$
+x_{it} \le \sum_{k < i} x_{k,t-1}
+$$
+
+<Theorem label="names" title="An order for the names loses nothing">
+If the teams are the same, there is a best plan that satisfies this rule.
+</Theorem>
+
+<Proof>
+Take any best plan. Go through the jobs from the top of the list, and call the first team that appears "team 1", the first new one after it "team 2", and so on. Give the teams without a job the last numbers. Nothing changes except the names, so the plan is still a best one. And the first job of team $t$ comes after the first job of team $t - 1$.
+</Proof>
+
+*What to do about symmetry.* There are four ways, from simple to strong.
+
+1. *Let the solver do it.* Good solvers find exchangeable columns and use them. This is on by default in most.
+2. *Order the names,* as above. Or order something else: "team 1 has the longest day". But only *one* order at a time.
+3. *Use differences that exist.* If one team has the van and another one the car, say so. Then they are not the same any more.
+4. *Take the names out of the model.* Do not ask which truck takes the parcel. Ask how many trucks drive with *this load*. That is the strongest way, and <Ref to="BIG-01" /> is about it.
+
+<WorkedExample label="two-orders" title="Going wrong: two good rules together">
+There are two teams and four jobs of 97, 61, 53 and 47 minutes. Someone adds two rules.
+
+- *Rule 1:* job 1 belongs to team 1. That is allowed, since the names can be exchanged.
+- *Rule 2:* team 1 finishes last or at the same time. That is allowed too, for the same reason.
+
+The best split is 97 and 47 against 61 and 53, so 144 and 114 minutes. Is there a better one? $97 + 53 = 150$ is worse. Only 97 alone remains, against $61 + 53 + 47 = 161$, and that is worse too. So 144 is the best, and team 1 finishes last. Both rules are satisfied.
+
+Now the first job is shorter: 70 instead of 97. The total is 231. The best split is $70 + 47 = 117$ against $61 + 53 = 114$, which still agrees with both. A week later there is a job of 58 instead of 70. Then the total is 219, and the best split is $58 + 53 = 111$ against $61 + 47 = 108$. Fine again. And with 50 for the first job, $50 + 53 = 103$ against $61 + 47 = 108$ is the best, and *team 2 finishes last*. Rule 2 forbids it.
+
+The model answers 111, with $50 + 61$ against $53 + 47$. It is wrong, and it was right in every test before.
+
+*The reason.* Each rule alone picks one of two names. The first already uses up the freedom. After it, the teams are not the same any more, and rule 2 is a real limit. *Break each symmetry once.*
 </WorkedExample>
 
-<PythonCode file="piecewise_sos2.py" />
+## Thirty-three million limits, seven needed
 
-Compare how Big-$M$ tightness impacts solver relaxation bounds below:
+A technician visits 25 customers and returns home. Every place is entered and left once, so two of the used roads touch each place. Let $x_{ij} = 1$ if the road between $i$ and $j$ is used:
 
-<BigMRelaxationGapViz />
+$$
+\sum_{j \ne i} x_{ij} = 2 \quad \text{(each place } i\text{)}.
+$$
 
-<NumericCheck
-  prompt="Suppose 6 identical servers can host workloads. Without symmetry breaking, how many identical permutations exist for assigning 6 distinct workloads to 6 identical servers (6!)?"
-  answer={720}
-  hint="6 * 5 * 4 * 3 * 2 * 1"
-  explanation="6! = 720 identical symmetric solutions that waste Branch-and-Bound exploration unless symmetry breaking is added."
-/>
+Is this enough? No. The solution may be several separate circles. We must say that every group $S$ of places is connected with the rest:
+
+$$
+\sum_{i \in S,\ j \notin S} x_{ij} \ge 2.
+$$
+
+There is one such limit for every group. With 26 places, that makes more than 33 million. But we do not need to write them down. *Solve without them, look at the answer, and add those that it breaks.*
+
+<PythonCode file="round_trip.py" />
+
+Four rounds and 7 limits. The last answer is one circle. It satisfies all the limits that we never wrote, since a single circle is connected. And it is the best plan of a problem with fewer limits. So it is the best plan of the real one, by the theorem about relaxations.
+
+Limits of this kind are called **lazy constraints**. They look like the cuts of <Ref to="IP-07" />, and there is an important difference.
+
+| | cut | lazy constraint |
+| --- | --- | --- |
+| removes | points with fractions only | also whole plans that are not allowed |
+| if you forget it | the search is slower | *the answer is wrong* |
+| must be checked | when you like | for every whole plan that is found |
+
+The program above starts the search again in every round. Some solvers can do better. They call a function of yours whenever they have found a whole plan, you answer with the broken limits, and the same search goes on. If your solver has no such function, use rounds. They need no special features, and the first rounds can run on the relaxation, which is fast.
+
+This way of thinking is useful far beyond round trips. Safety distances between all pairs of cranes, crews that would work too long, power lines that would be overloaded if another line fails: whenever there are far more rules than a plan could ever break, begin without them.
+
+## Two bosses
+
+The service manager wants all jobs done. The fleet manager wants few kilometers. There are nine jobs and three technicians with 8 hours each, and two jobs are far away. What is the goal?
+
+*One sum.* Give each job that is not done a price in kilometers, and add. This is fine if the price is real, for example the penalty in a contract. If someone invented it, the plan depends on an invention.
+
+*One after another.* If the first goal is always more important, solve twice. First find the smallest number of jobs that are not done. Then make this number a limit, and minimize the kilometers. This is called **lexicographic**, after the order of words in a dictionary.
+
+<PythonCode file="two_goals.py" />
+
+With the weight 20, three jobs are left undone, because driving far costs more than 20 km. With 40 there are two, and with 60 one. The method with two steps finds this plan without any weight. Look at the line before: with only the first goal, the solver returned a plan with 184 km, although 145 are enough. It did not know that you care.
+
+<WorkedExample label="weight" title="How large must a weight be?">
+Suppose that no plan can have more than 400 km, and none less than 60. So the second goal can differ by at most 340. Take a weight of 341 per job. Then one job more is always worth more than anything that the kilometers can win. The sum gives the same plan as the two steps.
+
+Why not take a million, to be safe? With a relative gap of 0.01 percent, the solver may stop as soon as it is within 100 of a sum that is about a million. That is a hundred kilometers, and it calls the plan optimal. This is the danger of big $M$ again, now in the goal.
+</WorkedExample>
+
+*A little room.* The strict order can be too strict. Is one job more really worth 51 kilometers, from 94 to 145? Give the first goal some slack: "at most one job more than the best". Then show both plans and let the managers talk. *The model should make the choice visible, and people should make it.*
+
+## In practice
+
+*Look for these four things* in every model that is too slow. Curves with big $M$. Rows that say "either – or". Things with numbers that are really the same. And families of limits that take minutes to write.
+
+*Measure one change at a time.* Write down the size, the first bound, the number of boxes and the time for ten instances. Then change one thing. Two improvements can be worse together than each alone.
+
+*How many pieces?* If you replace a smooth curve by pieces, begin with few. Solve, and look where the solution lies. Add corners there. An error of 1 percent in the curve does not matter if the prices are guessed with an error of 5.
+
+*A curve with a jump,* like a price that falls for *all* tons as soon as you buy 100, needs care at the jump. The model may take either value there. When you minimize, it takes the lower one. If that is not what the contract says, move the corner a little.
+
+<CommonMistake title="Mistakes in advanced models">
+- *Switches for a curve that needs none.* If you minimize and the curve gets steeper, linear limits are enough.
+- *No switches for a curve that needs them.* Discounts always need them.
+- *Two rules for one symmetry.*
+- *Stopping a loop with lazy limits too early.* Until the last check, the plan is not allowed.
+- *Weights that nobody can explain.*
+- *Comparing only the number of switches.* The bound matters more.
+</CommonMistake>
+
+## In a product
+
+A customer types a price list with steps. Your software has to choose the model behind it.
+
+- *Store the curve as a list of corners,* never as limits. The customer thinks in "from 100 tons on, 4 USD". You decide later which of the five models to build, and you can change your mind.
+- *Check the curve when it is entered.* Is it getting steeper everywhere? Then leave out the switches, and the plan is there at once. Is there a jump? Ask which price holds exactly at the jump.
+- *Give the customer the names back.* Inside, teams 1 to 4 are the same, and an order for their names may put the biggest load on Ana every day. Exchange the names after the solution, for example so that everybody gets the heavy tour in turn.
+- *Show goals as goals.* A list that can be sorted, "first late jobs, then kilometers", is better than two sliders with weights. For each goal, show what it costs the next one.
+
+## At the whiteboard
+
+*How do you model a quantity discount?* I draw the curve and see that the cheap tons come last, so I need switches. I use one amount for each piece, zero or in its range, and exactly one switch. The relaxation is then the convex envelope of the curve.
+
+*When does a piecewise curve need no switches?* If I minimize a convex curve or maximize a concave one.
+
+*What is SOS2?* An ordered list of variables of which at most two may be different from zero, and these must be neighbors.
+
+*What is symmetry, and what do you do about it?* Many plans that differ only in names. I order the names, or I use a model without names, and I break each symmetry once.
+
+*Cut or lazy constraint?* If I leave out a cut, the solver is slower. If I leave out a lazy constraint, the answer is wrong.
+
+*Two goals?* If I have a real price, one sum. If one is more important, two solves with a limit between them.
+
+## What to remember
 
 <ChapterSummary>
-- **SOS2** models piecewise-linear curves inside MILP.
-- **Symmetry breaking** and **lazy constraints** can make the difference between a model that never finishes and one that does.
+- A curve that works against you needs switches. Choose a model whose relaxation is the tight rope under the curve.
+- "Either – or" has a best model: one copy of the plan for each region, scaled by its switch.
+- Equal things multiply the work. Give their names an order, once.
+- Begin without a huge family of limits, and add the ones that are broken.
+- For goals with an order, solve one after the other instead of inventing weights.
 </ChapterSummary>
-
-<QuickCheck
-  question="When should you use a Lazy Constraint instead of a regular User Cut?"
-  options={[
-    "When the inequality is required for feasibility of the integer model (removing invalid integer candidates)",
-    "When the inequality is redundant for integers and only tightens LP bounds",
-    "Only in continuous LPs",
-  ]}
-  correctIndex={0}
-  explanation="User cuts tighten the LP relaxation without removing integer solutions; lazy constraints are essential model constraints (like TSP subtours) that exclude invalid integer candidates."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="SOS1 vs SOS2">
-What is the difference between SOS1 and SOS2?
+<Exercise level="Beginner" title="Weights on a curve">
+A curve has the corners $(0, 0)$, $(10, 50)$ and $(30, 90)$. The weights are 0, 0.5 and 0.5. Which amount and which cost do they mean? Which weights give the same amount for the lowest cost if the rule about neighbors is missing? And what is the difference between a set of type 1 and one of type 2?
+
 <ExpandableSolution>
+*The amount* is $0.5 \times 10 + 0.5 \times 30 = 20$, and the cost $0.5 \times 50 + 0.5 \times 90 = 70$.
 
-**1. Intuition & First-Principles Motivation:**
-Both SOS1 and SOS2 tell the Branch-and-Bound solver that only a tiny local cluster inside an ordered list of variables $\lambda_1, \dots, \lambda_K$ may be active simultaneously. Rather than writing extra binary switches and Big-$M$ rows manually, declaring an SOS set lets the solver branch directly on contiguous index ranges, enforcing non-convex discrete or piecewise-linear behavior cleanly.
+*Without the rule:* mix the first and the last corner. For 20 units, the last one needs the weight $20/30 = 2/3$, and the cost is $2/3 \times 90 = 60$. It lies below the curve by 10.
 
-**2. Definitions & Exact Rules:**
-Let $\lambda = (\lambda_1, \lambda_2, \dots, \lambda_K)$ be an ordered set of non-negative variables ($\lambda_k \ge 0$):
-- **SOS1 (Special Ordered Set of Type 1):** At most **one** variable $\lambda_k$ in the set may be strictly positive ($\lambda_k > 0$); all remaining $K - 1$ variables must equal $0$.
-  - *Modeling role:* Discrete selection among $K$ mutually exclusive alternatives (similar to $\sum_{k=1}^K z_k \le 1, \; z_k \in \{0, 1\}$), such as picking a single pipe diameter or discrete machine speed.
-- **SOS2 (Special Ordered Set of Type 2):** At most **two** variables in the set may be strictly positive, and **those two variables must be adjacent** in the ordering—meaning there is some index $r \in \{1, \dots, K-1\}$ such that $\lambda_k = 0$ for all $k \notin \{r, r+1\}$.
-  - *Modeling role:* Piecewise-linear interpolation along breakpoints $(a_1, \dots, a_K)$ with $\sum_{k=1}^K \lambda_k = 1$, $x = \sum_{k=1}^K \lambda_k a_k$, and $\hat{f}(x) = \sum_{k=1}^K \lambda_k f(a_k)$. Adjacency prevents jumping across non-adjacent breakpoints like $a_1$ and $a_3$.
-
-**3. Branching Verification:**
-- If an **SOS1** LP solution has $\lambda_i, \lambda_j > 0$ ($i < j$), the solver splits at index $m$ ($i \le m < j$) into two branches: $(\lambda_1 = \dots = \lambda_m = 0)$ OR $(\lambda_{m+1} = \dots = \lambda_K = 0)$.
-- If an **SOS2** LP solution has non-adjacent $\lambda_i, \lambda_j > 0$ ($j - i \ge 2$), the solver splits at $m$ ($i < m < j$) into: $(\lambda_1 = \dots = \lambda_{m-1} = 0)$ OR $(\lambda_{m+1} = \dots = \lambda_K = 0)$—keeping $\lambda_m$ active on both sides so valid adjacent pairs $(m-1, m)$ and $(m, m+1)$ are preserved!
-
+*The types:* in type 1, at most one variable of the list is not zero. It is a choice among alternatives, for example one pipe out of five sizes. In type 2, there may be two, and they must be neighbors.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Warm Start Purpose">
-Why is passing a known feasible heuristic solution (`warm start`) helpful at the start of an MILP solve?
+<Exercise level="Beginner" title="Which curves need switches?">
+You minimize the costs. Decide for each: (a) the first 100 kWh cost 0.20 USD each, all others 0.35 USD. (b) A printer takes 0.10 USD per page up to 500 pages and 0.06 USD after that. (c) Repairs cost 40 USD per hour, plus 90 USD for coming at all.
+
 <ExpandableSolution>
+*(a)* The price rises, so the curve gets steeper. No switch is needed: split the amount into $x_1 \le 100$ and $x_2$, with 0.20 and 0.35 as costs. The cheap part is filled first by itself.
 
-**1. Intuition & First-Principles Motivation:**
-When Branch and Bound begins at the root node, it has an LP relaxation bound $Z_{\text{bound}}$ but *no* feasible integer solution yet ($Z_{\text{best}} = +\infty$ in minimization, $-\infty$ in maximization). Without an incumbent, **Rule 2 (Prune by Bound)** is completely disabled—the solver cannot fathom any bad fractional node by bound until it reaches an integer leaf! Passing a heuristic `warm start` hands the solver a valid incumbent immediately at Time $0$.
+*(b)* The price falls, so a switch is needed. A linear program would print page 501 before page 1.
 
-**2. Variables & Solver State:**
-- In a minimization MILP, let $\tilde{x} \in F_{\text{MILP}}$ be a known integer-feasible heuristic solution with objective value $Z_{\text{warm}} = c^T \tilde{x}$.
-
-**3. Step-by-Step Impact on the Branch-and-Bound Search:**
-1. **Immediate incumbent activation:** The solver validates $\tilde{x}$ at the root and initializes $Z_{\text{best}} = Z_{\text{warm}}$ before branching starts.
-2. **Immediate bound pruning (Rule 2):** Any child or subproblem node $q$ whose LP relaxation satisfies $Z_{\text{LP}}(q) \ge Z_{\text{warm}}$ is pruned immediately without ever branching further.
-3. **Root reduced-cost variable fixing:** Using the root LP dual reduced costs $\bar{c}_j$, if forcing a binary variable $x_j$ from $0$ to $1$ raises the lower bound above $Z_{\text{warm}}$ ($Z_{\text{LP}}(\text{root}) + \bar{c}_j > Z_{\text{warm}}$), presolve permanently fixes $x_j = 0$ at the root!
-4. **Finite initial MIP gap:** The optimality gap starts immediately at $(Z_{\text{warm}} - Z_{\text{LP}}(\text{root})) / |Z_{\text{warm}}|$ rather than $\infty$.
-
-**4. Bound Verification:**
-Note that a warm start does **not** tighten the LP lower bound $Z_{\text{LP}}(\text{root})$ directly; instead, it lowers the upper bound $Z_{\text{best}}$ immediately so huge subtrees can be pruned right from the top of the tree.
-
+*(c)* The start costs something, so a switch is needed: $40x + 90z$ with $x \le Uz$. This is a curve with a jump at zero.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="SOS2 Weight Interpolation">
-Breakpoints are $a = [0, 10, 30]$ with $f(a) = [0, 50, 90]$. Using $\lambda = [0, 0.5, 0.5]$, what are $x$ and $\hat{f}(x)$?
+<Exercise level="Intermediate" title="Bins without names">
+Items are packed into equal bins. $y_j = 1$ means that bin $j$ is used, and $x_{ij} = 1$ that item $i$ is in bin $j$. Give two rules that remove symmetry, and prove that both may be used together. In how many ways can the names be chosen if 3 of 5 bins are used?
+
 <ExpandableSolution>
+*Rule 1:* used bins come first, $y_1 \ge y_2 \ge \dots$ *Rule 2:* item $i$ is not in a bin with a number larger than $i$, so $x_{ij} = 0$ for $j > i$.
 
-**1. Intuition & First-Principles Motivation:**
-In SOS2 piecewise-linear modeling, the weights $\lambda_k$ form a convex combination across breakpoints $a_1 < a_2 < a_3$. Requiring $\lambda \in \text{SOS2}$ forces positive weights onto at most two *adjacent* breakpoints—here $a_2 = 10$ and $a_3 = 30$—keeping the interpolated point $(x, \hat{f}(x))$ strictly on the linear segment joining $(10, 50)$ and $(30, 90)$.
+*Both together:* take a best packing. Go through the items and number each new bin when it first appears. Empty bins get the last numbers. Then used bins come first. And after $i$ items at most $i$ bins have appeared, so item $i$ is in a bin with a number of at most $i$. One and the same numbering satisfies both rules, so they may be used together. This is what was missing in the example with the two teams.
 
-**2. Variables & Parameters:**
-- Breakpoints: $a = [a_1, a_2, a_3] = [0, 10, 30]$.
-- Function values: $f(a) = [f(a_1), f(a_2), f(a_3)] = [0, 50, 90]$.
-- Convex weights: $\lambda = [\lambda_1, \lambda_2, \lambda_3] = [0, 0.5, 0.5]$.
-
-**3. Step-by-Step Verification & Interpolation:**
-1. **Verify SOS2 & convexity conditions:**
-   - Non-negativity: $\lambda_1, \lambda_2, \lambda_3 \ge 0$.
-   - Convexity sum: $\lambda_1 + \lambda_2 + \lambda_3 = 0 + 0.5 + 0.5 = 1$.
-   - Adjacency (SOS2): only $\lambda_2$ and $\lambda_3$ are non-zero (consecutive indices $2$ and $3$), so SOS2 is satisfied!
-2. **Compute $x$:**
-   $$x = \sum_{k=1}^3 \lambda_k a_k = 0(0) + 0.5(10) + 0.5(30) = 0 + 5 + 15 = 20.$$
-3. **Compute $\hat{f}(x)$:**
-   $$\hat{f}(20) = \sum_{k=1}^3 \lambda_k f(a_k) = 0(0) + 0.5(50) + 0.5(90) = 0 + 25 + 45 = 70.$$
-
-**4. Geometric & SOS2 Verification:**
-The segment between $(10, 50)$ and $(30, 90)$ has slope $\frac{90 - 50}{30 - 10} = \frac{40}{20} = 2$, so at $x = 20$ we get $50 + 2(20 - 10) = 70$, matching exactly! Notice why SOS2 is critical for this concave curve (slope drops from $5$ on $[0, 10]$ to $2$ on $[10, 30]$): without SOS2, a minimization LP could take non-adjacent weights $\lambda = [1/3, 0, 2/3]$ to achieve $x = 20$ at a fake lower cost $\frac{2}{3}(90) = 60 < 70$.
-
+*The number of ways:* the first group of items has 5 bins to choose from, the second 4, the third 3. That makes $5 \times 4 \times 3 = 60$ versions of one packing.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Indicator Constraint Advantage">
-Why do solvers support indicator constraints (`y == 1 -> a^T x <= b`) as an alternative to Big-$M$?
+<Exercise level="Intermediate" title="A plan from yesterday">
+You have a model for minimizing costs, and yesterday's plan is still allowed. It costs 10,400. The relaxation at the root gives 10,000. What does the solver gain if you hand over the plan at the start? What does it not gain? One switch has the reduced cost 450 in the root's relaxation and the value 0. What follows?
+
 <ExpandableSolution>
+*Gain:* there is an incumbent from the first moment. Every box with a bound of 10,400 or more is closed at once. The gap is known, $400/10{,}400 \approx 3.8$ percent, and you can stop at any time with a plan in your hand.
 
-**1. Intuition & First-Principles Motivation:**
-A Big-$M$ constraint $a^T x - M(1 - y) \le b$ mixes physical coefficients $a_j$ with a huge penalty constant $M$ inside the same floating-point matrix row. When $M$ spans $10^7$ or $10^9$ while solver integrality tolerances sit near $\epsilon = 10^{-6}$, floating-point arithmetic literally loses the ability to separate $y = 0$ from $y = 10^{-7}$! Indicator constraints decouple logical activation from linear algebra: the solver keeps $a^T x \le b$ out of the LP when $y = 0$ and enforces it directly when $y = 1$.
+*No gain:* the bound stays at 10,000. If the best value is close to 10,400, almost all the work is still ahead.
 
-**2. Formulations Compared:**
-- Binary switch $y \in \{0, 1\}$, variables $x \in \mathbb{R}^n$, linear rule $a^T x \le b$.
-- **Big-$M$ form:** $a^T x \le b + M(1 - y)$.
-- **Indicator constraint form:** `y == 1 -> a^T x <= b` (enforced via branching and implication probing).
-
-**3. Algebraic & Numerical Explanation:**
-1. **Prevents numerical ill-conditioning and tolerance leakage:** Matrix condition numbers blow up when a row mixes $O(1)$ coefficients with $M = 10^8$. Under standard feasibility/integrality tolerances ($\epsilon \approx 10^{-6}$), Big-$M$ permits $y = 1 - 10^{-6}$ or $y = 10^{-6}$ (accepted as integer $0$ or $1$ by the solver!) while leaking $M \cdot \epsilon = 10^8 \cdot 10^{-6} = 100$ units of invalid constraint violation ("trickle flow"). Indicator constraints never multiply $y$ by $M$.
-2. **Handles unbounded or hard-to-bound expressions:** When $a^T x$ has no known finite upper bound when $y = 0$, no valid finite $M$ exists; an indicator constraint simply leaves $a^T x$ unconstrained when $y = 0$ and imposes $a^T x \le b$ cleanly on branches where $y = 1$.
-
-**4. Bound Tradeoff Verification:**
-Important caveat: if a **tight** valid bound $M$ (such as $M = 35$) *is* known, Big-$M$ typically produces a stronger root LP relaxation than an unlinked indicator constraint (which gives no LP tightening until $y$ is branched or presolve infers a bound on $a^T x$). Thus use tight Big-$M$ when small valid bounds exist, and indicator constraints when $M$ would be huge or unknown.
-
+*The switch:* turning it on would raise the bound by at least 450, to 10,450. That is more than 10,400. So in any better plan, this switch is off, and it can be fixed at 0 for the whole search. Solvers call this reduced cost fixing. The better your start, the more switches can be fixed.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Symmetry Breaking for Bin Packing">
-In Bin Packing with $B$ identical bins ($y_j \in \{0, 1\}$ open, $x_{ij} \in \{0, 1\}$ item $i$ in bin $j$), write two symmetry-breaking inequalities.
+<Exercise level="Advanced" title="A machine that may stay off">
+A machine makes two products. When it is on, $x_1 \le 6$, $x_2 \le 6$ and $x_1 + x_2 \le 8$. When it is off, both are 0. Each unit brings 1, and switching on costs 6. Write a model with the smallest valid $M$ for each limit, and one with copies. Compute the best value of both relaxations.
+
 <ExpandableSolution>
+*What is best?* On, the machine makes 8 units for $8 - 6 = 2$. Off, it makes 0. So the best is 2.
 
-**1. Intuition & First-Principles Motivation:**
-Because all $B$ bins are identical, permuting bin labels (swapping the contents of Bin $1$ and Bin $2$) produces a completely different $(x, y)$ vector with the exact same weights and exact same objective $\sum_{j=1}^B y_j$. If an optimal packing uses $k$ bins, there are $\binom{B}{k} k! = \frac{B!}{(B-k)!}$ mathematically identical optimal solutions! Branch and Bound wastes huge trees exploring equivalent permutations unless symmetry-breaking cuts select **one canonical representative**.
+*Big M.* Let $z = 1$ mean "on". The first two limits get $x_1 \le 6z$ and $x_2 \le 6z$. The third one, $x_1 + x_2 \le 8$, is satisfied anyway when the machine is off. So its smallest $M$ is 0, and it stays as it is.
 
-**2. Variables & Parameters:**
-- Items $i \in \{1, \dots, N\}$ with sizes $w_i \in (0, C]$; identical bins $j \in \{1, \dots, B\}$ of capacity $C$.
-- $y_j \in \{0, 1\}$: $1$ if bin $j$ is opened, $0$ otherwise.
-- $x_{ij} \in \{0, 1\}$: $1$ if item $i$ is assigned to bin $j$, $0$ otherwise.
-- Base constraints: $\sum_{j=1}^B x_{ij} = 1 \; (\forall i)$ and $\sum_{i=1}^N w_i x_{ij} \le C y_j \; (\forall j)$.
+*Its relaxation.* For a given $z$, one can make as much as the smaller one of $12z$ and 8. The value is that minus $6z$. It is largest where the two meet, at $z = 2/3$: $8 - 4 = 4$. The bound is twice the truth.
 
-**3. Two Canonical Symmetry-Breaking Inequalities & Validity Proofs:**
-1. **Bin-Opening Prefix Ordering:**
-   $$y_1 \ge y_2 \ge \dots \ge y_B \qquad (\text{i.e., } y_j \ge y_{j+1} \text{ for } j = 1, \dots, B - 1).$$
-   *Proof of validity:* Any packing using $k$ open bins can have its bin indices relabeled so the $k$ open bins are $1, \dots, k$ ($y_1 = \dots = y_k = 1$) and the $B - k$ empty bins are $k+1, \dots, B$ ($y_{k+1} = \dots = y_B = 0$), preserving feasibility and total bins $k$. This eliminates $\binom{B}{k} - 1$ subset choices.
-2. **Triangular Item-Index Bound (and Canonical First-Appearance Ordering):**
-   $$x_{ij} = 0 \quad \forall j > i \qquad \Big(\text{strengthened further by } x_{ij} \le \sum_{r=1}^{i-1} x_{r, j-1} \;\; \forall i \ge 2, \; j \ge 2\Big).$$
-   *Proof of validity:* Given any optimal packing, process items $i = 1, 2, \dots, N$ in order and assign each newly encountered bin the smallest unused bin index: item $1$ receives Bin $1$ ($x_{11} = 1, \; x_{1j} = 0$ for $j > 1$); after placing $i$ items, at most $i$ distinct bins can be occupied, so item $i$ never needs any bin $j > i$, and bin $j$ is only opened after some earlier item $r \le i - 1$ already occupies bin $j - 1$.
+*Copies.* The region "off" is a single point at zero, so its copy is zero and can be left out. The copy for "on" is $x$ itself, and *all* its limits are scaled:
 
-**4. Tree-Collapse Verification:**
-Together, $y_1 \ge y_2 \ge \dots \ge y_B$ and $x_{ij} = 0 \; (j > i)$ (along with $x_{ij} \le \sum_{r=1}^{i-1} x_{r, j-1}$) collapse all $\frac{B!}{(B-k)!}$ symmetric bin labelings of an optimal $k$-bin packing into **one unique canonical solution** without ever increasing the optimal bin count $Z^*$.
+$$
+\begin{aligned}
+& x_1 \le 6z, \quad x_2 \le 6z, \\
+& x_1 + x_2 \le 8z.
+\end{aligned}
+$$
 
+Now at most $8z$ units are possible, and the value is $8z - 6z = 2z$. The best is 2, with $z = 1$. The relaxation is exact.
+
+*The lesson:* a limit that is "satisfied anyway" is easily left without its switch. It is correct, and it costs a large part of the bound. Capacity limits of machines, trucks and warehouses are the most common case.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="APP-01" /> goes deeper into round trips and their limits.
+- <Ref to="BIG-01" /> builds models without names.
+- <Ref to="NLP-01" /> begins with curves that are not made of straight pieces.
+- <Ref to="SOL-03" /> shows how these models look in code.

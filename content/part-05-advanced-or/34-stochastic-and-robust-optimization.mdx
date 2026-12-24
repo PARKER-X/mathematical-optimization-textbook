@@ -1,200 +1,380 @@
 ---
 id: UNC-02
-title: "Stochastic and Robust Optimization"
+title: "Stochastic Programming: Decide Now, Adapt Later"
 slug: "stochastic-and-robust-optimization"
-description: "Making decisions under uncertainty: two-stage stochastic programming with recourse, EVPI & VSS, Sample Average Approximation (SAA), chance constraints, CVaR risk measures, and box, budgeted (Bertsimas-Sim), and ellipsoidal robust optimization."
+description: "The machine is bought today, and the demand shows next year. We plan with several futures instead of one, learn what a forecast is worth, limit how bad it can get, and protect a plan against numbers that nobody knows exactly."
 learningObjectives:
-  - "Formulate two-stage stochastic programs with recourse and compute EVPI and VSS."
-  - "Approximate continuous uncertainty via Sample Average Approximation (SAA) and linearize CVaR."
-  - "Derive tractable LP and SOCP robust counterparts for box, budgeted (Gamma), and ellipsoidal uncertainty sets."
+  - "Split a decision into what must be fixed now and what may wait, and write it as one linear program."
+  - "Compute what planning with several futures is worth, and what a perfect forecast would be worth."
+  - "Judge a plan that was made from samples, without being fooled by its own promise."
+  - "Limit bad outcomes: with a chance, with the average of the worst cases, or with a budget of deviations."
 prerequisites:
   - "[[part:integer-programming|title]]"
   - "[[NLP-07|title]]"
 ---
 
-## 1. Beyond Deterministic Averages: EVPI & VSS
+## The river that is one meter deep on average
 
-Solving a supply chain using "average demand" (**the flaw of averages**) fails catastrophically when stockout penalties dwarf holding costs!
-- **Two-Stage Stochastic Programming (RP):** Choose first-stage $x$ ("here-and-now" capacity) before observing scenario $\omega \in \Omega$ (probability $p_\omega$), then choose recourse $y_\omega$ ("wait-and-see" expedited shipping):
-  $$\text{RP} = \min_{x \in \mathcal{X}} \; c^T x + \sum_{\omega \in \Omega} p_\omega Q(x, \omega).$$
-- **Value of the Stochastic Solution ($\text{VSS} = \text{EEV} - \text{RP} \ge 0$):** How much money you save by optimizing for uncertainty ($x^*_{\text{RP}}$) instead of solving the deterministic mean-demand model ($x_{\text{EV}}$) and evaluating it across scenarios ($\text{EEV}$). Defining a finite $\text{EEV}$ assumes **relatively complete recourse**: for every feasible first-stage decision $x \in \mathcal{X}$ (in particular $x_{\text{EV}}$) and every scenario $\omega \in \Omega$, the second-stage recourse problem $Q(x, \omega)$ remains feasible (otherwise $\text{EEV} = +\infty$ and the mean-value plan breaks completely in at least one scenario).
-- **Expected Value of Perfect Information ($\text{EVPI} = \text{RP} - \text{WS} \ge 0$):** Gap between the realistic Recourse Problem ($\text{RP}$) and an idealized crystal-ball Wait-and-See world ($\text{WS} = \mathbb{E}_\omega [\min_x c^T x + Q(x, \omega)]$)—telling a SaaS buyer the **exact dollar ceiling** worth paying for better forecasts! *(For maximization, flip signs: $\text{VSS} = \text{RP} - \text{EEV}$ and $\text{EVPI} = \text{WS} - \text{RP}$.)*
+You can drown in a river that is one meter deep on average. Plans drown in the same way. "We expect to sell 150" goes into the model as if it were a fact. The solver then finds the perfect plan for a day that never comes.
 
-<WorkedExample label="newsvendor" title="Discrete Newsvendor, VSS & EVPI (First Principles)">
-A bakery decides how many loaves $x$ to bake at $c = 2$ USD/loaf before knowing daily demand ($D = 100$ or $D = 200$ at $50/50$ odds; sell price $p = 5$ USD, salvage $0$).
-1. **Expected-Value Mean Plan ($x_{\text{EV}} = 150$):** Bake cost $= 300$ USD. Profits: $500-300 = 200$ (Low) and $750-300 = 450$ (High) $\implies \text{EEV} = 0.5(200) + 0.5(450) = \mathbf{325\text{ USD}}$.
-2. **Stochastic Optimum ($x^*_{\text{RP}} = 200$):** Bake cost $= 400$ USD. Profits: $100$ (Low) and $600$ (High) $\implies \text{RP} = 0.5(100) + 0.5(600) = \mathbf{350\text{ USD}}$.
-3. **VSS & EVPI:** $\text{VSS} = 350 - 325 = \mathbf{+25\text{ USD/day}}$. Under Wait-and-See (perfect forecast), bake $100$ on Low ($+300$) and $200$ on High ($+600$) $\implies \text{WS} = 450$ USD, so $\text{EVPI} = 450 - 350 = \mathbf{100\text{ USD/day}}$.
+A decision under uncertainty has a rhythm: *you decide, then you see, then you react.* What you bought cannot be changed. But you can still work overtime, send an express truck, or say no to an order. A good plan prepares for reacting.
+
+This chapter has three ways to do that. They differ in what you know about the future:
+
+- *You know the chances.* Then make the average result as good as possible.
+- *You know the chances, but a disaster would end you.* Then look at the bad cases separately.
+- *You only know limits.* Then protect the plan against everything within them.
+
+## Two days in a bakery
+
+<WorkedExample label="newsvendor" title="A forecast has a price">
+A loaf costs 2 USD to make and sells for 5 USD. Tomorrow 100 or 200 people come, each with a chance of one half. What is not sold is worth nothing.
+
+*Plan for the average:* bake 150, for 300 USD. On a slow day you take in 500 and earn 200. On a busy day you sell all 150, take in 750 and earn 450. On average, this is 325.
+
+*Plan for both days:* bake 200, for 400 USD. On a slow day you earn only 100, on a busy day 600. On average 350.
+
+*With a crystal ball:* bake 100 before slow days and earn 300, and bake 200 before busy days and earn 600. On average 450.
 </WorkedExample>
 
----
+Three numbers, and two differences between them:
 
-## 2. Sample Average Approximation (SAA)
+- $350 - 325 = 25$ USD a day is what you win by *thinking about both days*. It is called the **value of the stochastic solution**.
+- $450 - 350 = 100$ USD a day is what a *perfect forecast* would add. It is called the **expected value of perfect information**.
 
-When demand follows a continuous distribution (or $20$ correlated products yield $10^{20}$ scenarios), solving the exact expectation is impossible. **Sample Average Approximation (SAA)**<Cite source="kleywegt-2002" /> draws $N$ i.i.d. Monte Carlo scenarios $\omega_1, \dots, \omega_N$ with equal weight $1/N$:
+The second number is a gift for every buyer of software. If someone sells you a better forecast for 120 USD a day, say no, without looking at their method. Even a perfect one is not worth that much.
 
-$$
-\min_{x \in \mathcal{X}} \; c^T x + \frac{1}{N} \sum_{i=1}^{N} Q(x, \omega_i).
-$$
+*Compare this with* <Ref to="APP-01" />. There, we found that one should cover demand with a chance of $\frac{c_u}{c_u + c_o}$. Here this is $\frac{3}{3 + 2} = 0.6$. With 100 loaves we cover only one half of the days, so we need 200. The rule and the calculation agree.
 
-**SaaS Statistical Validation Loop:**
-1. Solve $M$ independent small SAA batches ($N = 100$ each) to compute the sample-average lower bound $\bar{v}_N$ and variance.
-2. Evaluate the best candidate $\hat{x}$ on a huge out-of-sample test set ($N' = 10{,}000$ scenarios) to obtain an unbiased upper bound $\hat{v}_{N'}(\hat{x})$.
-3. Stop once the statistical gap $\hat{v}_{N'}(\hat{x}) - \bar{v}_N$ meets your SLA tolerance!
+## The plan that no future wants
 
----
+In the bakery, the best plan was the right one for *one* of the two days. One might think that this is always so: work out the best plan for each future, and choose among them. That is wrong, and the reason is the most important idea in this chapter.
 
-## 3. Risk Measures: Chance Constraints & CVaR
+A workshop buys machines. A machine for tables costs 10 USD per unit that it can make, and so does a machine for chairs. A machine that makes *both* costs 13. Each table or chair earns 30. Next year, people want 100 tables and 20 chairs, or 60 and 60, or 20 and 100. Each of these futures has the same chance.
 
-Risk-neutral expectation $\mathbb{E}[\cdot]$ can still leave a $5\%$ catastrophic tail risk. OR provides two ways to control tail risk:
-- **Chance Constraint ($\Pr(D_\omega \le x) \ge 1 - \alpha$):** Across $N$ scenarios with binary indicators $z_\omega \in \{0, 1\}$, require $d_\omega \le x + M_\omega(1 - z_\omega)$ and $\sum_\omega p_\omega z_\omega \ge 1 - \alpha$. Accurate, but nonconvex MILP!
-- **CVaR (Conditional Value at Risk, Rockafellar-Uryasev LP):**<Cite source="rockafellar-uryasev-2000" /> Minimizes the **expected loss in the worst $(1-\beta)$ tail** using pure linear variables $(\zeta, u_\omega \ge 0)$:
+<FuturesViz />
 
-<EquationBlock
-  tex="\text{CVaR}_\beta\big(L(x)\big) = \min_{\zeta \in \mathbb{R},\; u_\omega \ge 0} \left\{ \zeta + \frac{1}{1-\beta} \sum_{\omega \in \Omega} p_\omega u_\omega \;\;:\;\; u_\omega \ge L(x, \omega) - \zeta \;\;\forall \omega \right\}"
-  caption="Linear programming formulation of Conditional Value at Risk (CVaR)."
-/>
+<WorkedExample label="flexible" title="What the figure shows">
+*If you knew the future,* you would never buy the machine for both. For each future, two cheap machines of the right size are perfect, and they earn 2,400 USD.
 
----
+*The plan for the average* is 60 and 60. It promises 2,400 as well. But in two of three futures, 40 machines stand still while 40 customers go home. It earns only 1,600 on average.
 
-## 4. Robust Optimization & Uncertainty Sets
+*The best plan* is 20 for tables, 20 for chairs and 80 for both. The machines cost $200 + 200 + 1{,}040 = 1{,}440$. In every future all 120 are sold, for 3,600. So it earns 2,160, always.
+</WorkedExample>
 
-When historical probabilities are unreliable, **Robust Optimization** guarantees feasibility for **every** realization inside an uncertainty set $\mathcal{U}$:
+So the best plan contains something that is *too expensive in every single future*. Only the uncertainty makes it worth its price. This is what flexibility is: a spare driver, a contract with a way out, a machine that can do two things, cash in the bank. A model with only one future will always remove it as waste. This is why "optimized" companies can be so fragile.
 
-1. **Box ($\ell_\infty$) Uncertainty:** $a_j \in [\bar{a}_j - \hat{a}_j, \bar{a}_j + \hat{a}_j]$ with $x \ge 0$ gives the worst-case **LP** $\sum_j (\bar{a}_j + \hat{a}_j) x_j \le b$.
-2. **Bertsimas-Sim Budgeted ($\Gamma$) Uncertainty:**<Cite source="bertsimas-sim-2004" /> Assuming *every* parameter hits its worst case simultaneously is overly conservative. Cap the total number of parameters allowed to deviate to $\Gamma \in [0, n]$ using continuous deviation weights $\delta_j \in [0, 1]$ with $\sum_{j=1}^n \delta_j \le \Gamma$ (equivalently selecting the $\lfloor\Gamma\rfloor$ largest deviations in a subset $S$ at full weight $1$, plus one remaining element $t \in J \setminus S$ at fractional weight $\Gamma - \lfloor\Gamma\rfloor$ whenever $\Gamma < n$, and reducing cleanly to $\sum_{j=1}^n \hat{a}_j |x_j|$ when $\Gamma = n$):
+The numbers: planning with all futures is worth $2{,}160 - 1{,}600 = 560$ USD. A perfect forecast would add at most $2{,}400 - 2{,}160 = 240$.
 
-   $$
-   \sum_{j=1}^n \bar{a}_j x_j + \max_{\delta \in [0, 1]^n :\, \sum_{j=1}^n \delta_j \le \Gamma} \sum_{j=1}^n \delta_j \hat{a}_j |x_j| \le b.
-   $$
+## Writing it as one model
 
-   By LP duality on the inner maximization, this dualizes cleanly for all $\Gamma \in [0, n]$ into an **exact LP** with $n+1$ extra continuous variables $(p_j \ge 0, z \ge 0)$:
-   $$\sum_j \bar{a}_j x_j + \Gamma z + \sum_j p_j \le b, \qquad z + p_j \ge \hat{a}_j x_j \;\; (x_j \ge 0).$$
-3. **Ellipsoidal ($\ell_2$) Uncertainty:** Requiring $\sum_j a_j x_j \le b$ for all $a = \bar{a} + P u$ with $\|u\|_2 \le \Omega$ yields the **Second-Order Cone Program (SOCP)** $\bar{a}^T x + \Omega \|P^T x\|_2 \le b$.
-
-<PythonCode file="stochastic_and_robust.py" />
-
-<Derivation title="Building a two-stage stochastic program">
-<Step title="Separate what you decide now from what you decide later">
-The first-stage variables $x$ are chosen once, before anyone knows which scenario will happen. The recourse variables are chosen afterwards, so each scenario $\omega \in \Omega$ gets its own copy $y_\omega$.
+<Derivation title="Two steps in one linear program">
+<Step title="Separate now from later">
+Let $x$ be what you decide now, at the cost $c^{\mathsf T}x$. It is *one* set of variables. What you decide later may depend on the future $\omega$, so there is a copy $y_\omega$ for each future. Such a reaction is called **recourse**.
 </Step>
-<Step title="Write the constraints of every scenario">
-In every scenario $\omega \in \Omega$, the recourse $y_\omega$ has to repair whatever the plan $x$ left open:
-
+<Step title="Write the limits of every future">
+In each future, the reaction must work with what was decided before:
 $$
-T_\omega x + W y_\omega \le h_\omega, \qquad y_\omega \ge 0.
+T_\omega\,x + W\,y_\omega \le h_\omega, \qquad y_\omega \ge 0.
 $$
-
-The same $x$ appears in all of them. This is called **non-anticipativity**: the plan cannot depend on information that arrives later.
+The same $x$ appears everywhere. This is the heart of the model: *you cannot buy a machine depending on something that you do not know yet.*
 </Step>
-<Step title="Weight the later costs by their probabilities">
-Add the cost of the plan and the expected cost of the recourse:
-
+<Step title="Add up the costs">
+Weight each future with its chance $p_\omega$:
 $$
-\min_{x \in \mathcal{X},\; y_\omega \ge 0} \; c^T x + \sum_{\omega \in \Omega} p_\omega \, q_\omega^T y_\omega.
+\min \; c^{\mathsf T}x + \sum_\omega p_\omega\,q_\omega^{\mathsf T} y_\omega.
 $$
-
-With finitely many scenarios, this is one large deterministic model. If $\mathcal{X}$ is described by linear constraints, it is an ordinary LP.
+This is an ordinary linear program. It is only longer.
 </Step>
-<Step title="Recover the recourse function">
-Once $x$ is fixed, the scenarios no longer share anything, so each can be solved alone. The minimum over $y_\omega$ is the function $Q$ from the start of this chapter:
+</Derivation>
+
+In the program below, `plan` builds exactly this. The machines are the first three variables, and each future has four more. With `fixed`, the same function tests a plan that somebody else made.
+
+<PythonCode file="flexible.py" />
+
+*Always allow a reaction in every future.* If a plan makes one future impossible, the solver only says "infeasible". Add an expensive way out, such as an express truck or a lost sale. This is also more honest: in reality, something always happens.
+
+*The shape helps.* For a fixed $x$, the futures have nothing to do with each other. Each can be solved alone. With thousands of futures, this is how such models are solved, and <Ref to="BIG-01" /> shows the method.
+
+*More than two steps:* decide, see, decide, see again. Then futures form a tree, and two futures that look the same so far must get the same decision. The tree grows quickly. If the state between the steps is small, <Ref to="DYN-01" /> is the better way.
+
+## Where do the futures come from?
+
+Three futures are a story. The real demand can be any number, for twenty products at once. We cannot write down all futures, but we can *draw* some: from history, or from a forecast with its errors. Then we optimize over the sample. This is called **sample average approximation**<Cite source="kleywegt-2002" />.
+
+How many do we need? And can we trust the result?
+
+<WorkedExample label="promise" title="Going wrong: the plan that praises itself">
+Now let the demand for tables and for chairs be normal, each with a mean of 60 and a standard deviation of 25. We draw 3 futures, find the best machines for them, and look at the profit that the solver reports. Then we test the same machines on 200,000 fresh futures. All of this 20 times.
+
+| futures drawn | profit promised | profit earned |
+| --- | --- | --- |
+| 3 | 2,044 | 1,778 |
+| 10 | 1,943 | 1,844 |
+| 100 | 1,886 | 1,889 |
+
+*The promise is too good,* and most of all with few futures. The solver does not lie. It found machines that fit these three futures by accident, like a tailor who measures you once while you sit.
+
+*And it gets worse:* the simple plan for the average, 60 and 60, earns 1,805. With three futures, the clever method was *worse* than the simple one.
+
+*The rule:* never judge a plan by the futures it was made from. Keep fresh ones for the test.
+</WorkedExample>
+
+The promise is always too good on average, and there is a short reason. The best plan for a sample is at least as good *on this sample* as the truly best plan. And the truly best plan earns on the sample, on average, what it earns in truth. So the promise is, on average, at least the true best value.
+
+This gives a *bound*. The average promise of many samples lies above the best possible profit, and the test of any plan lies below. With 100 futures the two numbers are 1,886 and 1,889. They are so close that chance decides which one is larger. So more futures would not help much. When you minimize a cost, all signs turn around.
+
+<PythonCode file="samples.py" />
+
+*A few tips.* Use the same futures for all plans that you compare. Draw demands that depend on each other *together*, such as ice cream and lemonade. And ask people for the futures that are not in the data: a strike, a new competitor. A model does not know what never happened.
+
+## How bad can it get?
+
+An average hides disasters. A plan that earns 10 on 19 days and loses 100 on one day has a good average, and it may still be the end of the company.
+
+### A promise with a chance
+
+"On 95% of all days, the demand is covered." Such a limit is called a **chance constraint**. With a list of futures it needs a switch for each one. Let $z_\omega = 1$ if the future $\omega$ is covered:
 
 $$
 \begin{aligned}
-Q(x, \omega) = \min_{y \ge 0} \;\; & q_\omega^T y \\
-\text{s.t.} \;\; & Wy \le h_\omega - T_\omega x.
+& d_\omega \le x + M_\omega(1 - z_\omega), \\
+& \textstyle\sum_\omega p_\omega z_\omega \ge 0.95.
+\end{aligned}
+$$
+
+This is an integer program. There is one nice special case. If a sum such as the load of a truck is normal, with a mean $\mu(x)$ and a standard deviation $\sigma(x)$, then the limit becomes $\mu(x) + 1.645\,\sigma(x) \le b$. That is a cone, which is convex, as in <Ref to="NLP-07" />.
+
+### The average of the worst cases
+
+A chance has a blind spot. It asks *how often* it goes wrong, and never *how badly*.
+
+<WorkedExample label="tail" title="Two plans with the same promise">
+Ten equally likely results, as losses:
+
+- *Calm:* 0, 1, 1, 2, 2, 3, 3, 4, 10, 11. The average is 3.7.
+- *Wild:* −3, −3, −2, −2, −1, −1, 0, 0, 10, 40. The average is 3.8.
+
+*Ask for the loss that is not exceeded in nine of ten cases.* It is 10 for both. By this measure, the two plans are equal.
+
+*Now take the average of the worst two.* It is 10.5 for the calm plan and 25 for the wild one. This number sees the disaster.
+</WorkedExample>
+
+The first measure is called **value at risk**. The second is the **conditional value at risk**, CVaR for short: the average loss in the worst share $\alpha$ of all cases. It sounds more complicated, but for optimization it is much easier. Rockafellar and Uryasev found that it is a linear program<Cite source="rockafellar-uryasev-2000" />:
+
+$$
+\begin{aligned}
+\min_{\zeta,\,u}\ & \zeta + \frac1\alpha \sum_\omega p_\omega u_\omega \\
+\text{s.t.}\ & u_\omega \ge L_\omega - \zeta, \quad u_\omega \ge 0.
+\end{aligned}
+$$
+
+*Why does this work?* Think of $\zeta$ as a line. You pay for the line, plus the loss above it, enlarged by $\frac1\alpha$. Raise the line by a little. That costs 1 per unit, and it saves $\frac1\alpha$ times the chance of being above the line. So it is worth it as long as this chance is larger than $\alpha$. The line stops exactly where the worst share $\alpha$ begins. And then the formula is the line plus the average amount above it *within* the worst cases: their average.
+
+And if the loss $L_\omega$ depends linearly on a plan $x$, everything stays linear. So you can minimize it, or limit it, in any linear program.
+
+<PythonCode file="risk.py" />
+
+The second part mixes three offers. The first always gives 2. The second gives 6 on average and varies. The third gives 13 in most cases, and loses 60 in one of twenty. Whoever looks only at the average takes the third one alone. With a little care, 90% goes to the second. With much care, everything goes to the first. *There is no right answer in this list.* The care is a decision for the owner, and the model shows what it costs.
+
+## If you do not know the chances
+
+Often there are no data. But people can say: "This task takes 10 hours, at most 16." **Robust optimization** asks for a plan that works for *all* values within such limits.
+
+*Everything goes wrong at once.* Take each number at its worst: $\sum_j (\bar a_j + \hat a_j)\,x_j \le b$. Here $\bar a_j$ is the usual value and $\hat a_j$ the largest deviation. The model stays linear. But it prepares for a day when *all* ten tasks take as long as they possibly can. Nobody has ever seen such a day.
+
+*A budget for bad luck.* Bertsimas and Sim had a simple idea<Cite source="bertsimas-sim-2004" />: at most $\Gamma$ of the numbers go wrong. You do not know which ones.
+
+<WorkedExample label="budget" title="Three tasks">
+Three tasks take 10, 8 and 6 hours. They may take up to 4, 3 and 1 hours longer. How long is the day?
+
+- *Nothing goes wrong:* 24 hours.
+- *One task goes wrong:* at worst the first, so 28.
+- *Two:* 31.
+- *All three:* 32.
+
+So with a budget of two, you plan 31 hours, and you are protected against *every* pair.
+</WorkedExample>
+
+For a model, "the worst pair" must become linear, although the worst pair depends on the plan. Duality from <Ref to="LP-08" /> does it.
+
+<Derivation title="From the worst case to a linear limit">
+<Step title="The enemy solves a linear program">
+For a fixed plan $x \ge 0$, bad luck chooses how much each number deviates, as a share $\delta_j$:
+$$
+\begin{aligned}
+\max\ & \textstyle\sum_j \hat a_j x_j\,\delta_j \\
+\text{s.t.}\ & \textstyle\sum_j \delta_j \le \Gamma, \quad 0 \le \delta_j \le 1.
+\end{aligned}
+$$
+</Step>
+<Step title="Take the dual">
+With a price $z$ for the budget and prices $p_j$ for the limits $\delta_j \le 1$, the dual is
+$$
+\begin{aligned}
+\min\ & \textstyle\Gamma z + \sum_j p_j \\
+\text{s.t.}\ & z + p_j \ge \hat a_j x_j, \quad z, p \ge 0.
+\end{aligned}
+$$
+Both have the same best value.
+</Step>
+<Step title="Put it into the limit">
+Our limit says: usual hours plus the worst extra hours are at most $b$. The worst extra is the smallest value of the dual. So it is enough to find *some* $z$ and $p$ that fit:
+$$
+\begin{aligned}
+&\textstyle\sum_j \bar a_j x_j + \Gamma z + \sum_j p_j \le b, \\
+&z + p_j \ge \hat a_j x_j, \quad z, p \ge 0.
 \end{aligned}
 $$
 </Step>
 </Derivation>
 
-<NumericCheck
-  prompt="In [[#newsvendor]] (Newsvendor: cost $2/loaf, sell $5/loaf, D=100 or 200 at 50/50 odds), what is the expected profit at x = 200?"
-  answer={350}
-  unit="USD"
-  hint="0.5*(5*100 - 400) + 0.5*(5*200 - 400)"
-  explanation="0.5(100) + 0.5(600) = 350 USD."
-/>
+There is a third shape. If deviations are many, small and independent, take a ball around the usual values: $\bar a^{\mathsf T}x + \Omega\,\lVert Px \rVert \le b$. This is a cone again, and it looks exactly like the normal case above.
+
+*What does safety cost?* Ten tasks with different values compete for a day of 60 hours. Some of them are risky.
+
+<PythonCode file="robust.py" />
+
+Without protection, the plan is worth 49.3, and it is too long on every second day. That is no surprise: with average numbers and a full day, one half goes wrong. Protection against *three* long tasks costs 14% of the value, and then only 2.2% of the days are too long. Protection against all ten costs 22%, for almost nothing more. The authors called this **the price of robustness**. The first bit of safety is cheap, and the last bit is not.
+
+## Which way is yours?
+
+| what you know | what you want | use |
+| --- | --- | --- |
+| good data, many repetitions | the best average | futures with chances |
+| data, but rare disasters | no ruin | the average of the worst cases |
+| a contract with a percentage | keep the promise | a chance constraint |
+| only limits, or one single try | sleep well | robust, with a budget |
+
+If you repeat a decision every day, luck evens out, so take the average. If you decide once and it can ruin you, do not.
+
+## In practice
+
+*First, plan with one future and test it with many.* Take today's plan and run it through a hundred futures. Often this alone convinces everybody, and it needs no new model.
+
+*Look for the cheap reaction.* The best answer to uncertainty is often not a better plan but a faster change: a shorter contract, a second supplier, parts that fit into several products.
+
+*Few good futures beat many wild ones.* Start with five that people can name. "The hot summer." "The lost customer." The discussion about them is worth as much as the model.
+
+*Say what you protect against.* "The plan holds if any three tasks take their longest time." This sentence can be checked by a manager. A statistical one usually cannot.
+
+<CommonMistake title="Mistakes with uncertainty">
+- *One future, called "the forecast".*
+- *Believing the solver's own promise* when the plan was made from samples.
+- *Letting the plan see the future.* If $x$ has an index for the future, the model cheats, and the results look wonderful.
+- *Everything at its worst.* The plan is safe, expensive, and nobody will follow it.
+- *Independent draws* for things that move together. This hides the bad days.
+- *A chance without an amount.* "Only 5% of the days" can mean a small delay or the end.
+</CommonMistake>
+
+## In a product
+
+*Show a range, not a number.* "Between 1,400 and 2,300, on average 1,900." Users accept this quickly, and nobody can say later that you promised 1,900.
+
+*Offer three plans.* A bold one, a balanced one and a careful one, each with its average and its bad day. People can choose among three plans. They cannot choose a parameter called $\Gamma$.
+
+*Explain spare capacity.* A user sees an idle machine and calls it a mistake. Show the future in which it is needed, and what it earns there.
+
+*Record what came true.* After a year you know whether "95%" was 95%. If you cannot show this, the numbers are decoration.
+
+## At the whiteboard
+
+*Why not plan with average demand?* Profit is not linear in demand: what you did not produce cannot be sold, and what is left over is lost. So the profit at the average is higher than the average of the profits.
+
+*What is a perfect forecast worth?* I solve each future alone, average the results, and subtract the best plan for all futures. It is the most that any forecast can be worth.
+
+*How do you check a plan made from samples?* On fresh samples. The promise on its own sample is too good on average.
+
+*Why CVaR and not a 95% limit?* It sees how bad the bad cases are, and it is a linear program.
+
+*Robust or stochastic?* Do I know the chances, and do I decide often? Then stochastic. If I only know limits, or a failure is not allowed, robust with a budget.
+
+## What to remember
 
 <ChapterSummary>
-- **Two-Stage Stochastic Programming** + **SAA** optimize expected cost under scenario uncertainty, quantified via **EVPI** and **VSS**.
-- **CVaR** controls catastrophic tail risk as a fast **LP**, unlike nonconvex binary chance constraints.
-- **Box ($\ell_\infty$)** and **Bertsimas-Sim ($\Gamma$)** robust models yield **LPs**, while **Ellipsoidal ($\ell_2$)** sets yield **SOCPs**.
+- Decide, see, react. The decision of today has no index for the future.
+- Flexibility is worth its price only in a model with several futures.
+- Two differences tell you what planning and what forecasting is worth.
+- A plan always looks best on the futures it was made from. Test it on fresh ones.
+- The average of the worst cases sees disasters, and it is linear.
+- Protect against a few deviations at once, not against all. The last bit of safety is the dear one.
 </ChapterSummary>
-
-<QuickCheck
-  question="In a two-stage stochastic supply chain model, why don't we give x its own copy x_w per scenario?"
-  options={[
-    "Because capacity x must be built BEFORE knowing which scenario w will happen (non-anticipativity)",
-    "Because solvers only allow one variable",
-    "To make the problem infeasible",
-  ]}
-  correctIndex={0}
-  explanation="You cannot peek into the future when choosing first-stage investments x; only second-stage recourse y_w adapts to scenario w."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Recourse Variables">
-In capacity planning under uncertain demand, which variable is first-stage and which is second-stage?
+<Exercise level="Beginner" title="Now or later?">
+A delivery service rents vans for a year. Each morning it sees the orders, plans the routes, and can call extra drivers at a high price. Which decisions have an index for the future? What happens in the model if you give the vans such an index?
+
 <ExpandableSolution>
+*Now:* the number of vans. One number for all futures.
 
-**Step-by-Step Derivation:**
-Factory capacity $x \ge 0$ is **first-stage** (shared across all scenarios $\omega$ without an $\omega$ subscript because construction happens before demand arrives). Overtime production $y_\omega \ge 0$ is **second-stage recourse** (indexed by $\omega$ because shifts adapt after observing $D_\omega$).
+*Later:* routes and extra drivers. They get a copy for each future.
 
+*If the vans had an index,* each future would have its own number of vans. The model would solve each day alone and report the average. That is the crystal ball. It is an upper bound for the profit, and useful as such, but it is not a plan: nobody can rent it.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Robust Box Counterpart">
-Write the worst-case robust counterpart of $a_1 x_1 + a_2 x_2 \le 50$ ($x_1, x_2 \ge 0$) when $a_1 \in [3, 5]$ and $a_2 \in [2, 4]$.
+<Exercise level="Beginner" title="A forecast for sale">
+In the bakery, someone offers a forecast for 60 USD a day. It is always right. Should the baker buy it? What if old bread can be sold for 1 USD?
+
 <ExpandableSolution>
+A perfect forecast is worth 100 USD, so yes. It leaves 40.
 
-**Step-by-Step Derivation:**
-Since $x_1, x_2 \ge 0$, the worst-case coefficients are $a_1^* = 5$ and $a_2^* = 4$, giving the pure LP constraint:
-$$5 x_1 + 4 x_2 \le 50.$$
+*With old bread at 1 USD:* baking 200 gives, on a slow day, $500 + 100 - 400 = 200$, and on a busy day 600. The average is 400. The crystal ball still gives 450, because nothing is left over then. So the forecast is worth only 50, and 60 is too much.
 
+*The cheaper a mistake, the less a forecast is worth.*
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Bertsimas-Sim Budget Parameter Gamma">
-In a constraint with $5$ uncertain coefficients ($\hat{a}_j > 0$), what do $\Gamma = 0$ and $\Gamma = 5$ represent?
+<Exercise level="Intermediate" title="Nine days of ten">
+There are ten equally likely demands $d_1, \dots, d_{10}$. The stock $x$ must cover at least nine of them. Write this with whole-number variables. How small can $M_\omega$ be? What is the best $x$ if stock costs money, without any solver?
+
 <ExpandableSolution>
+$$
+\begin{aligned}
+& d_\omega \le x + M_\omega(1 - z_\omega) \\
+& \textstyle\sum_\omega z_\omega \ge 9, \quad z_\omega \in \{0, 1\}.
+\end{aligned}
+$$
 
-**Step-by-Step Derivation:**
-- **$\Gamma = 0$:** Zero deviations allowed—reduces strictly to the **nominal deterministic LP** ($\sum \bar{a}_j x_j \le b$).
-- **$\Gamma = 5$:** All $5$ coefficients can deviate simultaneously—reduces strictly to the conservative **Box ($\ell_\infty$) robust counterpart** ($\sum (\bar{a}_j + \hat{a}_j) x_j \le b$).
+If $z_\omega = 0$, the line must allow any $x \ge 0$. So $M_\omega = d_\omega$ is enough.
 
+*Without a solver:* leave out the largest demand, and take the second largest. This works for one product. With several products that share a store, it is no longer clear which day to leave out, and the search begins.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Chance Constraint via Binary Scenarios">
-Suppose we want $\Pr(\text{demand}_w \le x) \ge 0.90$ across $10$ equiprobable scenarios. Formulate using binary indicators $z_w \in \{0, 1\}$.
+<Exercise level="Intermediate" title="Protect a limit">
+$a_1x_1 + a_2x_2 \le 50$ with $x_1, x_2 \ge 0$. Here $a_1$ lies between 3 and 5, and $a_2$ between 2 and 4. Write the limits for the case that both can be at their worst, and for the case that at most one is. How much $x_2$ is possible in both cases if $x_1 = 5$?
+
 <ExpandableSolution>
+*Both:* $5x_1 + 4x_2 \le 50$. With $x_1 = 5$: $4x_2 \le 25$, so $x_2 \le 6.25$.
 
-**Step-by-Step Derivation:**
-Link each scenario demand $d_\omega$ with $d_\omega \le x + M_\omega(1 - z_\omega)$ (setting $M_\omega = d_\omega$) and enforce $\sum_{\omega=1}^{10} 0.10 z_\omega \ge 0.90 \iff \sum_{\omega=1}^{10} z_\omega \ge 9$.
+*At most one:* the usual values are 4 and 3, and each can deviate by 1. So both of these must hold:
 
+$$
+5x_1 + 3x_2 \le 50, \qquad 4x_1 + 4x_2 \le 50.
+$$
+
+With $x_1 = 5$: $3x_2 \le 25$ gives 8.33, and $4x_2 \le 30$ gives 7.5. So $x_2 \le 7.5$. Allowing only one deviation gives 1.25 units more.
+
+With two numbers one can write all cases. With 40 numbers and a budget of 10, there are hundreds of millions of cases. That is what the dual is for.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Critical Fractile Formula">
-For continuous Newsvendor with unit purchase cost $c = 2$ and selling price $p = 5$ (salvage $0$), what quantile of demand is optimal?
+<Exercise level="Advanced" title="Two loans">
+A loan of 100 USD is lost completely with a chance of 4%, and otherwise nothing is lost. There are two such loans, and they are independent. Compare one whole loan with half of each. Compute the loss that is not exceeded in 95% of all cases, and the average of the worst 5%. Which measure rewards spreading the risk?
+
 <ExpandableSolution>
+*One loan:* with 96% nothing is lost. So the 95% limit is 0. The worst 5% consist of 4% with a loss of 100 and 1% with 0. Their average is $\frac{4 \cdot 100 + 1 \cdot 0}{5} = 80$.
 
-**Step-by-Step Derivation:**
-With $c_u = 5 - 2 = 3$ and $c_o = 2$, the Critical Fractile gives:
-$$F(x^*) = \frac{c_u}{c_u + c_o} = \frac{3}{5} = 0.60 \quad (60\text{th percentile}).$$
+*Half of each:* both fail with $0.04^2 = 0.16\%$, for a loss of 100. Exactly one fails with $2 \cdot 0.04 \cdot 0.96 = 7.68\%$, for a loss of 50. So the 95% limit is 50. The worst 5% are 0.16% with 100 and 4.84% with 50: $\frac{0.16 \cdot 100 + 4.84 \cdot 50}{5} = 51.6$.
 
+*The first measure* says that spreading makes it worse: 0 becomes 50. *The second* says the opposite: 80 becomes 51.6. This is a second reason not to use the first one as a goal. It can punish what every careful person does.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="CVaR Convexity Advantage">
-Why do financial and supply-chain optimizers prefer **CVaR (Conditional Value at Risk)** over **VaR (Value at Risk)** inside optimization models?
-<ExpandableSolution>
+## Where to go next
 
-**Step-by-Step Derivation:**
-VaR is nonconvex across portfolios/scenarios (requiring binary variables) and blind to how catastrophic losses become beyond the threshold. By Rockafellar-Uryasev's theorem, $\text{CVaR}_\beta$ averages tail excesses above $\zeta$ and linearizes cleanly into a **single LP** with continuous epigraph variables $u_\omega \ge L(x, \omega) - \zeta$, $u_\omega \ge 0$.
-
-</ExpandableSolution>
-</Exercise>
-
+- <Ref to="BIG-01" /> solves models with thousands of futures by taking them apart.
+- <Ref to="STO-01" /> treats decisions that repeat again and again.
+- <Ref to="CASE-04" /> uses these ideas for a battery and a portfolio.

@@ -1,53 +1,189 @@
 ---
 id: SOL-01
-title: "The Python Optimization Ecosystem"
+title: "Python Tools: The Language and the Engine"
 slug: "the-python-optimization-ecosystem"
-description: "Separating modeling languages (PuLP, Pyomo, CVXPY, OR-Tools) from solver kernels (HiGHS, CBC, SCIP, IPOPT, Gurobi, CPLEX) and licensing trade-offs."
+description: "PuLP, Pyomo, CVXPY, OR-Tools, SciPy, HiGHS, CBC, SCIP, IPOPT, Gurobi. The names are confusing until you know that there are two kinds of tools. One writes the model, and the other solves it."
 learningObjectives:
-  - "Distinguish algebraic modeling libraries from mathematical solver engines."
-  - "Select the right Python library and solver for LP, MILP, Routing, and Convex NLP."
+  - "Tell a modeling language from a solver, and say which of them is slow."
+  - "Write the same model in several tools, and read a model file."
+  - "Choose tools for a project, with an eye on the license."
 prerequisites:
   - "[[part:linear-programming..part:nonlinear-programming]]"
 ---
 
-## 1. Modeling Languages vs. Solvers
+## "PuLP is too slow"
 
-Never confuse the **modeling API** (which builds matrices) with the **solver engine** (which runs Simplex, Branch-and-Cut, or Interior-Point):
+A team has a model that takes too long. "PuLP is too slow," says one of them. "Let us move to Pyomo." They work on it for three weeks. The new version needs just as long as the old one.
 
-| Tool | Role | Problem Families | License |
-| :--- | :--- | :--- | :--- |
-| **SciPy (`linprog`, `milp`, `minimize`)** | Numerical library | LP, MILP (via HiGHS<Cite source="scipy-highs" />), small NLP | BSD<Cite source="scipy-license" /> |
-| **PuLP** | Lightweight Python AML | LP, MILP | MIT<Cite source="pulp-license" /> |
-| **Pyomo** | Full Algebraic Modeling Language | LP, MILP, NLP, MINLP, Stochastic | BSD<Cite source="pyomo-license" /> |
-| **Google OR-Tools** | Routing, CP-SAT, LP/MILP | VRP, Scheduling, MILP | Apache 2.0<Cite source="ortools-license" /> |
-| **CVXPY** | Disciplined Convex Prog. | LP, QP, SOCP, SDP | Apache 2.0<Cite source="cvxpy-license" /> |
-| **HiGHS / CBC / SCIP** | Open-Source Solver Kernels | LP, MILP, MINLP | MIT<Cite source="highs-license" /> / EPL 2.0<Cite source="cbc-license" /> / Apache 2.0<Cite source="scip-license" /> |
-| **IPOPT** | Open-Source NLP Kernel | Large-scale smooth NLP | EPL 2.0<Cite source="ipopt-license" /> |
-| **Gurobi / CPLEX** | Commercial Solver Engines | Hardest industrial MILP/MIQP | Commercial |
+*What happened?* PuLP had passed the model to a program named CBC. And Pyomo passed the same model to CBC, too. They had changed the pen, and not the brain.
 
-### Quick Decision Guide: How Beginners & SaaS Teams Pick the Right Stack
-1. **Continuous or Mixed-Integer Linear Models (`Ax <= b`):** Start with **`SciPy linprog/milp` (`HiGHS`)** for matrix speed inside APIs or **`PuLP`** for human-readable algebraic scripts. Their licences (`MIT` and `BSD`) ask for no royalties<Cite source="scipy-license, pulp-license" />.
-2. **Convex Portfolios, Energy Loss, or Diminishing Returns:** Use **`CVXPY`** (`Apache 2.0`<Cite source="cvxpy-license" />), which proves convexity by its own rules (DCP) before calling a solver such as Clarabel or OSQP<Cite source="cvxpy-solvers" />.
-3. **Vehicle Routing (`VRPTW`) or Complex Shift Scheduling (`CP-SAT`):** Use **`Google OR-Tools`** (`Apache 2.0`<Cite source="ortools-license" />), which replaces weak $O(N^2 K)$ Big-$M$ matrices with fast permutation/constraint propagation.
-4. **Never confuse API vs. Solver:** Switching `PuLP` $\to$ `Pyomo` while calling the exact same `CBC` solver will *not* solve your MILP faster; swap the **solver engine** (`HiGHS`, `OR-Tools`, or commercial `Gurobi`).
+There are two kinds of tools:
 
-## 2. Worked Example: Same LP in SciPy vs. PuLP
+- A **modeling language** lets you write variables, limits and a goal. It turns them into tables of numbers. PuLP, Pyomo and CVXPY are of this kind.
+- A **solver**, or engine, takes the tables and computes. HiGHS, CBC, SCIP, IPOPT, Gurobi and CPLEX are of this kind.
 
-<PythonCode file="compare_apis.py" />
+A few are both. SciPy has functions that take the tables from you and call HiGHS<Cite source="scipy-highs" />. OR-Tools has its own language and its own engines.
 
-## 3. Worked Quickstarts: CVXPY & OR-Tools CP-SAT
+*So before you change anything, measure two times:* how long does it take to build the model, and how long to solve it? The first is about the language. The second is about the engine and about your model.
 
-Beyond LP/MILP APIs, two other open-source tools belong in every OR engineer's belt: **CVXPY** for convex quadratic/conic models and **OR-Tools CP-SAT** for integer scheduling and combinatorial logic.
+## The same workshop, three times
 
-<PythonCode file="cvxpy_quickstart.py" />
+Our workshop makes valves and pumps, with 100 machine hours and 80 assembly hours. Here it is in three tools:
 
-<PythonCode file="ortools_quickstart.py" />
+<PythonCode file="one_model.py" />
 
-### When Building the Model Takes Longer Than Solving It
+*The same answer, and three ways of thinking:*
 
-A modeling library creates Python objects for every term of every constraint. With hundreds of thousands of variables, this can take longer than the solve itself. The solver needs none of these objects. It takes three plain arrays: the nonzero coefficients, the row of each one, and where each column starts. If building is what you wait for, measure it first. Then compute those arrays with NumPy, make a sparse matrix from them, and pass it to `scipy.optimize` or `highspy`. The price is that the code no longer reads like the formulas, so keep the readable version as a test for the fast one.
+- *SciPy* wants tables. There are no names. It always minimizes, so we turned the signs. This is short for small models, and for large ones that a program writes.
+- *PuLP* has names and formulas. You can read it aloud to the person who knows the workshop.
+- *CVXPY* thinks in vectors. It also takes curves, and it checks that the model is a bowl before it solves it.
+
+The fourth way of thinking is OR-Tools with its engine CP-SAT. It knows only whole numbers, but it knows many kinds of rules:
+
+<PythonCode file="integers.py" />
+
+"The two numbers must differ" and "a multiple of 7" are one line each. For a linear solver, each would need extra variables. <Ref to="APP-04" /> uses it for jobs in an order.
+
+## What the engine sees
+
+How does a model get from the language to the engine? Either through memory, or through a file. The oldest format that every solver still reads is **MPS**. It comes from the time of punched cards.
+
+This program writes a model with PuLP and prints the file. Then two engines solve it. The second one never sees PuLP:
+
+<PythonCode file="one_file.py" />
+
+<WorkedExample label="mps" title="The file, line by line">
+- `ROWS` names the rows. `N` is the goal, and `L` means "at most". There is also `G` for "at least" and `E` for "equal".
+- `COLUMNS` goes through the *variables*. The line `pumps machine 1.0` says: in the row "machine", the pumps have the factor 1. Pumps stand in three rows, so they have three lines. Zeros are left out.
+- The two `MARKER` lines are a pair of brackets. All variables between them are whole numbers. Here only the valves.
+- `RHS` has the right sides, 99 and 80.
+- `BOUNDS` has limits for single variables. `LO` is a lower limit.
+
+So the whole model is a list of numbers that are not zero. That is all an engine ever gets. It knows nothing about valves.
+</WorkedExample>
+
+*Why should you care about such an old file?* Because it separates. If a solve goes wrong, save the file. Then you can send it to somebody, try another engine, or repeat the case next year, without your program and without your database. For curved models, the format NL plays the same role.
+
+<WorkedExample label="order" title="Going wrong: the plan was turned around">
+Look at the last two lines of the output. CBC says 39 valves and 20.5 pumps. HiGHS says 20.5 and 39. *Both are right.* PuLP sorted the names in the file, so the pumps come first. And the second engine printed the columns in the order of the file.
+
+A program that reads "the first number is valves" would now plan 20.5 valves, and nobody would see an error. The goal has the same value, −2,585.
+
+*The rule:* read results by name and never by position.
+
+*There is a second trap.* The word "Minimize" stands behind a star in the first line. A star is a comment. So the file does not really say whether to minimize or to maximize, and many engines minimize if nobody tells them. That is why the program above minimizes the loss.
+</WorkedExample>
+
+## A map of the tools
+
+| tool | what it is | for | license |
+| --- | --- | --- | --- |
+| SciPy | functions | small and medium models of many kinds | BSD<Cite source="scipy-license" /> |
+| PuLP | language | straight formulas, whole numbers | MIT<Cite source="pulp-license" /> |
+| Pyomo | language | nearly all kinds, also with curves | BSD<Cite source="pyomo-license" /> |
+| CVXPY | language | bowls | Apache 2.0<Cite source="cvxpy-license" /> |
+| OR-Tools | both | jobs, shifts, routes | Apache 2.0<Cite source="ortools-license" /> |
+| HiGHS | engine | straight, whole numbers, simple bowls | MIT<Cite source="highs-license" /> |
+| CBC | engine | straight, whole numbers | EPL 2.0<Cite source="cbc-license" /> |
+| SCIP | engine | whole numbers, valleys with a proof | Apache 2.0<Cite source="scip-license" /> |
+| Clarabel | engine | bowls | Apache 2.0<Cite source="clarabel-license" /> |
+| IPOPT | engine | many curves, stops at a resting place | EPL 2.0<Cite source="ipopt-license" /> |
+| Gurobi, CPLEX | engines | straight, whole numbers, many curves | paid |
+
+*A language can call many engines.* CVXPY has a list of more than ten, with the kinds of models that each can solve<Cite source="cvxpy-solvers" />. So the usual choice is not "PuLP or HiGHS". It is a pair.
+
+<ToolsViz />
+
+## When building takes longer than solving
+
+A language makes a Python object for every term in every formula. With a hundred thousand variables, you can wait longer for the formulas than for the answer. The engine needs none of these objects. It needs the numbers that are not zero, and their places.
+
+Here 200 depots supply 500 shops. That is 100,000 variables:
+
+<PythonCode file="arrays.py" />
+
+*Compare the first two lines.* A full table has 70 million numbers. Only 200,000 of them are not zero, because every variable stands in two rows: that of its depot and that of its shop. A **sparse** matrix stores just those, as (value, row, column).
+
+<WorkedExample label="places" title="Where does the number go?">
+Take 2 depots and 3 shops, all counted from 0. There are $2 \cdot 3 = 6$ variables. Depot $i$ to shop $j$ is variable number $3i + j$. So depot 1 to shop 2 is variable $3 \cdot 1 + 2 = 5$.
+
+*Its two rows.* The depots have rows 0 and 1, and the shops rows 2, 3 and 4. So variable 5 stands in row 1 for its depot, and in row $2 + 2 = 4$ for its shop. We store (1, row 1, column 5) and (1, row 4, column 5).
+
+*Count.* A full table has $5 \cdot 6 = 30$ numbers, and we store $2 \cdot 6 = 12$ entries. Here it hardly matters. In the large case, a full table with 8 bytes for each number needs 560 megabytes. The 200,000 entries with three numbers each need 4.8.
+</WorkedExample>
+
+There is a price. The code does not read like the formulas anymore. So keep the readable version for small cases, and use it as a test: both must give the same value.
+
+## What a license says
+
+If you only learn or plan at your own desk, almost everything is allowed. If you *sell* a program, read before you build. Here is a rough guide. It is not legal advice.
+
+- **MIT, BSD, Apache 2.0:** you may use it in a product and keep your own code closed. Keep their text with your program<Cite source="highs-license, scipy-license, ortools-license" />.
+- **EPL 2.0:** the same for using it. But if you change the engine itself and pass it on, you must publish that change<Cite source="cbc-license" />.
+- **GPL,** such as GLPK<Cite source="glpk-license" />: if you pass on a program that contains it, your program must be open, too. Many companies avoid it for that reason.
+- **Paid:** the price depends on what you do. One desk, a server, and a product for customers are different contracts. Ask early.
+
+*Is a paid engine worth it?* For large models with whole numbers, they can be much faster. But "can" is not a number. Save twenty of your own models as files, and let each engine solve them. That takes a day, and then you know.
+
+## Do not marry a tool
+
+Tools change, and so will yours. A small wall protects you:
+
+1. *Your own data types* go in: depots, shops, costs.
+2. *One function* builds the model and calls the engine.
+3. *Your own result* comes out: a plan with names, a status, a bound.
+
+No other part of your program knows that PuLP exists. Then changing the tool means writing one function again, and your tests tell you whether it is right. <Ref to="PROD-09" /> is built in this way.
+
+## In practice
+
+*Start with the simplest pair.* For straight formulas: PuLP with CBC or HiGHS. It is free, easy to read, and enough for a surprising number of real problems.
+
+*Write down the versions.* Another version of an engine can give another plan with the same value. Fix the versions in your project, and change them on purpose.
+
+*Let the engine talk while you learn.* We switched the messages off to keep the pages short. At work, read them. <Ref to="SOL-08" /> explains them.
+
+<CommonMistake title="Mistakes when choosing tools">
+- *Changing the language to get a faster solve.* Measure building and solving one by one.
+- *Reading results by position.*
+- *Forgetting the lower limit.* In PuLP, a variable without one may be negative. In SciPy's `linprog`, zero is the default. Always write it.
+- *Copying speed tests from the web.* They used other models than yours.
+- *Asking about the license after the product is built.*
+</CommonMistake>
+
+## In a product
+
+*The engine runs apart from the web server.* A solve can take all of the memory. If it falls, it must not take the website with it. See <Ref to="PROD-03" />.
+
+*Keep the model files of failed cases.* With the customer's agreement, and without their names. They are the best tests that you will ever get.
+
+*Say which engine you use.* Large customers will ask, and so will their lawyers.
+
+## At the whiteboard
+
+*What is the difference between Pyomo and HiGHS?* Pyomo writes the model. HiGHS solves it.
+
+*A model is slow. What do you do first?* I measure building and solving apart. Then I read the messages of the engine.
+
+*Which tools would you take for a shift plan?* CP-SAT, if the rules are about orders and patterns. A language with a mixed-integer engine, if costs and amounts matter most.
+
+*What is in an MPS file?* The names of the rows, the numbers column by column, the right sides and the bounds.
+
+*Why sparse?* Because almost all numbers in a large model are zero.
+
+## What to remember
 
 <ChapterSummary>
-- **PuLP / Pyomo** target LP & MILP; **CVXPY** targets Convex NLP; **OR-Tools** excels at Vehicle Routing & CP-SAT.
-- Always check open-source vs. commercial OEM licensing before embedding a solver inside a multi-tenant SaaS.
+- A language writes the model. An engine solves it. Know which of them you are talking about.
+- The engine sees only numbers that are not zero, with their rows and columns.
+- Read results by name.
+- For very large models, build arrays instead of formulas.
+- Read the license before you sell. Test paid engines on your own models.
+- Hide the tool behind one function.
 </ChapterSummary>
+
+## Where to go next
+
+- <Ref to="SOL-02" /> writes a linear program in all of its details, with prices.
+- <Ref to="SOL-03" /> does the same with whole numbers.
+- <Ref to="SOL-04" /> is about curves.

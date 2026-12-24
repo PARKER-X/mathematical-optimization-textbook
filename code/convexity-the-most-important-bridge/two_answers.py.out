@@ -1,0 +1,5 @@
+# Saved by "npm run code". Do not edit. ce30fb02ce236b59
+away, start (3, 1): (2.00, 0.00) cost 2.25, success True
+away, start (-3, 1): (-2.00, 0.00) cost 6.25, success True
+east, start (3, 1): (2.00, 0.00) cost 2.25, success True
+east, start (-3, 1): (2.00, 0.00) cost 2.25, success True

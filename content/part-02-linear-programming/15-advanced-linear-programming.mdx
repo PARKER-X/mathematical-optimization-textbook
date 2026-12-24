@@ -24,7 +24,7 @@ For Apex we can solve the problem again by hand. Now think of a model of a real 
 
 *How many steps are needed?* If the method starts from zero after every phone call, it takes thousands of steps to get back to a plan that is almost the same as the old one.
 
-Solvers have good answers to both. A step works with the original, almost empty matrix. And after a change the old plan is repaired, not thrown away. This chapter derives both answers. Then it shows a completely different road to the optimum, through the inside of the region, and what solvers do before they take the first step on any road.
+This is the difference between a tool that answers while the supplier is still on the phone and one that does not. Solvers have good answers to both questions. A step works with the original, almost empty matrix. And after a change the old plan is repaired, not thrown away. This chapter derives both answers. Then it shows a completely different road to the optimum, through the inside of the region, and what solvers do before they take the first step on any road.
 
 ## A step without a tableau
 
@@ -77,6 +77,14 @@ $$
 To solve $Bd = A_q$, first solve $Lz = A_q$ from top to bottom, then $Ud = z$ from bottom to top. Each equation contains one new unknown, so there is nothing left to eliminate. This is the **LU factorization**.
 
 Does it stay almost empty? That depends on the order. Take a basis in which the first row and the first column are full, and otherwise only the diagonal has entries. If you eliminate the first variable first, its row is subtracted from all others, and every row becomes full. If you eliminate it last, nothing is added at all.
+
+Try it. The figure eliminates row and column 1 first. Then change the order.
+
+<FillInViz />
+
+The rule "fewest entries first" looks at each candidate and asks how many entries it could add at worst: the other entries in its row times the other entries in its column. It takes the smallest product. This does not always find the best order, but it is cheap, and it is never fooled by the matrix with one full row.
+
+The program does the same with numbers, for larger matrices.
 
 <PythonCode file="fill_in.py" />
 
@@ -226,6 +234,32 @@ The program does these three examples in fractions, so that you can compare each
 
 <PythonCode file="dual_simplex.py" />
 
+### The same step without a tableau
+
+We used a whole row of the tableau, and a real solver has none. Can it get this row alone?
+
+A row of the tableau is a combination of the original rows. Let $\rho$ hold the factors for row $r$. In this combination the column of the basic variable of row $r$ must become 1, and the columns of all other basic variables 0. These are $m$ equations for the $m$ factors:
+
+$$
+B^T \rho = e_r,
+$$
+
+where $e_r$ has a 1 in position $r$ and zeros elsewhere. The entry in any other column is then $\alpha_{rj} = \rho^T A_j$.
+
+<WorkedExample label="one-row" title="The row of the missing casings">
+There are three rows now, for machining, assembly and casings. Basic are valves, pumps and the casings left:
+
+$$
+B = \begin{bmatrix} 2 & 1 & 0 \\ 1 & 2 & 0 \\ 0 & 1 & 1 \end{bmatrix}.
+$$
+
+We want the third row. The equations of $B^T\rho = e_3$ are $2\rho_1 + \rho_2 = 0$ for the valves, $\rho_1 + 2\rho_2 + \rho_3 = 0$ for the pumps, and $\rho_3 = 1$. So $\rho = (\tfrac{1}{3}, -\tfrac{2}{3}, 1)$.
+
+The columns of the idle hours are $(1, 0, 0)$ and $(0, 1, 0)$. Their entries are $\tfrac{1}{3}$ and $-\tfrac{2}{3}$, the same numbers as in the equation for $s_3$ above. Only idle assembly has a negative entry, and it enters.
+</WorkedExample>
+
+So a dual step needs three things: one system for the row, one pass over the columns for the ratios, and one system $Bd = A_q$ to update the values. No prices have to be computed anew, because the reduced costs are updated with the row, as in the proof. The factors of $B$ are the ones that we already have, and that is why a solver can switch between the primal and the dual method at any time.
+
 ## After which change does what still hold?
 
 The old basis is always a start. Which method can use it depends on what the change breaks.
@@ -236,6 +270,7 @@ The old basis is always a start. Which method can use it depends on what the cha
 | A new limit | the reduced costs, its slack becomes basic | dual simplex |
 | A profit or cost | the plan is possible | primal simplex |
 | A new variable | the plan is possible, the new one is zero | primal simplex |
+| A product is dropped, its upper bound becomes zero | the reduced costs | dual simplex |
 | Everything at once | perhaps nothing | either, with a phase one |
 
 The first two rows explain why the dual method is so important. When some variables must be whole numbers, the solver works through a tree of thousands of linear programs, and each differs from the one before by a single bound. <Ref to="IP-01" /> begins that story. HiGHS solves a linear program with the dual simplex method unless you ask for something else<Cite source="highs-solvers" />.
@@ -269,6 +304,12 @@ Maximize $40x_1 + 50x_2$ with 100 machining hours, 80 assembly hours and $0 \le 
 
 *The test.* The prices are $y = (20, 0)$. The pump has the reduced cost $50 - 20 = 30$. That is positive, and it should be, because pumps are at their upper bound. It says what one more casing would be worth: 30 USD. The number that was the price of a row before is now the reduced cost of a variable.
 </WorkedExample>
+
+The program is the primal simplex method with these three events. To keep it short, it solves each system from scratch instead of keeping factors.
+
+<PythonCode file="bounds.py" />
+
+In the second problem 200 products have an upper bound each. Of the 208 steps, 62 are flips, which cost almost nothing. And the basis has 30 rows instead of 230.
 
 In the dual simplex method, flips bring even more. There the entering variable is the one whose reduced cost reaches zero first. If this variable has two bounds, its reduced cost may change its sign: we only have to flip it to the other bound, where the other sign is right. So the method may walk past it and look at the next one, as long as the ceiling keeps falling. One long step then does the work of many. Solvers call this the bound flipping ratio test<Cite source="koberstein-2005" />.
 
@@ -324,6 +365,28 @@ For $\mu = 500$ the solution is $x \approx 32.36$, for $\mu = 50$ it is 39.02, a
 For a problem with many variables this traces a curve through the region, the **central path**. Lower the barrier in the figure and follow it.
 
 <CentralPathViz />
+
+### When there is such a path
+
+The path runs through the inside, so there must be an inside. For a problem in standard form that means a plan with $Ax = b$ in which every $x_j$ is above zero. One more thing is needed. The prices must have room as well: there must be a $y$ with $A^T y < c$ in every row.
+
+<Theorem label="path-exists" title="One point for each barrier">
+Take the problem of minimizing $c^T x$ subject to $Ax = b$ and $x \ge 0$. Suppose there are a plan $\hat{x} > 0$ and prices $\hat{y}$ with $\hat{s} = c - A^T\hat{y} > 0$. Then for every $\mu > 0$ exactly one plan minimizes $c^T x - \mu \sum_j \ln x_j$.
+</Theorem>
+
+<Proof>
+For every plan with $Ax = b$ the cost is $c^T x = (A^T\hat{y} + \hat{s})^T x = b^T\hat{y} + \hat{s}^T x$. So, up to a constant, we minimize a sum with one term for each variable:
+
+$$
+\sum_j \left(\hat{s}_j x_j - \mu \ln x_j\right).
+$$
+
+Because $\hat{s}_j > 0$, each term has a smallest value and grows without limit when $x_j$ goes to zero or to infinity. Only plans that are at least as good as $\hat{x}$ matter. In them every $x_j$ stays between two positive numbers. On such a bounded set the minimum is attained.
+
+It is attained only once. The logarithm is curved everywhere, so the point halfway between two different plans has a smaller value than the average of the two.
+</Proof>
+
+What if there is no inside? A single equation such as $x_1 + x_2 = 0$ is enough to destroy it, although the problem is harmless. Solvers get around this. One way is to start at a point that violates the equations and to repair them on the way, as our program below does. Another is to build a larger problem that always has an inside and whose solution says whether the original one is infeasible<Cite source="potra-wright-2000" />.
 
 ### Why the path ends at the optimum
 
@@ -389,13 +452,34 @@ Stop when the gap $x^T s$ is small enough.
 </Step>
 </Derivation>
 
-A method that does this is called an **interior-point method**, and in solvers often **barrier**. Its history as a practical method for linear programs began with Karmarkar's paper of 1984<Cite source="karmarkar-1984" />. Most programs follow Mehrotra's refinement, which first tries a step with the aim zero, looks how well it went, and then chooses $\sigma$ and corrects for the dropped products<Cite source="potra-wright-2000" />.
+<WorkedExample label="newton" title="One step for the workshop with 40 pumps">
+As a minimization with a slack $w$, the tiny example is: minimize $-50x$ subject to $x + w = 40$. We start at $x = 20$ and $w = 20$, in the middle. For the prices take $s_x = 25$ and $s_w = 75$. They fit together: a pump place costs 75 USD, a pump earns 50 USD, and the difference is 25 USD.
 
-The program below does the plain version. All the work is in one line, a system with one row for each equation of the model.
+*Where are we?* The products are $20 \times 25 = 500$ and $20 \times 75 = 1500$. Their sum, 2,000, is the gap: the profit is 1,000 USD, and the bill for the places is $40 \times 75 = 3000$ USD. The average product is 1,000. We aim for 400.
+
+*The equations.* The sum $x + w$ must stay 40, so $\Delta w = -\Delta x$. The price of a place appears in both $s_x$ and $s_w$, so both change by the same amount, $\Delta s$:
+
+$$
+\begin{aligned}
+25\,\Delta x + 20\,\Delta s &= 400 - 500 \\
+-75\,\Delta x + 20\,\Delta s &= 400 - 1500.
+\end{aligned}
+$$
+
+Subtract the second from the first: $100\,\Delta x = 1000$. So $\Delta x = 10$ and $\Delta s = -17.5$.
+
+*The new point.* $x = 30$, $w = 10$, $s_x = 7.5$ and $s_w = 57.5$. All are above zero, so the full step is allowed. The products are 225 and 575, and the gap has fallen from 2,000 to 800.
+
+Neither product is 400, although we aimed for it. The reason is the term that we dropped: $\Delta x\,\Delta s = -175$ in the first product and $+175$ in the second. That is exactly what is missing.
+</WorkedExample>
+
+A method that does this is called an **interior-point method**, and in solvers often **barrier**. Its history as a practical method for linear programs began with Karmarkar's paper of 1984<Cite source="karmarkar-1984" />. Most programs follow Mehrotra's refinement, which first tries a step with the aim zero, looks how well it went, and then chooses $\sigma$ and corrects for the dropped products, the 175 of our example<Cite source="potra-wright-2000" />.
+
+The program below does the plain version. Its start satisfies neither the equations nor the prices. The variables `missing` and `wrong` say by how much, and each full step removes both. All the work is in one line, a system with one row for each equation of the model.
 
 <PythonCode file="interior_point.py" />
 
-Look at the last three lines of the output. The problem becomes 16 times larger, and the number of steps goes from 25 to 34. That is typical. In practice the number of steps is almost independent of the size of the problem<Cite source="gondzio-2011" />. But each step solves a large system anew, while a step of the simplex method changes one column.
+The first line of the output is not a plan: 100 valves and 100 pumps do not fit into the workshop. After four steps the numbers are close to 40 and 20. Now look at the last three lines. The problem becomes 16 times larger, and the number of steps goes from 25 to 34. That is typical. In practice the number of steps is almost independent of the size of the problem<Cite source="gondzio-2011" />. But each step solves a large system anew, while a step of the simplex method changes one column.
 
 ### Corners and crossover
 
@@ -456,6 +540,10 @@ If this is lower than $u_k$, it is a better bound, and other rows may profit fro
 
 *A variable that only hurts.* In a minimization, a variable with a cost of zero or more, which only uses up resources in rows with $\le$, should be as small as possible. Fix it at its lower bound.
 
+One reduction makes the next one possible, so a solver goes around until nothing changes any more. The figure does this step by step, for this example or for a problem of your own.
+
+<PresolveViz />
+
 ### A variable that appears in one equation
 
 This reduction is more delicate, and it is often described wrongly. Suppose $z$ appears in a single equation and nowhere else except in the objective:
@@ -482,9 +570,21 @@ For models with yes-or-no decisions there are more tricks. **Probing** sets such
 
 ## In practice
 
-*Read the log of the solver.* It tells you all that this chapter was about: how many rows and columns presolve removed, which method runs, how many steps it takes, and how large the remaining violations are. If presolve removes 80 percent, look at your data. If the number of steps explodes after a small change of the model, look at the ranges of the coefficients.
+*Read the log of the solver.* It tells you all that this chapter was about. Here is the log of HiGHS for a model with 40 products, without the lines about time and version.
 
-*Keep the model alive.* A restart works only if the solver still has the old basis. If you build a new model object for each change, you throw it away. Change the numbers in the existing model instead. In HiGHS you can also store the basis and give it back later. Only the simplex solver can use it<Cite source="highs-further" />.
+<PythonCode file="read_log.py" />
+
+Go through it from top to bottom.
+
+- *Size.* 35 rows, 40 columns and 291 entries, although a full matrix would have 1,400. Compare this with what you expect. A model with too few rows is the most common mistake of all.
+- *Ranges.* The entries of the matrix lie between 1 and 8, which is perfect. But the right-hand sides go up to $10^{8}$, and the bounds to $10^{6}$. Nobody has a hundred million of anything here. Someone wrote a large number where they meant "no limit".
+- *Presolve.* 19 of the 35 rows are gone, and 4 columns. The rows with one variable became bounds, the four fixed orders were put into the other rows, and the row with the hundred million can never bind. If presolve removes 80 percent of your model, look at your data.
+- *Method.* HiGHS chose the dual simplex method.
+- *Steps.* 18 steps, and at the end no infeasibility is left, neither in number nor in sum. The objective has a minus sign because HiGHS minimizes inside.
+
+If the number of steps explodes after a small change of the model, look at the ranges first.
+
+*Keep the model alive.* A restart works only if the solver still has the old basis. If you build a new model object for each change, you throw it away. Change the numbers in the existing model instead. In HiGHS you can also store the basis and give it back later, as the program in the next section does. Only the simplex solver can use it<Cite source="highs-further" />.
 
 *A restart is not always faster.* With a valid basis, HiGHS skips presolve<Cite source="highs-further" />. If much has changed, a new start with presolve can win. As a rule of thumb, restart after small changes and start again after large ones, and measure where the border is for your model.
 
@@ -496,9 +596,15 @@ For models with yes-or-no decisions there are more tricks. **Probing** sets such
 
 Apex uses your planning software, and it is Monday morning again. The planner types "10 casings". What should happen?
 
-*Within a second* the screen shows the new plan, because the server has kept the solved model of this customer, changes one bound and continues from the old basis. In code this is the difference between two designs. In the simple one, each request sends all data, builds the model and solves it. It is easy to run and easy to test, and for small models it is the right one. In the other, a worker holds the model between requests. It is much faster for large models, but now you have to think about which worker has whose model, what happens after a crash, and when to throw it away. Start with the first. Move to the second when a customer waits, and store the basis with the plan, so that a new worker can continue where the last one stopped.
+*Within a second* the screen shows the new plan, because the server has kept the solved model of this customer, changes one bound and continues from the old basis. In code this is the difference between two designs. In the simple one, each request sends all data, builds the model and solves it. It is easy to run and easy to test, and for small models it is the right one. In the other, a worker holds the model between requests. It is much faster for large models, but now you have to think about which worker has whose model, what happens after a crash, and when to throw it away. Start with the first. Move to the second when a customer waits.
 
-*The message says what changed.* The planner knows the old plan by heart. So show the difference:
+There is also a way between the two. The basis is one small number for each row and column, so it can be stored in the database next to the plan. Any worker can then continue where another one stopped, even after a crash. This program does that for the phone call from the beginning of the chapter:
+
+<PythonCode file="monday_morning.py" />
+
+Friday and Monday share nothing but a line of text, so they could run on two different computers. Monday needs a single step. The pumps have the bound 10 as a bound, not as a row, so the basis of Friday still fits. If a row or a column is added, the lists need an entry more: a new row starts with its slack as basic, and a new column at its lower bound.
+
+*The message says what changed.* The planner knows the old plan by heart. So show the difference, with the numbers that the program printed:
 
 > With 10 casings you make 5 valves more and 10 pumps less. The profit falls from 2,600 USD to 2,300 USD. 15 assembly hours are now free. Each casing you can still get is worth 30 USD.
 

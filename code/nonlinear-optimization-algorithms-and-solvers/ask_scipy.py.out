@@ -1,0 +1,8 @@
+# Saved by "npm run code". Do not edit. ea03fb2a0b707928
+SLSQP        [1.4939 1.3297] value 3.1668
+trust-constr [1.4939 1.3297] value 3.1668
+  price of the limit 1.0081
+  largest slope left below 1e-6: True
+  outside by less than 1e-6: True
+wrong sign   [3.0001 2.0003] value 0.0 - Optimization terminated successfully
+no way out   success False - Positive directional derivative for linesearch

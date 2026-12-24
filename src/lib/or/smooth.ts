@@ -2,13 +2,38 @@
 
 export type Vector = number[];
 
+/** How long the next step is: a number, or a rule that looks at the point and its slope. */
+export type StepSize = number | ((x: Vector, slope: Vector) => number);
+
 /** Every point visited, from the start: each step goes against the gradient. */
-export function gradientDescent(gradient: (x: Vector) => Vector, start: Vector, stepSize: number, steps: number): Vector[] {
+export function gradientDescent(gradient: (x: Vector) => Vector, start: Vector, stepSize: StepSize, steps: number): Vector[] {
   const path = [start];
   for (let k = 0; k < steps; k++) {
     const x = path[k];
     const slope = gradient(x);
-    path.push(x.map((value, i) => value - stepSize * slope[i]));
+    const size = typeof stepSize === "number" ? stepSize : stepSize(x, slope);
+    path.push(x.map((value, i) => value - size * slope[i]));
+  }
+  return path;
+}
+
+/** A rule for the step size: begin with `first` and halve until the function falls by a small part of what the slope promises. */
+export function halving(f: (x: Vector) => number, first = 1, part = 1e-4): StepSize {
+  return (x, slope) => {
+    const promise = slope.reduce((total, value) => total + value * value, 0);
+    let size = first;
+    while (size > 1e-12 && f(x.map((value, i) => value - size * slope[i])) > f(x) - part * size * promise) size /= 2;
+    return size;
+  };
+}
+
+/** Gradient descent that also keeps the share `keep` of its last move. */
+export function momentum(gradient: (x: Vector) => Vector, start: Vector, stepSize: number, keep: number, steps: number): Vector[] {
+  const path = [start];
+  for (let k = 0; k < steps; k++) {
+    const [x, before] = [path[k], path[Math.max(0, k - 1)]];
+    const slope = gradient(x);
+    path.push(x.map((value, i) => value - stepSize * slope[i] + keep * (value - before[i])));
   }
   return path;
 }

@@ -353,6 +353,12 @@ Four things are in this message, and each has a reason.
 - *It says what stops it.* At the end of the range one basic variable reaches zero, or a slack. The solver knows which, so say it.
 - *It says what will be different.* Planners do not mind extra profit. They mind surprises.
 
+This program writes such a message, and it works for a corner of the curve as well. It gets the values of one hour more and one hour less by solving again, and it takes the end of the range from the solver.
+
+<PythonCode file="message.py" />
+
+The second case is the one with two prices. Nothing in the solver's own output would have warned the planner. In the third case the hours are worth a lot, but only 5 of them.
+
 Three rules for the program behind it:
 
 - If the plan is degenerate, show two numbers, "one more brings" and "one less costs", and get them by solving again. If they are equal, show one.

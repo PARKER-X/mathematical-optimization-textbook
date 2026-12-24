@@ -1,0 +1,5 @@
+# Saved by "npm run code". Do not edit. 914e7293ca37e0d9
+right: success True, x [ 0.714 -0.143], value -1.4286
+       check_grad says 0.000000
+wrong: success False, x [0.551 0.06 ], value -1.2093
+       check_grad says 8.000000

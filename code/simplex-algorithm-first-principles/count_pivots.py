@@ -4,7 +4,10 @@ import numpy as np
 
 
 def count_pivots(c, A, b):
-    """Pivots that the simplex method needs, largest reduced cost first. All data are above zero."""
+    """Pivots of the simplex method, largest reduced cost first.
+
+    All data are above zero.
+    """
     m, n = A.shape
     rows = np.hstack([A, np.eye(m), b[:, None]])
     costs = np.concatenate([c, np.zeros(m + 1)])
@@ -25,7 +28,7 @@ def count_pivots(c, A, b):
 
 random = np.random.default_rng(2024)
 SAMPLES = 100
-print("limits = products   average pivots   longest run   ways to choose a basis")
+print("limits = products   average pivots   longest run   possible bases")
 for size in (5, 10, 20, 40, 80):
     counts = []
     for _ in range(SAMPLES):
@@ -34,4 +37,6 @@ for size in (5, 10, 20, 40, 80):
         b = random.uniform(1, 10, size) * size
         counts.append(count_pivots(c, A, b))
     mean, error = np.mean(counts), 1.96 * np.std(counts, ddof=1) / SAMPLES**0.5
-    print(f"{size:17}   {mean:6.1f} ± {error:3.1f}   {max(counts):11}   about 10^{log10(comb(2 * size, size)):.0f}")
+    bases = f"10^{log10(comb(2 * size, size)):.0f}"
+    print(f"{size:17}   {mean:6.1f} ± {error:3.1f}   {max(counts):11}   "
+          f"about {bases}")

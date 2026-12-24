@@ -12,7 +12,7 @@ limits = {
 for limit in limits.values():
     model.addConstr(limit)
 
-# Presolve would notice the contradiction before the simplex method finds the multipliers
+# Presolve would notice the contradiction before the simplex method does
 model.setOptionValue("presolve", "off")
 model.maximize(40 * valves + 50 * pumps)
 print(model.modelStatusToString(model.getModelStatus()))

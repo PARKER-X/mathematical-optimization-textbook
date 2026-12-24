@@ -1,238 +1,295 @@
 ---
 id: SOL-04
-title: "Implementing Nonlinear Programming"
+title: "Nonlinear Programs in Code: Right Slopes, Good Starts"
 slug: "implementing-nonlinear-programming"
-description: "Implementing unconstrained, constrained, convex (CVXPY), and nonconvex (SciPy / Pyomo + IPOPT) nonlinear models in Python."
+description: "With curves, three things decide whether your program works: whether the model is a bowl, whether the slopes are right, and where the search starts. How to write curves with CVXPY, SciPy and Pyomo, and how to notice when one of the three is wrong."
 learningObjectives:
-  - "Solve convex QPs and SOCPs in CVXPY with Disciplined Convex Programming."
-  - "Provide analytical gradients/Jacobians and multi-start initializations in SciPy."
+  - "Write a convex model once and solve it for many numbers."
+  - "Get slopes by hand, by differences and automatically, and check them."
+  - "Choose starts and bounds, and test an answer before you use it."
 prerequisites:
   - "[[NLP-07|title]]"
+  - "[[NLP-11|title]]"
 ---
 
-## 1. Convex Portfolio QP in CVXPY: From Financial Theory to Conic Code
+## The answer was minus eight thousand
 
-Why can't we use linear programming (`PuLP`/`linprog`) to balance portfolio risk and return? Because expected return $\mu^T w$ is linear, so an LP always dumps $100\%$ of wealth into the single highest-yielding asset! Minimizing quadratic variance $w^T \Sigma w$ ($\Sigma \succeq 0$) creates a strictly convex bowl that forces diversification across correlated assets.
+A program should find the best size $x$ of a tank. The cost is $x - 3 \ln x$, and the best size is 3. The program starts at 10, a reasonable guess, and prints −8,474.11. The cost is "nan", which means "not a number".
 
-- **Synthetic Problem Statement:** Allocate $100\%$ weight ($w \ge 0, \sum w_i = 1$) across $3$ assets with expected returns $\mu = [8\%, 12\%, 15\%]$ and covariance matrix $\Sigma$ (diagonal variances $[0.02, 0.04, 0.07]$ plus positive correlations), achieving **at least $11\%$ expected return** at minimum volatility $\sqrt{w^T \Sigma w}$.
-- **Golden Safety Rule:** Whenever a nonlinear objective and constraint set satisfy Disciplined Convex Programming (DCP) rules, CVXPY compiles the model to a conic/QP solver and guarantees global optimality—provided you verify `prob.status` before reading `w.value` (since unreachable targets like $25\%$ make `w.value == None`)!
+*No line of the model is wrong.* The search took one step that was too long. It landed below zero, where the logarithm does not exist, and never came back.
 
-<PythonCode file="cvxpy_portfolio.py" />
+With straight lines, the solver does not care where you begin or how you compute slopes. With curves, it does. This chapter is about the three questions that decide:
 
-## 2. Analytical Gradients & Multi-Start for Nonconvex NLP
+1. *Is it a bowl?* Then use a tool that knows bowls, and you are nearly done.
+2. *Are the slopes right?*
+3. *Where does the search start, and where may it go?*
 
-Providing an exact analytical gradient (`jac=...`) avoids finite-difference numerical noise and speeds up `BFGS` / `SLSQP` by $n\times$. For nonconvex objectives, loop over multiple `x0` seeds and keep the lowest objective value, or use Pyomo with IPOPT for sparse large-scale NLPs via automatic differentiation. Because local interior-point solvers like IPOPT leave the final trial iterate in `m.x` even after restoration failure or iteration limits, always capture `results` and verify `results.solver.termination_condition == pyo.TerminationCondition.optimal` before reading `pyo.value(...)` or `m.dual[...]`:
+## If it is a bowl
 
-<PythonCode file="nonconvex_pyomo_ipopt.py" />
+CVXPY builds a model from parts whose shape it knows. It accepts only combinations that are certainly a bowl. <Ref to="NLP-07" /> explains the rules, with a figure in which you can break them.
 
-For pure Python environments without an external `ipopt` binary installed, pair **`scipy.optimize.minimize(..., method="SLSQP")`** with analytical Jacobians (`jac=grad_f`) and deterministic multi-start sampling over `rng.uniform`:
+Here is a use that comes up every day: *one model, many numbers.* You divide your money among three investments. They bring 8, 12 and 15% on average, and their risks are in a table. Which shares have the smallest risk, if you want at least 11%? Or 13%?
 
-<PythonCode file="scipy_slsqp_multistart.py" />
+<PythonCode file="many_targets.py" />
+
+*The target is a **parameter**:* a number that comes later. CVXPY translates the model for the solver only once. After that, it only puts in the new number. For a small model, translating takes longer than solving, so this can save most of the time. The second test in the first line of the output, `dpp=True`, says whether the model allows it.
+
+<WorkedExample label="targets" title="Reading the five answers">
+*Target 9%.* The shares bring $0.621 \cdot 8 + 0.232 \cdot 12 + 0.147 \cdot 15 = 9.957\%$, more than we asked for. So the target does not matter here. This is the plan with the smallest risk of all.
+
+*11 and 13%.* More gain costs more risk: 12.4%, then 16.6%.
+
+*15%.* Only the third investment brings that much. So it gets everything, and the risk jumps to 26.5%.
+
+*25%.* Nobody can bring that. The status is "infeasible", and the shares are `None`. A program that does not look at the status would stop later at a strange place.
+</WorkedExample>
+
+*The data are made up.* It is an example of a model, and not advice for your money.
+
+## Where slopes come from
+
+All other methods walk downhill. For that they need the slope in each direction. There are three ways to get it.
+
+*By hand.* You derive a formula. It is exact and fast, if you make no mistake.
+
+*By differences.* Compute the value here and a small step $h$ further, and divide:
+
+$$
+f'(x) \approx \frac{f(x+h) - f(x)}{h}.
+$$
+
+This is what SciPy does if you give it no slope. How small should $h$ be? One would think: as small as possible. Try it:
+
+<SlopeErrorViz />
+
+<Derivation title="Why the error has a lowest point">
+<Step title="Too large">
+The curve bends. For a small $h$, $f(x+h) \approx f(x) + h f'(x) + \tfrac{1}{2} h^2 f''(x)$. So the guess is wrong by about $\tfrac{1}{2} h\, |f''(x)|$. This error shrinks with $h$.
+</Step>
+<Step title="Too small">
+A computer keeps about 16 digits. So each value is wrong by about $10^{-16}$ of its size. The difference has the same error, and we divide it by $h$. This error is about $10^{-16}/h$, and it *grows* when $h$ shrinks.
+</Step>
+<Step title="In between">
+The sum is smallest when both are equally large. That is near $h = 10^{-8}$. Then the error is about $10^{-8}$, too. *Half of the digits are lost, and there is no way around it.*
+</Step>
+<Step title="With two sides">
+If you take $f(x+h) - f(x-h)$, the bend cancels. Now the first error shrinks with $h^2$, and the best step is near $10^{-5}$. You get about 10 good digits, for twice the work.
+</Step>
+</Derivation>
+
+*And there is a price.* For 500 variables, each slope needs 500 more values. With an exact slope, it is one.
+
+*Automatically.* A formula in a program is a chain of small steps: plus, times, cosine. Each has a rule for its slope. So let each number carry its slope along:
+
+<PythonCode file="slopes.py" />
+
+*Look at the class `Dual`.* A sum adds the slopes. A product uses the product rule. That is all. The result agrees with the formula by hand to the last digits, and there is no $h$. This is called **automatic differentiation**. It is not a guess, and nobody had to derive a formula.
+
+For many variables, there is a smarter order: walk through the chain once, and then backwards. This **reverse mode** gives *all* slopes for the price of a few values, also for a million variables. PyTorch, JAX and CasADi do it. Pyomo passes the formulas on, and the solver interface derives them.
+
+<WorkedExample label="sign" title="Going wrong: one sign">
+Someone derives the slope of $3x^2 + 2xy + 5y^2 - 4x$ by hand and writes $-2x + 10y$ instead of $2x + 10y$ for the second part:
+
+<PythonCode file="wrong_slope.py" />
+
+The search stops at $(0.551,\ 0.06)$ and reports "success False". The true best point is $(5/7,\ -1/7)$, with the value $-10/7 = -1.4286$.
+
+*Why does it stop there?* The wrong slope says "down is this way", but the values go up. The method tries shorter and shorter steps, and gives up.
+
+*The message will not say "your slope is wrong".* It talks about a line search. But `check_grad` compares your formula with differences. For the right one it prints 0, and for the wrong one 8. At the start $x = 2$, so $2x$ and $-2x$ differ by exactly 8.
+</WorkedExample>
+
+## What the solver does with slopes
+
+A slope says which way is down. It does not say how far to go. This picture shows two answers. One goes a fixed part of the slope. The other also uses the bend:
 
 <NewtonVsGradient2D />
 
-<NumericCheck
-  prompt="In cvxpy_portfolio.py, if the covariance matrix Sigma were diagonal with variances [0.04, 0.04] and weights w = [0.5, 0.5], what is portfolio standard deviation sqrt(w^T Sigma w)?"
-  answer={0.1414}
-  tolerance={0.01}
-  hint="0.5^2 * 0.04 + 0.5^2 * 0.04 = 0.02; take sqrt(0.02)."
-  explanation="w^T Sigma w = 0.01 + 0.01 = 0.02, so std = sqrt(0.02) ~ 0.1414 (diversification cuts variance in half!)."
-/>
+Most solvers for curves are between the two. BFGS and SLSQP *learn* the bend from the slopes of the last steps. This is why small errors in the slopes hurt twice. IPOPT wants the exact bend, and Pyomo provides it.
+
+## Where to start
+
+This curve has two valleys, at −1.86 and 1.76: $0.12x^2 + 1.1\cos(1.6x) + 0.15x + 1.5$. We start twelve times:
+
+<PythonCode file="many_starts.py" />
+
+*Seven of twelve starts end in the wrong valley.* Each of them reports "success". For the solver, success means "I cannot go lower *from here*".
+
+So collect the valleys and count them. If new starts find only old valleys, you can stop. That is good evidence, but it is not a proof. <Ref to="NLP-09" /> shows how to get one.
+
+*Good starts are not random.* Use yesterday's answer, the answer of a simpler model with straight lines, or a rule from people who know the work. Then add some random ones.
+
+## Where it may go
+
+Back to the tank. There are two ways to keep the search above zero:
+
+<PythonCode file="off_the_edge.py" />
+
+- *A limit.* Say $x \ge 0.000001$. Methods such as L-BFGS-B never leave such limits. Pay attention: the method BFGS does not know limits at all.
+- *Another variable.* Write $x = e^u$. Whatever $u$ is, $x$ is positive.
+
+*Where are the edges in your model?* Look for logarithms, roots, and divisions. Each needs a limit that keeps the search away from the edge.
+
+## A complete example
+
+An advertiser has 60,000 USD for three channels. More money brings more visitors, but less and less. A channel with $x$ thousand USD brings $s\,(1 - e^{-x/v})$ visitors. Here $s$ is the size of its audience, and $v$ says how fast it fills up.
+
+<PythonCode file="budget.py" />
+
+<WorkedExample label="budget" title="Can we trust it?">
+*First, the limits.* $27.71 + 19.61 + 12.68 = 60$. The budget is used up.
+
+*Then the forces.* In each channel, the next 1,000 USD would bring 11.25 visitors. That must be so. If one channel brought more than another, we would move money there. <Ref to="NLP-05" /> has the rule for this.
+
+*Then a bad guess.* Equal parts, 20 for each channel, bring
+
+$$
+\begin{aligned}
+& 900(1 - e^{-1/2}) + 600(1 - e^{-1}) \\
+& \quad + 400(1 - e^{-2}) = 1{,}079.3.
+\end{aligned}
+$$
+
+The answer brings 1,112.2, which is more. It would be a bad sign if it did not.
+
+*Last, the shape.* Each part flattens, and we maximize. So this is a bowl upside down, and the resting place is the best one.
+</WorkedExample>
+
+*These four tests take five lines of code.* Put them behind every solver for curves.
+
+## Large models: Pyomo and IPOPT
+
+With thousands of variables, use a language that hands over exact slopes and bends, and an engine that knows that most of them are zero. The usual free pair is Pyomo and IPOPT. IPOPT is a separate program that you must install, so we show this listing without its output:
+
+<PythonCode file="with_ipopt.py" />
+
+It starts at −0.5 because of `initialize`. If you give no start, IPOPT chooses one. *Always give one.* And check the result: `assert_optimal_termination` stops the program if the engine gave up. After a failure, the last point that it tried is still in the variables, and looks like an answer.
+
+## In practice
+
+*Which tool?*
+
+| your model | start with |
+| --- | --- |
+| a bowl | CVXPY |
+| curves, up to some hundred variables | SciPy, SLSQP or trust-constr |
+| curves, no limits, or only bounds | SciPy, L-BFGS-B |
+| curves, thousands of variables | Pyomo with IPOPT |
+| the distance between a curve and data | SciPy, `least_squares` |
+
+*Bring all numbers near 1.* If one variable is in millions and another in thousandths, no step fits both. Count in thousands of USD.
+
+*Use bounds, not rules, for single variables.* `bounds=[(0, 10)]` is cheaper than two rules, and most methods stay inside.
+
+*No jumps.* `max`, `abs`, `round` and "if" make kinks and steps. There, a slope means nothing. Replace them with extra variables, see <Ref to="NLP-07" />.
+
+<CommonMistake title="Mistakes in code with curves">
+- *Reading `x` without `success`.*
+- *Reading `success` as "best of all".*
+- *A slope by hand without a test.*
+- *Bounds for a method that ignores them.* BFGS warns once, and goes on.
+- *Differences on a noisy function.* If the value comes from a simulation, a step of $10^{-8}$ measures only noise. Take a larger one, or a method without slopes.
+- *One start.*
+</CommonMistake>
+
+## In a product
+
+*Keep the last good answer as the next start.* It makes the solve fast, and the plan does not jump from day to day.
+
+*If the solver fails, do not show the last point.* Show yesterday's plan and say so.
+
+*Test the slopes in your automatic tests.* Whoever changes the formula of the cost will forget the slope.
+
+*Store the start with the result.* Without it, nobody can repeat a strange case.
+
+## At the whiteboard
+
+*Why does SciPy need a start and CVXPY not?* SciPy walks from a point to the nearest resting place. CVXPY accepts only bowls, where every way down ends at the same value.
+
+*How do you compute a gradient?* Automatically if I can. By hand with a test, if speed matters. By differences for a first try.
+
+*Why not a very small step?* The two values become equal in nearly all digits, and the difference is only rounding.
+
+*The solver reports a failed line search. What do you check?* The slopes first. Then the edges of logarithms and roots, then the sizes of the numbers.
+
+*How do you know that you have the best valley?* From many starts, I do not know it, I only believe it. For a proof, I need a bowl or a global solver.
+
+## What to remember
 
 <ChapterSummary>
-- Use **CVXPY** whenever a problem is convex; use **IPOPT / SciPy SLSQP** with analytical gradients and multi-start for smooth nonconvex NLPs.
+- If the model is a bowl, write it in CVXPY, with parameters for numbers that change.
+- A guessed slope loses half of the digits. An automatic one loses none.
+- Compare every slope that is written by hand with differences.
+- Give bounds to everything that stands in a logarithm, a root or a division.
+- "Success" means that the search came to rest. Start many times.
+- Test limits, forces and a simple plan before you use an answer.
 </ChapterSummary>
-
-<QuickCheck
-  question="Why does scipy.optimize.minimize require an initial guess x0 while CVXPY does not?"
-  options={[
-    "SciPy uses local iterative search from x0 (and may converge to different local optima on nonconvex problems), whereas CVXPY solves convex conic problems globally",
-    "CVXPY only handles integers",
-    "SciPy cannot compute gradients",
-  ]}
-  correctIndex={0}
-  explanation="In nonconvex NLP, starting point x0 determines which local basin the solver descends into."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Providing Analytical Gradient">
-In `scipy.optimize.minimize(f, x0, jac=grad_f, method="BFGS")`, why pass `jac=grad_f`?
+<Exercise level="Beginner" title="How many calls?">
+A function has 500 variables and needs 0.01 seconds for one value. How long does one full slope take with differences on one side? And with an exact slope that costs as much as three values?
+
 <ExpandableSolution>
+With differences: one value at the point, and one for each variable. That is 501 values, or 5.01 seconds. The exact slope takes 0.03 seconds. It is 167 times as fast.
 
-Passing an analytical gradient `jac=grad_f` eliminates **$n$ extra function evaluations** per optimization step and avoids **finite-difference cancellation error** that destabilizes BFGS curvature updates.
+*And it is exact.* Differences lose about half of the digits. BFGS learns the bend from *differences of slopes*, so it feels this loss the most, near the end of the search.
+</ExpandableSolution>
+</Exercise>
 
-**1. Core Principle: Finite-Difference Trade-Off & Quasi-Newton Secant Updates**
+<Exercise level="Beginner" title="Before you use x">
+SciPy's `minimize` returned a result. Which three things do you look at before you use `result.x`? The model has limits.
 
-When `jac` is omitted, `scipy.optimize.minimize` approximates $\nabla f(x) \in \mathbb{R}^n$ using forward finite differences along each coordinate $e_j$:
+<ExpandableSolution>
+1. `result.success`, and `result.message` if it is false. SciPy raises no error. It returns the last point that it tried.
+2. *The limits,* computed again with your own code. Allow a small tolerance, such as 0.000001.
+3. *The value,* compared with a simple plan. If the simple plan is better, something is wrong.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Keep the best of ten">
+Write a loop with ten random starts in the square from 0 to 5, and keep the best result. Which mistake can happen if you compare only the values?
+
+<ExpandableSolution>
+Take `many_starts.py`, draw starts of size `(10, 2)`, and replace the dictionary by one variable `best`. Set `best = result` only if `result.success` is true *and* `best` is empty or its value is higher.
+
+*The mistake:* a failed search may stop at a point that breaks a limit. Outside of the limits, values can be much better than any allowed one. If you forget the test for success, exactly these wrong points win.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Intermediate" title="Dual numbers by hand">
+Compute the slope of $f(x) = x^2 \cdot (x + 3)$ at $x = 2$ with dual numbers. Write each step as (value, slope).
+
+<ExpandableSolution>
+- $x$ is $(2, 1)$.
+- $x \cdot x$ is $(4,\ 1 \cdot 2 + 2 \cdot 1) = (4, 4)$.
+- $x + 3$ is $(5, 1)$.
+- The product is $(4 \cdot 5,\ 4 \cdot 5 + 4 \cdot 1) = (20, 24)$.
+
+*Check:* $f(x) = x^3 + 3x^2$, so $f'(x) = 3x^2 + 6x$, and at 2 this is $12 + 12 = 24$.
+</ExpandableSolution>
+</Exercise>
+
+<Exercise level="Advanced" title="The edge of the logarithm">
+Minimize $x - 3 \ln x$ with Newton's method: $x_{\text{new}} = x - f'(x)/f''(x)$. Start at 10. What happens? From which starts does it work?
+
+<ExpandableSolution>
+$f'(x) = 1 - 3/x$ and $f''(x) = 3/x^2$. So
 
 $$
-\frac{\partial f}{\partial x_j}(x) \approx \frac{f(x + \epsilon e_j) - f(x)}{\epsilon}, \qquad \epsilon \approx \sqrt{\epsilon_{\text{mach}}} \approx 1.49 \times 10^{-8}.
+x_{\text{new}} = x - \frac{x^2}{3} + x = 2x - \frac{x^2}{3} = x\left(2 - \frac{x}{3}\right).
 $$
 
-This hurts in two ways:
-1. **Compute cost ($O(n)$ penalty):** Every single gradient evaluation calls $f$ a total of $n + 1$ times. For $n = 500$ variables, one BFGS step pays for $501$ evaluations of $f$ instead of $1$ evaluation of `(f, grad_f)`.
-2. **Numerical noise in BFGS:** Finite differences balance truncation error $O(\epsilon)$ against floating-point cancellation error $O(\epsilon_{\text{mach}} / \epsilon) \approx 10^{-8}$. Near a flat minimum, that $\sim 10^{-8}$ gradient noise corrupts the BFGS secant vector $y_k = \nabla f(x_{k+1}) - \nabla f(x_k)$, distorting the inverse Hessian estimate $H_{k+1}$ and causing line searches to stall early.
+From 10, this is $10 \cdot (2 - 10/3) = -13.3$. We are over the edge after one step.
 
-**2. Code & Gradient Verification Walkthrough**
+*It stays positive if $x < 6$.* Then the error shrinks fast: put $x = 3(1 + e)$ and get $x_{\text{new}} = 3(1 - e^2)$. With $e$ between −1 and 1, the new error is $e^2$, then $e^4$. From $x = 5$, $e$ is 0.667, then 0.444, 0.198, 0.039 and 0.0015.
 
-For $f(x_1, x_2) = 3 x_1^2 + 2 x_1 x_2 + 5 x_2^2 - 4 x_1$:
-
-```python
-import numpy as np
-from scipy.optimize import minimize, check_grad
-
-def f(x):
-    return 3 * x[0]**2 + 2 * x[0] * x[1] + 5 * x[1]**2 - 4 * x[0]
-
-def grad_f(x):
-    return np.array([6 * x[0] + 2 * x[1] - 4, 2 * x[0] + 10 * x[1]])
-
-x0 = np.array([2.0, -1.0])
-# Verify analytical gradient against finite differences before optimizing:
-assert check_grad(f, grad_f, x0) < 1e-5
-res = minimize(f, x0, jac=grad_f, method="BFGS")
-```
-
-Notice the exact linear algebra check: setting $\nabla f(x^*) = \begin{bmatrix} 6 & 2 \\ 2 & 10 \end{bmatrix} \begin{bmatrix} x_1 \\ x_2 \end{bmatrix} - \begin{bmatrix} 4 \\ 0 \end{bmatrix} = 0$ gives $\det = 60 - 4 = 56$ and $x^* = \frac{1}{56} \begin{bmatrix} 40 \\ -8 \end{bmatrix} = \begin{bmatrix} 5/7 \\ -1/7 \end{bmatrix} \approx [0.7143, -0.1429]$.
-
-**3. Common Pitfall & Sanity Verification**
-
-- **Pitfall:** Passing a buggy hand-derived `grad_f` (wrong sign or missing chain-rule factor). A single sign error points BFGS *uphill*, causing immediate line-search failure!
-- **Sanity check:** Always run `scipy.optimize.check_grad(f, grad_f, x0)` on a few random test vectors $x_0$ (confirming error $< 10^{-5}$) before deploying analytical gradients.
-
+*With $x = e^u$* the search can start anywhere, because no value of $u$ is forbidden.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Checking Solver Termination">
-Before trusting `res.x` in SciPy `minimize`, which boolean attribute must you check?
-<ExpandableSolution>
+## Where to go next
 
-You must check **`res.success`** (and inspect **`res.status`** and **`res.message`** when `res.success` is `False`).
-
-**1. Core Principle: `minimize` Always Returns the Final Iterate `res.x`**
-
-Unlike raising an exception on failure, `scipy.optimize.minimize` returns an `OptimizeResult` dictionary/object whether the algorithm converged or crashed mid-run. If `BFGS` hits an abnormal line search (`ABNORMAL_TERMINATION_IN_LNSRCH`) or `SLSQP` exhausts `maxiter=100` while still far from KKT stationarity or constraint feasibility, `res.x` simply holds the **last trial point visited**—not an optimum!
-
-**2. Code & KKT Residual Walkthrough**
-
-```python
-res = minimize(obj, x0, jac=grad_obj, method="SLSQP", bounds=bnds, constraints=cons)
-
-if not res.success:
-    raise RuntimeError(f"NLP failed (status={res.status}): {res.message}")
-```
-
-Even when `res.success` is `True`, good solver engineering checks the KKT conditions numerically:
-- **Unconstrained (`BFGS`):** Verify gradient norm $\|\nabla f(x^*)\|_2 < \text{gtol}$ (default $10^{-5}$).
-- **Constrained (`SLSQP`):** Check inequality feasibility $\min_i c_i(x^*) \ge -10^{-6}$ (`c(x) >= 0` in SciPy) and equality residuals $\max_j |h_j(x^*)| \le 10^{-6}$.
-
-**3. Common Pitfall & Sanity Verification**
-
-- **Pitfall:** Checking only `res.fun` or assuming `minimize` raises an exception when constraints are infeasible! `SLSQP` returns `res.success == False` with `res.message = "Positive directional derivative for linesearch"` or `"Inequality constraints incompatible"` alongside an infeasible `res.x`.
-- **Sanity check:** Print `res.success, res.status, res.nit, res.nfev` and verify all constraints at `res.x` explicitly in Python.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="Multi-Start Loop in Python">
-Write a 6-line Python loop running `SLSQP` from $10$ random initial seeds inside $[0, 5]^2$ and keeping the best feasible solution.
-<ExpandableSolution>
-
-```python
-rng = np.random.default_rng(42)
-best = None
-for _ in range(10):
-    x0 = rng.uniform(0, 5, size=2)
-    r = minimize(obj, x0, method="SLSQP", bounds=[(0, 5), (0, 5)], constraints=cons)
-    if r.success and (best is None or r.fun < best.fun):
-        best = r
-```
-
-**1. Core Principle: Basins of Attraction in Nonconvex NLP**
-
-`SLSQP` (Sequential Least Squares Programming) builds a local quadratic approximation of the Lagrangian and linearizes constraints at each iterate $x_k$:
-
-$$
-\min_{p} \; \nabla f(x_k)^T p + \frac{1}{2} p^T B_k p \quad \text{s.t.} \quad c(x_k) + J_c(x_k) p \ge 0.
-$$
-
-Because it only follows local derivatives downhill (via an $L_1$ exact penalty merit function), it converges to whichever local KKT stationary point lies in the **basin of attraction** of `x0`. In `nonconvex_pyomo_ipopt.py`, $f(x) = 0.12 x^2 + 1.1 \cos(1.6 x) + 0.15 x + 1.5$ has multiple local valleys created by $\cos(1.6x)$: starting at $x_0 = -0.5$ vs. $x_0 = +1.9$ can land in two completely different local minima. Sampling $10$ seeds across $[0, 5]^2$ explores multiple basins and keeps the lowest converged value.
-
-**2. Line-by-Line Code Walkthrough**
-
-1. `rng = np.random.default_rng(42)`: Fixes the PRNG seed for deterministic reproducibility across runs.
-2. `x0 = rng.uniform(0, 5, size=2)`: Draws a 2D starting vector strictly inside the box $[0, 5]^2$.
-3. `r = minimize(...)`: Runs `SLSQP` locally from `x0` honoring both box `bounds` and nonlinear `constraints`.
-4. `if r.success and (best is None or r.fun < best.fun)`: Critically gates on **`r.success` first**, ensuring a failed/infeasible run with an artificially low objective (e.g., violating a cost-raising constraint) never overwrites a valid feasible solution!
-
-**3. Common Pitfall & Sanity Verification**
-
-- **Pitfall:** Writing `if best is None or r.fun < best.fun:` without `r.success`! On infeasible starts, `SLSQP` often stops at a point violating $c(x) \ge 0$ where `r.fun` is smaller than any feasible point.
-- **Sanity check:** After the loop, verify `best is not None` (at least one seed converged) and check how many distinct local optima `np.round(r.x, 3)` appeared across the $10$ starts.
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Intermediate" title="SciPy Box Bounds vs Constraints">
-How should you encode $0 \le x_1 \le 10$ in `scipy.optimize.minimize`—as a general `ineq` constraint or via `bounds=[(0, 10)]`?
-<ExpandableSolution>
-
-Encode simple variable intervals via **`bounds=[(0, 10)]`** rather than general `ineq` constraint dictionaries.
-
-**1. Core Principle: Active-Set Projection vs. Nonlinear Jacobian Rows**
-
-Mathematically, $0 \le x_1 \le 10$ represents two linear inequalities, yet `SLSQP` and `L-BFGS-B` treat `bounds` through a completely different numerical path than `constraints`:
-- **Via `bounds=[(0, 10)]`:** Solvers enforce box bounds directly via coordinate clamping / projected-gradient Cauchy points inside the QP subproblem. This adds **zero rows** to the constraint Jacobian $J_c$, requires **zero finite-difference perturbations** on the bounds, and guarantees $0 \le x_1^{(k)} \le 10$ strictly at every trial evaluation.
-- **Via `ineq` constraints (`x[0]` and `10 - x[0]`):** `SLSQP` treats them as arbitrary *nonlinear* functions $c(x) \ge 0$! It appends $2$ extra rows to the Jacobian, estimates their derivatives numerically at every iteration, enlarges the internal QP subproblem, and allows **infeasible intermediate line-search steps** ($x_1 < 0$ or $x_1 > 10$).
-
-**2. Code & Dimension Comparison**
-
-For $n$ variables each having $[l_j, u_j]$:
-
-```python
-# Recommended: O(n) box bounds handled natively
-res = minimize(f, x0, method="SLSQP", bounds=[(0, 10), (0, 5)])
-```
-
-Passing `bounds` keeps the general constraint count $m = 0$ (or limited strictly to coupled constraints like $x_1 + x_2 \le 12$), reducing the linear algebra cost of every QP step from $O((n + 2n)^3)$ down to $O(n^3)$ for box-constrained problems.
-
-**3. Common Pitfall & Sanity Verification**
-
-- **Pitfall:** Passing `bounds=[(0, 10)]` to `method="BFGS"`! `BFGS` is strictly unconstrained and silently ignores `bounds` (emitting a `RuntimeWarning`); use `method="L-BFGS-B"` (smooth box-constrained) or `method="SLSQP"` / `"trust-constr"` (general constraints + bounds).
-- **Sanity check:** Inspect `bounds` length—it must equal `len(x0)` (use `(None, None)` for unbounded coordinates).
-
-</ExpandableSolution>
-</Exercise>
-
-<Exercise level="Advanced" title="Log-Barrier Numerical Overflow">
-If an NLP evaluates `np.log(x[0])` during a line search that temporarily steps to `x[0] = -0.01`, what happens?
-<ExpandableSolution>
-
-`np.log(-0.01)` evaluates to **`NaN`** (emitting `RuntimeWarning: invalid value encountered in log`), which immediately breaks line-search step acceptance and crashes or aborts the solver.
-
-**1. Core Principle: Line-Search Domain Violations & IEEE-754 `NaN` Propagation**
-
-During line search, iterative NLP solvers test trial steps $x_{\text{trial}} = x_k + \alpha p_k$ along a descent direction $p_k$. Even when the starting point $x_k > 0$ is valid, a full step $\alpha = 1$ (or a finite-difference perturbation $x_0 - \epsilon$ near zero) can easily overshoot into $x_0 \le 0$.
-
-In IEEE-754 floating-point arithmetic:
-1. `np.log(-0.01)` returns `nan` (and `np.log(0.0)` returns `-inf`).
-2. In the Armijo sufficient-decrease test $f(x_{\text{trial}}) \le f(x_k) + c_1 \alpha \nabla f(x_k)^T p_k$, any comparison involving `nan` evaluates to **`False`**.
-3. The line search repeatedly halves $\alpha \leftarrow \alpha / 2$ until $\alpha$ underflows below machine precision and terminates with `res.success = False` (`ABNORMAL_TERMINATION_IN_LNSRCH`).
-
-**2. Two Production Fixes (Strict Interior Bounds & Log-Reparameterization)**
-
-1. **Strict positive lower bound:** Never leave `x[0]` unbounded or even bounded at `0` when using `log(x[0])` or `sqrt(x[0])` (since `SLSQP` finite differences or `1e-16` roundoff can still touch `0`):
-   ```python
-   # Safe domain margin above zero (and away from FD perturbation 1.49e-8):
-   res = minimize(obj, x0, method="SLSQP", bounds=[(1e-6, None)])
-   ```
-2. **Smooth exponential substitution (even cleaner for unconstrained `BFGS`):** Parameterize $x_0 = e^{u_0}$ with unconstrained $u_0 \in \mathbb{R}$, so $\log(x_0) = u_0$ is completely linear and smooth across all of $\mathbb{R}$—zero domain boundaries to cross!
-
-**3. Common Pitfall & Sanity Verification**
-
-- **Pitfall:** Setting `bounds=[(0, None)]` and assuming `np.log(x[0])` is safe. At $x_0 = 0$, `np.log(0.0)` gives `-inf`, and forward finite-difference `x[0] - eps` or `x[0] = 0` inside the QP still triggers `-inf` / `NaN`.
-- **Sanity check:** Test your objective at the exact lower bound (`obj([1e-6])`) to confirm `np.isfinite(obj([1e-6]))` returns `True` before running `minimize`.
-
-</ExpandableSolution>
-</Exercise>
+- <Ref to="SOL-08" /> is about finding out what went wrong.
+- <Ref to="NLP-11" /> explains how SLSQP and IPOPT work inside.
+- <Ref to="NLP-09" /> is about proofs when there are many valleys.

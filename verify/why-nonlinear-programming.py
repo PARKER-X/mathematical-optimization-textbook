@@ -1,0 +1,80 @@
+from math import log, sqrt
+
+from book import given, same, says
+
+lines = lambda name: open(f"../code/why-nonlinear-programming/{name}.py.out", encoding="utf-8").read().splitlines()[1:]
+A, B, C, D = (90, 2), (60, 1), (40, 4), (50, 8)
+curve = lambda c, x: c[0] * log(1 + x / c[1])
+
+given("The first thousand in search", "a story")
+says("A company has # thousand USD a month for advertising. The first thousand in search ads brought # customers. So someone calculates: # thousand bring #", 20, round(curve(A, 1)), 20, round(curve(A, 1) * 20, -1))
+says("At # thousand in search ads, they get # customers, not #", 20, round(curve(A, 20)), 730)
+says("who had seen the other #", 99)
+given(r"A typical formula is $a\ln(1 + x/b)$", "a formula"), given(r"the curves $a\ln(1 + x/b)$ fit well", "a formula"), given(r"$a\ln(1 + x/b)$ grows for ever", "a formula")
+given(r"to the power $\frac{2}{3}$", "geometry")
+given(r"only $2^{2/3} \approx 1.59$ times", "computed next")
+same(round(2 ** (2 / 3), 2), 1.59)
+says("ice cream earns # USD and umbrellas #", 100, 20), says("you earn # on average and never", 60), says("you earn # *every day*", 60)
+says(r"it is $#\,(#w - #)^2$, a parabola. At $w = #$", 1600, 2, 1, 0.5)
+for w in (0, 0.25, 0.5, 1):
+    sun, rain = 100 * w + 20 * (1 - w), 20 * w + 100 * (1 - w)
+    same([(sun + rain) / 2, ((sun - 60) ** 2 + (rain - 60) ** 2) / 2], [60, 1600 * (2 * w - 1) ** 2])
+says("a corner, # valves and # pumps", 40, 20)
+says("A square floor goes from # to # in both directions. A machine should stand as close as possible to the power supply at $(#, #)$", 0, 5, 2, 2)
+says("(x_1 - #)^2 + (x_2 - #)^2", 2, 2)
+far = [(x - 2) ** 2 + (y - 2) ** 2 for x, y in [(0, 0), (5, 0), (0, 5), (5, 5)]]
+says("the four corners $(#, #)$, $(#, #)$, $(#, #)$ and $(#, #)$ it is #, #, # and #. The best corner has #. The best point is $(#, #)$ with #", 0, 0, 5, 0, 0, 5, 5, 5, *far, min(far), 2, 2, 0)
+given("with weights that add up to 1", "a formula")
+says(r"You need # tons, and each of two suppliers charges $#\sqrt{x}$", 100, 10)
+says(r"costs $# \times #\sqrt{#} \approx #$. *Everything from one* costs $#\sqrt{#} = #$", 2, 10, 50, round(20 * sqrt(50)), 10, 100, 100)
+says(r"from the plan $(#, #)$. Move a single ton to the other supplier. The first bill falls to $#\sqrt{#} \approx #$, and the second one is #. Together that is #", 100, 0, 10, 99, round(10 * sqrt(99), 1), 10, round(10 * sqrt(99) + 10, 1))
+says("*The same is true at* $(#, #)$", 0, 100), says("you would sit at $(#, #)$", 100, 0)
+says(r"with $x_1, x_2 \ge #$ and $x_1^2 + x_2^2 \ge #$. In words: stay at least # away", 0, 4, 2)
+says("The points $(#, #)$ and $(#, #)$ are allowed, and both have the value #. The point halfway between them is $(#, #)$, and there", 2, 0, 0, 2, 2, 1, 1)
+given("there $1^2 + 1^2 = 2$ is less than 4", "computed in the head")
+says("begins close to $(#, #)$ ends there. It never learns that $(#, #)$ exists", 2, 0, 0, 2)
+says("With the goal $x_1 + #x_2$ they are not. Whoever starts near $(#, #)$ ends with #, although # is possible", 1.1, 0, 2, 2.2, 2)
+
+out = [r.split() for r in lines("budget")]
+given("## Spending 20 thousand", "the budget")
+s = lambda x: 100 * x * x / (x * x + 25)
+given(r"wins $100\,\frac{x^2}{x^2 + 25}$ customers", "a formula")
+given(r"*A budget of 5.* All in one city wins $100 \times \frac{25}{50} = 50$. Half in each wins twice $100 \times \frac{6.25}{31.25} = 20$, so 40", "computed next")
+same([s(5), round(s(2.5), 9), round(2 * s(2.5), 9)], [50, 20, 40])
+given(r"*A budget of 10.* All in one city wins $100 \times \frac{100}{125} = 80$. Half in each wins $50 + 50 = 100$", "computed next")
+same([s(10), 2 * s(5)], [80, 100])
+given(r"one city wins $\frac{T^2}{T^2 + 25}$ and two win $\frac{2T^2}{T^2 + 100}$. They are equal if $T^2 + 100 = 2(T^2 + 25)$, so $T^2 = 50$ and $T \approx 7.1$", "computed next")
+same([round(sqrt(50), 1), round(s(sqrt(50)), 6)], [7.1, round(2 * s(sqrt(50) / 2), 6)])
+says("At a budget of # the best plan is $(#, #)$ and at # it is $(#, #)$", 7.0, 7, 0, 7.2, 3.6, 3.6)
+for total, share in ((7.0, 7.0), (7.2, 3.6)):
+    best = max((s(i / 100) + s(total - i / 100), i / 100) for i in range(round(total * 100) + 1))
+    same(max(best[1], total - best[1]), share)
+says("Juice from two farms has # and # percent sugar", 10, 2)
+says(r"the sugar is $#a + #b$ liters", 0.1, 0.02)
+says(r'"at most # percent" is linear too: $#a + #b \le #(a + b)$', 6, 0.1, 0.02, 0.06)
+says("give the next # USD to the channel where", 100)
+says("find # customers. All in search gives #, and all in social #", float(out[5][2]), round(float(out[6][-1])), round(float(out[7][-1])))
+same([float(out[5][1]), round(curve(A, 20), 2), round(curve(B, 20), 2)], [float(out[5][2]), 215.81, 182.67])
+says("The next # USD would bring the same everywhere, about # customers", 100, 0.7)
+says("Even their first # USD bring less, #", 100, float(out[4][-1]))
+same(round(0.1 * 50 / 8, 2), 0.62)
+says("the first # USD bring little everywhere, and only # thousand", 100, 10)
+given(r'"At least 30 percent of the money for search" looks like a ratio, $\frac{x_1}{x_1 + x_2} \ge 0.3$', "a rule")
+says(r"$#x_1 - #x_2 \ge #$", 0.7, 0.3, 0)
+given(r"never more than $\frac{1}{8}Mh^2$", "from the proof"), given(r"$g(x) = \frac{M}{2}(x - p)(q - x)$. It is also 0 at the ends", "a formula")
+says("At both ends $e = #$", 0), given(r"$(g - e)'' = -M - f'' \le 0$. A function that bends down and is 0 at both", "a formula")
+given(r"$\frac{M}{2} \cdot \frac{h}{2} \cdot \frac{h}{2} = \frac{1}{8}Mh^2$", "computed in the head")
+loss = {int(r.split()[0]): float(r.split()[-1]) for r in lines("pieces")[1:]}
+says("it loses # customers. With two it loses #, and", round(loss[1]), round(loss[2], 1))
+assert 0.5 < loss[8] < 0.6
+
+r55, r100 = curve(A, 5) + curve(B, 5), curve(A, 10)
+says("spends # thousand USD each on search and social. An analyst measures what the next thousand would bring: # customers in search and # in social", 5, round(90 / 7, 1), 60 / 6)
+says(r"$# \times # - # \times # \approx #$ customers", 5, 12.9, 5, 10, round(5 * 90 / 7 - 50))
+says("With # and #, they had # customers. With # and #, they have #. They lose #", 5, 5, round(r55), 10, 0, round(r100), round(r55 - r100))
+says("The last one taken was worth # customers, not #", round(curve(B, 1)), 10)
+step = curve(A, 5.5) + curve(B, 4.5)
+says("Then the plan is # and #, and the gain is almost # customer", 5.5, 4.5, 1)
+assert 0.9 < step - r55 < 1
+says("between # and # thousand knows nothing about #. The formula will give a number for # anyway", 4, 6, 15, 15)
+says("to a size near #", 1), says("what the next # USD bring in each", 100), says("jump from # to # thousand", 5, 15)

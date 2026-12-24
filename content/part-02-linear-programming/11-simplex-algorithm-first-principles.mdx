@@ -88,7 +88,10 @@ In the picture of the workshop's plans, each of our three plans was a corner: (0
 Take a problem with $m$ equations in $n$ variables, slacks included, and write it as
 
 $$
-\text{maximize } c^T x \quad \text{subject to} \quad Ax = b, \quad x \ge 0.
+\begin{aligned}
+\text{maximize } & c^T x \\
+\text{subject to } & Ax = b, \quad x \ge 0.
+\end{aligned}
 $$
 
 For the workshop $m = 2$ and $n = 4$. We assume that no equation is a combination of the others. That always holds when each row has a slack of its own.
@@ -159,7 +162,7 @@ $$
 
 <EquationBlock
   label="reduced-cost"
-  tex="Z = y^T b + \sum_{j \text{ nonbasic}} \bar{c}_j\, x_j, \qquad \bar{c}_j = c_j - y^T A_j"
+  tex="\begin{aligned} Z &= y^T b + \sum_{j \text{ nonbasic}} \bar{c}_j\, x_j, \\ \bar{c}_j &= c_j - y^T A_j \end{aligned}"
   caption="The objective, written with the nonbasic variables. It holds for every x with Ax = b."
 />
 

@@ -82,7 +82,7 @@ says("a valve column is $(#, #)$, and its steepness", 24, 12)
 given(r"$480/\sqrt{721} \approx 17.9$", "worked out in the next line")
 same([1 + 24**2 + 12**2, round(480 / sqrt(721), 1)], [721, 17.9])
 said = open("../code/advanced-linear-programming/check_revised.py.out", encoding="utf-8").read().splitlines()[-1]
-says("the better rule needs # steps instead of #", int(said.split("cost,")[1].split()[0]), int(said.split("HiGHS,")[1].split()[0]))
+says("the better rule needs # steps instead of #", int(said.split("cost,")[1].split()[0]), int(said.split()[0]))
 
 # --- The dual simplex method
 says(r"a new limit $x_2 \le #$. Write it with a slack: $x_2 + s_3 = #$", 10, 10)
@@ -190,7 +190,64 @@ says(r"that $x \le #$ and $y \le #$, then $x + #y$ is at most #, and $z$ is at l
 says("sets such a variable to # for a moment, then to #", 0, 1)
 
 # --- Practice and product
-given("removes 80 percent", "an example")
 given("do not read 2.9999999 as 2", "an example")
 says('The planner types "# casings"', 10)
 says("With # casings you make # valves more and # pumps less. The profit falls from # USD to # USD. # assembly hours are now free. Each casing you can still get is worth # USD", 10, 45 - 40, 20 - 10, 2600, 2300, 80 - 45 - 2 * 10, 30)
+
+# --- What the review added
+def printed(name):
+    return open(f"../code/advanced-linear-programming/{name}.py.out", encoding="utf-8").read()
+
+
+says("The figure eliminates row and column # first", 1)
+rho = np.linalg.solve(np.array([[2, 1, 0], [1, 2, 0], [0, 1, 1]]).T, [0, 0, 1])
+same(rho, [1 / 3, -2 / 3, 1])
+says(r"B = \begin{bmatrix} # & # & # \\ # & # & # \\ # & # & # \end{bmatrix}. $$ We want the third row", 2, 1, 0, 1, 2, 0, 0, 1, 1)
+says(r"are $#\rho_1 + \rho_2 = #$ for the valves, $\rho_1 + #\rho_2 + \rho_3 = #$ for the pumps, and $\rho_3 = #$. So $\rho = (#, #, #)$", 2, 0, 2, 0, 1, third, -2 * third, 1)
+says("The columns of the idle hours are $(#, #, #)$ and $(#, #, #)$. Their entries are $#$ and $#$", 1, 0, 0, 0, 1, 0, third, -2 * third)
+says("where $e_r$ has a # in position $r$", 1)
+given("the basic variable of row $r$ must become 1, and the columns of all other basic variables 0", "the definition of a tableau row")
+
+found = printed("bounds").splitlines()
+steps, flips = [int(word) for word in found[4].replace(",", " ").split() if word.isdigit()][1:]
+small, large = [int(word) for word in found[5].replace(",", " ").split() if word.isdigit()]
+says("In the second problem # products have an upper bound each. Of the # steps, # are flips", 200, steps, flips)
+says("And the basis has # rows instead of #", small, large)
+
+given(r"Suppose there are a plan $\hat{x} > 0$ and prices $\hat{y}$ with $\hat{s} = c - A^T\hat{y} > 0$. Then for every $\mu > 0$", "zeros of the definition")
+given(r"$Ax = b$ and $x \ge 0$. Suppose there are a plan", "zero of the definition")
+given(r"Because $\hat{s}_j > 0$, each term", "zero of the definition")
+given("A single equation such as $x_1 + x_2 = 0$", "an example")
+same([x for x in linprog([1, 1], A_eq=[[1, 1]], b_eq=[0], method="highs").x], [0, 0])
+
+x, w, sx, sw = 20, 20, 25, 75
+says("One step for the workshop with # pumps", 40)
+says("minimize $#x$ subject to $x + w = #$. We start at $x = #$ and $w = #$, in the middle. For the prices take $s_x = #$ and $s_w = #$", -50, 40, x, w, sx, sw)
+says("a pump place costs # USD, a pump earns # USD, and the difference is # USD", sw, 50, sw - 50)
+says(r"The products are $# \times # = #$ and $# \times # = #$. Their sum, #, is the gap: the profit is # USD, and the bill for the places is $# \times # = #$ USD. The average product is #. We aim for #",
+     x, sx, x * sx, w, sw, w * sw, x * sx + w * sw, 50 * x, 40, sw, 40 * sw, (x * sx + w * sw) / 2, 400)
+same(40 * sw - 50 * x, x * sx + w * sw)
+dx, ds = np.linalg.solve([[sx, x], [-sw, w]], [400 - x * sx, 400 - w * sw])
+says(r"The sum $x + w$ must stay #", 40)
+says(r"#\,\Delta x + #\,\Delta s &= # - # \\ #\,\Delta x + #\,\Delta s &= # - #", sx, x, 400, x * sx, -sw, w, 400, w * sw)
+says(r"$#\,\Delta x = #$. So $\Delta x = #$ and $\Delta s = #$", sx + sw, w * sw - x * sx, dx, ds)
+says("$x = #$, $w = #$, $s_x = #$ and $s_w = #$. All are above zero, so the full step is allowed. The products are # and #, and the gap has fallen from # to #",
+     x + dx, w - dx, sx + ds, sw + ds, (x + dx) * (sx + ds), (w - dx) * (sw + ds), 2000, (x + dx) * (sx + ds) + (w - dx) * (sw + ds))
+says(r"Neither product is #, although we aimed for it. The reason is the term that we dropped: $\Delta x\,\Delta s = #$ in the first product and $+#$ in the second", 400, dx * ds, -dx * ds)
+same([400 + dx * ds, 400 - dx * ds], [(x + dx) * (sx + ds), (w - dx) * (sw + ds)])
+says("corrects for the dropped products, the # of our example", -dx * ds)
+
+path = [line.split() for line in printed("interior_point").splitlines() if line.strip()[:1].isdigit() and "rows" not in line]
+says("is not a plan: # valves and # pumps do not fit", float(path[0][1]), float(path[0][2]))
+says("After four steps the numbers are close to # and #", round(float(path[4][1])), round(float(path[4][2])))
+
+rows, columns, entries = [int(word) for word in printed("read_log").splitlines()[1].replace(";", " ").split() if word.isdigit()]
+says("Here is the log of HiGHS for a model with # products", columns)
+says("# rows, # columns and # entries, although a full matrix would have #", rows, columns, entries, rows * columns)
+says("The entries of the matrix lie between # and #", 1, 8)
+says("the right-hand sides go up to $#^{#}$, and the bounds to $#^{#}$", 10, 8, 10, 6)
+says("# of the # rows are gone, and # columns", 19, rows, 4)
+assert "rows 16(-19); columns 36(-4)" in printed("read_log")
+given("removes 80 percent of your model", "an example")
+says("*Steps.* # steps, and at the end", int(printed("read_log").split("iterations:")[1].split()[0]))
+says("The pumps have the bound # as a bound", 10)

@@ -144,14 +144,42 @@ The interactives do not contain answers. They compute them with the algorithms i
 | `standard-form.ts` | Any problem as equations in variables of zero or more, one rule at a time, with the way back, and the point of every basis |
 | `dual-simplex.ts` | From the old best basis to the new one after right-hand sides have changed |
 | `central-path.ts` | The way of an interior-point method through a region, one point for each size of the barrier |
+| `presolve.ts` | A smaller problem with the same best value, one reduction at a time |
+| `elimination.ts` | The entries that appear when a sparse matrix is eliminated in a given order |
 | `penalty.ts` | The big-M problem of a problem, and its best plan for every size of the penalty |
+| `closest.ts` | The point of a polygon that is closest to a given point |
+| `contour.ts` | Lines of equal value of a function of two variables, for drawing |
 | `cost-curve.ts` | The best plan and value of a problem as one cost, or a mix of costs, changes |
 | `value-curve.ts` | How the best value changes with one right-hand side, and over which range a shadow price holds |
 | `dual.ts` | The dual of any problem, also with variables that may be negative, and which parts make up the gap between a plan and prices |
 | `plane.ts` | Corners and region of a problem with two variables |
+| `polyhedron.ts` | Corners, edges and faces of a region in space, in ordinary decimals |
 | `branch-and-bound.ts` | Whole-number problems, with the full search tree |
+| `classic-models.ts` | Small knapsack, covering, packing, facility and lot sizing problems, with their best plans and bounds |
+| `cuts.ts` | Cuts for whole numbers from a mix of limits, rounded down |
+| `curve-models.ts` | Five models with switches for a cost curve of four straight pieces |
 | `min-cost-flow.ts` | Cheapest flow through a network with capacities |
-| `smooth.ts` | Gradient descent, Newton's method and the closest point under a linear limit, in ordinary decimals |
+| `smooth.ts` | Gradient descent with several step rules, momentum, Newton's method and the closest point under a linear limit, in ordinary decimals |
+| `curvature.ts` | Reads a formula and finds by rules whether it is convex, as CVXPY does |
+| `forces.ts` | Which walls push back against a pull in a plane, and the force that is left |
+| `valleys.ts` | The lowest point of a wavy curve with proof: bowls below it, box by box |
+| `walls.ts` | Four ways to minimize a bowl behind a round wall: penalty, learned price, barrier, straight models |
+| `advisor.ts` | From the features of a decision to a class of model, a method and what it can promise |
+| `push-flow.ts` | Pushing flow by hand: open routes, routes that take flow back, and the cut at the end |
+| `turns.ts` | Customers who share a few workers, with three rules for who is next |
+| `detective.ts` | The smallest conflict, soft limits, a box and a check in words for a broken model |
+| `slope-error.ts` | The error of a slope that is guessed from two values, for every step |
+| `stop-rules.ts` | A search over depot sites that stops at a proof, a gap or a number of steps |
+| `five-ways.ts` | One model in five libraries, line by line, for the figure that compares them |
+| `tools.ts` | From the facts of a project to a modeling language and an engine |
+| `tours.ts` | A round tour through 40 stops, made shorter by three simple methods |
+| `rivals.ts` | Two players with two moves each, and plans with two goals |
+| `chain.ts` | Chains of chance, and the best decisions in them |
+| `stages.ts` | A box with limited room and a van that gets older, solved from one stage to the next |
+| `decompose.ts` | Cutting patterns found one at a time by their prices, and a later cost learned line by line |
+| `futures.ts` | Machines bought today for a demand that shows tomorrow: the best plan over several futures |
+| `schedule.ts` | Jobs one after the other on one machine: four goals, and the rule that is best for each |
+| `stock.ts` | A shop that orders again when its stock is low, run day by day with random customers and trucks |
 | `queue.ts` | Queues with random arrivals: the long run from balance equations, and the same queue run event by event |
 | `workshop.ts` | The Apex workshop problem, with prices and ranges for its hours |
 | `notation.ts`, `explain.ts` | Read a problem as the reader types it, and say in words why each step was taken |

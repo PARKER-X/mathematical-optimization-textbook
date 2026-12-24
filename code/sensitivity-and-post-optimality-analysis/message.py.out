@@ -1,0 +1,14 @@
+# Saved by "npm run code". Do not edit. 2b8698c18417bbb8
+100 machining and 80 assembly hours:
+  Assembly is the bottleneck. One more hour would bring 20 USD,
+  for up to 120 more hours.
+  With all of them you would make 0 valves and 100 pumps.
+100 machining and 200 assembly hours:
+  Machining is the bottleneck. One more hour would bring 10 USD,
+  for up to 300 more hours.
+  With all of them you would make 200 valves and 0 pumps.
+  One hour less would cost 50 USD.
+170 machining and 80 assembly hours:
+  Assembly is the bottleneck. One more hour would bring 40 USD,
+  for up to 5 more hours.
+  With all of them you would make 85 valves and 0 pumps.

@@ -1,241 +1,346 @@
 ---
 id: BIG-01
-title: "Decomposition, Large-Scale Optimization & OR Reference Guide"
+title: "Column Generation: Never Write It All Down"
 slug: "decomposition-and-large-scale-optimization"
-description: "Scaling to millions of variables: Dantzig-Wolfe decomposition, Column Generation, Benders decomposition (Multi-Cut, Magnanti-Wong, Branch-and-Benders-Cut), Lagrangian relaxation, Branch-and-Price for VRP/Crew Pairing, and curated OR & SaaS literature."
+description: "Some models have billions of variables, and still they are solved. The trick is to write down only what matters. We add columns when they pay, add limits when they are needed, and put a price on what ties everything together."
 learningObjectives:
-  - "Explain why block-angular models decompose into Master and Subproblems."
-  - "Contrast Column Generation (Dantzig-Wolfe) with Row Generation (Benders) and implement Cutting-Stock Column Generation in Python."
-  - "Navigate the best classical Operations Research textbooks and solver references to support SaaS engineering."
+  - "Solve a problem with a huge number of columns by asking for one good column at a time."
+  - "Learn a complicated later cost line by line, and know when to stop."
+  - "Put a price on a limit, and use the result as a bound."
+  - "Decide which of these methods fits a model, and when none of them is needed."
 prerequisites:
   - "[[LP-08|title]]"
   - "[[NET-01|title]]"
 ---
 
-## 1. Divide and Conquer for Giant Models
+## Too big to write
 
-When an LP/MILP has $10$ million variables (cutting stock, vehicle routing, crew pairing) or $1{,}000$ stochastic scenarios, the full matrix may not even fit in memory. Decomposition splits the problem into a **Master Problem** and independent **Subproblems**:
-- **Column Generation (Dantzig-Wolfe):**<Cite source="dantzig-wolfe-1960" /> Starts with a small subset of variables (columns) in a Restricted Master Problem; uses dual prices $(\pi, \sigma)$ to solve a **Pricing Subproblem** that generates only profitable new columns ($\bar{c}_p < 0$).
-- **Benders Decomposition:**<Cite source="benders-1962" /> Fixes complicating integer/first-stage variables $x$ in the Master; solves continuous subproblems $y$ to generate **feasibility and optimality cuts** back to the Master.
-- **Lagrangian Relaxation:** Moves complicating constraints into the objective with dual penalties $\lambda$, decoupling hard models into fast independent subproblems optimized via **Subgradient Ascent**.
+An airline wants to assign crews to flights. One variable for each possible chain of flights that a crew could fly in a week: there are billions. A parcel service wants to choose routes. One variable per route: with 30 customers, there are already more than a billion ways to choose *who is on it*, before anyone asks for the order.
 
----
+No computer can write this down. And yet such models are solved, often to a proven optimum. How?
 
-## 2. Dantzig-Wolfe Decomposition & Column Generation
+*Look at a solution.* A linear program with 1,000 limits has a best corner with at most 1,000 variables that are not zero. All the others, billions of them, are zero. If we only knew which ones! We do not. But prices can tell us.
 
-Consider a block-angular LP with coupling constraints $\sum_{k=1}^K A_k x_k = b$ linking $K$ otherwise independent bounded polyhedra $\mathcal{P}_k = \{ x_k \ge 0 : D_k x_k = d_k \}$:
+There are three ideas in this chapter, and each uses the prices of <Ref to="LP-08" />:
 
-$$
-\min \; \sum_{k=1}^K c_k^T x_k \quad \text{s.t.} \quad \sum_{k=1}^K A_k x_k = b, \qquad x_k \in \mathcal{P}_k \quad (k = 1, \dots, K).
-$$
+- *Too many variables?* Start with a few, and ask for a new one only if it pays.
+- *Too many limits, or futures?* Start with a few, and add a limit only if it is broken.
+- *A few limits tie everything together?* Remove them, and charge a price instead.
 
-By the **Minkowski-Weyl Theorem**, every point in a bounded polytope $\mathcal{P}_k$ is a convex combination of its extreme points $\{x_{kp}\}_{p \in P_k}$:
+## The paper mill
 
-$$
-x_k = \sum_{p \in P_k} \lambda_{kp} x_{kp}, \qquad \sum_{p \in P_k} \lambda_{kp} = 1, \qquad \lambda_{kp} \ge 0.
-$$
+A mill makes rolls that are 100 cm wide, and cuts them into narrower ones. It needs
 
-Substituting into the coupling constraints yields the **Dantzig-Wolfe Master LP** over a small active subset $P_k' \subset P_k$ (the Restricted Master Problem, RMP):
+| width | 45 cm | 36 cm | 31 cm | 14 cm |
+| --- | --- | --- | --- | --- |
+| pieces | 97 | 610 | 395 | 211 |
 
-$$
-\begin{aligned}
-\min_{\lambda \ge 0} \quad & \sum_{k=1}^K \sum_{p \in P_k'} (c_k^T x_{kp}) \, \lambda_{kp} \\
-\text{s.t.} \quad & \sum_{k=1}^K \sum_{p \in P_k'} (A_k x_{kp}) \, \lambda_{kp} = b && \big(\text{dual } \pi\big) \\
-& \sum_{p \in P_k'} \lambda_{kp} = 1 \quad \forall k \in \{1, \dots, K\} && \big(\text{dual } \sigma_k\big)
-\end{aligned}
-$$
-
-To test whether any unseen extreme point $x_p \in \mathcal{P}_k$ can improve the RMP, the **Pricing Subproblem** for block $k$ solves:
-
-$$
-\min_{x \in \mathcal{P}_k} \; (c_k - A_k^T \pi)^T x - \sigma_k.
-$$
-
-- If $\bar{c}_p < 0$, append $(c_k^T x_p, A_k x_p, e_k)$ to the RMP and re-solve.
-- If $\bar{c}_p \ge 0$ for every block $k$, dual feasibility holds across all exponentially many columns and the RMP solution is **globally LP-optimal**.
-
-<Derivation title="How column generation solves the cutting-stock problem">
-<Step title="Solve the LP with a few patterns">
-A pattern $p$ cuts $a_{ip}$ pieces of width $w_i$ from one roll, and $x_p$ rolls are cut that way. Start with a few simple patterns $P'$ and solve the restricted master problem:
+A **pattern** says how one roll is cut, for example two pieces of 36 and two of 14. We want to use as few rolls as possible. The model has one variable per pattern: how many rolls are cut that way.
 
 $$
 \begin{aligned}
-\min_{x \ge 0} \;\; & \sum_{p \in P'} x_p \\
-\text{s.t.} \;\; & \sum_{p \in P'} a_{ip} x_p \ge d_i \quad \text{for all } i.
+\min\ & \textstyle\sum_p x_p \\
+\text{s.t.}\ & \textstyle\sum_p a_{ip}\,x_p \ge d_i \quad \text{for each width } i.
 \end{aligned}
 $$
 
-The dual price $\pi_i \ge 0$ of row $i$ tells what one more demanded piece of width $w_i$ would cost, measured in rolls.
+Here $a_{ip}$ is the number of pieces of the width $i$ in the pattern $p$. The model is easy. Only the list of patterns is long. This small mill has 37. A real one with 40 widths has more than anyone can list.
+
+*So start with four simple patterns,* one for each width, and find more by yourself:
+
+<PatternsViz />
+
+<Derivation title="What a new pattern is worth">
+<Step title="Prices">
+Solve the model with the few patterns that you have. The dual price $\pi_i$ says how many rolls one more piece of the width $i$ would cost. In the first plan, a piece of 36 cm is worth $\frac12$ roll, because two of them share one.
 </Step>
-<Step title="Search for a pattern worth more than a roll">
-A new pattern $a$ costs one roll and delivers pieces worth $\sum_i \pi_i a_i$, so its reduced cost is $\bar{c}(a) = 1 - \sum_i \pi_i a_i$. There can be millions of patterns, but there is no need to list them. The best one solves an integer knapsack problem over the roll width $W$:
-
-$$
-\begin{aligned}
-z^* = \max \;\; & \sum_i \pi_i a_i \\
-\text{s.t.} \;\; & \sum_i w_i a_i \le W, \\
-& a_i \in \mathbb{Z}_{\ge 0}.
-\end{aligned}
-$$
+<Step title="The test">
+A new pattern costs one roll and gives pieces worth $\sum_i \pi_i a_i$. If this is more than 1, the pattern pays. This is nothing but the reduced cost of <Ref to="LP-05" />: $1 - \sum_i \pi_i a_i < 0$.
 </Step>
-<Step title="Add it, or stop with a proof">
-The smallest reduced cost of any pattern is $1 - z^*$.
-
-- If $1 - z^* < 0$, add this pattern as a new column and go back to step 1.
-- If $1 - z^* \ge 0$, no pattern has a negative reduced cost, including all those we never wrote down. The current solution is optimal for the LP with **all** patterns.
-
-The LP may use a fractional number of rolls. Rounding up gives a valid plan. Proving the best whole number of rolls needs branching as well.
+<Step title="The search">
+We do not test all patterns. We ask for the *best* one:
+$$
+\max\ \textstyle\sum_i \pi_i a_i \quad \text{s.t.}\quad \sum_i w_i a_i \le 100,
+$$
+with whole numbers $a_i \ge 0$. This is a small knapsack problem, one of the easiest integer programs there is.
+</Step>
+<Step title="The stop">
+If even the best pattern is worth at most 1, then *no* pattern pays, including all that we never wrote down. So the plan is the best one for the complete model.
 </Step>
 </Derivation>
 
----
+The method is called **column generation**, and Gilmore and Gomory used it for exactly this problem in 1961<Cite source="gilmore-gomory-1961" />. The model with few columns is the **master**, and the search for a new one is the **pricing problem**.
 
-## 3. Worked Example & Python Column Generation (Cutting Stock)
+<WorkedExample label="price-a-pattern" title="Two patterns are enough">
+*Round 1.* The four simple patterns need $48.5 + 305 + 131.67 + 30.14 = 515.31$ rolls. The prices are $\frac12$, $\frac12$, $\frac13$ and $\frac17$. Look for something better: two pieces of 36 fill 72 cm, and two of 14 fill the rest. Worth: $2 \cdot \frac12 + 2 \cdot \frac17 = 1.286$. It pays.
 
-<WorkedExample label="price-a-pattern" title="Pricing a New Paper Roll Pattern">
-A paper mill cuts $100\text{ cm}$ master rolls into widths $w = [45, 36, 31]\text{ cm}$. Current Master duals are $\pi = [0.50, 0.40, 0.35]$. Solving the knapsack pricing subproblem $\max \; 0.50 a_1 + 0.40 a_2 + 0.35 a_3$ s.t. $45a_1 + 36a_2 + 31a_3 \le 100$:
-- Pattern $[0, 1, 2]$ uses $36 + 62 = 98 \le 100\text{ cm}$ and achieves dual value $0.40 + 2(0.35) = 1.10 > 1$.
-- Reduced cost $\bar{c} = 1 - 1.10 = -0.10 < 0 \implies$ **Add pattern $[0, 1, 2]$ to Master!**
+*Round 2.* Now 485.17 rolls. A piece of 14 has the price 0, because it comes for free with the new pattern. The best pattern is one piece of 36 and two of 31: 98 cm, worth $\frac12 + \frac23 = 1.167$.
+
+*Round 3.* Now 452.25 rolls, with the prices 0.5, 0.5, 0.25 and 0. No pattern is worth more than 1. Done, with 6 of 37 patterns.
 </WorkedExample>
 
-The program below solves the same mill from scratch, with demands of $97$, $610$ and $395$ rolls. Its first Master duals are $\left[\tfrac12, \tfrac12, \tfrac13\right]$, so it finds the same pattern with a reduced cost of $1 - \left(\tfrac12 + \tfrac23\right) = -\tfrac16$.
+<PythonCode file="patterns.py" />
 
-<PythonCode file="column_generation.py" />
+*And whole rolls?* 452.25 rolls is a bound: nobody needs fewer than 453. Rounding up gives 454. So we are at most one roll away from the best, and that is often good enough. The best is 453, as the last line shows.
 
-<NumericCheck
-  prompt="In [[#price-a-pattern]], if Master duals are pi = [0.60, 0.30, 0.25], what is the reduced cost c_bar = 1 - sum(pi_i * a_i) of pattern a = [2, 0, 0] (45*2 = 90 <= 100)?"
-  answer={-0.2}
-  hint="1 - (0.60 * 2)"
-  explanation="1 - 1.20 = -0.20 < 0, so pattern [2, 0, 0] improves the objective!"
-/>
+*You may stop early.* In each round there is a bound too. If the best pattern is worth 1.167, divide all prices by 1.167. Then no pattern is worth more than 1, so these prices are allowed for the dual of the complete model. They prove that at least $485.17 / 1.167 = 415.9$ rolls are needed.
 
----
+## Headquarters and its factories
 
-## 4. Benders Decomposition: Walkthrough & Modern Enhancements
+Many large models consist of blocks that have almost nothing to do with each other: factories, regions, products. Only a few limits tie them together, such as a common budget. Dantzig and Wolfe found that such a model can be solved like a conversation<Cite source="dantzig-wolfe-1960" />.
 
-In a two-stage model $\min_{x \in \mathcal{X}} c^T x + Q(x)$ where the recourse variables **$y$ are continuous** ($Q(x) = \min_{y \ge 0} \{ q^T y : W y \ge h - T x \}$), strong LP duality holds in the subproblem $Q(x)$, enabling the Master Problem to replace $Q(x)$ with a scalar epigraph variable $\theta$ and build an exact outer approximation from dual solutions $u^*$ (**optimality cuts** $\theta \ge (u^*)^T(h - T x)$) and dual rays $r^*$ (**feasibility cuts** $(r^*)^T(h - T x) \le 0$). *(If the subproblem $y$ contained integer variables, subproblem duality would suffer an integrality gap, requiring specialized integer or logic-based Benders extensions.)*
+<WorkedExample label="steel" title="Why a price is not enough">
+Two factories share 16 tons of steel. North earns 5 per unit and needs 1 ton for it. South earns 8 and needs 2 tons. Each can make up to 10 units.
 
-<WorkedExample title="2-Iteration Numerical Benders Walkthrough">
-A plant chooses first-stage capacity $x \in [0, 6]$ at $2$ USD per unit to serve demand $d = 5$, using internal production $y_1 \le x$ ($1$ USD/unit) and emergency outsourcing $y_2 \ge 0$ ($6$ USD/unit):
+*Headquarters tries a price for steel.*
 
-$$
-\min_{x \in [0, 6]} \; 2x + Q(x), \qquad Q(x) = \min_{y_1, y_2 \ge 0} \big\{ y_1 + 6 y_2 : y_1 + y_2 \ge 5, \; -y_1 \ge -x \big\}.
-$$
+- At 3 per ton, both earn with each unit, and both want to make 10. They ask for 30 tons.
+- At 4.50 per ton, South loses money and makes nothing. North makes 10. Only 10 tons are used.
+- At exactly 4, South does not care. It earns 0 with any amount.
 
-The subproblem dual (with $u_1 \ge 0$ on demand and $u_2 \ge 0$ on capacity) is:
+So 4 is the right price, and *still* it does not say what to do. South could make 0 or 10, and both are wrong. The best is 3, because North needs 10 tons and leaves 6. Together they earn $50 + 24 = 74$.
 
-$$
-Q(x) = \max_{u_1, u_2 \ge 0} \; 5 u_1 - x u_2 \quad \text{s.t.} \quad u_1 - u_2 \le 1, \quad u_1 \le 6.
-$$
-
-1. **Iteration 1:** Master $\min \; 2x + \theta$ s.t. $0 \le x \le 6,\, \theta \ge 0$ gives $\hat{x}^{(1)} = 0, \hat{\theta}^{(1)} = 0$ ($\text{LB}_1 = 0$). Subproblem gives $Q(0) = 30$, $\text{UB}_1 = 30$, dual $u^{*(1)} = (6, 5)$ $\implies$ **Cut 1:** $\theta \ge 30 - 5x$.
-2. **Iteration 2:** Master with Cut 1 jumps to $\hat{x}^{(2)} = 6, \hat{\theta}^{(2)} = 0$ ($\text{LB}_2 = 12$). Subproblem gives $Q(6) = 5$, $\text{UB}_2 = 17$, dual $u^{*(2)} = (1, 0)$ $\implies$ **Cut 2:** $\theta \ge 5$.
-3. **Convergence:** Master intersects $30 - 5x = 5 \implies \hat{x}^{(3)} = 5, \hat{\theta}^{(3)} = 5$ ($\text{LB}_3 = 15 = \text{UB}_3$, **$0$ gap**!).
+*The solution:* headquarters collects *proposals* and mixes them. South has proposed "nothing" and "all 10". Take 70% of the first and 30% of the second. That is 3 units.
 </WorkedExample>
 
-In production large-scale MILPs, vanilla Benders is upgraded with three key techniques:
-- **Multi-Cut Benders:** Introduce one $\theta_\omega$ per scenario $\omega$ to preserve curvature and cut Master iterations dramatically.
-- **Magnanti-Wong Pareto-Optimal Cuts:** Break dual degeneracy using an interior core point $x^0$ so every cut is undominated across $\mathcal{X}$.
-- **Single-Tree Branch-and-Benders-Cut:** Inject violated Benders cuts inside a **lazy constraint callback** on a single Branch-and-Bound tree instead of re-solving the Master MILP from scratch.
+In general, each block $k$ proposes plans. The master chooses weights for them that are not negative and add up to 1 for each block, and keeps the common limits. Its prices go back to the blocks. Each block answers with its best plan at these prices. If the new plan is better than what the weights already give, it is added. This works because *every* plan of a block with limited size is a mix of its corners. It is column generation again, and a column is a complete plan.
 
----
+A nice detail: headquarters never sees the inner limits of a factory. It only sees proposals.
 
-## 5. Lagrangian Relaxation, Branch-and-Price & SaaS Scaling
+## Learn the future line by line
 
-When a problem has an easy substructure $X$ coupled by complicating constraints $A x \ge b$, **Lagrangian Relaxation** dualizes those linking rows with $\lambda \ge 0$:
+Now the opposite case: few decisions today, and a large mess later. In <Ref to="UNC-02" />, each future added its own variables and limits. With 10,000 futures the model is enormous. But once today's decision $x$ is fixed, *each future can be solved alone*. So give the master only $x$ and a single number $\theta$, which stands for "what comes later". At first, the master knows nothing about $\theta$ and hopes for 0.
+
+<GuessViz />
+
+*Why is there a line?* For a fixed $x$, the later cost is a linear program: minimize $q^{\mathsf T}y$ with $Wy \ge h - Tx$ and $y \ge 0$. Its dual is
 
 $$
-Z_D(\lambda) = \min_{x \in X} \big\{ c^T x + \lambda^T (b - A x) \big\} \le Z^*.
+\max\ u^{\mathsf T}(h - Tx) \quad \text{s.t.}\quad W^{\mathsf T}u \le q,\ u \ge 0.
 $$
 
-- **Geoffrion's Theorem & the Integrality Property:** By **Geoffrion's Theorem (1974)**<Cite source="geoffrion-1974" />, maximizing the Lagrangian dual gives $Z_D^* = \max_{\lambda \ge 0} Z_D(\lambda) = \min \{c^T x : Ax \ge b,\; x \in \operatorname{conv}(X)\}$. When $X$ lacks the **Integrality Property** (i.e., $\operatorname{conv}(X)$ is strictly tighter than the LP relaxation of $X$, as with knapsack or scheduling subproblems), $Z_D^*$ can strictly beat the plain LP relaxation bound $Z_{\text{LP}}^*$! Conversely, if $\min_{x \in X} (c - A^T \lambda)^T x$ satisfies the **Integrality Property** (its LP relaxation already yields integer solutions for every objective, such as TUM network flows), then $\operatorname{conv}(X) = X_{\text{LP}}$ and $Z_D^* = Z_{\text{LP}}^*$ cannot improve on the standard LP bound.
-- **Projected Subgradient Ascent (Non-Monotonicity):** Maximizing the concave lower bound $Z_D(\lambda)$ uses step size $t_k = \frac{\alpha_k(\hat{Z} - Z_D(\lambda^k))}{\|b - Ax^k\|_2^2}$ (Polyak rule) and $\lambda^{k+1} = [\lambda^k + t_k(b - Ax^k)]_+$. Unlike Simplex or Benders, subgradient ascent is **not monotonic** ($Z_D(\lambda^{k+1})$ can temporarily drop even as $\lambda^k$ approaches $\lambda^*$), so always track the best bound $Z_D^{\text{best}} = \max_{j \le k} Z_D(\lambda^j)$.
+*Look where* $x$ *is.* It appears only in the goal, and not in the limits. So a dual solution $u$ that we found for one $x$ is still allowed for every other $x$. It gives a lower bound everywhere:
 
-### Branch-and-Price in VRP & Crew Scheduling SaaS
-In **Vehicle Routing (VRPTW)** and **Airline Crew Pairing**, the Master Problem is a **Set Partitioning** model choosing routes/pairings ($\sum_r a_{ir} \lambda_r = 1$), and the Pricing Subproblem is a **Resource-Constrained Shortest Path Problem (RCSPP)** solved by dynamic programming! Because branching on $\lambda_r = 0$ would let the pricing subproblem regenerate the same route, **Branch-and-Price**<Cite source="barnhart-1998" /> uses **Ryan-Foster branching**: force two customers $(i, j)$ to either share a truck (*same-route*) or never share a truck (*different-route*), enforcing both cleanly inside the pricing graph!
+$$
+\theta \ge u^{\mathsf T}(h - Tx) \quad \text{for all } x.
+$$
 
----
+At the $x$ where we found it, the bound is exact. This is the line that touches the curve. Benders published the method in 1962<Cite source="benders-1962" />, and such a line is called a **Benders cut**.
 
-## 6. Curated Classical OR Textbooks & SaaS Engineering Map
+<WorkedExample label="plant" title="Four rounds by hand">
+To build one unit costs 2. Later, 3, 5 or 9 units are needed, with equal chances. A unit from our plant costs 1, from elsewhere 6.
 
-If you want to go even deeper alongside this interactive course, here are widely used textbooks in Operations Research and optimization:
+1. *Guess* $x = 0$. All must be bought. That costs $6 \cdot \frac{3 + 5 + 9}{3} = 34$, and each unit of size would save 5. The line is $\theta \ge 34 - 5x$.
+2. The master trusts this line up to the point where it reaches 0: $x = 6.8$, for 13.60. In truth, the total is 22.93. Only the third future still wants more, so the slope is $-\frac53$. The new line is $\theta \ge 20.67 - 1.67x$.
+3. The two lines cross at $x = 4$, for 22. In truth 23.67. New line: $\theta \ge 29 - 3.33x$.
+4. The last two lines cross at $x = 5$, for 22.33. In truth also 22.33. *Done.*
 
-| Focus Area | Classic Reference | Why It Complements This Book |
-| :--- | :--- | :--- |
-| **Intro OR & Classical Models** | Hillier & Lieberman — *Introduction to Operations Research*<Cite source="hillier-lieberman" />; Winston — *Operations Research: Applications and Algorithms*<Cite source="winston" /> | Broadest encyclopedic coverage of Simplex, Transportation, Hungarian Assignment, PERT/CPM, Inventory, Queuing, and Markov Chains. |
-| **Linear & Network Optimization** | Bertsimas & Tsitsiklis — *Introduction to Linear Optimization*<Cite source="bertsimas-tsitsiklis-1997" />; Ahuja, Magnanti & Orlin — *Network Flows*<Cite source="ahuja-magnanti-orlin-1993" /> | Gold-standard first-principles geometry of LP, Duality, Network Simplex, Shortest Path, Max-Flow, and Decomposition. |
-| **Integer & Combinatorial MILP** | Wolsey — *Integer Programming*<Cite source="wolsey-2020" />; Conforti, Cornuéjols & Zambelli — *Integer Programming*<Cite source="conforti-2014" /> | Deepest treatment of Tight Formulations, Cutting Planes, TUM, Branch-and-Cut, and Branch-and-Price. |
-| **Convex & Nonlinear** | Boyd & Vandenberghe — *Convex Optimization*<Cite source="boyd-vandenberghe-2004" />; Nocedal & Wright — *Numerical Optimization*<Cite source="nocedal-wright-2006" /> | Essential for KKT theory, Interior-Point Methods, L-BFGS, SQP, and SOCP/SDP. |
-| **Inventory & Supply Chain** | Nahmias & Olsen — *Production and Operations Analysis*<Cite source="nahmias" />; Silver, Pyke & Thomas — *Inventory and Production Management in Supply Chains*<Cite source="silver-2017" /> | Best practical bridge from EOQ, Newsvendor, $(Q,R)$, Wagner-Whitin, and MEIO to real ERP/WMS software. |
-| **From Equations to SaaS** | **<Ref to="part:python-solvers..part:optimization-saas" /> of this textbook (<Ref to="SOL-01..PROD-09" as="short" />)** | Bridges mathematical models directly into SciPy/HiGHS, PuLP, Pyomo, OR-Tools, CVXPY, FastAPI, Postgres, Redis workers, and Docker. |
+The best size covers two of the three futures. This is the rule for one single chance in <Ref to="APP-01" />: one unit saves 5 if it is needed and costs 2, so build while the chance that it is needed is above $\frac25$.
+</WorkedExample>
+
+<PythonCode file="benders.py" />
+
+*If a future is impossible* for some $x$, there is no later cost. Then the dual can grow without limit, and its direction $r$ gives a different line: $r^{\mathsf T}(h - Tx) \le 0$. It does not talk about costs. It forbids this $x$ and others like it.
+
+*Three improvements that everybody uses:*
+
+- *One* $\theta$ *for each future* instead of one for the average. More lines per round, and far fewer rounds.
+- *Better lines.* Often several dual solutions are equally good at the guess, but one of them is better elsewhere. Magnanti and Wong showed how to find such a line.
+- *One tree.* If $x$ is whole, do not solve the master to the end each time. Let the solver search, and check each whole solution that it finds. If its $\theta$ is too low, add the line and go on. Most solvers offer a hook for such "lazy" limits.
+
+*A condition:* the later problem must be linear. If it contains whole numbers, the dual does not reach the true cost, and the line no longer touches the curve.
+
+## A price instead of a limit
+
+The third idea is the simplest. Six jobs must be spread over two machines. Each machine has a limited time, and each job must be done once. Without the rule "once", each machine could choose alone, and that is easy.
+
+So remove the rule, and pay for it. Each job $j$ gets a price $\lambda_j$. A machine that takes the job receives the price. Now each machine solves its own small problem. If the machines' choices happen to cover each job once, we are finished. If nobody takes a job, raise its price. If two take it, lower the price.
+
+This is called **Lagrangian relaxation**, and it is <Ref to="NLP-05" /> for whole numbers.
+
+<Theorem label="bound" title="Every price gives a bound">
+Let $z(\lambda) = \min\ c^{\mathsf T}x + \lambda^{\mathsf T}(b - Ax)$ over the easy set $X$, with $\lambda \ge 0$ for limits $Ax \ge b$. Then $z(\lambda)$ is never above the true best cost.
+</Theorem>
+
+<Proof>
+Take the true best plan $x^*$. It belongs to $X$ and satisfies $Ax^* \ge b$. So the added part $\lambda^{\mathsf T}(b - Ax^*)$ is at most 0, and the plan costs at most as much as before. And $z(\lambda)$ is the smallest value over $X$, so it is smaller still.
+</Proof>
+
+For rules with "=", such as "once", the added part is 0 for the true plan, and the price may have any sign.
+
+<PythonCode file="lagrange.py" />
+
+*Look at the last line.* The plain relaxation gives the bound 39.33. The prices give 42.00, which is the true cost. How can a price be better than the linear program? Because each machine solves its problem in *whole* numbers. We relaxed a different rule.
+
+Geoffrion showed exactly how good this bound can be<Cite source="geoffrion-1974" />: as good as a linear program over the smallest convex shape around the whole points of $X$. It follows that if the small problems have whole corners anyway, as networks do, you win nothing over the plain relaxation. *So keep the difficult part inside the small problems.*
+
+*How to move the prices.* Go in the direction of the broken rules: $\lambda \leftarrow \lambda + t\,(b - Ax)$, and set prices for "≥" back to 0 if they get negative. The function has kinks, so the bound can fall from one step to the next. Keep the best one, and make the steps $t$ smaller with time. A popular choice is
+
+$$
+t = \frac{\alpha\,(\hat z - z(\lambda))}{\lVert b - Ax \rVert^2},
+$$
+
+where $\hat z$ is the cost of the best plan so far and $\alpha$ is between 0 and 2.
+
+*And a plan?* The choices of the machines usually break the rule a little. Repair them by hand: give a job that nobody took to the cheapest machine with room. A bound from the prices and a plan from the repair, and you know how good you are.
+
+## Routes and crews: columns with whole numbers
+
+For vehicles, a column is a complete route, and the master chooses routes so that each customer is on exactly one. This model has a strong relaxation, because a route is a whole route. The pricing problem looks for a route whose customers are worth more than its cost. It is a shortest path with limits on load and time, as in <Ref to="NET-01" />, and dynamic programming solves it.
+
+If the result is not whole, we need the search tree of <Ref to="IP-06" />, with new columns in each node. This is **branch and price**<Cite source="barnhart-1998" />.
+
+<WorkedExample label="wrong" title="Going wrong: the route that comes back">
+The master chooses half of route 17. A programmer does what every book says: make two branches, with $x_{17} = 0$ and $x_{17} = 1$.
+
+In the first branch, the route is removed from the list. Then the pricing problem runs, and it finds a wonderful new route. It is route 17. The branch has changed nothing, and the program runs forever.
+
+*Forbidding one single route* inside the pricing problem is possible but ugly, and it hardly helps: a route with the same customers in a slightly different order takes its place.
+
+*The solution* by Ryan and Foster: branch on a question about *customers*. "Are customers 4 and 9 on the same truck?" In the one branch, the pricing problem treats them as one customer. In the other, it never puts both on a route. Both are easy to say, and both really change something.
+
+*The lesson:* decide about what the pricing problem understands.
+</WorkedExample>
+
+## Which one do I need?
+
+| your model | use |
+| --- | --- |
+| easy to describe objects, but too many (patterns, routes, shifts) | columns, one at a time |
+| blocks with a few common limits | proposals, or prices |
+| few decisions now, many futures or details later | lines |
+| a good bound is enough, and you have a repair | prices |
+| it fits into the solver | none of these |
+
+The last line is meant seriously. A modern solver takes models with a million variables. Always try that first.
+
+## In practice
+
+*Do not solve the pricing problem perfectly in each round.* Any pattern that pays is good. Use a quick heuristic, and the exact method only at the end, to prove that nothing is left.
+
+*Add several columns per round,* as different from each other as possible.
+
+*Expect a long tail.* The first rounds help a lot, the last ones almost nothing. Stop when the bound is close enough.
+
+*Prices jump* from round to round, and jumping prices create useless columns. Take a mix of the old and the new prices.
+
+*Start with columns that allow a plan.* Otherwise the first master is infeasible, and there are no prices. Add one very expensive column that covers everything.
+
+<CommonMistake title="Mistakes when taking models apart">
+- *Doing it too early.* First measure whether the plain model is really too slow.
+- *Wrong signs of the prices.* Test: the prices times the needs must equal the cost of the master.
+- *Stopping when the cost stops falling.* The proof is in the pricing problem, not in the master.
+- *Columns as whole numbers in the end, and calling it optimal.* The columns were found for the relaxation. The best whole plan may need others.
+- *Benders with whole numbers in the later problem.*
+- *Trusting the current bound* of the price method. It is the best one so far that counts.
+</CommonMistake>
+
+## In a product
+
+*Columns are easy to explain.* A planner understands a pattern, a route or a shift. Rules that are terrible as formulas are easy here. "No driver works two nights and then a morning" is only a question of which shifts enter the list.
+
+*Keep good columns.* Yesterday's routes are an excellent start for today.
+
+*You can always stop.* After each round there is a valid plan and, with a little work, a bound. Show both: "453 rolls or more are needed, and this plan uses 454."
+
+*Many small problems run side by side.* Each future or each vehicle type can go to its own machine. A single large model cannot be split that easily.
+
+*Count the cost of the code.* Such a method takes weeks to write, and somebody must maintain it. <Ref to="PROD-09" /> uses columns in a complete product, so you can see what is involved.
+
+## At the whiteboard
+
+*How do you solve a model with billions of variables?* I start with a few columns and solve. With the prices I search for the column with the best reduced cost. If it pays, I add it. If not, the plan is optimal for all columns.
+
+*Why is that a proof?* The prices are then allowed for the dual of the full model, and both have the same value.
+
+*Columns or cuts?* Many variables: columns. Few decisions that make the rest easy: cuts.
+
+*What does a Benders cut say?* It is a lower bound for the later cost that is exact at one point. It is allowed everywhere, because the limits of the dual do not depend on $x$.
+
+*When is a Lagrangian bound better than the linear one?* If the small problems do not have whole corners by themselves.
+
+## What to remember
 
 <ChapterSummary>
-- **Column Generation** adds profitable variables lazily via dual prices; **Benders** adds cuts lazily; **Lagrangian Relaxation** dualizes linking rows into independent subproblems.
-- **Branch-and-Price** (with Ryan-Foster branching) solves routing and crew scheduling models whose columns are far too many to list.
+- A best corner uses few variables. Prices find the ones that matter.
+- A column pays if what it gives, at current prices, is worth more than it costs.
+- When the best new column does not pay, the plan is optimal for all columns, even the unseen ones.
+- A later cost can be learned with lines that touch it from below.
+- Every price for a limit gives a bound. Keep the difficult part inside the small problems.
+- Try the plain model first.
 </ChapterSummary>
-
-<QuickCheck
-  question="In Benders Decomposition, what happens when the continuous subproblem for a candidate Master solution x_hat turns out to be infeasible?"
-  options={[
-    "The entire problem is immediately infeasible",
-    "Dual extreme rays of the subproblem generate a Benders Feasibility Cut eliminating x_hat from the Master",
-    "We switch to Gradient Descent",
-  ]}
-  correctIndex={1}
-  explanation="By Farkas' Lemma, an infeasible subproblem yields a dual ray that forms a linear cut forcing the Master away from invalid x_hat."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Pricing Subproblem Termination">
-In Column Generation for a minimization Master Problem, when can we stop generating new columns?
+<Exercise level="Beginner" title="Does it pay?">
+The mill of this chapter has the prices 0.60, 0.30, 0.25 and 0.10 for the widths 45, 36, 31 and 14. Which of these patterns can be cut, and which pay: two pieces of 45; one each of 45, 36 and 31; one of 45, one of 36 and one of 14?
+
 <ExpandableSolution>
-
-**Step-by-Step Derivation:**
-Stop when the Pricing Subproblem proves that the minimum reduced cost satisfies $\bar{c}^* = \min_p (c_p - \pi^T a_p) \ge 0$ (within numerical tolerance $-\epsilon$). By Strong Duality, $\pi$ is then dual feasible across all exponentially many columns, certifying global LP optimality.
-
+- *Two of 45:* 90 cm, worth 1.20. It pays. The reduced cost is $1 - 1.20 = -0.20$.
+- *45, 36 and 31:* 112 cm. Too long.
+- *45, 36 and 14:* 95 cm, worth $0.60 + 0.30 + 0.10 = 1.00$. It neither pays nor hurts.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Columns vs Rows">
-Which method adds variables dynamically, and which adds constraints dynamically?
+<Exercise level="Beginner" title="Another bound">
+After some rounds, the mill needs 500 rolls, and the best new pattern is worth 1.25. What do you know about the best possible plan? What do you know if it is worth 1.01?
+
 <ExpandableSolution>
+Divide the prices by 1.25: they are then allowed, and they prove at least $500 / 1.25 = 400$ rolls. So the best is between 400 and 500.
 
-**Step-by-Step Derivation:**
-- **Column Generation (Dantzig-Wolfe)** adds **variables (columns)** dynamically via pricing subproblems.
-- **Benders Decomposition** adds **constraints (rows / cuts)** dynamically via subproblem dual multipliers and extreme rays.
-
+With 1.01, it is at least $500 / 1.01 = 495.05$, so 496 whole rolls. The plan is at most about 1% too expensive. Perhaps you may stop.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Checking Pattern Feasibility">
-In <Ref to="#price-a-pattern" /> ($W = 100\text{ cm}$, widths $[45, 36, 31]$), is pattern $[1, 1, 1]$ valid, and what is its trim waste?
+<Exercise level="Intermediate" title="A plant with one future">
+To build a unit costs 2, and exactly 5 units are needed later. A unit from the plant costs 1, from elsewhere 6. The size is between 0 and 6. Do the rounds by hand.
+
 <ExpandableSolution>
-
-**Step-by-Step Derivation:**
-Total width $= 45 + 36 + 31 = 112\text{ cm} > 100\text{ cm}$ (trim waste $= -12\text{ cm}$), so $[1, 1, 1]$ is **infeasible** and rejected by the knapsack pricing subproblem.
-
+1. $x = 0$: later cost 30, slope $-5$. Line: $\theta \ge 30 - 5x$. Bounds: 0 and 30.
+2. The master takes $x = 6$, where the line gives 0, for 12. Later cost 5, slope 0. Line: $\theta \ge 5$. The true total is 17. Bounds: 12 and 17.
+3. The lines cross at $x = 5$: $10 + 5 = 15$. In truth 15. Done.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Benders Optimality Cut Form">
-For two-stage problem $\min c^T x + \theta$ where subproblem dual objective is $u^T(h - T x)$, what is the Benders optimality cut?
+<Exercise level="Intermediate" title="A price by hand">
+Choose from three projects with the values 10, 7 and 6 and the costs 6, 4 and 4. The budget is 8. Put a price $\lambda$ on the budget. Which bound do you get for $\lambda = 1$, $1.5$ and $2$? What is the best plan?
+
 <ExpandableSolution>
+We maximize, so each price gives an *upper* bound: $8\lambda$ plus all projects with a positive value after paying $\lambda$ per unit of cost.
 
-**Step-by-Step Derivation:**
-Because the dual feasible set $\mathcal{D} = \{u \ge 0 : W^T u \le q\}$ does not depend on $x$, any optimal dual $u^*$ gives a globally valid lower bound:
-$$\theta \ge (u^*)^T (h - T x).$$
+- $\lambda = 1$: $8 + 4 + 3 + 2 = 17$.
+- $\lambda = 1.5$: $12 + 1 + 1 + 0 = 14$.
+- $\lambda = 2$: $16$, and no project is worth it.
 
+The best of these bounds is 14. *Plans:* the second and third project cost 8 and are worth 13. The first alone is worth 10. So 13 is the best plan. The linear relaxation takes the second project and two thirds of the first: $7 + 6.67 = 13.67$. Since each project alone has whole corners, prices cannot beat this bound, and with $\lambda = \frac53$ they reach it.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Branch-and-Price">
-If Column Generation solves the **LP relaxation** of an integer cutting-stock model and yields fractional $x_p$, why can't you just branch on $x_p$ using standard MILP?
+<Exercise level="Advanced" title="Whole numbers later">
+Why does the line of Benders fail if the later problem has whole numbers? Give the smallest example that you can find.
+
 <ExpandableSolution>
+Later we need $y \ge 1 - x$, at a cost of 1 per unit, with $y$ a whole number and $0 \le x \le 1$. For $x = 0.5$, we must take $y = 1$, so the later cost is 1. The linear problem says 0.5, and its line is $\theta \ge 1 - x$.
 
-**Step-by-Step Derivation:**
-Deleting a forbidden pattern column from the Restricted Master Problem does not prevent the Pricing Subproblem from noticing $\bar{c}_{\hat{p}} < 0$ and **regenerating the exact same column** on the very next pricing iteration. Instead, **Branch-and-Price** branches on problem-level structural decisions (such as Ryan-Foster co-assignment pairs in Set Partitioning) that can be enforced cleanly inside the pricing subproblem.
+*At* $x = 0.5$ the line gives 0.5 and the truth is 1. The line is still a correct bound, but it does not touch the curve. So the master can stay at $x = 0.5$ forever with a wrong cost.
 
+*And if* $x$ *is 0 or 1 only?* Then the true costs at these two points are 1 and 0, and the line hits both. In that case one can also use other lines that are exact at whole points only.
 </ExpandableSolution>
 </Exercise>
 
+## Where to go next
+
+- <Ref to="PROD-09" /> cuts material in a complete product, with columns.
+- <Ref to="BIG-06" /> finds good plans when no bound is needed.
+- <Ref to="SOL-08" /> shows how to help a solver before you take a model apart.
+
+These books go deeper. <Ref to="START-01" /> has more of them.
+
+| topic | book |
+| --- | --- |
+| models of all kinds | Hillier and Lieberman<Cite source="hillier-lieberman" />, Winston<Cite source="winston" /> |
+| linear programs and taking them apart | Bertsimas and Tsitsiklis<Cite source="bertsimas-tsitsiklis-1997" /> |
+| networks | Ahuja, Magnanti and Orlin<Cite source="ahuja-magnanti-orlin-1993" /> |
+| whole numbers | Wolsey<Cite source="wolsey-2020" />, Conforti, Cornuéjols and Zambelli<Cite source="conforti-2014" /> |
+| curves | Boyd and Vandenberghe<Cite source="boyd-vandenberghe-2004" />, Nocedal and Wright<Cite source="nocedal-wright-2006" /> |
+| stock and production | Nahmias and Olsen<Cite source="nahmias" />, Silver, Pyke and Thomas<Cite source="silver-2017" /> |
