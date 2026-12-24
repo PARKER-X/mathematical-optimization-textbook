@@ -1,0 +1,21 @@
+# Saved by "npm run code". Do not edit. 86138197646d956e
+penalty  1  (2.1944, 1.6898)  outside by 3.67102  price 0.3671  steps 5
+penalty  2  (1.6636, 1.4269)  outside by 0.80336  price 0.8034  steps 9
+penalty  3  (1.5153, 1.3424)  outside by 0.09798  price 0.9798  steps 13
+penalty  4  (1.4961, 1.3310)  outside by 0.01005  price 1.0052  steps 16
+penalty  5  (1.4941, 1.3299)  outside by 0.00101  price 1.0078  steps 19
+price    1  (1.6636, 1.4269)  outside by 0.80336  price 0.8034  steps 6
+price    2  (1.5285, 1.3501)  outside by 0.15930  price 0.9627  steps 9
+price    3  (1.5016, 1.3343)  outside by 0.03519  price 0.9978  steps 12
+price    4  (1.4957, 1.3308)  outside by 0.00795  price 1.0058  steps 14
+price    5  (1.4943, 1.3300)  outside by 0.00180  price 1.0076  steps 16
+barrier  1  (0.6873, 0.7456)  outside by 0.00000  price 3.3650  steps 5
+barrier  2  (1.3158, 1.2195)  outside by 0.00000  price 1.2799  steps 9
+barrier  3  (1.4727, 1.3171)  outside by 0.00000  price 1.0370  steps 15
+barrier  4  (1.4918, 1.3284)  outside by 0.00000  price 1.0110  steps 22
+barrier  5  (1.4937, 1.3296)  outside by 0.00000  price 1.0084  steps 28
+models   1  (3.0000, 2.0000)  outside by 9.00000  price 0.0000  steps 1
+models   2  (1.7727, 1.5909)  outside by 1.67355  price 0.4091  steps 2
+models   3  (1.5236, 1.3426)  outside by 0.12375  price 0.8904  steps 3
+models   4  (1.4938, 1.3302)  outside by 0.00104  price 1.0059  steps 4
+models   5  (1.4939, 1.3297)  outside by 0.00000  price 1.0081  steps 5

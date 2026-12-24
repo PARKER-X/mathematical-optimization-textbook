@@ -605,8 +605,20 @@
         "scipy"
       ]
     },
-    "nonlinear-optimization-algorithms-and-solvers/slsqp_constrained.py": {
-      "of": "0cb49f133fc9bf06",
+    "nonlinear-optimization-algorithms-and-solvers/ask_scipy.py": {
+      "of": "ea03fb2a0b707928",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "nonlinear-optimization-algorithms-and-solvers/four_ways.py": {
+      "of": "86138197646d956e",
+      "needs": [
+        "numpy"
+      ]
+    },
+    "nonlinear-optimization-algorithms-and-solvers/units.py": {
+      "of": "f8aaf065c7355f80",
       "needs": [
         "scipy"
       ]

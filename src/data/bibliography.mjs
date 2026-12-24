@@ -150,6 +150,8 @@ export const SOURCES = {
   "scipy-line-search": { by: "SciPy", title: "scipy.optimize.line_search", from: "SciPy documentation", url: "https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.line_search.html", read: "page", seen: "2026-12-23" },
   "liu-nocedal-1989": { by: "Dong C. Liu and Jorge Nocedal", title: "On the limited memory BFGS method for large scale optimization", in: "Mathematical Programming 45(1–3), 503–528", year: 1989, doi: "10.1007/BF01589116", read: "record" },
   "scip-home": { by: "SCIP", title: "Solving Constraint Integer Programs", from: "SCIP website", url: "https://www.scipopt.org/", read: "page", seen: "2026-12-24" },
+  "scipy-minimize": { by: "SciPy", title: "scipy.optimize.minimize", from: "SciPy documentation", url: "https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.minimize.html", read: "page", seen: "2026-12-24" },
+  "ipopt-output": { by: "COIN-OR", title: "Ipopt Output", from: "Ipopt documentation", url: "https://coin-or.github.io/Ipopt/OUTPUT.html", read: "page", seen: "2026-12-24" },
   "ipopt-home": { by: "COIN-OR", title: "Ipopt documentation", from: "COIN-OR", url: "https://coin-or.github.io/Ipopt/", read: "page", seen: "2026-12-24" },
   "gurobi-parameters": { by: "Gurobi Optimization", title: "Parameter Reference", from: "Gurobi Optimizer Reference Manual", url: "https://docs.gurobi.com/projects/optimizer/en/current/reference/parameters.html", read: "page", seen: "2026-12-24" },
   "scipy-optimize": { by: "SciPy", title: "Optimization and root finding", from: "SciPy documentation", url: "https://docs.scipy.org/doc/scipy/reference/optimize.html", read: "page", seen: "2026-12-24" },

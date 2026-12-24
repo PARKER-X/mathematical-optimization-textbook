@@ -163,6 +163,7 @@ The interactives do not contain answers. They compute them with the algorithms i
 | `curvature.ts` | Reads a formula and finds by rules whether it is convex, as CVXPY does |
 | `forces.ts` | Which walls push back against a pull in a plane, and the force that is left |
 | `valleys.ts` | The lowest point of a wavy curve with proof: bowls below it, box by box |
+| `walls.ts` | Four ways to minimize a bowl behind a round wall: penalty, learned price, barrier, straight models |
 | `queue.ts` | Queues with random arrivals: the long run from balance equations, and the same queue run event by event |
 | `workshop.ts` | The Apex workshop problem, with prices and ranges for its hours |
 | `notation.ts`, `explain.ts` | Read a problem as the reader types it, and say in words why each step was taken |
