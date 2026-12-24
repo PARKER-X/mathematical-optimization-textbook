@@ -1,0 +1,5 @@
+# Saved by "npm run code". Do not edit. 62fdc46416f397bb
+OPTIMAL in 10 hours, none faster than 10
+  cut: shelf at 0, door at 2, frame at 5
+  weld: frame at 0, door at 5, shelf at 7
+  paint: shelf at 2, door at 7, frame at 9

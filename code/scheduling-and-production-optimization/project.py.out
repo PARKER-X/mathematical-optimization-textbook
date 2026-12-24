@@ -1,0 +1,10 @@
+# Saved by "npm run code". Do not edit. 62bfe06840e1a912
+the project needs 16 days
+spare days: {'A': 0, 'B': 3, 'C': 0, 'D': 3, 'E': 0, 'F': 0}
+16 days: 0 {}
+15 days: 200 {'E': 1}
+14 days: 400 {'E': 2}
+13 days: 600 {'E': 3}
+12 days: 900 {'B': 1, 'E': 4}
+11 days: 1300 {'B': 2, 'C': 1, 'E': 4}
+10 days: 1800 {'A': 1, 'B': 2, 'C': 1, 'E': 4}

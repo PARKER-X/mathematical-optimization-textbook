@@ -1,193 +1,397 @@
 ---
 id: APP-04
-title: "Scheduling and Production Optimization"
+title: "Who Goes First?"
 slug: "scheduling-and-production-optimization"
-description: "Graham alpha|beta|gamma scheduling taxonomy, SPT/EDD/Moore-Hodgson dispatching rules, Johnson's 2-machine flow-shop algorithm, PERT/CPM & LP time-cost project crashing, disjunctive & time-indexed job-shop MILP, sequence-dependent setups, and capacitated lot-sizing."
+description: "Five jobs and one machine: which one goes first? The answer depends on what you call good. We find the best rules with a single trick, swapping two neighbors, and then meet the cases where no rule is known: many machines, projects, and shops where every job takes its own way."
 learningObjectives:
-  - "Classify scheduling problems using Graham's alpha | beta | gamma notation and choose exact polynomial rules when available."
-  - "Apply Johnson's Rule for 2-machine flow shops and PERT/CPM with LP crashing for project networks."
-  - "Formulate disjunctive Big-M, time-indexed, and setup-aware scheduling MILPs."
+  - "Choose the rule that fits a goal, and prove it by swapping two neighbors."
+  - "Find the critical path of a project, and the cheapest way to make it shorter."
+  - "Write a schedule as a model with switches, with time slots or with intervals, and know what each one is good for."
 prerequisites:
   - "[[IP-02|title]]"
   - "[[NET-01|title]]"
 ---
 
-## 1. Graham's $\alpha \mid \beta \mid \gamma$ Classification & Complexity
+## A queue at the printer
 
-In classical Operations Research, scheduling problems are classified by three fields $\alpha \mid \beta \mid \gamma$:
-- **$\alpha$ (Machine Environment):** $1$ (single machine), $P_m$ (identical parallel machines), $F_m$ (flow shop—same machine order for all jobs), $J_m$ (job shop—job-specific machine routes).
-- **$\beta$ (Constraints):** $r_j$ (release dates), $prec$ (precedence DAG), $s_{jk}$ (sequence-dependent setups), $pmtn$ (preemption allowed).
-- **$\gamma$ (Objective):** $C_{\max}$ (makespan), $\sum C_j$ (total completion time), $\sum w_j C_j$ (weighted flow time), $L_{\max}$ (maximum lateness), $\sum T_j$ (total tardiness), $\sum U_j$ (number of late jobs).
+Five jobs wait for one printing machine. All customers are here, and each asks: "When is mine ready?" You choose the order.
 
-| Problem | Rule / Algorithm | Complexity | Why It Matters in SaaS |
-| :--- | :--- | :--- | :--- |
-| $1 \parallel \sum C_j$ / $\sum w_j C_j$ | **SPT / WSPT** (Smith's Rule<Cite source="smith-1956" />) | $O(n \log n)$ | Fast ticket/compute queue prioritization |
-| $1 \parallel L_{\max}$ | **EDD** (Jackson's Rule) | $O(n \log n)$ | Minimizing worst SLA breach |
-| $1 \parallel \sum U_j$ | **Moore-Hodgson** Algorithm<Cite source="moore-1968" /> | $O(n \log n)$ | Maximizing on-time shipments |
-| $F_2 \parallel C_{\max}$ | **Johnson's Algorithm**<Cite source="johnson-1954" /> | $O(n \log n)$ | Two-stage print/pack/kitting lines |
-| $1 \mid r_j \mid \sum T_j$, $J_m \parallel C_{\max}$ | **MILP / CP-SAT** | NP-hard | Factory & job-shop scheduling engines |
+Whatever you choose, the machine is busy for the same time. So the last job always ends at the same hour. Does the order matter at all?
 
----
+Very much. If the longest job goes first, four customers wait for it. If it goes last, only one waits. Nothing was produced faster, and yet nearly everybody is happier.
 
-## 2. Classical Single-Machine Dispatching Rules
+**Scheduling** decides *who goes when*. It runs factories, operating rooms, computers and kitchens. Three questions describe nearly every case:
 
-1. **SPT & WSPT (Weighted Shortest Processing Time):** Sort jobs by descending $w_j / p_j$ (highest priority value per machine-hour first) to minimize $\sum w_j C_j$—proven optimal by a pairwise adjacent-swap exchange argument.
-2. **EDD (Earliest Due Date):** Sort jobs by ascending due date $d_j$ to minimize maximum lateness $L_{\max} = \max_j (C_j - d_j)$.
-3. **Moore-Hodgson Algorithm ($1 \parallel \sum U_j$):** Process jobs in EDD order. Whenever adding job $j$ pushes cumulative time past $d_j$, drop the single *longest* job ($p_k$ max) scheduled so far to the late pile. This maximizes the count of on-time jobs in $O(n \log n)$.
+1. *What are the machines?* One, several equal ones, or a chain of different ones.
+2. *What are the rules?* Earliest starts, an order between jobs, cleaning in between, breaks.
+3. *What is good?* An early end for all, few late jobs, the shortest total time.
 
----
+In the literature you find these three answers in a short code with two bars, $\alpha \mid \beta \mid \gamma$, that goes back to a survey by Graham and three colleagues<Cite source="graham-1979" />. For example, $1 \mid r_j \mid \sum T_j$ means: one machine, each job has its own earliest start $r_j$, and we minimize the sum of all delays.
 
-## 3. Two-Machine Flow Shop: Johnson's Algorithm ($F_2 \parallel C_{\max}$)
+## Swap two neighbors
 
-Every job $j$ must pass through Machine 1 ($a_j$ hours) and then Machine 2 ($b_j$ hours). To minimize total makespan $C_{\max}$:
-1. Find the minimum remaining duration among all $\{a_j, b_j\}$.
-2. If the minimum is on **Machine 1 ($a_j$)**, place job $j$ as **early** as possible at the front of the sequence.
-3. If the minimum is on **Machine 2 ($b_j$)**, place job $j$ as **late** as possible at the back of the sequence.
-4. Remove job $j$ and repeat until all jobs are sequenced.
+Our jobs have a length in hours, a weight that says how important they are, and a time when they are due.
 
-<WorkedExample title="Johnson's 2-Machine Flow Shop Walkthrough (Makespan = 24)">
-#### 1. Four Jobs Across CNC Milling ($a_j$) -> Coating ($b_j$)
-`J1: (5, 2)`, `J2: (1, 6)`, `J3: (9, 7)`, `J4: (3, 8)`.
-1. Global min is `J2` on $M_1$ ($a_2 = 1$) $\implies$ put **J2 first**: `[J2, _, _, _]`.
-2. Next min among `{J1, J3, J4}` is `J1` on $M_2$ ($b_1 = 2$) $\implies$ put **J1 last**: `[J2, _, _, J1]`.
-3. Next min among `{J3, J4}` is `J4` on $M_1$ ($a_4 = 3$) $\implies$ put **J4 early**: `[J2, J4, _, J1]`, leaving `J3` in slot 3: **`[J2, J4, J3, J1]`**.
-4. Simulate Gantt times (`M1` start/end, `M2` start/end):
-   - `J2`: `M1 [0, 1]`, `M2 [1, 7]`
-   - `J4`: `M1 [1, 4]`, `M2 [7, 15]`
-   - `J3`: `M1 [4, 13]`, `M2 [15, 22]`
-   - `J1`: `M1 [13, 18]`, `M2 [22, 24]` $\implies$ **$C_{\max}^* = \mathbf{24\text{ hours}}$**!
+| job | length | weight | due |
+| --- | --- | --- | --- |
+| A | 4 | 1 | 6 |
+| B | 2 | 2 | 14 |
+| C | 6 | 3 | 9 |
+| D | 3 | 1 | 7 |
+| E | 5 | 5 | 17 |
+
+There are $5! = 120$ orders. With 20 jobs, there would be more than $10^{18}$. We cannot try them all, so we need an idea. It is this: *take any order and swap two neighbors.* All jobs before them and after them keep their times. So we only have to look at two jobs.
+
+<JobOrderViz />
+
+<Theorem label="shortest" title="Shortest first">
+To minimize the sum of all end times, take the shortest job first.
+</Theorem>
+
+<Proof>
+Suppose a longer job, with the length $p$, stands right before a shorter one with the length $q < p$. Swap them. The pair starts and ends at the same time as before, so nobody else notices. The first of the two used to end after $p$ hours and now ends after $q$. The second one ends when the pair ends, as before. So the sum falls by $p - q$.
+
+As long as the order is not "shortest first", there is such a pair, and the order was not the best.
+</Proof>
+
+For our jobs, this is B, D, A, E, C, with the ends 2, 5, 9, 14 and 20. The sum is 50. In the order C, E, A, B, D it was 69.
+
+*With weights,* the same swap gives a new rule. Say $i$ with the weight $w_i$ stands before $j$. After the swap, $i$ ends later by $p_j$, and $j$ ends earlier by $p_i$. The change is
+
+$$
+w_i\,p_j - w_j\,p_i.
+$$
+
+This is negative exactly if $\frac{p_j}{w_j} < \frac{p_i}{w_i}$. So sort by *length divided by weight*. This is Smith's rule from 1956<Cite source="smith-1956" />. Here it gives B, E, C, D, A and 114.
+
+*And the due dates?* Let the **delay** of a job be its end minus its due date. We want the *worst* delay to be small. Suppose $i$ stands before $j$, although $j$ is due earlier. Before the swap, $j$ ended last of the two, at a time $t$, with the delay $t - d_j$. After the swap, $i$ ends at $t$ and is due later, so its delay is smaller. And $j$ ends earlier than before. So the worst delay did not grow. Therefore: *earliest due date first.* It gives A, D, C, B, E, and the worst delay is 4 hours.
+
+*Look at what the last rule ignores:* the lengths. And the first rule ignores the due dates. No rule is good for everything. "We work through it in order of arrival" is a rule too, and it is good for none of these goals. It is only fair.
+
+## Few late jobs
+
+Perhaps a late job is simply lost: the truck is gone, or the customer has bought elsewhere. Then one hour late is as bad as ten. We want to *count* the late jobs.
+
+The figure shows that swapping neighbors gets stuck here. The idea must be different: *if somebody has to be late, choose the one that takes the most time from the others.*
+
+<WorkedExample label="late" title="Moore's method by hand">
+Take the jobs by due date. When one would be late, throw out the longest so far. It goes to the end of the day, where it is late anyway.
+
+1. A ends at 4 and is due at 6. Fine.
+2. D ends at 7 and is due at 7. Fine.
+3. C would end at 13 and is due at 9. Too late. The longest of A, D and C is C with 6 hours. Out.
+4. B ends at 9 and is due at 14. Fine.
+5. E ends at 14 and is due at 17. Fine.
+
+The order is A, D, B, E and then C. Only one job is late. The rule for the worst delay would have had three late jobs: C, B and E.
 </WorkedExample>
 
----
+Why is it right? After each step, the method has kept *as many* jobs as possible among those seen so far, and among all such choices the one with the *shortest* total length. Nobody could have more, and nobody leaves more room for the next job. Moore published it in 1968<Cite source="moore-1968" />.
 
-## 4. Project Scheduling: PERT / CPM & LP Time-Cost Crashing
+*A warning for real life:* C now waits at the end, and tomorrow new jobs arrive. By this rule, C could wait forever. A goal that only counts forgets those who have already lost.
 
-For large engineering projects with precedence DAG $(V, E)$ (no machine contention), the **Critical Path Method (CPM)** computes:
-- **Forward Pass:** Earliest Start $ES_j = \max_{i \prec j} EF_i$ and Earliest Finish $EF_j = ES_j + p_j$, giving project duration $T^* = \max_j EF_j$.
-- **Backward Pass:** Latest Finish $LF_j = \min_{k: j \prec k} LS_k$ and Latest Start $LS_j = LF_j - p_j$.
-- **Total Float (Slack):** $TF_j = LS_j - ES_j$. Activities with $TF_j = 0$ lie on the **Critical Path**—delaying any of them delays the entire launch!
+<PythonCode file="rules.py" />
 
-### Project Crashing via Linear Programming
-If task $j$ can be accelerated by $y_j \in [0, u_j]$ days (with maximum crash bound $u_j \le p_j$ so crashed duration $p_j - y_j \ge 0$ stays non-negative) at daily overtime cost $c_j$, finding the cheapest schedule that hits deadline $D$ is a **pure LP**:
+## Several machines side by side
 
-<EquationBlock
-  tex="\begin{aligned} \min_{s \ge 0,\, y} \quad & \sum_{j} c_j y_j \\ \text{s.t.} \quad & 0 \le y_j \le u_j \le p_j && \forall j, \\ & s_k \ge s_j + (p_j - y_j) && \forall (j \prec k), \\ & s_j + (p_j - y_j) \le D && \forall j \end{aligned}"
-  caption="PERT/CPM Project Crashing LP with non-negative crashed durations u_j <= p_j (duals reveal which critical activities to expedite)."
-/>
+Now there are three equal machines, and we want everything to be done as early as possible. Even for two machines, no exact method is known that is always fast. To split numbers into two equal halves is already a hard problem.
 
----
+So use a rule, and prove how bad it can be. The simplest one: *write a list, and whenever a machine is free, it takes the next job.*
 
-## 5. Single-Machine Disjunctive MILP, Time-Indexed Models & Job-Shop Extension
+<Theorem label="list" title="A list is never worse than twice the best">
+On $m$ machines, any list ends after at most $\left(2 - \frac1m\right)$ times the shortest possible time.
+</Theorem>
 
-When multiple jobs contend for shared machines with release dates $r_j$, due dates $d_j$, or sequence-dependent setups $S_{jk}$, simple dispatching rules fail and we build an MILP. Below is the **single-machine** formulation indexed by job $j$:
-- **Precedence ($j \prec k$):** $s_k \ge s_j + p_j$.
-- **Disjunctive non-overlap on one machine:** Introduce $z_{jk} \in \{0, 1\}$ ($1$ if $j$ precedes $k$):
-  $$s_k \ge s_j + p_j + S_{jk} - M(1 - z_{jk}), \qquad s_j \ge s_k + p_k + S_{kj} - M z_{jk}.$$
-- **Time-Indexed MILP ($x_{jt} \in \{0, 1\}$):** Discretize time into slots $t = 0, \dots, T-1$ and enforce $\sum_{j} \sum_{\tau = \max(0,\, t - p_j + 1)}^t x_{j\tau} \le 1$. Eliminates Big-$M$ weakness when $T$ is moderate!
-- **Extending to a Full Job Shop ($J_m$):** Replace single-machine job variables $s_j$ with **operation-level variables $s_{j,m}$** (start time of job $j$ on machine $m$, duration $p_{j,m}$), enforce each job's internal routing order $s_{j,m'} \ge s_{j,m} + p_{j,m}$ for consecutive operations $(m \prec_j m')$, and create disjunctive binaries $z_{j,k,m} \in \{0, 1\}$ for every pair $(j, k)$ sharing machine $m$.
+<Proof>
+Look at the job that ends last. Let its length be $p$, and let $P$ be the sum of all lengths. When it started, all machines were busy, or it would have started earlier. So the others had done at most $P - p$ hours on $m$ machines, and the start was at $\frac{P - p}{m}$ or before. The end is at most
 
-<WorkedExample title="3-Job Release & Due-Date Sequence Trace (Total Tardiness = 2)">
-One bottleneck machine processes `3` jobs: `J1 (p=3, r=0, d=4)`, `J2 (p=4, r=1, d=7)`, `J3 (p=2, r=3, d=6)`.
-- **Sequence `1 -> 3 -> 2`:** `J1 (0..3, T_1=0)` $\to$ `J3 (r_3=3, 3..5, T_3=0)` $\to$ `J2 (5..9, T_2 = 9 - 7 = 2)` $\implies$ Total tardiness $= \mathbf{2\text{ hours}}$ ($C_{\max} = 9$).
-- **Sequence `1 -> 2 -> 3`:** `J1 (0..3, T=0)` $\to$ `J2 (3..7, T=0)` $\to$ `J3 (7..9, T_3 = 9 - 6 = 3 > 2)`. Notice `1 -> 3 -> 2` beats naive `1 -> 2 -> 3`!
+$$
+\frac{P - p}{m} + p = \frac Pm + \left(1 - \frac1m\right)p.
+$$
+
+The best possible time is at least $\frac Pm$, because the work must be done, and at least $p$, because this job must be done. Put both in, and you get the claim.
+</Proof>
+
+*A better list starts with the longest job.* The small ones at the end fill the gaps. With the lengths 3, 3, 3, 4, 4, 5, 5 on three machines, the list as it stands ends after 12 hours. Longest first ends after 11. The best is 9: $5 + 4$, $5 + 4$ and $3 + 3 + 3$. So the rule is good, but it is not a proof.
+
+<WorkedExample label="colleague" title="Going wrong: one more person, and it takes longer">
+Nine tasks. Some must wait: task 9 for task 1, and the tasks 5, 6, 7 and 8 for task 4.
+
+| task | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| hours | 3 | 2 | 2 | 2 | 4 | 4 | 4 | 4 | 9 |
+
+*Three people* work through the list. Whoever is free takes the first task that may start. They need 12 hours, and that is perfect: tasks 1 and 9 alone take 12.
+
+*To be faster, the boss sends a fourth person.* Now it takes 15 hours. Next, every task is made one hour shorter by better tools, with three people again. That takes 13 hours.
+
+*What happened?* With four people, task 4 starts at once. So the tasks 5 to 8 may start early, all four people take one of them, and the long task 9 has to wait. Before, it started right after task 1.
+
+*The lesson:* the list and the people were not the problem. The rule "always be busy" was. Nobody saw that task 9 is the one that matters. A rule that looks only at the present can turn an improvement into a loss.
 </WorkedExample>
 
-<PythonCode file="scheduling_milp.py" />
+Graham studied such surprises, and the bounds for them, in 1969<Cite source="graham-1969" />.
+
+<PythonCode file="machines.py" />
+
+## Two machines in a row
+
+Every part is first cut and then painted. Each machine takes one part at a time, and we want to finish early. The first machine is never the problem: it works without a pause. The trouble is that the second one *waits*.
+
+So start with parts that are quick to cut, so that the painter gets work soon. And end with parts that are quick to paint, so that little is left when the cutter is done. This is **Johnson's rule**<Cite source="johnson-1954" />:
+
+1. Find the smallest number in the table.
+2. If it is a cutting time, put this part as early as possible. If it is a painting time, as late as possible.
+3. Remove the part and go on.
+
+<WorkedExample label="johnson" title="Four parts">
+| part | 1 | 2 | 3 | 4 |
+| --- | --- | --- | --- | --- |
+| cut | 5 | 1 | 9 | 3 |
+| paint | 2 | 6 | 7 | 8 |
+
+The smallest number is 1, the cutting of part 2: first. Then 2, the painting of part 1: last. Then 3, the cutting of part 4: second. Part 3 takes the free place.
+
+| part | cut | paint |
+| --- | --- | --- |
+| 2 | 0 to 1 | 1 to 7 |
+| 4 | 1 to 4 | 7 to 15 |
+| 3 | 4 to 13 | 15 to 22 |
+| 1 | 13 to 18 | 22 to 24 |
+
+All is done after 24 hours. *Why can nobody do better?* The painter needs $2 + 6 + 7 + 8 = 23$ hours and cannot start before the first cut is ready, which takes at least 1. The worst order needs 35.
+</WorkedExample>
+
+For *three* machines in a row, no such rule is known, and the problem is hard in general. Scheduling is like that: one small step leads from a line of code to a search.
+
+## Projects
+
+A project is different. There are enough people, but some tasks must wait for others. A new product has these tasks:
+
+| task | days | after | days we can save | USD per day |
+| --- | --- | --- | --- | --- |
+| A design | 3 | – | 1 | 500 |
+| B website | 5 | A | 2 | 100 |
+| C prototype | 4 | A | 2 | 300 |
+| D photos | 2 | B, C | 0 | – |
+| E tests | 6 | C | 4 | 200 |
+| F launch | 3 | D, E | 1 | 800 |
+
+<WorkedExample label="path" title="The critical path">
+*Forward:* each task starts when the last of its predecessors ends. A at 0, B at 3, C at 3, D at 8, E at 7, F at 13. The project ends on day 16.
+
+*Backward:* how late may each task start, so that day 16 still holds? F at 13, E at 7, D at 11, C at 3, B at 6, A at 0.
+
+*The difference* is the **slack**. B and D have 3 days. A, C, E and F have none: a day lost there is a day lost for all. They form the **critical path**, and it is the *longest* path through the network: $3 + 4 + 6 + 3 = 16$.
+</WorkedExample>
+
+*Slack belongs to the path, not to the task.* B and D have 3 days *together*. If B uses them up, D has nothing left. Many projects are late because two teams spent the same three days.
+
+### Buying time
+
+What is the cheapest way to finish earlier? Let $s_j$ be the start and $y_j$ the days that we save on task $j$, with the length $p_j$. The deadline is $T$:
+
+$$
+\begin{aligned}
+\min\quad & \textstyle\sum c_j\,y_j \\
+\text{s.t.}\quad & s_k \ge s_j + p_j - y_j \\
+& s_j + p_j - y_j \le T \\
+& s \ge 0, \quad 0 \le y_j \le u_j.
+\end{aligned}
+$$
+
+This is a linear program without any whole-number variables. The first limit is there for each task $k$ that waits for a task $j$. It compares two starts, as in a network.
+
+<PythonCode file="project.py" />
+
+Read the costs from top to bottom. The first three days cost 200 each: speed up the tests. Then the path through the website becomes critical *too*. From now on, one must buy time on both paths at once, and a day costs 300, then 400. The last day costs 500: only the design is left, which lies on both paths. *Speed gets more expensive with each day,* and only the part of the money that goes to critical tasks helps. If everybody works overtime, most of it is wasted.
+
+*A trap with chance:* suppose two branches run side by side, and each ends in time with a chance of one half. Then both end in time with a chance of one quarter. A plan made of average lengths is too optimistic, always. The more branches meet, the worse it gets.
+
+## When no rule helps
+
+Earliest starts, machines that jobs need in different orders, cleaning times: here the simple rules end. We need a model, and there are three ways to write one. The question is always the same: *how do we say that two jobs may not run at the same time?*
+
+### A switch for each pair
+
+Either $j$ comes before $k$, or $k$ before $j$. Let $z_{jk}$ be 1 in the first case. With a large number $M$:
+
+$$
+\begin{aligned}
+s_k &\ge s_j + p_j - M(1 - z_{jk}) \\
+s_j &\ge s_k + p_k - M z_{jk}
+\end{aligned}
+$$
+
+Only one of the two lines has an effect. The other one is switched off by $M$. The model is short, and time can be any number. If a machine needs cleaning between $j$ and $k$, add these hours to the first line.
+
+But you know its weakness from <Ref to="IP-02" />. The relaxation sets $z = \frac12$, and then *both* lines are switched off. The figure from there shows this effect for a fixed cost.
 
 <BigMRelaxationGapViz />
 
-<NumericCheck
-  prompt="Job A (p=5) must precede Job B (p=4), and Job B must precede Job C (p=3). If Job A starts at t=0, what is the minimum possible makespan C_max?"
-  answer={12}
-  unit="hours"
-  hint="Sum the serial durations 5 + 4 + 3."
-  explanation="s_A=0 -> finishes 5; s_B=5 -> finishes 9; s_C=9 -> finishes 12."
-/>
+### A slot for each hour
+
+Let $x_{jt} = 1$ if job $j$ *starts* at the hour $t$. Then each job starts once, and in each hour at most one job is running:
+
+$$
+\sum_t x_{jt} = 1, \qquad \sum_j \sum_{\tau = t - p_j + 1}^{t} x_{j\tau} \le 1.
+$$
+
+There is no $M$, and any goal is possible, because the cost of each start is just a number. The price is size: one variable for each job and hour. With minutes instead of hours there are 60 times as many.
+
+<WorkedExample label="two" title="The same case, two bounds">
+One machine and three jobs with the lengths 3, 4 and 2. They may start at 0, 1 and 3, and they are due at 4, 7 and 6. The sum of the delays should be small.
+
+*By hand:* the order 1, 2, 3 ends at 3, 7 and 9. Only job 3 is late, by 3 hours. The order 1, 3, 2 ends at 3, 5 and 9. Job 2 is late by 2 hours. That is the best.
+
+*The two models* both find it. But their relaxations differ. With switches, the bound is 0. It says: "perhaps nobody is late". With slots, the bound is 2, so the proof is done before the search begins.
+</WorkedExample>
+
+<PythonCode file="two_models.py" />
+
+### Intervals
+
+The third way comes from a different field, **constraint programming**. You say "this is an interval", and "these intervals do not overlap". The solver does not relax anything. It *reasons*: if A cannot end before 5 and B must start by 4, then B comes first. For each decision it draws all such conclusions, and it learns from dead ends.
+
+For problems with a lot of "either this or that" and few sums of money, this is often the best tool. Here is a small **job shop**. Each product takes its own way through three machines:
+
+<PythonCode file="job_shop.py" />
+
+Ten hours, and nothing is faster. *Can you see why?* The door alone needs 7 hours, the frame 7, the shelf 7. But they get into each other's way.
+
+| situation | first try |
+| --- | --- |
+| one machine, a goal from above | the rule |
+| equal machines, end early | longest first, compare with the bound |
+| two machines in a row | Johnson's rule |
+| only "after" relations | the critical path, or a linear program |
+| delays with costs, short time grid | slots |
+| many machines, many "either or" | intervals |
+| cleaning times dominate | a tour, see <Ref to="BIG-06" /> |
+
+## In practice
+
+*Find the bottleneck first.* In most factories, one machine decides. Plan it well, and let the others follow. An hour won elsewhere is no win at all.
+
+*The lengths are wrong.* People write down what they hope. Measure for a few weeks, and plan with a little air. A schedule with no gaps is broken by the first surprise, and then all of it.
+
+*Freeze the near future.* The next hours are already prepared: the material is there and the people know. Let the solver change only what comes later.
+
+*A schedule must be changed all day.* So a quick answer beats a perfect one. Keep the old plan as a start, and let changes cost something.
+
+*Combine small jobs.* If cleaning takes long, produce several orders of the same color together. How many is the question of <Ref to="APP-01" />.
+
+<CommonMistake title="Mistakes in schedules">
+- *Every machine always busy.* This fills the floor with half-finished parts and can even take longer, as with the fourth person.
+- *One number for "good".* Few late jobs, but one customer waits for weeks.
+- *Forgotten breaks, shifts and people.* The machine is free, but nobody can run it.
+- *A huge* $M$. The sum of all lengths is always enough.
+- *Slack used twice* by two teams.
+- *Average lengths* in a project with many branches.
+</CommonMistake>
+
+## In a product
+
+*Show time from left to right,* one row per machine. This picture is called a Gantt chart, and every planner knows it. Color by order and not by status, and mark late jobs clearly.
+
+*Let people drag, and answer at once.* "If you move this here, two orders become late, and it costs 4 hours." In the figure above, each swap shows its effect before you do it. That is the feeling a planner wants.
+
+*Respect locked jobs.* The planner knows something that you do not. Plan around what is locked, and say what it costs.
+
+*Say why.* "Order 17 is late because the oven is full until Thursday." Follow the chain of jobs without a gap back from the late one, and you have the sentence.
+
+*Do not begin with everything.* A tool for a single bottleneck machine with a good picture is more useful than a plan for the whole factory that nobody trusts.
+
+## At the whiteboard
+
+*Tasks with lengths, one computer: which order gives the smallest average waiting time?* Shortest first. I prove it by swapping two neighbors: only their own times change, and the sum falls by the difference of the lengths.
+
+*Now each task has a priority.* Sort by length over weight. The same swap shows it.
+
+*Several equal machines?* That is hard in general. I take the longest first and compare with the sum divided by the number of machines. If the gap is small, I stop.
+
+*How do you say "not at the same time" in an integer program?* With a switch per pair and a limit $M$, or with a variable per start time. The first is small and weak, the second large and strong.
+
+*A project is late. Where do you add people?* Only on the critical path, and I check after each change, because the path moves.
+
+## What to remember
 
 <ChapterSummary>
-- **SPT / WSPT, EDD, Moore-Hodgson, Johnson's Rule ($F_2 \parallel C_{\max}$), and PERT/CPM** solve classical scheduling problems in polynomial time.
-- **Disjunctive Big-$M$** and **Time-Indexed MILP** handle general release dates, sequence-dependent setups, and job-shop machine contention.
+- Say what is good first. Each goal has its own best order.
+- Swapping two neighbors proves the simple rules: shortest first, length over weight, earliest due date.
+- For few late jobs, drop the longest one when you are late.
+- "Always busy" can make things slower, even with more people.
+- The critical path is the longest path. Only time saved there counts, and the path moves.
+- Switches give small models with weak bounds, slots give large ones with strong bounds, and intervals reason instead of relaxing.
 </ChapterSummary>
-
-<QuickCheck
-  question="In disjunctive constraints s_k >= s_j + p_j - M(1 - z_jk) and s_j >= s_k + p_k - M*z_jk, what does z_jk = 1 enforce?"
-  options={[
-    "Job k finishes before Job j starts",
-    "Job j finishes before Job k starts (the first constraint is active, second is relaxed)",
-    "Both jobs run simultaneously",
-  ]}
-  correctIndex={1}
-  explanation="When z_jk = 1, 1 - z_jk = 0 so s_k >= s_j + p_j holds tightly, while s_j >= s_k + p_k - M is inactive."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Precedence Constraint">
-Job 4 (duration $6$) cannot start until BOTH Job 1 (duration $3$) and Job 2 (duration $5$) finish. Write the precedence inequalities.
+<Exercise level="Beginner" title="Three computer jobs">
+Three jobs have the weights 10, 12 and 9 and the lengths 2, 4 and 3. Which order minimizes the weighted sum of the ends?
+
 <ExpandableSolution>
+Length over weight: 0.2, 0.333 and 0.333. Job 1 goes first. The other two are equal, so both orders are best.
 
-**Step-by-Step Derivation:**
-Require $s_4 \ge \max(s_1 + 3, s_2 + 5)$ using two linear inequalities:
-$$s_4 \ge s_1 + 3 \qquad \text{and} \qquad s_4 \ge s_2 + 5.$$
-If $s_1 = s_2 = 0$, Job 4 starts at $s_4 = 5$ and finishes at $C_4 = 5 + 6 = 11$ hours.
-
+*Check:* 1, 2, 3 ends at 2, 6 and 9: $10 \cdot 2 + 12 \cdot 6 + 9 \cdot 9 = 173$. And 1, 3, 2 ends at 2, 5 and 9: $10 \cdot 2 + 9 \cdot 5 + 12 \cdot 9 = 173$.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Smith's WSPT Rule">
-Three compute jobs have $(w_j, p_j)$: Job 1 $(10, 2)$, Job 2 $(12, 4)$, Job 3 $(9, 3)$. Which order minimizes $\sum w_j C_j$?
+<Exercise level="Beginner" title="Two ovens">
+Cakes need 4, 5, 6, 3 and 2 hours. There are two ovens. How early can everything be done? What does "longest first" give?
+
 <ExpandableSolution>
+*Bound:* the sum is 20, so each oven works at least 10 hours on average. *Plan:* 6 and 4 in the first, 5, 3 and 2 in the second. Both end at 10, so this is the best.
 
-**Step-by-Step Derivation:**
-Compute priority ratios $w_j / p_j$:
-- Job 1: $10 / 2 = 5.0$
-- Job 2: $12 / 4 = 3.0$
-- Job 3: $9 / 3 = 3.0$
-By WSPT, run **Job 1 first**, followed by **Job 2 and Job 3** in either order (`1 -> 2 -> 3` or `1 -> 3 -> 2` both give $10(2) + 12(6) + 9(9) = 173$ or $10(2) + 9(5) + 12(9) = 173$).
-
+*Longest first:* 6 to the first, 5 to the second, 4 to the second (9), 3 to the first (9), 2 to either one: 11. One hour more than needed.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Tight Big-M for Scheduling">
-If all jobs finish by horizon $H = 100$, what is a tight Big-$M$ for $s_k \ge s_j + p_j - M(1 - z_{jk})$?
+<Exercise level="Intermediate" title="Small limits">
+All jobs of a machine are done by the hour 100. How small can $M$ be in $s_k \ge s_j + p_j - M(1 - z_{jk})$? What changes if cleaning between $j$ and $k$ takes $c_{jk}$ hours? What if job $k$ may not start before $r_k$?
+
 <ExpandableSolution>
+With $z_{jk} = 0$ the line must allow everything: $M \ge s_j + p_j - s_k$. Here $s_j + p_j$ is the end of $j$, so at most 100, and $s_k \ge 0$. So $M = 100$ is enough.
 
-**Step-by-Step Derivation:**
-Setting $z_{jk} = 0$ requires $M \ge (s_j + p_j) - s_k$. Since $s_j + p_j \le H = 100$ and $s_k \ge 0$, the tight horizon-level constant is $M = H = 100$ (or $s_j^{\max} + p_j - r_k$ with job windows).
+*Cleaning:* $s_k \ge s_j + p_j + c_{jk} - M(1 - z_{jk})$, and now $M = 100 + c_{jk}$.
 
+*A later start:* $s_k \ge r_k$, so $M = 100 - r_k$, or $100 + c_{jk} - r_k$ with cleaning. Each pair can have its own $M$. The smaller it is, the better the bound.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Parallel Machine Load Balancing">
-Two identical machines must process jobs of durations $[4, 5, 6, 3, 2]$. What is the minimum possible makespan $C_{\max}$?
+<Exercise level="Intermediate" title="Delays without switches">
+Job 4 takes 6 hours. It may start when job 1 (3 hours) and job 2 (5 hours) are both done, and it is due at 9. Write this with linear limits, and minimize its delay. Why do you not need a whole-number variable for "late or not"?
+
 <ExpandableSolution>
+$$
+\begin{aligned}
+\min\ & T_4 \\
+\text{s.t.}\ & s_4 \ge s_1 + 3, \quad s_4 \ge s_2 + 5 \\
+& T_4 \ge s_4 + 6 - 9, \quad T_4 \ge 0.
+\end{aligned}
+$$
 
-**Step-by-Step Derivation:**
-Fluid lower bound: $C_{\max} \ge \max\{\max_j p_j, \frac{1}{2}\sum p_j\} = \max\{6, 20/2\} = 10$ hours. Partitioning $\{4, 6\}$ on Machine 1 and $\{5, 3, 2\}$ on Machine 2 achieves $10$ hours on both machines, certifying $C_{\max}^* = 10$ hours.
+With $s_1 = s_2 = 0$, job 4 starts at 5, ends at 11 and is 2 hours late.
 
+*The delay* is the larger of two numbers, and we minimize it. So $T_4$ sinks until it touches one of its two limits, and that is exactly the larger one. This works because more delay is never *good*. If you got a bonus for delays, or if you only counted the late jobs, you would need a switch.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Sequence-Dependent Setup Time">
-If switching from job $j$ to job $k$ requires $S_{jk}$ extra setup hours, how does $s_k \ge s_j + p_j - M(1 - z_{jk})$ change?
+<Exercise level="Advanced" title="Two branches and chance">
+Two branches of a project run side by side. Each takes 8 or 12 days with equal chances, independently. The end needs both. What does a plan with averages say? What is the true average, and what is it with four branches?
+
 <ExpandableSolution>
+*Averages:* each branch takes 10 days, so the plan says 10.
 
-**Step-by-Step Derivation:**
-Add $S_{jk}$ inside the active $j \prec k$ inequality and raise $M$ accordingly:
-$$s_k \ge s_j + p_j + S_{jk} - M_{jk}(1 - z_{jk}), \qquad M_{jk} \ge H + S_{jk}.$$
+*Truth:* the end is day 8 only if both are quick, with a chance of $\frac14$. Otherwise it is day 12. So the average is $\frac14 \cdot 8 + \frac34 \cdot 12 = 11$.
 
+*Four branches:* all are quick with a chance of $\frac1{16}$, so $12 - \frac{4}{16} = 11.75$. The plan with averages does not notice any of this. No branch got worse, and still the project did.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Modeling Tardiness Linearly">
-If job $j$ finishes at $C_j = s_j + p_j$ and has due date $d_j$, formulate minimizing total tardiness $\sum_j \max(0, C_j - d_j)$ without binaries.
-<ExpandableSolution>
+## Where to go next
 
-**Step-by-Step Derivation:**
-Introduce continuous epigraph variables $T_j \ge 0$ and solve:
-$$\min \sum_j T_j \quad \text{s.t.} \quad T_j \ge (s_j + p_j) - d_j, \quad T_j \ge 0 \;\; \forall j.$$
-Minimizing $T_j$ pulls every variable tight onto $\max(0, C_j - d_j)$ with zero binary variables.
-
-</ExpandableSolution>
-</Exercise>
-
+- <Ref to="CASE-01" /> plans a real factory week by week.
+- <Ref to="IP-06" /> shows how a solver searches when no rule is known.
+- <Ref to="STO-03" /> treats jobs that arrive by chance.
+- The book by Pinedo<Cite source="pinedo-2022" /> covers rules, proofs and systems.

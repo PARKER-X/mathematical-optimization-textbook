@@ -1,0 +1,7 @@
+# Saved by "npm run code". Do not edit. 5a7e4f48f6dbd8cd
+sum of ends   BDAEC 50
+weighted ends BECDA 114
+worst delay   ADCBE 4
+late jobs     ADBEC 1
+rules that were not the best: 0
+two machines: [2, 4, 3, 1] 24 best 24 worst 35

@@ -763,10 +763,30 @@
       "of": "d9b98aa9d80f4917",
       "needs": []
     },
-    "scheduling-and-production-optimization/scheduling_milp.py": {
-      "of": "a1a70b7ea41074b8",
+    "scheduling-and-production-optimization/job_shop.py": {
+      "of": "62fdc46416f397bb",
+      "cannot": "OR-Tools"
+    },
+    "scheduling-and-production-optimization/machines.py": {
+      "of": "a506454656dc75b4",
+      "needs": []
+    },
+    "scheduling-and-production-optimization/project.py": {
+      "of": "62bfe06840e1a912",
       "needs": [
-        "pulp"
+        "numpy",
+        "scipy"
+      ]
+    },
+    "scheduling-and-production-optimization/rules.py": {
+      "of": "5a7e4f48f6dbd8cd",
+      "needs": []
+    },
+    "scheduling-and-production-optimization/two_models.py": {
+      "of": "2bd4900577bad82c",
+      "needs": [
+        "numpy",
+        "scipy"
       ]
     },
     "sensitivity-and-post-optimality-analysis/highs_ranging.py": {
