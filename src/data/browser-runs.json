@@ -986,23 +986,31 @@
         "scipy"
       ]
     },
-    "the-python-optimization-ecosystem/compare_apis.py": {
-      "of": "3741acd2e2a34b18",
+    "the-python-optimization-ecosystem/arrays.py": {
+      "of": "900e87e711b3eea4",
       "needs": [
-        "pulp",
+        "numpy",
         "scipy"
       ]
     },
-    "the-python-optimization-ecosystem/cvxpy_quickstart.py": {
-      "of": "48c6fb93e85689d1",
+    "the-python-optimization-ecosystem/integers.py": {
+      "of": "1c24a75988182a90",
+      "cannot": "OR-Tools"
+    },
+    "the-python-optimization-ecosystem/one_file.py": {
+      "of": "1fc381a1a17fe4f7",
       "needs": [
-        "cvxpy",
-        "numpy"
+        "highspy",
+        "pulp"
       ]
     },
-    "the-python-optimization-ecosystem/ortools_quickstart.py": {
-      "of": "6c857fa7bf83ec94",
-      "cannot": "OR-Tools"
+    "the-python-optimization-ecosystem/one_model.py": {
+      "of": "986b20ce7b3f439a",
+      "needs": [
+        "cvxpy",
+        "pulp",
+        "scipy"
+      ]
     },
     "two-phase-simplex-and-big-m/big_m_danger.py": {
       "of": "e6b0ebccb35b5137",

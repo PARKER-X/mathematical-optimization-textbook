@@ -1,0 +1,25 @@
+# Saved by "npm run code". Do not edit. 1fc381a1a17fe4f7
+*SENSE:Minimize
+NAME          workshop
+ROWS
+ N  loss
+ L  machine
+ L  assembly
+COLUMNS
+    pumps     machine    1.000000000000e+00
+    pumps     assembly   2.000000000000e+00
+    pumps     loss      -5.000000000000e+01
+    MARK      'MARKER'                 'INTORG'
+    valves    machine    2.000000000000e+00
+    valves    assembly   1.000000000000e+00
+    valves    loss      -4.000000000000e+01
+    MARK      'MARKER'                 'INTEND'
+RHS
+    RHS       machine    9.900000000000e+01
+    RHS       assembly   8.000000000000e+01
+BOUNDS
+ LO BND       valves     0.000000000000e+00
+ENDATA
+
+CBC:   39.0 20.5 -2585.0
+HiGHS: 20.5 39.0 -2585.0
