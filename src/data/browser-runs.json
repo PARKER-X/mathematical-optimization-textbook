@@ -1213,7 +1213,7 @@
       "needs": []
     },
     "why-integer-variables/how_often.py": {
-      "of": "0120e5e4403beeee",
+      "of": "951d9ced969e6179",
       "needs": [
         "numpy",
         "scipy"

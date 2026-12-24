@@ -1,6 +1,5 @@
-# Saved by "npm run code". Do not edit. 0120e5e4403beeee
+# Saved by "npm run code". Do not edit. 951d9ced969e6179
 choices  nearest allowed  best found  average loss
-      2              26%         64%          4.6%
-      5              36%         24%          7.6%
-     10              30%         12%          4.4%
-     20              32%          8%          2.2%
+      2              30%         61%          5.2%
+      5              35%         26%          6.6%
+     20              35%         11%          1.8%

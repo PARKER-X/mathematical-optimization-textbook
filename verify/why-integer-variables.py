@@ -86,7 +86,7 @@ says("lose less than #, which is not even # percent", 9, 0.05)
 assert 9 / big[2] < 0.0005
 says(r"With $m$ limits besides $x \ge #$", 0)
 given("whether there are 20 products or 20,000", "sizes")
-says("It makes # random problems with three limits", 200)
+says("It makes # random problems with three limits", 80)
 out = [line.split() for line in open("../code/why-integer-variables/how_often.py.out", encoding="utf-8").read().splitlines()[2:]]
 shares = [[float(cell.strip("%")) for cell in row] for row in out]
 assert all(26 <= row[1] <= 36 for row in shares)  # "breaks a limit in about two of three cases"

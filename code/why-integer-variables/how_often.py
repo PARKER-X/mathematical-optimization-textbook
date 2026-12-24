@@ -2,10 +2,10 @@ import numpy as np
 from scipy.optimize import LinearConstraint, milp
 
 rng = np.random.default_rng(7)
-CASES = 200
+CASES = 80
 
 print("choices  nearest allowed  best found  average loss")
-for n in (2, 5, 10, 20):
+for n in (2, 5, 20):
     allowed = found = loss = 0
     for _ in range(CASES):
         value = rng.integers(10, 100, n)
