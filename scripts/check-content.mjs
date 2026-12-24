@@ -49,7 +49,6 @@ const WITH_EXERCISES = new Set([
  */
 const NOT_REBUILT = new Set([
  
-  "SOL-08",
   "PROD-05", "PROD-14",
 ]);
 

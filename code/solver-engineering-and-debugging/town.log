@@ -1,0 +1,25 @@
+# Not run: a real log of HiGHS 1.16.1, shortened, for 25 sites and 60 shops.
+MIP has 85 rows; 1525 cols; 3025 nonzeros; 25 integer variables (25 binary)
+Coefficient ranges:
+  Matrix  [1e+00, 2e+02]
+  Cost    [1e+00, 8e+02]
+  RHS     [1e+00, 1e+00]
+Presolve reductions: rows 85(-0); columns 1525(-0); nonzeros 3025(-0)
+
+Src  Proc. InQueue |  BestBound     BestSol        Gap  |  Cuts   LpIters
+ J       0       0 |  -inf          14820.1       Large |     0         0
+ S       0       0 |  0             11871.9     100.00% |     0         0
+ R       0       0 |  4224.43919    11672.7      63.81% |     0        85
+ S       0       0 |  4224.43919    10077.4522   58.08% |   115        85
+ S       0       0 |  4468.950683    8634.4999   48.24% |   380       160
+ S       0       0 |  4494.60194     5195.6126   13.49% |   457       200
+ S       0       0 |  4497.633387    4733.4537    4.98% |   469       210
+ L       0       0 |  4503.041416    4695.1       4.09% |   482       222
+        39       0 |  4694.746352    4695.1       0.01% |   603      9808
+
+  Status            Optimal
+  Primal bound      4695.1
+  Dual bound        4694.74635155
+  Gap               0.00753% (tolerance: 0.01%)
+  Nodes             39
+  LP iterations     9808

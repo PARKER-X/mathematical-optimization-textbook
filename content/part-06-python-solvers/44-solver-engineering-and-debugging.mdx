@@ -1,113 +1,267 @@
 ---
 id: SOL-08
-title: "Solver Engineering and Debugging"
+title: "The Model Detective"
 slug: "solver-engineering-and-debugging"
-description: "Reading solver logs, diagnosing infeasibility with IIS, fixing numerical ill-conditioning, scaling matrices, and validating solutions independently."
+description: "No plan exists. Or the profit has no limit. Or everything is optimal, and the plan is nonsense. How to find out what is wrong with a model, how to read what the solver prints, and how to make a slow model fast without fooling yourself."
 learningObjectives:
-  - "Read presolve, root LP, cutting plane, and node gap columns in MILP logs."
-  - "Diagnose infeasibility using IIS and elastic slack variables."
-  - "Fix numerical scaling issues before blaming the solver."
+  - "Find the limits that collide, and say by how much they must give way."
+  - "Find a missing limit, and mistakes that a solver cannot see."
+  - "Read a solver log, and compare two models fairly."
 prerequisites:
-  - "[[SOL-02..SOL-04]]"
+  - "[[SOL-03|title]]"
 ---
 
-## 1. Debugging Infeasibility & Ill-Conditioning
+## Monday, five in the morning
 
-When a model returns `Infeasible`:
-1. **Compute an IIS (Irreducible Infeasible Subsystem):** A minimal subset of constraints that cannot all hold simultaneously—removing any single constraint makes the subset feasible.
-2. **Elastic Slack Relaxation (Works in ANY Solver):** Add non-negative penalty slack $s_i \ge 0$ to soft/suspect constraints and minimize $\sum w_i s_i$. Any $s_i^* > 0$ pinpoints the exact conflicting business rules!
-3. **Matrix Scaling:** Keep coefficients roughly inside $[10^{-3}, 10^{6}]$ so LU factorizations stay numerically accurate.
+A bakery plans its day with a program. It bakes bread, cakes and pies. This morning the screen says one word: "Infeasible". The oven is hot, nobody knows what to bake, and the person who wrote the program is asleep.
 
-<Derivation title="Diagnosing an infeasible model in four steps">
-<Step title="Check the data and the bounds first">
-Many infeasible models are typing mistakes. Look for negative demand, for units that do not match (grams in one table, kilograms in another), and for variables whose lower bound is above their upper bound. Every variable needs
+*That word is correct and useless.* It says that no plan keeps all limits. It does not say which limits, or what to do.
 
-$$
-l_j \le u_j.
-$$
-</Step>
-<Step title="Let every suspect constraint give way">
-Add a slack $s_i \ge 0$ to each constraint and minimize the total amount by which the constraints have to give:
+There are four ways in which a model can go wrong:
 
-$$
-\begin{aligned}
-\min \;\; & \sum_i s_i \\
-\text{s.t.} \;\; & a_i^T x - s_i \le b_i \quad \text{for all } i, \\
-& s_i \ge 0.
-\end{aligned}
-$$
+| what you see | what it means | first question |
+| --- | --- | --- |
+| infeasible | no plan keeps all limits | which of them collide? |
+| unbounded | the profit can grow forever | what holds nothing back? |
+| optimal, but strange | the model is not the bakery | which rule was typed wrong? |
+| no answer | it takes too long | where is the time spent? |
 
-A row of the form $a_i^T x \ge b_i$ gets $+\,s_i$ instead, and an equation gets one slack in each direction. If the variables' own bounds agree, this model always has a solution, because a slack may be as large as it needs to be.
-</Step>
-<Step title="Read the slacks">
-The minimum $\sum_i s_i^*$ is the least total violation that any plan needs. A positive $s_i^*$ names a constraint that this solution breaks, and by how much. When several constraints conflict, the solver may be able to put the violation on another one. So the slacks show one way to repair the model, while an IIS shows a set of constraints that cannot hold together.
-</Step>
-<Step title="Say it in the words of the business">
-Turn each positive slack into a sentence that the person who entered the data understands. Suppose $s_i^* = 300$ on the capacity of the northern warehouse. The user should not see a status code, but this:
+*First of all: look at the data.* Most broken models have a broken number. A negative stock, 500 instead of 50, grams in one table and kilos in the other, a lower bound above the upper one. A few simple tests before the solve find more mistakes than all tools of this chapter.
 
-> Demand exceeds the capacity of Warehouse North by 300 units.
-</Step>
-</Derivation>
+## Try to be the detective
 
-## 2. Elastic Slack Debugger in Python
+Here is the bakery on five days. The tools do what the next sections explain. First try without them:
 
-<PythonCode file="elastic_debugger.py" />
+<DetectiveViz />
 
-## 3. Computing an IIS: Gurobi Native & Solver-Agnostic Deletion Filter
+## No plan: which limits collide?
 
-Elastic slacks show *how much* each constraint must relax, whereas an **Irreducible Infeasible Subsystem (IIS)** isolates a *minimal* set of constraints (and variable bounds) that cannot simultaneously hold. Removing any single member of an IIS restores feasibility.
+On Monday the customers want 50 breads and 40 cakes. The program has seven limits. This file holds them as a table, with one function that solves it:
 
-Gurobi can compute an IIS for LPs and MILPs itself<Cite source="gurobi-iis" /> and write it to a readable `.ilp` file:
+<PythonCode file="bakery.py" />
 
-<PythonCode file="iis_gurobi.py" />
+*The idea is what you did with the switches.* Leave out one limit. If the rest is *still* impossible, this limit was not needed for the trouble, so it stays out. If the rest is possible, the limit is part of the trouble, so put it back. Go through all of them once:
 
-**HiGHS** has an IIS function too, but its documentation says it is still under development and works for LPs only<Cite source="highs-iis" />, and PuLP offers no command for it. A **Deletion-Filter IIS** routine works with any solver. Starting from all constraints $C$, it tests dropping one constraint $c_i$ at a time: if $C \setminus \{c_i\}$ remains infeasible, $c_i$ is redundant and discarded; if removing $c_i$ restores feasibility, $c_i$ is essential to the conflict and kept.
+<PythonCode file="find_conflict.py" />
 
-<PythonCode file="iis_deletion_filter.py" />
+What remains is called an **irreducible infeasible set**, or IIS: limits that cannot hold together, and if you take out any one of them, the rest can.
 
-*(Tip: Notice how `deletion_filter_iis` clones variables unconstrained and converts finite `lowBound` / `upBound` limits into filterable `bound:...` constraints—so if `x = LpVariable("x", lowBound=6)` clashes with `Cap_X: x <= 4`, it surfaces `['Cap_X', 'bound:x>=6']` instead of leaving hidden variable bounds unexplained! A single deletion pass uses $|C|$ fast feasibility solves; for models with thousands of rows, pair it with binary-splitting / QuickXplain or run Elastic Slack Relaxation first to shrink the suspect set before filtering.)*
+<WorkedExample label="monday" title="Checking the conflict by hand">
+50 breads need $50 \cdot 2 = 100$ oven minutes, and 40 cakes need $40 \cdot 4 = 160$. Together that is 260. The oven has 240.
 
-## 4. Reading an Annotated MILP Solver Log
-
-Before tuning solver parameters or blaming performance on hardware, read the solver log across its four lifecycle phases—**Presolve**, **Root LP**, **Cuts**, and **Branch-and-Bound**. Below is an annotated **HiGHS** MILP log (for minimization):
-
-<PythonCode file="highs_milp_annotated.log" />
-
-How every key column maps across **HiGHS** (and **CBC**'s compact `After N nodes, Q on tree, <Incumbent> best solution, best possible <BestBound> (<Time> seconds)` line):
-
-- **`Nodes` (`Proc.` / `InQueue`):** Total Branch-and-Bound nodes solved (`Proc.`) and open subproblems still waiting in the queue (`InQueue`). Rising `InQueue` means branching is outpacing pruning.
-- **`Current Node` (`Src` / `Expl.`):** `Src` identifies which engine generated the update (`R` = Root LP relaxation, `C`/`H` = primal rounding/heuristic, `B` = Branch-and-Bound node), while `Expl.` tracks the fraction of the search tree closed (`0.00%` at root up to `100.00%` when `InQueue` hits `0`).
-- **`Best Bound` (`BestBound`):** The tightest proven global **lower bound** (for minimization) across all open leaf relaxations. Watching `BestBound` jump from `1142.5` (Root LP) to `1188.0` after `38` cuts proves the cuts closed significant Big-$M$ / LP slack before branching even began.
-- **`Incumbent` (`BestSol`):** The best **integer-feasible** objective found so far (`inf` until the first feasible solution at `1310`, then improved by heuristics to `1212` and branching to `1208`).
-- **`Gap %` (`Gap`):** Relative optimality gap $\frac{|\text{Incumbent} - \text{Best Bound}|}{|\text{Incumbent}|} \times 100\%$ (e.g., $\frac{1212 - 1188}{1212} \approx 1.98\%$). Once `Gap` drops below your `mip_rel_gap` tolerance, the solver stops cleanly.
-- **`Time`:** Cumulative wall-clock seconds elapsed from presolve through the current log line.
-
-## 5. Slow-MILP 5-Minute Triage Checklist
-
-When a Branch-and-Bound solve stalls with a wide `Gap %` for minutes, resist tuning obscure solver flags first—run these four structural checks in order:
-
-1. **Tighten Big-$M$ Constants:** Replace arbitrary `1e6` or `1e9` Big-$M$ links ($x_{ij} \le M y_i$) with the smallest mathematically valid upper bound per row (such as $M_{ij} = \min(\text{cap}_i, \text{demand}_j)$ or horizon end minus earliest start). Oversized Big-$M$ values wreck the root LP bound and cause ghost leakage across `1e-6` tolerances.
-2. **Add Disaggregate Linking Cuts:** Never rely solely on one aggregate capacity inequality $\sum_j x_{ij} \le \text{cap}_i y_i$ when individual flows are large—adding per-lane cuts $x_{ij} \le \min(\text{cap}_i, d_j) y_i$ blocks fractional $y_i$ solutions at the root node before branching starts.
-3. **Break Identical Symmetry:** If $K$ identical trucks, shifts, or servers produce $K!$ equivalent permutations, Branch-and-Bound wastes hours proving identical subtrees. Add lexicographic ordering constraints (such as $y_1 \ge y_2 \ge \dots \ge y_K$ or $\text{load}_1 \ge \text{load}_2$) or tie-breaking perturbations ($10^{-6} \cdot k$).
-4. **Switch Combinatorial Routing/Scheduling to CP-SAT or OR-Tools Routing:** Pure scheduling, shift-rostering, and time-window VRP models suffer from weak $O(N^2 K)$ time-indexed Big-$M$ relaxations in MILP. Porting those workloads to **OR-Tools CP-SAT** (`AddNoOverlap`, `AddCumulative`) or **`RoutingModel`** routinely turns 10-minute MILP stalls into sub-second solves.
-
-## 6. Checking the Answer of a Solver
-
-<WorkedExample title="A Warehouse That Is 99.9998% Open">
-A solver returns $y_1 = 0.999998$ and $x_1 = 500$, and the program checks whether `y_1 == 1`. The test is false, so the program treats the warehouse as closed and loses $500$ units.
-
-The solver is within its rules. It counts a value as whole if it is within a tolerance of a whole number, often $10^{-5}$ or $10^{-6}$. So check in three steps:
-
-1. Make sure that each whole-number variable is within the tolerance of a whole number.
-2. Round it.
-3. Check every limit again with the rounded values.
-
-The third step is the one that people skip. Suppose $y_1 = 0.000002$ and the model says $x_1 \le 10^7 y_1$. The solver may then ship $20$ units from a warehouse that rounds to closed. Only a check after rounding finds them.
+*Three limits, and all of them are reasonable.* That is typical. No single one is wrong. You see also what is *not* in the list: flour, staff and the shelf. Nobody has to talk about them this morning.
 </WorkedExample>
 
-*Two runs can return different plans with the same value.* If two warehouses cost the same, opening either one is optimal, and small things decide which one the solver meets first: the number of threads, the version, the machine. Compare objective values between runs, not plans. If users must see the same plan every time, add a small preference to the objective that breaks the tie.
+*Do not forget the bounds of variables.* "At most 30 pies" can be a bound instead of a row. If a tool looks only at rows, it may show a conflict that makes no sense. Then a bound is the missing piece.
+
+*A model can have several conflicts.* The tool finds one. Repair it, and run again.
+
+Some solvers have this built in. Gurobi has `computeIIS`<Cite source="gurobi-iis" />:
+
+<PythonCode file="with_gurobi.py" />
+
+HiGHS has a function for linear programs. Its documentation says that it is still being developed<Cite source="highs-iis" />. The loop above works with every solver, also with whole numbers.
+
+## By how much?
+
+Now the bakers know *what* collides. They ask: how much is missing? Let every limit give way a little, and make the total as small as possible. Each limit $a_i x \le b_i$ gets a new variable $s_i \ge 0$:
+
+$$
+\min \; \sum_i s_i \qquad \text{with} \qquad a_i x - s_i \le b_i .
+$$
+
+An "at least" gets $+\,s_i$ instead. Such limits are called **soft** or **elastic**. This model always has a plan, because everything can give way far enough.
+
+<PythonCode file="how_much.py" />
+
+<WorkedExample label="give" title="Going wrong: five cakes are not twenty minutes">
+The program says: 5 cakes fewer, and all is well. *Is this the best repair?* Look at the last three lines. There are three ways out: 20 more oven minutes, 10 breads fewer, or 5 cakes fewer.
+
+The solver took the smallest *number*. But it adds up minutes, breads and cakes as if they were the same. If the oven were counted in hours, its gap would be $20/60 = 0.33$, and the program would tell you to buy oven time.
+
+*So give each limit a price:* what does it cost if this limit breaks by one? A cake that is not delivered costs 12 USD, a bread 4, a minute of overtime 0.50. Then the total means something: 60 USD, 40 USD, or 10 USD. Overtime wins.
+
+*And some limits must never give way,* such as the law or the size of the building. Give them no $s$ at all.
+</WorkedExample>
+
+*Then write a sentence.* Not "row 5 violated by 5", but "The oven is short by 20 minutes. You can bake 10 breads fewer, or 5 cakes fewer, or start 20 minutes earlier."
+
+## No limit: what runs away?
+
+On Wednesday, the bakery sells something new. The solver finds no best plan. In mathematics this is "unbounded". In life, it means that a limit is missing.
+
+*Put the model into a box.* Allow at most a million of everything, and look who stands at the wall:
+
+<PythonCode file="no_limit.py" />
+
+The cookies run to the wall. Somebody added them to the profit and forgot what they need.
+
+*Look at the second line of the output.* The solver says "Infeasible". That is wrong, because yesterday's plan is still possible. The solver simplifies the model first, sees that something does not work, and picks a word. Another version of this solver says "Unbounded" for the same model. You can see that if you run the program in your browser. And in <Ref to="SOL-02" />, SciPy did the same. *So treat both words as one alarm:* "there is no best plan". Then test: with the goal set to zero, a model that has a plan gives one.
+
+## Optimal, but wrong
+
+This is the most dangerous case, because no alarm rings. On Thursday, the order for bread said "at most 50" instead of "at least 50". The plan was optimal, earned 480 USD instead of 430, and had no bread in it.
+
+A solver proves things about the model that you typed. Whether the model is the bakery, only tests can tell. Four kinds are worth having:
+
+1. *A tiny day by hand.* An oven for 12 minutes and no orders. The best is 3 cakes, for 24 USD.
+2. *The rules once more.* A second function checks a plan. It is written from the words of the bakers, and not copied from the model.
+3. *Many random days.* The computer makes up 40 days and applies the second test to each.
+4. *The direction.* A larger order never earns more. A larger oven never earns less. You need no right answer for this test.
+
+This program plants four mistakes and looks which test finds which:
+
+<PythonCode file="four_tests.py" />
+
+<WorkedExample label="tests" title="Reading the table of the tests">
+*The normal day finds two of four.* The shelf was forgotten, but on a normal day the oven is full first, so the shelf does not matter. The test is right, and it is blind.
+
+*Random days find all four.* Among 40 days, there is one on which the shelf is small and the oven large.
+
+*The direction finds the order that was turned around,* without knowing any plan.
+
+*The tiny day finds the wrong baking time.* That is a good reason to keep it: when it fails, you see the cause at once, because the numbers are small.
+</WorkedExample>
+
+*One more trap: several best plans.* If two plans earn the same, another version of the solver may return the other one. So never compare plans in a test. Compare values, and check the rules. If your customers must see the same plan every time, add a very small preference to the goal that decides between equal ones.
+
+## Numbers that are almost right
+
+A solver computes with rounded numbers. It accepts a limit that is broken by about 0.000001, and it accepts 0.0000002 as "zero" for a yes-no variable. That is fine until you multiply it by something large.
+
+You need 20 boxes. You can rent a site for 500 USD and pay 1 for each box, or buy each for 30. The limit is "own boxes $\le M \cdot$ open":
+
+<PythonCode file="almost_closed.py" />
+
+<WorkedExample label="closed" title="The site that was closed and full">
+With a large $M$, the solver opens the site by 0.0000002. Then $100{,}000{,}000 \cdot 0.0000002 = 20$ boxes are allowed. It pays $500 \cdot 0.0000002 = 0.0001$ USD of rent. The total is 20.0001 instead of 520.
+
+*The solver broke no rule of its own.* The program then rounds "open" to 0, and has a closed site with 20 boxes in it.
+
+*Three habits help.* Take the smallest $M$ that is true. Here it is 20. Round the yes-no values, and then check *all* limits again. And keep the numbers in a model between about 0.001 and 1,000,000. Choose units for that: tons instead of grams, thousands of USD instead of cents.
+</WorkedExample>
+
+The opposite mistake is also frequent. A program asks `if open == 1`, the solver returned 0.999998, and the site counts as closed. Round first.
+
+## Reading the log
+
+A solver tells you what it does, if you let it. This is a real log for the town of <Ref to="SOL-03" />, with 25 sites and 60 shops. A few lines and columns are left out:
+
+<PythonCode file="town.log" />
+
+*Go through it from the top.*
+
+- *The size and the ranges.* The numbers in the limits go from 1 to 200, and the costs from 1 to 800. That is healthy. If you see `1e-06` next to `1e+08`, stop reading and fix the units.
+- *Presolve* removes what is not needed. Here it finds nothing. In most real models it removes a lot. If it removes everything, or says that there is no plan, your data are strange.
+- *BestSol* is the best plan so far, and *BestBound* is what no plan can beat. The letter in front says who found the plan. `R` and `S` come from solving linear programs, `L` from a search near good plans, and `J` from a quick guess.
+- *Cuts* are extra limits that remove fractions. They raised the bound from 4,224.4 to 4,503.0 before any branching.
+- *Proc.* counts the nodes of the tree. The best plan was there at node 0. All 39 nodes were only for the proof.
+
+*What does the log tell you to do?*
+
+| what you see | what it means | what to try |
+| --- | --- | --- |
+| the first bound is far from the plan | weak limits | smaller $M$, limits for pairs |
+| no plan for a long time | the limits are hard to meet | a start, soft limits |
+| plan and bound are close, but never meet | many equal plans | an order among equal things |
+| the first line with `R` comes late | the linear program itself is hard | fewer rows, another method |
+
+## A fair race
+
+You have two ways to write a model. Which is faster? You try both on one case. The second wins, and you change your program. *That was a coin toss.*
+
+A search over whole numbers makes thousands of small choices, and many of them are between equals. Another seed for the random numbers changes them all. So a fair race needs *several cases* and *several seeds*.
+
+Here are the two models of <Ref to="SOL-03" />: a short one, and a longer one with a limit for each pair. We count the steps of the simplex method, because they do not depend on the speed of the computer:
+
+<PythonCode file="fair_race.py" />
+
+<WorkedExample label="race" title="Who has won?">
+*The first line* is always the same model of the same town. Only the seed changes. The work goes from 1,013 to 1,342 steps. So a difference of 20 or 30% on one case means nothing.
+
+*In 8 of 12 towns,* the longer model needs less work. In the fourth town, it needs 2.3 times as much.
+
+*The plain mean* says that the longer model is worse: 636 against 569. It is ruled by the few largest cases. The *shifted geometric mean* asks for the typical *ratio*. With it, the longer model is 9% better. The same numbers, and two winners.
+
+$$
+\exp\!\Big(\tfrac{1}{n} \sum_i \ln(t_i + s)\Big) - s
+$$
+
+The shift $s$, here 100, keeps very small cases from counting too much.
+
+*An honest answer:* "The longer model usually needs a little less work, and sometimes much more." With 12 towns, more cannot be said. Run it in your browser, where another version of the solver works, and the numbers change again. There, even the plain mean changes its mind.
+</WorkedExample>
+
+*Use your own cases.* Keep the model files of real days, as in <Ref to="SOL-01" />, and race on those. And if a case is stopped by the clock, count it with the full time limit, and say how many there were. If you leave them out, the worse model looks better.
+
+## When it is too slow
+
+Do this in order. Most models are repaired by the first three.
+
+1. *Measure building and solving apart.* Often the solver is not guilty.
+2. *Make every $M$ as small as the truth allows.*
+3. *Add limits that only remove fractions,* for each pair instead of each sum.
+4. *Break ties among equal things.* Five equal trucks can be numbered in 120 ways, and each is a copy of the same plan. Say "truck 1 carries at least as much as truck 2", and so on.
+5. *Accept a gap.* The last percent often costs most of the time.
+6. *Give a start.*
+7. *Try another kind of solver.* Jobs in an order belong to CP-SAT, as in <Ref to="APP-04" />.
+8. *Cut the problem into parts,* see <Ref to="BIG-01" />, or give up the proof, see <Ref to="BIG-06" />.
+9. *Then* try the switches of the solver.
+
+## In practice
+
+*Shrink a broken case.* Take out half of the customers. Is it still broken? Take out half of the rest. After a few rounds you have five rows, and the mistake jumps out at you. Keep this small case as a test.
+
+*Change one thing at a time.* And write down what you changed.
+
+*Save the model as a file at the moment of the failure.* Tomorrow the data will be different.
+
+*Test the goal alone.* Put yesterday's real plan into the model, with all variables fixed. If it is "infeasible", your limits do not describe what people really do. This is one of the best tests there is.
+
+<CommonMistake title="Mistakes when searching for mistakes">
+- *Believing the word.* "Infeasible" and "unbounded" are sometimes mixed up.
+- *Raising the tolerance until the message goes away.*
+- *Making all limits soft forever.* Then every plan is possible, and nobody notices broken rules. Report each one that gives way.
+- *Testing only on one normal day.*
+- *Comparing two models on one case.*
+- *Copying the model into the check.* The mistake is copied, too.
+</CommonMistake>
+
+## In a product
+
+*Never show a status word.* Show what collides, by how much, and what would help. Let the user choose, and solve again.
+
+*Find easy conflicts before the solver starts.* "You ordered more than all machines can make" is a sum and a comparison.
+
+*Run your checks after every solve,* also in production. If a plan breaks a rule, do not send it. Send yourself a message.
+
+*Collect strange cases.* Each becomes a test that runs before every new version. After a year, this collection is worth more than the code.
+
+## At the whiteboard
+
+*A model is infeasible. What do you do?* I check the data. Then I search for the smallest conflict, and let its limits give way with prices, to see how much is missing.
+
+*What is an IIS?* A set of limits that cannot hold together, although every smaller part of it can.
+
+*The solver says "unbounded".* A limit is missing. I bound all variables by a large number and look which ones reach it.
+
+*How do you know that your model is right?* I do not know it, I test it: a tiny case by hand, an independent check, random cases, and real plans from the past.
+
+*How do you compare two formulations?* On many cases and seeds, with a shifted geometric mean, and with a count of the cases that were not solved.
+
+## What to remember
 
 <ChapterSummary>
-- Never trust a solution without checking `status`, `mipGap`, and independently validating every constraint in Python.
-- **Elastic slack relaxation** diagnoses infeasibility cleanly in any open-source or commercial solver.
+- Look at the data first.
+- No plan: search the smallest conflict, then ask by how much.
+- No limit: put the model into a box, and look who reaches the wall.
+- Wrong but optimal: only independent tests find it. Random days find more than normal ones.
+- Round, and then check all limits again.
+- Read the log before you turn a switch. Race on many cases.
 </ChapterSummary>
+
+## Where to go next
+
+- <Ref to="IP-07" /> makes models tighter.
+- <Ref to="PROD-05" /> turns conflicts into messages for customers.
+- <Ref to="BIG-06" /> is for the day when no proof is possible.

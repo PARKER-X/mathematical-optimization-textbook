@@ -1006,16 +1006,52 @@
         "highspy"
       ]
     },
-    "solver-engineering-and-debugging/elastic_debugger.py": {
-      "of": "94d522cb7e073c1a",
+    "solver-engineering-and-debugging/almost_closed.py": {
+      "of": "76d5f8fe68f6416e",
+      "needs": [
+        "highspy"
+      ]
+    },
+    "solver-engineering-and-debugging/fair_race.py": {
+      "of": "ae2e8d663a064054",
+      "needs": [
+        "highspy",
+        "numpy"
+      ],
+      "differs": [
+        "steps for town 6, five seeds: [1013, 1333, 1217, 1171, 1342]  →  steps for town 6, five seeds: [1270, 1205, 1028, 1642, 1094]",
+        "short model:  [462, 310, 311, 581, 421, 771, 1013, 1199, 659, 178, 721, 206]  →  short model:  [615, 351, 517, 1094, 346, 945, 1270, 1441, 904, 269, 1520, 272]",
+        "longer model: [200, 213, 210, 1360, 191, 345, 1439, 1126, 908, 140, 1364, 141]  →  longer model: [217, 225, 237, 1363, 199, 300, 1504, 1021, 1199, 140, 1626, 141]",
+        "plain mean             569     636  →  plain mean             795     681",
+        "shifted geometric      501     457  →  shifted geometric      682     479"
+      ]
+    },
+    "solver-engineering-and-debugging/find_conflict.py": {
+      "of": "7afd0a5452d80769",
       "needs": [
         "pulp"
       ]
     },
-    "solver-engineering-and-debugging/iis_deletion_filter.py": {
-      "of": "3e37d3fbe5446e84",
+    "solver-engineering-and-debugging/four_tests.py": {
+      "of": "afa9774c7852bc85",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "solver-engineering-and-debugging/how_much.py": {
+      "of": "cd0d1d67afe956a5",
       "needs": [
         "pulp"
+      ]
+    },
+    "solver-engineering-and-debugging/no_limit.py": {
+      "of": "783942000b6a8073",
+      "needs": [
+        "pulp"
+      ],
+      "differs": [
+        "today:     Infeasible  →  today:     Unbounded"
       ]
     },
     "standard-form-and-canonical-form/all_bases.py": {

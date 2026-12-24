@@ -166,6 +166,7 @@ The interactives do not contain answers. They compute them with the algorithms i
 | `walls.ts` | Four ways to minimize a bowl behind a round wall: penalty, learned price, barrier, straight models |
 | `advisor.ts` | From the features of a decision to a class of model, a method and what it can promise |
 | `push-flow.ts` | Pushing flow by hand: open routes, routes that take flow back, and the cut at the end |
+| `detective.ts` | The smallest conflict, soft limits, a box and a check in words for a broken model |
 | `slope-error.ts` | The error of a slope that is guessed from two values, for every step |
 | `stop-rules.ts` | A search over depot sites that stops at a proof, a gap or a number of steps |
 | `five-ways.ts` | One model in five libraries, line by line, for the figure that compares them |

@@ -1,0 +1,7 @@
+# Saved by "npm run code". Do not edit. afa9774c7852bc85
+                      tiny  normal day  40 days  direction
+no bug                ok    ok          ok       ok
+order turned around   ok    FOUND       FOUND    FOUND
+pies bake too fast    FOUND FOUND       FOUND    ok
+shelf forgotten       ok    ok          FOUND    ok
+flour in grams        ok    ok          FOUND    ok

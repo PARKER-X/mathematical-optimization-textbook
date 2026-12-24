@@ -1,0 +1,5 @@
+# Saved by "npm run code". Do not edit. 783942000b6a8073
+yesterday: Optimal {'bread': 50.0, 'cakes': 35.0, 'pies': 0.0}
+today:     Infeasible
+in a box:  {'bread': 50.0, 'cakes': 35.0, 'pies': 0.0, 'cookies': 1000000.0}
+at the wall: ['cookies']
