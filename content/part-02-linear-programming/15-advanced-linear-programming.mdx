@@ -2,41 +2,358 @@
 id: LP-10
 title: "Advanced Linear Programming"
 slug: "advanced-linear-programming"
-description: "Inside industrial LP solvers: Revised Simplex, Primal-Dual Interior-Point Methods, Karmarkar's breakthrough, sparse linear algebra, presolve, and scaling."
+description: "What a real solver does: steps that never build a tableau, repairing yesterday's plan instead of starting again, the way through the middle of the region, and the work that is done before the first step."
 learningObjectives:
-  - "Contrast Simplex (boundary vertex walk) with Interior-Point Methods (central path)."
-  - "Explain why presolve, scaling, and sparse LU factorizations make solvers fast."
-  - "Understand solver tolerances and polynomial vs. exponential complexity."
+  - "Carry out a step of the simplex method with two small systems of equations instead of a tableau."
+  - "Repair an old plan with the dual simplex method when a limit changes."
+  - "Treat upper bounds without extra rows."
+  - "Explain how an interior-point method works, and when it is the better choice."
+  - "Say what presolve may delete, under which conditions, and why tolerances matter."
 prerequisites:
   - "[[LP-08|title]]"
+  - "[[LP-09|title]]"
 ---
 
-## 1. Simplex vs. Interior-Point Methods
+## Monday morning, one number has changed
 
-- **Revised Simplex:** Stores and updates only $B^{-1}$ via sparse LU factorizations instead of dense full tableaus. It can need exponentially many pivots on models built to defeat it, such as the Klee–Minty cube<Cite source="klee-minty-cube" />, but it is fast on most real models and easy to restart after a small change, which is what Branch-and-Bound needs.
-- **Primal-Dual Interior-Point Methods (IPM):** Following Karmarkar (1984)<Cite source="karmarkar-1984" />, IPMs cut straight through the **strict interior** of the polytope following the **central path** via Newton steps on perturbed KKT conditions ($x_i s_i = \mu \to 0$). They run in **polynomial time** and are often the better choice for a single very large LP.
+The plan of the Apex workshop was 40 valves and 20 pumps. On Monday morning the supplier calls. There are only 10 casings, and each pump needs one. What is the best plan now?
 
-<Derivation title="How a primal-dual interior-point method solves an LP">
-<Step title="Write down what an optimum has to satisfy">
-Take $\min \; c^T x$ subject to $Ax = b$, $x \ge 0$. A point is optimal exactly when it is primal feasible, dual feasible with reduced costs $s$, and complementary:
+For Apex we can solve the problem again by hand. Now think of a model of a real company, with 10,000 limits and 100,000 variables. The planner changes one number, presses a button and waits. How long they wait depends on two questions.
+
+*How much work is one step?* In <Ref to="LP-05" /> we used a tableau. For this model it has 10,000 rows and 100,000 columns. That is a billion numbers, or 8 gigabytes if each takes 8 bytes, and every step changes almost all of them. Yet the model itself is small. If each variable appears in 5 limits, the matrix $A$ has only 500,000 entries that are not zero. The tableau throws this advantage away.
+
+*How many steps are needed?* If the method starts from zero after every phone call, it takes thousands of steps to get back to a plan that is almost the same as the old one.
+
+Solvers have good answers to both. A step works with the original, almost empty matrix. And after a change the old plan is repaired, not thrown away. This chapter derives both answers. Then it shows a completely different road to the optimum, through the inside of the region, and what solvers do before they take the first step on any road.
+
+## A step without a tableau
+
+What does a step of the simplex method really need? Go through it for the problem of maximizing $c^T x$ subject to $Ax = b$ and $x \ge 0$, with a basis $B$ and the values $x_B$ of the basic variables.
+
+1. *Which variable should enter?* We need the reduced costs $c_j - y^T A_j$. For them we need the prices $y$, and those are the solution of $B^T y = c_B$.
+2. *Who leaves?* We need to know how the basic variables react when the new variable $q$ grows. That is one column, $d = B^{-1} A_q$, and it is the solution of $B d = A_q$.
+3. *Then we take the step.* Each basic variable $i$ falls by $d_i$ per unit. The smallest ratio $x_{B_i} / d_i$ with $d_i > 0$ decides.
+
+That is all. The other 99,999 columns of the tableau were computed for nothing.
+
+<Definition label="revised" title="Revised simplex method">
+The **revised simplex method** keeps the list of basic variables, their values, and a form of $B$ with which equations can be solved quickly. In each step it solves $B^T y = c_B$ for the prices and $Bd = A_q$ for the reaction of the basic variables. Everything else comes from the original matrix $A$.
+</Definition>
+
+In books and in the messages of solvers, solving with $B$ is called FTRAN, for forward transformation, and solving with $B^T$ is called BTRAN, for backward transformation.
+
+The method visits the same corners as the tableau method. Only the bookkeeping is different. The tableau is $B^{-1}A$, and we compute the row and the column of it that we need, when we need them.
+
+<WorkedExample label="apex-revised" title="Apex in two steps, without a tableau">
+At the start the basic variables are the idle hours, $B$ is the identity matrix, and $x_B = (100, 80)$.
+
+*Step one.* The prices are $y = (0, 0)$, so the reduced costs are the profits, 40 and 50. Pumps enter. Their column is $d = (1, 2)$. The ratios are $100/1 = 100$ and $80/2 = 40$, so idle assembly leaves. After making 40 pumps, 60 machining hours are idle.
+
+*Step two.* Basic are idle machining and pumps, with
+
+$$
+B = \begin{bmatrix} 1 & 1 \\ 0 & 2 \end{bmatrix}, \qquad c_B = (0, 50).
+$$
+
+The two equations of $B^T y = c_B$ are $y_1 = 0$ and $y_1 + 2y_2 = 50$. So $y = (0, 25)$: machining is not scarce, and an assembly hour is worth 25 USD. A valve costs $2 \times 0 + 1 \times 25 = 25$ USD and earns 40 USD. Its reduced cost is 15, and it enters. The equations of $Bd = A_1$ are $d_1 + d_2 = 2$ and $2d_2 = 1$, so $d = (1.5, 0.5)$. The ratios are $60/1.5 = 40$ and $40/0.5 = 80$. Idle machining leaves, and we have 40 valves and 20 pumps.
+
+*The last test.* With valves and pumps as basic variables, $y = (10, 20)$. An idle hour has the reduced cost −10 or −20. Nothing improves the plan.
+</WorkedExample>
+
+## Solving with the basis
+
+In every step we solve two systems with $B$. How should we store $B$ so that this is fast?
+
+The first idea is the inverse. Then each solution is one multiplication. But the inverse of an almost empty matrix is usually full. For 10,000 rows it would have 100 million entries.
+
+The second idea is to do what you do by hand: eliminate one variable after the other, and remember the steps. Elimination writes $B$ as a product $B = LU$. Here $L$ has entries only on and below the diagonal, and $U$ only on and above it. For the basis of Apex:
+
+$$
+\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix} =
+\begin{bmatrix} 1 & 0 \\ 0.5 & 1 \end{bmatrix}
+\begin{bmatrix} 2 & 1 \\ 0 & 1.5 \end{bmatrix}.
+$$
+
+To solve $Bd = A_q$, first solve $Lz = A_q$ from top to bottom, then $Ud = z$ from bottom to top. Each equation contains one new unknown, so there is nothing left to eliminate. This is the **LU factorization**.
+
+Does it stay almost empty? That depends on the order. Take a basis in which the first row and the first column are full, and otherwise only the diagonal has entries. If you eliminate the first variable first, its row is subtracted from all others, and every row becomes full. If you eliminate it last, nothing is added at all.
+
+<PythonCode file="fill_in.py" />
+
+For 200 rows the good order needs 598 numbers, and the bad one 40,000, as many as the inverse. New entries that appear during elimination are called **fill-in**. Choosing an order with little fill-in is a large part of the art of writing a solver. It must also avoid small divisors, because dividing by a tiny number magnifies rounding errors.
+
+### After a swap
+
+The next basis differs from this one in a single column. Factoring it from the beginning would be a waste. Can we keep the old factors?
+
+<Theorem label="eta" title="A basis after a swap">
+Let the column in position $p$ of $B$ be replaced by $A_q$, and let $d = B^{-1}A_q$ with $d_p \ne 0$. Then the new basis is
+
+$$
+B' = BE,
+$$
+
+where $E$ is the identity matrix with column $p$ replaced by $d$.
+</Theorem>
+
+<Proof>
+Multiply $B$ by $E$ column by column. For a column other than $p$, $E$ has a single 1, which picks the same column of $B$. For column $p$ we get $Bd = A_q$. So $BE$ has the columns of $B$, with $A_q$ in position $p$.
+</Proof>
+
+We have $d$ already, because the ratio test needed it. So the update costs nothing but storing $d$. To solve $B'x = r$, first solve $Bz = r$ with the old factors, and then $Ex = z$. The second system is easy: row $p$ says $d_p x_p = z_p$, and the other rows say $x_i = z_i - d_i x_p$.
+
+After $k$ steps there are $k$ such matrices behind the old factors, and each makes solving a little slower and rounding a little worse. So from time to time the solver factors the present basis anew. In his thesis Achim Koberstein calls 100 updates a reasonable value<Cite source="koberstein-2005" />. Modern codes use a better update, found by Forrest and Tomlin<Cite source="forrest-tomlin-1972" />, which changes $U$ itself and adds fewer numbers. The idea is the same: one column is new, so do only the work for one column.
+
+Here is the whole method. `Basis` holds the factors and the swaps, and the loop does what we derived, in five numbered parts.
+
+<PythonCode file="revised_simplex.py" />
+
+## Which variable should enter?
+
+So far we took the largest reduced cost. That is Dantzig's rule, and it has a weakness: it depends on the units. If you count valves in dozens, the profit per unit is 480 USD instead of 40 USD. The workshop is the same, but now the rule picks valves instead of pumps.
+
+What we want is the best *direction*. When variable $q$ grows by one unit, it moves by 1 and the basic variables by $d$. The point travels the distance $\sqrt{1 + d_1^2 + \dots + d_m^2}$. So the gain for each unit of distance is
+
+$$
+\frac{\bar{c}_q}{\sqrt{1 + \lVert B^{-1}A_q \rVert^2}}.
+$$
+
+The rule that takes the largest of these is called **steepest edge**, because it chooses the edge of the region that climbs most steeply. At the first corner of Apex, valves climb with $40/\sqrt{6} \approx 16.3$ and pumps with $50/\sqrt{6} \approx 20.4$ USD per unit of distance. In dozens, a valve column is $(24, 12)$, and its steepness is $480/\sqrt{721} \approx 17.9$. The number is not exactly the same, because the unit of the valve itself still counts for something. But pumps stay in front.
+
+The lengths look expensive, since they need $B^{-1}A_j$ for every column. Forrest and Goldfarb showed how to update them from step to step instead of computing them anew<Cite source="forrest-goldfarb-1992" />. Harris had earlier proposed a cheaper estimate of them, called Devex<Cite source="harris-1973" />. The next program compares the two rules on random problems. It counts the steps only, and computes the lengths the slow way.
+
+<PythonCode file="check_revised.py" />
+
+For the largest of the three problems the better rule needs 142 steps instead of 943. A step with a good choice costs more, and there are far fewer of them.
+
+## Repairing a plan
+
+Now to the phone call. We have the best plan for Apex, with its prices, and a new limit $x_2 \le 10$. Write it with a slack: $x_2 + s_3 = 10$, where $s_3$ is the number of casings that are left.
+
+Take the equations of the best plan from <Ref to="LP-09" /> and add one for the casings. Since $s_3 = 10 - x_2$ and $x_2 = 20 + \tfrac{1}{3}s_1 - \tfrac{2}{3}s_2$:
 
 $$
 \begin{aligned}
-Ax &= b, \\
-A^T y + s &= c, \\
-x_i s_i &= 0 \quad (i = 1, \dots, n), \\
-x, s &\ge 0.
+x_1 &= 40 - \tfrac{2}{3}s_1 + \tfrac{1}{3}s_2 \\
+x_2 &= 20 + \tfrac{1}{3}s_1 - \tfrac{2}{3}s_2 \\
+s_3 &= -10 - \tfrac{1}{3}s_1 + \tfrac{2}{3}s_2 \\
+Z &= 2600 - 10s_1 - 20s_2
+\end{aligned}
+$$
+
+Look at the last line first. It has not changed, and both factors are still negative. So for every plan that is possible, the profit is at most 2,600 USD. If the plan $s_1 = s_2 = 0$ were possible, it would be the best one.
+
+But it is not possible, because then $s_3 = -10$. Ten casings are missing. The primal simplex method always has a possible plan that may not be the best. Here it is the other way around: we have a plan that is *too good*. So let us give up as little as possible until it can be carried out.
+
+Which variable can raise $s_3$? A machining hour left idle lowers it, so $s_1$ is of no use. An assembly hour left idle raises it by $\tfrac{2}{3}$ and costs 20 USD. That is 30 USD for each casing saved. There is no other choice. We need 10 casings, so $s_2 = 15$. Then
+
+$$
+\begin{aligned}
+x_1 &= 45, & x_2 &= 10, \\
+s_3 &= 0, & Z &= 2300.
+\end{aligned}
+$$
+
+All variables are zero or more. The plan can be carried out, and it costs exactly as much profit as necessary. One step, and we are done.
+
+This is the **dual simplex method**. In general, take a row of the tableau whose basic variable is negative:
+
+$$
+x_{B_r} + \sum_{j} \alpha_{rj} x_j = \beta_r < 0,
+$$
+
+where the sum runs over the nonbasic variables. A variable $x_j$ raises $x_{B_r}$ only if $\alpha_{rj}$ is negative. One unit of repair with $x_j$ costs $\bar{c}_j / \alpha_{rj}$. Both numbers are zero or below, so this is zero or more. Take the cheapest.
+
+<Theorem label="dual-step" title="A step of the dual simplex method">
+Take a maximization and a basis whose reduced costs are all $\bar{c}_j \le 0$, and a row with $\beta_r < 0$.
+
+- If no $\alpha_{rj}$ is negative, the problem has no feasible plan.
+- Otherwise let $q$ have the smallest ratio $\bar{c}_j / \alpha_{rj}$ among the columns with $\alpha_{rj} < 0$. If $x_q$ replaces $x_{B_r}$ in the basis, all reduced costs are again at most zero, and the value falls or stays the same.
+</Theorem>
+
+<Proof>
+If no $\alpha_{rj}$ is negative, the left side of the row is a sum of products that are zero or more for every plan. It cannot equal the negative number $\beta_r$.
+
+Otherwise let $t = \bar{c}_q / \alpha_{rq} \ge 0$. After the swap the reduced cost of column $j$ is $\bar{c}_j - t\alpha_{rj}$. If $\alpha_{rj} \ge 0$, we subtract something that is not negative, so the result is still at most zero. If $\alpha_{rj} < 0$, then $t \le \bar{c}_j / \alpha_{rj}$, because $t$ is the smallest ratio. Multiplying by the negative number $\alpha_{rj}$ gives $t\alpha_{rj} \ge \bar{c}_j$, so the result is at most zero here as well.
+
+The entering variable grows from zero to $\beta_r / \alpha_{rq} > 0$, and each unit changes the value by $\bar{c}_q \le 0$.
+</Proof>
+
+The value of each basis on the way is the bill for all resources at prices that are allowed in the dual. So by weak duality it is always a ceiling for the profit. The method comes down from above, ceiling by ceiling, until it meets a plan that is possible. If the value falls in every step, no basis can come back, and since there are finitely many, the method ends. When a step leaves the value unchanged, a rule like Bland's prevents going around in circles.
+
+In <Ref to="LP-08" /> we saw a table with all six bases of the workshop. Below the optimum were the plans that are possible, and above it the ones that are too good. The primal simplex method climbs from below, and the dual simplex method descends from above. They meet at the only basis that is both.
+
+<RestartViz />
+
+<WorkedExample label="clinic-dual" title="A start without phase one">
+The clinic from <Ref to="LP-06" /> needs 6 nurses. Own nurses cost 200 USD, 4 are free, and agency nurses cost 300 USD. There we needed artificial variables, because calling nobody was not a plan.
+
+For the dual simplex method, calling nobody is a perfect start. It is the cheapest thing one can do. Let $e_1$ be the number of nurses beyond the 6, and $s_2$ the own nurses who stay at home:
+
+$$
+\begin{aligned}
+e_1 &= -6 + x_1 + x_2 \\
+s_2 &= 4 - x_1 \\
+Z &= 200x_1 + 300x_2
+\end{aligned}
+$$
+
+*First repair.* $e_1 = -6$ is not allowed. Both kinds of nurses raise it by 1. An own nurse costs 200 USD, an agency nurse 300 USD. Take the cheaper one: $x_1 = 6$. Written with the new basis, $x_1 = 6 + e_1 - x_2$, and
+
+$$
+\begin{aligned}
+s_2 &= -2 - e_1 + x_2 \\
+Z &= 1200 + 200e_1 + 100x_2.
+\end{aligned}
+$$
+
+*Second repair.* Now $s_2 = -2$: two own nurses are called who do not exist. Only $x_2$ raises $s_2$. Each agency nurse who replaces an own one costs 100 USD more. So $x_2 = 2$, then $x_1 = 4$, and the cost is 1,400 USD.
+
+Two steps, and no phase one. The cost came up from below: 0, 1,200, 1,400. Each of these numbers was a floor for the true cost.
+</WorkedExample>
+
+<WorkedExample label="beds-dual" title="When the repair fails">
+Now add the staff room with 4 beds instead of the limit on own nurses: $s_2 = 4 - x_1 - x_2$. After the first repair, $x_1 = 6 + e_1 - x_2$, and so
+
+$$
+s_2 = -2 - e_1.
+$$
+
+$s_2$ is negative, and the only variable on the right side makes it worse. By the theorem there is no plan. The row itself is the proof: $s_2 + e_1 = -2$, but two numbers that are zero or more cannot add up to −2. It is the same proof that phase one found, and the dual simplex method found it in one step.
+</WorkedExample>
+
+The program does these three examples in fractions, so that you can compare each step.
+
+<PythonCode file="dual_simplex.py" />
+
+## After which change does what still hold?
+
+The old basis is always a start. Which method can use it depends on what the change breaks.
+
+| What changes | What still holds | Continue with |
+| :--- | :--- | :--- |
+| A right-hand side, or a bound | the reduced costs | dual simplex |
+| A new limit | the reduced costs, its slack becomes basic | dual simplex |
+| A profit or cost | the plan is possible | primal simplex |
+| A new variable | the plan is possible, the new one is zero | primal simplex |
+| Everything at once | perhaps nothing | either, with a phase one |
+
+The first two rows explain why the dual method is so important. When some variables must be whole numbers, the solver works through a tree of thousands of linear programs, and each differs from the one before by a single bound. <Ref to="IP-01" /> begins that story. HiGHS solves a linear program with the dual simplex method unless you ask for something else<Cite source="highs-solvers" />.
+
+How much does a restart save? The next program solves a random problem with 300 limits and 600 variables. Then it takes away a fifth of one scarce resource, five times in a row. One model is kept and solved again, the other is built anew each time.
+
+<PythonCode file="warm_start.py" />
+
+The first solve takes 598 steps. After each change, the restart needs between 10 and 22, and the new start more than 600. This is what the planner feels as "immediately".
+
+## Upper bounds without rows
+
+Many variables have an upper limit of their own: at most 10 casings, at most 24 hours, at most one of each. We treated the casings as a new row. Every row makes the basis larger. With 100,000 variables and a bound on each, the basis would grow from 10,000 rows to 110,000.
+
+It is better to change the rule for nonbasic variables. Until now, a nonbasic variable was zero. Let it be at its lower *or* its upper bound. The rest follows if we think about what may happen when the entering variable grows:
+
+1. A basic variable falls to its lower bound.
+2. A basic variable rises to its upper bound.
+3. The entering variable reaches its own other bound.
+
+The first that happens decides. In the third case nothing enters and nothing leaves. The variable jumps from one bound to the other, and the basis stays the same. This is called a **bound flip**. It is the cheapest step there is, because no factor has to be changed.
+
+The test for optimality changes too. A variable at its lower bound can only grow, so its reduced cost must not be positive in a maximization. A variable at its upper bound can only fall, so its reduced cost must not be *negative*.
+
+<WorkedExample label="flip" title="Ten casings as a bound">
+Maximize $40x_1 + 50x_2$ with 100 machining hours, 80 assembly hours and $0 \le x_2 \le 10$. The basis has only two rows.
+
+*Step one.* Pumps enter, with 50 USD each. Machining would allow 100 pumps, assembly 40, and the bound of the variable itself 10. The bound comes first. So the pumps flip to 10, and 90 machining and 60 assembly hours are left. The basis still consists of the idle hours.
+
+*Step two.* Valves enter, with 40 USD each. Machining allows $90/2 = 45$, assembly 60. Idle machining leaves, and the plan is 45 valves and 10 pumps, for 2,300 USD.
+
+*The test.* The prices are $y = (20, 0)$. The pump has the reduced cost $50 - 20 = 30$. That is positive, and it should be, because pumps are at their upper bound. It says what one more casing would be worth: 30 USD. The number that was the price of a row before is now the reduced cost of a variable.
+</WorkedExample>
+
+In the dual simplex method, flips bring even more. There the entering variable is the one whose reduced cost reaches zero first. If this variable has two bounds, its reduced cost may change its sign: we only have to flip it to the other bound, where the other sign is right. So the method may walk past it and look at the next one, as long as the ceiling keeps falling. One long step then does the work of many. Solvers call this the bound flipping ratio test<Cite source="koberstein-2005" />.
+
+## Rounding, ties and tolerances
+
+On paper the ratio test is exact. A solver works with about 16 digits, and that causes a problem that no textbook example shows.
+
+Suppose three basic variables fall while the new one grows. Their values are $10^{-8}$, about 10, and 25, and they fall by $10^{-9}$, 1 and 2 per unit. The ratios are 10, a tiny bit more than 10, and 12.5. The exact test takes the first. Then its row is divided by $10^{-9}$. Every rounding error in this row, perhaps $10^{-16}$, becomes $10^{-7}$ and spreads into all other rows. A few such steps, and the solver is computing nonsense.
+
+The second row was reached at almost the same moment, and its divisor is 1. It would be a much better choice, and the price is tiny: the first variable would end a little below zero. But the solver accepts such tiny violations anyway. Its limits have a **tolerance**, typically $10^{-7}$<Cite source="highs-options" />.
+
+Paula Harris turned this into a rule with two passes<Cite source="harris-1973, koberstein-2005" />:
+
+1. Find how far the step can go if every basic variable may fall to $-\varepsilon$ instead of zero.
+2. Among all rows that are reached within this step, take the one with the largest divisor.
+
+<PythonCode file="ratio_test.py" />
+
+The same trick works in the dual method, where the reduced costs get the tolerance. It also helps when many rows tie, because then there is a choice, and the rule uses it for safety.
+
+<WorkedExample label="tolerance" title="A tolerance of one millionth can be a thousand units">
+The tolerance has consequences for you as a modeler. Suppose $x_1$ should be zero, and a cost of $10^{9}$ per unit keeps it there. For a solver with the tolerance $10^{-6}$, the value $x_1 = 10^{-6}$ is as good as zero. But in the objective it counts
+
+$$
+10^{9} \times 10^{-6} = 1000.
+$$
+
+The solver has done nothing wrong. The model asked it to tell zero from one millionth, and that is finer than it can see. So choose units in which the typical numbers are neither huge nor tiny, for example thousands of dollars instead of cents.
+</WorkedExample>
+
+Solvers help themselves with **scaling**. They multiply rows and columns by suitable factors before the start, so that the entries are closer to 1, and undo it at the end. That repairs careless units. It cannot repair a row that contains both 0.0001 and 1,000,000 for good reasons. And because the tolerance applies to the scaled model, a limit can look fine there and be violated by more than the tolerance in yours. Check the result with your own numbers.
+
+## The road through the middle
+
+The simplex method walks along the edges. Could we go straight through the inside?
+
+The edges are where the trouble is. Inside the region all limits are far away, and we can move in any direction. So let us keep away from the limits on purpose, with a penalty that grows without end as we come closer. The logarithm does this: $\ln x$ falls to minus infinity when $x$ goes to zero.
+
+Take a tiny example. A workshop makes only pumps, for 50 USD each, and at most 40. The best plan is 40 pumps. Instead, we maximize
+
+$$
+50x + \mu \ln x + \mu \ln(40 - x).
+$$
+
+The number $\mu > 0$ says how strong the barrier is. The function is smooth, so the best point is where the slope is zero:
+
+$$
+50 + \frac{\mu}{x} - \frac{\mu}{40 - x} = 0.
+$$
+
+For $\mu = 500$ the solution is $x \approx 32.36$, for $\mu = 50$ it is 39.02, and for $\mu = 5$ it is 39.90. The weaker the barrier, the closer we get to 40. We never touch the limit, and we never have to ask *which* limits are the important ones.
+
+For a problem with many variables this traces a curve through the region, the **central path**. Lower the barrier in the figure and follow it.
+
+<CentralPathViz />
+
+### Why the path ends at the optimum
+
+<Derivation title="How an interior-point method solves a linear program">
+<Step title="Replace the limits by a barrier">
+Take the problem of minimizing $c^T x$ subject to $Ax = b$ and $x \ge 0$. Keep the equations, and replace $x \ge 0$ by a barrier:
+
+$$
+\begin{aligned}
+\text{minimize } & c^T x - \mu \textstyle\sum_j \ln x_j \\
+\text{subject to } & Ax = b.
 \end{aligned}
 $$
 </Step>
-<Step title="Keep every product a little above zero">
-The condition $x_i s_i = 0$ forces one of the two onto its limit, where a method that moves through the interior gets stuck. Ask for a small positive product instead:
+<Step title="Write down when a point is best">
+With a price $y_i$ for each equation, the slope in the direction of each $x_j$ must be zero: $c_j - \mu / x_j - y^T A_j = 0$. Give the middle term a name, $s_j = \mu / x_j$. Then the conditions are
 
 $$
-x_i s_i = \mu > 0, \qquad x > 0, \quad s > 0.
+\begin{aligned}
+Ax &= b \\
+A^T y + s &= c \\
+x_j s_j &= \mu \quad \text{for each } j \\
+x, s &> 0.
+\end{aligned}
 $$
 
-If the primal and the dual both have strictly feasible points, exactly one pair $(x, s)$ does this for each $\mu$. These pairs form the **central path**, and it leads to an optimum as $\mu \to 0$. The number $\mu$ also tells how far away the optimum is:
+Compare this with <Ref to="LP-08" />. The first line says that the plan is feasible. The second says that the prices are feasible, with $s$ as the reduced costs. For $\mu = 0$, the third is complementary slackness. So the barrier does one thing: it asks for products of $\mu$ where the optimum has zeros.
+</Step>
+<Step title="Measure the distance to the optimum">
+The gap between the cost of the plan and the bill of the prices is
 
 $$
 \begin{aligned}
@@ -45,99 +362,187 @@ $$
 &\quad = s^T x = n\mu.
 \end{aligned}
 $$
+
+By weak duality the optimum lies in between. So on the path we always know how much can still be gained: at most $n\mu$, where $n$ is the number of variables. As $\mu$ goes to zero, so does the gap.
 </Step>
-<Step title="Take a Newton step towards the path">
-Replace $x, y, s$ by $x + \Delta x$, $y + \Delta y$, $s + \Delta s$ and drop the small products $\Delta x_i \, \Delta s_i$. What remains is one sparse linear system:
+<Step title="Move towards the path">
+The conditions are equations, and all are linear except the products. Replace $x, y, s$ by $x + \Delta x$, $y + \Delta y$, $s + \Delta s$, and drop the tiny terms $\Delta x_j \Delta s_j$. This is Newton's method:
 
 $$
 \begin{aligned}
-A\,\Delta x &= b - Ax, \\
-A^T \Delta y + \Delta s &= c - A^T y - s, \\
-s_i\,\Delta x_i + x_i\,\Delta s_i &= \mu - x_i s_i.
+A\,\Delta x &= b - Ax \\
+A^T \Delta y + \Delta s &= c - A^T y - s \\
+s_j\,\Delta x_j + x_j\,\Delta s_j &= \mu - x_j s_j.
 \end{aligned}
 $$
 
-Move only part of the way if the full step would make some $x_i$ or $s_i$ zero or negative.
+It is one system of linear equations. Go in this direction, but only so far that all $x_j$ and $s_j$ stay above zero.
 </Step>
-<Step title="Shrink the target and repeat">
-The average product at the new point is $x^T s / n$. Aim for a fixed share of it next time, with $0 < \sigma < 1$:
+<Step title="Lower the barrier and repeat">
+There is no need to reach the path exactly. After one step, take the average product at the new point, and aim for a part of it, with $0 < \sigma < 1$:
 
 $$
-\mu_{k+1} = \sigma \, \frac{x^T s}{n}.
+\mu = \sigma\, \frac{x^T s}{n}.
 $$
 
-Stop when the gap $x^T s$ is below the tolerance. If you need a vertex, for example to warm-start the simplex method, a final **crossover** moves from this interior point to a basis.
+Stop when the gap $x^T s$ is small enough.
 </Step>
 </Derivation>
 
-## 2. Revised Simplex: The 5-Step Sparse Iteration
+A method that does this is called an **interior-point method**, and in solvers often **barrier**. Its history as a practical method for linear programs began with Karmarkar's paper of 1984<Cite source="karmarkar-1984" />. Most programs follow Mehrotra's refinement, which first tries a step with the aim zero, looks how well it went, and then chooses $\sigma$ and corrects for the dropped products<Cite source="potra-wright-2000" />.
 
-Textbook Simplex draws a full $m \times n$ tableau and updates every entry on every pivot—costing $O(mn)$ work per step and destroying sparsity. Industrial solvers instead use **Revised Simplex** on standard minimization form $\min \; c^T x$ subject to $Ax = b, \; x \ge 0$, storing only a sparse $LU$ factorization of the $m \times m$ basis matrix $B$ and keeping $x_B = B^{-1}b \ge 0$.
+The program below does the plain version. All the work is in one line, a system with one row for each equation of the model.
 
-At each iteration, Revised Simplex performs **5 exact steps**:
-1. **BTRAN (Backward Transformation):** Solve the transpose basis system
-   $$B^T \pi = c_B$$
-   (using $U^T L^T \pi = c_B$) to obtain the dual simplex multipliers $\pi \in \mathbb{R}^m$.
-2. **Pricing (Reduced Costs):** Scan non-basic columns $j \in N$ and compute $\bar{c}_j = c_j - \pi^T a_j$. If $\bar{c}_j \ge 0$ for all $j \in N$ (within dual tolerance), **STOP—current BFS is optimal** (for maximization, flip the check to $\bar{c}_j \le 0$). Otherwise select an entering column $q$ with $\bar{c}_q < 0$.
-3. **FTRAN (Forward Transformation):** Solve the forward basis system
-   $$B d = a_q$$
-   (using $L U d = a_q$) to recover the displacement column $d = B^{-1} a_q$. If $d_i \le 0$ for every row $i$, **STOP—LP is unbounded**.
-4. **Minimum Ratio Test:** Compute $\theta^* = \min_{i : \, d_i > 0} \frac{(x_B)_i}{d_i}$ (or use Harris's two-pass test below), identify the leaving basic row $p$, and update $x_B \leftarrow x_B - \theta^* d$ with $(x_B)_p \leftarrow \theta^*$.
-5. **Basis Update (LU / Eta Update):** Column $p$ of $B$ is replaced by $a_q$. Rather than refactorizing $B_{\text{new}}$ from scratch at every pivot, solvers either apply a rank-1 **eta-matrix** update $B_{\text{new}}^{-1} = E_k B_{\text{old}}^{-1}$ (where $E_k$ equals the identity matrix $I$ except in column $p$, built directly from $d$) or apply a **Forrest–Tomlin sparse $LU$ update** on $U$<Cite source="forrest-tomlin-1972" />. After a number of pivots, or when fill-in or numerical drift grows, the solver computes a fresh sparse $LU$ factorization.
+<PythonCode file="interior_point.py" />
 
-## 3. Dual Simplex, Harris Ratio Test, and Steepest-Edge Pricing
+Look at the last three lines of the output. The problem becomes 16 times larger, and the number of steps goes from 25 to 34. That is typical. In practice the number of steps is almost independent of the size of the problem<Cite source="gondzio-2011" />. But each step solves a large system anew, while a step of the simplex method changes one column.
 
-When HiGHS or Gurobi solves an LP with simplex, it uses **Dual Simplex** unless you ask for something else<Cite source="highs-solvers, gurobi-simplex" />. Dual Simplex also suits Branch-and-Bound, because a new bound on a variable leaves the old basis dual feasible.
+### Corners and crossover
 
-### 3.1 Dual Simplex Pivot Mechanics
-Instead of keeping $x_B \ge 0$ and chasing $\bar{c} \ge 0$, Dual Simplex maintains **dual feasibility** ($\bar{c}_j \ge 0$ for all $j \in N$ in minimization) while repairing **primal infeasibility**:
-1. **Pick an infeasible basic row:** Select a basic row $r$ with $x_{B_r} < 0$ (or violating its lower/upper variable bound). If all basic variables are feasible, **STOP—optimal!**
-2. **Extract tableau row $r$ (BTRAN):** Solve $B^T \rho = e_r$, then compute row $r$ of $B^{-1} N$ via $\bar{a}_{rj} = \rho^T a_j$ for non-basic $j \in N$.
-3. **Dual Ratio Test:** To preserve $\bar{c}_j^{\text{new}} \ge 0$ after pivoting on row $r$, only columns with $\bar{a}_{rj} < 0$ are eligible. If $\bar{a}_{rj} \ge 0$ for all $j \in N$, **STOP—the primal LP is infeasible!** Otherwise choose the entering column $q$ minimizing the dual step:
-   $$\sigma^* = \min_{j \in N : \; \bar{a}_{rj} < 0} \left| \frac{\bar{c}_j}{\bar{a}_{rj}} \right|.$$
-   *(For boxed variables $l_j \le x_j \le u_j$, bounded-variable Dual Simplex can flip variables across bounds in a **long step**, taking far fewer pivots.)*
-4. **FTRAN & Basis Update:** Solve $B d = a_q$, update $x_B$, $\bar{c}$, and the $LU$ factors.
+An interior-point method ends *near* the optimum, with values such as 0.0000003 instead of zero. If there are many best plans, it ends somewhere among them and not at a corner, as the last example in the figure shows. For a customer that can be a strange plan: a little of everything. And there is no basis, so you get no ranges and no fast restart.
 
-### 3.2 Harris Two-Pass Ratio Test
-The textbook ratio test fails when degenerate ties occur or when a tiny near-zero pivot $d_i \approx 10^{-11}$ forces an unstable division. **Harris's Two-Pass Ratio Test**<Cite source="harris-1973" /> addresses both issues:
-- **Pass 1 (Tolerance-Relaxed Limit):** Using primal feasibility tolerance $\epsilon_p$ (typically $10^{-7}$) and pivot-zero threshold $\epsilon_{\text{piv}}$ (distinct from dual tolerance $\epsilon_d$), compute the maximum step allowed without exceeding tolerance:
-  $$\theta_{\max} = \min_{i : \; d_i > \epsilon_{\text{piv}}} \frac{(x_B)_i + \epsilon_p}{d_i}.$$
-- **Pass 2 (Largest-Pivot Choice):** Among all candidate rows $i$ satisfying $\frac{(x_B)_i}{d_i} \le \theta_{\max}$ and $d_i > \epsilon_{\text{piv}}$, pick the row with the **largest pivot $|d_i|$**. This prefers well-conditioned pivots and drastically reduces degenerate zero-step cycling. *(Dual Simplex uses the exact mirror two-pass test on $|\bar{c}_j / \bar{a}_{rj}|$ with dual tolerance $\epsilon_d$ and pivot threshold $\epsilon_{\text{piv}}$.)*
+So most solvers add a last phase, the **crossover**. It moves the variables one by one to a bound, without making the plan worse, until a corner with its basis is reached. HiGHS does it by default<Cite source="highs-options" />. On some models the crossover can take longer than everything before it. If you need only the value or an approximate plan, you can switch it off.
 
-### 3.3 Steepest-Edge Pricing
-Dantzig's rule ($\max |\bar{c}_j|$) is easily fooled by variable scaling: rescaling $x_j$ by $1000\times$ multiplies $\bar{c}_j$ by $1000\times$ without changing the polytope. **Steepest-Edge pricing** normalizes each candidate's reduced cost by the squared Euclidean length of its movement direction in basic coordinates:
-$$\text{Score}(j) = \frac{\bar{c}_j^2}{\|B^{-1} a_j\|_2^2}$$
-(or full-space edge norm $\|B^{-1} a_j\|_2^2 + 1$). Solvers maintain the edge weights $\gamma_j = \|B^{-1} a_j\|_2^2$ incrementally with one extra solve per pivot<Cite source="forrest-goldfarb-1992" />, or approximate them with **Devex**<Cite source="harris-1973" />. Each pivot costs a little more, and in return there are usually fewer of them.
+## Which method for which problem?
 
-## 4. Presolve Reductions, Scaling, and Crossover
+Three methods, three characters.
 
-Before a single Simplex pivot or Barrier Newton step runs, **presolve** makes the LP smaller with fast structural passes and restores the eliminated variables afterward in **postsolve**<Cite source="andersen-1995" />. How much it removes depends entirely on the model. For MILPs, the authors of Gurobi's presolve call it often the difference between a model that can be solved and one that cannot<Cite source="achterberg-2020" />.
-- **Singleton Row & Singleton Column Elimination:** A **singleton row** ($a_{ij} x_j \le b_i$ or $= b_i$) immediately tightens a bound on $x_j$ (or fixes $x_j = b_i / a_{ij}$) and deletes the row. A **singleton column** (variable $x_j$ appearing in only one equality row $i$) can be solved algebraically in terms of the remaining variables, substituted out of the objective, and deleted along with row $i$; in inequality rows, **dual fixing** locks $x_j$ at its best bound whenever its objective sign dominates.
-- **Implied Bounds (Row Activity Propagation):** Given bounds $l_j \le x_j \le u_j$, compute minimum and maximum row activities $\underline{L}_i = \sum_{a_{ij} > 0} a_{ij} l_j + \sum_{a_{ij} < 0} a_{ij} u_j$ and $\overline{U}_i$. If $\underline{L}_i > b_i$ on a $\le$ constraint, presolve proves infeasibility in $0$ pivots; if $\overline{U}_i \le b_i$, the row is redundant and dropped; otherwise presolve tightens individual bounds ($x_k \le (b_i - \underline{L}_i + a_{ik} l_k)/a_{ik}$ for $a_{ik} > 0$).
-- **Probing:** On binary or tightly bounded variables, presolve tentatively tests $x_k = 0$ and $x_k = 1$ and propagates implied bounds<Cite source="savelsbergh-1994" />. If one branch causes infeasibility, $x_k$ is permanently fixed to the opposite value; if $x_k = 1$ forces $x_j \le \alpha_1 < u_j$, presolve tightens the formulation via implication inequalities ($x_j \le u_j - (u_j - \alpha_1) x_k$).
+| | Primal simplex | Dual simplex | Interior point |
+| :--- | :--- | :--- | :--- |
+| Always has | a possible plan | allowed prices | both, nearly |
+| Number of steps | many | many | few |
+| One step | cheap | cheap | expensive |
+| Restart after a change | of a cost | of a limit | hardly possible |
+| Result | a corner | a corner | the middle, or a corner after crossover |
 
-Finally, **equilibration scaling** rescales rows and columns near $O(1)$ to keep $LU$ condition numbers small, and **crossover** converts an Interior-Point optimum on an optimal face into an exact vertex basis when Simplex sensitivity or MILP warm-starting is required.
+*What does theory say?* There are problems on which the simplex method visits exponentially many corners, such as the cube of Klee and Minty<Cite source="klee-minty-cube" />. For interior-point methods there is a bound that grows only like a polynomial in the size of the problem<Cite source="gondzio-2011" />. But such problems are built on purpose. In practice it is rare that the simplex method needs more than $m + n$ steps<Cite source="gondzio-2011" />, for $m$ rows and $n$ variables, if the entering variable is chosen well.
 
-<WorkedExample title="Presolve Shrinking a Model Before Solving">
-Suppose constraints include $x_1 + x_2 \le 10$, $x_1 \ge 4$, and $x_2 \ge 7$. Presolve immediately detects $x_1 + x_2 \ge 11 > 10$ (**infeasible in 0 pivots!**). Or if $x_3 = 5$ is fixed, presolve substitutes $5$ everywhere and deletes column $x_3$.
+*What about restarts?* An old solution lies on the edge of the region. That is the worst place to start for a method that needs room on all sides. A survey by Potra and Wright names this as the reason why interior-point methods are not well suited for searching trees of related problems<Cite source="potra-wright-2000" />.
+
+<WorkedExample label="simplex-or-barrier" title="Two jobs, two choices">
+*A tree with 10,000 related problems.* A planning model has yes-or-no decisions. Each problem in the tree differs from its parent by one bound. Choose the dual simplex method. With the numbers of our experiment, a restart costs perhaps 20 steps and a new start 600, so the tree takes 200,000 steps instead of 6 million.
+
+*One problem with 2 million variables.* An energy company plans a year, hour by hour, once per week. There is no old basis, and nothing is solved a second time. Try the interior-point method first, and use all processor cores, because its large systems can be split among them. If a basis is needed at the end, watch how long the crossover takes.
+
+If you do not know, try both on a typical case and take the one that finishes first. Measure on *your* models. The answer depends on their structure more than on their size.
 </WorkedExample>
 
-<WorkedExample label="simplex-or-barrier" title="Choosing Simplex vs. Barrier in HiGHS / Gurobi">
-- **10,000-node MILP tree:** Dual Simplex wins because each child node starts from its parent's basis, usually only a few pivots from its own optimum.
-- **Single 2-million-variable Energy Grid LP:** Try Interior-Point (Barrier) first. It takes a small number of expensive steps, while Simplex may need a very large number of cheap pivots.
-</WorkedExample>
+## Before the first step: presolve
 
-<WorkedExample title="A Tolerance of One Millionth Can Be a Thousand Units">
-Solvers work with rounded numbers, so they accept a limit that is broken by a tiny amount, typically $10^{-6}$. Suppose $x_1$ should be zero and a cost of $10^9 x_1$ keeps it there. A leak of $x_1 = 10^{-6}$ counts as zero for the solver, yet it changes the objective by
+Real models contain a lot that is not needed. Data comes from tables, and tables contain zeros, duplicates and limits that can never matter. So a solver first makes the model smaller. This is **presolve**<Cite source="andersen-1995" />. Each reduction is simple, and each has a condition. Knowing the conditions helps you to write better models and to understand the messages of your solver.
+
+*A row with one variable.* The limit $2x_1 \le 30$ is a bound, $x_1 \le 15$. The row goes. If it is an equation, the variable is fixed.
+
+*A fixed variable.* If $x_3 = 5$ is known, put 5 into all rows and the objective, and the column goes.
+
+*A row that can never bind.* Take a row $\sum_j a_j x_j \le b$, and suppose that every variable has bounds $l_j \le x_j \le u_j$. The smallest and the largest value that the left side can have are
 
 $$
-10^9 \cdot 10^{-6} = 1000.
+\begin{aligned}
+\text{least} &= \sum_{a_j > 0} a_j l_j + \sum_{a_j < 0} a_j u_j \\
+\text{most} &= \sum_{a_j > 0} a_j u_j + \sum_{a_j < 0} a_j l_j.
+\end{aligned}
 $$
 
-The solver has done nothing wrong. The model asked it to tell $0$ from $10^{-6}$, and that is finer than it can see. Choose units so that the coefficients stay within a few powers of ten of each other, for example thousands of dollars instead of dollars.
-</WorkedExample>
+If even the most is at most $b$, the row goes. If even the least is above $b$, there is no plan at all. For instance, with $x_1 + x_2 \le 10$, $x_1 \ge 4$ and $x_2 \ge 7$, the least is 11. The model is infeasible, and no step of any method was needed to see it.
+
+*Tighter bounds.* If neither happens, the row may still say something about one variable. When all others are at the value that makes the left side smallest, a variable $x_k$ with $a_k > 0$ has the room
+
+$$
+x_k \le l_k + \frac{b - \text{least}}{a_k}.
+$$
+
+If this is lower than $u_k$, it is a better bound, and other rows may profit from it.
+
+*A variable that only hurts.* In a minimization, a variable with a cost of zero or more, which only uses up resources in rows with $\le$, should be as small as possible. Fix it at its lower bound.
+
+### A variable that appears in one equation
+
+This reduction is more delicate, and it is often described wrongly. Suppose $z$ appears in a single equation and nowhere else except in the objective:
+
+$$
+\begin{aligned}
+\text{minimize } & x + y + 5z \\
+\text{subject to } & x + 2y + z = 10 \\
+& x, y, z \ge 0.
+\end{aligned}
+$$
+
+We can solve for it, $z = 10 - x - 2y$, and put this into the objective: $50 - 4x - 9y$. The variable is gone. May the equation go too?
+
+If it does, nothing stops $y$ any more, and the problem has become unbounded. The equation carried a second message, $z \ge 0$, and that means $x + 2y \le 10$. So the variable goes, but the row *stays*, as an inequality. The best plan is $y = 5$ with the cost 5.
+
+The row may go only if the message says nothing new. If we know, for example, that $x \le 3$ and $y \le 2$, then $x + 2y$ is at most 7, and $z$ is at least 3 in every plan. Its bound can never be violated. Such a variable is called **implied free**. A variable that has no bounds at all is free from the start, and there the row may go as well.
+
+### And back again
+
+After the small model is solved, the solver must give an answer for the large one. **Postsolve** undoes the reductions in the opposite order. For the values that is easy. For the prices it takes more care, because a row that was removed needs a price as well.
+
+For models with yes-or-no decisions there are more tricks. **Probing** sets such a variable to 0 for a moment, then to 1, and looks at what follows for the others<Cite source="savelsbergh-1994" />. If one of the two values leads to a contradiction, the variable is fixed at the other. The authors of the presolve in Gurobi write that for such models it often decides whether they can be solved at all<Cite source="achterberg-2020" />.
+
+## In practice
+
+*Read the log of the solver.* It tells you all that this chapter was about: how many rows and columns presolve removed, which method runs, how many steps it takes, and how large the remaining violations are. If presolve removes 80 percent, look at your data. If the number of steps explodes after a small change of the model, look at the ranges of the coefficients.
+
+*Keep the model alive.* A restart works only if the solver still has the old basis. If you build a new model object for each change, you throw it away. Change the numbers in the existing model instead. In HiGHS you can also store the basis and give it back later. Only the simplex solver can use it<Cite source="highs-further" />.
+
+*A restart is not always faster.* With a valid basis, HiGHS skips presolve<Cite source="highs-further" />. If much has changed, a new start with presolve can win. As a rule of thumb, restart after small changes and start again after large ones, and measure where the border is for your model.
+
+*Do not write your own.* The programs in this chapter are for understanding. They do not have the order that keeps the factors sparse, or the checks after which a real solver decides to factor again. A good solver contains decades of such details.
+
+*A limit that is almost satisfied* is satisfied for the solver. If your program compares the result with zero, use a tolerance too. And if whole trucks are counted, do not read 2.9999999 as 2.
+
+## In a product
+
+Apex uses your planning software, and it is Monday morning again. The planner types "10 casings". What should happen?
+
+*Within a second* the screen shows the new plan, because the server has kept the solved model of this customer, changes one bound and continues from the old basis. In code this is the difference between two designs. In the simple one, each request sends all data, builds the model and solves it. It is easy to run and easy to test, and for small models it is the right one. In the other, a worker holds the model between requests. It is much faster for large models, but now you have to think about which worker has whose model, what happens after a crash, and when to throw it away. Start with the first. Move to the second when a customer waits, and store the basis with the plan, so that a new worker can continue where the last one stopped.
+
+*The message says what changed.* The planner knows the old plan by heart. So show the difference:
+
+> With 10 casings you make 5 valves more and 10 pumps less. The profit falls from 2,600 USD to 2,300 USD. 15 assembly hours are now free. Each casing you can still get is worth 30 USD.
+
+All four numbers come from the one step that we did by hand. The last sentence is the reduced cost at the upper bound, and it tells the planner what to do next: call another supplier.
+
+*Expect strange plans to be reported as errors.* If several plans are equally good, the simplex method, the interior-point method and a restart may each show a different one. The planner sees a plan that changes without a reason. If that matters, say so in the model: give a small cost to each change from the old plan.
+
+## At the whiteboard
+
+A question that is asked often is: "Why do solvers use the dual simplex method?"
+
+"Because models are rarely solved once. If a limit changes or a new one is added, the old plan may be impossible, but the reduced costs do not notice. They depend on the costs and not on the right-hand sides. So I have a basis that is too good. The dual method repairs it: take a variable that is negative, and raise it with the column that costs the least for each unit of repair. The ratio test makes sure that the reduced costs stay in order. When nothing is negative any more, the plan is possible, and it is the best."
+
+Then the follow-up questions.
+
+*What if nothing can raise the negative variable?* Then the row says that a sum of things that are not negative equals a negative number. That is a proof that no plan exists.
+
+*What does a step cost?* Two or three systems of equations with the basis, and one pass over the columns. The basis is kept as LU factors. After a swap only one column is new, so the factors are updated and not computed again.
+
+*When would you use an interior-point method?* For one very large problem without a starting basis. It takes a few dozen expensive steps. For many related problems I would stay with the simplex method, because the old solution lies on the boundary, where an interior method cannot start.
+
+*What is the central path?* The points where each variable times its reduced cost is the same number $\mu$. At the optimum these products are zero. The gap is $n\mu$, so I know at every moment how far I am from the best value.
+
+*Can presolve change the answer?* It must not change the best value. It can change which of several best plans you get. And if a row was deleted, its price has to be reconstructed.
+
+## What to remember
 
 <ChapterSummary>
-- **Simplex** walks vertices and warm-starts MILP nodes; **Interior-Point** cuts through the interior in polynomial time.
-- **Presolve** makes the model smaller before a single iteration runs, and **scaling** keeps its numbers well behaved.
+- A step of the simplex method needs the prices and one column. Two systems of equations with the basis give both, and no tableau is built.
+- The basis is kept as LU factors. The order of elimination decides whether they stay sparse. After a swap, $B' = BE$, and only one column is new.
+- Choosing the entering variable by gain per distance takes far fewer steps than choosing it by reduced cost.
+- The dual simplex method starts from a plan that is too good and repairs it at the lowest cost. It is the right method after a limit has changed.
+- Upper bounds need no rows. A nonbasic variable sits at one of its bounds, and it may flip to the other.
+- An interior-point method follows the central path, where $x_j s_j = \mu$. It takes few, expensive steps and cannot use an old solution well.
+- Presolve removes what cannot matter. A variable that appears in one equation may take the row with it only if its bounds say nothing new.
+- Solvers accept small violations. Choose units in which small means small.
 </ChapterSummary>
+
+## Where to go next
+
+This is the end of the part on linear programming. <Ref to="IP-01" /> asks what happens when the variables must be whole numbers, and there the restarts of this chapter pay off. <Ref to="NLP-09" /> uses the barrier and Newton's method for curved problems. If you want to call a solver from Python and read its results, go to <Ref to="SOL-02" />.
+
+For more depth on the same material:
+
+- Koberstein's thesis<Cite source="koberstein-2005" /> describes a complete dual simplex code, with the factorization, the flips, the tolerances and measurements.
+- The survey by Potra and Wright<Cite source="potra-wright-2000" /> and the later one by Gondzio<Cite source="gondzio-2011" /> explain interior-point methods, their theory and the linear algebra behind them.
+- The documentation of HiGHS<Cite source="highs-further" /> shows how to change a model and start again from the last basis.

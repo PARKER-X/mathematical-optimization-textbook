@@ -1,0 +1,5 @@
+# Saved by "npm run code". Do not edit. 38ccd8a11759e555
+ratios: a 10.0000000000 b 10.0000000001 c 12.5000000000
+exact test: a leaves, and its row is divided by 1e-09
+Harris: ['a', 'b'] are reached within 10.0000001, b leaves, divided by 1
+the lowest value after this step is -1.0e-19

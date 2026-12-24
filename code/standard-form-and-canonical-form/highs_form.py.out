@@ -1,0 +1,8 @@
+# Saved by "npm run code". Do not edit. fc48875830db86ad
+3 columns and 2 rows, as we wrote them
+  valves  from   0.0 to inf
+  pumps   from  10.0 to inf
+  hours   from  -inf to inf
+  row 1   from 100.0 to 100.0
+  row 2   from  -inf to 80.0
+plan [60.0, 10.0, 30.0] profit 2660.0

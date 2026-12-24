@@ -1,0 +1,9 @@
+# Saved by "npm run code". Do not edit. 7450f6ac38994978
+offers []
+  buy [], make 40 valves and 20 pumps, profit 2600 USD
+offers [(15, 150)]
+  buy [120.0], make 0 valves and 100 pumps, profit 3200 USD
+offers [(15, 60), (18, 60), (22, 60)]
+  buy [60.0, 60.0, 0.0], make 0 valves and 100 pumps, profit 3020 USD
+offers [(22, 150)]
+  buy [0.0], make 40 valves and 20 pumps, profit 2600 USD

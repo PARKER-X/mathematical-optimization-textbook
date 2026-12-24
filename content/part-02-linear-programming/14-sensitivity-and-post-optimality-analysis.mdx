@@ -2,268 +2,497 @@
 id: LP-09
 title: "Sensitivity and Post-Optimality Analysis"
 slug: "sensitivity-and-post-optimality-analysis"
-description: "Interpreting shadow prices, allowable RHS and objective ranges, reduced costs, and parametric what-if analysis without re-solving from scratch."
+description: "How far a price or a plan holds when the numbers change, what to say when there are two prices, and how to turn all this into advice that a manager can use."
 learningObjectives:
-  - "Interpret shadow prices and allowable increases/decreases."
-  - "Use reduced costs to evaluate unprofitable products."
-  - "Determine when the optimal basis remains unchanged under parameter perturbations."
+  - "Work out how far a resource can change before its price changes."
+  - "Work out how far a profit can change before the plan changes."
+  - "Draw the best value for every amount of a resource, and explain why the curve can only get flatter."
+  - "Give the right answer when one more and one less have different prices."
+  - "Judge a new product, a new limit or several changes at once without starting again."
 prerequisites:
   - "[[LP-08|title]]"
 ---
 
-## 1. Opening Problem: Should We Buy 10 Extra Assembly Hours?
+## How many hours should we buy?
 
-Suppose an overtime contractor offers extra Assembly hours at $15$ USD/hr. Should management accept? Instead of re-running the model for every price, **sensitivity analysis** reads the answer directly from the optimal basis $B$:
-- Shadow price $y_2^*$ tells you the exact marginal profit per extra hour—**valid for the current basis $B$ under nondegeneracy, and only as long as $B^{-1}(b + \Delta b) \ge 0$** (the allowable RHS range)!
+It is Friday afternoon. The plan of the Apex workshop for next week is ready: 40 valves and 20 pumps, for a profit of 2,600 USD. It uses all 100 machining hours and all 80 assembly hours.
 
-> **Nondegeneracy & Standard-Form Degeneracy Caveat:** In standard form ($Ax = b,\; x \ge 0$ with $m$ linearly independent constraints), a basic feasible solution is **nondegenerate** when all $m$ basic variables are strictly positive ($x_B > 0$), and **degenerate** when fewer than $m$ basic variables are strictly positive (at least one basic variable equals $0$). Under **nondegeneracy**, the optimal basis $B$ is unique, the shadow price vector $y^{*T} = c_B^T B^{-1}$ is unique, and $B^{-1}(b + \Delta b) \ge 0$ defines a non-empty interval around $\Delta b = 0$. At a **degenerate** optimum, multiple bases represent the same corner and multiple dual optima can coexist, so $y^{*T} = c_B^T B^{-1}$ depends on which basis $B$ the solver reports, an allowable increase or decrease can collapse to $0$, and left-hand vs. right-hand shadow prices can differ (see <Ref to="#degenerate-prices" />).
+Then a contractor calls. They can send people for up to 150 more assembly hours, at 15 USD per hour. They want an answer now.
 
-Drag the Assembly capacity $b_2$ slider below to watch the shadow price stay constant inside $[5, 20]$ and suddenly jump outside it:
+From <Ref to="LP-08" /> we know what an assembly hour is worth in this plan: 20 USD. That is more than 15 USD, so the offer is good. But how many hours should Apex take?
 
-<SensitivityRangeViz />
+The first idea is to take all 150. Each brings 20 USD and costs 15 USD, so that would be 150 × 5 = 750 USD more. Let us check by planning with 230 assembly hours. The best plan is then 100 pumps and no valves, for 5,000 USD. That is 2,400 USD more than before, and the hours cost 150 × 15 = 2,250 USD. Only 150 USD are left of the 750.
 
-<Derivation title="How the inverse of the basis answers what-if questions">
-<Step title="Change a right-hand side">
-The reduced costs $\bar{c}_j = c_j - c_B^T B^{-1} a_j$ do not contain $b$. A change from $b$ to $b + \Delta b$ leaves them as they are, so the basis $B$ stays optimal as long as it stays feasible:
+The second idea is to be careful and take 10. Then Apex earns 50 USD more, and leaves a lot of money on the table.
 
-$$
-x_B(\Delta b) = B^{-1}(b + \Delta b) \ge 0.
-$$
+The price of 20 USD was right, but we used it without asking how far it holds. That question is the subject of this chapter. The answer to the contractor will be 120 hours, and 600 USD more. We will find these two numbers with the information that is already in the last step of the simplex method, without solving anything again.
 
-Solving these inequalities for one $\Delta b_i$ gives its allowable range.
-</Step>
-<Step title="Read the shadow prices">
-Within that range, the optimal value is linear in the right-hand side. With $y^{*T} = c_B^T B^{-1}$:
+## What moves when the hours change
+
+Write the plan at the optimum as <Ref to="LP-05" /> does, with the idle hours $s_1$ and $s_2$ on the right side. Solving the two equations $2x_1 + x_2 + s_1 = 100$ and $x_1 + 2x_2 + s_2 = 80$ for $x_1$ and $x_2$ gives
 
 $$
 \begin{aligned}
-Z^* = c_B^T x_B &= c_B^T B^{-1}(b + \Delta b) \\
-&= y^{*T}(b + \Delta b).
+x_1 &= 40 - \tfrac{2}{3}s_1 + \tfrac{1}{3}s_2 \\
+x_2 &= 20 + \tfrac{1}{3}s_1 - \tfrac{2}{3}s_2 \\
+Z &= 2600 - 10s_1 - 20s_2
 \end{aligned}
 $$
 
-So $y_i^*$ is what one more unit of $b_i$ is worth. At a degenerate corner, other bases can give other prices.
-</Step>
-<Step title="Change an objective coefficient">
-Now $x_B = B^{-1}b$ does not contain $c$, so the corner stays feasible, but the reduced costs move. For a maximization, $B$ stays optimal while no non-basic variable becomes attractive. For every non-basic $j$ that means:
+These three lines say what happens when hours stay idle. Can they also tell us what happens when hours are added?
+
+They can, with a small trick. Suppose there are $d$ more assembly hours, and all of them are used. Then the workshop uses $80 + d$ hours. In the old equation, with 80 on the right side, that looks like $s_2 = -d$: fewer than zero idle hours. So put $s_1 = 0$ and $s_2 = -d$ into the three lines:
 
 $$
-\bar{c}_j = c_j - (c_B + \Delta c_B)^T B^{-1} a_j \le 0.
+\begin{aligned}
+x_1 &= 40 - \tfrac{1}{3}d \\
+x_2 &= 20 + \tfrac{2}{3}d \\
+Z &= 2600 + 20d
+\end{aligned}
 $$
 
-If the changed coefficient belongs to a non-basic variable, only that variable's own $\bar{c}_j$ moves.
-</Step>
-</Derivation>
+With each extra hour the workshop makes two thirds of a pump more and a third of a valve less. That is the real meaning of the price. The extra hour does not just add something. It moves the whole plan, and the 20 USD are what is left at the end: $\tfrac{2}{3} \times 50 - \tfrac{1}{3} \times 40 = 20$.
 
-## 2. Worked Examples: RHS Range, Objective Range & New Products
+Now we also see where it must stop. The number of valves falls, and it cannot fall below zero:
 
-<WorkedExample label="allowable-rhs" title="Deriving the Exact Allowable RHS Range">
-For $\max \; 40x_1 + 30x_2$ s.t. $2x_1 + x_2 \le 10$, $x_1 + 2x_2 \le 11 + \Delta b_2$, the optimal basis is $B = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ with $B^{-1} = \frac{1}{3}\begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}$.
-Keeping $x_B = B^{-1} \begin{bmatrix} 10 \\ 11 + \Delta b_2 \end{bmatrix} \ge 0$ requires:
-- $x_1 = \frac{9 - \Delta b_2}{3} \ge 0 \implies \Delta b_2 \le 9$ (upper limit $b_2 \le 20$).
-- $x_2 = \frac{12 + 2\Delta b_2}{3} \ge 0 \implies \Delta b_2 \ge -6$ (lower limit $b_2 \ge 5$).
-Within $b_2 \in [5, 20]$, $y_2^* = \frac{20}{3} \approx 6.67$ USD/hr is exact!
+$$
+40 - \tfrac{1}{3}d \ge 0 \quad\text{means}\quad d \le 120.
+$$
+
+And if hours are lost, the number of pumps falls:
+
+$$
+20 + \tfrac{2}{3}d \ge 0 \quad\text{means}\quad d \ge -30.
+$$
+
+So the price of 20 USD holds from 50 to 200 assembly hours. That is the answer for the contractor. Up to 120 hours, each brings 20 USD and costs 15 USD. After that there are no valves left to give up, all machining hours make pumps, and more assembly hours have nothing to do.
+
+There is one more thing to say to the owner before they sign. With 120 extra hours the plan is 100 pumps and *no valves*. The profit is higher, but it is a different week for the workshop. If a customer waits for valves, that has to be a limit in the model.
+
+## The range of a price
+
+The same steps work for any linear program. We take it in standard form: maximize $c^T x$ subject to $Ax = b$ and $x \ge 0$. The simplex method ends with a basis $B$. The basic variables are $x_B = B^{-1}b$, the prices are $y^T = c_B^T B^{-1}$, and no reduced cost $\bar{c}_j = c_j - y^T A_j$ is positive.
+
+<Theorem label="rhs-range" title="Changing a right-hand side">
+Let $B$ be an optimal basis, and let the right-hand side change from $b$ to $b + \Delta$. If
+
+$$
+B^{-1}(b + \Delta) \ge 0,
+$$
+
+then $B$ is still an optimal basis. The prices are the same as before, and the best value changes by $y^T \Delta$.
+</Theorem>
+
+<Proof>
+The condition says that the basic solution of $B$ is feasible for the new right-hand side. The prices $y^T = c_B^T B^{-1}$ and the reduced costs $c_j - y^T A_j$ do not contain $b$. So they are what they were, no reduced cost is positive, and the basis is optimal. Its value is $c_B^T B^{-1}(b + \Delta) = y^T b + y^T \Delta$.
+</Proof>
+
+For one resource $i$, the change $\Delta$ has a single entry $d$ in row $i$. The basic variables then change by $d$ times column $i$ of $B^{-1}$. Each of them must stay at zero or above, and each gives a bound for $d$: a lower one if it grows with $d$, an upper one if it shrinks. The tightest bounds form the **range** of the right-hand side. This is the ratio test of the simplex method again. There we asked how far a variable can grow, and here how far a resource can.
+
+<WorkedExample label="allowable-rhs" title="Both ranges of the workshop">
+The basis consists of the columns of valves and pumps:
+
+$$
+\begin{aligned}
+B &= \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix} \\
+B^{-1} &= \tfrac{1}{3}\begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}
+\end{aligned}
+$$
+
+*Assembly hours.* The second column of $B^{-1}$ is $(-\tfrac{1}{3}, \tfrac{2}{3})$, the same factors as above. The range is $-30 \le d \le 120$, or 50 to 200 hours.
+
+*Machining hours.* The first column is $(\tfrac{2}{3}, -\tfrac{1}{3})$. So $40 + \tfrac{2}{3}d \ge 0$ gives $d \ge -60$, and $20 - \tfrac{1}{3}d \ge 0$ gives $d \le 60$. The price of 10 USD holds from 40 to 160 machining hours.
+
+*A limit with room left.* Suppose the workshop had 12 more casings than it needs. The slack of this row is a basic variable with the value 12. One casing more or less only changes this slack. The price is zero, it holds for any number of extra casings, and going down it holds until the 12 are used up.
 </WorkedExample>
 
-<WorkedExample title="Pricing a Candidate New Product via Dual Shadow Prices">
-#### 1. Business Question
-Engineering proposes launching Product $P_3$ earning $35$ USD/unit, consuming $1\text{ hr}$ of Carpentry ($y_1^* = 50/3$ USD/hr) and $2\text{ hr}$ of Finishing ($y_2^* = 20/3$ USD/hr). Should we manufacture $P_3$?
+Use the figure to walk through all amounts. The table below the curve shows which variables are basic on each piece.
 
-#### 2. First-Principles Reduced Cost Test
-Compute the **opportunity cost** of the scarce resources $P_3$ steals from Desks and Tables:
-$$\text{Imputed Resource Cost} = 1\left(\frac{50}{3}\right) + 2\left(\frac{20}{3}\right) = \frac{50 + 40}{3} = 30\text{ USD/unit}.$$
-Since $P_3$ earns $35$ USD/unit against an opportunity cost of $30$ USD/unit, its reduced cost is $\bar{c}_3 = 35 - 30 = +5 > 0$: **$P_3$ increases total profit by $+5$ USD per unit** and should enter production!
+<SensitivityRangeViz />
+
+## The whole curve in one line
+
+We know the curve between 50 and 200 hours. What about the rest? We could go to the end of the range, take one more simplex step there, and find the next range. That works, and we will come back to it. But duality gives us the whole curve at once.
+
+Every price list that is allowed in the dual gives a ceiling for the profit, and the lowest ceiling is the best profit. The allowed price lists are given by
+
+$$
+\begin{aligned}
+2y_1 + y_2 &\ge 40 \\
+y_1 + 2y_2 &\ge 50 \\
+y_1, y_2 &\ge 0.
+\end{aligned}
+$$
+
+Look at what is *not* in there: the hours. When the hours change, the allowed price lists stay the same. Only the bill changes. And the lowest bill can always be found at a corner. This region has three corners: $(10, 20)$, $(0, 40)$ and $(50, 0)$. So with $b_1$ machining and $b_2$ assembly hours, the best profit is
+
+$$
+\min\{\,10b_1 + 20b_2,\;\; 40b_2,\;\; 50b_1\,\}.
+$$
+
+That is the complete answer to every question about hours. Put in $b_1 = 100$:
+
+- $40b_2$ is the lowest up to 50 hours. There is so little assembly time that only valves are made, one per hour.
+- $1000 + 20b_2$ is the lowest from 50 to 200 hours. Both products are made.
+- $5000$ is the lowest from 200 hours on. Machining is the only bottleneck, and all of it makes pumps.
+
+The price of an assembly hour falls from 40 USD to 20 USD and then to 0. It never rises. This is what economists call diminishing returns, and here it is not an assumption. It follows from the model.
+
+<Theorem label="value-in-b" title="The value of a resource">
+Take the problem of maximizing $c^T x$ subject to $Ax \le b$ and $x \ge 0$, and suppose that its dual has a feasible point. Let $y^1, \dots, y^K$ be the corners of the dual region. For every $b$ for which a feasible plan exists, the best value is
+
+$$
+Z(b) = \min_{k}\; b^T y^k.
+$$
+
+So $Z$ consists of straight pieces, and it is concave: along any line its slope can only fall.
+</Theorem>
+
+<Proof>
+The dual region is given by $A^T y \ge c$ and $y \ge 0$. It does not contain $b$, and it has corners, because $y \ge 0$. If a plan exists, strong duality from <Ref to="LP-08" /> says that the best value equals the lowest bill, and that this bill is attained. The simplex method finds it at a corner. So the best value is the lowest of the numbers $b^T y^k$.
+
+Each $b^T y^k$ is a linear function of $b$. Take two right-hand sides and a point between them that takes a share $t$ of the first and $1 - t$ of the second. At this point every function has the same mix of its two values. Each of these values is at least the minimum at its end. So the minimum at the point between is at least the mix of the two minima. That is concavity.
+</Proof>
+
+For a minimization everything is turned around. The value is the *largest* of the bills, the curve is convex, and each further unit of a requirement costs at least as much as the one before.
+
+The theorem also tells you in which direction a price is wrong when you leave its range. The line of the old price lies above the curve on both sides. So a price always promises too much for extra hours, and for lost hours it promises a loss that is too small. That is what happened to our 750 USD.
+
+<PythonCode file="value_curve.py" />
+
+The program lists the corners once. After that it answers each question with three multiplications. For large problems there are far too many corners to list, so in practice one walks along the curve from range to range. This is called **parametric programming**: at the end of a range, one basic variable is zero. Take it out of the basis, let another one in, and read off the next price and the next range. The step that does this belongs to the dual simplex method, see <Ref to="LP-10" />.
+
+## When there are two prices
+
+Suppose Apex has bought the 120 hours. Now somebody asks: what is an assembly hour worth?
+
+At exactly 200 hours the curve has a corner. One hour less costs 20 USD. One hour more brings nothing. Both answers are right, and there is no single price.
+
+At this point the number of valves is zero, but valves are still basic. This is the degenerate corner that <Ref to="LP-05" /> warned about. Several bases describe the same plan, and each has its own prices. In the formula, two of the three bills are equal, $1000 + 20 \times 200 = 5000$, and so both price lists, $(10, 20)$ and $(50, 0)$, are optimal in the dual.
+
+<Theorem label="one-sided" title="The price of more and the price of less">
+Let $b$ have a feasible plan, and suppose that a plan still exists when $b_i$ changes a little. Then one more unit of $b_i$ brings the *smallest* value of $y_i$ among all optimal price lists, and one unit less costs the *largest*, as long as the change is small enough.
+</Theorem>
+
+<Proof>
+If $b_i$ changes by $d$, the bill of corner $k$ becomes $b^T y^k + d\,y^k_i$. If $|d|$ is small enough, a corner whose bill was too high before is still too high, because there are only finitely many. So only the corners matter that were optimal, and they all had the bill $Z(b)$. The new value is
+
+$$
+Z(b) + \min_{k \text{ optimal}} d\,y^k_i.
+$$
+
+For $d > 0$ the minimum takes the smallest $y^k_i$. For $d < 0$ it takes the largest, because $d$ is negative. Every other optimal price list is a mix of the optimal corners, plus possibly a direction in which the bill does not change. Such a direction would have to be zero in row $i$, because otherwise the bill for a slightly changed $b_i$ would fall without end, and no plan would exist. So $y_i$ lies between these two values for all of them.
+</Proof>
+
+What does a solver report at such a point? One of the price lists, the one of the basis where it stopped. It does not say that there are others.
+
+<PythonCode file="two_prices.py" />
+
+The solver says 20 USD at 200 hours. For somebody who wants to sell an hour, that is the right number. For somebody who wants to buy one, it is wrong by 20 USD. The program finds the truth by solving twice more, with one hour more and one hour less.
+
+<WorkedExample label="degenerate-prices" title="Two limits, one corner, two answers">
+Maximize $3x_1 + 2x_2$ subject to $x_1 \le 4$, $x_1 + x_2 \le 4$ and $x_1, x_2 \ge 0$. The best plan is $(4, 0)$ with the value 12. Three lines meet there: both limits and the axis $x_2 = 0$.
+
+*One unit more in the second limit.* $x_1$ is already at 4, so the extra unit goes to $x_2$. The value rises by 2.
+
+*One unit less.* Now $x_1$ can only be 3. The value falls by 3.
+
+*The dual.* It minimizes $4y_1 + 4y_2$ subject to $y_1 + y_2 \ge 3$ and $y_2 \ge 2$. The points $(1, 2)$ and $(0, 3)$ both cost 12, and so does every point between them. The price $y_2$ can be any number from 2 to 3. The theorem picks the ends: 2 for more, 3 for less.
+
+If you change the first limit instead, the smallest $y_1$ is 0 and the largest is 1. One unit more brings nothing, because the second limit stops $x_1$. One unit less costs only 1, because $x_2$ takes the place of the lost unit.
 </WorkedExample>
 
-<WorkedExample title="Deriving Allowable Objective-Coefficient (c_j) Ranges">
-#### 1. Problem Setup
-In the Furniture LP ($\max \; c_1 x_1 + c_2 x_2$ with nominal $c = [40, 30]^T$ and constraints $2x_1 + x_2 \le 10$, $x_1 + 2x_2 \le 11$), the optimal basis at $(3, 4)$ is $B = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ with $B^{-1} = \frac{1}{3}\begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}$, and non-basic columns are the two slacks $N = I_2$ ($c_N = [0, 0]^T$).
+A degenerate plan can cause a second problem. The *range* that a solver prints belongs to its basis. At a degenerate corner it can have the length zero on one side, although the price is fine for much longer with another basis that describes the same plan. So a short range means "this basis ends here". It does not always mean "the price ends here".
 
-#### 2. Basis Optimality Condition via $B^{-1}$
-For the current basis $B = \{x_1, x_2\}$ to remain optimal in maximization, the non-basic reduced costs $\bar{c}_{s_i} = 0 - y^T e_i = -y_i$ must remain $\le 0$, which is equivalent to keeping both dual shadow prices non-negative:
-$$y^T = c_B^T B^{-1} \ge 0.$$
+## How far a profit can move
 
-1. **Allowable Range for $c_1 = 40 + \Delta c_1$ (holding $c_2 = 30$ fixed):**
-   $$y^T = \begin{bmatrix} 40 + \Delta c_1 & 30 \end{bmatrix} \frac{1}{3}\begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix} = \begin{bmatrix} \dfrac{50 + 2\Delta c_1}{3}, & \dfrac{20 - \Delta c_1}{3} \end{bmatrix}.$$
-   - Require $y_1 \ge 0$: $50 + 2\Delta c_1 \ge 0 \implies \Delta c_1 \ge -25$ ($c_1 \ge 15$). At $c_1 = 15$, iso-profit ties with adjacent vertex $(0, 5.5)$ at $Z = 165$.
-   - Require $y_2 \ge 0$: $20 - \Delta c_1 \ge 0 \implies \Delta c_1 \le +20$ ($c_1 \le 60$). At $c_1 = 60$, iso-profit ties with adjacent vertex $(5, 0)$ at $Z = 300$.
-   - **Result:** $c_1 \in [15, 60]$ (allowable decrease $= 25$, allowable increase $= 20$).
+Now the other kind of question. The hours are fixed, but a customer wants a discount on valves. At what profit would Apex change its plan?
 
-2. **Allowable Range for $c_2 = 30 + \Delta c_2$ (holding $c_1 = 40$ fixed):**
-   $$y^T = \begin{bmatrix} 40 & 30 + \Delta c_2 \end{bmatrix} \frac{1}{3}\begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix} = \begin{bmatrix} \dfrac{50 - \Delta c_2}{3}, & \dfrac{20 + 2\Delta c_2}{3} \end{bmatrix}.$$
-   - Require $y_1 \ge 0 \implies \Delta c_2 \le +50$ ($c_2 \le 80$); require $y_2 \ge 0 \implies \Delta c_2 \ge -10$ ($c_2 \ge 20$).
-   - **Result:** $c_2 \in [20, 80]$ (allowable decrease $= 10$, allowable increase $= 50$).
+When the hours changed, the prices stayed and the plan moved. Now it is the other way around. The region of possible plans does not depend on the profits, so the corner $(40, 20)$ stays where it is, and stays feasible. What moves are the prices, and with them the test for optimality.
+
+Let a valve earn $40 + t$. The prices must again satisfy both products exactly: $2y_1 + y_2 = 40 + t$ and $y_1 + 2y_2 = 50$. The solution is
+
+$$
+y_1 = 10 + \tfrac{2}{3}t, \qquad y_2 = 20 - \tfrac{1}{3}t.
+$$
+
+The plan is optimal as long as neither price is negative. A negative price would mean that leaving hours idle pays. The first gives $t \ge -15$, the second $t \le 60$. So a valve can earn anything from 25 USD to 100 USD, and the best plan is still 40 valves and 20 pumps.
+
+There is a picture for this. The plans with equal profit lie on a line, and its slope depends on the profits. When the profit of a valve changes, the line turns around the best corner. The corner stays the best one until the line lies along one of the two edges that meet there. At 25 USD it is parallel to the assembly limit, and at 100 USD to the machining limit.
+
+<CostRangeViz />
+
+<Theorem label="cost-range" title="Changing an objective coefficient">
+Let $B$ be an optimal basis of a maximization, and let the objective change from $c$ to $c + \Gamma$. The basic solution of $B$ stays optimal if for every nonbasic variable $j$
+
+$$
+c_j + \Gamma_j - (c_B + \Gamma_B)^T B^{-1} A_j \le 0.
+$$
+
+The best value then changes by $\Gamma^T x$. Seen as a function of $c$, the best value is convex: along any line its slope can only grow.
+</Theorem>
+
+<Proof>
+The basic solution does not depend on $c$, so it is still feasible. The condition says that no new reduced cost is positive, so it is optimal. The value of this plan was $c^T x$ and is now $c^T x + \Gamma^T x$.
+
+For the last claim take two objectives and a mix of them with the shares $t$ and $1 - t$. The value of any fixed plan under the mix is the same mix of its two values. Each of these is at most the best value for its objective. So the best value under the mix is at most the mix of the two best values. That is convexity.
+</Proof>
+
+If the changed variable is *not* basic, only its own reduced cost moves. The product is not made now. It stays out as long as its profit is at most the bill for its resources, however low the profit falls. The upper end of its range is exactly that bill.
+
+If the changed variable is basic, all prices move, as in our example. Then every nonbasic variable gives a bound, and the tightest ones count.
+
+| | Hours change | Profits change |
+| :--- | :--- | :--- |
+| Stays the same | the prices | the plan |
+| Moves | the plan | the prices |
+| Must stay at zero or above | the basic variables | the prices, or minus the reduced costs |
+| Curve of the best profit | concave, gets flatter | convex, gets steeper |
+| Slope of the curve | the price of the resource | the amount of the product |
+
+The two columns mirror each other. If you change a profit, you change a right-hand side of the dual.
+
+<WorkedExample label="uncertain" title="Is uncertainty bad for the workshop?">
+Next month a valve will earn either 10 USD or 70 USD, and both are equally likely. On average that is 40 USD, as today. Is Apex better or worse off than with 40 USD for certain? Assume that the profit is known before the week is planned.
+
+With 10 USD, valves are below their range. The best plan is 40 pumps and no valves, for 2,000 USD. With 70 USD the plan is the usual one, 40 valves and 20 pumps, for 3,800 USD. The average is 2,900 USD.
+
+That is 300 USD *more* than with a certain 40 USD. The workshop can react: when valves are bad it makes pumps instead. This is what the convex curve says. A planner who can react gains from changes in the prices. If the plan had to be fixed before the profit is known, the average would be 2,600 USD, and the advantage would be gone.
 </WorkedExample>
 
-<PythonCode file="sensitivity_ranges.py" />
+## The ranges as code
 
-<NumericCheck
-  prompt="In [[#allowable-rhs]] (where y2* = 20/3 USD/hr on [5, 20]), if b2 increases from 11 to 17 (+6 hours, still inside [5, 20]), by how many USD does optimal profit Z* increase?"
-  answer={40}
-  unit="USD"
-  hint="Delta Z = y2* * Delta b2 = (20/3) * 6."
-  explanation="(20/3) * 6 = 40 USD, raising profit from 240 to 280 USD."
-/>
+This program does for any basis what we did by hand. The function `furthest` is the ratio test, and it is used for all four kinds of bounds.
+
+<PythonCode file="ranges.py" />
+
+A solver has the inverse of the basis, or something equivalent, at the end anyway. So ranges cost it little. HiGHS works them out when you ask for them, and calls this **ranging**<Cite source="highs-terminology" />.
+
+<PythonCode file="highs_ranging.py" />
+
+In Gurobi the same numbers are attributes of the constraints and variables, with names such as `SARHSLow`<Cite source="gurobi-constraint-attributes" /> and `SAObjUp`<Cite source="gurobi-variable-attributes" />. The manual describes them as the smallest or largest value for which the current optimal basis remains optimal. That is the wording to watch: the *basis*.
+
+## New products and new limits
+
+Not every change is a change of a number. Two others come up all the time.
+
+*A new product.* Engineering proposes a fitting. It takes 1 machining hour and 1 assembly hour, and earns 35 USD. Is it worth making? The present plan uses all hours, so the fitting has to take them from valves and pumps. At the prices of the plan its hours cost $10 + 20 = 30$ USD. It earns 5 USD more than that. So yes, the first fitting raises the profit by 5 USD.
+
+How many? A fitting takes hours away like an idle hour in each department. From the lines at the beginning, with one hour in each, the valves fall by $\tfrac{2}{3} - \tfrac{1}{3} = \tfrac{1}{3}$ and the pumps by $\tfrac{2}{3} - \tfrac{1}{3} = \tfrac{1}{3}$. The 20 pumps run out first, after 60 fittings. The plan is then 20 valves, no pumps and 60 fittings, for $800 + 2100 = 2900$ USD. That is $60 \times 5 = 300$ USD more, as promised. A quick check shows that it is optimal: the new prices are 5 USD and 30 USD, and at these prices a pump would cost 65 USD and earn 50 USD.
+
+If the reduced cost had been negative, we would be finished at once. The old plan is then optimal for the larger problem as well, and nothing has to be solved. The idea that prices can judge products that are not in the model yet goes a long way. For some problems there are millions of possible products, and only those with a good reduced cost are ever added.
+
+*A new limit.* The supplier says that only 10 casings are left, and each pump needs one: $x_2 \le 10$. First check whether the plan satisfies it. If it does, it is still the best plan, because a new limit can only take plans away. Here it does not, because the plan has 20 pumps. So the profit will fall, and the old prices cannot say by how much, because they know nothing about casings.
+
+We need a new plan, but we do not have to start from the beginning. The old prices are still allowed in the dual, with a zero for the casing. That is a perfect starting point for the dual simplex method. <Ref to="LP-10" /> does this example. It takes a single step to 45 valves and 10 pumps, for 2,300 USD.
+
+*A changed recipe.* After a training, a pump takes 1.8 assembly hours instead of 2. The plan makes 20 pumps, so it would save 4 hours. At 20 USD each, that is 80 USD. This is an estimate, because the matrix changes, and with it the inverse. The exact gain is 92.31 USD: after the training, pumps are more attractive, and the plan moves toward them. The estimate by prices ignores that move. It is a good first answer, and for the exact one you solve again.
+
+## Several changes at once
+
+The ranges answer questions about *one* change. Suppose 30 machining hours are added and 15 assembly hours are lost in the same week. Each is well inside its range. Is that enough?
+
+Not in general. Think of both changes as steps towards the edge. Each alone may be harmless, and together they may cross it. There is a simple test that is always safe. Express each change as a share of what is allowed in its direction. If the shares add up to at most 100 percent, the basis holds. This is called the **100 percent rule**<Cite source="bradley-hax-magnanti-3" />.
+
+Here the machining hours use $30/60$, which is 50 percent. The lost assembly hours use $15/30$, another 50 percent. Together that is 100 percent, so the prices hold. The profit changes by $30 \times 10 - 15 \times 20 = 0$ USD.
+
+<Theorem label="hundred" title="The 100 percent rule">
+Suppose that each right-hand side $b_i$ alone may change by $D_i$, and the basis $B$ stays optimal. If the changes are $\Delta_i = r_i D_i$ with $r_i \ge 0$ and $\sum_i r_i \le 1$, then $B$ is optimal for all changes together. The same holds for changes in the objective.
+</Theorem>
+
+<Proof>
+Write $e_i$ for the vector with 1 in row $i$ and 0 elsewhere. Let $r_0 = 1 - \sum_i r_i$, which is not negative. Then the new right-hand side is a mix of points where the basis is feasible:
+
+$$
+b + \Delta = r_0\, b + \sum_i r_i \left(b + D_i e_i\right).
+$$
+
+Multiply by $B^{-1}$. Every $B^{-1}(b + D_i e_i)$ has no negative entry, and neither has $B^{-1}b$. A mix with shares that are not negative has none either. So $B^{-1}(b + \Delta) \ge 0$, and <Ref to="#rhs-range" /> applies. For the objective, use the reduced costs in the same way. They are linear in $c$, and "at most zero" survives mixing.
+</Proof>
+
+The rule is safe, but it is careful. In our example the plan at exactly 100 percent is 65 valves and no pumps, so we are really at the edge. In the other direction the rule can be far too strict. Add 60 machining hours *and* 120 assembly hours. That is 200 percent. Yet the plan is 40 valves and 80 pumps, both far from zero, and the prices hold. More machining helps the valves, more assembly helps the pumps, and the two changes balance each other. Likewise, if all profits double, the rule sounds the alarm, although the best plan cannot change.
+
+So read it in one direction only. At most 100 percent: the basis holds. More than 100 percent: the rule says nothing, so work out $B^{-1}(b + \Delta)$ or solve again.
+
+*Changes that belong together.* Often several numbers move in a fixed pattern. A temporary worker, for example, may bring 4 machining hours and 4 assembly hours per day. Then ask for the price of the *pattern*: $4 \times 10 + 4 \times 20 = 120$ USD per worker and day. Its range comes from the same ratio test, with $4$ and $4$ as the direction. Valves and pumps both grow by $\tfrac{4}{3}$ per worker, so nothing ever runs out, and the price holds for any number of workers. If a worker costs less than 120 USD per day, the limit is somewhere outside this model: orders, material, or space.
+
+## In practice
+
+*If you know the offer, put it into the model.* We answered the contractor with a price and a range. It is even easier to add a variable for the hours that are bought, with its cost and its limit, and to solve once. Then several offers with different prices are no problem either:
+
+<PythonCode file="overtime.py" />
+
+Prices and ranges are for the questions that nobody has asked yet. They show where it is worth looking for an offer.
+
+*Know what the price contains.* This is the most expensive mistake in this chapter. Suppose the 40 USD of a valve are what is left after all wages have been paid. Then an assembly hour is worth 20 USD *on top of* the wage that is already in the calculation. If the normal wage is 18 USD, overtime at 30 USD still pays, because it costs only 12 USD more than what the model already counts. If the 40 USD are before wages, overtime at 30 USD is a loss. The solver cannot know which it is. You have to ask what is inside the objective.
+
+*Whole numbers have no prices.* When some variables must be whole, the best value jumps, and the theorems of this chapter do not hold. The prices of the relaxed problem can be a hint, but no promise. <Ref to="IP-01" /> says more.
+
+*Solving again is often the better way.* Ranges are worth most when each run is expensive. Many models solve in seconds, and a solver that starts from the last basis needs only a few steps. If someone wants to know what happens with 10 percent less demand everywhere, change the data and solve. You get a plan, not only a range.
+
+*Prices show what matters.* A model has thousands of input numbers, and most of them are estimates. Which ones deserve a better estimate? Those with a narrow range or a high price. If the profit of a valve could be anywhere between 35 and 45 USD, there is no need to argue about it, because the plan is the same.
+
+<CommonMistake title="Mistakes with prices and ranges">
+- *Multiplying a price by a large change.* First check the range. Beyond it, the price promises too much.
+- *Reading the range as the range of the plan.* Within the range of a resource the price stays the same. The plan changes with every hour.
+- *Using several ranges at once.* Each range assumes that nothing else moves. Use the 100 percent rule or solve again.
+- *Trusting one price at a degenerate plan.* If a basic variable is zero, more and less may have different prices. Solve again with a little more and a little less.
+- *Treating a price as a market price.* It is what the resource is worth inside this plan. A supplier may charge more or less.
+</CommonMistake>
+
+## In a product
+
+A planner opens your software on Friday afternoon, with the contractor on the phone. They do not want to see "dual value 20.0, allowable increase 120". Nor do they know what a basis is. What should the screen say?
+
+> **Assembly is the bottleneck.** One more hour would bring 20 USD, for up to 120 more hours. After that, extra hours bring nothing, because all machining hours are in use. With all 120 hours you would make only pumps.
+
+Four things are in this message, and each has a reason.
+
+- *The resource comes first*, because the planner thinks in departments and not in rows.
+- *The price has a unit and a limit.* A price without its range is an invitation to the mistake at the beginning of this chapter.
+- *It says what stops it.* At the end of the range one basic variable reaches zero, or a slack. The solver knows which, so say it.
+- *It says what will be different.* Planners do not mind extra profit. They mind surprises.
+
+Three rules for the program behind it:
+
+- If the plan is degenerate, show two numbers, "one more brings" and "one less costs", and get them by solving again. If they are equal, show one.
+- If the problem has whole-number decisions, do not show prices at all. Solve the scenario instead.
+- Offer a "what if" box next to the message, which solves again with the numbers that the planner types in. People trust an advice more when they can test it.
+
+For the owner, a table with the whole curve is often the best answer. "Up to 50 hours: 40 USD each. Up to 200: 20 USD each. Beyond that: nothing." With this table they can negotiate with anyone.
+
+## At the whiteboard
+
+If someone asks you to explain sensitivity analysis, begin with the phone call.
+
+"We have a plan, and somebody offers more of one resource. The price from the dual says what one more unit is worth. But the price belongs to a basis, and the basis only works while all its variables stay at zero or above. So I look at how each basic variable reacts to one more unit, and see which reaches zero first. That gives the range. Inside it the profit is a straight line, and the price is its slope. Beyond it the slope can only get smaller."
+
+Then draw the curve with its corners, and wait for the questions.
+
+*Why can the slope only fall?* The best profit is the lowest of finitely many bills, and the bills are straight lines. The minimum of straight lines bends down.
+
+*What is different when a profit changes?* Then the plan stays and the prices move. The best profit is the highest value among finitely many plans, so that curve bends up.
+
+*What if a basic variable is zero?* Then several bases describe the same plan, and there can be several prices. The smallest is the price of one more, the largest the price of one less.
+
+*Can I change two things at once?* Yes, if the shares of the allowed changes add up to at most 100 percent. Otherwise compute it. The set of right-hand sides for which a basis is feasible is convex, and the rule uses only that.
+
+*Would you use ranges in a real project?* As a hint where to look. For a decision I would put the offer into the model and solve.
+
+## What to remember
 
 <ChapterSummary>
-- **Shadow prices** hold strictly inside the **allowable RHS range** where $B^{-1}(b + \Delta b) \ge 0$.
-- **Reduced costs** price candidate new products against dual resource values without re-solving.
+- When a right-hand side changes, the prices stay and the plan moves, until a basic variable reaches zero.
+- When a profit changes, the plan stays and the prices move, until a reduced cost changes its sign.
+- The best profit as a function of a resource is concave: it is the lowest of finitely many bills. A price beyond its range promises too much.
+- The best profit as a function of the profits is convex: a planner who can react gains from changes.
+- At a degenerate plan there can be two prices, one for more and one for less. A solver shows only one of the possible price lists.
+- A new product is judged by its profit minus the bill for its resources. A new limit matters only if the plan breaks it.
+- Changes together are safe if their shares of the allowed changes add up to at most 100 percent.
+- A price is worth telling only together with its range, its unit, and what the objective already contains.
 </ChapterSummary>
-
-<QuickCheck
-  question="Why does a shadow price eventually drop to 0 if you keep buying more of a single resource?"
-  options={[
-    "Because solvers round large numbers",
-    "Because another resource becomes the bottleneck first, leaving the expanded resource with positive slack",
-    "Because dual variables must alternate signs",
-  ]}
-  correctIndex={1}
-  explanation="Once another constraint limits production, extra units of the expanded resource sit unused (slack > 0), forcing its shadow price to 0 by Complementary Slackness."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Evaluating a New Product">
-A product has profit $c_{\text{new}} = 25$ USD and uses $2$ machining hours ($y_1^* = 10$) and $1$ assembly hour ($y_2^* = 20$). Should we produce it?
+<Exercise level="Beginner" title="Two quick questions">
+In the Apex plan a machining hour is worth 10 USD and an assembly hour 20 USD.
+
+1. A new gauge earns 25 USD and takes 2 machining hours and 1 assembly hour. Should Apex make it? At what profit would the answer change?
+2. The warehouse has 200 square feet that the plan does not use. The landlord offers another 50 square feet for 1 USD each. What do you answer?
+
 <ExpandableSolution>
+*The gauge.* Its hours are worth $2 \times 10 + 1 \times 20 = 40$ USD in the present plan, and it earns 25 USD. Every gauge would lower the profit by 15 USD, so Apex should not make it. That changes above 40 USD. At exactly 40 USD it makes no difference.
 
-#### 1. Intuition & Economic Meaning
-Before launching a new product, it must "pay rent" for the scarce workshop hours it steals from existing profitable products! The shadow prices $y_1^* = 10\text{ USD/hr}$ and $y_2^* = 20\text{ USD/hr}$ measure the **marginal opportunity cost** of each machining and assembly hour. If the new product's direct profit $c_{\text{new}}$ cannot even cover the imputed value of the resources it consumes, producing $1$ unit destroys total profit.
+The new product adds one limit to the dual, $2y_1 + y_2 \ge 25$. The present prices satisfy it, since the left side is 40. So the old plan and the old prices, with no gauges, are still optimal, and nothing needs to be solved.
 
-#### 2. Symbols & Units
-- Candidate variable $x_{\text{new}} \ge 0$ (units of new product); unit profit $c_{\text{new}} = 25\text{ USD/unit}$.
-- Resource requirement vector $a_{\text{new}} = [2, 1]^T$ ($2\text{ machining hr/unit}$, $1\text{ assembly hr/unit}$).
-- Optimal dual shadow prices $y^* = [10, 20]^T$ ($\text{USD/machining hr}$, $\text{USD/assembly hr}$); reduced cost $\bar{c}_{\text{new}}$ ($\text{USD/unit}$).
+*The warehouse.* The space limit has the slack 200, so by complementary slackness (<Ref to="LP-08#slackness" />) its price is zero. More space would only add to what is empty. The slack is a basic variable and grows with every extra square foot, so this holds for any amount. Decline the offer.
 
-#### 3. Step-by-Step Reduced Cost Calculation
-1. **Compute the imputed resource (opportunity) cost per unit:**
-   $$y^{*T} a_{\text{new}} = 2(10) + 1(20) = 20 + 20 = 40\text{ USD/unit}.$$
-2. **Compute the reduced cost $\bar{c}_{\text{new}}$ for maximization:**
-   $$\bar{c}_{\text{new}} = c_{\text{new}} - y^{*T} a_{\text{new}} = 25 - 40 = -15\text{ USD/unit}.$$
-3. **Production decision:** Because $\bar{c}_{\text{new}} = -15 < 0$, every unit of the new product *reduces* net profit by $15\text{ USD}$. **Do not produce it** ($x_{\text{new}}^* = 0$). Its unit profit would have to exceed $40\text{ USD}$ (an improvement of more than $+15\text{ USD/unit}$) before entering the basis.
-
-#### 4. Verification via Dual Feasibility
-Introducing column $x_{\text{new}}$ adds the dual constraint $2y_1 + 1y_2 \ge c_{\text{new}} = 25$. Evaluating at the existing dual optimum $y^* = (10, 20)$ gives $2(10) + 1(20) = 40 \ge 25$. Because $y^*$ remains dual feasible and $x_{\text{new}}^* = 0$ satisfies Complementary Slackness ($0 \cdot (40 - 25) = 0$), the current solution stays globally optimal without re-solving!
-
+The useful question is the opposite one. Up to 200 square feet can be given away without any effect on the plan. Perhaps the landlord would like to rent them.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Non-Binding Resource Value">
-If Warehouse Space has slack $= 200\text{ sq ft}$ at optimality, how much should the company pay to rent $1$ extra sq ft?
+<Exercise label="allowable-b1" level="Intermediate" title="Seventy more machining hours">
+Another contractor offers 70 machining hours at 6 USD each, all or nothing. Assembly stays at 80 hours. Should Apex accept? What would be the best number of hours at this price? Use only the last step of the simplex method.
+
 <ExpandableSolution>
+With $d$ more machining hours,
 
-#### 1. Intuition & Economic Meaning
-At the current optimal production plan, $200\text{ sq ft}$ of Warehouse Space sits completely empty and unused. Renting $1$ additional square foot cannot enable a single extra unit of output or earn a single extra dollar—it merely turns $200\text{ sq ft}$ of idle space into $201\text{ sq ft}$ of idle space! A non-binding constraint has zero marginal economic value.
+$$
+\begin{aligned}
+x_1 &= 40 + \tfrac{2}{3}d \\
+x_2 &= 20 - \tfrac{1}{3}d \\
+Z &= 2600 + 10d.
+\end{aligned}
+$$
 
-#### 2. Symbols & Units
-- $s_{\text{wh}} = 200\text{ sq ft}$ (optimal slack on the Warehouse Space constraint $a_{\text{wh}}^T x + s_{\text{wh}} = b_{\text{wh}}$).
-- $y_{\text{wh}}^*$ (shadow price of Warehouse Space, in $\text{USD/sq ft}$).
+The pumps reach zero at $d = 60$. Up to there an hour is worth 10 USD. With 160 machining hours the plan is 80 valves and no pumps, for 3,200 USD, and all 80 assembly hours make valves. Further machining hours have nothing to do, so their price is zero.
 
-#### 3. Step-by-Step Complementary Slackness Proof
-1. **Apply Complementary Slackness (<Ref to="LP-08#slackness" />):**
-   At optimality, every constraint satisfies:
-   $$y_{\text{wh}}^* \cdot s_{\text{wh}} = 0.$$
-2. **Substitute $s_{\text{wh}} = 200 > 0$:**
-   $$y_{\text{wh}}^* \cdot 200 = 0 \implies y_{\text{wh}}^* = 0\text{ USD/sq ft}.$$
-3. **Check sensitivity range:** Since slack $s_{\text{wh}} = 200 > 0$ is basic, increasing $b_{\text{wh}}$ by any $\Delta b_{\text{wh}} > 0$ preserves $B^{-1}(b + \Delta b) \ge 0$ (allowable increase $= +\infty$). Thus the exact profit change for $1$ extra $\text{sq ft}$ is $\Delta Z^* = y_{\text{wh}}^* \cdot 1 = 0\text{ USD}$, so the company should pay **$0\text{ USD}$**.
+Of the 70 hours only 60 are useful. They bring 600 USD, and all 70 cost 420 USD. So the offer is worth accepting, with a gain of 180 USD. The best number is 60 hours, with a gain of $60 \times 4 = 240$ USD.
 
-#### 4. Verification
-With $b_{\text{wh}}' = b_{\text{wh}} + 1$, the original primal optimum $x^*$ remains feasible ($a_{\text{wh}}^T x^* = b_{\text{wh}} - 200 < b_{\text{wh}} + 1$), and the original dual optimum $y^*$ (with $y_{\text{wh}}^* = 0$) remains dual feasible with identical objective $b'^T y^* = b^T y^* + 1(0) = c^T x^*$, proving $Z^*$ does not change.
-
+The formula with the three bills confirms it. With $b_2 = 80$ the best profit is the lowest of $10b_1 + 1600$, $3200$ and $50b_1$. At $b_1 = 170$ that is 3,200 USD.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise label="allowable-b1" level="Intermediate" title="Computing Allowable b1 Range">
-In <Ref to="#allowable-rhs" />, hold $b_2 = 11$ fixed and find the allowable range for $b_1 = 10 + \Delta b_1$ where $B = \{x_1, x_2\}$ stays feasible.
+<Exercise level="Intermediate" title="Half and half">
+The machining hours grow by half of their allowed increase, and the assembly hours by half of theirs. Does the basis hold? Find the plan and the profit in two ways. Then find a change with more than 100 percent for which the basis fails.
+
 <ExpandableSolution>
+The allowed increases are 60 and 120 hours, so the changes are 30 and 60. The shares are 50 and 50 percent. Together they are 100 percent, and by <Ref to="#hundred" /> the basis holds.
 
-#### 1. Intuition & Geometric Meaning
-Holding $b_2 = 11$ fixed while varying $b_1$ slides the Carpentry line $2x_1 + x_2 = b_1$ parallel to itself, moving the corner $(x_1, x_2)$ along the Finishing line $x_1 + 2x_2 = 11$. As $b_1$ shrinks, the corner slides up-left until hitting the vertical axis ($x_1 = 0$); as $b_1$ grows, the corner slides down-right until hitting the horizontal axis ($x_2 = 0$). Outside that interval, keeping both Carpentry and Finishing binding forces a negative product quantity, breaking basis feasibility!
+*With the inverse.* The new hours are 130 and 140:
 
-#### 2. Symbols & Units
-- $b_1 = 10 + \Delta b_1$ (Carpentry capacity, in $\text{hr}$); $b_2 = 11$ (fixed Finishing capacity, in $\text{hr}$).
-- Optimal basis $B = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ ($\text{hr/unit}$), inverse $B^{-1} = \frac{1}{3} \begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}$, basic variables $x_B = [x_1, x_2]^T$ (desks, tables).
+$$
+\begin{aligned}
+x_1 &= \tfrac{1}{3}(2 \times 130 - 140) = 40 \\
+x_2 &= \tfrac{1}{3}(-130 + 2 \times 140) = 50
+\end{aligned}
+$$
 
-#### 3. Step-by-Step $B^{-1}b \ge 0$ Computation
-1. **Compute $x_B = B^{-1} b$ for $b = [b_1, 11]^T$:**
-   $$\begin{bmatrix} x_1 \\ x_2 \end{bmatrix} = \frac{1}{3} \begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix} \begin{bmatrix} b_1 \\ 11 \end{bmatrix} = \frac{1}{3} \begin{bmatrix} 2b_1 - 11 \\ -b_1 + 22 \end{bmatrix}.$$
-   (Equivalently, with $b_1 = 10 + \Delta b_1$: $x_1 = 3 + \frac{2}{3}\Delta b_1$ and $x_2 = 4 - \frac{1}{3}\Delta b_1$.)
-2. **Enforce non-negativity ($x_1 \ge 0$ and $x_2 \ge 0$):**
-   - From $x_1 \ge 0$:
-     $$\frac{2b_1 - 11}{3} \ge 0 \implies 2b_1 \ge 11 \implies b_1 \ge 5.5\text{ hr} \quad (\Delta b_1 \ge -4.5\text{ hr}).$$
-   - From $x_2 \ge 0$:
-     $$\frac{22 - b_1}{3} \ge 0 \implies b_1 \le 22\text{ hr} \quad (\Delta b_1 \le +12\text{ hr}).$$
-3. **Combine both bounds:**
-   $$b_1 \in [5.5, \, 22]\text{ hr} \quad \left(\text{allowable decrease } 4.5\text{ hr}, \text{ allowable increase } 12\text{ hr}\right).$$
+The profit is $1600 + 2500 = 4100$ USD.
 
-#### 4. Verification at Endpoints & Nominal Value
-- At $b_1 = 5.5$: $x_1 = (11 - 11)/3 = 0$, $x_2 = (22 - 5.5)/3 = 5.5$; check $2(0) + 5.5 = 5.5$ and $0 + 2(5.5) = 11$.
-- At $b_1 = 10$: $x_1 = (20 - 11)/3 = 3$, $x_2 = (22 - 10)/3 = 4$; check $2(3) + 4 = 10$ and $3 + 2(4) = 11$.
-- At $b_1 = 22$: $x_1 = (44 - 11)/3 = 11$, $x_2 = (22 - 22)/3 = 0$; check $2(11) + 0 = 22$ and $11 + 2(0) = 11$.
-Throughout $b_1 \in [5.5, 22]$, the dual prices $y_1^* = 50/3\text{ USD/hr}$ and $y_2^* = 20/3\text{ USD/hr}$ stay exact!
+*With the prices.* $2600 + 30 \times 10 + 60 \times 20 = 4100$ USD.
 
+*A failure.* The changes have to push the same variable down. Valves fall when machining hours are lost or assembly hours are added. Take away 40 machining hours, which is 67 percent of the 60 that are allowed, and add 60 assembly hours, which is 50 percent. Each alone is fine. Together, $x_1 = \tfrac{1}{3}(2 \times 60 - 140)$ is negative, so the basis is not feasible.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="100% Rule Intuition">
-If both $b_1$ increases by half of its allowable increase AND $b_2$ increases by half of its allowable increase simultaneously, does the basis $B$ stay feasible?
+<Exercise level="Intermediate" title="What is an own nurse worth?">
+The clinic of <Ref to="LP-06" /> needs 6 nurses. Own nurses cost 200 USD, and 4 are free. Agency nurses cost 300 USD. The best plan is 4 own nurses and 2 from the agency, for 1,400 USD. Find the price and the range of both numbers, the 6 and the 4. What does each price mean?
+
 <ExpandableSolution>
+At the optimum $x_1$ and $x_2$ are basic. If the need is $n$ and there are $f$ free nurses, the plan of this basis is $x_1 = f$ and $x_2 = n - f$. Its cost is
 
-#### 1. Intuition & Geometric Meaning
-The set of all right-hand-side vectors $b$ for which basis $B$ stays feasible is $\{b : B^{-1}b \ge 0\}$—a **convex cone**! Saying that shifting $b_1$ alone by $\Delta b_1^{\max}$ keeps $B$ feasible means $b^0 + \Delta b_1^{\max} e_1$ lies inside the cone; shifting $b_2$ alone by $\Delta b_2^{\max}$ means $b^0 + \Delta b_2^{\max} e_2$ also lies inside the cone. Shifting both by half simultaneously is the **midpoint** of those two feasible RHS points—and by convexity, the midpoint of two points in a convex set must stay inside the set!
+$$
+200f + 300(n - f) = 300n - 100f.
+$$
 
-#### 2. Symbols & Units
-- $b^0$ (nominal RHS vector); $e_1 = [1, 0, \dots]^T$, $e_2 = [0, 1, \dots]^T$ (standard coordinate vectors).
-- $\Delta b_1^{\max} > 0$, $\Delta b_2^{\max} > 0$ (individual allowable increases for $b_1$ and $b_2$).
-- Simultaneous shift $\Delta b = \frac{1}{2} \Delta b_1^{\max} e_1 + \frac{1}{2} \Delta b_2^{\max} e_2$.
+*The need.* One more nurse costs 300 USD, because they come from the agency. The basis is feasible while $n - f \ge 0$, so the price holds from 4 nurses upwards without end. Below 4 nobody from the agency is there, and a nurse less saves only 200 USD.
 
-#### 3. Step-by-Step Linearity Proof
-1. **Individual feasibility guarantees:**
-   $$x_B^{(1)} = B^{-1}\!\left(b^0 + \Delta b_1^{\max} e_1\right) \ge 0, \qquad x_B^{(2)} = B^{-1}\!\left(b^0 + \Delta b_2^{\max} e_2\right) \ge 0.$$
-2. **Apply linearity of $B^{-1}$ to the simultaneous shift:**
-   $$\begin{aligned} B^{-1}(b^0 + \Delta b) &= B^{-1}\!\left(\frac{1}{2}\bigl(b^0 + \Delta b_1^{\max} e_1\bigr) + \frac{1}{2}\bigl(b^0 + \Delta b_2^{\max} e_2\bigr)\right) \\ &= \frac{1}{2} B^{-1}\!\left(b^0 + \Delta b_1^{\max} e_1\right) + \frac{1}{2} B^{-1}\!\left(b^0 + \Delta b_2^{\max} e_2\right) \\ &= \frac{1}{2} x_B^{(1)} + \frac{1}{2} x_B^{(2)} \ge 0. \end{aligned}$$
-3. **Connection to the $100\%$ Rule:** In general, any combination with $\sum_i \frac{|\Delta b_i|}{\Delta b_i^{\text{allow}}} \le 1$ is a convex combination of single-parameter shifts (plus $b^0$), guaranteeing $B^{-1}(b^0 + \Delta b) \ge 0$. Here $0.5 + 0.5 = 1.0 \le 1$, so **yes**, $B$ stays feasible (and optimal, since $\bar{c}$ does not depend on $b$)!
+*The free nurses.* The price is −100 USD. One more own nurse *lowers* the cost by 100 USD, because an agency nurse is replaced. This holds from $f = 0$ to $f = 6$. With more than 6 free nurses the extra ones stay at home, and the price is zero.
 
-#### 4. Numeric Verification on <Ref to="#allowable-rhs" /> & <Ref to="#allowable-b1" />
-Using $\Delta b_1^{\max} = 12$ ($b_1: 10 \to 22$) and $\Delta b_2^{\max} = 9$ ($b_2: 11 \to 20$), take half of each: $\Delta b_1 = 6$ ($b_1 = 16$) and $\Delta b_2 = 4.5$ ($b_2 = 15.5$):
-$$x_B = B^{-1} \begin{bmatrix} 16 \\ 15.5 \end{bmatrix} = \frac{1}{3} \begin{bmatrix} 2(16) - 15.5 \\ -16 + 2(15.5) \end{bmatrix} = \frac{1}{3} \begin{bmatrix} 16.5 \\ 15 \end{bmatrix} = \begin{bmatrix} 5.5 \\ 5 \end{bmatrix} \ge 0.$$
-Both $x_1 = 5.5 \ge 0$ and $x_2 = 5 \ge 0$ stay feasible, and profit increases by $y_1^*(6) + y_2^*(4.5) = \frac{50}{3}(6) + \frac{20}{3}(4.5) = 100 + 30 = 130\text{ USD}$ (checking directly: $40(5.5) + 30(5) = 220 + 150 = 370 = 240 + 130\text{ USD}$).
-
+The second number is the useful one for the manager. If a nurse who is off tonight would come for a bonus of less than 100 USD, the clinic should ask. This is a minimization, so the curve of the cost is convex. In the need, the price goes up from 200 to 300 USD. In the free nurses it goes up from −100 to 0.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise label="degenerate-prices" level="Advanced" title="Degenerate Shadow Prices">
-At a degenerate vertex where a binding constraint has $0$ slack *and* a basic variable equals $0$, can the left-hand and right-hand shadow prices differ?
+<Exercise level="Advanced" title="A report that cannot be right">
+A colleague has solved a maximization for three amounts of a resource and sends you the best profits: 2,600 USD with 80 hours, 3,000 USD with 100 hours, and 3,900 USD with 130 hours. All other numbers were the same. Show that something is wrong. What is the most that the profit with 130 hours can be, and what is the least that it can be with 100 hours if the other two numbers are right?
+
 <ExpandableSolution>
+From 80 to 100 hours the profit rises by 400 USD, which is 20 USD per hour. From 100 to 130 hours it rises by 900 USD, which is 30 USD per hour. The slope has grown. By <Ref to="#value-in-b" /> the best profit is concave in the amount, so this cannot happen.
 
-#### 1. Intuition & Geometric / Economic Meaning
-Primal degeneracy occurs when *more than $n$ constraints* meet at the same optimal corner $x^*$, so multiple distinct bases $B_1, B_2$ represent the exact same point $x^*$. By duality, primal degeneracy maps to **multiple optimal solutions in the Dual**! As a result, the optimal profit curve $Z^*(b_i)$ has a **sharp kink** at $b_i$: adding capacity follows one dual optimal vertex $y_{\text{right}}^*$, while cutting capacity hits a different bottleneck governed by another dual optimal vertex $y_{\text{left}}^*$. Thus **yes**, the left-hand and right-hand shadow prices can differ!
+If the first two numbers are right, the average slope after 100 hours is at most 20 USD, so the profit with 130 hours is at most $3000 + 30 \times 20 = 3600$ USD.
 
-#### 2. Symbols & Units
-- Optimal profit function $Z^*(b_i)$ as a function of RHS $b_i$.
-- Right-hand shadow price: $y_i^+ = \lim_{\delta \to 0^+} \frac{Z^*(b_i + \delta) - Z^*(b_i)}{\delta}$ (marginal gain per unit added).
-- Left-hand shadow price: $y_i^- = \lim_{\delta \to 0^+} \frac{Z^*(b_i) - Z^*(b_i - \delta)}{\delta}$ (marginal loss per unit removed).
+If the first and the last are right, the curve lies on or above the line that joins them. The line rises by 1,300 USD in 50 hours, which is 26 USD per hour. So with 100 hours the profit is at least $2600 + 20 \times 26 = 3120$ USD. The solver that reported 3,000 USD probably stopped too early, or some other number was changed.
 
-#### 3. Step-by-Step Worked Counterexample
-Consider the $2$-variable LP:
-$$\max_{x_1, x_2 \ge 0} \; Z = 3x_1 + 2x_2 \quad \text{s.t.} \quad x_1 \le 4, \quad x_1 + x_2 \le 4 + \Delta b_2.$$
-At $\Delta b_2 = 0$: the unique primal optimum is $(x_1^*, x_2^*) = (4, 0)$ with $Z^* = 12$ and both slacks $s_1 = 0, s_2 = 0$. Three boundaries ($x_1 = 4$, $x_1 + x_2 = 4$, $x_2 = 0$) intersect at $(4, 0)$, so the basis is degenerate ($x_2^* = 0$ in $B_1 = \{x_1, x_2\}$, or $s_1 = 0$ in $B_2 = \{x_1, s_1\}$).
-
-Now perturb $b_2 = 4 + \Delta b_2$ in each direction:
-1. **Right-hand shadow price ($\Delta b_2 = +\delta > 0$):**
-   Constraint 1 still caps $x_1 \le 4$, so the extra $\delta$ units in Constraint 2 allow $x_2$ to rise from $0$ to $\delta$ while $x_1 = 4$:
-   $$Z^*(4 + \delta) = 3(4) + 2(\delta) = 12 + 2\delta \implies y_2^+ = \mathbf{2}.$$
-   (Governed by basis $B_1 = \{x_1, x_2\}$ with dual $y^{(1)} = [1, 2]^T$.)
-2. **Left-hand shadow price ($\Delta b_2 = -\delta < 0$, $\delta > 0$):**
-   Constraint 2 becomes $x_1 + x_2 \le 4 - \delta$, which forces $x_1$ down to $4 - \delta$ ($x_2 = 0$, $s_1 = \delta > 0$):
-   $$Z^*(4 - \delta) = 3(4 - \delta) + 2(0) = 12 - 3\delta \implies y_2^- = \mathbf{3}.$$
-   (Governed by basis $B_2 = \{x_1, s_1\}$ with dual $y^{(2)} = [0, 3]^T$.)
-
-Indeed, **$y_2^+ = 2 \neq 3 = y_2^-$**!
-
-#### 4. Verification via the Dual LP
-At $\Delta b_2 = 0$, the Dual LP is $\min \; 4y_1 + 4y_2$ s.t. $y_1 + y_2 \ge 3$, $y_2 \ge 2$, $y_1, y_2 \ge 0$.
-Both $y^{(1)} = (1, 2)$ and $y^{(2)} = (0, 3)$ are dual feasible ($1+2=3, \; 2 \ge 2$ and $0+3=3, \; 3 \ge 2$) and attain the exact same optimal dual objective $W^* = 4(1) + 4(2) = 12 = 4(0) + 4(3) = Z^*$. Any dual optimum on the segment connecting $(1, 2)$ and $(0, 3)$ has $y_2 \in [2, 3]$, explaining why the left slope ($3$) and right slope ($2$) bracket the subgradient!
-
+This check costs nothing and finds real mistakes. If you run a series of scenarios in which one resource grows, look at the differences. For a maximization they must not grow.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+<Ref to="LP-10" /> shows the method that solves again from the old basis in a few steps, and does the example with the casings. <Ref to="IP-01" /> explains what is left of the prices when variables must be whole numbers. The same ideas for curved problems, where a multiplier plays the role of the price, are in <Ref to="NLP-05" />.
+
+For another view of the same material:
+
+- The third chapter of Bradley, Hax and Magnanti<Cite source="bradley-hax-magnanti-3" /> works out all ranges for a factory that makes glasses, with the output of a commercial program and a section on parametric programming.
+- The documentation of HiGHS<Cite source="highs-terminology" /> explains what its ranging returns.

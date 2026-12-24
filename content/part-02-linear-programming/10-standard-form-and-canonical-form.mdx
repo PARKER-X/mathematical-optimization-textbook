@@ -2,241 +2,587 @@
 id: LP-04
 title: "Standard Form and Canonical Form"
 slug: "standard-form-and-canonical-form"
-description: "Converting any mix of <=, >=, =, maximization, and unrestricted variables into clean matrix standard form for algebraic solvers."
+description: "How to write any linear program with equations and variables that are never negative, why nothing is lost, and why the best plan can then be found among finitely many corners."
 learningObjectives:
-  - "Convert inequalities to equalities using slack and surplus variables."
-  - "Handle unrestricted (free) variables and non-positive variables."
-  - "Write any LP in standard matrix form min c^T x s.t. Ax = b, x >= 0."
+  - "Bring any linear program into standard form and into canonical form, and give the reason for every step."
+  - "Translate an answer back into the words of the original problem."
+  - "Say what a basis is, work out its point, and prove that the feasible ones are the corners."
+  - "Prove that a best plan, if there is one, can be found at a corner, and walk there from any plan."
+  - "Know what a solver really stores, and which default can change your model without a warning."
 prerequisites:
   - "[[LP-03|title]]"
 ---
 
-## 1. Why Standardize?
+## A workshop that rents out its machine
 
-Real models have $\le$, $\ge$, $=$, $\max$, $\min$, and variables that can be negative. Solvers only want **one** universal algebraic format:
+The Apex workshop makes valves and pumps. A valve earns 40 USD and needs 2 hours of machining and 1 hour of assembly. A pump earns 50 USD and needs 1 hour of machining and 2 hours of assembly. There are 100 machining hours and 80 assembly hours this week.
 
-<EquationBlock
-  tex="\min \; c^T x \quad \text{subject to} \quad Ax = b, \quad x \ge 0, \quad b \ge 0"
-  caption="Standard equality form of a Linear Program."
-/>
+Two things are new. A customer has ordered 10 pumps, so at least that many must be made. And a neighbor with the same kind of machine has offered a deal: Apex may rent machining hours from the neighbor for 8 USD each, or let the neighbor have hours at the same price. How many of each product should Apex make, and should it rent hours in or out?
 
-<Derivation title="Four moves that bring any LP into standard form">
-<Step title="Turn a maximum into a minimum">
-The $x$ that makes $c^T x$ largest also makes $-c^T x$ smallest. Only the sign of the optimal value differs, so change it back at the end:
-
-$$
-\max \; c^T x = -\min \; (-c^T x).
-$$
-</Step>
-<Step title="Make every right-hand side non-negative">
-If $b_i < 0$, multiply the row by $-1$. This reverses an inequality, for example:
-
-$$
-a^T x \le -5 \iff -a^T x \ge 5.
-$$
-</Step>
-<Step title="Turn inequalities into equations">
-A new non-negative variable takes up the difference between the two sides. A **slack** $s_i \ge 0$ fills what is missing in a $\le$ row, and a **surplus** $e_i \ge 0$ removes what is too much in a $\ge$ row:
+Let $x_1$ be the valves, $x_2$ the pumps, and $z$ the hours rented in. If Apex lets the neighbor have hours, $z$ is negative. No machining hour has to be idle, because an hour that is not needed goes to the neighbor. So the hours used are exactly the 100 of its own plus $z$:
 
 $$
 \begin{aligned}
-a_i^T x \le b_i &\iff a_i^T x + s_i = b_i, \\
-a_i^T x \ge b_i &\iff a_i^T x - e_i = b_i.
+\text{maximize } & 40x_1 + 50x_2 - 8z \\
+\text{subject to } & 2x_1 + x_2 = 100 + z \\
+& x_1 + 2x_2 \le 80 \\
+& x_2 \ge 10 \\
+& x_1 \ge 0, \quad z \text{ any number}
 \end{aligned}
 $$
-</Step>
-<Step title="Split variables that may be negative">
-Every real number is the difference of two non-negative numbers, so a free variable can be replaced by two that obey the sign rule:
+
+In <Ref to="LP-03" /> we drew the plans and slid a line across them. That needs two variables, and here there are three. We could remove one with the equation, but the next model will have three hundred. We need a way that works with numbers alone.
+
+The obvious way is to start from some plan and improve it. Try it, and three things get in the way.
+
+- *Where do we start?* Making nothing is not a plan, because 10 pumps are promised.
+- *Which way can a variable go?* Valves can only go up from zero. The rented hours can go up or down, so every question about $z$ has to be asked twice.
+- *When do we have to stop?* With assembly we stop when no hour is left, and that is easy to see: the idle hours reach zero. The equation for machining has no idle hours that could run out.
+
+Each of the three can be handled as a special case. But a method made of special cases is hard to program, hard to check, and hard to prove anything about. There is a better idea: change the *problem* until none of the special cases is left, and then solve that one kind of problem well.
+
+What should this one kind look like? The third point tells us. It is convenient if each limit has an amount that can run out, and if running out always means the same thing, namely reaching zero. So we want every variable to be an amount that is zero or more, and everything else to be a plain equation between these amounts.
+
+This chapter does three things. It shows how to get there from any linear program. It shows that nothing is gained or lost on the way. And it collects the reward: in this form, corners can be computed instead of drawn, and one of finitely many corners is the best plan.
+
+## What a rewriting must not change
+
+Before we change a problem we should say what may not be changed. It is not enough that the new problem looks similar. We want to solve the new one, translate its answer, and have the answer to the old one.
+
+<Definition label="equivalent" title="Equivalent problems">
+Two problems are **equivalent** if every feasible point of each can be translated into a feasible point of the other that has the same value, up to a constant or a change of sign that is the same for all points.
+</Definition>
+
+<Theorem label="translate" title="A translation in both directions is enough">
+If two problems are equivalent, then either both are infeasible, or both are unbounded, or both have an optimum. And the translation of an optimal point is optimal.
+</Theorem>
+
+<Proof>
+Suppose first that values are not changed at all. If one problem has a feasible point, its translation is feasible in the other, so either both have feasible points or neither has. If one has points with values as good as you like, so do the translations.
+
+Now let $x$ be optimal in the first problem and $x'$ its translation. Suppose some $u'$ were better than $x'$ in the second problem. Translate $u'$ back. The result is feasible in the first problem and has the value of $u'$, which is better than the value of $x$. That is impossible.
+
+A constant that is added to all values does not change which of two points is better. A change of sign turns "better" around for all points at once, so a maximum becomes a minimum of the negated values.
+</Proof>
+
+The proof uses both directions. With only one of them, the new problem could have extra points that mean nothing in the old one, and its best point might be one of those. So for each change below we ask the same two questions. Does every old point have a new one? Does every new point have an old one?
+
+## The changes, and the reason for each
+
+### At most: name what is left over
+
+A limit such as $x_1 + 2x_2 \le 80$ says that something is left over, or nothing is. Give what is left over a name:
 
 $$
-x_j = x_j^+ - x_j^-, \qquad x_j^+, x_j^- \ge 0.
+x_1 + 2x_2 + s_2 = 80, \qquad s_2 \ge 0.
 $$
 
-The split is not unique ($3 = 3 - 0 = 5 - 2$). That does no harm, because only the difference appears in the model.
-</Step>
-</Derivation>
+The new variable is called a **slack**. Here it is the number of idle assembly hours. For any plan that fits, set $s_2 = 80 - x_1 - 2x_2$, and this is zero or more because the plan fits. In the other direction, if the equation holds and $s_2 \ge 0$, then $x_1 + 2x_2 = 80 - s_2 \le 80$. There is exactly one slack for each plan, so the two problems have the same points, with one more number written beside each.
 
-> **Why is surplus $e_i$ *subtracted* rather than added?** Whenever an inequality points $\ge$ (such as $-a^T x \ge 5$ after flipping a negative right-hand side), the left-hand side can *exceed* $b_i$ by an excess $e_i \ge 0$, so you **subtract** that excess ($a^T x - e_i = b_i$) to bring the equation cleanly back down to $b_i$.
+The slack does not appear in the objective, because idle hours earn nothing. If they do earn something, this is the place to say it.
 
-## 2. Worked Examples
+### At least: name what is too much
 
-<WorkedExample title="Step-by-Step Standardization of Mixed Constraints">
-#### 1. Original Messy Problem
-Convert $\max \; Z = 2x_1 - x_2$ subject to $x_1 + x_2 \ge 3$, $x_1 \le 5$, $x_1 \ge 0$, and $x_2 \in \mathbb{R}$ (unrestricted).
+With $x_1 + 2x_2 \ge 4$ the left side may be larger than needed. What is too much is taken away:
 
-#### 2. Applying the 4 Rules
-1. Flip objective to minimization: $\min \; -2x_1 + x_2$.
-2. Split unrestricted $x_2 = x_2^+ - x_2^-$ with $x_2^+, x_2^- \ge 0$.
-3. Subtract surplus $e_1 \ge 0$ on row 1: $x_1 + x_2^+ - x_2^- - e_1 = 3$.
-4. Add slack $s_2 \ge 0$ on row 2: $x_1 + s_2 = 5$.
-5. **Final Standard Form:** $\min \; -2x_1 + x_2^+ - x_2^-$ s.t. $x_1 + x_2^+ - x_2^- - e_1 = 3$, $x_1 + s_2 = 5$, all variables $\ge 0$.
+$$
+x_1 + 2x_2 - e = 4, \qquad e \ge 0.
+$$
+
+This variable is called a **surplus**. Why is it subtracted? Because it must be an amount that is zero or more. The rule is the same as before: name the difference between the two sides, and write it so that it cannot be negative. If we added $e$ by mistake, the equation $x_1 + 2x_2 + e = 4$ would say that the left side is at most 4, which is the opposite limit.
+
+### Lower limits that are not zero
+
+At least 10 pumps are needed. One could treat $x_2 \ge 10$ as a limit like the others, with a surplus of its own. It is shorter to count from 10 instead of from zero. Let $x_2'$ be the pumps beyond the first 10:
+
+$$
+x_2 = 10 + x_2', \qquad x_2' \ge 0.
+$$
+
+Now replace $x_2$ everywhere. The assembly limit becomes $x_1 + 2(10 + x_2') \le 80$, that is, $x_1 + 2x_2' \le 60$. The ten promised pumps have taken their 20 hours before the planning starts. In the objective they contribute a constant of 500 USD.
+
+This saves an equation and a variable. The same trick works for any variable with a lowest value, even a negative one: if a temperature is at least −20 degrees, count the degrees above −20.
+
+An upper limit stays a limit. For $2 \le x_1 \le 7$ write $x_1 = 2 + x_1'$. The lower limit is gone, and the upper one reads $x_1' \le 5$, or $x_1' + s = 5$ with a slack.
+
+### Variables that are never positive
+
+If $x \le 0$, write $x = -x^-$ with $x^- \ge 0$. If $x$ is the change in temperature of something that can only cool, then $x^-$ is by how many degrees it has cooled. Every coefficient of $x$ changes its sign. No column is added.
+
+### Variables that may be anything
+
+The rented hours $z$ have no lowest value, so there is nothing to count from. But every number is the difference of two numbers that are zero or more:
+
+$$
+z = z^+ - z^-, \qquad z^+ \ge 0, \quad z^- \ge 0.
+$$
+
+Read it as hours in minus hours out. This is called splitting a **free** variable. The cost $-8z$ becomes $-8z^+ + 8z^-$, and in every limit the two get opposite coefficients.
+
+Here the translation is not one-to-one, and that deserves a second look. The value 30 can be written as $30 - 0$, but also as $37 - 7$: rent 37 hours in and 7 out. Every new point still means exactly one old point, and every old point has at least one new one. That is all the theorem asks for. The extra ways of writing do no harm, because they all have the same value. You will see shortly that at a corner at least one of the two is zero anyway.
+
+### Free variables and equations: remove both
+
+Splitting makes the problem larger. If a free variable appears in an equation, there is a way that makes it smaller. Solve the equation for the variable and put the result everywhere else. In our problem $z = 2x_1 + x_2 - 100$, so
+
+$$
+\begin{aligned}
+& 40x_1 + 50x_2 - 8z \\
+&= 40x_1 + 50x_2 - 8(2x_1 + x_2 - 100) \\
+&= 24x_1 + 42x_2 + 800.
+\end{aligned}
+$$
+
+The equation and $z$ are gone. What is left can be read: a valve now earns 40 USD minus 2 hours at 8 USD, which is 24 USD, a pump earns 42 USD, and letting the neighbor have all 100 hours brings 800 USD to begin with.
+
+Why must the variable be free? If $z$ had to be zero or more, the equation would also say that $2x_1 + x_2 \ge 100$. Removing it would lose this limit. For a free variable, nothing is lost, because any value that the equation gives is allowed.
+
+### Right-hand sides that are negative
+
+Multiply the equation by −1. Then $2x_1 - x_2 = -5$ becomes $-2x_1 + x_2 = 5$, which has the same solutions. In an inequality the sign turns around as well: $-x_1 - x_2 \le -3$ is the same as $x_1 + x_2 \ge 3$. We will not need this in the present chapter. The method in <Ref to="LP-06" />, which looks for a first corner, needs right-hand sides that are zero or more.
+
+### Maximum or minimum
+
+The point that makes $c^T x$ largest makes $-c^T x$ smallest, so
+
+$$
+\max\, c^T x = -\min\, (-c^T x).
+$$
+
+Forgetting the first minus sign is a common way to report a profit of −2,600 USD.
+
+Here are all the rules in one place. Rows are the limits, columns are the variables.
+
+| In the problem | Write | Rows | Columns |
+| :--- | :--- | :--- | :--- |
+| $a^T x \le b$ | $a^T x + s = b$ | same | one more |
+| $a^T x \ge b$ | $a^T x - e = b$ | same | one more |
+| $x \ge l$ | $x = l + x'$ | one less | same |
+| $x \le 0$ | $x = -x^-$ | same | same |
+| $x$ free | $x = x^+ - x^-$ | same | one more |
+| $x$ free, in an equation | solve for $x$ | one less | one less |
+
+## The workshop in the new form
+
+<WorkedExample label="rental" title="Four changes and a translation">
+We go through the problem of the rented machine from top to bottom.
+
+*The promised pumps.* With $x_2 = 10 + x_2'$ the machining equation $2x_1 + x_2 - z = 100$ becomes $2x_1 + x_2' - z = 90$, and assembly becomes $x_1 + 2x_2' \le 60$. The constant is 500 USD.
+
+*The rented hours.* With $z = z^+ - z^-$ the two columns are $-1$ and $1$ in machining and $-8$ and $8$ in the objective.
+
+*The idle assembly hours.* They get the slack $s_2$. Machining is an equation already and needs none.
+
+The result is
+
+$$
+\begin{aligned}
+\max\ & 500 + 40x_1 + 50x_2' \\
+& {} - 8z^+ + 8z^- \\
+\text{s.t.}\ & 2x_1 + x_2' - z^+ + z^- = 90 \\
+& x_1 + 2x_2' + s_2 = 60 \\
+& x_1, x_2', z^+, z^-, s_2 \ge 0
+\end{aligned}
+$$
+
+It has 2 equations and 5 variables. We do not know yet how to solve it, but we can already read any answer. Take the point $x_1 = 60$, $z^+ = 30$ and the rest zero. Both equations hold: $2 \times 60 - 30 = 90$ and $60 = 60$. In words it says: make 60 valves, no pumps beyond the promised 10, and rent 30 hours in. The value is $500 + 2{,}400 - 240 = 2{,}660$ USD. Counting in the original problem gives $60 \times 40 + 10 \times 50 - 30 \times 8 = 2{,}660$ USD as well.
 </WorkedExample>
 
-<WorkedExample title="Handling Non-Positive Variables Efficiently">
-#### 1. Problem Setup
-Suppose $x_3 \le 0$ represents a temperature drop below $0^\circ\text{C}$.
+Whether this plan is the best one is still open. The interactive below carries out the changes one at a time, for this problem or for one of your own, and then solves the result.
 
-#### 2. One-Variable Substitution
-Rather than splitting $x_3 = x_3^+ - x_3^-$ (2 variables), simply define $u_3 = -x_3 \ge 0$ and replace $x_3$ with $-u_3$ everywhere—keeping the basis compact and avoiding redundant columns!
+<StandardFormViz />
+
+The same rules fit into a short program. It takes the lowest value of each variable, or `None` if there is none, and returns the new problem together with a function that translates answers back. That function is the part that people forget to write.
+
+<PythonCode file="standard_form.py" />
+
+## Two forms, and a warning about their names
+
+What we have reached is the first of two forms that have names.
+
+<Definition label="forms" title="Standard form and canonical form">
+A linear program is in **standard form** if all its limits are equations and all variables are zero or more:
+
+$$
+\max\ c^T x \quad \text{s.t.} \quad Ax = b, \ \ x \ge 0.
+$$
+
+It is in **canonical form** if all its limits have the sign $\le$ and all variables are zero or more:
+
+$$
+\max\ c^T x \quad \text{s.t.} \quad Ax \le b, \ \ x \ge 0.
+$$
+</Definition>
+
+Both may also be written with a minimum, and the limits of a canonical minimization are then usually written with $\ge$.
+
+The two forms are equally powerful. From canonical to standard form, add a slack to each limit. From standard to canonical form, replace each equation $a^T x = b$ by two limits, $a^T x \le b$ and $-a^T x \le -b$. Only a number that is at most $b$ and at least $b$ is equal to $b$.
+
+They are good for different things:
+
+| | Canonical form | Standard form |
+| :--- | :--- | :--- |
+| Says | what must not be exceeded | what must balance |
+| Region | an area that you can draw | a slice through a larger space |
+| Best for | pictures, prices, duality | computing corners |
+| Used in | <Ref to="LP-03" as="short" />, <Ref to="LP-08" as="short" /> | <Ref to="LP-05" as="short" />, <Ref to="LP-10" as="short" /> |
+
+Now the warning. *Authors do not agree on these names.* James Burke's notes call the form with $\le$ the standard form<Cite source="burke-407-forms" />. Jeff Erickson calls the same form canonical, adds that some authors call it standard, and calls the one with equations slack form<Cite source="erickson-duality" />. The textbook of Bradley, Hax and Magnanti uses "canonical form" for something else again: equations in which one variable per row already stands alone, so that a corner can be read off<Cite source="bradley-hax-magnanti-2" />. So when somebody says "standard form", look at the formulas and not at the name. In this book the names always mean what the definition says.
+
+## Rows that say the same thing twice
+
+Before we use the equations we have to look at them more closely. A tank farm fills two tankers from two tanks. Tank 1 holds 100 tons and tank 2 holds 80, and both must be emptied. Each tanker takes 90 tons. If $x_{ij}$ is what flows from tank $i$ to tanker $j$, then
+
+$$
+\begin{aligned}
+x_{11} + x_{12} &= 100 \\
+x_{21} + x_{22} &= 80 \\
+x_{11} + x_{21} &= 90 \\
+x_{12} + x_{22} &= 90
+\end{aligned}
+$$
+
+These look like four conditions on four unknowns. But add the first two and subtract the third, and the fourth comes out: $100 + 80 - 90 = 90$. It says nothing new. It is **redundant**, and we may delete it.
+
+Now change the 90 tons of the second tanker to 95. The left sides still add up, but the right sides give $90 = 95$. The rows contradict each other, and no plan exists. That is plain once you see it: 180 tons cannot fill 185 tons of tankers.
+
+These are the only two cases. If some combination of the other rows gives the left side of a row, then either it also gives its right side, and the row can go, or it does not, and the problem is infeasible. So we can always delete rows until no row is a combination of the others.
+
+*An assumption for the rest of the chapter.* We take $Ax = b$ to have $m$ rows and $n$ columns, and no row is a combination of the others. The matrix then has rank $m$, which means that some $m$ of its columns are independent. If every row has a slack of its own, this holds by itself, because the columns of the slacks are independent.
+
+Nobody has to delete such rows by hand. Models of flows and transports have them all the time, and <Ref to="LP-06" /> shows how the search for a first corner finds them.
+
+## Fewer equations than unknowns
+
+Our workshop has 2 equations for 5 variables. That is typical. If there were as many equations as variables, there would be one solution and nothing to decide. The variables that are left over are the freedom that the planner has.
+
+So give the freedom away. If we fix 3 of the 5 variables, the 2 equations determine the other two. And which value should we fix them at? The one value at which something happens is zero: a product is not made, a resource is used up. In the picture, a variable that is zero is a line on the border of the region, and two such lines cross at a point.
+
+<Definition label="basis" title="Basis and basic solution">
+A **basis** is a choice of $m$ columns of $A$ that are independent. The variables of these columns are **basic**, and the others are **nonbasic**. Setting the nonbasic variables to zero leaves $m$ equations with $m$ unknowns and exactly one solution. The point found this way is a **basic solution**. If none of its variables is negative, it is a **basic feasible solution**.
+</Definition>
+
+Try it with the workshop of <Ref to="LP-03" />, which had only the limits of 100 and 80 hours. With the idle hours $s_1$ and $s_2$ it has 2 equations and 4 variables. Choose a row in the table, and see which two lines cross.
+
+<BasisPickerViz />
+
+Two of the six choices give points outside the region. The other four are its corners. No drawing was needed to find them, and that is the point: the choice of columns is something a computer can do in a thousand dimensions.
+
+Now the workshop with the rented machine, which we could not draw. It has 2 equations and 5 variables. There are 10 ways to choose two columns:
+
+| Basic | Their values | Plan $(x_1, x_2, z)$ | Profit |
+| :--- | :--- | :--- | ---: |
+| $x_1, x_2'$ | $(40, 10)$ | $(40, 20, 0)$ | 2,600 |
+| $x_1, z^+$ | $(60, 30)$ | $(60, 10, 30)$ | 2,660 |
+| $x_1, z^-$ | $(60, -30)$ | – | not feasible |
+| $x_1, s_2$ | $(45, 15)$ | $(45, 10, 0)$ | 2,300 |
+| $x_2', z^+$ | $(30, -60)$ | – | not feasible |
+| $x_2', z^-$ | $(30, 60)$ | $(0, 40, -60)$ | 2,480 |
+| $x_2', s_2$ | $(90, -120)$ | – | not feasible |
+| $z^+, z^-$ | – | – | no basis |
+| $z^+, s_2$ | $(-90, 60)$ | – | not feasible |
+| $z^-, s_2$ | $(90, 60)$ | $(0, 10, -90)$ | 1,220 |
+
+Take the second row and check it by hand. With $x_2' = z^- = s_2 = 0$ the assembly equation is $x_1 = 60$. Machining is then $120 - z^+ = 90$, so $z^+ = 30$.
+
+The best of the five feasible rows earns 2,660 USD. If the best plan is always at such a point, the opening question is answered: make 60 valves and 10 pumps, and rent 30 hours in. So we have to show that "if".
+
+One row of the table is different from the others. The columns of $z^+$ and $z^-$ are $(-1, 0)$ and $(1, 0)$. One is the negative of the other, so they are not independent.
+
+<Theorem label="split" title="The two halves are never both basic">
+If a free variable is split into $x^+$ and $x^-$, then no basis contains both. In every basic solution at least one of them is zero.
+</Theorem>
+
+<Proof>
+The two columns add up to zero, so they are dependent and cannot both belong to a basis. At least one of the two variables is nonbasic, and nonbasic variables are zero.
+</Proof>
+
+So a method that only visits basic solutions never proposes to rent 37 hours in and 7 hours out. That settles the doubt we had when we split the variable.
+
+## The corners are the basic feasible solutions
+
+A corner of a region is a point that is not halfway between two other points of the region. That is the exact version of what we see in a picture. Along an edge you can go both ways, and at a corner you cannot. The next theorem connects this to columns.
+
+<Theorem label="corner" title="Three ways to say corner">
+For a point $x$ with $Ax = b$ and $x \ge 0$ these statements are the same:
+
+1. $x$ is a corner.
+2. The columns of the variables that are positive in $x$ are independent.
+3. $x$ is a basic feasible solution.
+</Theorem>
+
+<Proof>
+*From 1 to 2.* Suppose the columns of the positive variables are dependent. Then there are numbers $w$, not all zero, with $Aw = 0$, and $w$ is zero wherever $x$ is zero. Move from $x$ a small step in the direction $w$, and an equally small step the other way. The equations still hold, because $A(x \pm \varepsilon w) = b$. Variables that are zero stay zero, and the positive ones stay positive if $\varepsilon$ is small enough. So $x$ is halfway between two feasible points and is not a corner.
+
+*From 2 to 3.* There are at most $m$ independent columns. If there are fewer, add other columns of $A$ until there are $m$ independent ones, which is possible because the matrix has rank $m$. This is a basis. All variables outside it are zero in $x$, so $x$ is its basic solution, and it is feasible.
+
+*From 3 to 1.* Let $x$ be the basic feasible solution of some basis, and suppose it is halfway between the feasible points $u$ and $v$. Where $x$ is zero, $u$ and $v$ are zero as well, because two numbers that are zero or more have the average zero only if both are zero. So both solve the $m$ equations with the nonbasic variables at zero. These have only one solution. Hence $u = v = x$, and $x$ is a corner.
+</Proof>
+
+The second statement is the useful one in practice. To see whether a plan is a corner, look only at what is positive in it. It also says that a corner has at most $m$ positive variables. A best plan for a workshop with 2 scarce resources needs no more than 2 products, however many are on offer.
+
+Is a corner of the new problem also a corner of the old picture? If only slacks were added, yes. A plan $x$ and the pair $(x, b - Ax)$ determine each other, and halfway points stay halfway points. So corners correspond to corners, and that is why the table in the interactive matches the drawing.
+
+If a variable was split, there can be more corners than before. Take $x_1 - x_2 = 2$ with both variables free. That is a straight line. It has no corner at all. After splitting both variables there are corners, for example the one with $x_1^+ = 2$ and the rest zero. This is a second reason for the condition $x \ge 0$. A region in which no variable can be negative never contains a whole line, and the next section uses this to find a corner in every such region.
+
+## If there is a best plan, a corner is best
+
+We have a finite list of corners and a region with infinitely many points. Why should looking at the list be enough? Start at any plan and look for a way to a corner that does not cost anything.
+
+<Theorem label="best-corner" title="A corner that is at least as good">
+Take a problem in standard form with $n$ variables, and any feasible point $x$. Then either the objective can grow without limit, or there is a basic feasible solution that is worth at least as much as $x$. It is reached in at most $n$ steps.
+</Theorem>
+
+<Proof>
+If the columns of the positive variables of $x$ are independent, $x$ is a basic feasible solution, and we are done.
+
+Otherwise there is a direction $w \ne 0$ with $Aw = 0$ that is zero wherever $x$ is zero. We may go along $w$ or along $-w$. Take the one with $c^T w > 0$ if there is one. If $c^T w = 0$, take one that has a negative entry, which exists because $w \ne 0$.
+
+Now walk: $x + tw$ for growing $t$. The equations stay true, and the value does not get worse.
+
+If $w$ has no negative entry, no variable ever becomes negative, and we can walk for ever. By our choice this only happens with $c^T w > 0$, so the objective grows without limit.
+
+If $w$ has negative entries, some variables shrink. Stop when the first of them reaches zero. This point is feasible and has at least one positive variable less than before, because variables that were zero have stayed zero. Repeat. The number of positive variables goes down each time, so this ends after at most $n$ steps, and it can only end at a basic feasible solution.
+</Proof>
+
+<Theorem label="fundamental" title="What the list of corners decides">
+For a problem in standard form:
+
+- If it has a feasible point, it has a basic feasible solution.
+- If it has an optimum, some basic feasible solution is optimal.
+</Theorem>
+
+<Proof>
+For the first statement use the theorem with the objective $c = 0$. It cannot grow, so the walk ends at a corner. For the second, start the walk at an optimal point. The objective cannot grow, so the walk ends at a corner that is at least as good, and hence optimal.
+</Proof>
+
+The second statement begins with "if it has an optimum", and that is not decoration. In a table of corners an unbounded problem looks like any other. Its corners have finite values, and the best corner is not the answer. In our workshop a best plan does exist. Assembly limits both products, so the hours that are rented in are limited as well. The list of ten is therefore enough, and the plan with 2,660 USD is optimal.
+
+<WorkedExample label="walk" title="From a sensible plan to a corner">
+A cautious planner proposes 20 valves and 20 pumps. This needs 60 machining hours, so 40 go to the neighbor. Assembly has 20 idle hours. The profit is $800 + 1{,}000 + 320 = 2{,}120$ USD.
+
+In the new variables, $x_1 = 20$, $x_2' = 10$, $z^- = 40$ and $s_2 = 20$. Four variables are positive and there are two equations, so this is not a corner.
+
+*First step.* Look for a trade between things that are positive. The neighbor's hour can be exchanged for products. Take one hour back, and make 2/3 of a valve more and 1/3 of a pump less. Assembly needs $2/3 - 2/3 = 0$ hours more, and machining $4/3 - 1/3 = 1$ hour more. The trade changes the profit by $80/3 - 50/3 - 8 = 2$ USD. How often can it be done? The extra pumps last for 30 trades, the hours for 40. After 30 trades there are 40 valves, only the 10 promised pumps, and 10 hours still rented out. The profit is 2,180 USD.
+
+*Second step.* Valves, rented hours and idle assembly are positive. One more valve needs 2 machining hours, which we take back, and 1 idle assembly hour. It brings $40 - 16 = 24$ USD. The hours last for 5 valves. Now there are 45 valves and 10 pumps, nothing is rented out, and 15 assembly hours are idle. The profit is $2{,}180 + 120 = 2{,}300$ USD.
+
+Two variables are positive, and their columns are independent. This is the corner in the fourth row of the table.
 </WorkedExample>
 
-<NumericCheck
-  prompt="If an LP has 4 decision variables, 2 (<=) constraints, 1 (>=) constraint, and 1 unrestricted variable, how many total non-negative variables exist in standard form?"
-  answer={8}
-  hint="3 non-negative + 2 split for the free variable + 2 slacks + 1 surplus = ?"
-  explanation="3 regular variables + 2 (split free variable) + 2 slacks + 1 surplus = 8 non-negative variables."
-/>
+The corner is better than the plan we started from, but it is not the best corner. The theorem never promised that. It only says that nobody has to look anywhere else.
+
+Here is the walk as a program. The function `dependency` finds the numbers $w$ by elimination, with fractions, so that zero really means zero.
+
+<PythonCode file="to_corner.py" />
+
+## Solving a problem by trying everything
+
+We can now write a complete solver for linear programs that have an optimum. List all choices of $m$ columns, work out each point, drop the ones that are not feasible, and take the best.
+
+<PythonCode file="all_bases.py" />
+
+It is correct, and it is short. It is also useless for anything larger, and it is worth knowing how useless. With $m$ limits and $m$ products there are $2m$ columns, of which we choose $m$:
+
+| Products and limits | Choices |
+| ---: | ---: |
+| 2 | 6 |
+| 10 | 184,756 |
+| 20 | 137,846,528,820 |
+| 50 | about $1.0 \times 10^{29}$ |
+
+At a billion choices per second, the row with 20 takes more than two minutes, and the row with 50 takes about $3.2 \times 10^{12}$ years.
+
+Two things are wasteful. Most choices are not feasible, and most feasible ones are bad. The walk in the last section shows the way out. It went from plan to plan and never got worse. What it could not do is leave a corner, because at a corner there is no trade left between the positive variables. The simplex method in <Ref to="LP-05" /> adds exactly this step: it lets one variable rise from zero.
+
+## When the rewriting goes wrong
+
+<WorkedExample label="messy" title="A small problem with everything in it">
+Maximize $2x_1 - x_2$ subject to $x_1 + x_2 \ge 3$ and $x_1 \le 5$, where $x_1 \ge 0$ and $x_2$ may be any number.
+
+Split $x_2 = x_2^+ - x_2^-$, subtract a surplus in the first limit and add a slack in the second:
+
+$$
+\begin{aligned}
+\text{maximize } & 2x_1 - x_2^+ + x_2^- \\
+\text{subject to } & x_1 + x_2^+ - x_2^- - e_1 = 3 \\
+& x_1 + s_2 = 5 \\
+& x_1, x_2^+, x_2^-, e_1, s_2 \ge 0
+\end{aligned}
+$$
+
+The basis $x_1, x_2^-$ gives $x_1 = 5$ and $x_2^- = 2$, with the value $10 + 2 = 12$. In the original variables this is $x_1 = 5$ and $x_2 = -2$. It is the best plan: with $x_2 \ge 3 - x_1$ the objective is at most $2x_1 - (3 - x_1) = 3x_1 - 3$, and with $x_1 \le 5$ that is at most 12.
+
+Here the split was needed. If somebody forgets that $x_2$ may be negative and simply assumes $x_2 \ge 0$, the best plan is $x_1 = 5$ and $x_2 = 0$ with the value 10. The method still reports "optimal", because it has solved a different problem perfectly.
+</WorkedExample>
+
+That mistake does not only happen on paper. Many programs assume that a variable is zero or more unless they are told otherwise. In SciPy, for instance, it is the default<Cite source="scipy-linprog" />. Suppose the neighbor's price goes up to 12 USD per hour, for hours in either direction.
+
+<PythonCode file="forgotten_sign.py" />
+
+Both runs end without a warning. The first plan ignores the neighbor and earns 2,600 USD. The second makes only pumps, 40 of them, lets the neighbor have 60 hours and earns 2,720 USD. The difference of 120 USD is the price of a default that nobody looked at.
+
+<WorkedExample label="money-machine" title="A split that invents money">
+Splitting $z$ into hours in and hours out invites a refinement: the two directions may have different prices. Renting in costs 8 USD, and renting out brings only 5 USD. Then the objective has $-8z^+ + 5z^-$, and this is a better model than before. Nothing else changes. The best plan is still to rent 30 hours in, for 2,660 USD.
+
+Now suppose that a typing error turns the 5 into a 9. Rent one hour in for 8 USD and pass it on for 9 USD. Machining is not touched, because the two hours cancel. Each round earns 1 USD, and nothing limits the number of rounds. The problem is unbounded.
+
+The corners do not show it. $z^+$ and $z^-$ are still never both basic, and the best of the corners would look like a sensible plan. The walk does show it: starting from a plan in which hours go both ways, it finds the direction $z^+ = z^- = 1$, which has no negative entry and a positive value.
+
+The rule is that buying must not be cheaper than selling. The same holds for every split with two costs, such as overtime and idle time, or stock and backlog: *the two costs together must not be negative*. With two equal costs of 1, for instance, the sum $z^+ + z^-$ is the absolute value of $z$ at every corner, and that is how a linear program can keep a deviation small in both directions.
+</WorkedExample>
+
+<CommonMistake title="Mistakes in rewriting">
+- *Adding a surplus.* Name the difference so that it cannot be negative. If the left side is the larger one, subtract.
+- *Losing the constant.* After a shift the solver reports 2,160 USD instead of 2,660 USD, and somebody will find the missing 500.
+- *Reporting $x_2'$ as if it were $x_2$.* Zero pumps in the new problem are ten pumps in the workshop.
+- *Splitting a variable that has a lowest value.* It works, but it costs a column. Shift instead.
+- *Removing an equation with a variable that has a sign.* The sign was a limit, and it must stay as one.
+</CommonMistake>
+
+## In practice
+
+*You do not convert, the solver does.* The usual picture is that a solver only accepts standard form. That is not so. HiGHS stores for every column a lower and an upper bound, for every row a lower and an upper bound, the costs, the matrix, and a constant for the objective<Cite source="highs-lp-class" />. An equation is a row whose two bounds are equal. A free variable has the bounds $-\infty$ and $\infty$, and nothing is split.
+
+<PythonCode file="highs_form.py" />
+
+This is a third form, one that treats rows and columns alike. A nonbasic variable then sits at its lower or its upper bound instead of at zero<Cite source="highs-terminology" />, and upper limits cost no rows. <Ref to="LP-10" /> shows how the simplex method works with it. All that you have learned here carries over, with "at a bound" in place of "zero".
+
+*So write what you mean.* Give a variable its true bounds, write a range as one row with two bounds, and let the solver keep the model small. Converting by hand makes models larger, hides what the numbers mean, and adds a chance to lose a sign. You need the conversion when you write a method yourself, when you work with a program that accepts only one form, when you write a dual, and when you read papers.
+
+*State every bound.* Write the lower bound of each variable in your code, even if it is zero. It takes one word and protects you from the default that you have just seen.
+
+*Look at the model that the solver got.* Every solver can write its model to a text file. Reading the file for a tiny instance, with 2 products and 2 limits, finds more mistakes than reading the code that built it.
+
+## In a product
+
+A planning tool converts problems all day. The planner speaks of hours rented in and out. The solver has columns. Between them stands the translation, and two rules keep it honest.
+
+*Store the translation with the model.* When you create a column, write down what it means: which variable, which factor, which starting value. The function `back` in the program above is this record. Without it, every report needs its own private knowledge of what column 3 was, and the first change to the model breaks the reports.
+
+*Translate everything that comes back.* The plan is only one part. The value needs its constant and its sign. A price that belongs to a row that was multiplied by −1 changes its sign as well. And a message such as "row 2 is infeasible" must be turned into words: "assembly has 80 hours, and the promised pumps need more than that."
+
+The message for our planner could be:
+
+> Make 60 valves and the 10 promised pumps, and rent 30 machining hours from your neighbor. This earns 2,660 USD, which is 60 USD more than you can earn without the neighbor.
+
+There is no $z^+$ in it, and no 2,160.
+
+## At the whiteboard
+
+If someone asks you what standard form is good for, start with the reason and not with the rules.
+
+"I want to compute corners without a drawing. So I write every limit as an equation and every variable as an amount that is zero or more. An inequality gets a slack, which is what is left over. A variable with a lowest value is counted from there, and a free one is split into two. Then I have more unknowns than equations. If I set the extra ones to zero, the rest is a square system with one solution. These points, where nothing is negative, are exactly the corners. And a best plan, if there is one, is among them."
+
+Then expect questions like these.
+
+*Why is the best plan at a corner?* From any other plan there is a trade among the positive variables that keeps the equations. One of its two directions does not make the plan worse. Follow it until something reaches zero, and repeat. This ends at a corner.
+
+*Can there be a best plan that is not a corner?* Yes. If two corners are equally good, so is everything between them. But there is always a corner among the best.
+
+*Does splitting a free variable change the problem?* It adds many ways to write the same plan, and no new plans. At a corner one of the two halves is zero. It does change the problem if you then give the halves different costs.
+
+*What if two rows say the same thing?* Then the matrix has no basis with $m$ columns. Delete one of the rows. If their right-hand sides disagree, the problem is infeasible.
+
+*Would you convert a model before you give it to a solver?* No. The solver accepts ranges and bounds, keeps the model smaller, and answers in my variables.
+
+## What to remember
 
 <ChapterSummary>
-- Every LP, no matter how messy, reduces algebraically to $\min c^T x$ s.t. $Ax = b, x \ge 0$.
-- Never allow $x_j^+ > 0$ and $x_j^- > 0$ simultaneously in a BFS—their columns are negatives of each other, hence linearly dependent!
+- Two problems are equivalent if every plan can be translated both ways with the same value. Then an optimal answer to one is an optimal answer to the other.
+- Slack for $\le$, surplus for $\ge$, a shift for a lowest value, a split for a free variable. A free variable in an equation can be removed together with it.
+- In this book, standard form has equations and canonical form has $\le$. Other authors use the names differently.
+- A basis is a choice of $m$ independent columns. The other variables are zero, and the equations give the rest.
+- The basic feasible solutions are exactly the corners.
+- If there is a best plan, some corner is best. There are finitely many corners, but far too many to list.
+- Solvers store lower and upper bounds for rows and columns. Say what the bounds are, because the default may be zero.
 </ChapterSummary>
-
-<QuickCheck
-  question="Why can x_j^+ and x_j^- never both be basic (positive) in a Simplex Basic Feasible Solution?"
-  options={[
-    "Because their sum is negative",
-    "Because their columns in A are negatives of each other (linearly dependent), so they cannot coexist in an invertible basis B",
-    "Because solvers delete free variables",
-  ]}
-  correctIndex={1}
-  explanation="A basis matrix B requires linearly independent columns; column(x_j^+) = -column(x_j^-), so at most one can be in B."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Negative RHS">
-If a constraint is $2x_1 - x_2 = -5$, how do you make $b \ge 0$?
+<Exercise level="Beginner" title="Count the columns">
+A model has 4 variables. Three are zero or more, and one is free. It has 2 limits with $\le$ and 1 with $\ge$. How many variables and how many equations does it have in standard form? What changes if the free variable is known to be at least −50?
+
 <ExpandableSolution>
+The three ordinary variables stay. The free one becomes two. The limits need 2 slacks and 1 surplus. Together that is $3 + 2 + 2 + 1 = 8$ variables. There are 3 limits, so there are 3 equations.
 
-#### 1. Intuition & Algebraic Meaning
-Standard equality form requires $b \ge 0$ so that Simplex (or Phase I) can initialize at $x_{\text{decision}} = 0$ and assign non-negative values directly to the starting basic slack or artificial variables ($x_B = b \ge 0$). Multiplying an equality by $-1$ does not change the geometric hyperplane or its solution set at all—it simply reverses the sign of both sides so the right-hand side becomes non-negative.
-
-#### 2. Symbols & Units
-- $x_1, x_2$ (decision variables, in activity units).
-- Original constraint row $a^T x = b$ with $a^T = [2, -1]$ and $b = -5$ (balance units).
-
-#### 3. Step-by-Step Conversion
-Multiply every term on both sides of the equality by $-1$:
-$$(-1)(2x_1 - x_2) = (-1)(-5) \implies -2x_1 + x_2 = 5.$$
-Now the right-hand side is $b_{\text{new}} = 5 \ge 0$. (If Phase I adds an artificial variable $a_1 \ge 0$ to this row, we obtain $-2x_1 + x_2 + a_1 = 5$, giving a valid non-negative initial basic value $a_1 = 5 \ge 0$.)
-
-#### 4. Verification
-Test two points on the line, $(0, 5)$ and $(1, 7)$:
-- Original form: $2(0) - 5 = -5$ and $2(1) - 7 = -5$.
-- Standardized form: $-2(0) + 5 = 5$ and $-2(1) + 7 = 5$.
-Both equations define the exact same set of $(x_1, x_2)$ pairs.
-
+If the free variable is at least −50, write it as −50 plus a new variable that is zero or more. Then one column is enough, and there are 7 variables. The limit itself needs no row.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Slack vs. Surplus">
-Convert $4x_1 + 3x_2 \le 12$ and $x_1 + 2x_2 \ge 4$ into equalities.
+<Exercise level="Beginner" title="From a problem to its matrices">
+Write the problem of maximizing $3x_1 + 5x_2$ subject to $x_1 \le 4$, $2x_2 \le 12$ and $x_1, x_2 \ge 0$ as a minimization in standard form. Give $A$, $b$ and $c$. Then find the best corner.
+
 <ExpandableSolution>
+Change the sign of the objective, and give each limit a slack. The order of the variables is $x_1, x_2, s_1, s_2$:
 
-#### 1. Intuition & Algebraic Meaning
-Matrix solvers ($Ax = b$) work with systems of exact linear equations, not inequalities. To turn an inequality into an equality without losing information, we introduce a non-negative variable that measures the exact gap to the boundary: for a $\le$ capacity cap, we **add** unused slack $s_1 \ge 0$ up to the ceiling $12$; for a $\ge$ minimum floor, we **subtract** excess surplus $e_2 \ge 0$ down to the floor $4$.
+$$
+c = \begin{bmatrix} -3 \\ -5 \\ 0 \\ 0 \end{bmatrix}, \quad
+A = \begin{bmatrix} 1 & 0 & 1 & 0 \\ 0 & 2 & 0 & 1 \end{bmatrix}, \quad
+b = \begin{bmatrix} 4 \\ 12 \end{bmatrix}.
+$$
 
-#### 2. Symbols & Units
-- $x_1, x_2$ (decision variables, in activity units).
-- $s_1 \ge 0$ (slack variable for Row 1, measuring unused capacity in Row 1 units).
-- $e_2 \ge 0$ (surplus variable for Row 2, measuring excess achievement above $4$ in Row 2 units).
+There are 6 ways to choose two columns. The choice $x_1, s_1$ is no basis, because both columns are multiples of $(1, 0)$. The choice $x_2, s_2$ fails in the same way. The other four are corners:
 
-#### 3. Step-by-Step Conversion
-1. **Row 1 ($\le$ constraint):** Because $4x_1 + 3x_2 \le 12$, the gap $s_1 = 12 - (4x_1 + 3x_2)$ is $\ge 0$:
-   $$4x_1 + 3x_2 + s_1 = 12, \qquad s_1 \ge 0.$$
-2. **Row 2 ($\ge$ constraint):** Because $x_1 + 2x_2 \ge 4$, the excess $e_2 = (x_1 + 2x_2) - 4$ is $\ge 0$:
-   $$x_1 + 2x_2 - e_2 = 4, \qquad e_2 \ge 0.$$
+| Basic | $(x_1, x_2)$ | $c^T x$ |
+| :--- | :--- | ---: |
+| $s_1, s_2$ | $(0, 0)$ | 0 |
+| $x_1, s_2$ | $(4, 0)$ | −12 |
+| $x_2, s_1$ | $(0, 6)$ | −30 |
+| $x_1, x_2$ | $(4, 6)$ | −42 |
 
-#### 4. Verification
-Test a feasible point $(x_1, x_2) = (2, 1)$:
-- Row 1: $4(2) + 3(1) = 11 \le 12 \implies s_1 = 12 - 11 = 1 \ge 0$, and $11 + 1 = 12$.
-- Row 2: $2 + 2(1) = 4 \ge 4 \implies e_2 = 4 - 4 = 0 \ge 0$, and $4 - 0 = 4$.
-Notice why $+e_2$ on Row 2 would be wrong: $x_1 + 2x_2 + e_2 = 4$ with $e_2 \ge 0$ would enforce $x_1 + 2x_2 \le 4$ instead of $\ge 4$!
-
+The region is a rectangle, so an optimum exists, and the smallest value is −42. The maximum of the original problem is 42. The two slack columns form an identity matrix. That is why the first row of the table needs no calculation: the slacks are equal to $b$.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Upper and Lower Bounds">
-Convert $2 \le x_1 \le 7$ into standard form with non-negative variables starting at $0$.
+<Exercise level="Intermediate" title="Remove an equation">
+Minimize $4x_1 + x_2 + 2x_3$ subject to $x_1 + x_2 + x_3 = 10$ and $x_2 - x_3 \le 3$, where $x_2, x_3 \ge 0$ and $x_1$ is free. Remove $x_1$ and the equation. What does the new problem tell you? What changes if $x_1$ must be zero or more?
+
 <ExpandableSolution>
+The equation gives $x_1 = 10 - x_2 - x_3$. The objective becomes
 
-#### 1. Intuition & Geometric Meaning
-Standard form assumes every variable starts at $0$ ($x \ge 0$), whereas $2 \le x_1 \le 7$ starts at $2$. Rather than adding two separate constraints ($x_1 \ge 2$ and $x_1 \le 7$), we simply **shift the origin** from $0$ to $2$! Measuring $\tilde{x}_1$ as the amount *above* the floor $2$ maps the interval $[2, 7]$ rigidly onto $[0, 5]$, leaving only one upper-bound row to convert with a slack variable.
+$$
+4(10 - x_2 - x_3) + x_2 + 2x_3 = 40 - 3x_2 - 2x_3.
+$$
 
-#### 2. Symbols & Units
-- $x_1 \in [2, 7]$ (original variable, in activity units).
-- $\tilde{x}_1 = x_1 - 2 \ge 0$ (shifted variable measuring excess above the lower bound $2$, in activity units).
-- $s_1 \ge 0$ (slack variable measuring unused headroom below the upper bound $7$, in activity units).
+What is left is to minimize $40 - 3x_2 - 2x_3$ subject to $x_2 - x_3 \le 3$ and $x_2, x_3 \ge 0$. Both variables lower the cost. Raise them together, and the limit is never touched. So the problem is unbounded, and $x_1 = 10 - x_2 - x_3$ goes to minus infinity.
 
-#### 3. Step-by-Step Conversion
-1. **Shift the lower bound ($x_1 \ge 2$) to zero:**
-   Define $\tilde{x}_1 = x_1 - 2$. Then $x_1 \ge 2 \iff \tilde{x}_1 \ge 0$, and we substitute $x_1 = \tilde{x}_1 + 2$ everywhere in the objective and all constraints.
-2. **Rewrite the upper bound ($x_1 \le 7$):**
-   $$\tilde{x}_1 + 2 \le 7 \implies \tilde{x}_1 \le 5.$$
-3. **Add slack $s_1 \ge 0$:**
-   $$\tilde{x}_1 + s_1 = 5, \qquad \tilde{x}_1 \ge 0, \; s_1 \ge 0.$$
-
-#### 4. Verification
-Check both boundary endpoints and an interior value:
-- Lower bound $x_1 = 2$: $\tilde{x}_1 = 0 \ge 0$, $s_1 = 5 \ge 0$ ($0 + 5 = 5$).
-- Upper bound $x_1 = 7$: $\tilde{x}_1 = 5 \ge 0$, $s_1 = 0 \ge 0$ ($5 + 0 = 5$).
-- Interior $x_1 = 4$: $\tilde{x}_1 = 2 \ge 0$, $s_1 = 3 \ge 0$ ($2 + 3 = 5$).
-
+If $x_1 \ge 0$ is required, the equation may still be used, but the sign of $x_1$ must stay as the limit $x_2 + x_3 \le 10$. Now there is a best plan. Both limits are tight at $x_2 = 6.5$ and $x_3 = 3.5$, with the cost $40 - 19.5 - 7 = 13.5$. To see that nothing is cheaper, write $3x_2 + 2x_3$ as 2.5 times $x_2 + x_3$ plus 0.5 times $x_2 - x_3$. That is at most $25 + 1.5 = 26.5$, and $40 - 26.5 = 13.5$.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Full Matrix Representation">
-Write the $A$, $b$, and $c$ arrays for $\max \; 3x_1 + 5x_2$ s.t. $x_1 \le 4, \; 2x_2 \le 12, \; x_1, x_2 \ge 0$ in standard minimization form.
+<Exercise level="Intermediate" title="Is it a corner?">
+Decide without a drawing which of these points are corners of the region $x_1 + x_2 + x_3 = 6$, $x_1 - x_2 = 0$, $x \ge 0$: the points $(3, 3, 0)$, $(0, 0, 6)$ and $(2, 2, 2)$. For one that is not, find two feasible points that it is halfway between.
+
 <ExpandableSolution>
+The columns are $(1, 1)$, $(1, -1)$ and $(1, 0)$. Look only at the columns of the positive variables.
 
-#### 1. Intuition & Algebraic Meaning
-Packing a system into $\min \; c^T x$ s.t. $Ax = b, \; x \ge 0$ turns separate inequalities into a clean column-space linear algebra problem: we seek non-negative weights $x$ on the columns of $A$ that synthesize the resource vector $b$ at minimum cost $c^T x$. Notice that appending slacks $[s_1, s_2]^T$ builds an $I_2$ identity block on the right of $A$, giving Simplex a valid starting basis immediately!
+- In $(3, 3, 0)$ these are $(1, 1)$ and $(1, -1)$. They are independent, so it is a corner.
+- In $(0, 0, 6)$ there is only $(1, 0)$. A single column that is not zero is independent, so it is a corner. It has fewer than 2 positive variables, so more than one basis gives this point. Such corners are called degenerate, and <Ref to="LP-05" /> deals with them.
+- In $(2, 2, 2)$ there are three columns with two entries each. They must be dependent: $(1, 1) + (1, -1) - 2(1, 0) = (0, 0)$. So it is not a corner.
 
-#### 2. Symbols & Units
-- Decision vector: $x = [x_1, x_2, s_1, s_2]^T \ge 0$, where $x_1, x_2$ are activity levels (units) and $s_1, s_2$ are slacks on Rows 1 and 2 (resource units).
-- Cost vector: $c \in \mathbb{R}^4$ (minimized cost per unit); constraint matrix $A \in \mathbb{R}^{2 \times 4}$; RHS vector $b \in \mathbb{R}^2$ (resource limits).
-
-#### 3. Step-by-Step Matrix Construction
-1. **Convert $\max$ to $\min$:**
-   $$\max \; (3x_1 + 5x_2) = -\min \; (-3x_1 - 5x_2 + 0 s_1 + 0 s_2).$$
-   Thus $c = [-3, \, -5, \, 0, \, 0]^T$.
-2. **Convert inequalities to equalities with slacks $s_1, s_2 \ge 0$:**
-   $$1 x_1 + 0 x_2 + 1 s_1 + 0 s_2 = 4$$
-   $$0 x_1 + 2 x_2 + 0 s_1 + 1 s_2 = 12$$
-3. **Assemble $x, c, A, b$:**
-   $$x = \begin{bmatrix} x_1 \\ x_2 \\ s_1 \\ s_2 \end{bmatrix}, \quad c = \begin{bmatrix} -3 \\ -5 \\ 0 \\ 0 \end{bmatrix}, \quad A = \begin{bmatrix} 1 & 0 & 1 & 0 \\ 0 & 2 & 0 & 1 \end{bmatrix}, \quad b = \begin{bmatrix} 4 \\ 12 \end{bmatrix}.$$
-
-#### 4. Verification
-Multiply $Ax$ to recover both constraints:
-$$Ax = \begin{bmatrix} 1 & 0 & 1 & 0 \\ 0 & 2 & 0 & 1 \end{bmatrix} \begin{bmatrix} x_1 \\ x_2 \\ s_1 \\ s_2 \end{bmatrix} = \begin{bmatrix} x_1 + s_1 \\ 2x_2 + s_2 \end{bmatrix} = \begin{bmatrix} 4 \\ 12 \end{bmatrix} = b \ge 0.$$
-As a quick solve check, setting $s_1 = s_2 = 0$ gives $x_1^* = 4$ and $x_2^* = 6$, yielding $\min \; c^T x^* = -3(4) - 5(6) = -42$, so $\max \; Z^* = -(-42) = 42$.
-
+The dependency gives the direction $w = (1, 1, -2)$. One step each way leads to $(3, 3, 0)$ and $(1, 1, 4)$. Both are feasible, and $(2, 2, 2)$ is halfway between them.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Eliminating Equality Constraints">
-Suppose you have $Ax = b$ where $x_1 + x_2 + x_3 = 10$ and $x_1 \in \mathbb{R}$ is free. How can you eliminate $x_1$ and the equation completely?
+<Exercise level="Advanced" title="How many products does a good plan need?">
+A mill can make 200 kinds of paper on 5 machines. Each kind needs some hours on each machine, and each machine has a limited number of hours. Show that there is a best plan with at most 5 kinds of paper, provided there is a best plan at all. The sales team insists on at least 20 different kinds. What does that do to the argument?
+
 <ExpandableSolution>
+With a slack for each machine the problem has 5 equations and 205 variables. If there is a best plan, a basic feasible solution is optimal. It has at most 5 basic variables, and the others are zero. So at most 5 variables are positive, slacks included, and so at most 5 kinds of paper are made.
 
-#### 1. Intuition & Algebraic Meaning
-Normally, an unrestricted variable $x_1 \in \mathbb{R}$ must be split into two non-negative columns ($x_1 = x_1^+ - x_1^-$), growing the matrix. However, pairing an unrestricted variable with an equality constraint is an algebraic gift: because $x_1$ has **no sign restriction**, any values chosen for $(x_2, x_3)$ determine a valid $x_1 = 10 - x_2 - x_3$ automatically! Thus the equation imposes zero restriction on $(x_2, x_3)$ and we eliminate both a row and a column in one stroke.
+The demand of the sales team is not a limit on hours. If it means that 20 given kinds must be made in given minimum amounts, each minimum is a shift. The 5 equations stay, and at most 5 kinds are made in more than the minimum amount. This explains why plans from linear programs often look one-sided: a few products get everything, and the rest get exactly the minimum that somebody insisted on.
 
-#### 2. Symbols & Units
-- $x_1 \in \mathbb{R}$ (free/unrestricted variable); $x_2, x_3$ (remaining variables, e.g. $\ge 0$); RHS $10$ (equality balance units).
-- Generic objective coefficients $c_1, c_2, c_3$ and remaining constraint coefficients $a_{i1}, a_{i2}, a_{i3}$.
-
-#### 3. Step-by-Step Elimination
-1. **Solve the equality for the free variable $x_1$:**
-   $$x_1 = 10 - x_2 - x_3.$$
-2. **Substitute $10 - x_2 - x_3$ into the objective:**
-   $$c_1 x_1 + c_2 x_2 + c_3 x_3 = c_1(10 - x_2 - x_3) + c_2 x_2 + c_3 x_3 = 10 c_1 + (c_2 - c_1)x_2 + (c_3 - c_1)x_3.$$
-3. **Substitute $10 - x_2 - x_3$ into every remaining row $i$:**
-   $$a_{i1}(10 - x_2 - x_3) + a_{i2} x_2 + a_{i3} x_3 = b_i \implies (a_{i2} - a_{i1})x_2 + (a_{i3} - a_{i1})x_3 = b_i - 10 a_{i1}.$$
-4. **Drop the row and variable:** Delete both column $x_1$ and the row $x_1 + x_2 + x_3 = 10$. After solving the smaller LP for $(x_2^*, x_3^*)$, recover $x_1^* = 10 - x_2^* - x_3^*$.
-
-#### 4. Verification
-Why would this fail if $x_1 \ge 0$ instead of $x_1 \in \mathbb{R}$? If $x_1 \ge 0$ were required, substituting $x_1 = 10 - x_2 - x_3$ would force us to keep $10 - x_2 - x_3 \ge 0$ (i.e., $x_2 + x_3 \le 10$), so the row could not be deleted! Only because $x_1 \in \mathbb{R}$ is unconstrained does $x_1 = 10 - x_2 - x_3$ satisfy $x_1 + x_2 + x_3 = (10 - x_2 - x_3) + x_2 + x_3 = 10$ identically for all $(x_2, x_3)$.
-
+If it means "any 20 kinds, but at least 20", then it is a condition on how many variables are positive. No linear limit can say that, and one needs the yes-or-no variables of <Ref to="IP-02" />.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+<Ref to="LP-05" /> takes the last step and leaves a corner on purpose, always toward a better one. <Ref to="LP-06" /> finds a first corner when setting everything but the slacks to zero is not feasible, and it finds rows that say the same thing twice. <Ref to="LP-08" /> uses the canonical form to attach a price to each limit.
+
+For another view of the same material:
+
+- Jeff Erickson's chapter<Cite source="erickson-duality" /> defines both forms on its first pages and then stays with the geometry.
+- James Burke's notes<Cite source="burke-407-forms" /> go through the conversion to the form with $\le$ rule by rule, with an example that needs all of them.
+- The second chapter of Bradley, Hax and Magnanti<Cite source="bradley-hax-magnanti-2" /> goes from the equations straight to the simplex method.

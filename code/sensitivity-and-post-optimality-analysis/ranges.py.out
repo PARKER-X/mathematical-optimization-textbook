@@ -1,0 +1,7 @@
+# Saved by "npm run code". Do not edit. 035acf3f734d8912
+plan [40. 20.], profit 2600 USD, prices [10. 20.]
+
+machining hours  100   price 10 USD from 40 to 160
+assembly hours    80   price 20 USD from 50 to 200
+profit per valve  40   same plan from 25 to 100 USD
+profit per pump   50   same plan from 20 to 80 USD

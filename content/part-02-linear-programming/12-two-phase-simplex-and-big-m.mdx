@@ -2,324 +2,559 @@
 id: LP-06
 title: "Two-Phase Simplex and Big-M Method"
 slug: "two-phase-simplex-and-big-m"
-description: "Starting Simplex when the origin is infeasible: artificial variables, Phase I feasibility detection, Big-M numerical hazards, and infeasibility certificates."
+description: "How to find a first corner when doing nothing is not allowed, how to prove that no plan exists, and why a very large penalty can give a wrong answer without a warning."
 learningObjectives:
-  - "Construct Phase I auxiliary problems with artificial variables."
-  - "Detect infeasibility rigorously when Phase I optimum > 0."
-  - "Compare Two-Phase Simplex against the Big-M method."
+  - "Start the simplex method on any problem by counting what is missing."
+  - "Prove that a problem has no feasible plan, with a proof that anyone can check."
+  - "Find rows that repeat other rows, and know what to do with them."
+  - "Say how large the penalty M must be, and show what goes wrong when it is too small or too large."
+  - "Turn an infeasible model into a useful answer for the person who asked."
 prerequisites:
   - "[[LP-05|title]]"
 ---
 
-## 1. Opening Problem: When $(0, 0)$ Is Infeasible
+## Six nurses tonight
 
-If a hospital requires at least $6$ nurses on duty ($x_1 + x_2 \ge 6$), setting $x_1 = x_2 = 0$ violates the constraint! Standard Simplex cannot start from the origin. We need a systematic way to either **find** an initial Basic Feasible Solution or **prove** that none exists.
+A clinic needs at least 6 nurses for the night shift. Its own nurses cost 200 USD per shift, and 4 of them are free tonight. An agency sends nurses for 300 USD. What is the cheapest way to staff the shift?
 
-## 2. Two-Phase Simplex
+You do not need a method for this. Call the 4 nurses of the clinic, because they are cheaper, and ask the agency for 2 more. That costs 1,400 USD. We take a problem this small because we know the answer, and can watch how a method gets there.
 
-<Derivation title="How Phase I finds a first corner">
-<Step title="Give every row a variable to start from">
-Write all rows as equations with $b \ge 0$. A slack can start as the basic variable of its $\le$ row. A $\ge$ row has only a surplus with the wrong sign, and an $=$ row has nothing, so each of these gets an **artificial variable** $a_i \ge 0$. The nurse rule becomes:
-
-$$
-x_1 + x_2 - e_1 + a_1 = 6.
-$$
-
-Now $x_1 = x_2 = e_1 = 0$ and $a_1 = 6$ is a corner to start from. It belongs to the enlarged problem, not yet to the real one.
-</Step>
-<Step title="Phase I: drive the artificial variables down">
-Forget the real cost for a moment and minimize the sum of the artificial variables with the simplex method:
-
-$$
-\min \; W = \sum_i a_i.
-$$
-
-$W$ cannot fall below zero, so this problem always has an optimum $W^*$.
-</Step>
-<Step title="Read the answer from the optimum">
-$W = 0$ holds only if every artificial variable is zero, which means that $x$ satisfies the original rows. This gives a complete test:
+Let $x_1$ be the clinic's own nurses and $x_2$ the nurses from the agency:
 
 $$
 \begin{aligned}
-W^* > 0 &\implies \text{the LP is infeasible}, \\
-W^* = 0 &\implies \text{this corner is feasible}.
+\text{minimize } & 200x_1 + 300x_2 \\
+\text{subject to } & x_1 + x_2 \ge 6 \\
+& x_1 \le 4 \\
+& x_1, x_2 \ge 0
 \end{aligned}
 $$
-</Step>
-<Step title="Phase II: bring back the real cost">
-An artificial variable can still be basic with the value zero. Pivot it out on any non-zero entry of an original column in its row. If the row has none, it is a combination of the other rows and can be deleted. Then drop the artificial columns, restore $c^T x$, and let the simplex method continue from this corner.
-</Step>
-</Derivation>
 
-<Definition label="tableau-signs" title="Basis Matrix B, Reduced Cost c_bar_j, and the Tableau R0 Sign Convention">
-- **Basis & Basis Matrix ($B$):** At any Simplex corner with $m$ constraints, $m$ active variables are **basic** ($x_B$) and the rest are non-basic ($0$). Collecting the $m$ columns of $A$ belonging to the basic variables forms the invertible $m \times m$ **basis matrix $B$**, so the basic values are $x_B = B^{-1} b \ge 0$ and pivoting performs $B^{-1}$ row reduction on the tableau.
-- **Reduced Cost ($\bar{c}_j$):** For a non-basic variable $x_j$, its **reduced cost** $\bar{c}_j = c_j - c_B^T B^{-1} A_j$ is the net change in the objective ($W$ in Phase I, or $Z$ in Phase II) when $x_j$ increases by $1$ unit and the basic variables adjust to stay feasible. In **minimization**, we want to *decrease* the objective, so a variable improves the solution whenever $\bar{c}_j < 0$.
-- **Why Row 0 ($R_0$) uses $-\bar{c}_j$:** Our minimization tableau writes the objective equation with all variables on the left-hand side:
-  $$Z = Z_0 + \sum_j \bar{c}_j x_j \iff Z - \sum_j \bar{c}_j x_j = Z_0 \quad (R_0).$$
-  Moving $\sum_j \bar{c}_j x_j$ to the left flips every sign to **$-\bar{c}_j$**! Therefore, an attractive negative reduced cost ($\bar{c}_j < 0$) shows up as a **positive** entry ($-\bar{c}_j > 0$) in $R_0$, and optimality is reached when every $R_0$ entry is $\le 0$ ($\bar{c}_j \ge 0$).
+The simplex method of <Ref to="LP-05" /> starts at a corner and walks to better ones. For the workshop there we started by making nothing. Making nothing was a corner. Here, calling nobody is not allowed.
+
+Could we try some other corner? Write the limits as equations, as in <Ref to="LP-04" />, with $e_1$ for the nurses beyond the 6 needed and $s_2$ for own nurses who are not called:
+
+$$
+\begin{aligned}
+x_1 + x_2 - e_1 &= 6 \\
+x_1 + s_2 &= 4
+\end{aligned}
+$$
+
+A corner belongs to a choice of two basic variables, and there are 6 choices. Take $x_1$ and $s_2$: then $x_1 = 6$ and $s_2 = -2$, which is not feasible. Take $e_1$ and $s_2$, which means calling nobody: $e_1 = -6$. If you go through all 6, only 2 are feasible. We could be lucky here. But with 50 limits there are more choices than anyone can try, and perhaps none of them is feasible, because the limits contradict each other. We would never know.
+
+So two questions are open. How do we find a first corner without guessing? And if there is none, how do we find *that* out?
+
+## Count what is missing
+
+The person who plans the shift would not guess. They would start with an empty list and say: 6 nurses are missing. Then they would make calls until nobody is missing.
+
+Let us give the missing nurses a variable of their own, $a_1$:
+
+$$
+x_1 + x_2 - e_1 + a_1 = 6, \qquad a_1 \ge 0.
+$$
+
+<Definition label="artificial" title="Artificial variable">
+An **artificial variable** is a variable that is zero or more and is added to a row so that the row can be satisfied when all real variables are zero. Its value says how much is missing.
 </Definition>
 
-## 3. Worked Examples: Feasible vs. Infeasible
+Now there is a corner to start from: call nobody, and let $a_1 = 6$. The basic variables are $a_1$ and $s_2$, with the values 6 and 4, and neither is negative. It is a corner of a larger problem, in which nurses may be missing. It is not a plan for tonight. It becomes one when $a_1$ reaches zero.
 
-<WorkedExample title="Phase I Finding a Valid BFS">
-Minimize $Z = 2x_1 + 3x_2$ s.t. $x_1 + x_2 \ge 6$, $x_1 \le 4$, $x_1, x_2 \ge 0$.
-Standard form with artificial $a_1$: $x_1 + x_2 - e_1 + a_1 = 6$, $x_1 + s_2 = 4$.
-Phase I minimizes $W = a_1 = 6 - x_1 - x_2 + e_1$. Pivoting $x_1$ in gives $(4, 0, s_2=0, a_1=2, W=2)$; pivoting $x_2$ in gives $(4, 2, s_2=0, a_1=0, W=0)$. Phase I succeeds with BFS $(4, 2)$! In Phase II, substituting $x_1 = 4 - s_2$ and $x_2 = 2 + s_2 + e_1$ into $Z = 2x_1 + 3x_2$ gives $Z = 14 + s_2 + 3e_1$: both non-basic reduced costs are strictly positive ($\bar{c}_{s_2} = +1 > 0, \; \bar{c}_{e_1} = +3 > 0$), certifying that **$(4, 2)$ with $Z^* = 14$** is already optimal for minimization!
+How do we make $a_1$ smaller? We have a method for making something as small as possible, and now we have a corner to start it from. So use the simplex method itself. Forget the 200 USD and the 300 USD for the moment and minimize what is missing:
+
+$$
+W = a_1 = 6 - x_1 - x_2 + e_1.
+$$
+
+Every nurse who is called makes $W$ smaller by 1, whether from the clinic or the agency. Take $x_1$. It can grow to 4, because then nobody of the clinic is left, and $s_2$ is zero. With $x_1 = 4 - s_2$ we get
+
+$$
+W = 2 - x_2 + s_2 + e_1.
+$$
+
+Two nurses are missing. Now $x_2$ can lower $W$. It grows to 2, and $a_1$ reaches zero. We are at $x_1 = 4$ and $x_2 = 2$. Nobody is missing, and the basic variables are $x_1$ and $x_2$. The artificial variable has done its work, and we can forget it.
+
+What we have is a corner of the real problem. Only now do the costs matter. The equations of this corner are $x_1 = 4 - s_2$ and $x_2 = 2 + s_2 + e_1$, so
+
+$$
+\begin{aligned}
+Z &= 200x_1 + 300x_2 \\
+&= 1400 + 100s_2 + 300e_1.
+\end{aligned}
+$$
+
+Both coefficients are positive. Leaving an own nurse at home would cost 100 USD more, and calling a seventh nurse 300 USD more. So this corner is already the best one, and our common sense was right.
+
+This is the **two-phase method**. Phase one minimizes what is missing and ends at a first corner. Phase two starts from there with the real objective.
+
+<PhaseOneViz />
+
+## Which rows need help
+
+A row needs an artificial variable if it has no variable that can be basic from the start. We want one variable per row that appears only in this row, with the factor 1, so that its value is simply the right-hand side. For this the right-hand side must not be negative. If it is, multiply the row by −1 first.
+
+| Row, with $b_i \ge 0$ | In standard form | Starts as basic |
+| :--- | :--- | :--- |
+| $a^T x \le b_i$ | $a^T x + s = b_i$ | the slack $s$ |
+| $a^T x \ge b_i$ | $a^T x - e + a = b_i$ | the artificial variable $a$ |
+| $a^T x = b_i$ | $a^T x + a = b_i$ | the artificial variable $a$ |
+
+The surplus of a row with $\ge$ cannot start as basic. It has the factor −1, so with all other variables at zero it would have to be $-b_i$.
+
+The slacks and artificial variables together form an identity matrix, and the first basis is $B = I$. That is all we need for a start: $x_B = b \ge 0$.
+
+## What the end of phase one proves
+
+In general, take the problem of minimizing $c^T x$ subject to $Ax = b$ and $x \ge 0$, where $b \ge 0$. For a short notation we give every row an artificial variable. Phase one is then
+
+$$
+\begin{aligned}
+\text{minimize } & W = a_1 + \dots + a_m \\
+\text{subject to } & Ax + a = b \\
+& x \ge 0, \quad a \ge 0.
+\end{aligned}
+$$
+
+<Theorem label="phase-one" title="Phase one decides whether a plan exists">
+The phase-one problem always has an optimum $W^*$. The original problem has a feasible point exactly when $W^* = 0$.
+</Theorem>
+
+<Proof>
+The point $x = 0$, $a = b$ is feasible, so the simplex method can start. $W$ is a sum of numbers that are zero or more, so it cannot fall without limit. By <Ref to="LP-05" /> the method ends at an optimum, if necessary with Bland's rule.
+
+If $W^* = 0$, the sum of the $a_i$ is zero, and none of them is negative. So each is zero, and $Ax = b$. The point $x$ is feasible for the original problem.
+
+If the original problem has a feasible point $x$, then $x$ together with $a = 0$ is feasible in phase one and has $W = 0$. So the minimum cannot be larger than zero.
+</Proof>
+
+The proof works in both directions, and that is what makes the method complete. It never ends with "I have not found anything". Either it gives a corner, or it has shown that there is none.
+
+Suppose phase one ends with something missing. You have to tell a manager that there is no plan. "The program says so" is a weak argument. There is a better one, and it is lying on the table: the prices of the last step.
+
+<Theorem label="impossible" title="The proof that there is no plan">
+Suppose phase one ends with $W^* > 0$, and let $y$ be its prices. Then the sum of the rows, each multiplied by its $y_i$, is an equation that no $x \ge 0$ can satisfy: every coefficient on the left is at most 0, and the right side is $W^* > 0$.
+</Theorem>
+
+<Proof>
+Phase one gives the real variables the cost 0. At its end no reduced cost is negative, because we minimize. For a real variable that means $0 - y^T A_j \ge 0$, so $y^T A_j \le 0$. The value of a basic solution is $y^T b$, as <Ref to="LP-05" /> showed, so $y^T b = W^*$.
+
+If some $x \ge 0$ satisfied $Ax = b$, then multiplying by $y^T$ would give $y^T A x = W^* > 0$. But the left side is a sum of products of a number that is at most 0 and a number that is at least 0. It cannot be positive.
+</Proof>
+
+<WorkedExample label="four-beds" title="Six nurses, four beds">
+The staff room of the clinic has only 4 beds, and a new rule says that everyone on the night shift must have one. So $x_1 + x_2 \le 4$, while 6 nurses are needed:
+
+$$
+\begin{aligned}
+x_1 + x_2 - e_1 + a_1 &= 6 \\
+x_1 + x_2 + s_2 &= 4
+\end{aligned}
+$$
+
+Phase one calls nurses until the beds run out: $x_1 = 4$ and $a_1 = 2$. Now subtract the second row from the first:
+
+$$
+a_1 = 2 + e_1 + s_2.
+$$
+
+Neither $e_1$ nor $s_2$ can be negative, so at least 2 nurses are missing in every plan. The simplex method cannot lower $W$ any further, and stops with $W^* = 2$.
+
+The prices are $y = (1, -1)$. They say "first row minus second row", which is the subtraction that we just did. The result is $-e_1 - s_2 = 2$: something that is at most zero equals 2. For the manager: *the night shift needs 6 nurses, the beds allow 4, and that leaves 2 nurses short whatever we do.*
 </WorkedExample>
 
-<WorkedExample label="infeasibility-certificate" title="Phase I Infeasibility Certificate from First Principles">
-#### 1. Contradictory Constraints
-Suppose a scheduling rule demands $x_1 + x_2 \ge 6$ (at least 6 workers) while budget caps $x_1 + x_2 \le 4$ (at most 4 workers).
+With two rows anyone sees the contradiction. In a model with ten thousand rows, the prices point at the few that contradict each other, because all others have the price zero. <Ref to="LP-08" /> gives this fact its name, Farkas' lemma, and shows that such a proof exists for every infeasible problem.
 
-#### 2. Step-by-Step Phase I Proof
-1. Standardize with slack $s_2 \ge 0$, surplus $e_1 \ge 0$, and artificial $a_1 \ge 0$:
-   $$x_1 + x_2 + s_2 = 4, \qquad x_1 + x_2 - e_1 + a_1 = 6.$$
-2. Subtract row 1 from row 2 to solve for $a_1$: $a_1 = 2 + s_2 + e_1$.
-3. Because $s_2 \ge 0$ and $e_1 \ge 0$, the Phase I objective satisfies $W = a_1 \ge 2 > 0$ everywhere! Thus $W^* = 2 > 0$ **proves mathematically** that no feasible schedule exists.
+## When zero is still in the basis
+
+There is one more way in which phase one can end. $W^*$ is zero, so nothing is missing, but an artificial variable is still *basic*, with the value zero. We cannot simply forget it, because then a row would have no basic variable.
+
+<Theorem label="leftover" title="A leftover artificial variable">
+Suppose phase one ends with $W^* = 0$ and an artificial variable is basic in some row of the tableau. If the row has an entry that is not zero in the column of a real variable, that variable can take its place, and the point does not change. If the row has no such entry, the original row is a combination of the others and can be deleted.
+</Theorem>
+
+<Proof>
+The right-hand side of this row of the tableau is zero, because the artificial variable is zero. A pivot on any entry that is not zero, positive or negative, subtracts multiples of this row from the others. Since its right-hand side is zero, no value changes.
+
+If all entries for real variables are zero, look at what the row is. The rows of a tableau are combinations of the original rows. The original row $i$ takes part with the factor that stands in the column of $a_i$. The artificial variable that is basic in this row has the factor 1 there. So the combination contains the original row of that variable, and gives $0 = 0$. Hence the original row equals a combination of the others, on both sides.
+</Proof>
+
+<WorkedExample label="tankers" title="The row that says nothing new">
+Two tanks hold 100 and 80 tons. Two tankers take 90 tons each. A ton from tank 1 costs 4 USD to load into the first tanker and 6 USD into the second. From tank 2 it costs 5 USD and 3 USD. In <Ref to="LP-04" /> we saw that the four equations are not independent:
+
+$$
+\begin{aligned}
+x_{11} + x_{12} &= 100 \\
+x_{21} + x_{22} &= 80 \\
+x_{11} + x_{21} &= 90 \\
+x_{12} + x_{22} &= 90
+\end{aligned}
+$$
+
+There are no slacks, so phase one starts with four artificial variables and $W = 100 + 80 + 90 + 90 = 360$. After three steps nothing is missing. The point is $x_{11} = 10$, $x_{12} = 90$, $x_{21} = 80$. Three variables are positive, but there are four rows, and $a_4$ is still basic at zero. Its row reads
+
+$$
+-a_1 - a_2 + a_3 + a_4 = 0.
+$$
+
+No real variable appears in it. So the fourth equation is the first plus the second minus the third, and it can go. Phase two needs one step from here and ends with 90, 10, 0 and 80 tons for 660 USD.
+
+Nobody had to notice in advance that a row was too many. And if the second tanker took 95 tons, the same row would have the right-hand side 5. Phase one would stop with $W^* = 5$, and the problem would be infeasible.
 </WorkedExample>
 
-<WorkedExample title="Why Oversized Big-M Causes Floating-Point Failure">
-#### 1. Numerical Ill-Conditioning Counterexample
-In the Big-M method ($\min \; c^T x + M a_1$), engineers often set $M = 10^{12}$ "to be safe." When combined with real unit costs $c_j \approx 10^{-3}$, the ratio $M / c_j = 10^{15}$ approaches IEEE-754 double precision ($10^{16}$), erasing significant digits during $B^{-1}$ Gaussian elimination and falsely declaring feasible LPs infeasible! **Two-Phase Simplex** keeps Phase I coefficients near $1.0$ and avoids this trap.
-</WorkedExample>
+## Both phases, worked in full
 
-<WorkedExample title="Complete Two-Phase Simplex Tableau Trace (Two Artificials)">
-#### 1. Problem & Standard Form
-Minimize $Z = 5x_1 + 2x_2$ subject to $x_1 + x_2 \ge 4$, $2x_1 + x_2 = 6$, and $x_1, x_2 \ge 0$.
-Introduce surplus $e_1 \ge 0$ and two artificial variables $a_1, a_2 \ge 0$:
-$$x_1 + x_2 - e_1 + a_1 = 4 \quad (R_1), \qquad 2x_1 + x_2 + a_2 = 6 \quad (R_2).$$
+<WorkedExample label="dough" title="The dough must be used up">
+A bakery has 6 kg of dough left, which must be used up today. A large loaf takes 2 kg and 5 minutes of work, a small loaf 1 kg and 2 minutes. At least 4 loaves are ordered. How can this be done with the least work?
 
-#### 2. Phase I — Minimize $W = a_1 + a_2$
-Start with basic variable set $\{a_1, a_2\}$ (so the initial basis matrix is $B = [A_{a_1}, A_{a_2}] = I_2$). Using the $R_0$ convention from <Ref to="#tableau-signs" />—where $W + \sum (-\bar{c}_j) x_j = W_0$ means a **positive** entry in $R_0$ signals $\bar{c}_j < 0$ (which lowers $W$)—substitute $a_1 = 4 - x_1 - x_2 + e_1$ and $a_2 = 6 - 2x_1 - x_2$ into $W = a_1 + a_2$:
-$$W = 10 - 3x_1 - 2x_2 + e_1 \iff W + 3x_1 + 2x_2 - e_1 = 10 \quad (R_0).$$
+With $x_1$ large and $x_2$ small loaves, a surplus $e_1$ and two artificial variables:
 
-**Phase I — Tableau 0 ($B = \{a_1, a_2\}$, $W = 10$):**
+$$
+\begin{aligned}
+x_1 + x_2 - e_1 + a_1 &= 4 \\
+2x_1 + x_2 + a_2 &= 6
+\end{aligned}
+$$
 
-| Basic | $x_1$ | $x_2$ | $e_1$ | $a_1$ | $a_2$ | RHS | Ratio |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| $W$ ($R_0$) | $3$ | $2$ | $-1$ | $0$ | $0$ | $10$ | — |
-| $a_1$ ($R_1$) | $1$ | $1$ | $-1$ | $1$ | $0$ | $4$ | $4 / 1 = 4$ |
-| $a_2$ ($R_2$) | **$2$** | $1$ | $0$ | $0$ | $1$ | $6$ | $6 / 2 = 3$ |
+*Setting up phase one.* The basic variables are $a_1$ and $a_2$. The objective $W = a_1 + a_2$ must be written with the other variables, or its row would not show what a step brings. Replace each by its row:
 
-- Pivot $x_1$ in ($+3$ most positive in $R_0$), $a_2$ leaves ($R_2$): divide $R_2$ by $2$, then $R_1 \leftarrow R_1 - R_2^{\text{new}}$ and $R_0 \leftarrow R_0 - 3R_2^{\text{new}}$.
+$$
+\begin{aligned}
+W &= (4 - x_1 - x_2 + e_1) \\
+&\quad + (6 - 2x_1 - x_2) \\
+&= 10 - 3x_1 - 2x_2 + e_1.
+\end{aligned}
+$$
 
-**Phase I — Tableau 1 ($B = \{a_1, x_1\}$, $W = 1$):**
+Forgetting this replacement is the most common mistake when people do the method by hand.
 
-| Basic | $x_1$ | $x_2$ | $e_1$ | $a_1$ | $a_2$ | RHS | Ratio |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| $W$ ($R_0$) | $0$ | $1/2$ | $-1$ | $0$ | $-3/2$ | $1$ | — |
-| $a_1$ ($R_1$) | $0$ | **$1/2$** | $-1$ | $1$ | $-1/2$ | $1$ | $1 / (1/2) = 2$ |
-| $x_1$ ($R_2$) | $1$ | $1/2$ | $0$ | $0$ | $1/2$ | $3$ | $3 / (1/2) = 6$ |
+In the tableau we write the $W$ row as in <Ref to="LP-05" />, with everything on the left side: $W + 3x_1 + 2x_2 - e_1 = 10$. We minimize, so a *positive* entry marks a column that brings $W$ down.
 
-- Pivot $x_2$ in ($+1/2$ in $R_0$), $a_1$ leaves ($R_1$): multiply $R_1$ by $2$, then $R_2 \leftarrow R_2 - \frac{1}{2}R_1^{\text{new}}$ and $R_0 \leftarrow R_0 - \frac{1}{2}R_1^{\text{new}}$.
+| Basic | $x_1$ | $x_2$ | $e_1$ | $a_1$ | $a_2$ | Right side | Ratio |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| $W$ | 3 | 2 | −1 | 0 | 0 | 10 | |
+| $a_1$ | 1 | 1 | −1 | 1 | 0 | 4 | 4 |
+| $a_2$ | 2 | 1 | 0 | 0 | 1 | 6 | 3 |
 
-**Phase I — Tableau 2 ($B = \{x_2, x_1\}$, $W^* = 0$):**
+*Step one.* $x_1$ enters, and $a_2$ has the smaller ratio, so it leaves. Divide its row by 2 and clear the column.
 
-| Basic | $x_1$ | $x_2$ | $e_1$ | $a_1$ | $a_2$ | RHS |
+| Basic | $x_1$ | $x_2$ | $e_1$ | $a_1$ | $a_2$ | Right side | Ratio |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| $W$ | 0 | 1/2 | −1 | 0 | −3/2 | 1 | |
+| $a_1$ | 0 | 1/2 | −1 | 1 | −1/2 | 1 | 2 |
+| $x_1$ | 1 | 1/2 | 0 | 0 | 1/2 | 3 | 6 |
+
+Three large loaves use up the dough, but one loaf is missing.
+
+*Step two.* $x_2$ enters and $a_1$ leaves.
+
+| Basic | $x_1$ | $x_2$ | $e_1$ | $a_1$ | $a_2$ | Right side |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| $W$ ($R_0$) | $0$ | $0$ | $0$ | $-1$ | $-1$ | $0$ |
-| $x_2$ ($R_1$) | $0$ | $1$ | $-2$ | $2$ | $-1$ | $2$ |
-| $x_1$ ($R_2$) | $1$ | $0$ | $1$ | $-1$ | $1$ | $2$ |
+| $W$ | 0 | 0 | 0 | −1 | −1 | 0 |
+| $x_2$ | 0 | 1 | −2 | 2 | −1 | 2 |
+| $x_1$ | 1 | 0 | 1 | −1 | 1 | 2 |
 
-All $R_0$ entries are $\le 0$ and $W^* = 0$! We found a valid BFS $(x_1, x_2, e_1) = (2, 2, 0)$.
+Nothing is missing. The first corner is 2 large and 2 small loaves.
 
-#### 3. Phase II — Drop $a_1, a_2$ and Optimize $Z = 5x_1 + 2x_2$
-Price out basic $x_2 = 2 + 2e_1$ and $x_1 = 2 - e_1$ in $Z - 5x_1 - 2x_2 = 0$ (add $2R_1 + 5R_2$):
-$$Z + e_1 = 14 \quad (R_0).$$
+*Setting up phase two.* Drop the columns of $a_1$ and $a_2$ and bring back the real objective. Again it must be written with the variables that are zero, here only $e_1$. The rows say $x_2 = 2 + 2e_1$ and $x_1 = 2 - e_1$, so
 
-**Phase II — Tableau 0 $\to$ Tableau 1 (Pivot $e_1$ in, $x_1$ leaves):**
+$$
+\begin{aligned}
+Z &= 5(2 - e_1) + 2(2 + 2e_1) \\
+&= 14 - e_1.
+\end{aligned}
+$$
 
-| Stage | Basic | $x_1$ | $x_2$ | $e_1$ | RHS | Operation |
-| :--- | :--- | ---: | ---: | ---: | ---: | :--- |
-| Iter 0 | $Z$ ($R_0$) | $0$ | $0$ | $1$ | $14$ | $\bar{c}_{e_1} = -1 < 0 \implies e_1$ enters |
-| Iter 0 | $x_2$ ($R_1$) | $0$ | $1$ | $-2$ | $2$ | Negative pivot col ($-2 \le 0$) |
-| Iter 0 | $x_1$ ($R_2$) | $1$ | $0$ | **$1$** | $2$ | Ratio $2/1 = 2 \implies x_1$ leaves |
-| **Opt** | $Z$ ($R_0$) | $-1$ | $0$ | $0$ | **$12$** | $Z = 12 + x_1$ (all $R_0 \le 0$, **Optimal!**) |
-| **Opt** | $x_2$ ($R_1$) | $2$ | $1$ | $0$ | $6$ | $x_2^* = 6$ |
-| **Opt** | $e_1$ ($R_2$) | $1$ | $0$ | $1$ | $2$ | $e_1^* = 2$ ($x_1^* = 0$) |
+The plan takes 14 minutes, and a loaf more than ordered would save 1 minute.
 
-**Verified optimum:** $(x_1^*, x_2^*) = (0, 6)$ with $0 + 6 = 6 \ge 4$, $2(0) + 6 = 6$, and $Z^* = 5(0) + 2(6) = 12$.
+| Basic | $x_1$ | $x_2$ | $e_1$ | Right side | Ratio |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| $Z$ | 0 | 0 | 1 | 14 | |
+| $x_2$ | 0 | 1 | −2 | 2 | – |
+| $x_1$ | 1 | 0 | 1 | 2 | 2 |
+
+*Step three.* $e_1$ enters. Only $x_1$ shrinks as it grows, so $x_1$ leaves.
+
+| Basic | $x_1$ | $x_2$ | $e_1$ | Right side |
+| :--- | ---: | ---: | ---: | ---: |
+| $Z$ | −1 | 0 | 0 | 12 |
+| $x_2$ | 2 | 1 | 0 | 6 |
+| $e_1$ | 1 | 0 | 1 | 2 |
+
+No entry of the $Z$ row is positive, so the plan is optimal: 6 small loaves and no large ones, in 12 minutes. Check: they use 6 kg, and 6 loaves are at least 4.
 </WorkedExample>
 
-<WorkedExample title="Numerical Big-M Trace on the Same LP (M = 100)">
-Solve $\min \; Z_M = 5x_1 + 2x_2 + 100 a_1 + 100 a_2$ on the same constraints. Pricing out $a_1, a_2$ ($R_0 \leftarrow R_0 + 100R_1 + 100R_2$) gives:
-$$Z_M + 295 x_1 + 198 x_2 - 100 e_1 = 1000.$$
+Look at the first corner again. Phase one ended at 2 and 2, which is not a good plan. It cannot be expected to be one, because phase one does not know the costs.
 
-| Step | Basis | $R_0$ ($x_1, x_2, e_1, a_1, a_2$) | RHS ($Z_M$) | Pivot Choice |
-| :--- | :--- | :--- | ---: | :--- |
-| Iter 0 | $\{a_1, a_2\}$ | $[295, \; 198, \; -100, \; 0, \; 0]$ | $1000$ | $x_1$ enters ($295$), $a_2$ leaves ($\min\{4, 3\}$) |
-| Iter 1 | $\{a_1, x_1\}$ | $[0, \; 101/2, \; -100, \; 0, \; -295/2]$ | $115$ | $x_2$ enters ($50.5$), $a_1$ leaves ($\min\{2, 6\}$) |
-| Iter 2 | $\{x_2, x_1\}$ | $[0, \; 0, \; 1, \; -101, \; -97]$ | $14$ | $e_1$ enters ($+1$), $x_1$ leaves (ratio $2$) |
-| **Iter 3** | $\{x_2, e_1\}$ | $[-1, \; 0, \; 0, \; -100, \; -98]$ | **$12$** | All $R_0 \le 0 \implies$ **Optimal $(0, 6)$**! |
+## The method as code
 
-Notice how Big-M performs the exact same sequence of basis pivots as Phase I + Phase II combined, while carrying $M = 100$ inside every objective entry.
-</WorkedExample>
+The program follows the text closely. It uses fractions, so that "zero" in the leftover test means zero. To keep it short, it gives every row an artificial variable, also those that have a slack.
 
-<PythonCode file="two_phase_big_m.py" />
+<PythonCode file="two_phase.py" />
 
-<NumericCheck
-  prompt="In [[#infeasibility-certificate]] (x1 + x2 >= 6 and x1 + x2 <= 4), what is the minimum possible Phase I objective W* = a1?"
-  answer={2}
-  hint="Substitute x1 + x2 = 4 - s2 into a1 = 6 - (x1 + x2)."
-  explanation="a1 = 6 - (4 - s2) = 2 + s2 >= 2, so W* = 2 > 0."
-/>
+Here are the four problems of this chapter. The last line checks the proof for the staff room: the multiples of the rows add up to $-e_1 - s_2 = 2$.
+
+<PythonCode file="try_two_phase.py" />
+
+## One phase instead of two: a price for gaps
+
+Two phases mean two objectives. Could one do? Keep the real costs and let a missing unit cost something too, a price $M$:
+
+$$
+\begin{aligned}
+\text{minimize } & c^T x + M(a_1 + \dots + a_m) \\
+\text{subject to } & Ax + a = b \\
+& x \ge 0, \quad a \ge 0.
+\end{aligned}
+$$
+
+If $M$ is large enough, no plan with a gap can be the cheapest one, unless every plan has a gap. This is the **big-M method**. In a maximization, the penalty is subtracted.
+
+For the clinic, $M$ is what the clinic is willing to pay to avoid one empty place. Think it through with different values.
+
+- With $M = 100$ an empty place costs less than any nurse. The cheapest "plan" is to call nobody and pay 600 USD in penalties.
+- With $M = 250$ an own nurse is cheaper than an empty place, and an agency nurse is not. The 4 own nurses come, 2 places stay empty, and the total is 800 + 500 = 1,300 USD.
+- With $M = 350$ both kinds of nurses are cheaper than a gap. All places are filled, for 1,400 USD.
+
+So the threshold is 300 USD, the cost of filling the last place. From there on $M$ does not matter any more.
+
+<BigMViz />
+
+What is the threshold in general? It is a price that we know already.
+
+<Theorem label="threshold" title="How large M must be">
+Suppose the problem has a best plan, and let $y$ be the prices at its optimal corner. If $M > y_i$ for every row that has an artificial variable, then every best plan of the penalized problem has $a = 0$, and is a best plan of the original problem.
+</Theorem>
+
+<Proof>
+Let $Z^*$ be the best value of the original problem. At its optimal corner $y^T b = Z^*$, and no reduced cost is negative, so $c_j \ge y^T A_j$ for each $j$.
+
+Take any $x \ge 0$ and $a \ge 0$ with $Ax + a = b$. Then
+
+$$
+\begin{aligned}
+& c^T x + M \textstyle\sum_i a_i \\
+&\ge y^T A x + M \textstyle\sum_i a_i \\
+&= y^T(b - a) + M \textstyle\sum_i a_i \\
+&= Z^* + \textstyle\sum_i (M - y_i)\, a_i.
+\end{aligned}
+$$
+
+Every factor $M - y_i$ is positive. So the total is at least $Z^*$, and it is larger than $Z^*$ as soon as something is missing. The original best plan, with $a = 0$, reaches $Z^*$. Hence only plans with $a = 0$ can be best, and among those the original costs decide.
+</Proof>
+
+The price $y_i$ is what one more unit in row $i$ costs. For the clinic it is 300 USD per nurse. The theorem says in general what we found there: a gap must cost more than it costs to close it.
+
+There is a catch. The prices belong to the solution, and we do not have the solution yet. So $M$ has to be guessed. If the guess is too small, we notice: some $a_i$ is positive at the end. But then we do not know whether $M$ was too small or the problem is infeasible. We have to raise $M$ and try again, and phase one would have told us at once.
+
+The two methods are closer than they look. For the dough, with $M = 100$, the same three steps lead to the same corners as before:
+
+| Basic | Objective row ($x_1$, $x_2$, $e_1$) | Value | Step |
+| :--- | :--- | ---: | :--- |
+| $a_1, a_2$ | 295, 198, −100 | 1,000 | $x_1$ enters, $a_2$ leaves |
+| $a_1, x_1$ | 0, 50.5, −100 | 115 | $x_2$ enters, $a_1$ leaves |
+| $x_2, x_1$ | 0, 0, 1 | 14 | $e_1$ enters, $x_1$ leaves |
+| $x_2, e_1$ | −1, 0, 0 | 12 | optimal |
+
+The first entry is $295 = 3 \times 100 - 5$. That is 100 times the entry 3 of phase one, minus the cost 5 of phase two. The big-M method carries both objectives in one number. As long as $M$ is large, the first part decides.
+
+## Why a very large M is dangerous
+
+So take $M$ huge, and be safe? On paper, yes. On a computer it goes wrong, and the reason is the number 295.
+
+It holds two pieces of information, $3M$ and $-5$. A computer stores an ordinary floating-point number with about 16 decimal digits. If $M$ is $10^{17}$, then $3M - 5$ needs 18 digits. The last ones are cut off, and the 5 with them. The cost of a large loaf is gone before the first step.
+
+The program below runs the big-M method in ordinary floating-point numbers. The last two columns compare what the final tableau says the plan costs with what it really costs.
+
+<PythonCode file="big_m_danger.py" />
+
+Read the table for the dough from top to bottom.
+
+- With $M = 1$ the penalty is too small, and everything is missing.
+- From 3 up to $10^{12}$ all is well.
+- With $10^{16}$ the plan is right, but the tableau says that it takes 4 minutes instead of 12.
+- With $10^{17}$ the method stops at 2 and 2 loaves, for 14 minutes, and reports that this is optimal. The real costs have been rounded away, so when nothing is missing any more, no step seems to improve anything.
+
+The last case is the dangerous one. Nothing is missing, all limits hold, and no error appears. The plan is just not the best one. For the clinic the plan stays right, by luck, but the bill of 1,376 USD does not match the plan.
+
+A second danger comes from tolerances. A solver accepts a limit that is violated by a tiny amount, such as $10^{-7}$<Cite source="highs-options" />. With $M = 10^{12}$ this tiny gap is worth 100,000 USD in the objective. The solver may then change the plan only to play with rounding errors.
+
+These are not new discoveries. The textbook of Bradley, Hax and Magnanti names both drawbacks: nobody knows in advance how large $M$ must be, and large values may cause numerical trouble<Cite source="bradley-hax-magnanti-2" />. That is why solvers keep the two objectives apart, as phase one and phase two do.
+
+<CommonMistake title="Mistakes with artificial variables">
+- *Leaving $W$ in terms of the artificial variables.* Replace them by their rows first, or the $W$ row shows nothing to improve.
+- *Giving an artificial variable to a row that has a slack.* It works, but phase one then takes longer than necessary.
+- *Letting an artificial variable come back.* Once it has left the basis, its column is closed.
+- *Going to phase two with a gap.* If $W^*$ is not zero, the plan of the last step is not a plan.
+- *Deleting an artificial variable that is still basic.* Swap it for a real one, or delete its row.
+- *Choosing $M$ "to be safe".* A few times the largest cost of closing a gap is enough. Seventeen digits are not safe.
+</CommonMistake>
+
+## Better places to start
+
+Phase one starts from nothing. Often something better is at hand.
+
+*Look at the columns.* In the dough problem, $x_2$ appears in both rows. Choose $x_2$ and $e_1$ as basic: the second row gives $x_2 = 6$ and the first gives $e_1 = 2$. Both are positive. This is a corner, and we never needed an artificial variable. It is even the best corner.
+
+*Crash bases.* The same idea can be automated. Go through the rows that have no slack, and for each pick a real column that has an entry in this row and none in the rows already handled. The matrix of the chosen columns is then triangular, and its equations can be solved one after the other. Such a **crash basis** need not be feasible, but usually less is missing than at the start with nothing. Whether it pays off is another question. In his thesis on the dual simplex method, Achim Koberstein tested one and found no significant gain over the plain slack basis for most problems. The crash basis has more entries, so each step is slower, and that eats up what the saved steps had gained<Cite source="koberstein-2005" />.
+
+*Yesterday's basis.* If you solve a similar problem every day, the basis of yesterday is usually the best start of all. If only costs have changed, it is still feasible, and there is no phase one. HiGHS keeps the basis of the last solve by itself and starts from it when you change the model and solve again<Cite source="highs-further" />.
+
+*A plan that somebody made by hand.* Any feasible plan leads to a corner that is at least as good. <Ref to="LP-04" /> showed the walk.
+
+*Start from the other side.* The clinic's costs are both positive. So calling nobody is the cheapest thing one could do, if only it were allowed. The dual simplex method starts at such a point, which is too good to be true, and repairs the violated limits one by one while the cost goes up. It needs no artificial variables here. That is one of its attractions, and <Ref to="LP-10" /> derives it. When some costs have the wrong sign, that method needs a phase one too, and one way to get it is to change the costs for a while until the start is in order<Cite source="erickson-simplex" />.
+
+## In practice
+
+*You will hardly ever add an artificial variable for the solver.* It finds its own start, usually in a refined form that needs no extra columns. A basic variable may be outside its bounds for a while, and phase one minimizes the sum of these violations. The idea is the one of this chapter: count what is missing.
+
+*Zero means small.* A solver works with a tolerance, so phase one ends when the violations are tiny, not when they are zero. If your model has limits like 0.0000001 in one row and 1,000,000 in another, "feasible" may not mean what you think. Choose units so that typical values are not extremely small or large.
+
+*Infeasible is an answer.* Models that people write are infeasible surprisingly often in their first version, and later when data changes. Test it: does your program say something useful when 6 nurses are needed and 4 beds are there? <Ref to="LP-08" /> shows how to find the smallest group of limits that contradict each other.
+
+*The other big M.* In models with yes-or-no decisions, a large number switches limits on and off, and it is also called big M. It is a different use of the same letter, with its own dangers. <Ref to="IP-02" /> explains it.
+
+## In a product
+
+Imagine that your product plans the shifts for a week. On Friday, Saturday and Sunday there are not enough nurses. A solver reports "infeasible". What should the user see?
+
+Not that word. The planner knows that the weekend is difficult. They want the best plan that is possible, and a list of what is still missing. This is exactly what an artificial variable measures. So leave it in the model, on purpose, and give it an honest price: what would the clinic really pay to avoid an empty place? Say 2,000 USD.
+
+<PythonCode file="staff_gap.py" />
+
+The answer is a plan for every night, with 5 places still to find and the nights they belong to. In software, limits that may be broken for a price are called **soft** or elastic.
+
+Three rules make this work well.
+
+- *The price must beat every real cost.* The theorem tells you how: more than the most expensive way to close a gap. Here an agency nurse costs 300 USD, so 2,000 USD is plenty. It is also far from the numbers that cause rounding trouble.
+- *Give each limit its own price.* A missing nurse on the intensive care ward is worse than one at the reception. If both cost the same, the plan will not care where the gap is.
+- *Keep hard limits hard.* The number of nurses who exist is a fact. The number who are wanted is a wish. Only wishes get a gap.
+
+And show the gap as what it is. "3 places still to find on Saturday" is a task that a person can work on. A total cost of 20,400 USD, half of it penalties, is a number that nobody should see.
+
+## At the whiteboard
+
+If someone asks how the simplex method starts, tell the story of the empty list.
+
+"The method needs a corner. If doing nothing is allowed, the slacks give me one. If not, I add a variable to each row that is not satisfied, and its value is what is missing. That gives me a corner of a larger problem. Then I minimize the total of what is missing, with the simplex method itself. If the total reaches zero, I have a corner of the real problem and switch to the real costs. If it stops above zero, there is no plan, and the prices of the last step are the proof."
+
+Then expect to be pushed.
+
+*How do you know that phase one does not fail?* It starts at a feasible corner and its objective cannot go below zero. So it is neither infeasible nor unbounded, and with a rule against cycling it ends.
+
+*What if an artificial variable is zero but still basic?* Swap it with any real variable that has an entry in its row. If there is none, the row was redundant.
+
+*Why not just use a huge penalty?* Because the costs and the penalty share one floating-point number, and the costs get rounded away. If the penalty is too small, the answer has gaps, and I cannot tell whether the problem is infeasible.
+
+*Is finding a feasible plan easier than finding the best one?* No. With duality you can write "this plan is optimal" as a list of limits: the plan is feasible, the prices are feasible, and both have the same value, see <Ref to="LP-08" />. A method that finds a feasible point of this larger system finds the best plan. So phase one is not the easy part.
+
+*Would you ever keep the artificial variables?* Yes, in a product. With real prices they turn "infeasible" into a plan and a list of gaps.
+
+## What to remember
 
 <ChapterSummary>
-- **Phase I** separates finding feasibility ($W^* = 0$) from optimizing cost (**Phase II**).
-- **Two-Phase Simplex** avoids the numerical ill-conditioning of arbitrary Big-$M$ penalties.
+- An artificial variable measures what is missing in a row. It gives the simplex method a corner to start from.
+- Phase one minimizes the total that is missing. If it reaches zero, it has found a corner. If not, there is no plan.
+- The prices at the end of a failed phase one combine the rows into something impossible. That is a proof anyone can check.
+- An artificial variable that stays basic at zero is swapped for a real one, or its row repeats the others and can go.
+- The big-M method puts both objectives into one. $M$ must be larger than the price of closing any gap.
+- A huge $M$ pushes the real costs out of the digits that a computer keeps. The answer can be wrong without a warning.
+- In a product, keep the gaps, give them honest prices, and report them as tasks.
 </ChapterSummary>
-
-<QuickCheck
-  question="What happens if Phase I ends with W* = 0 and an artificial variable a_1 remains in the basis at value 0?"
-  options={[
-    "The problem is infeasible",
-    "This is a degenerate feasible basis; we can pivot a_1 out (or lock it at 0) before Phase II",
-    "We must switch to nonlinear programming",
-  ]}
-  correctIndex={1}
-  explanation="W* = 0 guarantees all artificial variables equal 0, so the solution is feasible; keeping a_1 locked <= 0 prevents it from turning positive in Phase II."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Phase I Interpretation">
-Suppose Phase I terminates with $W^* = 2.5$ and $a_1 = 2.5$. What do you conclude about the original LP?
+<Exercise level="Beginner" title="Who can start?">
+A problem has the limits $x_1 + x_2 \le 10$, $2x_1 - x_2 = 5$ and $-x_1 - 3x_2 \le -8$, with $x_1, x_2 \ge 0$. Which rows need an artificial variable, and what is the first basis? Suppose phase one ends with a total of 2.5. What do you conclude?
+
 <ExpandableSolution>
+The third row has a negative right-hand side. Multiplied by −1 it is $x_1 + 3x_2 \ge 8$. In standard form with artificial variables:
 
-#### 1. Intuition & Geometric Meaning
-Artificial variables $a_i \ge 0$ act as temporary "violation slack" allowing Simplex to start even when $(0, 0)$ violates $\ge$ or $=$ constraints. Geometrically, Phase I asks: *What is the minimum total distance $W = \sum_i a_i$ needed to pull our constraints together until they overlap?* If the polytope is non-empty, that minimum distance shrinks all the way to $W^* = 0$. Terminating with $W^* = 2.5 > 0$ means even the closest possible non-negative point still leaves a $2.5$-unit violation gap!
+$$
+\begin{aligned}
+x_1 + x_2 + s_1 &= 10 \\
+2x_1 - x_2 + a_2 &= 5 \\
+x_1 + 3x_2 - e_3 + a_3 &= 8
+\end{aligned}
+$$
 
-#### 2. Symbols & Units
-- $a_1 \ge 0$ (artificial violation variable on Constraint 1, in constraint units); $W = \sum_i a_i \ge 0$ (total artificial violation).
-- $W^* = 2.5$ (global minimum of the Phase I auxiliary LP).
+The first row has a slack and needs no help. The other two need an artificial variable each. The first basis is $s_1, a_2, a_3$ with the values 10, 5 and 8, and $W = 13$.
 
-#### 3. Step-by-Step Logical Deduction
-1. Every feasible point $x \ge 0$ of the original LP satisfies all constraints with zero artificial assistance ($a_i = 0$ for all $i$), so its Phase I objective equals $W = 0$.
-2. Because Phase I minimized $W = \sum_i a_i$ globally over $x \ge 0, a \ge 0$ and terminated with optimal value $W^* = 2.5 > 0$, we have:
-   $$\sum_i a_i \ge W^* = 2.5 > 0 \quad \text{for every } x \ge 0.$$
-3. In particular, $a_1 = 2.5 > 0$ cannot be driven to $0$ without violating another constraint or non-negativity. Therefore, **no $x \ge 0$ satisfies all original constraints simultaneously: the original LP is infeasible**, and Phase II is not run.
-
-#### 4. Verification
-By Strong Duality on the Phase I LP, $W^* = 2.5 > 0$ guarantees the existence of Phase I dual weights $y^*$ giving a strict Farkas infeasibility certificate ($y^{*T} b \neq 0$ separating the contradictory constraints).
-
+If the total stopped at 2.5, there would be no plan: every choice of $x_1$ and $x_2$ that is not negative would leave at least 2.5 units missing. For these three limits this does not happen. The point $x_1 = 4$, $x_2 = 3$ satisfies them: $7 \le 10$, $8 - 3 = 5$ and $4 + 9 = 13 \ge 8$.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Counting Artificial Variables">
-How many artificial variables are needed for constraints: (1) $x_1 + x_2 \le 10$, (2) $2x_1 - x_2 = 5$, (3) $x_1 + 3x_2 \ge 8$?
+<Exercise level="Intermediate" title="Phase one by hand">
+Find a first corner for $x_1 + x_2 \ge 5$, $2x_1 + x_2 = 8$ and $x_1, x_2 \ge 0$. Write $W$ with the variables that are zero, and carry out the steps.
+
 <ExpandableSolution>
+The rows are $x_1 + x_2 - e_1 + a_1 = 5$ and $2x_1 + x_2 + a_2 = 8$, so
 
-#### 1. Intuition & Algebraic Meaning
-To start Simplex without solving a linear system first, we need an $m \times m$ identity matrix $I_m$ embedded inside $A$ so that setting all other variables to $0$ gives $x_B = b \ge 0$ directly. When $b_i \ge 0$:
-- A $\le$ constraint gives $+s_i$—an identity column **for free**!
-- An $=$ constraint has no slack variable at all, so it lacks an identity column.
-- A $\ge$ constraint has $-e_i$ (coefficient $-1$, not $+1$), which at $x = 0$ would force $e_i = -b_i < 0$ (infeasible!).
-Hence every $=$ and $\ge$ row with $b_i \ge 0$ needs one artificial variable $+a_i$.
+$$
+\begin{aligned}
+W &= (5 - x_1 - x_2 + e_1) \\
+&\quad + (8 - 2x_1 - x_2) \\
+&= 13 - 3x_1 - 2x_2 + e_1.
+\end{aligned}
+$$
 
-#### 2. Symbols & Units
-- $x_1, x_2 \ge 0$ (decision variables); $s_1 \ge 0$ (slack for Row 1); $e_3 \ge 0$ (surplus for Row 3).
-- $a_2, a_3 \ge 0$ (artificial variables for Rows 2 and 3).
+*Step one.* $x_1$ enters. The ratios are $5/1 = 5$ and $8/2 = 4$, so $a_2$ leaves at $x_1 = 4$. One unit is still missing in the first row. With $x_1 = 4 - \tfrac{1}{2}x_2$, leaving out $a_2$, the total is $W = 1 - \tfrac{1}{2}x_2 + e_1$.
 
-#### 3. Step-by-Step Row Standardization
-Check RHS signs first: $10 \ge 0$, $5 \ge 0$, $8 \ge 0$ (all non-negative). Now convert each row:
-1. **Row (1):** $x_1 + x_2 \le 10 \implies x_1 + x_2 + s_1 = 10$ ($s_1 \ge 0$). Column of $s_1$ is $[1, 0, 0]^T$: **0 artificials needed**.
-2. **Row (2):** $2x_1 - x_2 = 5 \implies 2x_1 - x_2 + a_2 = 5$ ($a_2 \ge 0$). Column of $a_2$ is $[0, 1, 0]^T$: **1 artificial ($a_2$) needed**.
-3. **Row (3):** $x_1 + 3x_2 \ge 8 \implies x_1 + 3x_2 - e_3 + a_3 = 8$ ($e_3, a_3 \ge 0$). Column of $a_3$ is $[0, 0, 1]^T$: **1 artificial ($a_3$) needed**.
+*Step two.* $x_2$ enters. The first row is now $\tfrac{1}{2}x_2 - e_1 + a_1 = 1$, with the ratio 2. The second is $x_1 + \tfrac{1}{2}x_2 = 4$, with the ratio 8. So $a_1$ leaves at $x_2 = 2$, and $x_1 = 3$.
 
-Total count: **$2$ artificial variables** ($a_2$ and $a_3$).
-
-#### 4. Verification
-The columns of $B = \{s_1, a_2, a_3\}$ form the exact $3 \times 3$ identity matrix:
-$$B = \begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \end{bmatrix} = I_3 \implies x_B = \begin{bmatrix} s_1 \\ a_2 \\ a_3 \end{bmatrix} = \begin{bmatrix} 10 \\ 5 \\ 8 \end{bmatrix} \ge 0,$$
-confirming a valid starting Phase I BFS at $(x_1, x_2, e_3) = (0, 0, 0)$.
-
+Nothing is missing. The first corner is $(3, 2)$: $3 + 2 = 5$ and $6 + 2 = 8$.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Writing the Phase I Objective">
-Write the Phase I problem in terms of $x_1, x_2, e_1$ (and artificials $a_1, a_2$) for: $x_1 + x_2 \ge 5$, $2x_1 + x_2 = 8$, $x_1, x_2 \ge 0$.
+<Exercise level="Intermediate" title="The smallest M that works">
+Use the big-M method to minimize $4x_1 + 7x_2$ subject to $x_1 + x_2 = 10$ and $x_1, x_2 \ge 0$. For which $M$ does it give the right answer? Compare with the theorem.
+
 <ExpandableSolution>
+With $x_1 + x_2 + a_1 = 10$ the objective is
 
-#### 1. Intuition & Algebraic Meaning
-In Phase I, we want to minimize total violation $W = a_1 + a_2$ starting from the initial basis $\{a_1, a_2\}$. Before Simplex can read reduced costs $\bar{c}_j$, we must **price out** the basic variables $a_1, a_2$ from $W$ so that the objective is expressed purely in terms of the non-basic variables! (Notice that Constraint 2 is an exact equality $=$, so it has no slack variable—only surplus $e_1$ appears from Constraint 1.)
+$$
+\begin{aligned}
+Z &= 4x_1 + 7x_2 + M(10 - x_1 - x_2) \\
+&= 10M + (4 - M)x_1 + (7 - M)x_2.
+\end{aligned}
+$$
 
-#### 2. Symbols & Units
-- $x_1, x_2 \ge 0$ (decision variables); $e_1 \ge 0$ (surplus for Row 1); $a_1, a_2 \ge 0$ (artificial variables for Rows 1 and 2).
-- Phase I objective $W = a_1 + a_2 \ge 0$ (total artificial violation).
+If $M < 4$, both factors are positive. The method stops at once with everything missing. If $M > 4$, $x_1$ improves the objective and enters. The ratio is 10, and $a_1$ leaves. With $x_1 = 10 - x_2 - a_1$ the objective becomes $40 + 3x_2 + (M - 4)a_1$. Both factors are positive, so $x_1 = 10$ is optimal, with the value 40.
 
-#### 3. Step-by-Step Phase I Construction
-1. **Standardize both rows and add artificials $a_1, a_2 \ge 0$:**
-   $$x_1 + x_2 - e_1 + a_1 = 5 \qquad (1)$$
-   $$2x_1 + x_2 + a_2 = 8 \qquad (2)$$
-2. **Solve for basic variables $a_1, a_2$ in terms of non-basics $(x_1, x_2, e_1)$:**
-   $$a_1 = 5 - x_1 - x_2 + e_1, \qquad a_2 = 8 - 2x_1 - x_2.$$
-3. **Substitute into $W = a_1 + a_2$:**
-   $$W = (5 - x_1 - x_2 + e_1) + (8 - 2x_1 - x_2) = 13 - 3x_1 - 2x_2 + e_1.$$
-4. **Complete Phase I LP:**
-   $$\min \; W = 13 - 3x_1 - 2x_2 + e_1 \quad \text{s.t.} \quad x_1 + x_2 - e_1 + a_1 = 5, \;\; 2x_1 + x_2 + a_2 = 8, \;\; x_1, x_2, e_1, a_1, a_2 \ge 0.$$
-   For minimization, the initial non-basic reduced costs are $\bar{c}_{x_1} = -3 < 0$, $\bar{c}_{x_2} = -2 < 0$, and $\bar{c}_{e_1} = +1 > 0$, so $x_1$ enters first.
-
-#### 4. Verification
-At the initial Phase I BFS $(x_1, x_2, e_1, a_1, a_2) = (0, 0, 0, 5, 8)$, the formula gives $W = 13 - 0 - 0 + 0 = 13$, matching $a_1 + a_2 = 5 + 8 = 13$. Furthermore, $(x_1, x_2) = (3, 2)$ satisfies $3 + 2 = 5$ and $2(3) + 2 = 8$ with $e_1 = a_1 = a_2 = 0$, confirming $W^* = 0$ (feasible).
-
+So every $M > 4$ works. The theorem says the same: at the optimal corner the price of the row is $y = 4$, the cost of the cheapest way to deliver one more unit. The cost 7 does not matter, since nobody would use $x_2$ to close the gap.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Big-M Formulation">
-Formulate the Big-M objective for $\min \; 4x_1 + 7x_2$ subject to $x_1 + x_2 = 10$ using artificial $a_1 \ge 0$.
+<Exercise level="Intermediate" title="A proof in one line">
+Run phase one for $x_1 \ge 5$ and $x_1 \le 3$. Read off the prices, and write the proof that no plan exists. Then write it once more for both limits in the form $\le$, as <Ref to="LP-08" /> does.
+
 <ExpandableSolution>
+The rows are $x_1 - e_1 + a_1 = 5$ and $x_1 + s_2 = 3$. The variable $x_1$ enters, the ratios are 5 and 3, and $s_2$ leaves. Now $x_1 = 3 - s_2$, and the first row gives $a_1 = 2 + e_1 + s_2$. Nothing can lower this, so $W^* = 2$.
 
-#### 1. Intuition & Economic Meaning
-Instead of running two separate optimization phases, the **Big-M method** attaches a massive penalty price $M \gg 7$ to every unit of artificial violation $a_1$ directly inside the cost function. Because $M$ dwarfs the real unit costs ($4$ and $7$), any optimizer minimizing total cost will squeeze $a_1$ down to $0$ before worrying about trading $x_1$ against $x_2$—leaving $a_1 > 0$ only if the problem is infeasible.
+The prices are $y = (1, -1)$: the first row minus the second. The sum is $-e_1 - s_2 = 2$, and no numbers that are zero or more satisfy it.
 
-#### 2. Symbols & Units
-- $x_1, x_2 \ge 0$ (decision quantities, in units); unit costs $c_1 = 4, \; c_2 = 7$ ($\text{USD/unit}$).
-- $a_1 \ge 0$ (artificial variable for the equality constraint); $M \gg 7$ (penalty parameter, in $\text{USD/unit}$).
-- $Z_M$ (penalized objective, in $\text{USD}$).
-
-#### 3. Step-by-Step Formulation & Pricing Out
-1. **Constraint with artificial $a_1 \ge 0$:**
-   $$x_1 + x_2 + a_1 = 10, \qquad x_1, x_2, a_1 \ge 0.$$
-2. **Big-M minimization objective** (add $+M a_1$ when minimizing; subtract $-M a_1$ when maximizing):
-   $$\min \; Z_M = 4x_1 + 7x_2 + M a_1.$$
-3. **Price out basic $a_1 = 10 - x_1 - x_2$ to inspect reduced costs at initial BFS $(0, 0, a_1=10)$:**
-   $$Z_M = 4x_1 + 7x_2 + M(10 - x_1 - x_2) = 10M + (4 - M)x_1 + (7 - M)x_2.$$
-   Since $M \gg 7$, both $(4 - M) < 0$ and $(7 - M) < 0$, and $4 - M < 7 - M$ (most negative), so $x_1$ enters immediately!
-
-#### 4. Verification
-Pivoting $x_1$ in replaces $a_1$ ($10/1 = 10$) to give $x_1 = 10 - x_2 - a_1$. Substituting into $Z_M$ yields:
-$$Z_M = 4(10 - x_2 - a_1) + 7x_2 + M a_1 = 40 + 3x_2 + (M - 4)a_1.$$
-Since $3 > 0$ and $M - 4 > 0$, $(x_1^*, x_2^*, a_1^*) = (10, 0, 0)$ is certified optimal with $Z^* = 40\text{ USD}$.
-
+With both limits in the form $\le$ we have $-x_1 \le -5$ and $x_1 \le 3$. Their sum is $0 \le -2$. That is the same proof without slacks. The number 2 is the same in both: it is how far the two limits miss each other.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Farkas Certificate from Phase I">
-When Phase I ends with $W^* > 0$, the dual variables $y^*$ of Phase I satisfy $y^T A \ge 0$ and $y^T b < 0$. Verify this certificate for $x_1 \ge 5, \; x_1 \le 3$.
+<Exercise level="Advanced" title="The leftover that must be swapped">
+Run phase one for $x_1 + x_2 = 2$ and $x_1 - x_2 = 2$. An artificial variable stays basic at zero. Is a row redundant? What would happen if you dropped the artificial variable together with its row and then minimized $-x_2$?
+
 <ExpandableSolution>
+With $a_1$ and $a_2$ we have $W = 4 - 2x_1$. The variable $x_1$ enters, and both ratios are 2. Let $a_1$ leave. The rows become $x_1 + x_2 + a_1 = 2$ and $-2x_2 - a_1 + a_2 = 0$, with $W = 0 + 2x_2 + 2a_1$. Nothing can be improved, nothing is missing, and $a_2$ is basic with the value zero.
 
-#### 1. Intuition & Geometric Meaning
-Farkas' Lemma gives a concrete algebraic "proof by contradiction" whenever $Ax \le b$ is empty: we find non-negative weights $y \ge 0$ on the rows such that combining the inequalities cancels out all variables $x$ (or yields $y^T A \ge 0$) while forcing a strictly negative right-hand side ($y^T b < 0$). Geometrically, $y$ combines opposing half-spaces $x_1 \ge 5$ and $x_1 \le 3$ to expose their empty overlap: $0 \le -2$.
+Its row contains $x_2$ with the factor −2, which is not zero. So the row is not redundant, and $x_2$ takes the place of $a_2$. The values do not change, because the right-hand side is zero: $x_1 = 2$ and $x_2 = 0$. The first corner is $(2, 0)$, and it is the only feasible point, since two independent equations with two unknowns have one solution.
 
-#### 2. Symbols & Units
-- $x_1 \ge 0$ (decision variable); constraint matrix $A \in \mathbb{R}^{2 \times 1}$ and RHS $b \in \mathbb{R}^2$ in $Ax \le b$ form.
-- Farkas dual certificate vector $y = [y_1, y_2]^T \ge 0$.
-
-#### 3. Step-by-Step Verification
-1. **Rewrite both inequalities in $Ax \le b$ form:**
-   $$(-1)x_1 \le -5 \quad (\text{from } x_1 \ge 5), \qquad (+1)x_1 \le 3 \quad (\text{from } x_1 \le 3).$$
-   Thus $A = \begin{bmatrix} -1 \\ 1 \end{bmatrix}$ and $b = \begin{bmatrix} -5 \\ 3 \end{bmatrix}$.
-2. **Choose non-negative weights $y = \begin{bmatrix} 1 \\ 1 \end{bmatrix} \ge 0$ and test both Farkas inequalities:**
-   - Check $y^T A \ge 0$:
-     $$y^T A = \begin{bmatrix} 1 & 1 \end{bmatrix} \begin{bmatrix} -1 \\ 1 \end{bmatrix} = (-1) + (1) = 0 \ge 0.$$
-   - Check $y^T b < 0$:
-     $$y^T b = \begin{bmatrix} 1 & 1 \end{bmatrix} \begin{bmatrix} -5 \\ 3 \end{bmatrix} = -5 + 3 = -2 < 0.$$
-3. **Contradiction for any $x_1 \ge 0$:** Multiplying $Ax \le b$ on the left by $y^T \ge 0$ preserves $\le$:
-   $$0 = (y^T A) x_1 \le y^T b = -2 \implies 0 \le -2,$$
-   which is impossible!
-
-#### 4. Verification via Phase I Simplex
-Standardizing the original pair with surplus $e_1 \ge 0$, slack $s_2 \ge 0$, and artificial $a_1 \ge 0$ gives $x_1 - e_1 + a_1 = 5$ and $x_1 + s_2 = 3$. Subtracting row 2 from row 1 gives $a_1 = 2 + e_1 + s_2 \ge 2$, so Phase I terminates at $W^* = 2 > 0$, matching $|y^T b| = 2$!
-
+If you dropped the second row, only $x_1 + x_2 = 2$ would be left. Minimizing $-x_2$ would then give $x_2 = 2$ and $x_1 = 0$. But $0 - 2$ is $-2$ and not 2, so this point violates the second limit. A leftover at zero looks harmless, but its row may still be a limit.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+<Ref to="LP-08" /> studies the prices that proved the staff room impossible, and shows that such a proof always exists. <Ref to="LP-09" /> asks what happens when the 6, the 4 or the 200 USD change. <Ref to="LP-10" /> derives the dual simplex method, which starts where we could not. If your decisions must be whole numbers, <Ref to="IP-02" /> meets the letter $M$ again.
+
+For another view of the same material:
+
+- The second chapter of Bradley, Hax and Magnanti<Cite source="bradley-hax-magnanti-2" /> works through a phase one with several artificial variables in tableaus.
+- Jeff Erickson's chapter<Cite source="erickson-simplex" /> finds a first corner in a different way, by turning the objective until some corner is optimal for it.
+- James Burke's notes<Cite source="burke-407-phases" /> use a single artificial variable for all rows together, and show that this is enough.
