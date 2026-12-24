@@ -1,50 +1,144 @@
 {
+  "setup": {
+    "files": [
+      "pyproject.toml",
+      ".gitignore",
+      ".env.example",
+      "docs/decisions.md"
+    ],
+    "command": "uv run python -c \"import fastapi, highspy, numpy, psycopg, sqlalchemy; print('ready')\"",
+    "output": "ready"
+  },
   "job": {
-    "command": "uv run python -c \"from scripts.show_six_gates import SIX_GATES as job; print([job.takes(p) for p in job.pieces], [job.room(b) for b in job.bars])\"",
-    "output": "[5192, 3512, 2840, 2200, 728] [15368, 4584]"
-  },
-  "database": {
-    "command": "uv run python -c \"from backend.database import Base; print(*Base.metadata.tables, sep=', ')\"",
-    "output": "accounts, sign_ins, cut_lists, plans_made"
-  },
-  "shapes": {
-    "command": "uv run python -m pytest backend -k what_is_refused",
-    "output": "6 passed, 13 deselected"
-  },
-  "accounts": {
-    "command": "uv run python -c \"from backend.accounts import hash_password, is_password; saved = hash_password('six gates'); print(len(saved), is_password('six gates', saved), is_password('five gates', saved))\"",
-    "output": "97 True False"
-  },
-  "cut_lists": {
-    "command": "uv run python -m pytest backend -k \"somebody_else or two_windows or while_it_is_planned\"",
-    "output": "3 passed, 16 deselected"
-  },
-  "lengths": {
-    "command": "node -e \"import('./frontend/src/lengths.ts').then(({ readLength, writeLength }) => console.log(readLength('54 3/4', 'in'), writeLength(3504, 'in'), readLength('81 1/3', 'in')))\"",
-    "output": "3504 54 3/4 null"
-  },
-  "editor": {
-    "command": "node -e \"import('./frontend/src/drafts.ts').then(async ({ toDraft, toJob }) => { const { SIX_GATES } = await import('./frontend/src/example.ts'); const draft = toDraft(SIX_GATES); console.log(draft.pieces[1].length, toJob(draft).pieces[1].length); draft.pieces[1].length = 'long'; console.log(toJob(draft)) })\"",
-    "output": "54 3/4 3504\nTop rail needs a length such as 45 1/2, to the nearest 1/64."
+    "files": [
+      "optimization/job.py"
+    ],
+    "command": "uv run python -c \"from optimization.job import *; post, bar = Piece('Post', 5184, 6), Bar('New bar', 15360, 6400); job = Job((post,), (bar,), 8); print(job.takes(post), job.room(bar), job.most(post, bar))\"",
+    "output": "5192 15368 2"
   },
   "by_hand": {
-    "command": "uv run python -c \"from scripts.show_six_gates import *; show('Longest first', plan_by_hand(SIX_GATES), SIX_GATES)\"",
-    "output": "Longest first: 448 USD\n  3 x New bar: 2 Post, 1 Top rail, 2 Foot\n  1 x New bar: 5 Bottom rail, 1 Foot\n  1 x New bar: 1 Bottom rail, 5 Brace, 2 Foot\n  1 x New bar: 6 Brace\n  1 x New bar: 1 Brace\n  3 x Offcut: 1 Top rail, 1 Foot"
+    "files": [
+      "optimization/by_hand.py"
+    ],
+    "command": "uv run python -c \"from optimization.job import *; from optimization.by_hand import *; plan = plan_by_hand(Job((Piece('Post', 5184, 6), Piece('Top rail', 3504, 6), Piece('Bottom rail', 2832, 6), Piece('Brace', 2192, 12), Piece('Foot', 720, 12)), (Bar('New bar', 15360, 6400), Bar('Offcut', 4576, 0, 3)), 8)); print(plan.cost / 100, sum(times for pattern, times in plan.cuts if pattern.bar == 0))\"",
+    "output": "448.0 7"
   },
   "patterns": {
+    "files": [
+      "optimization/patterns.py"
+    ],
     "command": "uv run python -c \"from optimization.job import *; from optimization.patterns import *; job = Job((Piece('rail', 312, 100), Piece('leg', 240, 200)), (Bar('bar', 800, 1),), 1); print([p.counts for p in full_patterns(job, 1000)]); print(BestPattern(job).find([1/2, 1/3])[0][1].counts)\"",
     "output": "[(2, 0), (1, 2), (0, 3)]\n(1, 2)"
   },
   "columns": {
+    "files": [
+      "optimization/columns.py"
+    ],
     "command": "uv run python -c \"from optimization.job import *; from optimization.columns import *; job = Job((Piece('rail', 312, 100), Piece('leg', 240, 200)), (Bar('bar', 800, 1),), 1); c = Columns(job, [Pattern(0, (2, 0)), Pattern(0, (0, 3))]); print(round(c.improve(until=float('inf')), 6), [p.counts for p in c.patterns])\"",
     "output": "100.0 [(2, 0), (0, 3), (1, 2)]"
   },
+  "whole_bars": {
+    "files": [
+      "optimization/whole_bars.py",
+      "optimization/leftovers.py"
+    ],
+    "command": "uv run python -c \"from optimization.leftovers import *; from optimization.whole_bars import *; from optimization.job import *; job = Job((Piece('rail', 312, 3), Piece('leg', 240, 4)), (Bar('bar', 800, 1),), 1); c = Columns(job, [Pattern(0, (2, 0)), Pattern(0, (0, 3))]); lowest = c.improve(until=float('inf')); add_patterns_for_leftovers(c, until=float('inf')); print(lowest, whole_bars(job, c.patterns, None, 5)[0].bars, [p.counts for p in c.patterns])\"",
+    "output": "2.5 3 [(2, 0), (0, 3), (1, 2), (1, 0)]"
+  },
   "planner": {
+    "files": [
+      "optimization/check.py",
+      "optimization/planner.py",
+      "scripts/show_six_gates.py"
+    ],
     "command": "uv run python -m scripts.show_six_gates",
     "output": "Longest first: 448 USD\n  3 x New bar: 2 Post, 1 Top rail, 2 Foot\n  1 x New bar: 5 Bottom rail, 1 Foot\n  1 x New bar: 1 Bottom rail, 5 Brace, 2 Foot\n  1 x New bar: 6 Brace\n  1 x New bar: 1 Brace\n  3 x Offcut: 1 Top rail, 1 Foot\nOptimizer: 384 USD\n  6 x New bar: 1 Post, 1 Top rail, 1 Bottom rail, 1 Brace, 2 Foot\n  3 x Offcut: 2 Brace\nNo plan can be cheaper."
   },
+  "optimizer_tests": {
+    "files": [
+      "optimization/tests/test_planner.py",
+      "scripts/show_benchmark.py"
+    ],
+    "command": "uv run pytest optimization",
+    "output": "49 passed"
+  },
+  "database": {
+    "files": [
+      "backend/settings.py",
+      "backend/database.py",
+      "scripts/create_tables.py"
+    ],
+    "command": "uv run python -c \"from backend.database import Base; print(*Base.metadata.tables, sep=', ')\"",
+    "output": "accounts, sign_ins, cut_lists, plans_made"
+  },
+  "shapes": {
+    "files": [
+      "backend/shapes.py"
+    ],
+    "command": "uv run python -c \"\nfrom backend.shapes import JobIn\ntry:\n    JobIn(unit='in', blade=8, pieces=[{'name': 'Post', 'length': 16000, 'quantity': 6}], bars=[{'name': 'New bar', 'length': 15360, 'price': 6400}])\nexcept ValueError as error:\n    print(error.errors()[0]['msg'])\"",
+    "output": "Value error, Post is longer than every bar"
+  },
+  "accounts": {
+    "files": [
+      "backend/accounts.py",
+      "scripts/mark_paid.py"
+    ],
+    "command": "uv run python -c \"from backend.accounts import hash_password, is_password; saved = hash_password('six gates'); print(len(saved), is_password('six gates', saved), is_password('five gates', saved))\"",
+    "output": "97 True False"
+  },
+  "cut_lists": {
+    "files": [
+      "backend/cut_lists.py",
+      "backend/main.py"
+    ],
+    "command": "uv run python -c \"from fastapi.testclient import TestClient; from backend.main import app; visitor = TestClient(app); print(visitor.get('/api/health').json(), visitor.get('/api/cut-lists').status_code)\"",
+    "output": "ok 401"
+  },
+  "backend_tests": {
+    "files": [
+      "backend/tests/conftest.py",
+      "backend/tests/test_api.py"
+    ],
+    "command": "uv run pytest backend",
+    "output": "19 passed"
+  },
+  "lengths": {
+    "files": [
+      "frontend/package.json",
+      "frontend/vite.config.js",
+      "frontend/tsconfig.json",
+      "frontend/src/lengths.ts",
+      "frontend/src/lengths.test.ts",
+      "frontend/src/api.ts",
+      "frontend/src/example.ts",
+      "frontend/src/drafts.ts",
+      "frontend/src/drafts.test.ts"
+    ],
+    "command": "npm test --prefix frontend",
+    "output": "pass 7\nfail 0"
+  },
+  "screens": {
+    "files": [
+      "frontend/index.html",
+      "frontend/src/main.tsx",
+      "frontend/src/App.tsx",
+      "frontend/src/SignIn.tsx",
+      "frontend/src/Editor.tsx",
+      "frontend/src/Rows.tsx",
+      "frontend/src/PlanView.tsx",
+      "frontend/src/app.css"
+    ],
+    "command": "npm run build --prefix frontend",
+    "output": "✓ 24 modules transformed."
+  },
   "deploy": {
-    "command": "uv run python -m pytest",
+    "files": [
+      ".github/workflows/test.yml",
+      "scripts/build.py",
+      "vercel.json",
+      "README.md"
+    ],
+    "command": "uv run pytest",
     "output": "68 passed"
   }
 }

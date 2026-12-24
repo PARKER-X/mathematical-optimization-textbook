@@ -3,12 +3,14 @@ import os
 import random
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction as F
 from math import ceil
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from scipy.optimize import linprog
 
@@ -211,24 +213,29 @@ given("with version 62 of", "the version we tried")
 given("at the time, 69.8, stopped", "the version we tried")
 says("A free customer has # plans in # days", int(re.search(r"free_plans: int = (\d+)", source["backend/settings.py"])[1]), 30)
 
-# The course at the end: what each command printed is what it prints now
+# The course at the end: every command prints what the page shows, with only the files of the lessons so far
 runs = json.loads(Path("../src/data/cutopt-course-runs.json").read_text("utf-8"))
 
 
-def printed(command):
-    program, *words = shlex.split(command.removeprefix("uv run "))
-    program = sys.executable if program == "python" else program
-    words += ["-p", "no:cacheprovider"] if "pytest" in words else []
-    text = subprocess.run([program, *words], cwd=CUTOPT, capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}).stdout.strip()
-    counted = re.search(r"\d+ passed(?:, \d+ deselected)?", text)
-    return counted[0] if counted else text
+def printed(at: int) -> str:
+    with TemporaryDirectory() as folder:
+        for run in list(runs.values())[: at + 1]:
+            for file in [*run["files"], "optimization/__init__.py", "backend/__init__.py"]:
+                (Path(folder) / file).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(CUTOPT / file, Path(folder) / file)
+        program, *words = shlex.split(list(runs.values())[at]["command"].removeprefix("uv run "))
+        start = {"python": [sys.executable], "pytest": [sys.executable, "-m", "pytest"]}.get(program) or [shutil.which(program)]
+        done = subprocess.run([*start, *words], cwd=folder, capture_output=True, text=True, encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1", "DATABASE_URL": "sqlite://"})
+        assert done.returncode == 0, done.stdout + done.stderr
+    counted = re.search(r"\d+ passed", done.stdout) or re.search(r"pass \d+\s+\S*\s*fail \d+", done.stdout)
+    return re.sub(r"\s+\S*\s*fail", "\nfail", counted[0]) if counted else done.stdout.strip()
 
 
 assert runs["deploy"]["output"] == (CUTOPT.parent / "cutopt.out").read_text("utf-8").splitlines()[1]
-quick = [run for name, run in runs.items() if name != "deploy"]  # npm run code runs all tests
+quick = [at for at, name in enumerate(runs) if name not in ("deploy", "screens")]  # npm run code runs all tests; the build needs npm install
 with ThreadPoolExecutor(4) as pool:
-    for run, now in zip(quick, pool.map(printed, [run["command"] for run in quick])):
-        assert run["output"] == now, f"{run['command']} prints {now!r}"
+    for at, now in zip(quick, pool.map(printed, quick)):
+        assert list(runs.values())[at]["output"] == now, f"lesson {at + 1} prints {now!r}"
 
 # The calculations by hand in the lessons
 gate = [81, F(219, 4), F(177, 4), F(137, 4)]
@@ -237,6 +244,7 @@ assert sum(int(x * INCH) + 8 for x in gate) + 2 * 728 == 15_200 <= 240 * INCH + 
 assert (39 * 2 + F(1, 8), 30 * 3 + F(2, 8), 39 + 60 + F(2, 8)) == (F(625, 8), F(361, 4), F(397, 4)) and 39 * 2 + 30 > 100
 assert 128 * 2**15 * 8 == 33_554_432 == 32 * 2**20 and len(str(2**256)) == 78 and 32 + 1 + 64 == 97
 assert 200_000 / 64 == 3_125 and 260 * 12 <= 3_125 and 2 * F(137, 4) + F(1, 8) == F(549, 8) < F(143, 2)
+assert 2 * 39 + 4 * 30 == 198 and 40 + 4 + 5 == 49
 assert len(full_patterns(SIX_GATES, 20_000)) == 84 and round_up(Columns(SIX_GATES, [p for p, _ in hand.cuts]).improve(float("inf")), SIX_GATES) == best.cost
 
 # The rest

@@ -23,7 +23,10 @@ import {
 } from "lucide-react";
 import type { LessonStep } from "@/data/optSaasProject";
 
-export type Lesson = Omit<LessonStep, "quiz"> & { quiz?: LessonStep["quiz"] };
+type LessonFile = Pick<LessonStep, "file" | "code" | "lineGuides">;
+
+/** A lesson about several files has them all in `files`, and the first one also in its own fields */
+export type Lesson = Omit<LessonStep, "quiz"> & { quiz?: LessonStep["quiz"]; files?: LessonFile[] };
 
 /** The words around the lessons of one course */
 export interface CourseText {
@@ -72,6 +75,7 @@ export function LessonCourse({ text, lessons, embedded = false }: LessonCoursePr
   const [completedIds, setCompletedIds] = useState<number[]>([]);
   const [copied, setCopied] = useState(false);
   const [activeGuideIdx, setActiveGuideIdx] = useState(0);
+  const [activeFileIdx, setActiveFileIdx] = useState(0);
   const [simulatedLessonIds, setSimulatedLessonIds] = useState<Record<number, boolean>>({});
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number | null>>({});
   const [checkedWalkthrough, setCheckedWalkthrough] = useState<Record<string, boolean>>({});
@@ -118,8 +122,9 @@ export function LessonCourse({ text, lessons, embedded = false }: LessonCoursePr
     lessons.find((l) => l.id === activeId) || lessons[0];
   const isDone = completedIds.includes(lesson.id);
   const pct = Math.round((completedIds.length / lessons.length) * 100);
-  const codeLines = lesson.code.trimEnd().split("\n");
-  const activeGuide = lesson.lineGuides[activeGuideIdx] || lesson.lineGuides[0];
+  const shown: LessonFile = lesson.files?.[activeFileIdx] ?? lesson;
+  const codeLines = shown.code.trimEnd().split("\n");
+  const activeGuide = shown.lineGuides[activeGuideIdx] || shown.lineGuides[0];
   const hasSimulated = !!simulatedLessonIds[lesson.id];
   const { quiz } = lesson;
   const chosenQuiz = quizAnswers[lesson.id] ?? null;
@@ -129,7 +134,7 @@ export function LessonCourse({ text, lessons, embedded = false }: LessonCoursePr
     if (codeContainerRef.current) {
       codeContainerRef.current.scrollTop = 0;
     }
-  }, [activeId]);
+  }, [activeId, activeFileIdx]);
 
   useEffect(() => {
     if (!activeGuide || !codeContainerRef.current) return;
@@ -163,7 +168,7 @@ export function LessonCourse({ text, lessons, embedded = false }: LessonCoursePr
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(lesson.code);
+      await navigator.clipboard.writeText(shown.code);
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch {
@@ -173,6 +178,7 @@ export function LessonCourse({ text, lessons, embedded = false }: LessonCoursePr
 
   const switchLesson = (nextId: number) => {
     setActiveId(nextId);
+    setActiveFileIdx(0);
     if (!text.roomy) return cardTopRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     const top = lessonRef.current?.getBoundingClientRect().top ?? 0;
     if (top < 0 || top > window.innerHeight / 2) lessonRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -427,11 +433,31 @@ export function LessonCourse({ text, lessons, embedded = false }: LessonCoursePr
           </div>
 
           {/* 2. Code Viewer + Clickable Line-by-Line Guides */}
+          {lesson.files && lesson.files.length > 1 && (
+            <div role="group" aria-label="Files of this lesson" className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+              <span className="mr-1 text-muted">{lesson.files.length} files:</span>
+              {lesson.files.map(({ file }, i) => (
+                <button
+                  key={file}
+                  type="button"
+                  aria-pressed={i === activeFileIdx}
+                  onClick={() => setActiveFileIdx(i)}
+                  className={`rounded border px-2 py-1 font-semibold transition-colors ${
+                    i === activeFileIdx
+                      ? "border-[var(--border-color)] bg-[#5eead4] text-slate-950"
+                      : "border-hairline bg-surface text-ink hover:border-[var(--border-color)]"
+                  }`}
+                >
+                  {i + 1}. {file.split("/").at(-1)}
+                </button>
+              ))}
+            </div>
+          )}
           <div className={text.roomy ? "flex flex-wrap items-start gap-3" : "grid gap-3 xl:grid-cols-[1.25fr_0.95fr] items-start"}>
             <div className={`min-w-0 rounded-lg border border-[var(--border-color)] overflow-hidden ${text.roomy ? "flex-[2_1_34rem]" : ""}`}>
               <div className="flex items-center justify-between gap-2 border-b border-[var(--border-color)] bg-[var(--bg-subtle)] px-3.5 py-2">
                 <span className="truncate font-mono text-xs font-semibold text-ink">
-                  {text.folder}/{lesson.file}
+                  {text.folder}/{shown.file}
                 </span>
                 <button
                   type="button"
@@ -460,7 +486,7 @@ export function LessonCourse({ text, lessons, embedded = false }: LessonCoursePr
                           lineRefs.current[ln] = el;
                         }}
                         onClick={() => {
-                          const found = lesson.lineGuides.findIndex(
+                          const found = shown.lineGuides.findIndex(
                             (g) => ln >= g.startLine && ln <= g.endLine
                           );
                           if (found !== -1) setActiveGuideIdx(found);
@@ -490,7 +516,7 @@ export function LessonCourse({ text, lessons, embedded = false }: LessonCoursePr
                 <span>Click Line Guide</span>
               </div>
               <div className={text.roomy ? "grid gap-2 grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]" : "max-h-60 overflow-y-auto space-y-2 pr-0.5"}>
-                {lesson.lineGuides.map((g, idx) => {
+                {shown.lineGuides.map((g, idx) => {
                   const isCurrent = idx === activeGuideIdx;
                   return (
                     <button
@@ -545,7 +571,7 @@ export function LessonCourse({ text, lessons, embedded = false }: LessonCoursePr
                 <div className="font-mono text-[10px] font-bold uppercase text-muted mb-1">
                   Terminal Command
                 </div>
-                <code className="font-mono text-[11px] text-ink break-all">
+                <code className="font-mono text-[11px] text-ink break-all whitespace-pre-wrap">
                   {lesson.command}
                 </code>
               </div>
