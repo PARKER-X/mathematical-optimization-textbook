@@ -810,6 +810,25 @@
       "of": "55801294b8540cc5",
       "needs": []
     },
+    "unconstrained-nonlinear-optimization/flat_points.py": {
+      "of": "39ac18a209a88b63",
+      "needs": [
+        "numpy"
+      ]
+    },
+    "unconstrained-nonlinear-optimization/kiosk.py": {
+      "of": "7df58cd8ad1b1b03",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "unconstrained-nonlinear-optimization/price.py": {
+      "of": "6e5448ecc25a5e70",
+      "needs": [
+        "scipy"
+      ]
+    },
     "vectors-matrices-and-linear-algebra/by_hand.py": {
       "of": "44dca2fde535fd3a",
       "needs": []

@@ -44,6 +44,7 @@ export const SearchOrderViz = dynamic(() => import("./math-viz/SearchOrderViz").
 export const CutLabViz = dynamic(() => import("./math-viz/CutLabViz").then((file) => file.CutLabViz));
 export const CurveModelsViz = dynamic(() => import("./math-viz/CurveModelsViz").then((file) => file.CurveModelsViz));
 export const BendViz = dynamic(() => import("./math-viz/BendViz").then((file) => file.BendViz));
+export const FlatPointViz = dynamic(() => import("./math-viz/FlatPointViz").then((file) => file.FlatPointViz));
 /** Shown by FieldMap in ./mdx, which knows the addresses of the chapters */
 export const FieldMapViz = dynamic(() => import("./math-viz/FieldMapViz").then((file) => file.FieldMapViz));
 export const TryAPlanViz = dynamic(() => import("./math-viz/TryAPlanViz").then((file) => file.TryAPlanViz));
