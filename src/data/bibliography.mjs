@@ -76,6 +76,8 @@ export const SOURCES = {
   "highs-options": { by: "HiGHS", title: "List of options", from: "HiGHS documentation", url: "https://ergo-code.github.io/HiGHS/stable/options/definitions/", read: "page", seen: "2026-12-23" },
   "highs-iis": { by: "HiGHS", title: "Advanced features", from: "HiGHS documentation", url: "https://ergo-code.github.io/HiGHS/dev/guide/advanced/", read: "page", seen: "2026-12-23" },
   "gurobi-simplex": { by: "Gurobi Optimization", title: "Simplex Logging", from: "Gurobi Optimizer Reference Manual", url: "https://docs.gurobi.com/projects/optimizer/en/current/concepts/logging/simplex.html", read: "page", seen: "2026-12-23" },
+  "bradley-hax-magnanti-3": { by: "Stephen P. Bradley, Arnoldo C. Hax and Thomas L. Magnanti", title: "Applied Mathematical Programming, Chapter 3: Sensitivity Analysis", from: "Massachusetts Institute of Technology", url: "https://web.mit.edu/15.053/www/AMP-Chapter-03.pdf", read: "page", seen: "2026-12-24" },
+  "gurobi-variable-attributes": { by: "Gurobi Optimization", title: "Variable Attributes", from: "Gurobi Optimizer Reference Manual", url: "https://docs.gurobi.com/projects/optimizer/en/current/reference/attributes/variable.html", read: "page", seen: "2026-12-24" },
   "gurobi-constraint-attributes": { by: "Gurobi Optimization", title: "Linear Constraint Attributes", from: "Gurobi Optimizer Reference Manual", url: "https://docs.gurobi.com/projects/optimizer/en/current/reference/attributes/constraintlinear.html", read: "page", seen: "2026-12-24" },
   "gurobi-iis": { by: "Gurobi Optimization", title: "Infeasibility Analysis", from: "Gurobi Optimizer Reference Manual", url: "https://docs.gurobi.com/projects/optimizer/en/current/features/infeasibility.html", read: "page", seen: "2026-12-23" },
 

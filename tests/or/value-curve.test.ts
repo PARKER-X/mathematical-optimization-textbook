@@ -51,14 +51,14 @@ test("a shadow price holds exactly as far as it says", () => {
 });
 
 test("the assembly hours of the sensitivity chapter", () => {
-  const workshop = (hours: number) => linearProgram("max", [40, 30], [[[2, 1], "<=", 10], [[1, 2], "<=", hours]]);
-  const points = valueCurve(workshop(11), 1, 0, 25)!;
-  assert.deepEqual(points.map(({ at, value }) => `${at}: ${value}`), ["0: 0", "5: 200", "20: 300", "25: 300"]);
-  assert.deepEqual([0, 1, 2].map((i) => String(slope(points, i))), ["40", "20/3", "0"]);
-  const inside = shadowPrices(workshop(11), 1)!;
-  assert.deepEqual([`${inside.more!.price}`, `${inside.more!.until}`, `${inside.less!.until}`], ["20/3", "20", "5"]);
-  const corner = shadowPrices(workshop(20), 1)!;
-  assert.deepEqual([`${corner.less!.price}`, `${corner.more!.price}`, corner.more!.until], ["20/3", "0", null]);
+  const workshop = (hours: number) => linearProgram("max", [40, 50], [[[2, 1], "<=", 100], [[1, 2], "<=", hours]]);
+  const points = valueCurve(workshop(80), 1, 0, 250)!;
+  assert.deepEqual(points.map(({ at, value }) => `${at}: ${value}`), ["0: 0", "50: 2000", "200: 5000", "250: 5000"]);
+  assert.deepEqual([0, 1, 2].map((i) => String(slope(points, i))), ["40", "20", "0"]);
+  const inside = shadowPrices(workshop(80), 1)!;
+  assert.deepEqual([`${inside.more!.price}`, `${inside.more!.until}`, `${inside.less!.until}`], ["20", "200", "50"]);
+  const corner = shadowPrices(workshop(200), 1)!;
+  assert.deepEqual([`${corner.less!.price}`, `${corner.more!.price}`, corner.more!.until], ["20", "0", null]);
 });
 
 test("curves with nothing on them", () => {

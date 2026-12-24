@@ -408,12 +408,33 @@
         "pulp"
       ]
     },
-    "sensitivity-and-post-optimality-analysis/sensitivity_ranges.py": {
-      "of": "b7f864418cdacb69",
+    "sensitivity-and-post-optimality-analysis/highs_ranging.py": {
+      "of": "731fc347922bda8f",
       "needs": [
-        "numpy",
+        "highspy"
+      ]
+    },
+    "sensitivity-and-post-optimality-analysis/overtime.py": {
+      "of": "7450f6ac38994978",
+      "needs": [
+        "highspy"
+      ]
+    },
+    "sensitivity-and-post-optimality-analysis/ranges.py": {
+      "of": "035acf3f734d8912",
+      "needs": [
+        "numpy"
+      ]
+    },
+    "sensitivity-and-post-optimality-analysis/two_prices.py": {
+      "of": "e7b040860ce4b7ab",
+      "needs": [
         "scipy"
       ]
+    },
+    "sensitivity-and-post-optimality-analysis/value_curve.py": {
+      "of": "221d897e0d9fffca",
+      "needs": []
     },
     "simplex-algorithm-first-principles/count_pivots.py": {
       "of": "62ec18eea28274c2",

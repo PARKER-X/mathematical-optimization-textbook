@@ -1,0 +1,8 @@
+# Saved by "npm run code". Do not edit. e7b040860ce4b7ab
+80 assembly hours, plan [40. 20.], profit 2600
+  the solver's price of an hour: 20
+  one hour more brings 20.00, one hour less costs 20.00
+
+200 assembly hours, plan [  0. 100.], profit 5000
+  the solver's price of an hour: 20
+  one hour more brings 0.00, one hour less costs 20.00
