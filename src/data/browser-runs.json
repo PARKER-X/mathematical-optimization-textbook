@@ -583,21 +583,22 @@
       "of": "ba04782d3b0f5ec4",
       "needs": []
     },
-    "network-optimization/hungarian_assignment.py": {
-      "of": "3be346933cfb319d",
+    "network-optimization/broken.py": {
+      "of": "69aac985248b23a7",
       "needs": [
         "numpy",
         "scipy"
       ]
     },
-    "network-optimization/min_cost_flow.py": {
-      "of": "637b72dc0c9b7ddf",
+    "network-optimization/libraries.py": {
+      "of": "29b4d0cdd0f40593",
       "needs": [
-        "pulp"
+        "numpy",
+        "scipy"
       ]
     },
-    "network-optimization/transportation_lp.py": {
-      "of": "95c6ec7d6131ad80",
+    "network-optimization/one_method.py": {
+      "of": "3b1a3f569a813c63",
       "needs": []
     },
     "nonconvex-optimization/any_curve.py": {

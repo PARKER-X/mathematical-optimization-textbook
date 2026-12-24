@@ -1,0 +1,6 @@
+# Saved by "npm run code". Do not edit. 3b1a3f569a813c63
+shortest route: 8 ['SB', 'BA', 'AC', 'CT']
+most water: 14
+factories to stores: 743 [[5, 0, 0, 2], [0, 2, 7, 0], [0, 6, 0, 12]]
+people to jobs: 7
+cost and capacity: [6, 4, 3, 3, 7] 67

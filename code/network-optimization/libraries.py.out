@@ -1,0 +1,11 @@
+# Saved by "npm run code". Do not edit. 29b4d0cdd0f40593
+lengths from S: [0. 3. 2. 6. 8.]
+most water: 14
+cheapest net: 8.0
+people to jobs: 7
+the matrix, one row per place, one column per arc:
+[[ 1  1  0  0  0]
+ [-1  0  1  1  0]
+ [ 0 -1 -1  0  1]
+ [ 0  0  0 -1 -1]]
+cost and capacity: 67.0 [6. 4. 3. 3. 7.]

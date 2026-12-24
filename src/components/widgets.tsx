@@ -66,6 +66,7 @@ export const LittlesLawViz = dynamic(() => import("./math-viz/LittlesLawViz").th
 export const LiveQueueViz = dynamic(() => import("./math-viz/LiveQueueViz").then((file) => file.LiveQueueViz));
 export const StaffingViz = dynamic(() => import("./math-viz/StaffingViz").then((file) => file.StaffingViz));
 export const NetworkMinCostFlowViz = dynamic(() => import("./math-viz/NetworkMinCostFlowViz").then((file) => file.NetworkMinCostFlowViz));
+export const PushFlowViz = dynamic(() => import("./math-viz/PushFlowViz").then((file) => file.PushFlowViz));
 
 export const PortfolioCase = dynamic(() => import("./interactive/cases/PortfolioCase").then((file) => file.PortfolioCase));
 export const AdBudgetCase = dynamic(() => import("./interactive/cases/AdBudgetCase").then((file) => file.AdBudgetCase));
