@@ -160,6 +160,22 @@
         "numpy"
       ]
     },
+    "convexity-the-most-important-bridge/ask_cvxpy.py": {
+      "of": "16ee203076d9ad89",
+      "needs": [
+        "cvxpy"
+      ]
+    },
+    "convexity-the-most-important-bridge/look_for_a_counterexample.py": {
+      "of": "9c24539f432c2a5c",
+      "needs": []
+    },
+    "convexity-the-most-important-bridge/two_answers.py": {
+      "of": "ce30fb02ce236b59",
+      "needs": [
+        "scipy"
+      ]
+    },
     "decomposition-and-large-scale-optimization/column_generation.py": {
       "of": "afbd01a930dc1758",
       "needs": [

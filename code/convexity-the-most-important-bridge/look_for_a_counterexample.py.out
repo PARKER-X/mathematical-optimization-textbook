@@ -1,0 +1,7 @@
+# Saved by "npm run code". Do not edit. 9c24539f432c2a5c
+x^2                   no counterexample found
+|x - 1|               no counterexample found
+x * log(x)            no counterexample found
+max(20x, 30x - 400)   no counterexample found
+min(3x, 2x + 100)     no: x = 51.78, y = 102.25, share 0.40
+x^2, tiny dent at 2   no counterexample found
