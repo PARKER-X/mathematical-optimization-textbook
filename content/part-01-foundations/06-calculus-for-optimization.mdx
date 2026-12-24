@@ -2,265 +2,431 @@
 id: FND-05
 title: "Calculus for Optimization"
 slug: "calculus-for-optimization"
-description: "Derivatives, partial derivatives, gradients, directional derivatives, Hessian matrices, and second-order Taylor approximations for curved optimization."
+description: "Which water tank needs the least steel? From this one question grow the derivative, the gradient, the bend of a surface, and the rule that tells a lowest point from a saddle. Then we let a computer do the work, and see where it goes wrong."
 learningObjectives:
-  - "Compute gradients and Hessian matrices of multivariable functions."
-  - "Use directional derivatives to prove that -grad f(x) is the steepest descent direction."
-  - "Distinguish local minima, local maxima, and saddle points using the Hessian."
+  - "Read a derivative as a sensitivity: how much changes if I change this a little?"
+  - "Replace a curved function by a line or a parabola, and say how large the error is."
+  - "Find the direction of steepest descent, and recognize a lowest point, a highest point and a saddle."
+  - "Say how the best plan and its cost react when the data change, without solving again."
+  - "Compute derivatives by hand, by differences and automatically, and know which one to trust."
 prerequisites:
   - "[[FND-02|title]]"
 ---
 
-## 1. Opening Problem: Finding the Bottom of a Valley
+## The cheapest tank
 
-When cost or error is a smooth curved surface $f(x_1, \dots, x_n)$, there are no sharp polytope corners. How do we know we are at the bottom of a valley—and which direction points downhill?
+A farm needs an open water tank that holds 32 cubic meters. It is welded from steel sheets: a bottom and four walls. The bottom is a square with side $x$ meters. How large should $x$ be, so that as little steel as possible is needed?
 
-## 2. From 1D Slope to Gradients and Directional Derivatives
+The height must be $32/x^2$ to get the volume. The bottom has $x^2$ square meters. Each of the four walls has $x \times 32/x^2 = 32/x$. Together
 
-Think first in one dimension: for a single-variable parabola $f(x) = (x - 3)^2$, the derivative $f'(x) = 2(x - 3)$ measures the slope. At the bottom of the curve, the slope vanishes ($f'(x^*) = 0 \implies x^* = 3$); away from the bottom, stepping opposite the slope ($x_{k+1} = x_k - \eta f'(x_k)$ with small step size $\eta > 0$) walks steadily downhill. Multivariable optimization generalizes slope to a vector—the **gradient**.
+$$
+S(x) = x^2 + \frac{128}{x}.
+$$
 
-<Definition title="Gradient and Directional Derivative">
-The **gradient** $\nabla f(x) = \left[\frac{\partial f}{\partial x_1}, \dots, \frac{\partial f}{\partial x_n}\right]^T$ collects all first partial derivatives. The **directional derivative** along unit vector $d$ is:
-$$D_d f(x) = \nabla f(x)^T d = \|\nabla f(x)\| \cos\theta.$$
+A flat tank has a huge bottom, and a narrow one has very high walls. Try some:
+
+| side $x$, meters | 2 | 3 | 4 | 5 | 8 |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| steel $S(x)$, square meters | 68.0 | 51.7 | 48.0 | 50.6 | 80.0 |
+
+Around 4 it is good. But is 4 the best, or 3.9, or 4.05? A finer table never settles this. In <Ref to="FND-04" /> the best plans were in the corners, because everything was straight. Here there are no corners. The best point lies in the middle of a curve, and we need another way to recognize it.
+
+The idea is simple. *At the lowest point, a tiny step changes nothing.* If a step to the right made it cheaper, we would take it. If it made it more expensive, we would step to the left. So let us learn to compute what a tiny step does.
+
+## The derivative
+
+### A slope at one point
+
+From 3 to 4 meters, the steel changes by $48 - 51.7 = -3.7$ square meters. That is the slope between two points, as in <Ref to="FND-01" />. We want the slope *at* 3. So take a second point, $3 + h$, and let $h$ become smaller and smaller.
+
+For $x^2$, the change is $(x + h)^2 - x^2 = 2xh + h^2$. Divide by the step $h$, and you have $2x + h$. When $h$ goes to zero, $2x$ remains.
+
+For $1/x$, the change is
+
+$$
+\frac{1}{x + h} - \frac{1}{x} = \frac{x - (x + h)}{x(x + h)} = \frac{-h}{x(x + h)}.
+$$
+
+Divide by $h$, let $h$ go to zero, and $-1/x^2$ remains.
+
+<Definition label="derivative" title="Derivative">
+The **derivative** $f'(x)$ is the number that $\frac{f(x + h) - f(x)}{h}$ approaches as $h$ goes to zero, if there is such a number.
 </Definition>
 
-Since $\cos\theta$ is minimized at $\theta = 180^\circ$ ($\cos\theta = -1$), the direction $d = -\nabla f(x) / \|\nabla f(x)\|$ is the unique direction of **steepest descent**.
+So the derivative of our function is
 
-## 3. Hessians and Taylor Approximation
+$$
+S'(x) = 2x - \frac{128}{x^2}.
+$$
 
-The symmetric **Hessian matrix** $H(x) = \nabla^2 f(x)$ has entries $H_{ij} = \frac{\partial^2 f}{\partial x_i \partial x_j}$ and gives the local quadratic Taylor model:
+At 3 it is $6 - 128/9 \approx -8.2$. Read it with its unit: *if the side becomes a little longer, the steel becomes less, at a rate of 8.2 square meters per meter.* For 1 centimeter more, that is about 0.08 square meters less. A derivative is a **sensitivity**. It answers the most common question in planning, "what does a little more of this bring?"
 
-<EquationBlock
-  tex="f(x + d) \approx f(x) + \nabla f(x)^T d + \frac{1}{2} d^T \nabla^2 f(x) d"
-  label="taylor"
-  caption="Second-order Taylor expansion."
-/>
+<Theorem label="stationary" title="At a lowest point the derivative is zero">
+If $f$ has its lowest value at $x$, if there is room on both sides of $x$, and if the derivative exists there, then $f'(x) = 0$.
+</Theorem>
 
-At an unconstrained local minimum $x^*$, $\nabla f(x^*) = 0$ (first-order necessary) and $\nabla^2 f(x^*)$ is positive semidefinite (second-order necessary).
+<Proof>
+For a small step $h$ to the right, $f(x + h) - f(x)$ is not negative, because $f(x)$ is the lowest value. Divided by the positive $h$, it is still not negative, and so $f'(x) \ge 0$. For a step to the left, the difference is again not negative, but $h$ is. So the quotient is not positive, and $f'(x) \le 0$. Both together leave only zero.
+</Proof>
 
-## 4. Worked Examples & Interactive Descent
+For the tank, $2x = 128/x^2$ means $x^3 = 64$, and so $x = 4$. The height is $32/16 = 2$ meters, and the steel is 48 square meters. There is only one such $x$, and the steel grows without limit toward both ends. So this is the lowest point.
 
-<WorkedExample title="Saddle Point Counterexample (Why Gradient = 0 Is Not Enough)">
-#### 1. Problem Setup
-Consider $f(x_1, x_2) = x_1^2 - x_2^2$ (a hyperbolic paraboloid "Pringle chip").
+### Rules, so that you need no limits any more
 
-#### 2. First- and Second-Order Analysis
-1. **Gradient:** $\nabla f(x) = [2x_1, -2x_2]^T = [0, 0]^T$ at $(0, 0)$, so $(0, 0)$ is a stationary point.
-2. **Hessian:** $H = \nabla^2 f(0, 0) = \begin{bmatrix} 2 & 0 \\ 0 & -2 \end{bmatrix}$ has eigenvalues $+2 > 0$ and $-2 < 0$.
-3. **Directional Check:** Moving along $(t, 0)$ increases $f = t^2 > 0$, while moving along $(0, t)$ *decreases* $f = -t^2 < 0$. Thus $(0, 0)$ is a **saddle point**, proving why second-order curvature is indispensable!
+| Function | Derivative | In words |
+| :--- | :--- | :--- |
+| $x^n$ | $nx^{n-1}$ | also for negative $n$ |
+| $e^x$ | $e^x$ | it grows as fast as it is large |
+| $\ln x$ | $1/x$ | the more you have, the less one more counts |
+| $af(x) + bg(x)$ | $af'(x) + bg'(x)$ | sums and multiples stay |
+| $f(x)g(x)$ | $f'(x)g(x) + f(x)g'(x)$ | each factor changes once |
+| $f(g(x))$ | $f'(g(x)) \, g'(x)$ | rates are multiplied |
+
+The last line is the **chain rule**, and it deserves a picture. One more dollar of price means 4 posters fewer a week, as in <Ref to="FND-01" />. One poster fewer means 0.2 hours less work. So one more dollar means $4 \times 0.2 = 0.8$ hours less. If things depend on each other in a chain, you multiply the rates along the chain. Remember this picture. In the end, it will compute derivatives for us.
+
+## A line, a parabola, and the error
+
+Near a point, a smooth curve looks like a line. A little farther away, it looks like a parabola. This is more than a feeling.
+
+<Theorem label="taylor" title="Taylor's formula with the error">
+If $f$ has a second derivative between $x$ and $x + h$, then
+
+$$
+\begin{aligned}
+f(x + h) ={} & f(x) + f'(x)h \\
+& + \tfrac{1}{2}f''(z)h^2
+\end{aligned}
+$$
+
+for some $z$ between $x$ and $x + h$.
+</Theorem>
+
+<Proof>
+Let $M$ be the number that makes $f(x + h) = f(x) + f'(x)h + Mh^2$ true. We must show that $M = \frac{1}{2}f''(z)$ for some $z$. Look at the difference for steps of any size $t$ from 0 to $h$:
+
+$$
+\begin{aligned}
+g(t) ={} & f(x + t) - f(x) \\
+& - f'(x)t - Mt^2.
+\end{aligned}
+$$
+
+It is zero at $t = 0$, and by the choice of $M$ also at $t = h$. A smooth function that starts and ends at the same height has a highest or lowest point in between, and there its derivative is zero. So $g'(s) = 0$ for some $s$ between 0 and $h$. Also $g'(0) = f'(x) - f'(x) = 0$. Now apply the same argument to $g'$, which is zero at 0 and at $s$. Its derivative $g''$ is zero somewhere in between, say at $t^*$. But $g''(t) = f''(x + t) - 2M$. So $M = \frac{1}{2}f''(x + t^*)$.
+</Proof>
+
+What is it good for? It tells how much you lose when you are not exactly at the best point. There the derivative is zero, so only the last term remains.
+
+<WorkedExample label="not-exact" title="What does it cost to be 5 percent off?">
+Steel sheets come in fixed widths, and the welder would like to use $x = 4.2$ meters and not 4. What does this cost?
+
+The second derivative is $S''(x) = 2 + 256/x^3$, and at 4 it is 6. Taylor's formula says that the extra steel is about
+
+$$
+\tfrac{1}{2} \times 6 \times 0.2^2 = 0.12.
+$$
+
+The exact value is $4.2^2 + 128/4.2 - 48 \approx 0.116$. A side that is 5 percent too long costs a quarter of a percent more steel. Say yes to the welder.
+
+*The general lesson.* Near a lowest point, the loss grows with the *square* of the error. Half the error costs a quarter. This is why it is rarely worth fighting for the last percent of a smooth plan, and why data that are a little wrong often do little harm. At a corner, where straight lines meet, this is not true. There the loss grows evenly from the first step.
 </WorkedExample>
 
-<WorkedExample title="Finding and Certifying an Unconstrained Minimum">
-#### 1. Problem Setup
-Minimize $f(x_1, x_2) = x_1^2 + 3x_2^2 - 6x_1 + 12x_2 + 25$ over $\mathbb{R}^2$.
+## Two directions at once
 
-#### 2. Step-by-Step Solution
-1. **Set Gradient to Zero:**
-   $$\frac{\partial f}{\partial x_1} = 2x_1 - 6 = 0 \implies x_1^* = 3, \qquad \frac{\partial f}{\partial x_2} = 6x_2 + 12 = 0 \implies x_2^* = -2.$$
-2. **Check Hessian Positivity:** $H = \begin{bmatrix} 2 & 0 \\ 0 & 6 \end{bmatrix}$ has eigenvalues $2 > 0$ and $6 > 0$ ($H \succ 0$ everywhere).
-3. **Evaluate Minimum Value:** $f(3, -2) = 3^2 + 3(-2)^2 - 6(3) + 12(-2) + 25 = 9 + 12 - 18 - 24 + 25 = 4$.
+Why should the bottom be a square? Let its sides be $x$ and $y$. The height is $32/(xy)$. Two walls have $32/y$ each and the other two $32/x$. Together
+
+$$
+S(x, y) = xy + \frac{64}{x} + \frac{64}{y}.
+$$
+
+This is a surface over the plane, like a landscape over a map. How do we find its lowest point?
+
+### The gradient
+
+Hold $y$ fixed and change only $x$. This is a function of one variable, and its derivative is called the **partial derivative** by $x$. For the tank it is $y - 64/x^2$. In the same way, the one by $y$ is $x - 64/y^2$.
+
+<Definition label="gradient" title="Gradient">
+The **gradient** $\nabla f(x)$ is the vector of all partial derivatives of $f$ at the point $x$.
+</Definition>
+
+At $x = 2$ and $y = 4$, the gradient is $(4 - 16, \; 2 - 4) = (-12, -2)$. A longer $x$ would help a lot, and a longer $y$ a little.
+
+What if we change both? By the chain rule, along a direction $d$ of length 1 the rates add up, each with its share:
+
+$$
+\text{slope along } d = \nabla f(x)^Td.
+$$
+
+This is a dot product. All that we know about dot products from <Ref to="FND-02" /> now speaks about landscapes.
+
+<Theorem label="steepest" title="The gradient points straight uphill">
+Among all directions of length 1, the slope is largest in the direction of the gradient, where it is $\|\nabla f\|$. It is smallest in the opposite direction, where it is $-\|\nabla f\|$. At a right angle to the gradient it is zero.
+</Theorem>
+
+<Proof>
+Split $d$ into a part along the gradient and a part at a right angle to it. The second part adds nothing to the dot product. The first part is a multiple $t$ of the arrow $\nabla f / \|\nabla f\|$ of length 1, and $t$ lies between $-1$ and 1, because $d$ has length 1. So the slope is $t\|\nabla f\|$. It is largest for $t = 1$, smallest for $t = -1$, and zero for $t = 0$.
+</Proof>
+
+On a hiking map, the lines connect places of the same height. If you walk along such a line, the slope is zero. So *the gradient is always at a right angle to the line of equal value.* If you want to go down as fast as possible, cross the lines at a right angle. That is the whole idea of the method in <Ref to="NLP-03" />.
+
+<SurfaceModelViz />
+
+### How the surface bends
+
+At the lowest point the gradient is zero, for the same reason as before: otherwise some direction would lead down. For the tank, $y = 64/x^2$ and $x = 64/y^2$. Put the first into the second, and you get $x = x^4/64$, so $x^3 = 64$. Again $x = 4$ and then $y = 4$. The square is the best bottom.
+
+But is it really the *lowest* point? The gradient is also zero on a hilltop. We need the second derivatives. There are four of them: twice by $x$, twice by $y$, and first by one and then by the other. For smooth functions the order does not matter, so the last two are equal.
+
+<Definition label="hessian" title="Hessian matrix">
+The **Hessian matrix** $\nabla^2f(x)$ holds the second derivatives. Entry $(i, j)$ is the derivative by $x_i$ and $x_j$. It is symmetric.
+</Definition>
+
+For the tank at $(4, 4)$ it is
+
+$$
+\begin{bmatrix} 128/x^3 & 1 \\ 1 & 128/y^3 \end{bmatrix} = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}.
+$$
+
+You met this matrix in <Ref to="FND-02" />. Its eigenvalues are 1 and 3.
+
+If you walk along $d$, you see a curve of one variable. Its second derivative is $d^T\nabla^2f(x)d$. Taylor's formula for this curve gives the parabola that fits the surface in every direction:
+
+$$
+\begin{aligned}
+f(x + d) \approx{} & f(x) + \nabla f(x)^Td \\
+& + \tfrac{1}{2}d^T\nabla^2f(x)d.
+\end{aligned}
+$$
+
+<Theorem label="second-order" title="Lowest point, highest point or saddle">
+Let $\nabla f(x) = 0$, and let the second derivatives be continuous.
+
+- If the Hessian matrix is positive definite, $x$ is lower than all points around it.
+- If it has a negative eigenvalue, $x$ is not a lowest point, not even among its neighbors.
+</Theorem>
+
+<Proof>
+Walk from $x$ along a direction $d$ of length 1. Since the slope is zero at the start, Taylor's formula gives $f(x + td) - f(x) = \frac{1}{2}t^2 \cdot d^T\nabla^2f(z)d$ for some point $z$ on the way.
+
+*Positive definite.* At $x$, the number $d^T\nabla^2f(x)d$ is at least the smallest eigenvalue, which is positive. The second derivatives are continuous, so close to $x$ this number stays positive in every direction. Then $f(x + td)$ is larger than $f(x)$ for each small $t \ne 0$.
+
+*A negative eigenvalue.* Let $d$ be its eigenvector. Then $d^T\nabla^2f(x)d$ is negative, and it stays negative close to $x$. So small steps along $d$ lead down.
+</Proof>
+
+What if the smallest eigenvalue is exactly zero? Then the test says nothing. Both $x^4$ and $x^3$ have the first and second derivative zero at 0. The first has its lowest point there, and the second does not.
+
+<WorkedExample label="certify" title="Find a point and prove that it is the lowest">
+Minimize $f(x, y) = x^2 + 3y^2 - 6x + 12y + 25$.
+
+*Gradient zero.* $2x - 6 = 0$ gives $x = 3$, and $6y + 12 = 0$ gives $y = -2$.
+
+*Bend.* The Hessian matrix has 2 and 6 on the diagonal and zeros beside it. Both eigenvalues are positive, and they are the same everywhere. So this is the lowest point near and far.
+
+*Value.* $9 + 12 - 18 - 24 + 25 = 4$.
+
+*Check without calculus.* Complete the squares: $f(x, y) = (x - 3)^2 + 3(y + 2)^2 + 4$. Both squares are at least zero. When you have such a check, use it.
 </WorkedExample>
 
-<GradientDescentViz />
+<WorkedExample label="saddle" title="A gradient of zero that means nothing good">
+Take $f(x, y) = x^2 - y^2$. The gradient is $(2x, -2y)$, and at $(0, 0)$ it is zero. The Hessian matrix has 2 and $-2$ on the diagonal.
 
-<NumericCheck
-  prompt="For f(x) = 3x^2 - 12x + 7, find the stationary point x* where f'(x*) = 0."
-  answer={2}
-  hint="Solve 6x - 12 = 0."
-  explanation="f'(x) = 6x - 12 = 0 gives x* = 2, and f''(2) = 6 > 0 confirms a strict minimum."
-/>
+Along $x$ the function rises, $t^2$. Along $y$ it falls, $-t^2$. The surface looks like a saddle or a mountain pass.
+
+*What goes wrong.* A program that stops as soon as the gradient is zero would report $(0, 0)$ as the answer, although the function falls without limit in the direction of $y$. This happens easily when you start at a symmetric point, such as all zeros. A start with small random numbers avoids it in most cases, because the slightest step off the pass leads down.
+</WorkedExample>
+
+## When the derivative is not zero at the best point
+
+The theorem about the lowest point had two conditions. Each of them fails in real models.
+
+*No room on both sides.* The farm has space for a side of only 3 meters. At 3, the derivative is $-8.2$, not zero. We would like to go on but may not. So 3 is the best, with 51.7 square meters. In general, at a limit the derivative must only point out of the allowed range. This innocent remark grows into the theory of <Ref to="NLP-05" />.
+
+*No derivative.* The function $|x|$ has its lowest point at 0, and there it has a corner. The slope is $-1$ on the left and 1 on the right, so there is no derivative. Costs with discounts and penalties are full of such corners. A program that looks for a zero of the derivative will jump back and forth across the corner and never find one. Use the straight pieces from <Ref to="FND-01" />.
+
+## How the answer moves with the data
+
+The farm changes its mind and wants 33 cubic meters. Must we solve again? For a volume $V$, the steel is $S(x, V) = x^2 + 4V/x$, and the best side satisfies
+
+$$
+2x - \frac{4V}{x^2} = 0.
+$$
+
+If $V$ changes a little, then $x$ must change so that this stays zero.
+
+<Theorem label="implicit" title="How a solution follows its data">
+Let $g(x, p) = 0$ hold for some $x$ and $p$, let $g$ have continuous derivatives, and let its derivative by $x$, written $g_x$, not be zero there. Then for every $p$ nearby there is exactly one solution $x$ nearby, and it moves at the rate
+
+$$
+\frac{dx}{dp} = -\frac{g_p}{g_x}.
+$$
+</Theorem>
+
+<Proof>
+Say $g_x > 0$ at our point. It stays positive nearby, so $g$ grows with $x$. A little to the left of the solution $g$ is negative, and a little to the right it is positive. If $p$ changes slightly, these two signs remain. So $g$ still crosses zero in between, and only once, because it grows.
+
+If $p$ changes by a small $\Delta p$ and the solution by $\Delta x$, then $g$ changes by about $g_x\Delta x + g_p\Delta p$. The errors are small compared with the steps. Since $g$ is zero before and after, this sum is zero, and the formula follows. For $g_x < 0$, look at $-g$.
+</Proof>
+
+This is the **implicit function theorem** for one variable. Here $g_V = -4/x^2 = -0.25$, and $g_x$ is the second derivative 6. So the best side grows by $0.25/6 \approx 0.042$ meters for each cubic meter.
+
+And how does the *cost* of the best tank react? You may think that both changes must be added: the volume grows, and also the side is adapted. But look:
+
+<Theorem label="envelope" title="The best value reacts only directly">
+Let $x(p)$ be the best point for the data $p$, with derivative zero there. Then the best value $v(p) = f(x(p), p)$ changes at the rate $f_p$, the derivative of $f$ by $p$ with $x$ held fixed.
+</Theorem>
+
+<Proof>
+By the chain rule, $v'(p) = f_x \cdot x'(p) + f_p$. At the best point, $f_x$ is zero.
+</Proof>
+
+For the tank, the derivative of $x^2 + 4V/x$ by $V$ is $4/x = 1$. One more cubic meter costs 1 square meter of steel. The exact answer for 33 cubic meters is 48.995, and our rule says 49. In <Ref to="LP-08" /> this number is called a shadow price. It is the same idea: what does it cost to demand a little more?
+
+## Let the computer do it
+
+A real model has hundreds of variables and long formulas. Nobody wants to derive them by hand, and nobody does it without mistakes. There are two ways out.
+
+### Differences
+
+Take the definition literally. Choose a small $h$ and compute $\frac{f(x + h) - f(x)}{h}$. Or, better, look on both sides: $\frac{f(x + h) - f(x - h)}{2h}$. How small should $h$ be? "As small as possible" is the wrong answer.
+
+<PythonCode file="differences.py" />
+
+Follow the error down the columns. At first it falls, as we expect. Then it grows again. The reason is that a computer stores about 16 digits. For a tiny $h$, the two values of $f$ agree in nearly all digits, and the difference consists of what was rounded away. Dividing by $h$ makes this garbage large.
+
+By Taylor's formula, the error of the first way shrinks like $h$, and that of the second like $h^2$, because in the difference of both sides the terms with $h^2$ cancel. So the second way reaches its best with a larger $h$ and has several more digits there. Around $10^{-5}$ is a good choice for numbers of ordinary size.
+
+Differences have another price: one gradient needs at least one more evaluation of $f$ for *each* variable. With 1,000 variables, that is 1,000 evaluations for a single step.
+
+### Automatic differentiation
+
+The second way is exact up to rounding, and it is surprisingly cheap. Every formula in a program is made of additions, multiplications and a few functions like the logarithm. For each of these we know the derivative. So let every number remember from which numbers it was computed, and with which slopes. When the result is there, walk back from it to the inputs, and multiply the slopes along the way. That is the chain rule.
+
+<PythonCode file="autodiff.py" />
+
+This is not a toy version of the idea. It *is* the idea, in about 60 lines. For the point (2, 4) it prints the steel, 56, and the gradient that we found by hand, $(-12, -2)$. The walk back visits each number once. So the whole gradient costs only a few times as much as the function itself, whether there are two variables or a million. The large libraries for machine learning compute their gradients in this way.
+
+### With a library
+
+SciPy finds the best tank from a function and its gradient. The function `check_grad` compares your gradient with differences. Use it whenever you have written one by hand. In the program, one sign is wrong in the second version, and the check shows it at once.
+
+<PythonCode file="with_scipy.py" />
+
+## In practice
+
+*Test every gradient that you write.* A solver with a wrong gradient does not say so. It stops early, or it says that it cannot make progress, and you look for the mistake in the wrong place. Compare with differences at a random point. A point like (0, 0) or (1, 1) hides many mistakes.
+
+*Choose units.* If one variable is about 0.001 and another about 1,000,000, no single step size suits both. The surface is a narrow canyon, and steepest descent runs from wall to wall. Measure each variable in a unit that makes it about 1.
+
+*Sensitivities are local.* "One more cubic meter costs 1 square meter" is right near 32. For 64 cubic meters the rule says 80, and the truth is about 76.2. Use the derivative for small changes, and solve again for large ones.
+
+*Do you know the function at all?* Sometimes the value comes from a simulation or a measurement. Then the same input gives slightly different results, and differences with a small $h$ measure only noise. Use a large $h$ and averages, or a method without derivatives.
+
+<CommonMistake title="Mistakes with derivatives">
+- *"The derivative is zero, so it is the best point."* It may be a highest point, a saddle, or only the lowest in its neighborhood.
+- *"The derivative is not zero, so it is not the best point."* At a limit it may well be.
+- *Confusing the slope with the value.* A steep slope says that a step helps much, and not that the present value is bad.
+- *Making $h$ too small.*
+- *Walking a long way along the gradient.* It is the best direction only for the first step. A little later, another direction is the steepest.
+</CommonMistake>
+
+## In a product
+
+"What happens if?" is what users ask most, and derivatives answer it without solving again. Beside a plan, show two or three sentences: "One more hour of the machine would bring about 12 USD. One more day of delivery time would save about 40 USD." Say "about", and say for which range you have checked it by solving again.
+
+Do not show a sensitivity where the plan sits on a limit or in a corner without saying so. In a corner there are two of them, one for more and one for less, and they can be very different.
+
+If your product has formulas that users can change, compute the gradients automatically. A formula and a derivative that are maintained separately will sooner or later disagree.
+
+## At the whiteboard
+
+Draw a valley, put a point on its side, and draw the tangent. Then say what you know: the slope at this point, and how it changes.
+
+*What is a derivative, in one sentence?* The rate at which the result changes when I change the input a little, with its unit.
+
+*How do you find the minimum of a smooth function?* I look for points with gradient zero, check the bend there, and compare with the borders of the allowed range. If the function is convex, one such point is enough.
+
+*Why does steepest descent go against the gradient?* The slope along a direction is the dot product with the gradient. For directions of length 1, it is the smallest when the direction is opposite to the gradient.
+
+*When would you use differences, and when automatic differentiation?* Differences for checking and for functions that I cannot look into. Automatic differentiation for everything else, because it is exact and its cost does not grow with the number of variables.
+
+## What to remember
 
 <ChapterSummary>
-- $-\nabla f(x)$ points steepest downhill; $\nabla f(x^*) = 0$ is necessary at smooth unconstrained optima.
-- The **Hessian** $\nabla^2 f(x)$ reveals whether a stationary point is a valley, peak, or saddle.
+- A derivative is a sensitivity: the change of the result for a small change of the input.
+- At a lowest point with room on all sides, all derivatives are zero. The opposite is not true.
+- Close to a point, a smooth function is a line plus half the second derivative times the square of the step. Near the best point, small errors cost very little.
+- The gradient points straight uphill, at a right angle to the lines of equal value.
+- The Hessian matrix describes the bend. Positive definite means a lowest point, and a negative eigenvalue means that some direction leads down.
+- When the data change, the best value reacts as if the plan stayed as it is. That is a shadow price.
+- Differences need a step that is not too small. Automatic differentiation uses the chain rule and is exact up to rounding.
 </ChapterSummary>
-
-<QuickCheck
-  question="At a stationary point x* where grad f(x*) = 0, if the Hessian has eigenvalues +4 and -1, what is x*?"
-  options={["A strict local minimum", "A strict local maximum", "A saddle point"]}
-  correctIndex={2}
-  explanation="Mixed signs (+ and -) in Hessian eigenvalues mean the surface curves upward in one direction and downward in another—a saddle point."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="1D Second-Derivative Test">
-Find and classify the stationary points of $f(x) = x^3 - 3x$.
+<Exercise level="Beginner" title="Three points of a curve">
+Find all points where the derivative of $f(x) = x^3 - 3x$ is zero. Which one is a lowest point? Is it the lowest value of the function?
+
 <ExpandableSolution>
+$f'(x) = 3x^2 - 3$ is zero for $x = 1$ and $x = -1$. The second derivative is $6x$. At 1 it is 6, so the curve bends upward there, and 1 is lower than its neighbors: $f(1) = -2$. At $-1$ it is $-6$, so this is a highest point among its neighbors, with $f(-1) = 2$.
 
-**1. Intuition & What Is Happening**
-Picture walking along the 1-D curve $y = x^3 - 3x$. Locations where the ground goes completely horizontal ($f'(x) = 0$) are **stationary points**. To tell whether a flat spot sits at the bottom of a valley (curving upward, $f'' > 0$) or at the peak of a hill (curving downward, $f'' < 0$), we check the sign of the second derivative $f''(x)$.
-
-**2. Define Every Symbol & Unit**
-- $x \in \mathbb{R}$: scalar decision variable (dimensionless).
-- $f(x) = x^3 - 3x$: smooth cubic objective function on $\mathbb{R}$.
-- $f'(x)$: first derivative (slope); $f''(x)$: second derivative (curvature).
-
-**3. Full Step-by-Step Derivation**
-1. **Compute $f'(x)$ and Solve $f'(x) = 0$ for Stationary Points:**
-   $$f'(x) = \frac{d}{dx}(x^3 - 3x) = 3x^2 - 3$$
-   Set the derivative to zero and factor:
-   $$3x^2 - 3 = 0 \implies 3(x^2 - 1) = 0 \implies 3(x - 1)(x + 1) = 0$$
-   The two stationary points are $x = 1$ and $x = -1$.
-2. **Compute the Second Derivative $f''(x)$:**
-   $$f''(x) = \frac{d}{dx}(3x^2 - 3) = 6x$$
-3. **Classify Each Stationary Point via $f''(x)$:**
-   - **At $x = 1$:**
-     $$f''(1) = 6(1) = 6 > 0 \quad (\text{upward curvature})$$
-     Therefore $x = 1$ is a **strict local minimum**, with value $f(1) = 1^3 - 3(1) = 1 - 3 = -2$.
-   - **At $x = -1$:**
-     $$f''(-1) = 6(-1) = -6 < 0 \quad (\text{downward curvature})$$
-     Therefore $x = -1$ is a **strict local maximum**, with value $f(-1) = (-1)^3 - 3(-1) = -1 + 3 = 2$.
-
-**4. Geometric Picture & Sanity Check**
-- **Local neighborhood check:** Near $x = 1$, $f(0) = 0 > -2$ and $f(2) = 8 - 6 = 2 > -2$, confirming $(1, -2)$ is a valley floor. Near $x = -1$, $f(-2) = -8 + 6 = -2 < 2$ and $f(0) = 0 < 2$, confirming $(-1, 2)$ is a local hilltop.
-- **Local vs. global warning:** Because $f(x) = x^3 - 3x$ grows toward $+\infty$ as $x \to +\infty$ and plunges toward $-\infty$ as $x \to -\infty$ (e.g., $f(-10) = -970 < -2$), **neither** stationary point is a *global* extremum on $\mathbb{R}$.
-
+But the function has no lowest value at all. For $x = -3$ it is $-27 + 9 = -18$, and it falls forever to the left. The test with the second derivative speaks only about the neighborhood.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise label="gradient-and-hessian" level="Intermediate" title="Gradient and Hessian">
-Compute $\nabla f$ and $\nabla^2 f$ for $f(x_1, x_2) = 3x_1^2 + 2x_1 x_2 + x_2^2 - 6x_1$.
+<Exercise label="gradient-and-hessian" level="Intermediate" title="Find the lowest point and prove it">
+Take $f(x_1, x_2) = 3x_1^2 + 2x_1x_2 + x_2^2 - 6x_1$. Find the gradient and the Hessian matrix. Where is the lowest point, and why is there only one?
+
 <ExpandableSolution>
+The gradient is $(6x_1 + 2x_2 - 6, \; 2x_1 + 2x_2)$. The Hessian matrix is $\begin{bmatrix} 6 & 2 \\ 2 & 2 \end{bmatrix}$ everywhere.
 
-**1. Intuition & What Is Happening**
-For a smooth surface in $\mathbb{R}^2$, the **gradient** $\nabla f(x)$ collects the slopes along both coordinate axes into a vector pointing steepest uphill, while the **Hessian** $\nabla^2 f(x)$ collects all second partial derivatives into a symmetric $2 \times 2$ matrix describing the local curvature in every direction.
+*Gradient zero.* The second part gives $x_2 = -x_1$. Then $4x_1 = 6$, so $x_1 = 1.5$ and $x_2 = -1.5$. The value is $6.75 - 4.5 + 2.25 - 9 = -4.5$.
 
-**2. Define Every Symbol & Unit**
-- $x = [x_1, x_2]^T \in \mathbb{R}^2$: vector of two variables (dimensionless).
-- $f(x_1, x_2) = 3x_1^2 + 2x_1 x_2 + x_2^2 - 6x_1$: quadratic scalar function on $\mathbb{R}^2$.
-- $\nabla f(x) \in \mathbb{R}^2$: gradient column vector of first partial derivatives.
-- $\nabla^2 f(x) \in \mathbb{R}^{2 \times 2}$: symmetric Hessian matrix of second partial derivatives.
+*Bend.* The first entry is positive, and the determinant is $12 - 4 = 8$, which is positive too. So the matrix is positive definite, by the test in <Ref to="FND-02" />.
 
-**3. Full Step-by-Step Differentiation**
-1. **Compute First Partial Derivatives to Build $\nabla f(x)$:**
-   - Differentiate with respect to $x_1$ (holding $x_2$ constant):
-     $$\frac{\partial f}{\partial x_1} = \frac{\partial}{\partial x_1}(3x_1^2) + \frac{\partial}{\partial x_1}(2x_1 x_2) + \frac{\partial}{\partial x_1}(x_2^2) - \frac{\partial}{\partial x_1}(6x_1) = 6x_1 + 2x_2 + 0 - 6 = 6x_1 + 2x_2 - 6$$
-   - Differentiate with respect to $x_2$ (holding $x_1$ constant):
-     $$\frac{\partial f}{\partial x_2} = \frac{\partial}{\partial x_2}(3x_1^2) + \frac{\partial}{\partial x_2}(2x_1 x_2) + \frac{\partial}{\partial x_2}(x_2^2) - \frac{\partial}{\partial x_2}(6x_1) = 0 + 2x_1 + 2x_2 - 0 = 2x_1 + 2x_2$$
-   Assemble the gradient vector:
-   $$\nabla f(x) = \begin{bmatrix} \frac{\partial f}{\partial x_1} \\[4pt] \frac{\partial f}{\partial x_2} \end{bmatrix} = \begin{bmatrix} 6x_1 + 2x_2 - 6 \\ 2x_1 + 2x_2 \end{bmatrix}$$
-2. **Compute All Four Second Partial Derivatives to Build $\nabla^2 f(x)$:**
-   - $H_{11} = \frac{\partial^2 f}{\partial x_1^2} = \frac{\partial}{\partial x_1}(6x_1 + 2x_2 - 6) = 6$
-   - $H_{12} = \frac{\partial^2 f}{\partial x_1 \partial x_2} = \frac{\partial}{\partial x_2}(6x_1 + 2x_2 - 6) = 2$
-   - $H_{21} = \frac{\partial^2 f}{\partial x_2 \partial x_1} = \frac{\partial}{\partial x_1}(2x_1 + 2x_2) = 2$
-   - $H_{22} = \frac{\partial^2 f}{\partial x_2^2} = \frac{\partial}{\partial x_2}(2x_1 + 2x_2) = 2$
-   Assemble the Hessian matrix:
-   $$\nabla^2 f(x) = \begin{bmatrix} 6 & 2 \\ 2 & 2 \end{bmatrix}$$
-
-**4. Geometric Picture & Sanity Check**
-- **Symmetry check:** Mixed partial derivatives match ($H_{12} = 2 = H_{21}$), confirming the Hessian is symmetric ($H = H^T$).
-- **Matrix quadratic form check:** With $Q = \begin{bmatrix} 6 & 2 \\ 2 & 2 \end{bmatrix}$ and $c = \begin{bmatrix} -6 \\ 0 \end{bmatrix}$, expand $\frac{1}{2} x^T Q x + c^T x$:
-  $$\frac{1}{2}\begin{bmatrix} x_1 & x_2 \end{bmatrix}\begin{bmatrix} 6 & 2 \\ 2 & 2 \end{bmatrix}\begin{bmatrix} x_1 \\ x_2 \end{bmatrix} - 6x_1 = \frac{1}{2}(6x_1^2 + 4x_1 x_2 + 2x_2^2) - 6x_1 = 3x_1^2 + 2x_1 x_2 + x_2^2 - 6x_1$$
-  Every coefficient matches identically, and because $Q$ is constant, the surface has uniform curvature everywhere!
-
+*Why only one, and why the lowest anywhere?* The second derivatives are constant. So Taylor's formula has no unknown point $z$ in it, and for every step $d$ from the point, $f$ grows by exactly half of $d^THd$. This is positive for all $d \ne 0$, however long the step is.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Directional Derivative">
-At $x = (1, 2)$, $\nabla f(1, 2) = [3, 4]^T$. Compute the directional derivative along $d = [0.6, 0.8]^T$.
+<Exercise level="Intermediate" title="Which way to walk?">
+At some point the gradient is $(3, 4)$. What is the slope in the direction $(0.6, 0.8)$? In the direction $(1, 0)$? In which direction does nothing change? A step of length 0.1 is allowed. By how much can the value fall, roughly?
+
 <ExpandableSolution>
+In the direction $(0.6, 0.8)$ it is $1.8 + 3.2 = 5$. That is the length of the gradient, $\sqrt{9 + 16} = 5$, so it is the steepest way up. In the direction $(1, 0)$ the slope is 3.
 
-**1. Intuition & What Is Happening**
-Think of standing at $x = (1, 2)$ on a smooth hillside where the steepest uphill arrow is $\nabla f(1, 2) = [3, 4]^T$, and taking a unit step in direction $d = [0.6, 0.8]^T$. The **directional derivative** $D_d f$ measures your exact rate of climb per unit distance walked along $d$—computed as the projection (dot product) of the gradient onto $d$.
+Nothing changes at a right angle to the gradient, along $(0.8, -0.6)$ or its opposite: $3 \times 0.8 - 4 \times 0.6 = 0$.
 
-**2. Define Every Symbol & Unit**
-- $x = (1, 2)^T \in \mathbb{R}^2$: evaluation point.
-- $\nabla f(1, 2) = [3, 4]^T \in \mathbb{R}^2$: gradient vector at $(1, 2)$.
-- $d = [0.6, 0.8]^T \in \mathbb{R}^2$: step direction vector.
-- $D_d f(x) = \nabla f(x)^T d$: directional derivative along unit vector $d$.
-
-**3. Full Step-by-Step Calculation**
-1. **Verify $d$ Is a Unit Vector ($\|d\|_2 = 1$):**
-   Directional derivatives require unit length so the rate is measured *per unit step*:
-   $$\|d\|_2 = \sqrt{0.6^2 + 0.8^2} = \sqrt{0.36 + 0.64} = \sqrt{1.00} = 1$$
-   Yes, $d$ is a unit vector!
-2. **Compute the Dot Product $\nabla f(1, 2)^T d$:**
-   $$D_d f(1, 2) = \begin{bmatrix} 3 & 4 \end{bmatrix} \begin{bmatrix} 0.6 \\ 0.8 \end{bmatrix} = (3)(0.6) + (4)(0.8) = 1.8 + 3.2 = 5.0$$
-3. **Check Alignment via $\|\nabla f\|_2 \cos\theta$:**
-   Compute $\|\nabla f(1, 2)\|_2 = \sqrt{3^2 + 4^2} = \sqrt{9 + 16} = \sqrt{25} = 5$. Notice:
-   $$\frac{\nabla f(1, 2)}{\|\nabla f(1, 2)\|_2} = \frac{1}{5} \begin{bmatrix} 3 \\ 4 \end{bmatrix} = \begin{bmatrix} 0.6 \\ 0.8 \end{bmatrix} = d$$
-   So $d$ is **parallel** to $\nabla f(1, 2)$ ($\theta = 0^\circ$, $\cos\theta = 1$), giving $D_d f = 5 \cos(0^\circ) = 5.0$.
-
-**4. Geometric Picture & Sanity Check**
-- By Cauchy–Schwarz, $|D_u f(1, 2)| \le \|\nabla f(1, 2)\|_2 \|u\|_2 = 5$ for every unit direction $u$.
-- Because $D_d f(1, 2) = +5.0$ hits that upper bound, $d = [0.6, 0.8]^T$ is the **steepest ascent** direction, $-d = [-0.6, -0.8]^T$ gives $D_{-d} f = -5.0$ (**steepest descent**), and any orthogonal vector such as $[-0.8, 0.6]^T$ gives $0$ (walking level along a contour).
-
+The value falls the most in the direction $(-0.6, -0.8)$, with the slope $-5$. A step of 0.1 lowers it by about 0.5. It is not exact, because the slope changes on the way. The error is about half the bend in this direction times $0.1^2$.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Quadratic Taylor Approximation">
-Write the second-order Taylor approximation of $f(x) = e^x$ around $x_0 = 0$.
+<Exercise level="Intermediate" title="A parabola for the exponential function">
+Find the parabola that fits $e^x$ at $x = 0$. How good is it at 0.1 and at 1? Give a bound for the error at 0.1 with the formula, and explain why the parabola is useless at 5.
+
 <ExpandableSolution>
+All derivatives of $e^x$ are $e^x$, and at 0 they are 1. So the parabola is $1 + x + x^2/2$.
 
-**1. Intuition & What Is Happening**
-Curved nonlinear functions like $e^x$ are hard to minimize directly in closed form, whereas parabolas are effortless. The second-order Taylor approximation replaces $f(x) = e^x$ near $x_0 = 0$ with the unique parabola that shares the exact same height, slope, and curvature at $x_0 = 0$.
+At 0.1 it gives 1.105, and the true value is about 1.10517. At 1 it gives 2.5 instead of 2.718.
 
-**2. Define Every Symbol & Unit**
-- $x \in \mathbb{R}$: scalar evaluation point; $x_0 = 0$: center of expansion; $d = x - x_0 = x$: displacement from $x_0$.
-- $f(x) = e^x$: target function.
-- $T_2(x)$: second-order Taylor polynomial around $x_0 = 0$:
-  $$T_2(x) = f(x_0) + f'(x_0)(x - x_0) + \frac{1}{2} f''(x_0)(x - x_0)^2$$
+*Bound.* The proof of Taylor's formula can be continued by one more term, and then the error is $\frac{1}{6}f'''(z)h^3$. For $h = 0.1$ this is at most $\frac{1}{6} \times 1.11 \times 0.001 \approx 0.000185$. The true error is about 0.000171.
 
-**3. Full Step-by-Step Derivation**
-1. **Compute $f$ and Its First Two Derivatives, Evaluated at $x_0 = 0$:**
-   Since $\frac{d}{dx}(e^x) = e^x$:
-   - Height: $f(0) = e^0 = 1$
-   - First derivative (slope): $f'(x) = e^x \implies f'(0) = e^0 = 1$
-   - Second derivative (curvature): $f''(x) = e^x \implies f''(0) = e^0 = 1$
-2. **Substitute into <Ref to="#taylor" /> in 1D:**
-   With $x_0 = 0$ and $d = x - 0 = x$:
-   $$f(x) \approx T_2(x) = 1 + (1)x + \frac{1}{2}(1)x^2 = 1 + x + \frac{1}{2} x^2$$
-3. **Verify Derivative Matching at $x_0 = 0$:**
-   - $T_2(0) = 1 + 0 + 0 = 1 = f(0)$
-   - $T_2'(x) = 1 + x \implies T_2'(0) = 1 = f'(0)$
-   - $T_2''(x) = 1 \implies T_2''(0) = 1 = f''(0)$
-
-**4. Geometric Picture & Sanity Check**
-- **Numerical accuracy check near $0$:** At $x = 0.1$, the exact value is $e^{0.1} \approx 1.105171$, while the quadratic Taylor model gives:
-  $$T_2(0.1) = 1 + 0.1 + \frac{1}{2}(0.1)^2 = 1 + 0.1 + 0.005 = 1.105$$
-  The approximation error is only $0.000171$ (roughly $x^3 / 6 \approx 0.000167$).
-- Because $T_2''(x) = 1 > 0$, this local quadratic model is strictly convex, mirroring the upward curvature of $e^x$.
-
+At 5 the parabola gives 18.5, and the true value is about 148.4. The error grows with the third power of the distance, and the third derivative grows too. A model that fits here says little about there.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Positive Definiteness of Hessian">
-Using Sylvester's criterion on <Ref to="#gradient-and-hessian" />'s Hessian $\begin{bmatrix} 6 & 2 \\ 2 & 2 \end{bmatrix}$, prove $f$ has a unique global minimum and find it.
+<Exercise level="Advanced" title="Another shape, another price">
+The bottom of the tank costs twice as much per square meter as the walls, because it must be thicker. For a square bottom with side $x$ and a volume $V$, the cost is $C(x) = 2x^2 + 4V/x$. Find the best $x$ for $V = 32$. How do the side and the cost react to one more cubic meter?
+
 <ExpandableSolution>
+$C'(x) = 4x - 4V/x^2 = 0$ gives $x^3 = V$. For $V = 32$ this is $x \approx 3.175$ meters. The bottom is smaller than before, which makes sense, since it is more expensive. The height is $32/3.175^2 \approx 3.175$ meters. The tank is a cube. The cost is $2 \times 10.079 + 128/3.175 \approx 60.5$.
 
-**1. Intuition & What Is Happening**
-In <Ref to="#gradient-and-hessian" /> we computed the gradient and constant Hessian of $f(x_1, x_2) = 3x_1^2 + 2x_1 x_2 + x_2^2 - 6x_1$. Now we prove two decisive facts: (1) Sylvester's criterion shows the Hessian curves strictly upward in *every* direction (so $f$ is a strict bowl with at most one minimum), and (2) setting $\nabla f = 0$ locates the exact bottom of that bowl!
+*The side.* From $x = V^{1/3}$, the derivative is $\frac{1}{3}V^{-2/3} \approx 0.033$ meters per cubic meter. With the theorem: $g = 4x - 4V/x^2$ has $g_V = -4/x^2 \approx -0.397$ and $g_x = 4 + 8V/x^3 = 12$. The quotient is again 0.033.
 
-**2. Define Every Symbol & Unit**
-- $f(x_1, x_2) = 3x_1^2 + 2x_1 x_2 + x_2^2 - 6x_1$ on $\mathbb{R}^2$.
-- $\nabla f(x) = \begin{bmatrix} 6x_1 + 2x_2 - 6 \\ 2x_1 + 2x_2 \end{bmatrix}$ and $H = \nabla^2 f(x) = \begin{bmatrix} 6 & 2 \\ 2 & 2 \end{bmatrix}$ (from <Ref to="#gradient-and-hessian" />).
-- $\Delta_k$: $k$-th leading principal minor of $H$ (determinant of the top-left $k \times k$ block).
-- $x^* = (x_1^*, x_2^*)^T \in \mathbb{R}^2$: stationary point where $\nabla f(x^*) = 0$.
-
-**3. Full Step-by-Step Proof & Computation**
-1. **Apply Sylvester's Criterion to Prove $H \succ 0$:**
-   A symmetric matrix $H$ is **positive definite** ($H \succ 0$) if and only if every leading principal minor is strictly positive:
-   - First leading principal minor ($\Delta_1$, top-left $1 \times 1$ entry):
-     $$\Delta_1 = \det([6]) = 6 > 0$$
-   - Second leading principal minor ($\Delta_2$, full $2 \times 2$ determinant):
-     $$\Delta_2 = \det \begin{bmatrix} 6 & 2 \\ 2 & 2 \end{bmatrix} = (6)(2) - (2)(2) = 12 - 4 = 8 > 0$$
-   Because $\Delta_1 = 6 > 0$ and $\Delta_2 = 8 > 0$, Sylvester's criterion proves $H \succ 0$ everywhere on $\mathbb{R}^2$. Hence $f$ is **strictly convex**, guaranteeing that any point with $\nabla f(x^*) = 0$ is the **unique global minimum**.
-   *(Eigenvalue cross-check: $\lambda^2 - \text{tr}(H)\lambda + \det(H) = \lambda^2 - 8\lambda + 8 = 0 \implies \lambda = 4 \pm 2\sqrt{2} > 0$, since $2\sqrt{2} \approx 2.828 < 4$.)*
-2. **Solve $\nabla f(x^*) = 0$ Step by Step:**
-   $$\begin{cases} 6x_1 + 2x_2 - 6 = 0 \\ 2x_1 + 2x_2 = 0 \end{cases}$$
-   - From the second equation: $2x_2 = -2x_1 \implies x_2 = -x_1$.
-   - Substitute $x_2 = -x_1$ into the first equation:
-     $$6x_1 + 2(-x_1) - 6 = 0 \implies 4x_1 = 6 \implies x_1^* = \frac{6}{4} = \frac{3}{2} = 1.5$$
-   - Back-substitute to find $x_2^*$:
-     $$x_2^* = -x_1^* = -1.5$$
-   So the unique global minimum is $x^* = (1.5, -1.5)$.
-3. **Evaluate the Minimum Objective Value $f(x^*)$:**
-   $$f(1.5, -1.5) = 3(1.5)^2 + 2(1.5)(-1.5) + (-1.5)^2 - 6(1.5) = 6.75 - 4.5 + 2.25 - 9 = -4.5$$
-
-**4. Geometric Picture & Sanity Check**
-- **Gradient check at $(1.5, -1.5)$:** $\nabla f(1.5, -1.5) = [6(1.5) + 2(-1.5) - 6,\; 2(1.5) + 2(-1.5)]^T = [9 - 3 - 6,\; 3 - 3]^T = [0, 0]^T$.
-- **Sum-of-squares check (completing the square):** Notice $f(x_1, x_2) = -4.5 + 2(x_1 - 1.5)^2 + (x_1 + x_2)^2$. Both squared terms are $\ge 0$ everywhere and vanish simultaneously *only* at $x_1 = 1.5, x_2 = -1.5$! Its contours are tilted ellipses centered at $(1.5, -1.5)$ with global bottom $-4.5$.
-
+*The cost.* Hold $x$ fixed and take the derivative by $V$: $4/x \approx 1.26$. One more cubic meter costs about 1.26 units. We did not need to know how the side changes.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="FND-06" /> says when a lowest point nearby is the lowest anywhere.
+- <Ref to="NLP-02" /> and <Ref to="NLP-03" /> turn gradients into algorithms.
+- <Ref to="NLP-05" /> explains what happens at limits.
+- <Ref to="LP-09" /> asks how the best plan reacts to its data when everything is straight.

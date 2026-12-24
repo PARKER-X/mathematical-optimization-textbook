@@ -147,6 +147,7 @@ The interactives do not contain answers. They compute them with the algorithms i
 | `presolve.ts` | A smaller problem with the same best value, one reduction at a time |
 | `elimination.ts` | The entries that appear when a sparse matrix is eliminated in a given order |
 | `penalty.ts` | The big-M problem of a problem, and its best plan for every size of the penalty |
+| `contour.ts` | Lines of equal value of a function of two variables, for drawing |
 | `cost-curve.ts` | The best plan and value of a problem as one cost, or a mix of costs, changes |
 | `value-curve.ts` | How the best value changes with one right-hand side, and over which range a shadow price holds |
 | `dual.ts` | The dual of any problem, also with variables that may be negative, and which parts make up the gap between a plan and prices |

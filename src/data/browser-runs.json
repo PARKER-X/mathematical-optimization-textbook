@@ -71,6 +71,21 @@
         "scipy"
       ]
     },
+    "calculus-for-optimization/autodiff.py": {
+      "of": "9756395b687785d6",
+      "needs": []
+    },
+    "calculus-for-optimization/differences.py": {
+      "of": "531671b661926f80",
+      "needs": []
+    },
+    "calculus-for-optimization/with_scipy.py": {
+      "of": "484e28e6558f6b61",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
     "case-studies-energy-and-portfolio/battery.py": {
       "of": "c0c904f71fcbca90",
       "needs": [

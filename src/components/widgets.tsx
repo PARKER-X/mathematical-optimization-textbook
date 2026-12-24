@@ -33,6 +33,7 @@ export const ColumnReachViz = dynamic(() => import("./math-viz/ColumnReachViz").
 export const MatrixDirectionViz = dynamic(() => import("./math-viz/MatrixDirectionViz").then((file) => file.MatrixDirectionViz));
 export const PolyhedronViz = dynamic(() => import("./math-viz/PolyhedronViz").then((file) => file.PolyhedronViz));
 export const MixtureViz = dynamic(() => import("./math-viz/MixtureViz").then((file) => file.MixtureViz));
+export const SurfaceModelViz = dynamic(() => import("./math-viz/SurfaceModelViz").then((file) => file.SurfaceModelViz));
 /** Shown by FieldMap in ./mdx, which knows the addresses of the chapters */
 export const FieldMapViz = dynamic(() => import("./math-viz/FieldMapViz").then((file) => file.FieldMapViz));
 export const TryAPlanViz = dynamic(() => import("./math-viz/TryAPlanViz").then((file) => file.TryAPlanViz));
