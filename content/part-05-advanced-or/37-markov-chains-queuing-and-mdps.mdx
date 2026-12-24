@@ -1,282 +1,458 @@
 ---
 id: STO-01
-title: "Markov Chains, Queuing Theory & MDPs"
+title: "Forget the Start, Decide Each Week"
 slug: "markov-chains-queuing-and-mdps"
-description: "Discrete-Time Markov Chains (P^n, steady-state pi*P = pi, absorbing chains (I-Q)^(-1)), Queuing Theory (Little's Law, M/M/1, M/M/c Erlang-C staffing, M/G/1 Pollaczek-Khinchine variance trap), and Markov Decision Processes (Bellman optimality, Value Iteration, Policy Iteration, and LP Dual formulation)."
+description: "Customers come, pay, doubt and leave. Machines get worse. Each step is chance, and still the long run can be computed exactly. Then we add decisions, and find a best rule for a future that never ends."
 learningObjectives:
-  - "Compute n-step distributions, stationary distributions, and absorbing fundamental matrices (I - Q)^(-1) for Discrete-Time Markov Chains."
-  - "Apply Little's Law, M/M/1, M/M/c (Erlang-C), and Pollaczek-Khinchine (M/G/1) formulas to size queues and diagnose service-time variance."
-  - "Solve infinite-horizon discounted Markov Decision Processes via Value Iteration, Policy Iteration, and Dual Linear Programming."
+  - "Describe a system that changes by chance with a table of moves, and compute where it is after any number of steps."
+  - "Find the long-run shares, and say when they do not depend on the start."
+  - "Compute how long a process lasts and how it ends."
+  - "Find the best rule for a decision that comes back every week, in three ways."
 prerequisites:
   - "[[DYN-01|title]]"
   - "[[LP-05|title]]"
 ---
 
-## 1. Discrete-Time Markov Chains (DTMCs)
+## A thousand customers
 
-When a system transitions probabilistically between discrete states $\mathcal{S} = \{1, \dots, n\}$ without memory of earlier history beyond its current state, it forms a **Discrete-Time Markov Chain (DTMC)**:
+An online service has 1,000 new customers. Each month, each of them is in one of three states: on *trial*, *paying*, or *at risk* because they hardly use it. Nobody knows what a single customer will do. But the company has watched many of them, and it knows these chances:
+
+| from, to | trial | paying | at risk |
+| --- | --- | --- | --- |
+| trial | 0.5 | 0.4 | 0.1 |
+| paying | 0 | 0.8 | 0.2 |
+| at risk | 0.2 | 0.3 | 0.5 |
+
+A customer on trial is still on trial next month with the chance 0.5, pays with 0.4, and is at risk with 0.1. Each row adds up to 1, because everybody must be somewhere. (A customer at risk may get a new trial.)
+
+How many of them will pay in a year?
+
+The table makes one strong claim. *Where you go next depends only on where you are,* and not on how you got there. Such a system is a **Markov chain**. It is the same idea as in <Ref to="DYN-01" />: the state remembers all that the future needs.
+
+## One month after the other
+
+All 1,000 start on trial. After one month, there are 500 on trial, 400 paying and 100 at risk.
+
+And after two? The customers on trial come from two places: half of the 500, and 0.2 of the 100. That is $250 + 20 = 270$. So the rule is: *for each state, add up what arrives from everywhere.* If $x$ is the row of shares and $P$ is the table, the next row is
 
 $$
-\Pr(X_{t+1} = j \mid X_t = i, X_{t-1}, \dots, X_0) = \Pr(X_{t+1} = j \mid X_t = i) = P_{ij}.
+x_{\text{next}} = x P, \qquad \text{and after } n \text{ months} \quad x P^n.
 $$
 
-Each row of the transition matrix $P \in [0, 1]^{n \times n}$ sums to $1$. By the **Chapman-Kolmogorov equations**, the $k$-step transition probabilities are simply the matrix power **$P^k$**, and an initial distribution row vector $\pi^{(0)}$ evolves as $\pi^{(k)} = \pi^{(0)} P^k$.
+<ChainViz />
 
-### State Classification & Stationary Distribution ($\pi P = \pi$)
-- **Transient vs. Recurrent:** A state $i$ is *recurrent* if the chain is guaranteed to return to $i$ with probability $1$, and *transient* if there is a positive probability of never returning.
-- **Ergodic Chains (Irreducible & Aperiodic):** If a finite chain is **irreducible** (every state can reach every other state) and **aperiodic** (not locked in fixed-length cycles), then $\lim_{k \to \infty} P^k$ converges to identical rows $\pi$, the unique **steady-state distribution**:
+After about ten months, the shares do not change anymore: 10.8% trial, 62.2% paying and 27.0% at risk. *And the start does not matter.* A thousand paying customers end in the same way.
 
-<EquationBlock
-  tex="\pi P = \pi, \qquad \sum_{i \in \mathcal{S}} \pi_i = 1, \qquad \pi_i \ge 0"
-  caption="Stationary balance equations for a Discrete-Time Markov Chain (unique when irreducible; limiting rows of P^k when also aperiodic)."
-/>
+Do not misread this. The people still move, every month. But in each state, as many arrive as leave.
 
-- **Periodic vs. Reducible Chains:** If a finite chain is irreducible but **periodic** (e.g., $P = \begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$), $P^k$ oscillates forever instead of converging, yet a **unique** stationary distribution $\pi$ ($\pi = [0.5, 0.5]$) still solves $\pi P = \pi,\; \sum_i \pi_i = 1$ as the long-run time-average occupancy. Conversely, if a chain is **reducible** (multiple closed communicating classes), stationary distributions are **not unique**—any convex combination of the stationary distributions of those closed classes satisfies $\pi P = \pi$.
+## The long run, from equations
 
-<WorkedExample title="3-State SaaS Customer Lifecycle Steady State">
-#### 1. Transition Matrix
-Every month, a user moves among `Trial (0)`, `Active Paid (1)`, and `At-Risk (2)` with matrix:
+If the shares $\pi$ do not change, then $\pi = \pi P$. So we do not need to wait for many months. We can solve equations.
+
+<WorkedExample label="customers" title="The long run by hand">
+*Trial:* half of them stay, and 0.2 of those at risk arrive.
+
 $$
-P = \begin{bmatrix}
-0.5 & 0.4 & 0.1 \\
-0.0 & 0.8 & 0.2 \\
-0.2 & 0.3 & 0.5
-\end{bmatrix}.
+\pi_T = 0.5\, \pi_T + 0.2\, \pi_R \quad\Rightarrow\quad \pi_R = 2.5\, \pi_T.
 $$
 
-#### 2. Solving $\pi P = \pi$ with $\pi_0 + \pi_1 + \pi_2 = 1$
-1. Column 0 balance: $0.5 \pi_0 + 0.2 \pi_2 = \pi_0 \implies 0.5 \pi_0 = 0.2 \pi_2 \implies \pi_2 = 2.5 \pi_0$.
-2. Column 1 balance: $0.4 \pi_0 + 0.8 \pi_1 + 0.3 \pi_2 = \pi_1 \implies 0.2 \pi_1 = 0.4 \pi_0 + 0.3(2.5 \pi_0) = 1.15 \pi_0 \implies \pi_1 = 5.75 \pi_0$.
-3. Normalization: $(1 + 5.75 + 2.5)\pi_0 = 9.25 \pi_0 = 1 \implies \pi_0 = \frac{4}{37} \approx \mathbf{10.81\%}$, $\pi_1 = \frac{23}{37} \approx \mathbf{62.16\%}$, $\pi_2 = \frac{10}{37} \approx \mathbf{27.03\%}$.
-In the long run, $62.16\%$ of accounts sit in `Active Paid` regardless of initial sign-up mix!
+*Paying:* 0.8 of them stay, and others arrive.
+
+$$
+\begin{aligned}
+\pi_P &= 0.4\, \pi_T + 0.8\, \pi_P + 0.3\, \pi_R \\
+0.2\, \pi_P &= 0.4\, \pi_T + 0.75\, \pi_T = 1.15\, \pi_T \\
+\pi_P &= 5.75\, \pi_T.
+\end{aligned}
+$$
+
+*Together they are everybody:* $(1 + 5.75 + 2.5)\, \pi_T = 9.25\, \pi_T = 1$. So $\pi_T = 0.108$, $\pi_P = 0.622$ and $\pi_R = 0.270$.
+
+The third equation, for "at risk", says nothing new. One equation always follows from the others. That is why we need the sum.
 </WorkedExample>
 
-### Absorbing Markov Chains & the Fundamental Matrix $(I - Q)^{-1}$
-When a DTMC has $r$ **absorbing states** ($P_{ii} = 1$)—such as `Converted` and `Churned`—and $t$ **transient states**, reorder states so $P$ takes canonical block form:
+The program does it in three ways: many months, the equations, and one single customer who is watched for a very long time.
+
+<PythonCode file="chain.py" />
+
+*The last line is remarkable.* The share of customers who pay today is also the share of *time* that one customer pays. You can learn about the crowd from one person, if you watch long enough.
+
+## Why the start is forgotten
+
+<Theorem label="forget" title="One long run">
+Suppose there is a number of steps $m$ and a state that can be reached in exactly $m$ steps from every state. Then the shares settle down to the same values from every start.
+</Theorem>
+
+<Proof>
+Take two customers, Ann and Ben, who start in different states. Each of them moves by chance with the table $P$. As soon as they meet in one state, let Ben copy every move of Ann. For Ben this changes nothing: his moves still have the right chances.
+
+In the customer chain, two months are enough to reach "paying" from anywhere, with a chance of at least 0.47. So both of them are there at once with a chance of at least $0.47^2 = 0.22$, wherever they were before. In every two months, they fail to meet with a chance of at most 0.78. After two years, they have not met with a chance of at most $0.78^{12} = 0.05$, and this goes to zero.
+
+Once they have met, they are always in the same state. So the shares of Ann and Ben become equal, and the start is forgotten. The same argument works for any chain with such a state.
+
+*Why do the shares settle at all?* Let Ben start where Ann is after one month. Then Ben's shares after $n$ months are Ann's after $n + 1$. We just saw that the two become equal, and the difference shrinks at least by a fixed factor every $m$ steps. So Ann's shares stop changing.
+</Proof>
+
+*When does it fail?* Look at the other two worlds in the figure.
+
+- **It swings.** From day to night and back. The shares jump forever, although half and half would stay as it is. A chain with such a rhythm is called **periodic**.
+- **It falls apart.** On separate islands, nobody can reach the others. Each island has its own long run, and the start decides which one you see.
+
+If every state can be reached from every other one, and there is no rhythm, a chain with finitely many states has one long run.
+
+## How will it end?
+
+Many processes stop. A user of a new app is *new* or *trying it out*, and in the end they buy or they are gone. Each week:
+
+| from, to | new | trying | buys | gone |
+| --- | --- | --- | --- | --- |
+| new | 0.4 | 0.3 | 0.20 | 0.10 |
+| trying | 0.1 | 0.6 | 0.25 | 0.05 |
+
+Now the long run is boring: at some time, everybody has bought or is gone. We ask other questions. *How long does it take? How many buy?*
+
+<WorkedExample label="funnel" title="Two short systems of equations">
+Let $b_N$ and $b_T$ be the chances to buy in the end, from "new" and from "trying". Look one week ahead:
 
 $$
-P = \begin{bmatrix} Q & R \\ \mathbf{0} & I_r \end{bmatrix},
+\begin{aligned}
+b_N &= 0.20 + 0.4\, b_N + 0.3\, b_T \\
+b_T &= 0.25 + 0.1\, b_N + 0.6\, b_T
+\end{aligned}
 $$
 
-where $Q \in \mathbb{R}^{t \times t}$ tracks transient-to-transient moves and $R \in \mathbb{R}^{t \times r}$ tracks transient-to-absorbing transitions. Because every transient state eventually enters an absorbing state with probability $1$, the **spectral radius** of $Q$ satisfies **$\rho(Q) < 1$** (so $Q^k \to \mathbf{0}$ as $k \to \infty$), guaranteeing that $I - Q$ is invertible and the Neumann series $I + Q + Q^2 + \dots$ converges to the **Fundamental Matrix**:
+From the first, $b_T = 2\, b_N - \frac{2}{3}$. Put into the second, $0.4\, b_T = 0.25 + 0.1\, b_N$ gives $0.7\, b_N = 0.5167$. So $b_N = 0.738$ and $b_T = 0.810$.
 
-<EquationBlock
-  tex="N = I + Q + Q^2 + \dots = (I - Q)^{-1}, \qquad \mathbf{t} = N \mathbf{1}, \qquad B = N R"
-  caption="Fundamental Matrix N (expected visits to j starting from i), expected steps to absorption t, and absorption probabilities B."
-/>
+*The time* works in the same way. Each week counts 1:
 
-<WorkedExample title="Onboarding Funnel Absorption Analysis">
-Let transient states be `Onboarding (0)` and `Engaged Trial (1)`, and absorbing outcomes be `Converted (2)` and `Churned (3)`:
 $$
-Q = \begin{bmatrix} 0.4 & 0.3 \\ 0.1 & 0.6 \end{bmatrix}, \qquad
-R = \begin{bmatrix} 0.20 & 0.10 \\ 0.25 & 0.05 \end{bmatrix}.
+\begin{aligned}
+t_N &= 1 + 0.4\, t_N + 0.3\, t_T \\
+t_T &= 1 + 0.1\, t_N + 0.6\, t_T
+\end{aligned}
 $$
-1. Compute $I - Q = \begin{bmatrix} 0.6 & -0.3 \\ -0.1 & 0.4 \end{bmatrix}$ with $\det(I - Q) = 0.24 - 0.03 = 0.21$.
-2. Invert:
-   $$N = (I - Q)^{-1} = \frac{1}{0.21} \begin{bmatrix} 0.4 & 0.3 \\ 0.1 & 0.6 \end{bmatrix} = \begin{bmatrix} 1.9048 & 1.4286 \\ 0.4762 & 2.8571 \end{bmatrix}.$$
-3. **Expected lifetime before exit:** Both starting states average $1.9048 + 1.4286 = \mathbf{3.333\text{ weeks}}$ ($0.4762 + 2.8571 = 3.333$) before converting or churning.
-4. **Conversion vs. Churn odds ($B = N R$):**
 
-   $$
-   B = \begin{bmatrix} 1.9048 & 1.4286 \\ 0.4762 & 2.8571 \end{bmatrix} \begin{bmatrix} 0.20 & 0.10 \\ 0.25 & 0.05 \end{bmatrix} = \begin{bmatrix} \mathbf{0.7381} & 0.2619 \\ \mathbf{0.8095} & 0.1905 \end{bmatrix}.
-   $$
-
-   An `Onboarding` user converts with probability **$73.81\%$** (and an `Engaged Trial` user converts with **$80.95\%$**).
+Both are $3.33$ weeks. You can check it: from both states, the chance to stop in a week is 0.3, and $1/0.3 = 3.33$.
 </WorkedExample>
 
----
+The trick is worth remembering. *Do not add up all possible stories. Ask what one step changes.* It is called **first-step analysis**.
 
-## 2. Queuing Theory & Operational Congestion
-
-From call-center staffing and hospital ER triage to Kubernetes API request queues, **Queuing Theory** explains why congestion explodes nonlinearly long before $100\%$ utilization. This section lists the main formulas. <Ref to="STO-03" /> derives them from the beginning.
-
-### Little's Law ($L = \lambda W$)
-John Little (1961) proved a law that needs **no assumption about the shape of any distribution**. It holds for any arrival process, service time distribution or queue discipline, as long as the system is in steady state and the three averages are finite<Cite source="little-1961" />:
-
-<EquationBlock
-  tex="L = \lambda W, \qquad L_q = \lambda W_q, \qquad W = W_q + \mathbb{E}[S]"
-  caption="Little's Law relating mean number in system (L), arrival rate (lambda), and mean sojourn time (W)."
-/>
-
-### Kendall's $A/S/c$ Queuing Notation
-Queues are compactly classified using **Kendall's notation $A/S/c$**<Cite source="kendall-1953" />:
-- **$A$** specifies the inter-arrival time distribution ($M$ = Markovian/memoryless Poisson arrivals, $D$ = Deterministic, $G$ = General).
-- **$S$** specifies the service time distribution ($M$ = Exponential, $D$ = Deterministic, $G$ = General).
-- **$c$** specifies the number of identical parallel servers ($1, 2, \dots, c$).
-
-### $M/M/1$ Single-Server Queue (Poisson Arrivals, Exponential Service)
-For Poisson arrivals at rate $\lambda$, Exponential service at rate $\mu$ ($\mathbb{E}[S] = 1/\mu$), and utilization $\rho = \lambda / \mu < 1$:
+For large chains, one matrix answers everything. Let $Q$ hold the moves between the states that are not the end. The expected number of visits to each state is $1$ for the start, plus the visits after one step, after two, and so on:
 
 $$
-L = \frac{\rho}{1 - \rho}, \qquad L_q = \frac{\rho^2}{1 - \rho}, \qquad W = \frac{1}{\mu - \lambda}, \qquad W_q = \frac{\rho}{\mu - \lambda}.
+N = I + Q + Q^2 + Q^3 + \dots = (I - Q)^{-1}.
 $$
 
-**The Hockey-Stick Utilization Trap:** At $\rho = 0.50$, mean system size is $L = 1$ job; at $\rho = 0.75$ ($\lambda = 18/\text{hr}, \mu = 24/\text{hr}$), $L = 3$, $L_q = 2.25$, $W = 10\text{ min}$, and $W_q = 7.5\text{ min}$; push utilization to $\rho = 0.95$, and $L$ explodes to **$19$ jobs**—nearly $20\times$ higher than $\rho = 0.50$!
+Its row sums are the times. And $N$ times the table of the last moves gives the chances for each end.
 
-### $M/M/c$ & Erlang-C SaaS Staffing
-When $c$ identical agents serve a shared queue (offered traffic $a = \lambda / \mu$, per-agent utilization $\rho = \frac{\lambda}{c\mu} < 1$), an arriving customer waits if and only if all $c$ servers are busy, governed by the **Erlang-C probability**<Cite source="mactutor-erlang" />:
+<PythonCode file="funnel.py" />
+
+*The last two lines are a business decision.* You can win 5 more of 100 users per week, either early or late. Early is better here, 83.3% against 81.0%, because new users spend 1.9 weeks as "new" and only 1.4 weeks as "trying". Fix the step that people spend the most time in.
+
+## Chance without steps
+
+Phone calls do not come once a month. They come at any moment. How can we describe that?
+
+Cut an hour into 60 minutes. Suppose 3 calls come in an average hour. Then in each minute a call comes with a chance of $3/60$. Now cut finer, into seconds, and always keep the average at 3.
+
+<PythonCode file="arrivals.py" />
+
+The numbers settle down. The limit is the **Poisson distribution**. With $\lambda$ events on average, the chance for exactly $k$ is
 
 $$
-P(\text{wait}) = C(c, a) = \frac{\frac{a^c}{c!\,(1 - \rho)}}{\sum_{k=0}^{c-1} \frac{a^k}{k!} + \frac{a^c}{c!\,(1 - \rho)}}, \qquad L_q = C(c, a)\frac{\rho}{1 - \rho}, \qquad W_q = \frac{L_q}{\lambda}.
+e^{-\lambda}\, \frac{\lambda^k}{k!}.
 $$
 
-<WorkedExample title="SaaS Support Desk Staffing: 2 Agents vs. 3 Agents (Erlang-C)">
-A B2B support queue receives $\lambda = 20$ tickets/hour, and each agent resolves $\mu = 12$ tickets/hour ($a = 20/12 = 5/3 \approx 1.667$ Erlangs). Compare $c = 2$ vs. $c = 3$ agents:
-- **$c = 2$ agents ($\rho = 20/24 = 83.33\%$):** $P(\text{wait}) = \mathbf{75.76\%}$, $L_q = 3.79$ tickets waiting, and mean wait time **$W_q = 11.36\text{ min}$**.
-- **$c = 3$ agents ($\rho = 20/36 = 55.56\%$):** $P(\text{wait}) = \mathbf{29.98\%}$, $L_q = 0.375$ tickets waiting, and mean wait time collapses to **$W_q = 1.12\text{ min}$**!
-Adding **$1$ agent** ($+50\%$ staffing) cuts customer wait time by **$90.1\%$**!
+Many small and independent chances always lead to it. That is why it fits calls, orders, breakdowns and visits to a website.
+
+*The gaps have a strange property.* The average gap is 20 minutes. You have waited for ten minutes already. How long will it still take? *Twenty minutes.* The calls do not know that you are waiting. This is called **memoryless**, and it is the Markov idea without steps. <Ref to="STO-03" /> builds queues from it.
+
+## Waiting where the lengths vary
+
+One result about queues belongs here, because it surprises almost everybody. One server, calls at random with $\lambda$ per minute, and each service takes the time $S$. How long do you wait?
+
+<Derivation title="The price of variety">
+<Step title="Two parts">
+When you arrive, someone may be in service. Let $R$ be the average time until that service ends, counted as zero if nobody is there. And there is a line: on average $\lambda W$ people, if $W$ is the average wait. That is Little's law, from <Ref to="STO-03" />. Each needs $E[S]$ on average. So
+$$
+W = R + \lambda W\, E[S] = R + \rho W, \qquad W = \frac{R}{1 - \rho},
+$$
+where $\rho = \lambda E[S]$ is the part of the time in which the server is busy.
+</Step>
+<Step title="The rest of a service">
+Watch the rest of the current service over time. When a service of length $S$ starts, the rest jumps to $S$ and then falls to zero. That is a triangle with the area $S^2/2$. There are $\lambda$ triangles per minute, so the average height is
+$$
+R = \frac{\lambda E[S^2]}{2}.
+$$
+</Step>
+<Step title="Together">
+$$
+W = \frac{\lambda E[S^2]}{2 (1 - \rho)}.
+$$
+This is the **Pollaczek–Khinchine formula**. The *square* is the point: a few very long services make everybody wait.
+</Step>
+</Derivation>
+
+Take 18 calls an hour, and 2.5 minutes per call on average, so the server is busy for 75% of the time.
+
+- All calls take exactly 2.5 minutes: you wait for 3.75 minutes.
+- The lengths are memoryless, so that $E[S^2]$ is twice as large: 7.5 minutes.
+- Most calls are short and a few are huge, with $E[S^2]$ five times as large: 18.75 minutes.
+
+*The same average work, and five times the wait.* If you want shorter lines, do not only ask for faster service. Send the few very long cases somewhere else.
+
+## Now you may decide
+
+A machine is in one of five conditions: new, good, worn, bad or broken. In a week it earns 10, 9, 7, 4 or 0 thousand USD. Each week it gets one step worse with a chance of 0.3. Instead of running it, you can repair it. That costs 12 thousand USD and the week, and then it is new.
+
+When do you repair? Each choice changes the chances for the next week. A chain in which you choose the moves is a **Markov decision process**. Bellman described it in 1957<Cite source="bellman-1957" />, and there are books about nothing else<Cite source="puterman-1994" />.
+
+*There is one difficulty.* The machine runs forever, so the sum of all earnings has no limit. The usual way out is a **discount** $\gamma$: money next week counts only 0.9 times as much as money now. You may read it as interest. Or as a chance of 0.1 each week that everything ends.
+
+Then Bellman's equation from <Ref to="DYN-01" /> needs no stage anymore, because next week looks exactly like this one:
+
+$$
+V(s) = \max_a \Big( r(s, a) + \gamma \sum_{s'} P(s' \mid s, a)\, V(s') \Big).
+$$
+
+*But now $V$ is on both sides.* There is no last week to start from. What can we do?
+
+## First way: pretend that there is an end
+
+Start with $V = 0$: no week is left. Put it into the right side, and you get the values with one week left. Put those in again: two weeks. And so on.
+
+<MachineViz />
+
+This is **value iteration**. The values grow and settle down. Why must they?
+
+<Theorem label="shrink" title="Each round shrinks the error">
+Let the largest difference between $V$ and the true values be $d$. After one more round, it is at most $\gamma d$.
+</Theorem>
+
+<Proof>
+Change each $V(s')$ by at most $d$. The sum over $s'$ is an average, so it changes by at most $d$. With the factor $\gamma$, the value of each choice changes by at most $\gamma d$. And if no choice changes by more than that, the best one does not either. The true values stay as they are in a round. So the distance to them has shrunk by the factor $\gamma$.
+</Proof>
+
+This also shows that there is only one solution. Two different ones would have to come closer to each other, but they do not move.
+
+With $\gamma = 0.9$, ten rounds shrink the error to $0.9^{10} = 35\%$. That is slow. But look at the figure again: *the plan was right after 4 rounds.* The values need much longer than the decisions.
+
+<WorkedExample label="cluster" title="A small cluster by hand">
+A group of computers is *healthy* or *degraded*. You may be *careful* or *push* more traffic. The discount is 0.8.
+
+| state | choice | gain | healthy next | degraded next |
+| --- | --- | --- | --- | --- |
+| healthy | careful | 6 | 0.9 | 0.1 |
+| healthy | push | 10 | 0.7 | 0.3 |
+| degraded | careful | 1 | 0.8 | 0.2 |
+| degraded | push | 4 | 0.2 | 0.8 |
+
+*Round 1:* only the gain counts. Push in both states: 10 and 4.
+
+*Round 2, healthy:* careful gives $6 + 0.8 \cdot (9 + 0.4) = 13.52$. Push gives $10 + 0.8 \cdot (7 + 1.2) = 16.56$.
+
+*Round 2, degraded:* careful gives $1 + 0.8 \cdot (8 + 0.8) = 8.04$. Push gives $4 + 0.8 \cdot (2 + 3.2) = 8.16$. Still push, but it is close.
+
+*Round 3, degraded:* careful gives $1 + 0.8 \cdot (13.248 + 1.632) = 12.904$. Push gives only $11.872$. *Now the choice changes.* To get healthy again is worth more than the gain of today.
+
+*The exact values* of "push if healthy, careful if degraded" come from two equations:
+
+$$
+\begin{aligned}
+V_H &= 10 + 0.8\, (0.7\, V_H + 0.3\, V_D) \\
+V_D &= 1 + 0.8\, (0.8\, V_H + 0.2\, V_D)
+\end{aligned}
+$$
+
+They give $V_H = 40$ and $V_D = 31.67$.
 </WorkedExample>
 
-### $M/G/1$ & the Pollaczek-Khinchine Variance Trap
-What if service times are *not* exponential, having mean $\mathbb{E}[S] = 1/\mu$, variance $\sigma_S^2$, and squared coefficient of variation $C_S^2 = \sigma_S^2 / \mathbb{E}[S]^2$? Assuming queue stability (**$\rho = \lambda \mathbb{E}[S] < 1$**), the **Pollaczek-Khinchine (P-K) formula** reveals that queue length scales linearly with **service-time variance**:
+## Second way: improve a plan
 
-<EquationBlock
-  tex="L_q = \frac{\lambda^2 \sigma_S^2 + \rho^2}{2(1 - \rho)} = \frac{\rho^2 (1 + C_S^2)}{2(1 - \rho)} \qquad (\rho < 1)"
-  caption="Pollaczek-Khinchine formula for a stable M/G/1 queue (rho < 1): variance drives congestion just as strongly as utilization."
-/>
+The example shows a second idea. For a *fixed* plan, there is no maximum in the equation, so it is linear. We can solve it exactly. Then ask in each state: is another choice better, if I follow the old plan afterward? If so, change it. This is **policy iteration**.
 
-At $\lambda = 18/\text{hr}, \mu = 24/\text{hr}$ ($\rho = 0.75$):
-- **Constant service ($M/D/1$, $C_S^2 = 0$):** $L_q = 1.125$, $W_q = \mathbf{3.75\text{ min}}$ (half of $M/M/1$!).
-- **Exponential service ($M/M/1$, $C_S^2 = 1$):** $L_q = 2.250$, $W_q = \mathbf{7.50\text{ min}}$.
-- **Heavy-tailed/buggy service ($C_S^2 = 4$):** $L_q = 5.625$, $W_q = \mathbf{18.75\text{ min}}$! Even with the exact same average service speed, erratic outliers inflate waits **$5\times$** compared to standardized deterministic processing!
+Each change makes the plan better in some state and worse in none. There are only finitely many plans. So it stops, and when no single change helps, Bellman's equation holds. The plan is the best one.
 
----
+## Third way: a linear program
 
-## 3. Markov Decision Processes (MDPs)
+Forget the values and ask: *how often* are we in each state with each choice? Let $x(s, a)$ be that share of all weeks. Without a discount, we want the largest average gain per week:
 
-Combine <Ref to="DYN-01" />'s Dynamic Programming with Section 1's Markov chains: at each step, an agent observes state $s \in \mathcal{S}$, picks action $a \in \mathcal{A}(s)$, earns reward $R(s, a)$, and transitions to $s'$ with probability $P(s' \mid s, a)$ under discount factor $\gamma \in [0, 1)$.
+$$
+\begin{aligned}
+\max \quad & \textstyle\sum_{s,a} r(s,a)\, x(s,a) \\
+\text{s.t.} \quad & \textstyle\sum_a x(s', a) = \sum_{s,a} P(s' \mid s,a)\, x(s,a) \quad \text{for all } s', \\
+& \textstyle\sum_{s,a} x(s,a) = 1, \quad x \ge 0.
+\end{aligned}
+$$
 
-### Bellman Expectation & Bellman Optimality Equations
-For a fixed stationary policy $\pi(s)$, its value vector $V^\pi$ solves the linear system $V^\pi(s) = R(s, \pi(s)) + \gamma \sum_{s'} P(s' \mid s, \pi(s)) V^\pi(s')$. Assuming **bounded rewards $|R(s, a)| \le M < \infty$** (which holds automatically for finite state/action spaces) and discount factor $\gamma \in [0, 1)$, the unique finite optimal value function $V^*$ satisfies the nonlinear **Bellman Optimality Equation**:
+The first line of conditions is $\pi = \pi P$ again: as often as we are in a state, we must arrive there. Alan Manne found this in 1960<Cite source="manne-1960" />. All three ways, for the machine:
 
-<EquationBlock
-  tex="\begin{aligned} V^*(s) &= \max_{a \in \mathcal{A}(s)} \left\{ R(s, a) + \gamma \sum_{s' \in \mathcal{S}} P(s' \mid s, a) V^*(s') \right\} \quad \forall s \in \mathcal{S} \\ & \big(|R(s,a)| \le M,\; \gamma \in [0,1)\big) \end{aligned}"
-  caption="Infinite-horizon discounted Bellman Optimality Equation for bounded rewards (gamma-contraction in l_infinity)."
-/>
+<PythonCode file="decide.py" />
 
-### Value Iteration vs. Policy Iteration
-1. **Value Iteration (VI):** Repeatedly apply the Bellman optimality backup $(\mathcal{T}V)(s) = \max_a \{R(s,a) + \gamma \sum_{s'} P(s'|s,a) V(s')\}$. Under the **$\ell_\infty$ norm** $\|V\|_\infty = \max_{s \in \mathcal{S}} |V(s)|$ (the largest absolute error across all states), $\mathcal{T}$ is a $\gamma$-contraction ($\|\mathcal{T}U - \mathcal{T}V\|_\infty \le \gamma \|U - V\|_\infty$), so by Banach's Fixed-Point Theorem $\|V_{k+1} - V^*\|_\infty \le \gamma \|V_k - V^*\|_\infty$ converges geometrically to $V^*$ from *any* $V_0$.
-2. **Policy Iteration (PI):** Alternates **Policy Evaluation** (solve the linear system $(I - \gamma P^\pi) V^\pi = R^\pi$ exactly) and **Policy Improvement** ($\pi_{\text{new}}(s) = \arg\max_a \{R(s,a) + \gamma \sum_{s'} P(s'|s,a) V^\pi(s')\}$), typically converging in far fewer iterations than VI when $|\mathcal{S}|$ is moderate.
+- *Value iteration* needs 150 rounds for exact values.
+- *Policy iteration* looks at three plans.
+- *The linear program* agrees: repair a bad machine, in 9.1% of all weeks.
 
-<WorkedExample label="compute-mdp" title="2-State Cloud Compute MDP: Value Iteration & Exact Policy Check">
-A compute cluster is either `Healthy (0)` or `Degraded (1)` with $\gamma = 0.8$. Two actions exist: `Maintain (a=0)` and `Push Traffic (a=1)`:
-- From `Healthy (0)`: `Maintain` earns $R=6$ with $P=[0.9, 0.1]$; `Push` earns $R=10$ with $P=[0.7, 0.3]$.
-- From `Degraded (1)`: `Maintain` earns $R=1$ with $P=[0.8, 0.2]$; `Push` earns $R=4$ with $P=[0.2, 0.8]$.
+*Why use the third way at all?* Because you can add rules. Suppose the workshop has time for repairs in at most 8% of all weeks. Neither of the first two ways can say that, because it is a rule about all states together. In the linear program it is one more line. The answer is unusual: a bad machine is *sometimes* repaired, by a coin with a chance of $0.044/0.164 = 27\%$, and otherwise it runs until it breaks. A best rule for one state alone never needs a coin. A rule across all states can.
 
-Starting from $V_0 = [0, 0]$:
-1. **Iter 1:** $V_1(0) = \max\{6, \mathbf{10}\} = 10$ (`Push`); $V_1(1) = \max\{1, \mathbf{4}\} = 4$ (`Push`).
-2. **Iter 2:**
-   - $V_2(0) = \max\{6 + 0.8(9+0.4),\; 10 + 0.8(7+1.2)\} = \max\{13.52,\; \mathbf{16.56}\} = 16.56$ (`Push`).
-   - $V_2(1) = \max\{1 + 0.8(8+0.8),\; 4 + 0.8(2+3.2)\} = \max\{8.04,\; \mathbf{8.16}\} = 8.16$ (`Push`).
-3. **Iter 3 (Policy Switch!):**
-   - $V_3(0) = \max\{6 + 0.8(14.904+0.816),\; 10 + 0.8(11.592+2.448)\} = \max\{18.576,\; \mathbf{21.232}\} = 21.232$ (`Push`).
-   - $V_3(1) = \max\{1 + 0.8(13.248+1.632),\; 4 + 0.8(3.312+6.528)\} = \max\{\mathbf{12.904},\; 11.872\} = \mathbf{12.904}$ (**switches to `Maintain`!**).
-4. **Exact Policy Evaluation for $\pi^* = [\text{Push}, \text{Maintain}]$:**
-   Solve $V(0) = 10 + 0.8(0.7 V(0) + 0.3 V(1))$ and $V(1) = 1 + 0.8(0.8 V(0) + 0.2 V(1))$:
-   $$V^*(0) = \mathbf{40.000}, \qquad V^*(1) = \frac{95}{3} \approx \mathbf{31.667}.$$
+## When nobody tells you the chances
+
+So far, we knew the table. What if you only have the machine?
+
+Then try things and remember. Let $Q(s, a)$ be your guess of what the choice $a$ is worth in the state $s$. After each week you know the gain $r$ and the new state $s'$. So you have a slightly better guess, $r + \gamma \max_{a'} Q(s', a')$. Move the old one a little toward it:
+
+$$
+Q(s, a) \leftarrow Q(s, a) + \alpha \Big( r + \gamma \max_{a'} Q(s', a') - Q(s, a) \Big).
+$$
+
+This is **Q-learning**. If every choice is tried again and again, and the steps $\alpha$ get smaller in the right way, it finds the true values<Cite source="watkins-dayan-1992" />. It is one of the roots of modern **reinforcement learning**. In one of five weeks, the program tries a random choice:
+
+<PythonCode file="learn.py" />
+
+*It works, and look at the price.* It needed 10,000 weeks to find the plan. That is 192 years with one machine. With the table, it takes three small systems of equations.
+
+So learning is the right tool if you can practice in a simulator, or if there are millions of small decisions, such as in a game or for ads. If you have a machine, a few years of records and a pencil, estimate the table and compute.
+
+## Going wrong: the average customer
+
+<WorkedExample label="average" title="A chain that forgets who people are">
+A service has 1,000 new customers. In the first month 11% leave. A chain with one state "customer" and the chance 0.11 to leave says: after a year, $0.89^{12} = 24.7\%$ are still there. That is 247 customers.
+
+*In truth, 427 are left.* What happened?
+
+There were two kinds of people. Half of them like the service, and 2% leave each month. The other half only look around, and 20% leave each month. On average that is 11%, in the *first* month. But those who only look around are gone soon. Then mostly the loyal ones are left:
+
+$$
+500 \cdot 0.98^{12} + 500 \cdot 0.8^{12} = 392 + 34.
+$$
+
+(The rounded parts add up to 426. The exact sum is 427.)
+
+*The state "customer" forgot who people are.* The chance to leave was not the same for all who were in it. This is the most common mistake with chains in companies, and it is easy to see in data: if the share of people who leave gets smaller from month to month, one state is not enough. Split it by kind, or by age.
 </WorkedExample>
 
-### LP & Dual LP Formulation of MDPs
-Every discounted MDP can also be solved **globally as a single Linear Program** (Manne 1960<Cite source="manne-1960" />), enabling hard budget or safety constraints directly inside **Constrained MDPs (CMDPs)**:
+## In practice
 
-- **Primal LP (Value Variables $V(s)$):** Given arbitrary positive state weights $\alpha_s > 0$ ($\sum_s \alpha_s = 1$):
+*Count, then divide.* To estimate the table, count how often each move happened, and divide by the row. Rows with few cases are uncertain. Say so.
 
-  $$
-  \min_{V} \sum_{s \in \mathcal{S}} \alpha_s V(s) \quad \text{s.t.} \quad V(s) - \gamma \sum_{s'} P(s' \mid s, a) V(s') \ge R(s, a) \qquad \forall s \in \mathcal{S},\; a \in \mathcal{A}(s).
-  $$
+*Test the memory.* Do those who came from A move on like those who came from B? If not, the state is too small.
 
-- **Dual LP (Discounted Occupancy Measures $x(s, a) \ge 0$):** Dual variable $x(s, a)$ equals the expected discounted time spent in $(s, a)$ starting from initial distribution $\alpha$:
+*Test with the past.* Take the shares of last January and compute December. Compare it with what happened.
 
-<EquationBlock
-  tex="\begin{aligned} \max_{x \ge 0} \quad & \sum_{s, a} R(s, a) x(s, a) \\ \text{s.t.} \quad & \sum_{a \in \mathcal{A}(s')} x(s', a) - \gamma \sum_{s, a} P(s' \mid s, a) x(s, a) = \alpha_{s'} \quad \forall s' \in \mathcal{S} \end{aligned}"
-  label="mdp-dual-lp"
-  caption="Dual LP of an MDP: flow conservation of discounted occupancy measures x(s, a), recovering policy pi*(a|s) = x(s,a) / sum_a' x(s,a')."
-/>
+*Simple plans are often best.* "Repair if bad or worse" is a rule with one limit. If your best plan looks like a random pattern, search for a mistake in the data first.
 
-For <Ref to="#compute-mdp" /> with $\alpha = [0.5, 0.5]$, the optimal Dual LP occupancy variables are $x^*(0, \text{Push}) = \frac{185}{54} \approx 3.4259$ and $x^*(1, \text{Maintain}) = \frac{85}{54} \approx 1.5741$ (summing to $\frac{1}{1 - \gamma} = 5.0$), yielding Dual objective $10(3.4259) + 1(1.5741) = \mathbf{35.8333} = 0.5(40) + 0.5(31.6667)$—confirming LP Strong Duality!
+<CommonMistake title="Mistakes with chains and rules">
+- *Rows and columns mixed up.* In this book, a row is "from", and each row adds up to 1. Other texts do it the other way.
+- *A long run that does not exist.* A process that ends has no interesting long run. Ask how long and how it ends.
+- *The long run at the wrong time.* If it takes 40 months to settle down, it says little about next quarter.
+- *A chance that you changed yourself.* The table was measured while people followed the old rule. A new rule can need chances that you never saw.
+- *A discount copied from somewhere.* With 0.9 per week, a year from now counts for almost nothing. Choose it for the length of your step.
+</CommonMistake>
 
-<PythonCode file="markov_queuing_mdp.py" />
+## In a product
 
-<NumericCheck
-  prompt="An M/M/1 API gateway receives lambda = 30 requests/sec and processes mu = 40 requests/sec. Using L = rho / (1 - rho), what is the average number of requests L in the system?"
-  answer={3}
-  unit="requests"
-  hint="First compute utilization rho = 30 / 40 = 0.75."
-  explanation="rho = 0.75, so L = 0.75 / (1 - 0.75) = 0.75 / 0.25 = 3 requests."
-/>
+*Customer models:* states such as new, active, sleeping and gone give a forecast for income, and they show which step is worth improving. Show the shares as people, not as decimals.
+
+*Maintenance:* the condition of each machine comes from a sensor or an inspection. The answer is a list for tomorrow: which machines to repair, in which order. The value of a repair is the difference between the two choices, and it sorts the list.
+
+*Prices for rooms and seats:* the state is the time that is left and the number of rooms that are left. The rule is a price limit, like the car in <Ref to="DYN-01" />.
+
+*Learning systems:* keep a simple rule next to the learned one, and compare them on the same days. If the learned one is not clearly better, the simple one is easier to explain.
+
+## At the whiteboard
+
+*What does "Markov" mean?* The next step depends on the state now, and on nothing before.
+
+*How do you find the long run?* I solve $\pi = \pi P$ with the sum 1. Before that, I check that every state can reach every other one and that there is no rhythm.
+
+*Expected time until the end?* One equation per state: one step, plus the average over the next states.
+
+*Value or policy iteration?* Value iteration has cheap rounds, but many. Policy iteration has few rounds, but each solves a system of equations. With rules across states, I use a linear program.
+
+*Why does value iteration converge?* Each round shrinks the largest error by the discount.
+
+*When would you use reinforcement learning?* If the chances cannot be written down, but can be simulated cheaply.
+
+## What to remember
 
 <ChapterSummary>
-- **DTMCs** capture memoryless stochastic transitions via $P^n$, ergodic steady-state $\pi P = \pi$, and absorbing fundamental matrices $N = (I - Q)^{-1}$.
-- **Little's Law ($L = \lambda W$)**, **$M/M/1$**, **Erlang-C ($M/M/c$)**, and **Pollaczek-Khinchine ($M/G/1$)** reveal why queues explode near $\rho \to 1$ and why cutting service variance slashes waiting times.
-- **MDPs** extend DP to stochastic control via Bellman optimality, **Value/Policy Iteration**, and the **Occupancy-Measure Dual LP** for constrained stochastic optimization.
+- A chain is a table of moves. The next step depends only on the state.
+- If all states are connected and there is no rhythm, the start is forgotten. The long run solves $\pi = \pi P$.
+- For processes that end, look one step ahead and solve the equations.
+- Many small chances give Poisson arrivals, and gaps without memory.
+- Variety makes lines long: the wait grows with the average of the squares.
+- With decisions, Bellman's equation has the future on both sides. Repeat it, improve a plan, or solve a linear program.
+- If the chances are not known, a program can learn, but it needs very much experience.
 </ChapterSummary>
-
-<QuickCheck
-  question="Two M/G/1 service pipelines run at identical utilization rho = 0.80 and identical mean service time E[S] = 10 ms. Pipeline A has constant deterministic duration (C_S^2 = 0), while Pipeline B has exponential duration (C_S^2 = 1). How do their expected queue lengths L_q compare?"
-  options={[
-    "Identical, because mean arrival and mean service rates are identical",
-    "Pipeline B has exactly twice the queue length L_q of Pipeline A",
-    "Pipeline A has zero queue because service is deterministic",
-  ]}
-  correctIndex={1}
-  explanation="By Pollaczek-Khinchine, L_q is proportional to (1 + C_S^2). When C_S^2 increases from 0 to 1, (1 + C_S^2) doubles from 1 to 2—meaning random variance creates half of an M/M/1 queue's delay!"
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Two-State Steady-State Balance">
-A server alternates between `Up (0)` and `Down (1)` with daily transition matrix $P = \begin{bmatrix} 0.9 & 0.1 \\ 0.6 & 0.4 \end{bmatrix}$. Find its stationary availability $\pi_0$.
+<Exercise level="Beginner" title="How often is the server up?">
+A server that is up today is up tomorrow with a chance of 0.9. If it is down, it is up tomorrow with 0.6. What share of all days is it up? How does this change if repairs get better, and 0.6 becomes 0.8?
+
 <ExpandableSolution>
+As often as it goes down, it must come up: $0.1\, \pi_U = 0.6\, \pi_D$. So $\pi_U = 6\, \pi_D$, and with the sum 1, $\pi_U = 6/7 = 85.7\%$.
 
-**Step-by-Step Derivation:**
-Using $\pi P = \pi$ and $\pi_0 + \pi_1 = 1$:
-$$0.9 \pi_0 + 0.6 \pi_1 = \pi_0 \implies 0.1 \pi_0 = 0.6 \pi_1 \implies \pi_1 = \frac{1}{6} \pi_0.$$
-Substituting into $\pi_0 + \frac{1}{6}\pi_0 = 1$ gives $\frac{7}{6}\pi_0 = 1 \implies \pi_0 = \frac{6}{7} \approx \mathbf{85.71\%}$ (and $\pi_1 = \frac{1}{7} \approx 14.29\%$).
-
+With 0.8: $\pi_U = 8\, \pi_D$, so $8/9 = 88.9\%$.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Little's Law in Warehouse Fulfillment">
-An e-commerce fulfillment center ships $\lambda = 240$ orders/hour, and on average $L = 360$ open orders are inside the warehouse at any moment. What is the average order fulfillment time $W$?
+<Exercise level="Beginner" title="Another round of review">
+A document is reviewed. After each review it needs another one with a chance of 0.6, is accepted with 0.3 and rejected with 0.1. How many reviews does it need on average, and how likely is it that it is accepted in the end?
+
 <ExpandableSolution>
+*Reviews:* $t = 1 + 0.6\, t$, so $t = 1/0.4 = 2.5$.
 
-**Step-by-Step Derivation:**
-Applying Little's Law $L = \lambda W$:
-$$W = \frac{L}{\lambda} = \frac{360\text{ orders}}{240\text{ orders/hr}} = \mathbf{1.5\text{ hours}}\;(90\text{ minutes}).$$
-
+*Accepted:* $b = 0.3 + 0.6\, b$, so $b = 0.3/0.4 = 0.75$. Look only at the reviews that decide something: 3 of 4 say yes.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Absorbing Chain Expected Steps">
-Suppose a single transient state `Review` returns to itself with probability $0.6$, moves to `Approved` with probability $0.3$, and moves to `Rejected` with probability $0.1$. How many review cycles does a ticket spend before a final decision, and what is its approval probability?
+<Exercise level="Intermediate" title="Win them back">
+A campaign raises the chance that a customer at risk pays next month from 0.3 to 0.5. The chance to stay at risk falls to 0.3. What share pays in the long run? What is that worth, with 1,000 customers and 20 USD a month?
+
 <ExpandableSolution>
+*Trial:* as before, $\pi_R = 2.5\, \pi_T$.
 
-**Step-by-Step Derivation:**
-Here $Q = [0.6]$ and $R = [0.3,\; 0.1]$.
-- **Fundamental Matrix:** $N = (1 - 0.6)^{-1} = \frac{1}{0.4} = \mathbf{2.5\text{ cycles}}$.
-- **Approval Probability:** $B = N R = 2.5 \times [0.3,\; 0.1] = [\mathbf{0.75},\; 0.25]$, so $75\%$ are eventually approved.
+*Paying:* $0.2\, \pi_P = 0.4\, \pi_T + 0.5 \cdot 2.5\, \pi_T = 1.65\, \pi_T$, so $\pi_P = 8.25\, \pi_T$.
 
+*Sum:* $11.75\, \pi_T = 1$. So $\pi_P = 8.25/11.75 = 70.2\%$.
+
+That is 702 customers instead of 622, and 80 times 20 USD is 1,600 USD a month. A campaign may cost up to that much, once the shares have settled.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="M/G/1 Variance Reduction">
-A diagnostic clinic averages $\lambda = 4$ patients/hour ($\mathbb{E}[S] = 12\text{ min} = 0.2\text{ hr}$, so $\rho = 0.80$). Currently $\sigma_S = 12\text{ min}$ ($C_S^2 = 1$). If standardized triage cuts $\sigma_S$ in half to $6\text{ min}$ ($C_S^2 = 0.25$) without changing the $12\text{ min}$ mean, how much does expected queue wait $W_q$ drop?
+<Exercise level="Intermediate" title="The clinic with calm rules">
+A doctor sees 4 patients an hour at random, and a visit takes 12 minutes on average. The standard deviation is also 12 minutes. A new routine cuts it to 6 minutes, with the same average. How long do patients wait before and after?
+
 <ExpandableSolution>
+The average of the squares is the variance plus the square of the average. With hours as the unit, $E[S] = 0.2$ and $\rho = 0.8$.
 
-**Step-by-Step Derivation:**
-- **Before ($C_S^2 = 1$):** $L_q = \frac{0.8^2 (1 + 1)}{2(1 - 0.8)} = \frac{1.28}{0.4} = 3.2$ patients $\implies W_q = \frac{3.2}{4} = 0.80\text{ hr} = \mathbf{48\text{ min}}$.
-- **After ($C_S^2 = 0.25$):** $L_q = \frac{0.8^2 (1 + 0.25)}{2(1 - 0.8)} = \frac{0.80}{0.4} = 2.0$ patients $\implies W_q = \frac{2.0}{4} = 0.50\text{ hr} = \mathbf{30\text{ min}}$.
-Cutting service standard deviation by $50\%$ removes **$18\text{ minutes}$ ($37.5\%$)** of patient wait time without adding a single doctor!
+*Before:* $E[S^2] = 0.04 + 0.04 = 0.08$, so $W = \frac{4 \cdot 0.08}{2 \cdot 0.2} = 0.8$ hours, or 48 minutes.
 
+*After:* $E[S^2] = 0.01 + 0.04 = 0.05$, so $W = \frac{4 \cdot 0.05}{2 \cdot 0.2} = 0.5$ hours, or 30 minutes.
+
+The doctor is not one minute faster, and everybody saves 18 minutes.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Constrained MDP via Dual Occupancy Measures">
-Why does the Dual LP (Equation <Ref to="#mdp-dual-lp" as="number" />) make it trivial to enforce an expected safety or budget cap $\sum_{s,a} C(s, a) x(s, a) \le B$ that standard Value Iteration cannot handle directly?
+<Exercise level="Advanced" title="How many rounds?">
+Suppose all gains lie between 0 and $r$. You start value iteration with $V = 0$. After how many rounds is every value within 1% of $\frac{r}{1 - \gamma}$? Compute it for the discounts 0.9 and 0.99. Why does policy iteration care less?
+
 <ExpandableSolution>
+The true values are at most $r + \gamma r + \gamma^2 r + \dots = \frac{r}{1 - \gamma}$. So the first error is at most that. After $n$ rounds, it is at most $\gamma^n$ times that. We need $\gamma^n \le 0.01$, so
 
-**Intuition & Structural Insight:**
-Standard Value Iteration maximizes a single unconstrained scalar Bellman backup at each state, so it cannot track a coupled global budget across all states and future time steps. In contrast, the Dual LP variables $x(s, a)$ represent exact discounted state-action visitation frequencies, making any expected cumulative cost $\mathbb{E}_\alpha[\sum_{t=0}^\infty \gamma^t C(s_t, a_t)] = \sum_{s,a} C(s, a) x(s, a) \le B$ a single **linear constraint** inside the LP! *(Note: optimal CMDP policies may randomize in up to $K$ states where $K$ is the number of active budget constraints, recovered directly via $\pi^*(a \mid s) = x^*(s,a) / \sum_{a'} x^*(s, a')$.)*
+$$
+n \ge \frac{\ln 0.01}{\ln \gamma}.
+$$
 
+For 0.9 that is 44 rounds, and for 0.99 it is 459. If you think ten times as far ahead, you need about ten times as many rounds.
+
+Policy iteration solves for the whole future of a plan at once. The discount only changes the numbers in the equations. How many plans it visits depends on how far the first plan is from the best one.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="STO-03" /> uses chains without steps to compute lines and staff.
+- <Ref to="UNC-02" /> decides under chance when the decisions are plans with many parts.
+- <Ref to="GAM-04" /> replaces chance by an opponent.

@@ -593,11 +593,32 @@
         "scipy"
       ]
     },
-    "markov-chains-queuing-and-mdps/markov_queuing_mdp.py": {
-      "of": "730a6b0df1d7ebb8",
+    "markov-chains-queuing-and-mdps/arrivals.py": {
+      "of": "d1efb9f4fb7030b2",
+      "needs": []
+    },
+    "markov-chains-queuing-and-mdps/chain.py": {
+      "of": "34e3054b138c1ded",
       "needs": [
         "numpy"
       ]
+    },
+    "markov-chains-queuing-and-mdps/decide.py": {
+      "of": "0ea2dbe9bef33c5b",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "markov-chains-queuing-and-mdps/funnel.py": {
+      "of": "ee10ec477b198763",
+      "needs": [
+        "numpy"
+      ]
+    },
+    "markov-chains-queuing-and-mdps/learn.py": {
+      "of": "1fc6b136c2cf7532",
+      "needs": []
     },
     "mathematics-of-decision-making/projects.py": {
       "of": "ca6d02f3da598486",

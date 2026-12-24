@@ -49,7 +49,7 @@ const WITH_EXERCISES = new Set([
  */
 const NOT_REBUILT = new Set([
  
-  "STO-01", "GAM-04", "BIG-06",
+  "GAM-04", "BIG-06",
   "SOL-01", "SOL-02", "SOL-03", "SOL-04", "SOL-08",
   "PROD-05", "PROD-14",
 ]);
