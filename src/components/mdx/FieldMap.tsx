@@ -1,10 +1,17 @@
 import React from "react";
-import { FieldMapViz } from "@/components/widgets";
+import { AdvisorViz, FieldMapViz } from "@/components/widgets";
 import { getAllChaptersMeta } from "@/lib/content";
 import { refText } from "@/lib/numbering.mjs";
 
-/** The map of the field, with the numbers and addresses that the chapters have in this edition. */
+/** The numbers and addresses that the chapters have in this edition */
+const links = () => Object.fromEntries(getAllChaptersMeta().map(({ id, slug }) => [id, { text: refText(id), href: `/chapters/${slug}` }]));
+
+/** The map of the field */
 export function FieldMap() {
-  const links = Object.fromEntries(getAllChaptersMeta().map(({ id, slug }) => [id, { text: refText(id), href: `/chapters/${slug}` }]));
-  return <FieldMapViz links={links} />;
+  return <FieldMapViz links={links()} />;
+}
+
+/** From the features of a decision to a model and a method */
+export function Advisor() {
+  return <AdvisorViz links={links()} />;
 }

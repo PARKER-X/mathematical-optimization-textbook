@@ -230,6 +230,19 @@
       "of": "25cf71f534b356e5",
       "needs": []
     },
+    "choosing-the-right-optimization-model/enough.py": {
+      "of": "fa4e770e5985d045",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "choosing-the-right-optimization-model/phone.py": {
+      "of": "505d295e44977e1f",
+      "needs": [
+        "numpy"
+      ]
+    },
     "constrained-nonlinear-optimization/drone.py": {
       "of": "e6996ba543e53e76",
       "needs": [

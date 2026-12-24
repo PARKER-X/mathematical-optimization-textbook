@@ -50,8 +50,9 @@ export const ForcesViz = dynamic(() => import("./math-viz/ForcesViz").then((file
 export const CurvatureViz = dynamic(() => import("./math-viz/CurvatureViz").then((file) => file.CurvatureViz));
 export const BowlsViz = dynamic(() => import("./math-viz/BowlsViz").then((file) => file.BowlsViz));
 export const WallsViz = dynamic(() => import("./math-viz/WallsViz").then((file) => file.WallsViz));
-/** Shown by FieldMap in ./mdx, which knows the addresses of the chapters */
+/** Shown by FieldMap and Advisor in ./mdx, which know the addresses of the chapters */
 export const FieldMapViz = dynamic(() => import("./math-viz/FieldMapViz").then((file) => file.FieldMapViz));
+export const AdvisorViz = dynamic(() => import("./math-viz/AdvisorViz").then((file) => file.AdvisorViz));
 export const TryAPlanViz = dynamic(() => import("./math-viz/TryAPlanViz").then((file) => file.TryAPlanViz));
 export const CutRegionViz = dynamic(() => import("./math-viz/CutRegionViz").then((file) => file.CutRegionViz));
 export const SlideObjectiveViz = dynamic(() => import("./math-viz/SlideObjectiveViz").then((file) => file.SlideObjectiveViz));
