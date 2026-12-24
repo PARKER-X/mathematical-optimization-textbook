@@ -1,0 +1,7 @@
+# Saved by "npm run code". Do not edit. 7bb95349d8b636ba
+costs so far: [0, 200, 360, 480, 680]
+looking 2 weeks ahead: [130, 0]
+looking 3 weeks ahead: [50, 120, 0]
+looking 4 weeks ahead: [50, 120, 0, 120]
+at most 1000 per order: (680.0, [50.0, 120.0, 0.0, 120.0])
+at most 100 per order: (840.0, [50.0, 80.0, 60.0, 100.0])

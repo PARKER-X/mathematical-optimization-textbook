@@ -49,6 +49,7 @@ export const DescentRaceViz = dynamic(() => import("./math-viz/DescentRaceViz").
 export const ForcesViz = dynamic(() => import("./math-viz/ForcesViz").then((file) => file.ForcesViz));
 export const CurvatureViz = dynamic(() => import("./math-viz/CurvatureViz").then((file) => file.CurvatureViz));
 export const BowlsViz = dynamic(() => import("./math-viz/BowlsViz").then((file) => file.BowlsViz));
+export const ShopViz = dynamic(() => import("./math-viz/ShopViz").then((file) => file.ShopViz));
 export const WallsViz = dynamic(() => import("./math-viz/WallsViz").then((file) => file.WallsViz));
 /** Shown by FieldMap and Advisor in ./mdx, which know the addresses of the chapters */
 export const FieldMapViz = dynamic(() => import("./math-viz/FieldMapViz").then((file) => file.FieldMapViz));

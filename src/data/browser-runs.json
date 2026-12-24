@@ -535,9 +535,23 @@
         "highspy"
       ]
     },
-    "inventory-optimization/inventory_policies.py": {
-      "of": "a525581123de59da",
+    "inventory-optimization/chance.py": {
+      "of": "27d48733a0594542",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "inventory-optimization/steady.py": {
+      "of": "e2eba8721c21115d",
       "needs": []
+    },
+    "inventory-optimization/weeks.py": {
+      "of": "7bb95349d8b636ba",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
     },
     "lp-relaxation/lot_bounds.py": {
       "of": "c13b79e633083780",

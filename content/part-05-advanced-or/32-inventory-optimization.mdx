@@ -1,220 +1,403 @@
 ---
 id: APP-01
-title: "Inventory Optimization & Classical Replenishment Policies"
+title: "How Much, and When"
 slug: "inventory-optimization"
-description: "EOQ, EPQ, quantity discounts, multi-item Lagrangian EOQ, Newsvendor critical fractile, continuous-review (Q, R) safety stock & fill rate, Wagner-Whitin dynamic lot-sizing DP, (s, S) policies, and multi-echelon risk pooling."
+description: "Every shop, factory and hospital answers two questions: how much do we order, and when? We derive the answers from nothing: for steady demand, for one single chance, for customers and trucks that vary, for weeks that differ, and for many warehouses."
 learningObjectives:
-  - "Derive Economic Order Quantity (EOQ), Economic Production Quantity (EPQ), and Multi-Item Lagrangian EOQ."
-  - "Compute optimal safety stock and reorder points under Cycle Service Level (Type I) and Fill Rate (Type II)."
-  - "Solve time-varying lot-sizing using the Wagner-Whitin DP recursion and connect classical OR policies to SaaS replenishment."
+  - "Derive the best order size, and use the fact that small errors in it cost almost nothing."
+  - "Decide how much to buy when there is only one chance."
+  - "Set the level at which you order again, and say what it promises and what it does not."
+  - "Plan orders for weeks that differ, and explain why such plans jump."
 prerequisites:
   - "[[FND-05|title]]"
   - "[[IP-03|title]]"
 ---
 
-## 1. Deterministic Continuous-Time Inventory: EOQ & EPQ
+## Why is there stock at all?
 
-Every warehouse balances two opposing forces: ordering too frequently wastes fixed dispatch/setup fees $K$, while ordering huge batches ties up cash and shelf space in holding cost $h$ per unit per year.
+Stock is money that lies on a shelf. It takes space, it gets old, and it can be stolen. So why does anyone keep it? There are only a few honest reasons:
 
-### Economic Order Quantity (EOQ)
-Under steady demand rate $D$ (units/year), fixed setup cost $K$ (USD/order), holding cost $h$ (USD/unit/year), and order size $Q > 0$, average inventory is $Q / 2$ and order frequency is $D / Q$:
+1. *Orders have a fixed cost.* Nobody drives a truck for one screw.
+2. *The future is uncertain,* and customers do not want to wait.
+3. *Supply and demand do not have the same rhythm.* The harvest comes once, but people eat every day.
 
-<EquationBlock
-  tex="TC(Q) = \frac{K D}{Q} + \frac{h Q}{2} \implies \frac{d(TC)}{dQ} = -\frac{K D}{Q^2} + \frac{h}{2} = 0 \implies Q^* = \sqrt{\frac{2 K D}{h}}"
-  caption="Classical Harris-Wilson EOQ formula (square-root law of batch sizing)."
-/>
+Each reason has its own mathematics. Mixing them up is the most common way to have too much and too little at the same time. We take them one by one.
 
-Ford W. Harris published this formula in 1913<Cite source="harris-1913, erlenkotter-1990" />.
+## One truck, one product
 
-Notice three structural laws that drive supply-chain SaaS engines:
-1. **Holding = Ordering Balance:** At $Q^*$, annual ordering cost $\frac{K D}{Q^*}$ equals annual holding cost $\frac{h Q^*}{2}$, giving optimal variable cost $TC(Q^*) = \sqrt{2 K D h}$.
-2. **Flatness Robustness:** Because $TC(Q)$ is flat near $Q^*$, ordering $20\%$ off $Q^*$ increases total cost by less than $2\%$ ($\frac{1}{2}(1.2 + 1/1.2) - 1 = 1.67\%$), allowing clean rounding to pallet or carton multiples!
-3. **Reorder Point ($R$):** Under deterministic supplier lead time $L$ (years), trigger the next order when inventory drops to $R = D \cdot L$.
+A shop sells $D = 12{,}000$ units per year, evenly over the year. Each order costs $K = 150$ USD, however large it is. A unit that lies in stock for a year costs $h = 4$ USD: interest, space, damage. How many units $Q$ should each order have?
 
-### Economic Production Quantity (EPQ)
-When an internal factory builds the batch gradually at finite rate $p > D$ (instead of instant delivery), stock rises at net rate $p - D$ during production, lowering peak inventory to $Q(1 - D/p)$:
+*Small orders* mean many trucks: $D/Q$ of them, for $KD/Q$ per year. *Large orders* mean full shelves. The stock falls from $Q$ to 0 and jumps up again, so on average it is $Q/2$, for $hQ/2$ per year. Together:
 
 $$
-Q_{\text{EPQ}}^* = \sqrt{\frac{2 K D}{h \left(1 - \frac{D}{p}\right)}}.
+C(Q) = \frac{KD}{Q} + \frac{hQ}{2}.
 $$
 
-### Quantity Discounts (All-Units vs. Incremental)
-Suppliers often lower unit price $c_k$ at quantity breakpoints $0 = b_1 < b_2 < \dots < b_m < b_{m+1} = \infty$, creating two distinct contract structures (usually with holding cost $h_k = i \, c_k$):
-- **All-Units Discounts (entire batch priced at $c_k$ when $Q \in [b_k, b_{k+1})$):** Annual cost $TC_k(Q) = c_k D + \frac{K D}{Q} + \frac{h_k Q}{2}$ jumps discontinuously downward at each breakpoint. Starting from the **cheapest** tier $k = m$ down to $1$, compute $Q_k^* = \sqrt{2 K D / h_k}$:
-  - If $Q_k^* \in [b_k, b_{k+1})$, $Q_k^*$ is tier $k$'s global optimum—keep it as a candidate and **stop** checking more expensive tiers $j < k$ (since $TC_j(Q) > TC_k(Q)$ everywhere).
-  - If $Q_k^* < b_k$, $TC_k(Q)$ is strictly increasing on $[b_k, b_{k+1})$, so evaluate tier $k$'s left breakpoint **$b_k$** and continue to tier $k-1$.
-  - If $Q_k^* \ge b_{k+1}$, tier $k$ cannot hold the global optimum (its unconstrained minimum overshoots into a strictly cheaper tier $j > k$), so skip $b_k$ and continue. Pick the lowest cost among all retained candidates.
-- **Incremental Discounts (only marginal units in $[b_k, b_{k+1})$ cost $c_k$):** Cumulative purchase cost on $[b_k, b_{k+1})$ is continuous and piecewise linear, $C(Q) = F_k + c_k Q$ where $F_1 = 0$ and $F_k = \sum_{j=1}^{k-1} (c_j - c_{j+1}) b_{j+1} > 0$, giving **effective setup cost $K + F_k$** in $TC_k(Q) = c_k D + \frac{(K + F_k) D}{Q} + \frac{h_k Q}{2}$ (or average-value holding). Because $TC(Q)$ is continuous at every breakpoint $b_k$ with $TC'_-(b_k) > TC'_+(b_k)$, **the global minimum never occurs at a breakpoint**. Simply compute $Q_k^* = \sqrt{2(K + F_k)D / h_k}$ for each tier $k$, retain only those $Q_k^*$ lying strictly inside $(b_k, b_{k+1})$, and select the lowest-cost feasible candidate.
-
-### Multi-Item Constrained EOQ (Lagrangian Multiplier)
-When $n$ SKUs share a warehouse budget or shelf capacity $\sum_{i=1}^n w_i Q_i \le W$, independent EOQ orders $Q_i^*$ may violate the warehouse cap. Introducing a dual multiplier $\lambda \ge 0$ on $\sum_i w_i Q_i - W$ yields the closed-form coupled policy:
+One part falls and the other grows. The best $Q$ is where the slope is 0:
 
 $$
-Q_i(\lambda) = \sqrt{\frac{2 K_i D_i}{h_i + 2 \lambda w_i}},
+-\frac{KD}{Q^2} + \frac h2 = 0 \quad\Rightarrow\quad Q^* = \sqrt{\frac{2KD}{h}}.
 $$
 
-and binary search (bisection) on $\lambda \ge 0$ until $\sum_i w_i Q_i(\lambda) = W$ solves the budget problem. Each step only evaluates one formula per item, so it stays quick for thousands of items.
+This is the **economic order quantity**. Ford Harris published it in a factory magazine in 1913<Cite source="harris-1913, erlenkotter-1990" />.
 
-<WorkedExample title="EOQ, Pallet Rounding & Warehouse-Constrained Multiplier">
-#### 1. Single-SKU EOQ
-A distribution center sells $D = 12{,}000$ units/year, pays $K = 150$ USD per purchase order, and carries holding cost $h = 4$ USD/unit/year.
-$$Q^* = \sqrt{\frac{2 (150)(12{,}000)}{4}} = \sqrt{900{,}000} \approx \mathbf{948.7\text{ units}}.$$
-Optimal annual setup + holding cost is $TC(Q^*) = \sqrt{2(150)(12{,}000)(4)} = \mathbf{3{,}794.73\text{ USD/yr}}$, placing $12{,}000 / 948.7 \approx 12.65$ orders/year. Rounding to $Q = 1{,}000$ (full pallets) raises cost to $\frac{150(12{,}000)}{1{,}000} + \frac{4(1{,}000)}{2} = 1{,}800 + 2{,}000 = 3{,}800$ USD/yr ($+0.14\%$!).
+<WorkedExample label="size" title="The size, and how little it matters">
+For our shop:
+
+$$
+\begin{aligned}
+Q^* &= \sqrt{\frac{2 \cdot 150 \cdot 12{,}000}{4}} \\
+&= \sqrt{900{,}000} = 948.7.
+\end{aligned}
+$$
+
+The yearly cost is 3,794.73 USD, half for trucks and half for the shelf.
+
+*But a pallet holds 500 units.* So take 1,000. The cost is $1{,}800 + 2{,}000 = 3{,}800$ USD. The "mistake" costs 5 USD a year.
 </WorkedExample>
 
----
+That was no accident. If you order $r$ times the best amount, a short calculation gives
 
-## 2. Single-Period Stochastic Inventory: The Newsvendor Model
+$$
+\frac{C(rQ^*)}{C(Q^*)} = \frac12\left(r + \frac1r\right).
+$$
 
-For seasonal apparel, fresh food, or cloud spot capacity (where leftover stock spoils or gets discounted at salvage value $v < c$), you order **once** before observing random demand $D$ with CDF $F(x)$:
-- **Underage Cost ($c_u = p - c$):** Margin lost per unit of unmet demand when $D > Q$.
-- **Overage Cost ($c_o = c - v$):** Capital lost per unsold unit when $D \le Q$.
+With $r = 1.2$, 20% too much, the cost grows by only 1.7%. Even *twice* the best amount costs just 25% more.
 
-Balancing marginal expected profit against marginal expected loss gives the **Critical Fractile**:
+This is the most useful fact in the chapter. You do not need the exact $D$, $K$ and $h$. Round to full pallets, to one order per week, to whatever people can remember. And do not believe a product that sells you the third digit of $Q^*$.
 
-<EquationBlock
-  tex="F(Q^*) = \Pr(D \le Q^*) = \frac{c_u}{c_u + c_o} = \frac{p - c}{p - v}"
-  caption="Newsvendor Critical Fractile balancing underage vs. overage risk."
-/>
+*The square root is the second lesson.* If you sell four times as much, you need only twice the stock. If someone doubles the stock because sales doubled, they throw money away.
 
-For **continuous** demand (such as Normal demand $D \sim \mathcal{N}(\mu, \sigma^2)$), equality holds exactly and $Q^* = \mu + z^* \sigma$ where $\Phi(z^*) = \frac{c_u}{c_u + c_o}$. For **discrete** integer demand, the optimal integer order quantity is the smallest $Q^*$ satisfying $F(Q^*) \ge \frac{c_u}{c_u + c_o}$.
+### When to order
 
----
+The truck needs 4 days, and the shop is open on 240 days and sells 50 units on each. So order when $4 \times 50 = 200$ units are left. The truck arrives when the last one is sold.
 
-## 3. Continuous-Review $(Q, R)$ Policy & Safety Stock
+Notice that $Q^*$ does not depend on the truck, and the 200 does not depend on the costs. *How much* and *when* are two different questions.
 
-In perpetual warehouse systems, you order batch $Q$ whenever inventory position (on-hand + on-order $-$ backorders) drops to **Reorder Point $R$**. Under stochastic demand and stochastic supplier lead time:
-- If daily demand has mean $\mu_d$, std dev $\sigma_d$, and lead time $L$ has mean $\mu_L$, std dev $\sigma_L$:
-  $$\mu_{\text{LT}} = \mu_d \mu_L, \qquad \sigma_{\text{LT}} = \sqrt{\mu_L \sigma_d^2 + \mu_d^2 \sigma_L^2}.$$
-- Setting $R = \mu_{\text{LT}} + SS$ splits protection into **expected lead-time demand** plus **Safety Stock ($SS = z \sigma_{\text{LT}}$)**.
+## Three variations
 
-### Two Service Level Metrics (Type I vs. Type II)
-Assuming **full backordering** of unmet demand, **independent** daily demand and lead time, **at most one outstanding replenishment order** at a time (negligible order crossing), and lead-time demand approximated as Normal $\mathcal{N}(\mu_{\text{LT}}, \sigma_{\text{LT}}^2)$:
-1. **Cycle Service Level ($\text{CSL}$, Type I):** Probability of *zero* stockouts during a replenishment cycle: $\Phi(z) = \text{CSL}$ (e.g., $95\% \implies z = 1.645$).
-2. **Fill Rate ($\beta$, Type II):** Fraction of *total unit demand* fulfilled immediately from shelf stock (neglecting rare multi-cycle backorder carryover, valid when $R > 0$ and shortage is small relative to $Q$):
-   $$1 - \beta = \frac{\mathbb{E}[\text{Shortage per Cycle}]}{Q} = \frac{\sigma_{\text{LT}} \cdot L(z)}{Q},$$
-   where $L(z) = \phi(z) - z(1 - \Phi(z))$ is the **Standard Normal Loss Function**. Notice that larger batches $Q$ reduce order frequency and thus require **smaller $z$** to hit the same $98\%$ unit fill rate!
+The same calculation solves several cousins. Each time, ask what happens to the average stock.
 
-<WorkedExample title="Safety Stock with Both Demand and Lead-Time Uncertainty">
-#### 1. Operational Inputs
-Daily demand is $\mu_d = 50$ units/day ($\sigma_d = 12$). Supplier transit takes $\mu_L = 4$ days ($\sigma_L = 1.5$ days). Target Cycle Service Level is $95\%$ ($z = 1.645$).
+*You make it yourself.* A machine makes 36,000 units a year while you sell 12,000. While it runs, a third of its output leaves at once, so the stock only grows to $\frac23 Q$. It is as if the shelf cost $4 \times \frac23$. The best batch grows to 1,161.9, and the cost falls to 3,098.39 USD.
 
-#### 2. Combined Variance & Reorder Point
-1. $\mu_{\text{LT}} = 50 \times 4 = 200$ units.
-2. $\sigma_{\text{LT}} = \sqrt{4(12^2) + 50^2(1.5^2)} = \sqrt{576 + 5{,}625} = \sqrt{6{,}201} \approx 78.75$ units. *(Notice lead-time variability $5{,}625$ dominates demand noise $576$ by nearly $10\times$!)*
-3. Safety stock $SS = 1.645 \times 78.75 \approx \mathbf{130\text{ units}}$, giving Reorder Point $R = 200 + 130 = \mathbf{330\text{ units}}$.
+*Customers wait.* Perhaps they accept a delay for 12 USD per unit and year. Then it pays to let the shelf be empty for a while: at the end of each round for a share $\frac{h}{h+b} = \frac{4}{16}$ of the time. The cost acts as if $h$ were $4 \times \frac{12}{16} = 3$, and it falls to 3,286.34 USD. In a steady world, *never* being empty is a luxury.
+
+*The supplier offers a discount.* This deserves an example.
+
+<WorkedExample label="discount" title="Is the large order worth it?">
+The price is 20 USD. A unit in stock costs 20% of its price per year. That is where our 4 USD came from. The supplier offers 19.80 USD for *all* units if you order at least 2,000.
+
+*Without the offer:* $240{,}000 + 3{,}795 = 243{,}795$ USD a year.
+
+*With the offer:* the shelf now costs 3.96 USD per unit, so the best size would be 953. That is below 2,000, and above the best size the cost only grows. So take exactly 2,000:
+
+$$
+237{,}600 + 900 + 3{,}960 = 242{,}460.
+$$
+
+You save 1,335 USD. Now the supplier wants 3,000 units for the same price. Then you pay 244,140 USD, more than without any offer. Say no.
 </WorkedExample>
 
----
+So the rule for such discounts is: for each price, compute the best size. If it is too small for the price, take the smallest size that is allowed. If it is so large that an even lower price applies, drop it. Then compare the total costs.
 
-## 4. Dynamic Lot-Sizing & $(s, S)$ Policies: Wagner-Whitin
+There is a second kind of discount, where only the units *above* the limit are cheaper. Then the first, dearer units act like a fixed cost. If units above 2,000 cost 19.80 and the first 2,000 cost 20, each order carries an extra $0.20 \times 2{,}000 = 400$ USD. Add this to $K$, and compute the size again. In this case, the best size is never exactly at the limit.
 
-When weekly forecasts $d_1, \dots, d_T$ fluctuate sharply (promotions, seasonality), steady-rate EOQ fails. In 1958, Harvey Wagner and Thomson Whitin<Cite source="wagner-whitin-1958" /> proved a structural theorem for dynamic lot-sizing under four assumptions—**uncapacitated** ordering, **no backlogging**, non-negative setup and holding costs (**$K_t \ge 0,\; h_t \ge 0$**), and **zero initial inventory ($I_0 = 0$)** (any positive starting stock is netted against early demands first):
+## Many products, one shelf
 
-> **Zero-Inventory Ordering (ZIO) Theorem:** There exists an optimal policy where you place an order in period $t$ **only if entering inventory is zero** ($I_{t-1} x_t = 0$), and every order covers an exact integer number of future periods $d_t + d_{t+1} + \dots + d_j$.
+Two products share a room with 1,600 places. The second product sells 8,000 units a year, an order costs 100, a unit in stock 5, and each unit needs 1.5 places. Alone, the products want 948.7 and 565.7 units. That needs 1,797 places. What now?
 
-This collapses an exponential search into an exact **$O(T^2)$ Dynamic Programming** recursion:
-
-<EquationBlock
-  tex="F(t) = \min_{1 \le k \le t} \left\{ F(k-1) + K_k + c_k \sum_{r=k}^{t} d_r + \sum_{r=k}^{t-1} h_r \sum_{m=r+1}^{t} d_m \right\}, \qquad F(0) = 0"
-  caption="Wagner-Whitin exact DP recursion (F(t) = min cost to satisfy periods 1..t)."
-/>
-
-Under **stochastic** periodic-review demand with fixed setup cost $K$, Herbert Scarf proved that optimal policies take the **$(s, S)$** form<Cite source="k-convex" />: whenever inventory drops to or below reorder point $s$, order up to $S$ ($q = S - I$). When capacities or Minimum Order Quantities (MOQs) enter (as in Project C, <Ref to="CASE-03" />), ZIO can fail and we switch to the **MILP setup-linking formulation** $x_t \le M_t y_t$.
-
-<PythonCode file="inventory_policies.py" />
-
----
-
-## 5. Multi-Echelon Inventory Optimization (MEIO) & Risk Pooling
-
-When $n$ regional warehouses face independent Normal demands $\mathcal{N}(\mu_i, \sigma_i^2)$ with identical variance $\sigma^2$, decentralizing safety stock requires $n \cdot z \sigma \sqrt{L}$ total buffer. Consolidating into **one central hub** reduces total standard deviation from $n \sigma$ to $\sqrt{n} \sigma$:
+Do not cut both by the same percentage. *Charge rent.* Let each place cost $\lambda$ per year. Then each product computes its own size with a higher cost:
 
 $$
-\text{Pooled Safety Stock} = z \sqrt{n} \sigma \sqrt{L} = \frac{1}{\sqrt{n}} \times \text{Decentralized Safety Stock}.
+Q_i(\lambda) = \sqrt{\frac{2K_iD_i}{h_i + 2\lambda w_i}}.
 $$
 
-This **Square-Root Law of Risk Pooling**<Cite source="eppen-1979" /> explains why e-commerce SaaS engines separate **fast-moving A-items** (stocked regionally near customers) from **volatile slow-moving C-items** (pooled centrally at a single national DC using Clark-Scarf echelon-stock logic<Cite source="clark-scarf-1960" />).
+Here $w_i$ is the number of places per unit. Raise the rent until everything fits. With $\lambda = 0.479$, the sizes are 852.1 and 498.6, and the room is exactly full.
 
-<NumericCheck
-  prompt="A product has annual demand D = 3,200 units, fixed order cost K = 100 USD, and holding cost h = 8 USD/unit/year. What is the exact EOQ Q*?"
-  answer={283}
-  unit="units"
-  hint="Compute sqrt(2 * 100 * 3200 / 8) = sqrt(80,000)."
-  explanation="Q* = sqrt(640,000 / 8) = sqrt(80,000) ~= 282.84 -> 283 units."
-/>
+This is the idea of <Ref to="NLP-05" />. The rent is the price of the limit, and it answers another question for free: one more place in this room is worth 0.48 USD a year. If the neighbor asks for more, do not rent there. It also scales. For a hundred thousand products there is still only *one* number to find.
+
+<PythonCode file="steady.py" />
+
+## Only one chance
+
+Newspapers, bread, fashion, a concert: you order once, then chance speaks, and what is left loses its value. This is the **newsvendor problem**.
+
+If you order one unit too few, you lose the profit $c_u$ on it. If you order one too many, you lose $c_o$. Now think about *the next unit only*. It is sold if demand is larger than $Q$. So it is worth buying as long as
+
+$$
+c_u \cdot \Pr(D > Q) > c_o \cdot \Pr(D \le Q).
+$$
+
+Going up unit by unit, the left side falls and the right side grows. Stop when they meet:
+
+<Theorem label="newsvendor" title="One chance">
+The best amount is the smallest $Q$ with
+$$
+\Pr(D \le Q) \ge \frac{c_u}{c_u + c_o}.
+$$
+</Theorem>
+
+<WorkedExample label="bread" title="Bread and jackets">
+*Bread.* A loaf costs 1 to make, sells for 3, and is worth nothing tomorrow. So $c_u = 2$ and $c_o = 1$, and the ratio is $\frac23$. The demand is
+
+| loaves | 8 | 9 | 10 | 11 | 12 |
+| --- | --- | --- | --- | --- | --- |
+| chance | 0.1 | 0.2 | 0.4 | 0.2 | 0.1 |
+| at most this | 0.1 | 0.3 | 0.7 | 0.9 | 1 |
+
+The first value above $\frac23$ is 0.7. So bake 10, and earn 18.8 on average. With 9 loaves it is 17.7, with 11 it is 18.7.
+
+*Jackets.* A jacket costs 30, sells for 100, and in spring the rest goes for 10. So $c_u = 70$, $c_o = 20$, and the ratio is $\frac79 = 0.778$. The forecast is 400 with a standard deviation of 100, roughly normal. The point with 77.8% below is 0.76 standard deviations above the mean: order 476. This earns 25,320 USD on average. Ordering the forecast earns 24,410 USD.
+</WorkedExample>
+
+*So the forecast is not the order.* If the margin is large, order more than you expect to sell. If it is small, order less. A buyer who always orders the forecast gives away money, and a buyer who has jackets left in spring did not necessarily make a mistake.
+
+*And you need the spread, not only the mean.* A forecast that is a single number cannot answer this question.
+
+*A trap:* data of sales are not data of demand. On a day when you sold all 10 loaves, 14 people may have wanted one. If you learn from sales, you will bake less and less.
+
+## Customers and trucks that vary
+
+Now the shop from the beginning, with chance. On a typical day it sells 50 units, with a standard deviation of 12. The truck takes 4 days on average, with a standard deviation of 1.5.
+
+<ShopViz />
+
+### The level
+
+The dangerous time is *between the order and the truck*. Before the order, there is enough. So the level must cover the demand during this time. On average that is 200. The rest is protection, and it is called **safety stock**.
+
+How much does the demand during the wait vary? Two kinds of chance add up:
+
+$$
+\sigma = \sqrt{\underbrace{4 \cdot 12^2}_{\text{customers}} + \underbrace{50^2 \cdot 1.5^2}_{\text{trucks}}}.
+$$
+
+The first part: 4 independent days, and variances add. The second: a truck that is one day late costs 50 units, so its spread of 1.5 days becomes a spread of 75 units.
+
+<WorkedExample label="level" title="Who causes the safety stock?">
+The two parts are 576 and 5,625. So $\sigma = \sqrt{6{,}201} = 78.75$. For 95% of all rounds without an empty shelf, take 1.645 standard deviations:
+
+$$
+200 + 1.645 \cdot 78.75 = 330.
+$$
+
+So 130 units are protection. If the truck were always on time, $\sigma$ would be 24, and 39 units would be enough.
+
+*Read this again.* Most of the protection has nothing to do with customers. A better forecast would hardly help. A supplier who is on time would.
+</WorkedExample>
+
+<WorkedExample label="wrong" title="Going wrong: two shops with an empty shelf">
+*The first shop orders at 200.* "We sell 200 in 4 days." That is right on average, and in half of all rounds more is sold. So in every second round the shelf is empty. The mean is not a safe number.
+
+*The second shop orders at 330,* as computed, and promises its board that 95% of the rounds go well. It gets 90%. Everybody checks the formula, and it is right.
+
+*What happened?* The formula assumes that the order goes out at the very moment when the stock reaches 330. But the shop looks at its stock once a day, in the evening. By then it has already fallen below 330, by half a day's sales on average. Add these 25 units, order at 355, and 95% come true.
+
+*The lesson:* a formula for the level contains the way you look at your stock. The figure above looks once a day too, and it shows the same gap. Always test a policy by simulation before you promise something.
+</WorkedExample>
+
+### Two promises that sound alike
+
+"95% service" can mean two things.
+
+- *Rounds:* in 95% of all rounds nobody finds an empty shelf.
+- *Units:* 95% of all units are delivered at once. This is called the **fill rate**.
+
+If the shelf gets empty in a round, it is only for the last few customers. For a normal distribution, the expected shortage in a round is
+
+$$
+\sigma \cdot \big(\varphi(z) - z\,(1 - \Phi(z))\big),
+$$
+
+where $z$ is the number of standard deviations in the safety stock, and $\varphi$ and $\Phi$ are the density and the distribution function. In our shop with the level 330 it is 1.65 units per round. A round sells about 950. So 99.8% of the units are there at once.
+
+*Now turn it around.* A customer wants a fill rate of 98%. Then 19 units may be missing per round. For that, a safety stock of 29 is enough, instead of 130. If the contract speaks about units and you compute with rounds, you pay for 100 units too many, in every product.
+
+### Which level is best?
+
+Nobody can choose "95%" from thin air. Behind it stands a cost. Say a unit that a customer has to wait for costs $\pi = 5$ USD. Raise the level by one unit:
+
+- it lies on the shelf, for $h$ per year;
+- it saves $\pi$ in each round in which the shelf would get empty. There are $D/Q$ rounds a year.
+
+So stop when $\Pr(\text{empty}) = \dfrac{hQ}{\pi D}$. With $Q = 950$ this is $\frac{4 \cdot 950}{5 \cdot 12{,}000} = 6.3\%$, and the level is 320. So the promise of 95% was not bad. But for a cheap and bulky product it would be far too high, and for a medicine far too low.
+
+<PythonCode file="chance.py" />
+
+### Which rules are the best ones?
+
+We ordered a fixed amount at a fixed level. Is a more clever rule possible? For one product with independent demand, the answer is known.
+
+- *No fixed cost per order:* choose a level $S$, and fill up to it every time. This is a **base-stock** rule.
+- *A fixed cost:* choose two levels. If the stock is at $s$ or below, order up to $S$. This is an **(s, S)** rule. That no rule is better was proved with an idea called $K$-convexity<Cite source="k-convex" />.
+
+Why two levels? A small order does not deserve a truck. So wait until the order is large enough, and then make it large.
+
+*What counts as stock?* Always include what is on the way. A shop that looks only at its shelf orders every evening until the first truck comes, and then the trucks arrive one after the other.
+
+## Weeks that differ
+
+Demand is often known and uneven: orders of large customers, a sale next month. Weeks 1 to 4 need 50, 80, 40 and 120 units. An order costs 200, and a unit that is kept from one week to the next costs 2. The price of a unit is the same in all weeks.
+
+<Theorem label="empty" title="Order when the shelf is empty">
+There is a best plan in which an order arrives only when nothing is left from before. So each order covers a number of whole weeks.
+</Theorem>
+
+<Proof>
+Say an order arrives in week $t$ while some units are still there. These units came with an earlier order, and they were kept at a cost. Move them to the order of week $t$. The number of orders does not grow, and less is kept. So the new plan is not dearer. Repeat this until no such week is left.
+</Proof>
+
+That makes the problem small. Let $F(t)$ be the lowest cost for the weeks $1$ to $t$. The last order arrives in some week $k$ and covers $k$ to $t$. What happened before is a best plan for $k - 1$ weeks:
+
+$$
+F(t) = \min_{k \le t} \big( F(k-1) + K + \text{keeping} \big).
+$$
+
+Wagner and Whitin published this in 1958<Cite source="wagner-whitin-1958" />.
+
+<WorkedExample label="weeks" title="Four weeks by hand">
+- $F(1) = 200$.
+- $F(2)$: one order for both weeks costs $200 + 2 \cdot 80 = 360$. Two orders cost 400. So 360.
+- $F(3)$: the last order in week 1 costs $200 + 160 + 160 = 520$. In week 2: $200 + 200 + 80 = 480$. In week 3: $360 + 200 = 560$. So 480.
+- $F(4)$: the last order in week 4 costs $480 + 200 = 680$. In week 3: $360 + 200 + 240 = 800$. Earlier is worse still. So 680.
+
+*Read it backward.* The order in week 4 covers 120. Before that, the best plan for three weeks orders in week 2 for the weeks 2 and 3, so 120. And before that, 50 in week 1.
+</WorkedExample>
+
+*Now look at something strange.* How much do we order today, in week 1?
+
+<PythonCode file="weeks.py" />
+
+If you look two weeks ahead, order 130 today. If you look three weeks ahead, order 50. Nothing about this week has changed. Only a new week became visible. In a real company, this happens every Monday, and the supplier gets a new number each time. It is called **nervousness**. The remedies are simple: look far enough ahead, freeze the next weeks, or let a change of the plan cost something in the model.
+
+*And with a limit?* If a truck carries at most 100 units, week 4 cannot be served alone. Some units must wait on the shelf while a new order arrives, so the theorem no longer holds. Now use the switches from <Ref to="IP-03" />: a yes-or-no variable $y_t$ for each order, and $x_t \le 100\,y_t$. <Ref to="CASE-03" /> builds such a model for a real buyer.
+
+## Many warehouses
+
+Nine cities each have their own warehouse, and demand in each city varies independently with $\sigma = 40$ per day. What if one warehouse served them all?
+
+The means add up. The standard deviations do not. *Variances* add, so the total has $\sqrt{9} \cdot 40 = 120$, not 360. A good day in one city meets a bad day in another. So one warehouse needs a third of the safety stock. For $n$ equal places it is one part in $\sqrt n$. Eppen described this effect in 1979<Cite source="eppen-1979" />.
+
+*But look at what it assumes.* If all cities follow the same weather or the same campaign, nothing cancels. And the central warehouse is farther from the customer. So many companies split: what sells fast and evenly lies near the customers, and what sells rarely lies in one place.
+
+*When warehouses supply each other,* the levels hang together. If the central one is empty, the outer ones wait longer. Clark and Scarf showed that for a chain, one can still plan stage by stage, if each stage counts everything that is *at or below* it<Cite source="clark-scarf-1960" />. For larger nets, use simulation, and improve the levels step by step.
+
+## In practice
+
+*Start with the data.* The time of the truck is usually not in the system. What is there is the time that the supplier *promises*. Compute the real one from the dates of orders and deliveries. It is often the largest win of the whole project.
+
+*Sort the products.* Few of them make most of the money. Treat these with care, and use a coarse rule for the rest. For products that sell once a month, the normal distribution is wrong. Count units and use a distribution for counts.
+
+*Use the error of the forecast.* The $\sigma$ in the formula is not how much sales vary, but how much they differ from what you *expected*. A product with a strong and well-known season varies a lot and needs little protection.
+
+*Simulate with real history.* Take last year's sales, day by day, and run your rule on it. This finds errors that no formula shows, as it did for the second shop.
+
+<CommonMistake title="Mistakes with stock">
+- *The same number of days for every product.* "Two weeks for all" is too much for steady products and too little for wild ones.
+- *Ignoring what is on the way.*
+- *Rounds and units mixed up* in the promise to customers.
+- *Sales instead of demand.* An empty shelf hides customers.
+- *Holding cost as an afterthought.* If nobody knows $h$, ask what the money would earn elsewhere, and add space and loss.
+- *Polishing* $Q$. The curve is flat. The level is where the money is.
+</CommonMistake>
+
+## In a product
+
+*Show a suggestion with its reason.* "Order 1,000 of A17, because 340 are left and on the way, and the truck needs 4 to 7 days." A buyer accepts that, or corrects a fact. A bare number is ignored.
+
+*Let the user move the promise and see the money.* A slider from 90% to 99%, with the cost of stock beside it, ends long meetings. The last percent is always the most expensive one.
+
+*Keep the overrides.* When a buyer changes a suggestion, store who, when and why. Later, compare. Sometimes the buyers know something, such as a strike. Sometimes they are only afraid.
+
+*Change slowly.* If the forecast moves a little, the suggestions should not jump. Users trust quiet numbers.
+
+*This is a good first product.* Every shop has the data, the formulas are small, and the saving is easy to show. The hard work is in the connections to other systems, in the units ("is this a box or a piece?") and in the bad data.
+
+## At the whiteboard
+
+*Derive the best order size.* I add the cost of ordering, $KD/Q$, and the cost of keeping, $hQ/2$, and set the slope to 0. I also say that the curve is flat: 20% off costs 2%.
+
+*You sell a cake for 3 that costs 2. Do you bake the average?* No, less. One too few loses 1, one too many loses 2. So I bake until one third of the days are covered.
+
+*What drives safety stock?* The spread of the demand while the truck is on its way. It has two parts, customers and trucks, and the second is often larger.
+
+*A plan for ten weeks, with one fixed cost per order.* If nothing limits an order, I use the recursion with the last order. With limits, I use yes-or-no variables.
+
+*A customer demands "99% service".* I ask: of the orders, the units or the weeks? Then I compute what each of these costs.
+
+## What to remember
 
 <ChapterSummary>
-- **EOQ / EPQ / Quantity Discounts** optimize deterministic continuous replenishment, while **Lagrangian EOQ** enforces shared warehouse or budget caps across thousands of SKUs.
-- **Newsvendor ($c_u / (c_u + c_o)$)** and **$(Q, R)$ Safety Stock** quantify demand and lead-time uncertainty via Type I (Cycle Service) and Type II (Fill Rate) targets.
-- **Wagner-Whitin DP** and **MILP lot-sizing** handle time-varying demand, while **Risk Pooling ($\sqrt{n}$)** guides multi-echelon placement in supply-chain SaaS.
+- How much depends on the costs. When depends on the truck and on chance.
+- The best order size is $\sqrt{2KD/h}$, and small errors cost almost nothing.
+- With one chance, order until the chance of enough is $c_u/(c_u + c_o)$. The forecast is not the order.
+- Safety stock covers the spread between order and delivery. Often the trucks cause most of it.
+- "Rounds without an empty shelf" and "units delivered at once" are different promises.
+- If weeks differ and nothing limits an order, order only when the shelf is empty.
+- Test each rule by simulation. A daily look alone already breaks a promise.
 </ChapterSummary>
-
-<QuickCheck
-  question="In a Newsvendor model, a jacket costs c = 30 USD, sells for p = 100 USD, and leftover stock is liquidated at v = 10 USD. What is the optimal demand quantile F(Q*)?"
-  options={[
-    "0.50 (order the median demand)",
-    "0.778 (since c_u = 70, c_o = 20, and 70 / (70 + 20) = 7/9)",
-    "0.30 (cost / price)",
-  ]}
-  correctIndex={1}
-  explanation="Underage cost c_u = 100 - 30 = 70 USD; overage cost c_o = 30 - 10 = 20 USD; critical fractile = 70 / (70 + 20) = 7/9 ~= 0.778."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="EOQ Sensitivity to Holding Cost">
-If warehouse storage costs double ($h_{\text{new}} = 2h$) while $K$ and $D$ remain constant, by what factor does the optimal EOQ $Q^*$ change?
+<Exercise level="Beginner" title="The rent doubles">
+The cost of keeping a unit doubles. What happens to the best order size, and what to the yearly cost?
+
 <ExpandableSolution>
+$Q^* = \sqrt{2KD/h}$. With $2h$ it is divided by $\sqrt2$, so it becomes 0.71 times as large. That is 29% less, not half.
 
-**Step-by-Step Derivation:**
-Using $Q^* = \sqrt{\frac{2 K D}{h}}$:
-$$Q_{\text{new}}^* = \sqrt{\frac{2 K D}{2 h}} = \frac{1}{\sqrt{2}} \sqrt{\frac{2 K D}{h}} \approx 0.7071 \, Q^*.$$
-Doubling holding cost reduces optimal batch size by $\sim 29.3\%$, not $50\%$, because of the square-root elasticity.
+The best cost is $\sqrt{2KDh}$. It is multiplied by $\sqrt2 = 1.41$, so it grows by 41%, not by 100%.
 
+*And if you do not react?* Then keeping costs twice as much, and ordering as before. Both were equal, so the total grows by 50%. Reacting saves 9 of these 50 points.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="EPQ vs. EOQ Peak Inventory">
-Why is $Q_{\text{EPQ}}^*$ always strictly larger than $Q_{\text{EOQ}}^*$ for the same $(K, D, h)$ whenever finite production rate $p > D$?
+<Exercise level="Beginner" title="Order now or twice?">
+Two weeks need 60 and 50 units. An order costs 200, and keeping a unit for a week costs 3. One order or two? From which holding cost on does the answer change?
+
 <ExpandableSolution>
+*Two orders:* 400. *One order:* $200 + 3 \cdot 50 = 350$. So one order for 110 units.
 
-**Step-by-Step Derivation:**
-Because items are consumed at rate $D$ *while* the line produces at rate $p$, stock accumulates only at net rate $p - D$, cutting peak and average inventory by the factor $(1 - D/p) < 1$. Lower effective holding cost $h(1 - D/p)$ increases the optimal lot size by $1 / \sqrt{1 - D/p} > 1$.
-
+*In general* it is $200 + 50h$ against 400. Both are equal at $h = 4$. Above that, order twice.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Wagner-Whitin Two-Period Choice">
-Weekly demands are $d_1 = 60, d_2 = 50$, with setup cost $K = 200$ USD and holding cost $h = 3$ USD/unit/week (zero initial stock). Should you order once in Week 1 for both weeks, or place two separate orders?
+<Exercise level="Intermediate" title="Nine warehouses or one">
+Each of nine warehouses has a demand with $\sigma = 40$ per day. The truck always takes 4 days, and we want $z = 1.96$. Compute the safety stock for nine warehouses and for one. What if the demands of all cities move together completely?
+
 <ExpandableSolution>
+*Nine:* each needs $1.96 \cdot 40 \cdot \sqrt4 = 156.8$. Together 1,411.2.
 
-**Step-by-Step Derivation:**
-- **Two orders ($[60, 50]$):** Pay $2$ setups, $0$ holding: $2(200) = 400$ USD.
-- **One consolidated order ($[110, 0]$):** Pay $1$ setup plus holding $50$ units across $1$ week: $200 + 3(50) = \mathbf{350\text{ USD}}$!
-Consolidating saves $50$ USD, so $F(2) = 350$ USD with $q_1 = 110, q_2 = 0$.
+*One:* the total has $\sigma = 120$ per day, so $1.96 \cdot 120 \cdot 2 = 470.4$, a third.
 
+*All together:* if one city is 40 above, all are, and the total is 360 above. The standard deviations add up, and one warehouse also needs 1,411.2. Nothing is gained.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Risk Pooling Savings">
-A retailer consolidates $9$ identical independent regional depots ($\sigma = 40$ units/day each, $L = 4$ days, $z = 1.96$) into $1$ central warehouse. Compute total safety stock before and after pooling.
+<Exercise level="Intermediate" title="When the theorem fails">
+Two weeks need 50 and 100 units. At most 80 can be made in a week. Show that every possible plan breaks the rule "order only when the shelf is empty". Where does the proof fail?
+
 <ExpandableSolution>
+Week 2 needs 100 but can make only 80. So at least 20 must be made in week 1 and kept. And week 2 must make something as well, because week 1 can keep only $80 - 50 = 30$. So in week 2, units arrive while the shelf is not empty.
 
-**Step-by-Step Derivation:**
-- **Decentralized ($9$ depots):** Each depot holds $SS_i = 1.96 \times 40 \times \sqrt{4} = 156.8$ units. Total $= 9 \times 156.8 = \mathbf{1{,}411.2\text{ units}}$.
-- **Centralized ($1$ hub):** Pooled std dev $= \sqrt{9} \times 40 = 120$ units/day $\implies SS_{\text{pool}} = 1.96 \times 120 \times 2 = \mathbf{470.4\text{ units}}$ ($= 1{,}411.2 / \sqrt{9}$, a $66.7\%$ reduction in safety stock!).
-
+*The proof* moves the kept units to the later order. That order would then have 100 units, which is not allowed.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Why ZIO Fails Under Capacity Caps">
-Give a minimal $2$-period example showing why Wagner-Whitin's Zero-Inventory Ordering ($I_{t-1} x_t = 0$) can fail when production capacity $C_t$ is capped.
+<Exercise level="Advanced" title="A promise in units">
+In our shop, $\sigma = 78.75$ and $Q = 950$. A customer wants 98% of all units at once. Which safety stock do you need? What happens to it if the order size is cut in half?
+
 <ExpandableSolution>
+*Allowed:* 2% of 950, so 19 units per round. So $\varphi(z) - z(1 - \Phi(z)) = 19 / 78.75 = 0.241$. Trying values gives $z = 0.37$, and the safety stock is $0.37 \cdot 78.75 = 29$.
 
-**Step-by-Step Counterexample:**
-Let $d = [50, 100]$, production capacity $C_1 = C_2 = 80$ units/period, and $I_0 = 0$. Because Week 2's demand ($100$) exceeds Week 2's capacity ($80$), Week 1 **must** pre-build at least $20$ extra units ($x_1 \ge 70 \implies I_1 \ge 20 > 0$) while Week 2 **must also** produce ($x_2 = 80 > 0$). Thus $I_1 x_2 = 20 \times 80 > 0$, violating ZIO and requiring capacitated lot-sizing MILP instead of uncapacitated Wagner-Whitin DP.
+*Half the size:* 475 per round, so 9.5 may be missing. The right side becomes 0.121, which gives $z = 0.80$ and a safety stock of 63.
 
+*Why more?* With smaller orders, the shop is in danger twice as often. So the two questions, how much and when, touch each other after all. Because the curve for the size is flat, one computes $Q$ first and then the level, and loses little.
 </ExpandableSolution>
 </Exercise>
 
+## Where to go next
+
+- <Ref to="UNC-02" /> decides under uncertainty with several products and limits.
+- <Ref to="STO-01" /> treats rules for systems that change by chance.
+- <Ref to="CASE-03" /> builds the planner of a buyer, with real contracts.
+- The book by Silver, Pyke and Thomas<Cite source="silver-2017" /> has a chapter for nearly every section here.
