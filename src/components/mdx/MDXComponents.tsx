@@ -17,6 +17,7 @@ import {
 import { Cite, References } from "./Citations";
 import { CutOptMap } from "@/components/service/CutOptMap";
 import { CutOptScreen } from "./CutOpt";
+import { FieldMap } from "./FieldMap";
 import { CutOptCourse } from "./CutOptCourse";
 import { FileTree } from "./FileTree";
 import { PythonCode } from "./PythonCode";
@@ -44,6 +45,7 @@ export const mdxComponents = {
   PythonCode,
   FileTree,
   CutOptScreen,
+  FieldMap,
   CutOptCourse,
   CutOptMap,
   SolverLab,

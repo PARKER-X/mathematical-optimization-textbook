@@ -24,6 +24,10 @@
 /** @type {Record<string, Source>} */
 export const SOURCES = {
   // History of the field
+  "larkin-2017": { by: "Max Larkin", title: "Boston Public Schools Shelves Plan To Overhaul Start Times Next School Year", from: "WBUR", year: 2017, url: "https://www.wbur.org/edify/2017/12/22/boston-school-start-times-shelved", read: "page", seen: "2026-12-24" },
+  "decosta-klipa-2017": { by: "Nik DeCosta-Klipa", title: "5 questions about Boston’s plan to change school start times, answered", from: "Boston.com", year: 2017, url: "https://www.boston.com/news/education/2017/12/21/boston-school-start-end-time-change", read: "page", seen: "2026-12-24" },
+  "stone-2020": { by: "Emily Stone", title: "Researchers Designed an Algorithm to Save Schools Money and Improve Equity. The District Loved it. Then Things Got Messy.", from: "Kellogg Insight", year: 2020, url: "https://insight.kellogg.northwestern.edu/article/algorithm-schools-student-equity", read: "page", seen: "2026-12-24" },
+  "bls-or-analysts": { by: "U.S. Bureau of Labor Statistics", title: "Operations Research Analysts", from: "Occupational Outlook Handbook", url: "https://www.bls.gov/ooh/math/operations-research-analysts.htm", read: "page", seen: "2026-12-24" },
   "mactutor-erlang": { by: "J. J. O'Connor and E. F. Robertson", title: "Agner Krarup Erlang", from: "MacTutor History of Mathematics, University of St Andrews", url: "https://mathshistory.st-andrews.ac.uk/Biographies/Erlang/", read: "page", seen: "2026-12-23" },
   "harris-1913": { by: "Ford W. Harris", title: "How Many Parts to Make at Once", in: "Factory, The Magazine of Management, 1913; reprinted in Operations Research 38(6), 947–950", year: 1990, doi: "10.1287/opre.38.6.947", read: "abstract" },
   "erlenkotter-1990": { by: "Donald Erlenkotter", title: "Ford Whitman Harris and the Economic Order Quantity Model", in: "Operations Research 38(6), 937–946", year: 1990, doi: "10.1287/opre.38.6.937", read: "abstract" },

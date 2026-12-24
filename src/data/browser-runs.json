@@ -245,10 +245,13 @@
       "of": "0e78bdcc3ab1f0d7",
       "needs": []
     },
-    "history-of-operations-research/or_landscape_preview.py": {
-      "of": "4add5acb548fd24c",
+    "history-of-operations-research/kiosk.py": {
+      "of": "9f96d31c53159146",
+      "needs": []
+    },
+    "history-of-operations-research/two_famous_problems.py": {
+      "of": "2a31e3f4a3b774c0",
       "needs": [
-        "numpy",
         "scipy"
       ]
     },

@@ -26,6 +26,8 @@ export const KKTViz = dynamic(() => import("./math-viz/KKTViz").then((file) => f
 export const ConstraintBuilderLab = dynamic(() => import("./math-viz/ConstraintBuilderLab").then((file) => file.ConstraintBuilderLab));
 export const BigMRelaxationGapViz = dynamic(() => import("./math-viz/BigMRelaxationGapViz").then((file) => file.BigMRelaxationGapViz));
 export const CostRangeViz = dynamic(() => import("./math-viz/CostRangeViz").then((file) => file.CostRangeViz));
+/** Shown by FieldMap in ./mdx, which knows the addresses of the chapters */
+export const FieldMapViz = dynamic(() => import("./math-viz/FieldMapViz").then((file) => file.FieldMapViz));
 export const TryAPlanViz = dynamic(() => import("./math-viz/TryAPlanViz").then((file) => file.TryAPlanViz));
 export const CutRegionViz = dynamic(() => import("./math-viz/CutRegionViz").then((file) => file.CutRegionViz));
 export const SlideObjectiveViz = dynamic(() => import("./math-viz/SlideObjectiveViz").then((file) => file.SlideObjectiveViz));
