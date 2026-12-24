@@ -166,6 +166,7 @@ The interactives do not contain answers. They compute them with the algorithms i
 | `walls.ts` | Four ways to minimize a bowl behind a round wall: penalty, learned price, barrier, straight models |
 | `advisor.ts` | From the features of a decision to a class of model, a method and what it can promise |
 | `push-flow.ts` | Pushing flow by hand: open routes, routes that take flow back, and the cut at the end |
+| `futures.ts` | Machines bought today for a demand that shows tomorrow: the best plan over several futures |
 | `schedule.ts` | Jobs one after the other on one machine: four goals, and the rule that is best for each |
 | `stock.ts` | A shop that orders again when its stock is low, run day by day with random customers and trucks |
 | `queue.ts` | Queues with random arrivals: the long run from balance equations, and the same queue run event by event |

@@ -1,0 +1,8 @@
+# Saved by "npm run code". Do not edit. 31e73f0b364240cb
+plan for the average: [60. 60.  0.] promises 2400.0
+  and earns 1600.0
+plan for all futures: [20. 20. 80.] earns 2160.0
+  if we knew (100, 20): [100.  20.   0.] 2400.0
+  if we knew (60, 60): [60. 60.  0.] 2400.0
+  if we knew (20, 100): [ 20. 100.   0.] 2400.0
+with a crystal ball: 2400.0

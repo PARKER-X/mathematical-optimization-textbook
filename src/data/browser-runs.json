@@ -885,10 +885,32 @@
       "of": "a09269606641c804",
       "needs": []
     },
-    "stochastic-and-robust-optimization/stochastic_and_robust.py": {
-      "of": "c17022453500f8de",
+    "stochastic-and-robust-optimization/flexible.py": {
+      "of": "31e73f0b364240cb",
       "needs": [
-        "pulp"
+        "numpy",
+        "scipy"
+      ]
+    },
+    "stochastic-and-robust-optimization/risk.py": {
+      "of": "b1a8384ba1eb4ec5",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "stochastic-and-robust-optimization/robust.py": {
+      "of": "80a1ef9646fc6076",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "stochastic-and-robust-optimization/samples.py": {
+      "of": "40e1fd321547014d",
+      "needs": [
+        "numpy",
+        "scipy"
       ]
     },
     "the-python-optimization-ecosystem/compare_apis.py": {
