@@ -705,8 +705,12 @@
         "numpy"
       ]
     },
-    "why-integer-variables/rounding_vs_ilp.py": {
-      "of": "b3abcda042a3ef87",
+    "why-integer-variables/count_the_dots.py": {
+      "of": "663582daad4d606e",
+      "needs": []
+    },
+    "why-integer-variables/how_often.py": {
+      "of": "0120e5e4403beeee",
       "needs": [
         "numpy",
         "scipy"

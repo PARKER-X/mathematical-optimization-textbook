@@ -36,6 +36,7 @@ export const MixtureViz = dynamic(() => import("./math-viz/MixtureViz").then((fi
 export const SurfaceModelViz = dynamic(() => import("./math-viz/SurfaceModelViz").then((file) => file.SurfaceModelViz));
 export const ConvexTestsViz = dynamic(() => import("./math-viz/ConvexTestsViz").then((file) => file.ConvexTestsViz));
 export const SeparationViz = dynamic(() => import("./math-viz/SeparationViz").then((file) => file.SeparationViz));
+export const RoundingViz = dynamic(() => import("./math-viz/RoundingViz").then((file) => file.RoundingViz));
 /** Shown by FieldMap in ./mdx, which knows the addresses of the chapters */
 export const FieldMapViz = dynamic(() => import("./math-viz/FieldMapViz").then((file) => file.FieldMapViz));
 export const TryAPlanViz = dynamic(() => import("./math-viz/TryAPlanViz").then((file) => file.TryAPlanViz));

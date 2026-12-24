@@ -1,62 +1,289 @@
 ---
 id: IP-01
-title: "Why Integer Variables?"
+title: "Why Whole Numbers Change Everything"
 slug: "why-integer-variables"
-description: "Why continuous LP fails on indivisible decisions, the failure of naive rounding, and the formal distinction between Pure ILP and Mixed-Integer Linear Programming (MILP)."
+description: "The best plan says 2.7 vans. Round it, and the plan breaks or loses a quarter of its value. We see why whole numbers are so different from fractions, when you may round, and how a bound turns a good guess into a proof."
 learningObjectives:
-  - "Explain why rounding fractional LP optima can be infeasible or suboptimal."
-  - "Distinguish Pure ILP, Binary IP, and Mixed-Integer Linear Programming (MILP)."
-  - "Recognize when integrality constraints are essential."
+  - "Decide which quantities of a model must be whole numbers and which need not be."
+  - "Show with examples why rounding can break a plan, lose nearly everything, or find nothing."
+  - "Say how much rounding down can cost at most, and use that to decide whether to round."
+  - "Prove with a bound that a whole plan is the best one, without looking at all plans."
 prerequisites:
   - "[[part:linear-programming|title]]"
 ---
 
-## 1. Opening Problem: 2.7 Factories and 1.6 Cranes
+## The plan with 2.7 vans
 
-An LP tells a logistics planner to build $2.7$ warehouses and hire $1.6$ cranes. Rounding $2.7 \to 3$ violates the capital budget; rounding $2.7 \to 2$ leaves customer demand unserved! Even worse, sometimes the true integer optimum lies *far away* from the rounded LP optimum.
+A delivery company wants electric vans. A large van brings 5 thousand USD a month, and a small one 4 thousand. Each van needs a driver, and there is work contracted for 4.5 drivers: four full positions and a half one. At night the vans share a power line of 72 kilowatts. A large van charges with 20 kilowatts and a small one with 10.
 
-<Definition title="ILP vs. MILP">
-- **Pure ILP:** All decision variables must be integers ($x \in \mathbb{Z}^n$) with linear objective and linear constraints.
-- **MILP:** Some variables are integer/binary ($y \in \mathbb{Z}^p$) while others remain continuous ($x \in \mathbb{R}^n$).
+With $x_1$ large and $x_2$ small vans, and power counted in tens of kilowatts, this is a linear program:
+
+$$
+\begin{aligned}
+\max \quad & 5x_1 + 4x_2 \\
+\text{subject to} \quad & x_1 + x_2 \le 4.5 \\
+& 2x_1 + x_2 \le 7.2 \\
+& x_1, x_2 \ge 0
+\end{aligned}
+$$
+
+Both limits are used up at the best corner: $x_1 = 2.7$ and $x_2 = 1.8$, which would earn 20.7 thousand USD a month.
+
+Nobody sells 2.7 vans. The manager says: "Take 3 and 2, that is close enough." Check it. Three and two vans need 5 drivers and 80 kilowatts, and both are too much. "Then 2 and 1." That works. It earns $10 + 4 = 14$, a third less than the plan promised. The manager is not happy, but what can you do?
+
+You can buy 3 large vans and 1 small one. That needs 4 drivers and 70 kilowatts, and it earns 19. The plan was there all the time. Rounding did not find it, because it means rounding one number *up* and the other *down*, and nothing in the linear program says which.
+
+This part of the book is about problems like this one. They look like linear programs with one small extra rule. That rule changes nearly everything.
+
+## What the rule does to the region
+
+<Definition label="integer-program" title="Integer and mixed-integer programs">
+An **integer program** is a linear program in which all variables must be whole numbers. If only some of them must be whole, it is a **mixed-integer program**, or MIP. A variable that may only be 0 or 1 is called **binary**.
 </Definition>
 
-## 2. Worked Examples: Why Rounding Fails
+Most models in practice are mixed. *How many* warehouses, and *which*, are whole decisions. How many tons flow through them is not.
 
-<WorkedExample label="rounding-fails" title="Why Naive LP Rounding Fails Both Ways">
-#### 1. Problem Setup
-Maximize $Z = 5x_1 + 4x_2$ subject to $x_1 + x_2 \le 4.5$, $2x_1 + x_2 \le 7.2$, and $x_1, x_2 \in \mathbb{Z}_{\ge 0}$.
+In <Ref to="FND-04" /> the plans of a linear program filled a region without holes, and a best plan sat in a corner. Now only dots remain. For the vans there are 14 of them. All the good things that we knew came from the region:
 
-#### 2. Comparing LP Optimum vs. Rounded Candidates
-1. **Continuous LP Optimum:** Intersecting $x_1 + x_2 = 4.5$ and $2x_1 + x_2 = 7.2$ yields $x_{\text{LP}}^* = (2.7, 1.8)$ with $Z_{\text{LP}} = 5(2.7) + 4(1.8) = 20.7$.
-2. **Round to Nearest Integer $(3, 2)$:** $3 + 2 = 5 > 4.5$ and $6 + 2 = 8 > 7.2$—**violates BOTH constraints!**
-3. **Round Down $(2, 1)$:** Feasible ($2+1=3 \le 4.5$, $4+1=5 \le 7.2$), yet earns only $Z = 5(2) + 4(1) = 14$.
-4. **True Integer Optimum $(3, 1)$:** Check $3+1=4 \le 4.5$, $6+1=7 \le 7.2 \implies Z_{\text{ILP}}^* = 5(3) + 4(1) = 19$ ($+36\%$ higher than rounding down!).
+| With fractions | With whole numbers |
+| :--- | :--- |
+| Between two plans there are always more plans | Between 2 and 3 there is nothing |
+| A best plan is in a corner | The best dot may be far from every corner |
+| If no neighbor is better, the plan is the best | A plan may be better than all its neighbors and still not the best |
+| Prices prove that a plan is the best | In general, no prices do |
+| Small changes of the data change the value a little | The plan jumps |
+
+The third line deserves an example. Take $\max 8x_1 + 5x_2$ with $x_1 + x_2 \le 6$ and $9x_1 + 5x_2 \le 45$. The plan $(3, 3)$ earns 39. One more of anything is not allowed, and one less of anything earns less, even if you add one of the other. So nothing next to it is better. But $(5, 0)$ earns 40. In the words of <Ref to="FND-06" />: the set of dots is not convex, and so a hollow can be a trap.
+
+## Four ways in which rounding fails
+
+Try it first. The figure starts with the vans.
+
+<RoundingViz />
+
+<WorkedExample label="rounding-fails" title="It breaks the limits, or it wastes them">
+For the vans, the plan $(2.7, 1.8)$ has four whole neighbors.
+
+| Plan | Drivers, at most 4.5 | Power, at most 7.2 | Earns |
+| :--- | ---: | ---: | ---: |
+| $(3, 2)$ | 5 | 8 | not allowed |
+| $(2, 2)$ | 4 | 6 | 18 |
+| $(3, 1)$ | 4 | 7 | 19 |
+| $(2, 1)$ | 3 | 5 | 14 |
+
+Rounding to the nearest number gives the first, and rounding down gives the last. Both are bad, for opposite reasons. Here one of the four neighbors is the best plan, and with two variables you can look at all four. With 50 fractional variables there are $2^{50}$ neighbors, more than a million billion.
 </WorkedExample>
 
-<WorkedExample title="High-Volume Commodities vs. Capital Equipment">
-#### 1. Practical Engineering Rule
-- **Bolts / Liters ($x \approx 10,000$):** If an LP recommends $10,000.4$ bolts, rounding to $10,000$ changes total cost by $0.004\%$—keep $x$ continuous, because an LP is much easier to solve.
-- **Cargo Ships / Warehouses ($y \approx 1.4$):** Rounding $1.4 \to 1$ cuts fleet capacity by $29\%$; rounding $1.4 \to 2$ blows up CapEx by $43\%$—integrality is mandatory!
+<WorkedExample label="loses-everything" title="It loses everything">
+Now maximize $x_1 + 25x_2$ with the single limit $x_1 + 20x_2 \le 19$. Think of small boxes and one big crate in a truck with room for 19 boxes.
+
+*With fractions,* one unit of room earns 1 through boxes, and $25/20 = 1.25$ through the crate. So load 0.95 of a crate, for a value of 23.75.
+
+*Rounding up* gives one crate. It needs 20 units of room, and there are 19.
+
+*Rounding down* gives an empty truck.
+
+*The best whole plan* is 19 boxes, with value 19. The answer with fractions says "only crate, no boxes", and the truth is "only boxes, no crate". Here the plan with fractions does not even point in the right direction.
 </WorkedExample>
 
-The interactive below opens on the problem of <Ref to="#rounding-fails" />. Step through it to see how a solver gets from the fractional optimum $(2.7, 1.8)$ to the best whole plan $(3, 1)$, then try your own problem:
+This was not bad luck with one set of numbers.
 
-<LPRelaxationBranchBoundViz problem="max 5x1 + 4x2; x1 + x2 <= 4.5; 2x1 + x2 <= 7.2" />
+<Theorem label="far-away" title="The best whole plan can be as far away as you like">
+For every whole number $n \ge 2$ there is a problem with two variables and one limit in which the best plan with fractions is less than 1 away from the origin, rounding down is worth nothing, and the only best whole plan is $n - 1$ away from the origin.
+</Theorem>
 
-<PythonCode file="rounding_vs_ilp.py" />
+<Proof>
+Maximize $x_1 + (n + 1)x_2$ with $x_1 + nx_2 \le n - 1$.
 
-<WorkedExample title="When Rounding Down Loses Everything">
-Maximize $x_1 + 25x_2$ subject to $x_1 + 20x_2 \le 19$ with whole numbers $x_1, x_2 \ge 0$.
+*With fractions.* One unit of the limit earns 1 through $x_1$ and $(n + 1)/n$ through $x_2$, which is more. So all of it goes to $x_2$, and the plan is $(0, 1 - \frac{1}{n})$. It rounds down to $(0, 0)$.
 
-1. *With fractions,* one unit of the limit earns $1$ through $x_1$ and $25/20 = 1.25$ through $x_2$. So all of it goes to $x_2$: the optimum is $(0,\ 0.95)$ with value $23.75$.
-2. *Rounding up* gives $(0, 1)$, which needs $20$ and there are only $19$.
-3. *Rounding down* gives $(0, 0)$, which is allowed and worth nothing.
-4. *The best whole plan* is $(19, 0)$ with value $19$.
+*With whole numbers.* $x_2 = 1$ would need $n$, which is too much. So $x_2 = 0$, and then the best is $x_1 = n - 1$, with value $n - 1$.
+</Proof>
 
-The best whole plan is nowhere near the fractional one. Since $x_2 = 1$ does not fit, $x_2$ has to be zero, and then all of the limit goes to $x_1$. Rounding looks only at the neighbors of the fractional plan and cannot find this.
+The other two failures need no optimum at all.
+
+*It finds nothing, although there is something.* The region can be a thin strip that passes between the dots for a long way. Take the single equation $100x_1 - 141x_2 = 1$, and look for the smallest $x_1$ that is not negative, with $x_2$ not negative either. With fractions, $x_1 = 0.01$ and $x_2 = 0$ will do. The first whole plan on this line is $x_1 = 55$ and $x_2 = 39$. If you search only near the start, you conclude that there is none.
+
+*There is nothing, and rounding cannot tell.* Ticket packs for a fair are sold with 6, 10 or 15 tickets. Can a school buy exactly 29? With fractions it is trivial: 2.9 packs of 10. With whole packs it is impossible, and nothing in the linear program warns you. The strange thing is that every number above 29 works. Whether a whole solution exists depends on how numbers divide each other, and not on how large the region is.
+
+## When you may round
+
+After these examples you may think that rounding is always wrong. It is not. Millions of plans are rounded every day, and rightly so. The question is how much it can cost, and in one common case there is a simple answer.
+
+<Theorem label="rounding-down" title="What rounding down costs at most">
+Maximize $c^Tx$ with $Ax \le b$ and $x \ge 0$, where no entry of $A$ and $c$ is negative. Let $x$ be the best plan with fractions. Rounded down, it is still allowed, and its value is less than $\sum_j c_j$ below the best whole plan, where the sum runs over the variables that have a fraction.
+</Theorem>
+
+<Proof>
+Rounding down makes no variable larger. Since no entry of $A$ is negative, no left side gets larger either, and the plan stays allowed. Each variable loses less than 1. So the value falls by less than $\sum_j c_j$ over those that lose something. And the best whole plan is worth at most as much as $x$, because it is one of the plans that $x$ was compared with.
+</Proof>
+
+For the vans, the bound is $5 + 4 = 9$. The true loss from 20.7 to 14 is 6.7. Compared with 20.7 that is terrible. Now let a parcel service with 4,500 drivers and a line for 7,200 units plan in the same way. The plan is 2,700 large and 1,800 small vans, earning 20,700. If the limits were a little different and fractions came out, rounding down would still lose less than 9, which is not even 0.05 percent. For this company the whole numbers do not matter.
+
+There is one more reason why large plans suffer less. A corner is fixed by as many limits as there are variables, and most of these are just "this variable is zero". With $m$ limits besides $x \ge 0$, a corner has at most $m$ variables that are not zero, as you saw in <Ref to="LP-03" />. So *at most $m$ variables have a fraction*, whether there are 20 products or 20,000.
+
+A small experiment shows both effects. It makes 200 random problems with three limits for each size, and compares rounding with the best whole plan.
+
+<PythonCode file="how_often.py" />
+
+Rounding to the nearest number breaks a limit in about two of three cases, for every size. Rounding down finds the best plan less and less often as there are more choices. But the average loss is only a few percent, and it falls. So rounding down is a poor way to find the best plan and often a fair way to find a decent one.
+
+Here is a rule for practice.
+
+- *Large amounts:* 10,000.4 bolts. Round, and check the limits. The model has far larger errors elsewhere.
+- *Small amounts of expensive things:* 1.4 ships. Rounding to 1 removes 29 percent of the capacity, and rounding to 2 adds 43 percent to the cost. Use whole numbers.
+- *Yes or no:* build it or not, assign them or not. Never round. Half a decision has no meaning, and nothing is "nearly" allowed.
+
+## Whole trucks and loose tons
+
+In most real models, whole and fractional quantities live side by side. Here is a small one, because it behaves in a way that you will meet again and again.
+
+<WorkedExample label="trucks-and-tons" title="Four trucks and a rest">
+A sawmill must ship 47 tons of wood today. Its own trucks carry 10 tons each and cost 300 USD a trip, full or not. A carrier takes any amount for 40 USD a ton. How many trucks should drive?
+
+*Variables.* $n$ is the number of trips, a whole number. $s$ is the number of tons for the carrier, and it may have a fraction.
+
+$$
+\begin{aligned}
+\min \quad & 300n + 40s \\
+\text{subject to} \quad & 10n + s \ge 47 \\
+& n \ge 0 \text{ whole}, \quad s \ge 0
+\end{aligned}
+$$
+
+*With fractions* a full truck costs 30 USD a ton, which is less than 40. So everything goes by truck: 4.7 trips for 1,410 USD, and nothing for the carrier.
+
+*Round up:* 5 trips for 1,500 USD. The last truck is not full.
+
+*Round down, and then decide again about the rest:* 4 trips, and 7 tons for the carrier. That is $1{,}200 + 280 = 1{,}480$ USD, and it is the best plan. The plan with fractions does not use the carrier at all, and the best plan does.
+
+*The lesson.* If you round the whole variables, always solve again for the others. A plan is one thing, and its parts belong together. Many of the quick methods inside solvers do exactly this: fix some whole variables to rounded values, and let a linear program repair the rest.
 </WorkedExample>
+
+Now ask the sawmill's favorite question: *what does one more ton cost?* In a linear program the answer is one number, the shadow price. Here it depends on where you stand.
+
+| Tons to ship | Best plan | Cost in USD | One more ton costs |
+| ---: | :--- | ---: | ---: |
+| 40 | 4 trips | 1,200 | 40 |
+| 47 | 4 trips and 7 tons | 1,480 | 20 |
+| 48 | 5 trips | 1,500 | 0 |
+| 50 | 5 trips | 1,500 | 40 |
+
+From 40 to 47 tons, each ton costs 40 USD, the price of the carrier. At 47 the next ton costs only 20, because a fifth truck becomes the better choice. Then two tons are free, because the truck has room. The price with fractions, 30 USD, is true for none of them. It is right only on average, over many tons. That is worth remembering when somebody asks for "the" cost of a ton.
+
+This also tells you when the fifth truck pays off. The rest after full trucks must be worth at least $300/40 = 7.5$ tons at the carrier's price. A rule like "send another truck from 7.5 tons on" comes out of the model for free, and people can use it without a computer.
+
+## Why not look at every plan?
+
+For the vans, a program can look at all plans.
+
+<PythonCode file="count_the_dots.py" />
+
+This works for two variables, and it ends soon after. In <Ref to="START-02" /> you saw how it grows: 30 yes-or-no decisions make about a billion plans, and 100 make about $1.27 \times 10^{30}$. Real models have thousands of such decisions.
+
+Nobody knows a method for whole-number problems that is fast in every case, and most experts believe that there is none. That is a statement about the worst case. Many models with thousands of whole variables are solved to proven optimality every day. The reason is one idea.
+
+## The way out: a bound
+
+How do you prove that 19 is the best, without looking at the other plans?
+
+<Theorem label="relaxation-bound" title="Without the rule, the best can only be better">
+Let $z_{\text{LP}}$ be the best value of a maximization problem with fractions, and $z_{\text{IP}}$ the best value with whole numbers. Then $z_{\text{IP}} \le z_{\text{LP}}$. If the best plan with fractions happens to be whole, it is also the best whole plan.
+</Theorem>
+
+<Proof>
+Every whole plan is also a plan for the problem with fractions. The best of a larger group is at least as good as the best of a smaller one. If the winner of the larger group belongs to the smaller group, it wins there too.
+</Proof>
+
+Leaving out a rule is called a **relaxation**. It is easy to solve, and it says something about the hard problem. For a minimization, turn everything around: the relaxation is a *lower* bound.
+
+So 20.7 is a limit for all whole plans, and we got it from one linear program. We can do a little better: with whole numbers, $5x_1 + 4x_2$ is a whole number too. So no plan earns more than 20.
+
+Somebody proposes 3 and 1, with 19. Now we know, without any search, that at most one thousand USD a month could be missing. This distance has a name.
+
+<Definition label="gap" title="Gap">
+The **gap** is the distance between the best plan found so far and the best bound known so far. It is usually given as a percentage of the value of the plan.
+</Definition>
+
+With the first bound it is $(20.7 - 19)/19 \approx 8.9$ percent. With 20 it is about 5.3 percent. If a gap of 5 percent is good enough, you stop here, *and you know what you have*. That is the difference between a guess and an answer.
+
+If it is not good enough, make the bound better.
+
+<WorkedExample label="proof" title="Proving that 19 is the best">
+The plan had $x_1 = 2.7$. A whole plan has either $x_1 \le 2$ or $x_1 \ge 3$. There is nothing between. So solve two linear programs, one with each extra limit.
+
+*With $x_1 \ge 3$:* the best is $(3, 1.2)$ with 19.8. The value of a whole plan is whole, so here no plan earns more than 19.
+
+*With $x_1 \le 2$:* the best is $(2, 2.5)$ with exactly 20. That is not enough. Split again, by $x_2$.
+
+- $x_2 \le 2$ gives $(2, 2)$ with 18.
+- $x_2 \ge 3$ gives $(1.5, 3)$ with 19.5, so no whole plan there earns more than 19.
+
+Every whole plan is in one of these three parts, and none of them has more than 19. We have a plan with 19. So it is the best, and we are done. We solved five small linear programs, and we never made a list of the plans.
+</WorkedExample>
+
+This is **branch and bound**, the basis of every solver for whole-number problems. <Ref to="IP-06" /> derives it with all its rules. Here you need only the idea: *a good plan from below, a good bound from above, and work until they meet.*
+
+It also explains why two models of the same problem can behave so differently. The whole plans are the same in both. But one of them may have a relaxation that promises 20, and the other one that promises 200. The second needs much more splitting. Making the bound tight is the most important skill in this part, and <Ref to="IP-05" /> is about nothing else.
+
+## Sometimes whole numbers are free
+
+If a school with 5 classes buys teaching hours for whole classes, and every number in the model is whole, the best corner may be whole by itself. In the figure above, "Whole at once" shows such a case. There it is a coincidence. But for some large families of problems it is guaranteed: shipping goods, assigning people to tasks, and finding shortest ways. As long as the amounts are whole, some best plan is whole too. The reason is in the matrix, and <Ref to="NET-01" /> explains it.
+
+This has a practical side. If your model belongs to such a family, solve it as a linear program and save all the work of this part. And if you add a small extra limit, such as a budget, check again. One extra row can destroy the property.
+
+## In practice
+
+*Ask which quantities must be whole, one by one.* Each whole variable can make the search longer. If a fraction of a truckload can travel with somebody else, or a half position can be hired, the fraction is not an error but the better model.
+
+*Look at the relaxation first.* It is quick to solve. If it is infeasible, so is the whole-number problem. If it is already poor, the plan will not be better. And if few variables have fractions, you may be nearly done.
+
+*Decide on a gap before you start.* If demand is known to about 10 percent, it makes no sense to wait for the last tenth of a percent. Most solvers stop at a gap that you choose.
+
+*Never compare whole numbers exactly.* A solver works with ordinary decimals and returns 2.9999999. It treats this as 3 if the difference is below a tolerance. Round the values of whole variables before you use them, and only these. With `int()` a program cuts 2.9999999 to 2, and a van disappears.
+
+<CommonMistake title="Mistakes with whole numbers">
+- *Rounding yes-or-no decisions.* If a warehouse is "0.6 open", the relaxation tells you that it wants to share the fixed cost. It says nothing about whether to build.
+- *Making everything whole, to be safe.* Whole tons and whole dollars add nothing but work.
+- *Thinking that the relaxation is a plan.* It is a bound.
+- *Reading prices from a whole-number model.* The value jumps, so there is no single price for one more unit. Solve again with one more unit.
+- *Stopping without a bound.* "The program ran for a long time and found this" says nothing about how good it is.
+</CommonMistake>
+
+## In a product
+
+Show both numbers. "This plan earns 19,000 USD a month. No plan can earn more than 20,000." Users understand this at once, and it answers the question that they always ask: could there be a better one?
+
+Let users stop. Good plans are often found early, and the rest of the search only proves that they are good. A button "take this one" next to the gap respects their time.
+
+Expect jumps, and prepare for them. If one more kilowatt of power changes the plan from 3 and 1 to something quite different, users think that the program is broken. Show what changed and why. If stability matters, add a small cost for each change to the present plan.
+
+## At the whiteboard
+
+Draw a region with dots, a corner between them, and mark the best dot somewhere else. Then explain.
+
+*Why not solve the linear program and round?* It may break a limit, it may lose much, and with yes-or-no decisions it has no meaning. For large amounts it is often fine, and I can say how much it costs at most.
+
+*Why is it hard?* The set of plans is not convex. No small step helps does not mean that no large step helps. And there are too many plans to list.
+
+*How can you know that a plan is the best without looking at all others?* With a bound. The relaxation says how good any plan could be. If my plan reaches it, it is the best.
+
+*What does a gap of 3 percent mean?* That the true best is at most 3 percent better than the plan I have. It may well be that my plan is already the best, and only the proof is missing.
+
+## What to remember
 
 <ChapterSummary>
-- Naive rounding of LP solutions frequently breaks constraints or misses the true integer optimum.
-- **MILP** combines discrete structural decisions with continuous operational flows.
+- With whole numbers, the plans are separate dots. Corners, neighbors and prices no longer decide which one is best.
+- Rounding can break limits, lose nearly all of the value, or find nothing. The best whole plan can be as far from the plan with fractions as you like.
+- With limits of the kind "use at most", rounding down is allowed and loses less than one unit of each fractional variable. For large amounts that is little.
+- The problem without the whole-number rule gives a bound. It says how good any plan can be.
+- The gap between the best plan and the best bound says what you know. When it is zero, the plan is proven to be the best.
+- Splitting a problem in two improves the bound. That is branch and bound.
 </ChapterSummary>
+
+## Where to go next
+
+- <Ref to="IP-02" /> turns yes-or-no decisions and rules into limits.
+- <Ref to="IP-05" /> is about models whose bound is good from the start.
+- <Ref to="IP-06" /> builds the search that every solver uses.
+- <Ref to="NET-01" /> shows the problems where whole numbers are free.
