@@ -166,6 +166,7 @@ The interactives do not contain answers. They compute them with the algorithms i
 | `walls.ts` | Four ways to minimize a bowl behind a round wall: penalty, learned price, barrier, straight models |
 | `advisor.ts` | From the features of a decision to a class of model, a method and what it can promise |
 | `push-flow.ts` | Pushing flow by hand: open routes, routes that take flow back, and the cut at the end |
+| `stages.ts` | A box with limited room and a van that gets older, solved from one stage to the next |
 | `decompose.ts` | Cutting patterns found one at a time by their prices, and a later cost learned line by line |
 | `futures.ts` | Machines bought today for a demand that shows tomorrow: the best plan over several futures |
 | `schedule.ts` | Jobs one after the other on one machine: four goals, and the rule that is best for each |

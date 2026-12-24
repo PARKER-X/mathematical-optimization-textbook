@@ -359,8 +359,16 @@
         "scipy"
       ]
     },
-    "dynamic-programming-and-bellman-optimality/dynamic_programming.py": {
-      "of": "cb72950453a9adb3",
+    "dynamic-programming-and-bellman-optimality/chance.py": {
+      "of": "5d55242f5cbba91c",
+      "needs": []
+    },
+    "dynamic-programming-and-bellman-optimality/one_rule.py": {
+      "of": "d02c41548a77712f",
+      "needs": []
+    },
+    "dynamic-programming-and-bellman-optimality/tour.py": {
+      "of": "9538267c2c5f0711",
       "needs": []
     },
     "end-to-end-optimization-saas-project/opt_saas/break_it.py": {
