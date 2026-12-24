@@ -587,6 +587,24 @@
       "of": "95c6ec7d6131ad80",
       "needs": []
     },
+    "nonconvex-optimization/any_curve.py": {
+      "of": "a09d98151bd8dc9a",
+      "needs": []
+    },
+    "nonconvex-optimization/pooling.py": {
+      "of": "6dff2100a3bf9755",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "nonconvex-optimization/prove_it.py": {
+      "of": "4fbee707d39d1cfd",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
     "nonlinear-optimization-algorithms-and-solvers/slsqp_constrained.py": {
       "of": "0cb49f133fc9bf06",
       "needs": [

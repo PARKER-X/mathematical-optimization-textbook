@@ -1,216 +1,400 @@
 ---
 id: NLP-11
-title: "Nonconvex Optimization"
+title: "Many Valleys"
 slug: "nonconvex-optimization"
-description: "Multiple local optima, saddle points, multi-start local search, spatial Branch and Bound, convex underestimators, and global optimality certificates."
+description: "When a problem is not convex, a solver can end in the wrong valley and still say optimal. We search from many places, and then we learn how a computer proves that nothing better exists: by simple shapes below the curve, by splitting, and by tightening limits."
 learningObjectives:
-  - "Clearly distinguish a local KKT solution from a certified global optimum."
-  - "Understand multi-start heuristics vs. deterministic spatial Branch and Bound."
+  - "Say exactly what a local solver has proved, and what it has not."
+  - "Derive the four planes around a product, and show what splitting does to them."
+  - "Run a global search by hand on a small problem, with a proof at the end."
+  - "Choose between many starts, a global solver and a better model."
 prerequisites:
   - "[[NLP-07|title]]"
 ---
 
-## 1. Local vs. Global Optima
+## One tank, two planners
 
-Nonconvex functions can have many valleys. A gradient solver (IPOPT, SQP) starting at $x_0$ descends to the **nearest local KKT point**—it has no way to know whether a deeper valley exists elsewhere!
+A juice company buys from three farms and sells two drinks.
 
-<ImportantNote title="Never Confuse Local with Global">
-Unless your problem is proven convex or solved by a **deterministic global solver** (such as spatial Branch and Bound with McCormick relaxations in SCIP/BARON), never claim global optimality!
-</ImportantNote>
+| buys | sugar | price |
+| --- | --- | --- |
+| Farm A | 3 % | 6 USD |
+| Farm B | 1 % | 13 USD |
+| Farm C | 2 % | 10 USD |
+
+| sells | sugar at most | price | at most |
+| --- | --- | --- | --- |
+| Drink X | 2.5 % | 9 USD | 100 units |
+| Drink Y | 1.5 % | 15 USD | 200 units |
+
+The juices of A and B must share one tank. C has its own pipe.
+
+Two planners use the same model and the same solver. One of them starts from last month's plan, with a sweet tank. The solver stops at a profit of 125 USD. The other one starts from an empty sheet, and the solver stops at 750 USD. Both screens say "Optimal solution found".
+
+Neither the solver nor the model is wrong. The word is.
+
+## What "optimal" meant
+
+A method that walks downhill, like those in <Ref to="NLP-03" /> and <Ref to="NLP-09" />, sees only the ground near its feet. When it stops, it has checked that no *small* step helps. The forces from <Ref to="NLP-05" /> are in balance. This is a **local optimum**. A **global optimum** is a plan that no other plan beats, near or far.
+
+In a convex problem the two are the same, as <Ref to="FND-06" /> proves. Here they are not. So before you read a status, ask what kind of problem you had.
+
+The test is the chord. If it runs below the curve at one place, the proof is gone.
 
 <ConvexVsNonconvexViz />
 
-## 2. Spatial Branch and Bound: Factorable Relaxations & Bound Tightening
+*Where do valleys come from?* Mostly from a few sources.
 
-Deterministic global solvers (BARON, SCIP, ANTIGONE) certify global optimality by partitioning the variable box $B = \prod_{i=1}^n [x_i^L, x_i^U]$ via **Spatial Branch and Bound**, solving a **convex relaxation** on each sub-box to obtain a rigorous lower bound $L(B) \le f^*$, and pruning boxes whose lower bound meets or exceeds the best known feasible incumbent $U$. Four core techniques power this relaxation engine:
+- **Products of two decisions.** Amount times quality, price times demand, flow times temperature.
+- **Equations with curves.** Power is the square of the flow, and it has to be *equal*.
+- **Costs that get cheaper with size.** Then going all the way to one side is good, and so is going to the other.
+- **Distances that must be large.** Two drones must be at least 10 m apart. Passing on the left is fine, passing on the right is fine, the middle is not.
+- **Waves.** Angles, tides, alternating current.
 
-### 1. Factorable Expression DAG Lifting
+The tank is of the first kind. Let $p$ be its sugar in percent, and $y_X$ and $y_Y$ what flows from it to the drinks. The sugar that leaves is $p\,y_X + p\,y_Y$, and both $p$ and $y$ are decisions. This is the **pooling problem**, known since Haverly's paper of 1978<Cite source="haverly-1978" />. You find it wherever things are mixed before they are sold: fuel, water, grain, metal.
 
-To relax arbitrary algebraic formulas, the solver parses every objective and constraint into a **Directed Acyclic Graph (DAG)** of elementary unary and binary operations ($+, -, \times, \div, x^p, \exp, \ln, \sin, \cos$). By introducing **auxiliary lifting variables** $w_k$ for each intermediate nonlinear node, nested nonconvex expressions flatten into linear constraints plus simple 1D or 2D defining equations:
-$$e^{x_1 x_2} + x_1^2 \le 4 \qquad \Longrightarrow \qquad w_1 = x_1 x_2, \quad w_2 = e^{w_1}, \quad w_3 = x_1^2, \quad w_2 + w_3 \le 4.$$
-Each elementary relation $w_k = \phi_k(\cdot)$ is then replaced by its known convex underestimator and concave overestimator over the node's box (for instance, McCormick envelopes<Cite source="mccormick-1976" /> for bilinear $w_1 = x_1 x_2$, and tangent underestimators plus secant overestimators for convex univariate $w_2 = e^{w_1}$ and $w_3 = x_1^2$). The result is a linear or convex NLP relaxation $\mathcal{R}(B)$ whose optimum gives a valid global lower bound $L(B)$.
+## Search from many places
 
-### 2. FBBT (Feasibility-Based Bound Tightening)
+The first remedy is the most obvious one. Start often, and keep the best. This is called **multistart**.
 
-Because relaxation gaps shrink rapidly as variable boxes narrow (for McCormick envelopes, maximum error scales as $\frac{1}{4}(x^U - x^L)(y^U - y^L)$), solvers run **FBBT** via **interval arithmetic propagation** at every node in $O(\text{DAG size})$ time:
-- **Forward pass (interval evaluation):** Propagates bounds bottom-up through the DAG using interval rules such as $[a, b] + [c, d] = [a+c, b+d]$ and $[a, b]\cdot[c, d] = [\min S, \max S]$ with $S = \{ac, ad, bc, bd\}$ to compute valid bounds $[w_k^L, w_k^U]$.
-- **Backward pass (constraint inversion):** Intersects constraint bounds top-down onto child variables. In the lifted example $w_2 + w_3 \le 4$, knowing $w_2 = e^{w_1} \ge 0$ and $w_3 = x_1^2 \ge 0$ implies $w_3 \le 4 - w_2^L \le 4$, which immediately tightens $x_1 \in [-2, 2]$.
+*How often?* Suppose that a random start ends in the best valley with the chance $q$. All of $K$ independent starts miss it with the chance $(1 - q)^K$. If $q$ is 5 %, one start is nearly hopeless, but 60 starts miss only with
 
-### 3. OBBT (Optimality-Based Bound Tightening)
+$$
+0.95^{60} = 0.046,
+$$
 
-FBBT inspects one DAG equation at a time and can miss tightening caused by coupled constraints. **OBBT** overcomes this by solving small linear programs over the current convex relaxation $\mathcal{R}(B)$ (optionally including the objective cutoff $f_{\text{relax}}(x, w) \le U$ from the incumbent) to obtain the tightest relaxation-consistent bounds for each variable entering nonconvex terms:
-$$x_i^{L,\text{new}} = \min_{(x, w) \in \mathcal{R}(B)} x_i, \qquad x_i^{U,\text{new}} = \max_{(x, w) \in \mathcal{R}(B)} x_i.$$
-Because OBBT<Cite source="gleixner-2017" /> solves up to $2n$ LPs, it is worth its price mostly at the root node and near the top of the tree, where a tighter box helps every node below.
+so they succeed with more than 95 %. In general, about $\frac{3}{q}$ starts give 95 %.
 
-### 4. $\alpha$-BB Convexification
+*The catch is hidden in* $q$. You do not know it. And with many decisions, it can be tiny. If the good valley covers half of the range in each of 10 directions, it covers $\frac{1}{1024}$ of the whole.
 
-For general $C^2$-smooth nonconvex functions $f(x)$ over a box $B = \prod_{i=1}^n [x_i^L, x_i^U]$, the **$\alpha$-BB convex underestimator**<Cite source="androulakis-1995" /> adds a separable quadratic perturbation that is non-positive inside $B$ and vanishes on every box boundary:
-$$\breve{f}(x) = f(x) + \alpha \sum_{i=1}^n (x_i^L - x_i)(x_i^U - x_i), \qquad \alpha \ge 0.$$
-Because $(x_i^L - x_i) \le 0$ and $(x_i^U - x_i) \ge 0$ for all $x_i \in [x_i^L, x_i^U]$, we always have $\breve{f}(x) \le f(x)$ on $B$ (with maximum separation $\frac{1}{4}\alpha \sum_{i=1}^n (x_i^U - x_i^L)^2$ at the box center). Differentiating twice gives
-$$\nabla^2 \breve{f}(x) = \nabla^2 f(x) + 2\alpha I.$$
-Choosing $\alpha \ge \max\!\left(0, -\frac{1}{2}\lambda_{\min}^{\text{LB}}\right)$—where $\lambda_{\min}^{\text{LB}} \le \min_{x \in B}\lambda_{\min}(\nabla^2 f(x))$ is a rigorous lower bound computed via interval Hessian matrices and Gershgorin's circle theorem—guarantees $\nabla^2 \breve{f}(x) \succeq 0$ everywhere on $B$. Hence $\breve{f}(x)$ is a **provably convex underestimator** whose gap decays quadratically ($O(\Delta x_i^2)$) under spatial bisection.
+*Another trick* helps with small models: fix the troublemaker. If you fix the sugar $p$ of the tank, all products become straight, and the rest is a linear program. Then you can walk through $p$.
 
-## 3. Worked Examples: Local Traps & McCormick Envelopes
+<PythonCode file="pooling.py" />
 
-<WorkedExample title="Why Local Solvers Depend on Initial Point x0">
-#### 1. Problem Setup
-Minimize $f(x) = 0.12x^2 + 1.1\cos(1.6x) + 0.15x + 1.5$ on $[-3.5, 3.5]$. Notice the $0.15x$ tilt makes the left valley **deeper** than the right valley!
+Now you see the landscape. There is a hill at 1.5 %, a small hill at 2.5 %, and between them a plain on which nothing is worth making. *The two planners cannot meet in the middle.* The average of a good plan and a decent plan is worth nothing.
 
-#### 2. Tracing Two Local Searches
-- **Start at $x_0 = +0.5$:** Negative gradient pushes right into the right-hand valley at $x \approx +1.76$ ($f \approx 1.09$). Gradient is $0$ and $f'' > 0$, so the local solver stops and declares success!
-- **Start at $x_0 = -0.5$:** Positive gradient pushes left into the deeper left-hand valley at $x \approx -1.86$ ($f \approx 0.55$)! Without global search, a planner starting at $+0.5$ misses nearly $50\%$ cost savings.
+Most of the starts found the better hill. In a real plant with 20 tanks, that will be different. And even here, the table shows only seven values of $p$. Who says that there is no peak at 1.62 %?
+
+<ImportantNote title="What many starts cannot do">
+Many starts give you a better *plan*. They never give you a *bound*. The same is true for all methods that search with chance, such as simulated annealing or genetic algorithms. They may be the right choice, for example if your function is a simulation that nobody can look into. But they cannot tell you when to stop.
+</ImportantNote>
+
+## A proof by hand
+
+For a proof we have to say something about *all* plans, also those that nobody tried. Let us do it for the tank.
+
+<WorkedExample label="tank" title="Two halves of a tank">
+Split the plans in two: the tank has at least 2 % sugar, or at most 2 %.
+
+*At least 2 %.* Then the tank and the pipe both have 2 % or more. Nothing you mix from them has 1.5 %. So there is no drink Y. Drink X sells at most 100 units. Its cheapest mix has as much sugar as allowed: 2.5 % is three parts A and one part B, which costs $0.75 \times 6 + 0.25 \times 13 = 7.75$. The gain is 1.25 per unit. *Nothing in this half is above 125.*
+
+*At most 2 %.* A mix of A and B with at most 2 % costs at least $0.5 \times 6 + 0.5 \times 13 = 9.50$, and C costs 10, more than A and B with the same sugar. So C does not help. Drink X sells for 9, so it brings nothing. Drink Y sells at most 200 units. Its cheapest mix with 1.5 % is one part A and three parts B: $0.25 \times 6 + 0.75 \times 13 = 11.25$. The gain is 3.75 per unit. *Nothing in this half is above 750.*
+
+*Together.* We have a plan with 750, and no plan can have more. This is a proof. The peak at 1.62 % does not exist.
 </WorkedExample>
 
-<WorkedExample title="Constructing McCormick Envelopes for Bilinear Terms">
-#### 1. Why Bilinear $w = xy$ Is Hard
-In chemical blending and pooling, flow $x \in [0, 4]$ times concentration $y \in [0, 5]$ produces the nonconvex term $w = xy$.
+Look at the pattern. We *split* the plans, and for each part we *solved an easier problem* that is at least as good. It is the pattern of <Ref to="IP-06" />, but we split a *range* instead of a whole number. So the method is called **spatial branch and bound**.
 
-#### 2. Step-by-Step Linear Underestimators
-Given bounds $x \in [x^L, x^U]$ and $y \in [y^L, y^U]$, notice $(x - x^L)(y - y^L) \ge 0$ and $(x^U - x)(y^U - y) \ge 0$ are **always true** inside the box! Expanding both yields two valid linear lower bounds on $w = xy$:
-1. $x y - x^L y - x y^L + x^L y^L \ge 0 \implies w \ge x^L y + x y^L - x^L y^L$.
-2. $x^U y^U - x^U y - x y^U + x y \ge 0 \implies w \ge x^U y + x y^U - x^U y^U$.
+- The best real plan so far tells you what you *have*.
+- The best bound of all open parts tells you what you can still *hope* for.
+- A part whose bound is not better than your plan is closed.
+- When nothing is open, you have the proof.
+
+For the hand proof we needed to know juice. A solver knows only formulas. How does it find its bounds?
+
+## Four planes around a product
+
+Take $w = x\,y$, where $x$ lies between $x_L$ and $x_U$, and $y$ between $y_L$ and $y_U$. The surface looks like a saddle. We want flat planes below and above it.
+
+<Derivation title="The planes of McCormick">
+<Step title="Start with what is surely true">
+Inside the box, $x - x_L \ge 0$ and $y - y_L \ge 0$. So the product of the two is at least 0:
+
+$$
+(x - x_L)(y - y_L) \ge 0.
+$$
+</Step>
+<Step title="Multiply out">
+Leave $xy$ alone on one side:
+
+$$
+xy \ge x_L\,y + y_L\,x - x_L\,y_L.
+$$
+
+On the right, $x$ and $y$ are no longer multiplied. It is a plane, and it lies below the surface.
+</Step>
+<Step title="Do the same with the other sides">
+From $(x_U - x)(y_U - y) \ge 0$ comes a second plane below:
+
+$$
+xy \ge x_U\,y + y_U\,x - x_U\,y_U.
+$$
+</Step>
+<Step title="Mix the sides to get planes above">
+From $(x_U - x)(y - y_L) \ge 0$ and $(x - x_L)(y_U - y) \ge 0$:
+
+$$
+\begin{aligned}
+xy &\le x_U\,y + y_L\,x - x_U\,y_L, \\
+xy &\le x_L\,y + y_U\,x - x_L\,y_U.
+\end{aligned}
+$$
+</Step>
+</Derivation>
+
+They are named after McCormick's paper of 1976<Cite source="mccormick-1976" />. The solver replaces each product by a new variable $w$ between these planes. What remains is a linear program, a **relaxation**: every real plan is still allowed, and some plans that are not real are allowed too. So its best value is a bound.
+
+<WorkedExample label="planes" title="How good are the planes?">
+Let $x$ be between 0 and 4, and $y$ between 0 and 5. At the point $(2, 3)$ the product is 6. What do the planes say?
+
+*Below:* the first plane gives 0. The second gives $4 \times 3 + 5 \times 2 - 20 = 2$.
+
+*Above:* $4 \times 3 = 12$ and $5 \times 2 = 10$.
+
+So the relaxation believes that the product may be anything from 2 to 10. That is not much.
+
+*Now split* the range of $x$ at 2. In the left half, $x$ is between 0 and 2. The second plane below gives $2 \times 3 + 5 \times 2 - 10 = 6$, and the first one above gives $2 \times 3 = 6$. The product is exact at this point.
 </WorkedExample>
 
-<NumericCheck
-  prompt="For w = x*y on [0, 4] x [0, 5], using McCormick underestimator w >= x^L*y + x*y^L - x^L*y^L and w >= x^U*y + x*y^U - x^U*y^U, evaluate the second bound at (x=2, y=3)."
-  answer={2}
-  hint="4*3 + 2*5 - 4*5 = 12 + 10 - 20."
-  explanation="12 + 10 - 20 = 2 <= 2*3 = 6 (valid lower bound!)."
-/>
+A split repairs the place where it cuts. How much does it help elsewhere?
+
+<Theorem label="gap" title="The error of the planes">
+In a box with the sides $d_x$ and $d_y$, the lower planes are never more than $\frac{1}{4}d_x d_y$ below the product, and the upper ones never more than that above it.
+</Theorem>
+
+<Proof>
+Let $u$ be the position of $x$ in its range, from 0 to 1, and $v$ the position of $y$. By the derivation, the two distances to the lower planes are $uv\,d_x d_y$ and $(1 - u)(1 - v)\,d_x d_y$. The better plane has the smaller one.
+
+Now $u(1 - u) \le \frac{1}{4}$, and the same holds for $v$. So the product of $uv$ and $(1 - u)(1 - v)$ is at most $\frac{1}{16}$. Two numbers with such a product cannot both be above $\frac{1}{4}$. For the upper planes, exchange $v$ and $1 - v$.
+</Proof>
+
+Halve one side, and the largest error is halved. So with enough splits, the relaxation comes as close to the truth as you like. This is why the method ends.
+
+Here is the whole search for the tank. It knows nothing about juice.
+
+<PythonCode file="prove_it.py" />
+
+The program finds the same two numbers for the two halves as we did by hand. Before the split, it could only say 800.
+
+## Bowls below a curve
+
+Products are not all. What about a wavy curve? One idea works for every smooth function. If the curve bends down somewhere, *add something that bends up*, but only so that it never lies above the curve.
+
+Take the box from $l$ to $u$, and add $\alpha(x - l)(x - u)$. Inside the box, one factor is positive and the other negative. So the addition is negative, and at both ends it is zero. Its second derivative is $2\alpha$. If the curve never bends down more than $f'' \ge -m$, then $\alpha = \frac{m}{2}$ is enough, and the sum is convex: a bowl.
+
+The lowest point of a bowl is easy to find. No point of the curve in this box is lower. The method was published in 1995 under the name αBB<Cite source="androulakis-1995" />.
+
+<BowlsViz />
+
+*Why do short boxes work so well?* In the middle of a box of the width $d$, the addition is $-\alpha\frac{d^2}{4}$. Half the width leaves a quarter of the error.
+
+The program does the same for the two-valley curve, and compares it with a walk downhill.
+
+<PythonCode file="any_curve.py" />
+
+The walk from 0.5 finds the right valley, with the value 1.0935, and stops. The valley on the left has about half of that. The search needs a few boxes more, but then it *knows*.
+
+### Any formula, piece by piece
+
+What about $e^{xy} + x^2 \le 4$? A solver takes the formula apart and gives each piece a name:
+
+$$
+\begin{aligned}
+w_1 &= x\,y \\
+w_2 &= e^{w_1} \\
+w_3 &= x^2 \\
+w_2 + w_3 &\le 4.
+\end{aligned}
+$$
+
+Now each line contains one simple function. For a product there are the four planes. For $e^w$ and $x^2$, which bend up, tangents lie below, and the chord between the ends lies above. Each simple function has its known cover, so *every* formula made from them has one. It is the same trick as in <Ref to="NLP-07" />: do not look at the whole, look at how it was built.
+
+## Smaller boxes for free
+
+All covers get better when the ranges get shorter. So before a solver splits, it tries to shrink. There are two ways.
+
+<WorkedExample label="shrink" title="Shrinking by hand">
+We know $e^{w_1} + x^2 \le 4$, and somebody gave $x$ the limits $-10$ and $10$.
+
+*Look at one line at a time.* A power of $e$ is never negative. So $x^2 \le 4$, and $x$ lies between $-2$ and $2$. The range is five times shorter, without solving anything.
+
+*And back.* A square is never negative. So $e^{w_1} \le 4$, and $w_1 = xy$ is at most $\ln 4 = 1.386$.
+
+*Again,* with the new ranges, until nothing moves. This is what each of the thousand boxes of a search gets first, because it costs almost nothing.
+</WorkedExample>
+
+*The second way* asks the whole relaxation: what is the smallest $p$, and what is the largest, in any plan that is *better than what we have*? These are two linear programs for each variable. It costs more and finds more<Cite source="gleixner-2017" />. The program above did it for the tank. A profit of 400 is only possible with a share of at most 2.6 %. For 700, repeating it a few times leaves only 1 % to 1.5 %. The sweet half of the landscape has disappeared, and nobody had to split.
+
+*So a good plan is worth twice:* you have it, and it shortens the proof.
+
+## When half of it is convex
+
+Between "walk and hope" and "prove everything" there is a third way. Many functions are a *difference* of two convex ones, $f = g - h$. Costs with a volume discount are an example.
+
+*The idea.* Only $-h$ makes trouble. Replace it by its tangent at the present point. A tangent of a concave function lies above it. So the new function is convex, lies above $f$, and touches it where you stand. Minimize it. You go down, because $f$ is below. Then repeat.
+
+<WorkedExample label="difference" title="Down by tangents">
+Minimize $x^4 - 8x^2$. Here $g = x^4$ and $h = 8x^2$.
+
+*One step.* At the point $x_k$, the tangent of $-8x^2$ has the slope $-16x_k$. So we minimize $x^4 - 16x_k\,x$. Its slope is zero where $4x^3 = 16x_k$, so
+
+$$
+x_{k+1} = \sqrt[3]{4x_k}.
+$$
+
+*From* $x = 1$: 1.587, 1.852, 1.949, and on toward 2. The values are $-7$, $-13.81$, $-15.67$, $-15.96$, and in the end $-16$. It never went up, and there was no step size to choose.
+
+*But* from $-1$ it goes to $-2$, and from 0 it does not move at all, although 0 is a hilltop. The method is safe and local. It proves nothing.
+</WorkedExample>
+
+## A model without limits
+
+<WorkedExample label="limits" title="Going wrong: a million is not infinity">
+A new model of a mixing plant has 30 products of flow and quality. After one hour, the global solver reports a plan with a gap of 100 %. The team writes: "Global optimization does not work for us."
+
+*Look at one product.* The modeler did not know the limits, so both variables got 0 and 1,000,000. "That is as good as infinite, and it cannot hurt." At the point $(2, 3)$, the lower planes give 0. The upper ones give 3,000,000 and 2,000,000. So the relaxation believes that $2 \times 3$ is anything between 0 and two million. It can sell sugar that does not exist, and its bound is worthless.
+
+*Splitting does not help.* Each split halves the error. To come from a million to 4, you need about 18 splits, for *each* variable.
+
+*The repair* took a morning, and no mathematics. A pipe carries at most 4, and the quality is at most 5. Everybody in the plant knew it. With these limits, the planes say 2 to 10 before the first split.
+</WorkedExample>
+
+Without any limit, a solver cannot even write down the planes. So for products, limits are not decoration. *They are the most important data of the model.*
+
+## In practice
+
+*First, try to save the problem.* Look at the list in <Ref to="NLP-07" />. Can the ratio, the product or the root be rewritten? Can you fix one troublesome variable and walk through it, like the sugar? One afternoon here is worth more than a faster computer.
+
+*Know what your solver promises.* Read it, do not guess.
+
+| solver | what it looks for |
+| --- | --- |
+| Ipopt | a *local* solution, as its documentation says<Cite source="ipopt-home" /> |
+| SciPy | its `minimize` is local, and it has separate functions with "global" in their description, which give no bound<Cite source="scipy-optimize" /> |
+| CVXPY | refuses what does not follow the rules of convexity |
+| Gurobi | splits products of variables in space, by default<Cite source="gurobi-parameters" /> |
+| SCIP | a free solver for whole numbers and curves together, with bounds<Cite source="scip-home" /> |
+
+*Combine them.* A local solver from 20 starts gives a good plan fast. Give this plan to the global solver as a start. Then the proof has less to do.
+
+*Accept a gap.* "At most 2 % from the best possible" is a strong sentence, and it is often reached long before 0 %. In many plants the data is not that exact anyway.
+
+*Choose starts with sense.* Last week's plan, the plan of the linear model, the corners of the business: all to Y, all to X. Then a few random ones. Always store the start with the result, so that you can repeat it.
+
+<CommonMistake title="Mistakes with many valleys">
+- *Reading "optimal" without asking which kind.* From a local solver, it means that no small step helps.
+- *One start.* Then you do not even know that there are two valleys.
+- *Starting at zero.* It is often a hilltop or a point where all products vanish. The slopes are zero there, and the solver does not move.
+- *Averaging two good plans.*
+- *Cutting a curve into a table* of a few points and forgetting what lies between them.
+- *Switching the check for convexity off* to make an error message go away.
+</CommonMistake>
+
+## In a product
+
+*Say what you know.* Show three different sentences, not one green check mark: "Best possible", "At most 3 % from the best possible", and "Best of 40 tries. We have no proof."
+
+*Expect jumps.* If a price changes by 1 %, the best plan can move to another valley, and everything looks different. That is correct, and customers hate it. Show the best plan *near the present one* as well, and what the jump would earn.
+
+*Make it repeatable.* Fix the random numbers and store the starts. A customer who presses the button twice must get the same plan twice.
+
+*Collect limits as data.* For each quantity, ask for the smallest and the largest sensible value when the plant is set up, and check it against history. It helps the solver, and it catches typing errors.
+
+*Test with small cases where the truth is known.* The tank fits into a test: 750 with a share of 1.5 %. If one day your product says 125, you will know it first.
+
+## At the whiteboard
+
+*Your solver returned "optimal" for a problem with products of variables. What do you know?* With a local solver: the plan is allowed, up to tolerances, and no small step improves it. Whether it is the best, I do not know. I would start from other places and ask a global solver for a bound.
+
+*Derive a linear bound for $xy$.* Multiply two things that are not negative, $(x - x_L)(y - y_L) \ge 0$, and leave $xy$ alone.
+
+*How does a global solver work?* It covers each simple function by planes, solves the relaxation for a bound, solves the real problem locally for a plan, splits a range, and closes the parts whose bound is not better than the plan.
+
+*Why are tight limits so important?* The error of the planes is a quarter of the product of the two ranges.
+
+*When would you not use a global solver?* If the function is a simulation, if there are thousands of products, or if a good plan is needed now. Then I use many starts, and I say that there is no proof.
+
+## What to remember
 
 <ChapterSummary>
-- **Multi-start** improves local search empirically but gives no optimality proof.
-- **Spatial Branch and Bound** uses convex relaxations (like McCormick envelopes) over partitioned boxes to certify global optimality.
+- A local solver proves that no small step helps. In a problem that is not convex, that is all.
+- Products of decisions, equations with curves, discounts and waves make valleys.
+- Many starts improve the plan. Only a bound can end the search.
+- A proof needs three things: a cover below, a split, and a best plan to compare with.
+- The four planes around $xy$ come from multiplying distances to the limits. Their error is at most a quarter of the box.
+- Shrink ranges before you split them. Real limits are the best gift to a global solver.
+- Tell your users which kind of "best" they see.
 </ChapterSummary>
-
-<QuickCheck
-  question="If IPOPT returns 'Optimal Solution Found' on a chemical blending problem with bilinear terms x_i * y_j, what did it prove?"
-  options={[
-    "Global optimality across the entire domain",
-    "Local KKT stationarity near the chosen initial point x0",
-    "Integer feasibility",
-  ]}
-  correctIndex={1}
-  explanation="Bilinear pooling terms make the problem nonconvex; interior-point solvers like IPOPT only guarantee local KKT optimality."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Local Solver Behavior">
-If IPOPT returns `Optimal Solution Found` on a bilinear pooling problem ($x_1 x_2$), is it guaranteed to be the global optimum?
+<Exercise level="Beginner" title="Two resting places">
+Minimize $(x_1 - 1)^2 + (x_2 - 2)^2$ such that $x_1x_2 = 0$. Find the two places where a local solver can stop. Which one is the best?
+
 <ExpandableSolution>
+*Picture.* The limit allows only the two axes. The goal is the squared distance to $(1, 2)$.
 
-**Intuition & Geometry:** A bilinear product $b(x_1, x_2) = x_1 x_2$ forms a saddle surface: bending upward along $x_1 = x_2$ and downward along $x_1 = -x_2$. When pooling or blending equations contain $x_1 x_2$, the feasible manifold splits or bends nonconvexly into separate valleys. A local interior-point solver like IPOPT slides downhill inside whichever basin it starts in and halts as soon as the 4 KKT conditions hold locally—it has no mechanism to jump over a ridge into a deeper valley elsewhere.
+*On the horizontal axis* $x_2 = 0$, the nearest point is $(1, 0)$ with the value 4. Every point close to it that is allowed is also on this axis, so it is worse. This is a local optimum.
 
-**Symbols & Nonconvexity Proof:** For $b(x_1, x_2) = x_1 x_2$, the gradient and Hessian are:
-$$\nabla b(x) = \begin{bmatrix} x_2 \\ x_1 \end{bmatrix}, \qquad \nabla^2 b(x) = \begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}.$$
-Solving $\det(\nabla^2 b - \lambda I) = \lambda^2 - 1 = 0$ yields eigenvalues $\lambda_1 = +1 > 0$ and $\lambda_2 = -1 < 0$. Because $\nabla^2 b$ is **indefinite**, bilinear terms destroy convexity.
+*On the vertical axis* $x_1 = 0$, the nearest point is $(0, 2)$ with the value 1. This one is the best of all, because there is no third axis.
 
-**Step-by-Step Concrete Counterexample (Strict Local Minimum $\neq$ Global Minimum):**
-Consider minimizing $f(x_1, x_2) = (x_1 - 1)^2 + (x_2 - 2)^2$ subject to the bilinear complementarity equality $h(x_1, x_2) = x_1 x_2 = 0$ (whose feasible set is the nonconvex union of the horizontal $x_1$-axis and vertical $x_2$-axis; omitting redundant $x_1, x_2 \ge 0$ bounds avoids degenerate active-bound overlap at the origin-axis intersection). Form $\mathcal{L}(x_1, x_2, \lambda) = (x_1 - 1)^2 + (x_2 - 2)^2 + \lambda x_1 x_2$.
-1. **Spurious Local KKT Point at $(1, 0)$:** Setting $\nabla_x \mathcal{L}(1, 0, \lambda) = \mathbf{0}$ gives:
-   $$\nabla f(1, 0) + \lambda \nabla h(1, 0) = \begin{bmatrix} 2(1 - 1) \\ 2(0 - 2) \end{bmatrix} + \lambda \begin{bmatrix} 0 \\ 1 \end{bmatrix} = \begin{bmatrix} 0 \\ -4 + \lambda \end{bmatrix} = \begin{bmatrix} 0 \\ 0 \end{bmatrix} \implies \lambda^* = 4.$$
-   All KKT conditions and LICQ ($\nabla h(1, 0) = [0, 1]^T \neq \mathbf{0}$) hold cleanly! Moreover, in the neighborhood $|x_1 - 1| < 1$ around $(1, 0)$ where $x_1 > 0$, $x_1 x_2 = 0$ forces $x_2 = 0$, so $f(x_1, 0) = (x_1 - 1)^2 + 4 > 4$ for all $x_1 \neq 1$: **$(1, 0)$ is a strict local minimum** with $f = 4$.
-2. **True Global Minimum at $(0, 2)$:** On the vertical branch $x_1 = 0$, $(0, 2)$ satisfies KKT and LICQ ($\nabla h(0, 2) = [2, 0]^T \neq \mathbf{0}$) with $\lambda^* = 1$ and achieves **$f(0, 2) = (0 - 1)^2 + (2 - 2)^2 = 1 < 4$**.
-
-**Sanity & Verification:** When IPOPT returns `Optimal Solution Found` on a bilinear pooling problem, the answer is **No**—it guarantees only that $(x^*, \lambda^*, \mu^*)$ satisfies the local KKT conditions to numerical tolerance (usually a local minimum), not that $f(x^*) = f_{\text{global}}^*$. Certifying global optimality requires multi-start heuristics (for better upper bounds) or deterministic global solvers such as Spatial Branch-and-Bound (SCIP/BARON).
-
+*Forces.* At $(1, 0)$, the slope of the goal is $(0, -4)$ and the slope of the limit $x_1x_2$ is $(0, 1)$. They balance with the multiplier 4. So all conditions of balance hold at a plan that is four times as bad.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Multi-Start Heuristic">
-How does multi-start local optimization reduce the risk of a poor local minimum?
+<Exercise level="Beginner" title="How many starts?">
+A random start ends in the best valley with a chance of 10 %. How many starts do you need for a chance of at least 95 %? And of 99 %? You did 100 starts, and 40 of them ended at the same best value. What do you know?
+
 <ExpandableSolution>
+All miss with $0.9^K$. For 95 %, this must be at most 0.05: $K \ge \frac{\ln 0.05}{\ln 0.9} = 28.4$, so 29 starts. For 99 %: $\frac{\ln 0.01}{\ln 0.9} = 43.7$, so 44 starts.
 
-**Intuition & Geometry:** Picture a mountainous landscape containing many distinct valleys (basins of attraction) separated by ridges. A local NLP solver behaves like a ball rolling purely downhill: wherever you release it, it settles at the bottom of that specific valley. Multi-start drops $K$ balls spread evenly across the domain (using space-filling designs like Latin Hypercube Sampling) so that at least one ball lands inside the global minimum's basin.
-
-**Symbols & Probabilistic Model:** Let $\mathcal{F} \subset \mathbb{R}^n$ be the bounded search domain, and let $B^* \subset \mathcal{F}$ be the basin of attraction of the global minimum $x^*$ with fractional volume $p = \frac{\text{Vol}(B^*)}{\text{Vol}(\mathcal{F})} \in (0, 1)$. Running local solver $\mathcal{A}$ from $K$ initial points $x_0^{(1)}, \dots, x_0^{(K)}$ produces local KKT candidates $\hat{x}^{(1)}, \dots, \hat{x}^{(K)}$, and multi-start returns the best incumbent $\hat{x}_{\text{best}} = \arg\min_{1 \le k \le K} f(\hat{x}^{(k)})$.
-
-**Step-by-Step Probability & Scaling Analysis:**
-1. Under $K$ independent draws across $\mathcal{F}$, a single start misses $B^*$ with probability $(1 - p)$.
-2. The probability that *all* $K$ starts miss $B^*$ is $(1 - p)^K$, so the probability of capturing the global optimum is:
-   $$P(\text{hit } B^*) = 1 - (1 - p)^K.$$
-   For example, if $B^*$ covers $p = 5\%$ of the domain, $K = 1$ gives $5\%$ success, whereas $K = 60$ increases success to $1 - 0.95^{60} \approx 95.4\%$.
-3. To achieve confidence $1 - \delta$, the required start count satisfies:
-   $$(1 - p)^K \le \delta \implies K \ge \frac{\ln \delta}{\ln(1 - p)} \approx \frac{\ln(1/\delta)}{p}.$$
-   Stratified designs like Latin Hypercube Sampling (LHS) or low-discrepancy Sobol sequences outperform pure random sampling by preventing gaps and clusters along each coordinate projection.
-
-**Sanity & Limitation Verification:** While multi-start greatly reduces the risk of getting trapped in a poor local minimum, it remains a **heuristic**: in high dimension $n$, a small basin of relative radius $r$ can shrink exponentially ($p \propto r^n$), and multi-start provides **no valid lower bound $L$**—so you cannot prove how close $\hat{x}_{\text{best}}$ is to the true global minimum.
-
+*The 100 starts* say that the valley you found is wide. A narrow, deeper one may exist. If it had a chance of 1 %, you would have missed it with $0.99^{100} = 0.366$. So it is a good sign, and no proof.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Exact McCormick Overestimators">
-Write the two linear **upper** bounding inequalities (overestimators) for $w = xy$ on $[x^L, x^U] \times [y^L, y^U]$.
+<Exercise level="Intermediate" title="Planes with real limits">
+A flow $x$ is between 2 and 6, and a price $y$ is between 1 and 3. Write the four planes for $w = xy$. What do they say at $(4, 2)$? Compare with the largest possible error.
+
 <ExpandableSolution>
+*Below:* $w \ge 2y + x - 2$ and $w \ge 6y + 3x - 18$.
 
-**Intuition & Geometry:** Over a box $[x^L, x^U] \times [y^L, y^U]$, the bilinear saddle $w = xy$ twists between its four corner values. Two flat triangular roof planes—one anchored at the three corners $(x^L, y^L), (x^U, y^L), (x^U, y^U)$ and the other anchored at $(x^L, y^L), (x^L, y^U), (x^U, y^U)$—bridge across the high diagonal of the saddle, touching $xy$ along all four box edges and sitting strictly above $xy$ inside the rectangle.
+*Above:* $w \le 6y + x - 6$ and $w \le 2y + 3x - 6$.
 
-**Symbols & Box-Slack Inequalities:** For every $(x, y) \in [x^L, x^U] \times [y^L, y^U]$, the four coordinate slacks are non-negative:
-$$x - x^L \ge 0, \qquad x^U - x \ge 0, \qquad y - y^L \ge 0, \qquad y^U - y \ge 0.$$
+*At* $(4, 2)$: below, $4 + 4 - 2 = 6$ and $12 + 12 - 18 = 6$. Above, $12 + 4 - 6 = 10$ and $4 + 12 - 6 = 10$. The true product is 8.
 
-**Step-by-Step First-Principles Algebraic Derivation:**
-1. **First Overestimator:** Because both $(x^U - x) \ge 0$ and $(y - y^L) \ge 0$, their product is non-negative:
-   $$(x^U - x)(y - y^L) \ge 0 \iff x^U y - x^U y^L - xy + x y^L \ge 0.$$
-   Moving $w = xy$ to one side gives the first linear upper bound:
-   $$w \le x^U y + x y^L - x^U y^L.$$
-2. **Second Overestimator:** Because both $(x - x^L) \ge 0$ and $(y^U - y) \ge 0$, their product is non-negative:
-   $$(x - x^L)(y^U - y) \ge 0 \iff x y^U - xy - x^L y^U + x^L y \ge 0.$$
-   Moving $w = xy$ to one side gives the second linear upper bound:
-   $$w \le x^L y + x y^U - x^L y^U.$$
-
-**Sanity & Edge/Corner Tightness Verification:** Evaluate both planes at the four corners of the box:
-- At $(x^L, y^L)$ and $(x^U, y^U)$: both planes equal $x^L y^L$ and $x^U y^U$ respectively (exact!).
-- At $(x^U, y^L)$: plane 1 gives $x^U y^L + x^U y^L - x^U y^L = x^U y^L$ (exact!), while plane 2 gives $x^L y^L + x^U y^U - x^L y^U = x^U y^L + (x^U - x^L)(y^U - y^L) \ge x^U y^L$.
-- At $(x^L, y^U)$: plane 2 gives $x^L y^U$ (exact!), while plane 1 exceeds $x^L y^U$ by $(x^U - x^L)(y^U - y^L)$.
-Because the pointwise minimum of two affine functions is concave, taking both inequalities defines the **exact concave envelope** (tightest possible linear upper relaxation) of $xy$ on the rectangle.
-
+*Largest error.* The sides are 4 and 2, so it is $\frac{1}{4} \times 4 \times 2 = 2$. It is reached here, because the point is the middle of the box.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Spatial Branching Tightness">
-What happens to the McCormick envelope error for $w = xy$ as you bisect $[x^L, x^U]$ in half?
+<Exercise level="Intermediate" title="A search by hand">
+Maximize $xy$ such that $x + y \le 4$, with $x$ between 0 and 3 and $y$ between 0 and 3. Find a bound from the planes. Then split $x$ at 2 and compare it with the plan $(2, 2)$.
+
 <ExpandableSolution>
+*The upper planes* for the whole box are $w \le 3y$ and $w \le 3x$. Together, $2w \le 3(x + y) \le 12$. So $w \le 6$. The plan $(2, 2)$ has 4. The gap is 2.
 
-**Intuition & Geometry:** On a box $[x^L, x^U] \times [y^L, y^U]$, the two McCormick underestimators form a V-shaped floor and the two overestimators form an inverted-V roof, trapping $w = xy$ inside a tetrahedron. Bisecting $[x^L, x^U]$ at the midpoint $x_{\text{mid}}$ pins both the floor and roof back down to the true surface $w = x_{\text{mid}} y$ along the vertical seam, splitting one wide tent into two half-width tents whose peak vertical gap drops by half.
+*Left half,* $x$ from 0 to 2: the planes are $w \le 2y$ and $w \le 3x$. Take one half of the first and one third of the second: $\frac{w}{2} + \frac{w}{3} \le x + y \le 4$. So $w \le 4.8$.
 
-**Symbols & Normalized Coordinates:** Let $\Delta x = x^U - x^L > 0$ and $\Delta y = y^U - y^L > 0$. Define normalized coordinates $u = \frac{x - x^L}{\Delta x} \in [0, 1]$ and $v = \frac{y - y^L}{\Delta y} \in [0, 1]$, so $x - x^L = u\Delta x$, $x^U - x = (1 - u)\Delta x$, $y - y^L = v\Delta y$, and $y^U - y = (1 - v)\Delta y$.
+*Right half,* $x$ from 2 to 3: now $y \le 2$, because $x + y \le 4$. This is shrinking. With $y$ from 0 to 2, the planes are $w \le 3y$ and $w \le 2y + 2x - 4$. The second one gives $w \le 2 \times 4 - 4 = 4$. This half is closed: nothing in it beats our plan.
 
-**Step-by-Step Exact Gap Derivation:**
-1. **Overestimator Error $\varepsilon_U(x, y)$:** From the two McCormick upper planes, the vertical gap above $xy$ is:
-   $$\varepsilon_U(x, y) = \min\big((x^U - x)(y - y^L), \; (x - x^L)(y^U - y)\big) = \Delta x \, \Delta y \cdot \min\big((1 - u)v, \; u(1 - v)\big).$$
-2. **Find the Worst-Case Point:** Notice $(1 - u)v \le u(1 - v) \iff v \le u$, so the maximum over $[0, 1]^2$ occurs along the ridge $u = v$ where both products equal $u(1 - u)$. Maximizing $h(u) = u(1 - u)$ gives $h'(u) = 1 - 2u = 0 \implies u^* = v^* = \frac{1}{2}$ (with $h'' = -2 < 0$), i.e., at the **center** of the box:
-   $$\max_{(x, y)} \varepsilon_U(x, y) = \frac{1}{4} \Delta x \, \Delta y = \frac{1}{4}(x^U - x^L)(y^U - y^L).$$
-   By identical algebra, the maximum underestimator error $\max_{(x, y)} (xy - w^{\text{env}}_L)$ is also $\frac{1}{4}\Delta x \, \Delta y$ (attained at $(u, v) = (\frac{1}{2}, \frac{1}{2})$, where the total floor-to-roof separation is $\frac{1}{2}\Delta x \, \Delta y$).
-3. **Effect of Bisecting $[x^L, x^U]$:** Splitting at $x_{\text{mid}} = \frac{x^L + x^U}{2}$ cuts $\Delta x$ in half ($\Delta x_{\text{child}} = \frac{1}{2}\Delta x$) on both child boxes $[x^L, x_{\text{mid}}]$ and $[x_{\text{mid}}, x^U]$. Thus the worst-case relaxation gap on each child drops to:
-   $$\varepsilon_{\max}^{\text{child}} = \frac{1}{4}\left(\frac{\Delta x}{2}\right)\Delta y = \frac{1}{2} \varepsilon_{\max}^{\text{parent}}.$$
-
-**Sanity & Spatial B&B Convergence:** Every bisection halves the maximum envelope gap, and after $k$ bisections (alternating $x$ and $y$) the error decays geometrically as $2^{-k} \to 0$. Because the relaxation converges uniformly to $xy$ as box widths shrink, Spatial Branch-and-Bound is guaranteed to close the gap between its convex lower bound $L$ and incumbent upper bound $U$ to any $\epsilon > 0$ in finite steps.
-
+*What is left* is the left half, with a bound of 4.8 instead of 6. More splits would close it as well. Or you notice that maximizing $\ln x + \ln y$ is a convex problem, and you have the proof at once.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Heuristics vs. Exact Global Solvers">
-Compare Simulated Annealing / Genetic Algorithms against Spatial Branch and Bound (SCIP/BARON) for mission-critical engineering design.
+<Exercise level="Advanced" title="A bowl for a cosine">
+Let $f(x) = \cos x$ on the box from 0 to $2\pi$. Find the smallest $\alpha$ for which $f(x) + \alpha\,x(x - 2\pi)$ is certainly convex. How far below the curve is the bowl in the middle? What if you split the box in the middle?
+
 <ExpandableSolution>
+*Bend.* $f'' = -\cos x$, which is at least $-1$. So $2\alpha \ge 1$, and $\alpha = \frac{1}{2}$.
 
-**Intuition & Geometry:** Picture searching a foggy mountain range for the lowest point. Metaheuristics (Simulated Annealing, Genetic Algorithms) act like smart hikers exploring the terrain: they can run over arbitrary black-box simulators and often locate a deep valley quickly, yet they lack an altimeter telling them how deep an unvisited valley might be. Spatial Branch-and-Bound (SCIP, BARON) acts like a mathematical surveyor placing a certified convex "glass floor" beneath every region of the map, proving rigorously when no unexplored corner can beat the best solution in hand.
+*In the middle,* $x = \pi$: the addition is $-\frac{1}{2}\pi^2 = -4.93$. The bowl has the value $-1 - 4.93 = -5.93$, while the curve is at $-1$. A poor bound.
 
-**Symbols & Global Optimality Certificate:** Let $f^*$ be the true global minimum. An algorithm maintains an incumbent feasible upper bound $U = f(x_{\text{inc}}) \ge f^*$ and (for exact solvers) a convex-relaxation lower bound $L \le f^*$. Certified $\epsilon$-global optimality requires:
-$$U - L \le \epsilon \qquad \text{or relative gap} \quad \frac{U - L}{\max(1, |U|)} \le \epsilon.$$
-
-**Step-by-Step Comparison Across Four Engineering Dimensions:**
-1. **Model Representation:**
-   - *Metaheuristics (SA / GA):* Derivative-free black-box methods; handle legacy CFD/FEA simulators, lookup tables, and non-differentiable objectives without algebraic formulas.
-   - *Spatial B&B (SCIP / BARON):* Require explicit **factorable algebraic equations** (built from $+, \times, \div, \exp, \ln, x^p$) so the solver can parse the expression graph and construct convex/concave envelopes (McCormick, $\alpha$-BB).
-2. **Optimality & Feasibility Rigor:**
-   - *SA / GA:* Produce only an upper bound $U$ with **no lower bound $L$**—meaning zero proof of how close $U$ is to $f^*$. Enforcing tight nonlinear equality constraints $h(x) = 0$ via penalty weights is also fragile and can return subtly infeasible designs.
-   - *Spatial B&B:* Computes rigorous global lower bounds $L$ via convex relaxations, prunes nodes where $L_{\text{node}} \ge U - \epsilon$, and runs local NLP solvers (like IPOPT) for tight KKT feasibility—delivering a mathematically **certified $\epsilon$-global optimum**.
-3. **Computational Scaling:**
-   - *SA / GA:* Low per-evaluation cost and parallelizable, though runtime to reach near-optimality grows unpredictably in high dimensions.
-   - *Spatial B&B:* Worst-case exponential tree growth in the number of nonconvex variables; benefits strongly from tight variable bounds $[x^L, x^U]$ and smart primal heuristics.
-
-**Sanity & Practical Recommendation:** For mission-critical engineering design (aerospace structures, chemical reactor safety, power-grid OPF), **Spatial B&B** is preferred whenever the physics can be expressed algebraically because safety certification demands a **provable optimality gap** and **exact constraint feasibility**. Metaheuristics serve best either on pure black-box simulators or as a warm-start generator supplying a strong initial $U$ to accelerate Spatial B&B.
-
+*After the split,* the boxes have the width $\pi$. In the middle of each, the addition is $-\frac{1}{2} \times \frac{\pi^2}{4} = -1.23$, a quarter of the old one. And the point $x = \pi$ is now an end of both boxes, where the bowl touches the curve.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="IP-06" /> has the same search for whole numbers, with more about which part to open first.
+- <Ref to="NLP-09" /> explains the local solvers that find the good plans.
+- <Ref to="NLP-07" /> is worth a second look now that you know the price of not being convex.
+- <Ref to="IP-08" /> describes curves by pieces, if you have a solver for whole numbers but none for curves.
