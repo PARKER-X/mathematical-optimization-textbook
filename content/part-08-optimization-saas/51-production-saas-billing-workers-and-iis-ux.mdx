@@ -1,178 +1,250 @@
 ---
 id: PROD-05
-title: "Production Optimization SaaS: Multi-Tenant Auth, Billing Meters, Workers & IIS UX"
+title: "Many Customers, One Machine"
 slug: "production-saas-billing-workers-and-iis-ux"
-description: "Production engineering manual for multi-tenant Optimization SaaS: HMAC-SHA-256 API key auth, Postgres Row-Level Security (RLS), atomic concurrency semaphores, idempotent Stripe Billing Meters, tiered ARQ worker pools with RLIMIT_AS subprocess isolation, heartbeat reapers, job cancellation, SSE Branch-and-Bound streaming, Phase-I Elastic-Slack IIS UX, and structured scenario diffing."
+description: "Your service computes plans for one company. Now strangers will pay for it. How to keep customers apart, let them take turns, limit the solver, send news, write bills that are never wrong twice, and help when no plan exists."
 learningObjectives:
-  - "Enforce zero-leak multi-tenant isolation using HMAC-SHA-256 API keys, Postgres Row-Level Security (RLS), and atomic Redis/Postgres concurrency semaphores."
-  - "Implement idempotent compute metering (usage_events with UNIQUE(job_id)) and Stripe Billing Meters for solve_seconds, peak_memory_mb, and num_vars."
-  - "Operate tiered Redis/ARQ worker pools with RLIMIT_AS solver subprocesses, heartbeat reapers, job cancellation, and live SSE Branch-and-Bound gap streaming."
-  - "Turn primal infeasibility into planner action cards via Phase-I Elastic-Slack relaxation and compute structured scenario diffs with allowable RHS bounds."
+  - "Keep the data and the keys of customers apart, twice."
+  - "Share a few workers fairly, and stop a solver that wants too much."
+  - "Write bills that survive every crash, and turn 'no plan exists' into choices with prices."
 prerequisites:
-  - "[[PROD-03]] (opt_saas/ Architecture)"
-  - "[[SOL-08]] (Solver Engineering and Debugging)"
+  - "[[PROD-03|title]]"
+  - "[[SOL-08|title]]"
 ---
 
-## 1. From Local Prototype to Hardened Multi-Tenant Control Plane
+## The first ten customers
 
-<Ref to="PROD-03" /> built the core of the `opt_saas/` service: checked orders, a job table, workers with a solver process of their own, and an independent check of every plan. The listings below were written for an earlier version of it, with other file names and a separate queue in Redis. They show the ideas, but they do not plug into the files of that chapter yet. Moving from a single-tenant demo to a commercial multi-tenant SaaS introduces four hard production requirements:
+The planning service of <Ref to="PROD-03" /> works. It takes an order, puts it into a table, and a worker solves it. Apex is happy. Then nine other companies sign up, and in the first week this happens:
 
-1. **Tenant Isolation & Burst Protection:** One customer's API key must never read another customer's schedules or starve shared solver CPUs.
-2. **Exact Idempotent Billing:** Retried jobs must never double-bill, and compute usage (`solve_seconds`, `peak_memory_mb`, `num_vars`) must reconcile cleanly with Stripe invoices.
-3. **Crash-Safe Subprocess Execution & Live Observability:** An out-of-memory Branch-and-Bound tree must die cleanly inside an isolated child process without killing the worker loop, while browsers receive live `incumbent` / `best_bound` / `gap_pct` progress via Server-Sent Events (SSE) and can cancel runaway jobs cleanly.
-4. **Actionable Solver UX:** Planners cannot debug `"Status: Infeasible"` or guess whether `+10 hr` breaks a shadow-price basis—your UI must surface exact Phase-I Elastic-Slack shortfalls and structured scenario diffs.
+- Apex sends 400 orders at eight o'clock. The others wait until noon.
+- One order fills the memory, and the server stops for everybody.
+- A customer gets two bills for one plan.
+- A planner reads "no plan exists", calls you, and asks what to do now.
+- A customer writes: "Can the others see our costs?" You think that they cannot. *You think.*
 
-<MermaidDiagram label="control-plane"
-  chart={`flowchart LR
-    Client["Next.js / API Client"] -->|"X-API-Key + JSON"| GW["FastAPI Gateway"]
-    GW -->|"HMAC-SHA-256 Lookup"| PG[("Postgres + RLS")]
-    GW -->|"Atomic INCR / FOR UPDATE"| SEM["Concurrency Semaphore"]
-    GW -->|"Tier Route"| RQ["Redis Tiered Queues"]
-    RQ -->|"queue:starter / pro / enterprise"| ARQ["ARQ Worker Pool"]
-    ARQ -->|"spawn + RLIMIT_AS"| SUB["Isolated Solver Subprocess"]
-    SUB -->|"15s Heartbeat + B&B Events"| PUB["Redis Pub/Sub -> SSE"]
-    ARQ -->|"UNIQUE job_id"| METER["Stripe Billing Meter"]`}
-  caption="Hardened production control plane separating auth/RLS, atomic semaphores, tiered ARQ pools, RLIMIT_AS subprocesses, SSE progress, and Stripe metering."
-/>
+None of these is about mathematics. But each can end the business. This chapter adds one answer after the other to the same small program: Python, one table for the jobs, no new servers. The complete files are in the folder `opt_saas` of the book's code.
 
-## 2. Multi-Tenant Auth, Postgres Row-Level Security & Atomic Semaphores
+## Who is asking?
 
-### Constant-Time HMAC-SHA-256 API Key Authentication
+Each request carries a key, a long random word. Whoever has it *is* the customer. So a list of all keys is the most dangerous thing that you own.
 
-Never store plaintext API keys in `organizations`, and never hash raw keys with an unsalted SHA-256 digest if keys could ever be guessed. Prefix customer keys for fast support triage (for example, `opt_live_...`), derive a keyed digest using a server-side secret `API_KEY_PEPPER` (`hmac.new(..., hashlib.sha256).hexdigest()`), and enforce constant-time comparison where applicable.
+*The idea:* do not own it. Save only a fingerprint of each key.
 
-### Defense-in-Depth with Postgres Row-Level Security (RLS)
+<PythonCode file="opt_saas/keys.py" />
 
-Application `WHERE org_id = :org_id` filters fail silently the day an engineer writes a new SQL query and forgets the `WHERE` clause. Enabling **Postgres Row-Level Security (RLS)** enforces tenant isolation inside the database engine itself:
+A **hash** such as SHA-256 turns a text into a fingerprint. From the fingerprint, nobody can compute the text. When a request comes, you take the fingerprint of its key and look for it. If somebody steals the table, no key in it works.
 
-- At the start of every request transaction, FastAPI executes `SET LOCAL app.current_org_id = '<uuid>'`.
-- Even if a developer writes `SELECT * FROM optimization_jobs;`, Postgres silently filters rows using the active RLS policy (`USING (org_id = NULLIF(current_setting('app.current_org_id', true), '')::uuid)`).
-- Always attach `FORCE ROW LEVEL SECURITY` if the app connects as the table owner, and use a non-superuser role (`optsaas_app`) in production so RLS can never be bypassed accidentally.
+*Why is this enough here, and not for passwords?* People choose bad passwords. A thief can try the most frequent million, and compare fingerprints. For passwords you need a slow hash, made for this purpose. A key here has 32 random bytes. There are more such keys than anybody can ever try.
 
-### Atomic Concurrency Semaphores (Preventing Parallel Burst Races)
+*Three habits.* Show a key once. Let customers have several, with names, so that one can be withdrawn without stopping the rest. And start each key with letters such as `opt_`, so that programs can find keys that somebody published by mistake.
 
-Suppose a Starter tenant has `max_concurrent_jobs = 1` and fires $5$ parallel `POST /v1/jobs` requests within $2\text{ ms}$. A naive `SELECT COUNT(*)` without locking lets all $5$ requests see `count = 0` and enqueue $5$ concurrent solves. You prevent this race condition in two complementary ways:
+## Whose data is it?
 
-1. **Postgres Row Lock (`FOR UPDATE`):** Lock the tenant row in `organizations` (`SELECT max_concurrent_jobs, plan_tier FROM organizations WHERE id = :org_id FOR UPDATE`), count active rows where `status IN ('QUEUED', 'RUNNING')`, and either insert the new `QUEUED` row or abort with HTTP `429 Too Many Requests`.
-2. **Redis Atomic Lua Semaphore:** For ultra-high-throughput API gateways, execute an atomic Redis Lua script that checks `GET sem:{org_id}`, increments only if below `limit`, and attaches a safety TTL so a crashed worker never permanently locks out a tenant's slot.
+In the job table, each row has a customer. Each reading must say which one. The code of <Ref to="PROD-03" /> does that. But one day, somebody will write a new page, and forget it. Then Bo sees the profit of Apex.
 
-<PythonCode file="opt_saas/schema_rls.sql" />
+*So let the database check it, too.* In PostgreSQL, a table can have a rule that is added to every query:
 
-<PythonCode file="opt_saas/auth_rls.py" />
+<PythonCode file="opt_saas/separate.sql" />
 
-<ImportantNote title="Always Release Semaphores in `finally:`">
-Every acquired Redis slot (`sem:org:{org_id}`) must be decremented cleanly (`DECR`, clamped at zero) inside the worker's `finally:` block **and** inside the `POST /v1/jobs/{id}/cancel` and heartbeat-reaper paths. Attaching a generous TTL (such as `max_tier_timeout + 300` seconds) acts as a final safety net if an entire node loses power.
-</ImportantNote>
+This is called **row-level security**. The last query asks for all jobs and names no customer. It still gets only the rows of Apex. If nobody has set a customer, it gets nothing.
 
-## 3. Idempotent Usage Metering & Stripe Billing Meters
+*Know who is not checked.* Administrators of the database pass every rule. So does the owner of a table, unless you write `FORCE`<Cite source="postgres-row-security" />. So the web process should use a role of its own with few rights. The workers serve all customers and need another role.
 
-### Why Solver Billing Needs `solve_seconds`, `peak_memory_mb`, and `num_vars`
+*And test it.* Write one test that logs in as Bo and asks for *each* page with an id of Apex. Every reply must be "no such job". Run it before each new version. It is the most valuable test of your product.
 
-Billing purely per API request breaks unit economics in optimization SaaS: a trivial 2-variable LP finishes in $2\text{ ms}$ on $30\text{ MB}$ of RAM, whereas a 40,000-variable MILP can occupy $4\text{ GB}$ of worker memory for $10\text{ minutes}$. A transparent **Compute Unit (CU)** meter scales smoothly across all three dimensions:
+## Who is next?
 
-<EquationBlock
-  tex="U_j = \max\!\left(1,\; \lceil T_j \rceil\right) \cdot \left(1 + \frac{M_j}{1024}\right) \cdot \left(1 + \frac{n_j}{50{,}000}\right)"
-  label="compute-units"
-  caption="Deterministic Compute Unit (CU) metering formula combining solve duration T_j (s), peak RSS memory M_j (MB), and decision variable count n_j."
-/>
+Our table gave the oldest job to the next free worker. That is fair to jobs. It is not fair to customers:
 
-### Guaranteeing Zero Double-Billing (`UNIQUE(job_id)`)
+<TurnsViz />
 
-Distributed queues guarantee **at-least-once** delivery: if a worker finishes a solve, writes `COMPLETED`, and suffers a network blip before acknowledging Redis, ARQ may re-deliver the job. Without idempotency guards, the customer gets billed twice! We enforce double protection:
+*What did you see?* With three workers and "first come", the small customers wait 11.8 minutes on average for a job of one minute. If customers take turns, it is 2.8 minutes. All work is done at the same time, after 28 minutes. *Nobody paid for that.* The work is the same, only the order is different.
 
-1. **Database Guard (`UNIQUE(job_id)`):** Insert into `usage_events` using `ON CONFLICT (job_id) DO NOTHING RETURNING id`. If no row is returned, the job was already metered—skip Stripe immediately.
-2. **Stripe Meter Idempotency Key (`identifier`):** Pass `identifier=f"job_{job_id}"` to Stripe's Billing Meter Events API (`v1/billing/meter_events`), which deduplicates identical identifiers on Stripe's side over a 24-hour window.
+If one worker is always kept free from Apex, the small ones do not wait at all. But Apex waits longer, and everything ends after 36 minutes, because one worker sometimes does nothing.
 
-<WorkedExample title="Monthly Compute-Unit Reconciliation for a Pro Tenant">
+In the program, only the question to the table changes. "The customer with the fewest running jobs comes first":
 
-Suppose a **Pro** customer executes two workloads during a billing cycle using <Ref to="#compute-units" as="long" />:
-- **Job A (Daily Production LP):** $T_A = 0.4\text{ s}$ ($\lceil 0.4 \rceil = 1$), $M_A = 256\text{ MB}$, $n_A = 2{,}000$ variables.
-- **Job B (Weekly Network MILP):** $T_B = 44.2\text{ s}$ ($\lceil 44.2 \rceil = 45$), $M_B = 2{,}048\text{ MB}$, $n_B = 25{,}000$ variables.
+<PythonCode file="opt_saas/turns.py" />
 
-<h4>Step-by-Step Calculation</h4>
+*Read the second line of the output.* In the first round, each customer has one worker. When Bo and Cy have nothing left, Apex gets all three. With a limit of two for each customer, one worker stays empty for the next surprise.
 
-1. **Job A Compute Units:**
-   $$U_A = 1 \cdot \left(1 + \frac{256}{1024}\right) \cdot \left(1 + \frac{2{,}000}{50{,}000}\right) = 1 \cdot 1.25 \cdot 1.04 = 1.30\text{ CU}$$
-2. **Job B Compute Units:**
-   $$U_B = 45 \cdot \left(1 + \frac{2{,}048}{1024}\right) \cdot \left(1 + \frac{25{,}000}{50{,}000}\right) = 45 \cdot 3.0 \cdot 1.5 = 202.50\text{ CU}$$
-3. **Total Metered Usage:** At `0.02 USD/CU` overage (beyond a plan's included allowance), Job A costs `0.026 USD` while the heavy MILP costs `4.05 USD`, matching actual cloud container CPU-RAM burn. *(In `billing_meter.py`, fractional CUs are rounded up via `billed_units = math.ceil(...)` before storing and emitting to Stripe so Postgres ledger rows and Stripe integer meter counts reconcile 1:1.)*
+<WorkedExample label="turns" title="Going wrong: more workers">
+The first idea is often to buy more computers. In the figure, the small customers wait 2.8 minutes with three workers and turns. With "first come", how many workers does that need?
 
+With 4 workers they wait 7.0 minutes, with 5 or 6 workers 3.3, and with 7 workers 0.8. So it takes 7 workers instead of 3. *One line in a query did the work of four computers.*
+
+And next month Apex sends twice as many jobs.
 </WorkedExample>
 
-<PythonCode file="opt_saas/billing_meter.py" />
+*Limits belong into the contract.* "Two plans at a time, 1,000 orders waiting" is a sentence that a customer can read. If somebody sends more, refuse at once with the status 429, "too many requests", and say when to try again.
 
-## 4. Tiered ARQ Worker Pools, `RLIMIT_AS` Subprocesses, Heartbeats, Cancel & SSE
+## A solver that wants too much
 
-Running HiGHS or CBC inside the ARQ worker's own Python process creates two fatal risks: (1) an out-of-control Branch-and-Bound tree triggers Linux OOM-killer on the entire worker container, dropping active jobs and metrics, and (2) Python cannot safely interrupt a blocking C++ solver call unless it runs inside an isolated child process.
+A search over whole numbers keeps a list of open nodes, and the list can grow for hours. When the memory is full, the operating system ends *some* program. It may be the database.
 
-### Production Worker Mechanics
-- **Tiered Queues:** Route jobs onto `queue:starter` (30s cap, 1 GB RAM), `queue:pro` (180s cap, 4 GB RAM), and `queue:enterprise` (900s cap, 16 GB RAM). Separate ARQ worker deployments consume each queue so Starter bursts never delay Enterprise SLAs.
-- **Subprocess Isolation with `RLIMIT_AS`:** Spawn each solve in a fresh child process (`multiprocessing.get_context("spawn")`) and apply `resource.setrlimit(resource.RLIMIT_AS, (ram_bytes, ram_bytes))` inside the child before importing/running the solver. If the solver exceeds its tier RAM ceiling, the child raises `MemoryError` or receives `SIGKILL` cleanly while the parent ARQ supervisor captures each child's own `peak_memory_mb` (reported via `resource.getrusage(resource.RUSAGE_SELF).ru_maxrss` inside the subprocess rather than cumulative parent `RUSAGE_CHILDREN`) and marks the job `FAILED` with a clear message.
-- **Heartbeat & Reaper Loop:** While waiting for the child process, the parent supervisor refreshes `SET job:{id}:heartbeat 1 EX 15` every $5\text{ s}$. A background reaper task scans Postgres for `status = 'RUNNING'` jobs whose Redis heartbeat key has vanished (indicating a dead container) and safely marks them `FAILED` while decrementing `sem:org:{org_id}`.
-- **Cooperative & Signal Cancellation (`POST /v1/jobs/{id}/cancel`):** The API sets `SET job:{id}:cancel 1 EX 3600` in Redis. The parent supervisor polls that key every $250\text{ ms}$; if triggered, it sends `SIGTERM` to the solver child process (followed by `SIGKILL` after $2\text{ s}$), marks the job `CANCELLED` (or `FAILED` with `"Cancelled by user"`), and releases the semaphore.
-- **SSE Live Branch-and-Bound Gap Streaming (`GET /v1/jobs/{id}/events`):** The solver callback pushes progress snapshots (`incumbent`, `best_bound`, `gap_pct`) over a multiprocessing `Queue` to the parent supervisor, which publishes JSON events onto Redis Pub/Sub channel `job:{id}:events`. FastAPI streams those frames to the browser via `text/event-stream`.
+The solver already runs in a process of its own. On Linux, this process can get a fixed amount of memory:
 
-<EquationBlock
-  tex="\text{gap\_pct} = \frac{|z_{\text{best\_bound}} - z_{\text{incumbent}}|}{\max\!\left(10^{-9},\, |z_{\text{incumbent}}|\right)} \times 100\%"
-  label="mip-gap"
-  caption="Relative MIP optimality gap streamed in real time on SSE progress cards during Branch-and-Bound."
-/>
+<PythonCode file="opt_saas/memory.py" />
 
-<PythonCode file="opt_saas/worker_pool.py" />
+If the solver asks for more, the request fails, and only this process ends<Cite source="python-resource" />. The worker sees an exit code and writes "failed" into the table. If you run workers in containers, give each container a limit, too. That also works for everything that this program does not see.
 
-<PythonCode file="opt_saas/sse_cancel_routes.py" />
+*Then do the sum.* A server with 16 gigabytes, 2 for the system and the database, and 3 for each solver: that is 4 workers, and not 5.
 
-## 5. Real Phase-I Elastic-Slack IIS UX & Structured Scenario Diffing
+*What does the customer read?* Not "exit code 137", but "This order is too large for your plan. With at most 200 products, or with a gap of 1%, it will work." To write that, you need records of the memory that orders of each size use.
 
-### Turning `"Infeasible"` into Action Cards
+## News while it runs
 
-When a customer uploads conflicting constraints, returning `{"status": "Infeasible"}` forces operations planners to guess which row broke. Instead, run a **Phase-I Elastic-Slack Relaxation** by introducing non-negative elastic shortfall variables $u_i \ge 0$ on every inequality $a_i^T x \le b_i$:
+A planner who sees a wheel turning for three minutes will click again. Tell them what you have:
 
-<EquationBlock
-  tex="\min_{x,\, u \ge 0} \; \sum_{i=1}^{m} w_i u_i \quad \text{s.t.} \quad a_i^T x - u_i \le b_i \;\; \forall i \in \{1,\dots,m\},\quad l \le x \le \bar{x}"
-  label="elastic-relaxation"
-  caption="Phase-I Elastic-Slack relaxation LP identifying the smallest constraint relaxations u_i* > 0 that restore feasibility."
-/>
+<PythonCode file="opt_saas/news.py" />
 
-Every constraint $i$ with $u_i^* > 10^{-6}$ becomes a structured **action card** inside `conflicts[]` containing the exact shortfall (`u_i*`), physical unit (`"hours"`, `"trucks"`, `"units"`), and plain-English remediation text. If the LP relaxation is feasible ($u_i^* = 0$ for all $i$) while the integer model failed, the UX explains that discrete whole-unit rules caused the infeasibility and offers to relax integrality or expand the tightest integer bound.
+The solver calls our function each time it finds a better plan. After the fourth plan with a real value, you could say: "We have a plan for 9,531. No plan is above 9,604." Many people would take it and go on with their work.
 
-<WorkedExample title="Phase-I Elastic-Slack Shortfall & Scenario Bottleneck Shift">
+*So give them a button for that.* "Use this plan" and "Stop" are the same thing: a word in the table that the worker reads while it waits. The function `stop` looks at it, and the solver ends in an orderly way, with the best plan so far. The old worker already asks the table every few seconds whether the job is still its own. This is one more question to the same row.
 
-Suppose a planner commits to minimum weekly contracts $x_1 \ge 20$ Valves and $x_2 \ge 20$ Pumps, while workshop capacities drop to $b_{\text{mach}} = 50\text{ hr}$ and $b_{\text{asm}} = 40\text{ hr}$.
+*How does the news get to the browser?* The simple way is good enough: the worker writes it into the row, and the page asks for the row every two seconds. There is also a way to keep a line open, called server-sent events. Know its limit: without HTTP/2, a browser opens only six such lines to one site, in all tabs together<Cite source="mdn-server-events" />.
 
-<h4>1. Phase-I Elastic-Slack Solution (Eq. <Ref to="#elastic-relaxation" as="number" />)</h4>
-- Substituting minimum production $(20, 20)$ gives required Machining $2(20) + 20 = 60\text{ hr}$ and required Assembly $20 + 2(20) = 60\text{ hr}$.
-- Minimizing $u_{\text{mach}} + u_{\text{asm}}$ yields $u_{\text{mach}}^* = 60 - 50 = 10.0\text{ hr}$ and $u_{\text{asm}}^* = 60 - 40 = 20.0\text{ hr}$ (`total_elastic_shortfall = 30.0 hr`).
-- The API converts these into two UI action cards inside `conflicts[]`: *"Add at least 10.00 hr of Machining capacity"* and *"Add at least 20.00 hr of Assembly capacity."*
+## The bill
 
-<h4>2. Structured Scenario Diffing (`allowable_rhs` + `bottleneck_shift`)</h4>
-- On the feasible baseline $(b_1 = 100, b_2 = 80, c_1 = 40, c_2 = 50)$, LP optimum is $(40, 20)$ for `2,600 USD` with both constraints binding and `allowable_rhs = {machining: [40, 160], assembly: [50, 200]}`.
-- Add 90 hours of Assembly, so that $b_2 = 170$. That is inside the allowable range `[50, 200]`, so each added hour is worth its shadow price of 20 USD. The best plan moves to $(10, 80)$ and earns $2{,}600 + 90 \cdot 20 = 4{,}400$ USD. Both constraints still bind, and `bottleneck_shift` is empty.
-- Add 130 hours instead, so that $b_2 = 210$. That is outside the range. The best plan is $(0, 100)$, which needs only 200 hours of Assembly and leaves 10 unused. It earns 5,000 USD, and not the 5,200 USD that the shadow price would promise. Now `bottleneck_shift` reports `released: ["assembly"]`, and the shadow price of Assembly falls from 20 to 0.
+Which number goes on the bill? Suppose you count the seconds of the solver.
 
-</WorkedExample>
-
-<PythonCode file="opt_saas/iis_and_diff.py" />
-
-## 6. Two Problems That Appear Only in Production
-
-*A worker that comes back from the dead.* A worker stalls for 20 seconds, the reaper takes it for dead and marks its job as failed. Then the worker wakes up with a finished result. If it writes "completed" without looking, the customer sees a failed job turn into a completed one and is billed for it. Let the database decide who was first: the worker updates the job only where its status is still running, and bills only if that update changed a row. Release the slot of the tenant by removing the job from a set of active jobs, not by lowering a counter, because removing it twice does no harm.
-
-<WorkedExample title="The Cheapest Way Out of an Impossible Plan">
-A plan needs at least $20$ valves and $20$ pumps. Machining needs $2x_1 + x_2$ hours and has $50$; assembly needs $x_1 + 2x_2$ hours and has $40$. At $(20, 20)$ both need $60$ hours, so machining is $10$ hours short and assembly $20$.
-
-If every missing hour counts the same, the message to the user is "30 hours are missing". Weight each hour with what it costs to buy, $18$ USD for machining and $30$ USD for assembly, and minimize that instead:
+<WorkedExample label="price" title="What does a month of solving cost?">
+A server with one processor for solving costs 60 USD a month. A month has $30 \cdot 86{,}400 = 2{,}592{,}000$ seconds. A customer orders 20 plans a day, with 30 seconds each:
 
 $$
-18 \cdot 10 + 30 \cdot 20 = 780 \text{ USD}.
+30 \cdot 20 \cdot 30 = 18{,}000 \text{ seconds}, \qquad \frac{18{,}000}{2{,}592{,}000} \cdot 60 = 0.42 \text{ USD}.
 $$
 
-Now the message can say what the way out costs. With several machines that can stand in for each other, the weights also decide which one gets the extra hours.
+*The computing is nearly free.* One phone call with this customer costs more than a year of it.
+
+*So seconds are a bad price.* The customer cannot know them before. And if you make your model twice as fast, you earn half. You would be paid for being slow.
+
+*Take a number that the customer understands* and that grows with the use: plans, vans, shops, employees. For example 49 USD a month with 100 plans, and 0.40 USD for each further one.
 </WorkedExample>
+
+Still, measure seconds and memory of each job *for yourself*. One customer in a hundred may use half of your computers, and you want to know which.
+
+Now the bill must be right, whatever breaks:
+
+<PythonCode file="opt_saas/bills.py" />
+
+There are three ideas in it, and each stops one mistake.
+
+1. *One job, one line.* The job is the primary key of the table `usage`. A second line for it cannot exist.
+2. *Together or not at all.* The end of the job and its line are saved in one transaction. There is never a finished plan without a line, or a line without a plan.
+3. *Only the winner writes.* If a worker was believed dead and comes back, its number of the attempt is old. The first command changes no row, so the second is not run.
+
+<WorkedExample label="bill" title="Going wrong: the reply that got lost">
+At the end of the program, the lines go to the payment service. After 50 of them, the connection breaks. *The message number 50 had arrived. Only the reply was lost.* Our table says "not sent". So the program sends it again.
+
+Does the customer pay twice? Not if the message has a name. We use the name of the job. The service knows it already and ignores the second one. So in the end it has 130 lines for 130 jobs.
+
+*You cannot avoid sending twice.* You can only make it harmless. It is the same idea as the request key in <Ref to="PROD-03" />.
+
+*Read how long the name is remembered.* Stripe calls it `identifier`, and promises to refuse a second one within at least 24 hours<Cite source="stripe-meter-event" />. If your program was off for a week, compare the sums before you send again.
+</WorkedExample>
+
+The bill in the output: 130 plans, so $49 + 30 \cdot 0.40 = 61$ USD.
+
+*Do not store card numbers.* Let a payment service show the form and keep them. You keep only the name that it gives to the customer.
+
+## When no plan exists
+
+An order asks for at least 20 valves and 20 pumps. But this week there are only 50 machining hours and 40 assembly hours. A valve needs 2 and 1 hours, a pump 1 and 2. So both machines would need 60 hours.
+
+"No plan exists" is true. It is also the moment when the planner needs you the most. In <Ref to="SOL-08" />, each limit could give way, with a price. Here we ask three times: what if you may only buy hours? What if you may only deliver less? And what if you may do both?
+
+<PythonCode file="opt_saas/no_plan.py" />
+
+<WorkedExample label="ways" title="From three solves to one message">
+*Buy hours.* 10 for machining at 18 USD and 20 for assembly at 30 USD: $180 + 600 = 780$.
+
+*Deliver less.* A valve that is missing costs 40 USD, and a pump 90. With 20 valves fewer, assembly needs $2 \cdot 20 = 40$ hours. That is 800 USD.
+
+*Both.* 5 valves fewer save 10 hours of machining and 5 of assembly. So 15 hours of assembly are missing: $5 \cdot 40 + 15 \cdot 30 = 650$.
+
+*The message:*
+
+> You cannot make 20 valves and 20 pumps this week. Machining is short by 10 hours and assembly by 20. You can (1) buy these hours for 780 USD, (2) make no valves, for 800 USD, or (3) make 5 valves fewer and buy 15 hours of assembly, for 650 USD.
+
+With a button behind each of the three, the planner needs no phone call.
+</WorkedExample>
+
+*Where do the prices come from?* Ask the customer once, in the settings: "What does an hour of overtime cost? What does a late piece cost you?" Without prices, the program can only add up hours and pieces, and that sum means nothing.
+
+*What must never give way?* Laws, safety, and the size of the building. Mark such limits. If they alone collide, say so, and name them.
+
+## Comparing two plans
+
+After a plan, the next question is "what if". *What if we had 90 more hours of assembly?* The service can show both plans side by side. Three numbers are enough: what changes, what it brings, and *what holds us back now*.
+
+<WorkedExample label="compare" title="The next hours are worth nothing">
+The workshop of Apex has 100 machining hours and 80 assembly hours, makes 40 valves and 20 pumps, and earns 2,600 USD. One more hour of assembly is worth 20 USD.
+
+*90 hours more,* so 170: the plan becomes 10 valves and 80 pumps, and earns 4,400. That is exactly $90 \cdot 20$ more.
+
+*130 hours more,* so 210: the plan becomes 100 pumps and no valves, and earns 5,000. The promise would have been 5,200. Above 200 hours, assembly is not the narrow place anymore. Now the machine is.
+
+*The sentence for the screen:* "Beyond 200 hours of assembly, more hours bring nothing. The machine is full." A planner who reads this will not buy the last ten hours.
+</WorkedExample>
+
+## In practice
+
+*Do these things in this order.* First keep customers apart. Then limits for memory and time. Then bills. Turns and news can wait until somebody complains, but build the table so that they fit in.
+
+*Write down who did what.* A table with "who, when, which order, which plan was used" answers most angry questions in a minute.
+
+*Practice the return of a backup.* A backup that nobody has ever restored is a hope.
+
+*Leave secrets out of the code.* Passwords of the database and keys of the payment service come from settings. If one was ever in the code, replace it.
+
+*Collect only what the model needs.* A plan for shifts needs hours and skills. It does not need the reason for a sick day. What you do not have, nobody can steal.
+
+<CommonMistake title="Mistakes with many customers">
+- *One forgotten condition in one query.* Let the database check it as well.
+- *First come, first served* for customers of very different sizes.
+- *More workers than fit into the memory.*
+- *Writing the bill in another step than the result.*
+- *A price that nobody can predict.*
+- *"Infeasible" on the screen.*
+</CommonMistake>
+
+## In a product
+
+*Two or three price levels, with clear limits.* How many plans, how large, how many at a time. And a button to ask for more.
+
+*Show customers their use* before the bill shows it. An unexpected bill costs you more trust than it brings money.
+
+*Tell people before you change the solver.* A new version can return another plan with the same value. For planners, that is a different plan.
+
+*Promise what you can keep.* "Most plans within one minute, and an answer by six o'clock in any case" is better than "99.99%". For the second half of this promise, you need a simple rule that always gives a plan. See <Ref to="BIG-06" />.
+
+## At the whiteboard
+
+*How do you keep customers apart?* Each query names the customer, the database enforces it with a rule of its own, and a test tries to break in.
+
+*One customer floods the service. What do you do?* Customers take turns, each has a limit, and beyond it we answer 429. I would not start with more servers.
+
+*How do you make sure that nobody pays twice?* One line for each job, written in the same transaction as the result, and sent with a name that makes a second message harmless.
+
+*A solver takes all of the memory.* It runs in its own process with a fixed limit. The number of workers follows from the memory.
+
+*What do you show when no plan exists?* What is missing, and two or three ways out with prices.
+
+## What to remember
 
 <ChapterSummary>
-- Pair **HMAC-SHA-256 API keys** with **Postgres Row-Level Security (`FORCE ROW LEVEL SECURITY`)** and **atomic Redis/Postgres concurrency semaphores** so no tenant can leak data or burst past tier slots.
-- Bill compute fairly across duration, memory, and scale (`solve_seconds`, `peak_memory_mb`, `num_vars`) inside a `usage_events` ledger guarded by `UNIQUE(job_id)` plus deterministic Stripe Meter `identifier`s.
-- Isolate HiGHS/CBC/OR-Tools inside **`spawn` subprocesses capped by `RLIMIT_AS`**, backed by **15s Redis heartbeats**, `POST /v1/jobs/{id}/cancel`, and **SSE Branch-and-Bound `gap_pct` streams**.
-- Replace raw `"Infeasible"` failures with **Phase-I Elastic-Slack `conflicts[]` action cards** and **structured scenario diffs** (`delta_objective`, `bottleneck_shift`, `allowable_rhs`).
+- Save fingerprints of keys, and not keys.
+- Keep customers apart twice: in your code and in the database. Test it.
+- Let customers take turns. It costs nothing.
+- Give every solver a limit for time and for memory.
+- One job, one line on the bill, saved together with the result.
+- Computing is cheap. Set the price by the use that a customer understands.
+- "No plan exists" is the beginning of a conversation. Offer ways out with prices.
 </ChapterSummary>
+
+## Where to go next
+
+- <Ref to="PROD-09" /> builds a complete small product, with accounts and a screen.
+- <Ref to="PROD-14" /> shows a larger service, file by file.
+- <Ref to="STO-03" /> computes how long people wait for a given number of workers.

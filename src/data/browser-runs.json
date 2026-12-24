@@ -812,6 +812,33 @@
         "scipy"
       ]
     },
+    "production-saas-billing-workers-and-iis-ux/opt_saas/bills.py": {
+      "of": "f24609abbfc15647",
+      "needs": []
+    },
+    "production-saas-billing-workers-and-iis-ux/opt_saas/keys.py": {
+      "of": "c246022021a2379b",
+      "needs": []
+    },
+    "production-saas-billing-workers-and-iis-ux/opt_saas/news.py": {
+      "of": "b269041c7c0932cf",
+      "needs": [
+        "highspy"
+      ],
+      "differs": [
+        "a plan for 7820, no plan is above inf  →  a plan for 7560, no plan is above inf"
+      ]
+    },
+    "production-saas-billing-workers-and-iis-ux/opt_saas/no_plan.py": {
+      "of": "50a4765acdf0bce0",
+      "needs": [
+        "pulp"
+      ]
+    },
+    "production-saas-billing-workers-and-iis-ux/opt_saas/turns.py": {
+      "of": "eb82c116ea5831f1",
+      "needs": []
+    },
     "project-inventory-and-workforce/by_stock.py": {
       "of": "8801c32a46a16693",
       "needs": []

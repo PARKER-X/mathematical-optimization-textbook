@@ -61,6 +61,7 @@ export const FiveWaysViz = dynamic(() => import("./math-viz/FiveWaysViz").then((
 export const StopRulesViz = dynamic(() => import("./math-viz/StopRulesViz").then((file) => file.StopRulesViz));
 export const SlopeErrorViz = dynamic(() => import("./math-viz/SlopeErrorViz").then((file) => file.SlopeErrorViz));
 export const DetectiveViz = dynamic(() => import("./math-viz/DetectiveViz").then((file) => file.DetectiveViz));
+export const TurnsViz = dynamic(() => import("./math-viz/TurnsViz").then((file) => file.TurnsViz));
 export const PatternsViz = dynamic(() => import("./math-viz/PatternsViz").then((file) => file.PatternsViz));
 export const GuessViz = dynamic(() => import("./math-viz/GuessViz").then((file) => file.GuessViz));
 export const FuturesViz = dynamic(() => import("./math-viz/FuturesViz").then((file) => file.FuturesViz));

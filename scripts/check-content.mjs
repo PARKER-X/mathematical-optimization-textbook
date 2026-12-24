@@ -49,7 +49,7 @@ const WITH_EXERCISES = new Set([
  */
 const NOT_REBUILT = new Set([
  
-  "PROD-05", "PROD-14",
+  "PROD-14",
 ]);
 
 /** What each frontmatter field must look like. No other field is allowed. */

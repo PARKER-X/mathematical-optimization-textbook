@@ -252,6 +252,10 @@ export const SOURCES = {
   "sre-availability": { by: "Google", title: "Availability Table", from: "Site Reliability Engineering", url: "https://sre.google/sre-book/availability-table/", read: "page", seen: "2026-12-23" },
   "sqlite-whentouse": { by: "SQLite", title: "Appropriate Uses For SQLite", from: "SQLite documentation", url: "https://www.sqlite.org/whentouse.html", read: "page", seen: "2026-12-23" },
   "postgres-select": { by: "PostgreSQL", title: "SELECT", from: "PostgreSQL 18 documentation", url: "https://www.postgresql.org/docs/18/sql-select.html", read: "page", seen: "2026-12-23" },
+  "postgres-row-security": { by: "PostgreSQL", title: "Row Security Policies", from: "PostgreSQL 18 documentation", url: "https://www.postgresql.org/docs/18/ddl-rowsecurity.html", read: "page", seen: "2026-12-24" },
+  "stripe-meter-event": { by: "Stripe", title: "Create a billing meter event", from: "Stripe API reference", url: "https://docs.stripe.com/api/billing/meter-event/create", read: "page", seen: "2026-12-24" },
+  "python-resource": { by: "Python Software Foundation", title: "resource: Resource usage information", from: "Python documentation", url: "https://docs.python.org/3/library/resource.html", read: "page", seen: "2026-12-24" },
+  "mdn-server-events": { by: "MDN", title: "Using server-sent events", from: "MDN Web Docs", url: "https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events", read: "page", seen: "2026-12-24" },
   "postgres-locking": { by: "PostgreSQL", title: "Explicit Locking", from: "PostgreSQL 18 documentation", url: "https://www.postgresql.org/docs/18/explicit-locking.html", read: "page", seen: "2026-12-23" },
 
   // Textbooks
