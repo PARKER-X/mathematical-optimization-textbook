@@ -343,9 +343,18 @@
         "numpy"
       ]
     },
-    "mathematics-of-decision-making/workshop.py": {
-      "of": "25a5bcd01d95673c",
+    "mathematics-of-decision-making/projects.py": {
+      "of": "ca6d02f3da598486",
+      "needs": []
+    },
+    "mathematics-of-decision-making/try_all.py": {
+      "of": "d3f1f4687df811b8",
+      "needs": []
+    },
+    "mathematics-of-decision-making/with_a_solver.py": {
+      "of": "418ff2f6b1b806e7",
       "needs": [
+        "numpy",
         "scipy"
       ]
     },

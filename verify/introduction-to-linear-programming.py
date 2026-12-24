@@ -40,7 +40,7 @@ says("Assembly allows $# / # = #$, the machines would allow #. So # pumps are po
 says(r"Try # valves and # pumps. The machines need $# \times # + # = #$ hours. Assembly needs $# + # \times # = #$ hours. Nothing is left over, and the profit is $# \times # + # \times # = #$ USD", 40, 20, 2, 40, 20, 100, 40, 2, 20, 80, 40, 40, 50, 20, profit(40, 20))
 says("That is # USD more than either simple plan", 2600 - 2000)
 whole = [(i, j) for i in range(101) for j in range(101) if 2 * i + j <= 100 and i + 2 * j <= 80]
-says("In whole numbers alone there are # that fit", len(whole))
+says("tried all # plans in whole pieces", len(whole))
 same(max(40 * i + 50 * j for i, j in whole), best)
 says(r"# x_1 + x_2 &\le # \\ x_1 + #x_2 &\le #".replace("# x", "#x"), 2, 100, 2, 80)
 says("Multiply the first by # and the second by #, and add them. On the left we get $#x_1 + #x_2 + #x_1 + #x_2 = #x_1 + #x_2$, and on the right $# + # = #$", 10, 20, 20, 10, 20, 40, 40, 50, 1000, 1600, 2600)

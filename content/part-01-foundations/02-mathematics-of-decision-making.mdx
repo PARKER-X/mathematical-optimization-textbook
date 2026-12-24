@@ -1,352 +1,374 @@
 ---
 id: START-02
-title: "The Mathematics of Decision Making"
+title: "Decisions, Objectives and Constraints"
 slug: "mathematics-of-decision-making"
-description: "How real-world operational trade-offs become decision variables, objectives, and constraints, and how prescriptive optimization differs from prediction and simulation."
+description: "A small workshop has to decide what to make. We search by hand, find out which rules of thumb fail and why, name the parts that every decision has, and see why trying everything stops working so soon."
 learningObjectives:
-  - "Translate an operational problem into decision variables, parameters, an objective function, and constraints."
-  - "Distinguish feasible, infeasible, unbounded, alternative-optima, deterministic, and stochastic models."
-  - "Explain the difference between prediction (ML), simulation, and prescriptive mathematical optimization."
+  - "Take a decision apart into variables, given numbers, an objective and constraints."
+  - "Improve a plan by small steps, and recognize when such a search is stuck."
+  - "Say how good a plan is without knowing the best one, by comparing it with a bound."
+  - "Count possibilities, and explain why a faster computer helps so little."
+  - "Notice when a rule of thumb, a forecast or a badly chosen goal takes the place of the real decision."
 prerequisites:
   - "[[START-01|title]]"
-  - "High school algebra and comfort with linear inequalities"
 ---
 
-## 1. Opening Problem: The Precision Workshop Dilemma
+## A week in the workshop
 
-Imagine you run a precision manufacturing workshop producing **Industrial Valves ($x_1$)** and **Hydraulic Pumps ($x_2$)**—so throughout this example, $x_1$ counts valves per week and $x_2$ counts pumps per week. Every week you face two hard physical bottlenecks:
-- **Machining center:** at most $100$ machine-hours per week.
-- **Assembly floor:** at most $80$ labor-hours per week.
+The Apex workshop makes two products. Each has to go through two departments.
 
-Each Valve ($x_1$) requires $2$ machine-hours and $1$ labor-hour, yielding $40$ USD profit. Each Pump ($x_2$) requires $1$ machine-hour and $2$ labor-hours, yielding $50$ USD profit.
+| | Machine hours | Assembly hours | Profit |
+| :--- | ---: | ---: | ---: |
+| one valve | 2 | 1 | 40 USD |
+| one pump | 1 | 2 | 50 USD |
+| available this week | 100 | 80 | |
 
-**The core question:** *How many valves ($x_1$) and pumps ($x_2$) should we manufacture this week to maximize profit without violating our machine or labor limits?*
+Everything that is made can be sold. What should Apex make this week?
 
-If you only sold one product, no mathematics would be needed—you would simply make as many as possible until a resource ran out. With two or more competing products, every pump steals machine and labor hours from valves. You are facing a **resource-allocation trade-off**.
+If there were only one product, there would be nothing to decide. Make it until some hours run out. With two products, each pump takes hours away from valves, and that makes it a decision.
 
-## 2. Prediction vs. Simulation vs. Optimization
+You do not need any theory for this. Let us sit down and try.
 
-1. **Prediction (Machine Learning):** Answers *"What will happen?"* (e.g., forecasting next month's pump demand).
-2. **Simulation:** Answers *"What happens if we try this specific plan?"* (e.g., testing $x_1 = 20$ valves and $x_2 = 30$ pumps).
-3. **Mathematical Optimization:** Answers *"Out of infinitely many valid plans, which exact plan is best?"*
+### Two sensible rules that disagree
 
-To translate a business problem into an optimization model (<Ref to="#bottleneck-to-model" />), we separate **what we choose**—the decision variables $x = (x_1, x_2)$—from **what we are given**—the fixed parameters $(c, A, b)$, where $c$ holds unit profits or costs, $A$ holds resource usage rates, and $b$ holds resource limits. These combine into an objective function $f(x)$ to maximize or minimize and constraints $g(x) \le b$ that any valid plan must obey, so a solver can return the **optimal decision $x^*$** (the star superscript $^*$ always denotes "optimal"):
+A pump earns more than a valve, 50 against 40 USD. So make as many pumps as possible? Each needs 2 assembly hours, so 80 hours are enough for 40 pumps. They earn 2,000 USD. But they need only 40 machine hours, and the machines stand still for the other 60.
 
-<MermaidDiagram label="bottleneck-to-model"
-  chart={`flowchart LR
-    A["Operational Bottleneck"] --> B["Decision Variables x"]
-    A --> C["Fixed Parameters c, A, b"]
-    B --> D["Objective Function f(x)"]
-    B --> E["Constraints g(x) <= b"]
-    C --> D
-    C --> E
-    D --> F["Optimization Solver"]
-    E --> F
-    F --> G["Optimal Decision x*"]`}
-  caption="Translating an operational bottleneck into decision variables x, parameters (c, A, b), objective f(x), constraints g(x) <= b, and optimal decision x*."
-/>
+Somebody who knows the trade objects: "Do not look at the profit per piece. Look at the profit per hour." Good point. But which hour?
 
-Models also differ in how they treat uncertainty:
-- **Deterministic models** assume every parameter ($c, A, b$) is known with $100\%$ certainty—like our workshop's fixed $100$ machine-hours and known unit profits.
-- **Stochastic models** explicitly model uncertain parameters (such as random weekly customer demand) using probability distributions, balancing expected costs and risks (explored in <Ref to="#prediction-vs-optimization" /> and <Ref to="part:advanced-or" />).
+- Per *assembly* hour, a valve earns 40 USD and a pump 25 USD. So make valves.
+- Per *machine* hour, a valve earns 20 USD and a pump 50 USD. So make pumps.
 
-## 3. First-Principles Formulation & Core Terminology
+The two hours give opposite advice. If we follow the first and make only valves, the machines allow 50 of them. They earn 2,000 USD as well, and 30 assembly hours are left over.
 
-<Definition title="Core Anatomy of an Optimization Model">
-- **Decision Variables ($x$):** Quantities we control ($x_1$ = Industrial Valves/week, $x_2$ = Hydraulic Pumps/week).
-- **Parameters:** Fixed problem data ($40$, $50$, $100$, $80$).
-- **Objective Function ($Z$):** A **scalar** performance measure—meaning a single plain number (such as total weekly profit in USD), rather than a multi-entry list or vector: $Z(x_1, x_2) = 40x_1 + 50x_2$.
-- **Constraints:** Hard physical or business limits on $x$.
-- **Slack & Binding Constraints:** For any upper-limit ($\le$) constraint, **slack** is the unused leftover capacity ($b_i - \text{amount used} \ge 0$). If slack equals $0$, the constraint is **binding**—it is $100\%$ utilized and actively restricts higher output.
+So all the simple rules end at 2,000 USD, and all of them leave hours unused. A rule that looks at one thing at a time cannot see that the two products use the *other's* leftovers.
+
+### Improve by small steps
+
+Take the plan with 40 pumps and change it a little. One more valve? It needs an assembly hour, and there is none. One more pump? Impossible for the same reason. Fewer pumps? Then we earn less. Looking at one product at a time, we are stuck.
+
+But what if we give up one pump? That frees 2 assembly hours, enough for 2 valves. The profit changes by $2 \times 40 - 50 = 30$ USD. The machines need $2 \times 2 - 1 = 3$ hours more, and 60 are free. So we can make this trade 20 times. We arrive at 40 valves and 20 pumps, and the profit is $2000 + 20 \times 30 = 2600$ USD.
+
+Can we go on? At this plan, no hours are left in either department. The same trade would need 3 more machine hours. The opposite trade, 2 valves less and 1 pump more, loses 30 USD. Another trade gives up 1 valve and makes 2 pumps in the machine hours that this frees. That would need 3 more assembly hours. And its opposite, 1 valve more and 2 pumps less, loses 60 USD. No small step helps.
+
+Try it. First without trades, then with them.
+
+<StepSearchViz />
+
+Two things happened here that will come back all through this book.
+
+*A search can be stuck without being at the best plan.* Whether it is stuck depends on which steps you look at. With steps in one product only, the plan of 40 pumps looks perfect.
+
+*When no step at all helps, are we at the best plan?* For this workshop the answer is yes, but we have not proved it. There might be a much better plan far away, with a valley in between. For a workshop like this there is no such valley, and <Ref to="FND-06" /> explains when that is certain. For other decisions there may be thousands of valleys.
+
+### Try everything
+
+There is a safe way to be sure: look at every plan. Counting in whole pieces, there are few enough. A computer does it in an instant.
+
+<PythonCode file="try_all.py" />
+
+There are 1,361 plans that fit into the hours, and none is better than 2,600 USD. Is this now a proof? Almost. Perhaps 39.5 valves and 21 pumps are better, if a valve that is half finished on Friday counts as a half. So we look at half pieces, and then at tenths. The best plan stays, but the number of plans has grown to 130,601, and between tenths there are hundredths. Trying never ends. A proof for *all* plans at once needs only three lines, and <Ref to="LP-01" /> gives it.
+
+## The parts of a decision
+
+What did we need to know in order to search? Exactly four things.
+
+<Definition label="model" title="The parts of a decision model">
+- The **decision variables** are the numbers that we may choose.
+- The **parameters** are the numbers that are given.
+- The **objective** is the one number, computed from both, that we want to be as large or as small as possible.
+- The **constraints** are the conditions that every acceptable plan must meet.
 </Definition>
 
-Checking units on both sides of every inequality prevents 90% of modeling errors (below, `s.t.` stands for **"subject to"**):
+For the workshop, let $x_1$ be the number of valves made this week and $x_2$ the number of pumps. The eight numbers in the table are parameters. The objective is the profit, $40x_1 + 50x_2$. The constraints are
 
-<EquationBlock
-  tex="\max_{x_1, x_2} \; 40x_1 + 50x_2 \quad \text{s.t.} \quad 2x_1 + x_2 \le 100, \quad x_1 + 2x_2 \le 80, \quad x_1, x_2 \ge 0"
-  label="workshop-model"
-  caption="Complete workshop optimization model."
-/>
+$$
+\begin{aligned}
+2x_1 + x_2 &\le 100 && \text{machine hours} \\
+x_1 + 2x_2 &\le 80 && \text{assembly hours} \\
+x_1, x_2 &\ge 0.
+\end{aligned}
+$$
 
-When we hand a model like <Ref to="#workshop-model" /> to a solver, four distinct outcomes can occur:
-- **Feasible:** A plan $(x_1, x_2)$ is **feasible** if it satisfies every constraint and non-negativity bound simultaneously.
-- **Infeasible:** A model is **infeasible** when contradictory limits leave zero valid plans (no point satisfies all constraints at once).
-- **Unbounded:** A model is **unbounded** when the feasible region stretches infinitely in a direction that improves the objective without bound—almost always signaling a missing physical capacity or demand cap in a real-world formulation.
-- **Alternative (Multiple) Optima:** Two or more distinct feasible plans tie for the exact same optimal objective value $Z^*$ (for example, when two products yield identical profit per bottleneck hour along a binding boundary).
+The last line says that nothing can be made in negative amounts. It sounds silly, but a computer only knows what you tell it.
 
-## 4. Multiple Worked Examples & Interactive Sandbox
+How do you find the four parts in a real conversation? Ask four questions, in this order.
 
-<WorkedExample title="Testing Candidate Production Plans from Scratch">
-#### 1. Problem & Given Data
-In <Ref to="#workshop-model" />, we want to maximize weekly workshop profit $Z(x_1, x_2) = 40x_1 + 50x_2$ subject to Machining ($2x_1 + x_2 \le 100\text{ hr}$) and Assembly ($x_1 + 2x_2 \le 80\text{ hr}$). Suppose two shift supervisors propose candidate schedules: **Plan A** $(30, 30)$ and **Plan B** $(40, 20)$.
+1. *What will be different after you have decided?* This gives the variables. "The plan" is not an answer. "How many of each product we make on each day" is one.
+2. *How would you know that one plan is better than another?* This gives the objective.
+3. *Why don't you do more of that already?* The answers are constraints. People begin to list them at once.
+4. *Where do these numbers come from?* This gives the parameters, and an idea of how much to trust them.
 
-#### 2. Step-by-Step Feasibility & Profit Audit
-1. **Check Plan A: $(x_1, x_2) = (30, 30)$**
-   - Machining required: $2(30) + 1(30) = 60 + 30 = 90\text{ hr} \le 100\text{ hr}$ (feasible, $10\text{ hr}$ idle).
-   - Assembly required: $1(30) + 2(30) = 30 + 60 = 90\text{ hr} > 80\text{ hr}$ (**Infeasible by $10\text{ hr}$!**).
-   - *Conclusion:* Even though $(30, 30)$ would earn $40(30) + 50(30) = 2700$ USD on paper, the shop physically runs out of Assembly workers before finishing!
+### Who decides?
 
-2. **Check Plan B: $(x_1, x_2) = (40, 20)$**
-   - Machining required: $2(40) + 1(20) = 80 + 20 = 100\text{ hr} \le 100\text{ hr}$ ($0\text{ hr}$ slack — **binding**).
-   - Assembly required: $1(40) + 2(20) = 40 + 40 = 80\text{ hr} \le 80\text{ hr}$ ($0\text{ hr}$ slack — **binding**).
-   - Weekly profit: $40(40) + 50(20) = 1600 + 1000 = 2600$ USD.
+Is the number of machine hours a variable or a parameter? For this week it is given. For next year Apex could buy another machine, and then it is a decision. The same number changes its role with the question. Usually it depends on how far you look ahead:
 
-#### 3. First-Principles Insight
-Notice why $(40, 20)$ beats every other feasible mix: both bottlenecks are $100\%$ utilized simultaneously (found by solving $2x_1 + x_2 = 100$ and $x_1 + 2x_2 = 80$). No resource is left wasted.
+| Looking ahead | You decide | You take as given |
+| :--- | :--- | :--- |
+| years | where to build, which machines to buy | rough demand |
+| months | staff, stock, contracts | buildings and machines |
+| days | who does what, in which order | staff and orders |
+
+A good test for each number in your model is the question "does the plan choose this?" If the answer is no and you made it a variable, the model will choose it for you, and in a way that nobody can carry out. Make the number of machine hours a variable without a price, and it will ask for infinitely many.
+
+### Possible, best, and good enough
+
+<Definition label="feasible" title="Feasible and optimal">
+A plan is **feasible** if it meets every constraint. It is **optimal** if it is feasible and no feasible plan has a better objective.
+</Definition>
+
+First comes feasible, then good. The plan with 30 valves and 30 pumps would earn 2,700 USD, more than our best. But it needs $30 + 2 \times 30 = 90$ assembly hours. It is not a slightly bad plan. It is no plan at all, because on Friday afternoon 10 hours of work are missing.
+
+In practice the best plan is often not needed. Something that is nearly as good and ready today can be worth more. But how do you know that a plan is nearly as good, if you do not know the best? You need a **bound**: a number that no plan can beat.
+
+Here is a way to get one that always works. *Forget a constraint.* Suppose machine hours were unlimited. Then only assembly matters, and per assembly hour a valve earns the most. 80 hours make 80 valves, for 3,200 USD. The real workshop has fewer possibilities, so it cannot earn more than 3,200 USD. In the same way, without the assembly limit, 100 pumps would earn 5,000 USD. That is also a bound, but a worse one.
+
+So after our very first attempt we could say: we have 2,000 USD, and nobody can have more than 3,200. After the trades we have 2,600. If somebody offers to look for a better plan, we know that it can bring at most 600 USD more. The true answer is that it brings nothing, but we would need a better bound to see it.
+
+This pair of numbers, the best plan so far and a bound, is how every serious solver reports its progress. The distance between them is called the **gap**. When it is zero, the plan is proved optimal. When you stop at a gap of 1 percent, you know what you are giving up at most.
+
+## Counting possibilities
+
+If a computer can look at a million plans in a second, why not always try everything? Because the number of plans grows in a way for which we have no feeling.
+
+<WorkedExample label="projects" title="Ten projects and one budget">
+A city has 100 thousand USD for small projects. Ten have been proposed. Each has a cost and an estimated benefit, in thousands:
+
+| | A | B | C | D | E | F | G | H | I | J |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| cost | 43 | 36 | 29 | 33 | 28 | 21 | 44 | 27 | 17 | 11 |
+| benefit | 50 | 48 | 52 | 46 | 36 | 37 | 54 | 47 | 38 | 34 |
+
+A project is done or not. Half a playground does not count.
+
+*Rules of thumb.* Take the largest benefit first: G and C, and then the next that still fits is H. This uses the whole budget and brings 153. Take the cheapest first: J, I, F and H bring 156. Take the best benefit per dollar first: J, I, C and F bring 161, and then nothing else fits, although 22 thousand USD are left.
+
+*Try everything.* Each project is in or out, which makes $2 \times 2 \times \dots \times 2 = 2^{10} = 1024$ choices, and 193 of them stay within the budget. The best is C, D, H and J. It uses the whole budget and brings 179.
+
+*What went wrong with the rules?* The rule of benefit per dollar is the most sensible of the three, and still it loses 18 thousand USD. It takes I, which has the second best ratio of all. The best choice leaves I out, because without I and F there is room for D and H together. A rule that goes through a list decides about I before it knows what else will fit.
 </WorkedExample>
 
-<WorkedExample title="Why Greedy Single-Product Heuristics Fail">
-#### 1. The Naive Heuristic
-A manager sees that Hydraulic Pumps earn $50$ USD/unit while Industrial Valves earn only $40$ USD/unit ($50 > 40$). They propose a greedy rule: *"Build only the highest-margin product (Pumps) until we hit a wall!"*
+<PythonCode file="projects.py" />
 
-#### 2. Tracing What Breaks
-1. Each Pump takes $2$ hours of Assembly. With $80$ Assembly hours available, we can build at most $x_2 = 80 / 2 = 40$ Pumps ($x_1 = 0$).
-2. Profit earned: $40 \times 50 = 2000$ USD.
-3. Machining hours used: $1 \times 40 = 40\text{ hr}$ out of $100\text{ hr}$—leaving **$60$ CNC Machining hours completely idle**!
+With ten projects, trying everything is the right method. Now suppose the city has 60 proposals. That is not six times the work.
 
-#### 3. First-Principles Takeaway (Profit per Bottleneck Hour)
-Compare **profit per Assembly hour**, not profit per unit: a Pump earns $50/2 = 25$ USD per Assembly hour, whereas a Valve earns $40/1 = 40$ USD per Assembly hour! Ignoring multi-resource opportunity cost loses $2600 - 2000 = 600$ USD every single week.
+<Theorem label="doubling" title="Each further question doubles the work">
+With $n$ decisions that are each yes or no, there are $2^n$ possible plans. A computer that is 1,024 times faster can try all plans for exactly 10 more decisions in the same time.
+</Theorem>
+
+<Proof>
+With one decision there are 2 plans. If there are $2^{n-1}$ plans for the first $n - 1$ decisions, then each of them can be continued in two ways, with a yes or a no for the last one. That gives $2 \times 2^{n-1} = 2^n$.
+
+The faster computer looks at $1024 \times 2^n = 2^{10} \times 2^n = 2^{n+10}$ plans in the time that the old one needs for $2^n$.
+</Proof>
+
+Read the second sentence again. Imagine that somebody gives you a computer that is a thousand times faster. Your city may now consider ten more proposals. *Speed adds, size multiplies.*
+
+Take a computer that tries a billion plans a second. In a whole year it can do all plans for 54 yes-or-no decisions. For 60 it already needs 37 years.
+
+Orders are worse than yes and no. How many round trips are there through $n$ places? Start anywhere. There are $n - 1$ choices for the next place, $n - 2$ for the one after it, and so on. Each trip has been counted twice, once in each direction. So there are $(n-1)!/2$, where $(n-1)!$ is the product of all whole numbers up to $n - 1$. For 10 places that is 181,440. For 20 places it is about 61 million billion. In a year our computer manages 19 places, and with a thousand times the speed it manages 22.
+
+<GrowthViz />
+
+And yet, problems with thousands of yes-or-no decisions are solved every day. The project list above takes a solver no time at all:
+
+<PythonCode file="with_a_solver.py" />
+
+It did not try 1,024 plans. The last line of the output shows how it knows that it may stop: it has a bound, and the bound is 179. The bound does the work of all the plans that were never looked at. How to find good bounds, and how to use them to throw away billions of plans at once, is the subject of the chapters from <Ref to="IP-05" /> on.
+
+## More examples
+
+<WorkedExample label="shake" title="A recovery shake">
+A shake is mixed from oats and whey powder. It should contain at least 30 grams of protein and 200 kilocalories, and cost as little as possible.
+
+| Per gram | Cost | Protein | Energy |
+| :--- | ---: | ---: | ---: |
+| oats | 0.02 USD | 0.15 g | 4 kcal |
+| whey | 0.06 USD | 0.80 g | 4 kcal |
+
+*The parts.* The variables are the grams of oats $x_1$ and of whey $x_2$. The objective is the cost $0.02x_1 + 0.06x_2$, to be made small. The constraints are
+
+$$
+\begin{aligned}
+0.15x_1 + 0.80x_2 &\ge 30 && \text{protein} \\
+4x_1 + 4x_2 &\ge 200 && \text{energy}
+\end{aligned}
+$$
+
+and no negative amounts.
+
+*Think before calculating.* Both powders have the same energy, so the second line says that the shake weighs at least 50 grams. Oats are cheaper, so we want as much oats as the protein allows.
+
+*A first plan.* 50 grams of whey have 40 grams of protein, 10 more than needed, and cost 3.00 USD. *A trade:* replace 1 gram of whey with 1 gram of oats. The weight stays, the protein falls by 0.65 grams, and the cost falls by 0.04 USD. We may do this $10 / 0.65 \approx 15.4$ times. The result is 15.4 grams of oats and 34.6 grams of whey, for 2.38 USD.
+
+*Could more weight be cheaper?* With whey alone, 37.5 grams are enough for the protein, but they have too little energy. With oats alone, 200 grams are needed for the protein, and they cost 4.00 USD. So neither.
+
+A minimum with "at least" works like a maximum with "at most": a good plan leans on its constraints, and trades lead from one plan to a better one.
 </WorkedExample>
 
-<WorkedExample title="First-Principles Diet / Blending Cost Minimization">
-#### 1. Operational Scenario & Units
-A sports nutritionist mixes **Oats ($x_1$ grams)** and **Whey Isolate ($x_2$ grams)** to build a recovery shake meeting two daily minimums: at least $30\text{ g}$ protein and at least $200\text{ kcal}$ energy, at minimum cost.
-- Oats: $0.02\text{ USD/g}$, $0.15\text{ g protein/g}$, $4\text{ kcal/g}$.
-- Whey: $0.06\text{ USD/g}$, $0.80\text{ g protein/g}$, $4\text{ kcal/g}$.
+<WorkedExample label="on-time" title="A goal that can be reached in the wrong way">
+A courier firm wants to be punctual. The manager sets the goal: make the share of parcels that arrive on time as large as possible. Today 100 parcels are waiting. 90 can be delivered on time, and 10 have such far addresses that they will be late whatever happens.
 
-#### 2. Building the Mathematical Model
-- **Objective (USD):** $\min \; C(x_1, x_2) = 0.02 x_1 + 0.06 x_2$.
-- **Protein constraint (g):** $0.15 x_1 + 0.80 x_2 \ge 30$.
-- **Calorie constraint (kcal):** $4 x_1 + 4 x_2 \ge 200 \implies x_1 + x_2 \ge 50$.
+*The best plan for this goal* is to refuse the 10 difficult parcels. Then 90 of 90 are on time, which is 100 percent. The old, honest plan reaches only 90 percent.
 
-#### 3. Step-by-Step Solution from First Principles
-Since both ingredients supply identical calories ($4\text{ kcal/g}$) and Oats are $3\times$ cheaper ($0.02$ vs $0.06$), we want **just enough Whey** to hit the $30\text{ g}$ protein requirement while hitting the $50\text{ g}$ total weight ($200\text{ kcal}$):
-1. Set both constraints active: $x_1 + x_2 = 50$ and $0.15 x_1 + 0.80 x_2 = 30$.
-2. Substitute $x_1 = 50 - x_2$: $0.15(50 - x_2) + 0.80 x_2 = 30 \implies 7.5 + 0.65 x_2 = 30$.
-3. Solve for $x_2$: $0.65 x_2 = 22.5 \implies x_2^* = \frac{450}{13} \approx 34.62\text{ g Whey}$, and $x_1^* = 50 - \frac{450}{13} = \frac{200}{13} \approx 15.38\text{ g Oats}$.
-4. Minimum cost: $0.02\left(\frac{200}{13}\right) + 0.06\left(\frac{450}{13}\right) = \frac{31}{13} \approx 2.38$ USD!
+Nobody wanted this. The number got better and the service got worse. A solver finds such a plan at once, because it has no idea what you meant. People find it too, a little later.
+
+*Repairs.* Count the parcels on time, and not their share. Then 90 is the best result in both plans, and refusing brings nothing. Or make "every parcel is delivered" a constraint. Or give each late parcel a cost per hour, so that a very late one is worse than a slightly late one.
+
+Before you optimize a number, ask what the worst way to improve it would be. If that way is possible, the model will find it.
 </WorkedExample>
 
-Experiment interactively by toggling constraints on and off below to see when a model becomes **optimal**, **infeasible**, or **unbounded**:
+## In practice
 
-<ConstraintBuilderLab />
+*Why not a spreadsheet?* A spreadsheet is a good place for the data, and for asking "what if". You type a plan and see what it earns. But you have to have the idea for the plan. With two products you will find a good one. With forty products and six departments you will change the cell that you changed last week, and stop when you are tired. The spreadsheet answers questions about plans. It does not look for plans.
 
-<NumericCheck
-  prompt="Maximize workshop profit Z = 40*x1 + 50*x2 subject to 2*x1 + x2 <= 100 and x1 + 2*x2 <= 80. What is the profit (in USD) at the optimal plan (x1 = 40, x2 = 20)?"
-  answer={2600}
-  unit="USD"
-  hint="Multiply 40 * 40 + 50 * 20."
-  explanation="40(40) + 50(20) = 1600 + 1000 = 2600 USD."
-/>
+*Compare with today's plan, always.* Before you search for the best, compute what the present plan earns by the same formula. If your formula says that the present plan breaks a constraint, then the constraint is not what you think. This happens in nearly every project, and it is good news, because you learn a rule that nobody had mentioned.
 
-In Python, we pass this model to `scipy.optimize.linprog` using standard matrix notation:
-- **Transpose $c^T x$:** If we stack our unit costs into a vertical column vector $c$ and variables into a column vector $x = [x_1, x_2]^T$, the **transpose** superscript $^T$ simply flips $c$ into a horizontal row so row-times-column multiplication yields a single scalar sum: $c^T x = c_1 x_1 + c_2 x_2$. Because `linprog` **always minimizes** $c^T x$, maximizing profit $40x_1 + 50x_2$ is identical to minimizing $-40x_1 - 50x_2$ (passing `c=[-40, -50]`) and negating `-res.fun` back to $+2600$.
-- **`A_ub` and `b_ub`:** `A_ub` is the matrix of **u**pper-**b**ound ($\le$) constraint coefficients—one row per limit (`[2, 1]` for Machining, `[1, 2]` for Assembly)—and `b_ub` is the list of corresponding **u**pper-**b**ound capacities (`[100, 80]`).
+*Units first.* Write the unit next to each number. In every sum, all terms must have the same unit, and so must the two sides of a constraint. The 2 in the table is "machine hours per valve". Multiplied with valves it gives machine hours, and only then may it be compared with 100 machine hours.
 
-<PythonCode file="workshop.py" />
+*Known and unknown numbers.* We treated all parameters as certain. If demand is only a forecast, a plan that is the best for the forecast can be bad in reality, as the sandwiches in <Ref to="START-01" /> showed. The last exercise goes into this, and <Ref to="UNC-02" /> does it properly.
 
-<CommonMistake title="Confusing Parameters with Variables">
-Never put a fixed input (like unit profit) in the decision-variable vector, and never hardcode a decision (like production quantity) as a constant. Ask: *"Does the solver choose this number?"*
+<CommonMistake title="Mistakes with the parts of a model">
+- *Confusing what is chosen with what is given.* Ask of each number whether the plan chooses it.
+- *Two objectives at once.* "As cheap as possible and as fast as possible" is not one goal. Choose one, and turn the other into a constraint, or put a price on it.
+- *A constraint that is only a habit.* "We always make at least 10." Why? What would happen with 9?
+- *Comparing plans that are not feasible.* An impossible plan with a great profit is worth nothing.
+- *Believing that a stuck search is finished.* Try other kinds of steps, or get a bound.
 </CommonMistake>
 
-<ChapterSummary>
-- Optimization finds the **best** feasible decision among all alternatives satisfying constraints.
-- Greedy single-metric rules fail whenever multiple constraints compete for resources.
-- Always check **units** on every objective term and constraint.
-</ChapterSummary>
+## In a product
 
-<QuickCheck
-  question="In the Precision Workshop model, why is (30, 30) not an optimal solution?"
-  options={[
-    "It gives lower profit than (0, 0)",
-    "It violates the 80-hour Assembly constraint (30 + 2*30 = 90 > 80)",
-    "Valves cannot be produced in multiples of 10",
-  ]}
-  correctIndex={1}
-  explanation="Feasibility always comes first: (30, 30) uses 90 assembly hours against a hard 80-hour limit, so it is infeasible."
-/>
+The four parts are also the four areas of most planning software. The parameters are what users import or type in. The variables are the plan on the screen, which they can change. The constraints are what turns red. The objective is the number at the top.
+
+Two lessons from this chapter belong in such a product.
+
+*Let people change the plan by hand, and show at once what it does.* They will try a trade just as we did. If the program answers immediately, they learn why its plan is good, and trust it. If they find something better, a constraint was missing in the model, or one was wrong.
+
+*Show the gap in words.* "This plan is at most 1 percent away from the best possible" is a sentence that a planner can use. "Gap 0.0098" is not. When time runs out, the program has a plan and a bound, and both together are an honest answer.
+
+## At the whiteboard
+
+If you are asked to turn a problem into a model, do not start with formulas. Draw a table like the one of the workshop: one row for each thing you can do, one column for each resource, and a last column for what it brings. Then talk.
+
+"These are the things I can choose, and here is how many of each. These numbers are given. This is what we want. And these are the limits. Let me first find any plan that works, then see whether a trade improves it."
+
+*Why not try all plans?* For ten yes-or-no decisions I would, that is about a thousand plans. For sixty it takes a computer decades, and a thousand times the speed gives me ten decisions more.
+
+*How do you know when to stop?* When the gap between my plan and a bound is small enough. A bound comes from forgetting a constraint and solving what is left.
+
+*Is sorting by benefit per cost wrong?* It is a good first plan and often close. It fails when things cannot be split and the last ones do not fit. If parts are allowed and there is a single budget, it is exactly right.
+
+*What do you ask the client first?* What will be different after the decision. It is surprising how often people do not agree on that.
+
+## What to remember
+
+<ChapterSummary>
+- A decision model has variables that we choose, parameters that are given, one objective, and constraints.
+- Whether a number is chosen or given depends on the question, and mostly on how far you look ahead.
+- Rules that look at one thing at a time leave resources unused. Trades between two things can improve a plan when no single change does.
+- A plan must be feasible before it can be good. The best feasible plan is optimal.
+- A bound comes from forgetting a constraint. The gap between a plan and a bound says how much could still be gained.
+- With $n$ yes-or-no decisions there are $2^n$ plans. Making the computer a thousand times faster allows only about ten decisions more.
+- A model does what you say and not what you mean. Look for the worst way to reach your goal before you optimize it.
+</ChapterSummary>
 
 ## Exercises
 
-<Exercise label="bakery" level="Beginner" title="Bakery Formulation">
-A bakery makes sourdough ($x_1$, $4$ USD profit, $0.5$ kg flour, $20$ min oven) and baguettes ($x_2$, $2.5$ USD profit, $0.25$ kg flour, $15$ min oven). Daily limits: $50$ kg flour, $480$ min oven. Write the model.
+<Exercise label="bakery" level="Beginner" title="A bakery">
+A bakery makes sourdough loaves and baguettes. A loaf earns 4 USD, needs 0.5 kg of flour and 20 minutes in the oven. A baguette earns 2.50 USD, needs 0.25 kg of flour and 15 minutes. There are 50 kg of flour and 480 minutes of oven time a day. Name the four parts and write the model. Then check the plan with 18 loaves and 8 baguettes, and improve it if you can.
+
 <ExpandableSolution>
+*Variables:* $x_1$ loaves and $x_2$ baguettes a day. *Parameters:* the eight numbers. *Objective:* the profit $4x_1 + 2.5x_2$ in USD a day. *Constraints:*
 
-**1. Intuition & What Is Happening**
-The baker wants to choose how many loaves of sourdough and how many baguettes to bake today to bring home the largest possible total daily profit. Because both breads draw from the same daily sack of flour and share the same oven clock, baking an extra sourdough loaf takes flour and oven minutes away from baguettes.
+$$
+\begin{aligned}
+0.5x_1 + 0.25x_2 &\le 50 && \text{kg of flour} \\
+20x_1 + 15x_2 &\le 480 && \text{oven minutes} \\
+x_1, x_2 &\ge 0.
+\end{aligned}
+$$
 
-**2. Define Every Symbol & Unit**
-- **Decision variables:**
-  - $x_1 \ge 0$: number of sourdough loaves baked per day (units: $\text{loaves/day}$).
-  - $x_2 \ge 0$: number of baguettes baked per day (units: $\text{baguettes/day}$).
-- **Objective parameters:**
-  - $c_1 = 4$ USD/loaf (unit profit per sourdough loaf).
-  - $c_2 = 2.5$ USD/baguette (unit profit per baguette).
-  - $Z(x_1, x_2)$: total daily profit (units: $\text{USD/day}$).
-- **Resource parameters:**
-  - Flour usage: $a_{11} = 0.5\;\text{kg/loaf}$, $a_{12} = 0.25\;\text{kg/baguette}$; daily flour limit $b_1 = 50\;\text{kg/day}$.
-  - Oven usage: $a_{21} = 20\;\text{min/loaf}$, $a_{22} = 15\;\text{min/baguette}$; daily oven limit $b_2 = 480\;\text{min/day}$.
+*The plan.* It needs $9 + 2 = 11$ kg of flour, and 39 kg are left. It needs $360 + 120 = 480$ oven minutes, and none are left. So it is feasible, and it earns $72 + 20 = 92$ USD.
 
-**3. Full Step-by-Step Model Derivation**
-1. **Build the Objective Function:** Multiply each quantity by its unit profit and sum:
-   $$\text{Sourdough profit} = (4\;\text{USD/loaf}) \cdot x_1\;\text{loaves/day} = 4x_1\;\text{USD/day}$$
-   $$\text{Baguette profit} = (2.5\;\text{USD/baguette}) \cdot x_2\;\text{baguettes/day} = 2.5x_2\;\text{USD/day}$$
-   $$\max_{x_1, x_2} \; Z(x_1, x_2) = 4x_1 + 2.5x_2$$
-2. **Build the Flour Constraint:** Total daily flour consumed cannot exceed $50\;\text{kg/day}$:
-   $$(0.5\;\text{kg/loaf}) x_1 + (0.25\;\text{kg/baguette}) x_2 \le 50\;\text{kg/day} \implies 0.5x_1 + 0.25x_2 \le 50$$
-3. **Build the Oven Constraint:** Total daily oven minutes used cannot exceed $480\;\text{min/day}$:
-   $$(20\;\text{min/loaf}) x_1 + (15\;\text{min/baguette}) x_2 \le 480\;\text{min/day} \implies 20x_1 + 15x_2 \le 480$$
-4. **Enforce Physical Non-Negativity:** You cannot bake a negative number of breads:
-   $$x_1 \ge 0, \qquad x_2 \ge 0$$
-5. **Complete Linear Program (Scalar and Matrix Form):**
-   $$\max_{x_1, x_2} \; 4x_1 + 2.5x_2 \quad \text{s.t.} \quad \begin{bmatrix} 0.5 & 0.25 \\ 20 & 15 \end{bmatrix} \begin{bmatrix} x_1 \\ x_2 \end{bmatrix} \le \begin{bmatrix} 50 \\ 480 \end{bmatrix}, \quad x_1, x_2 \ge 0$$
+*A trade.* There is plenty of flour, so only the oven matters. Per minute, a loaf earns 0.20 USD and a baguette about 0.167 USD. Give up 4 baguettes, which frees 60 minutes, and bake 3 loaves: $12 - 10 = 2$ USD more. Do it twice, and you have 24 loaves and no baguettes, for 96 USD.
 
-**4. Geometric Picture & Sanity Check**
-- **Unit consistency:** Every term in the objective is in $\text{USD/day}$; every term in the flour inequality is in $\text{kg/day}$; every term in the oven inequality is in $\text{min/day}$.
-- **Intercept check:** The flour boundary $0.5x_1 + 0.25x_2 = 50$ hits the axes at $(100, 0)$ and $(0, 200)$, whereas the oven boundary $20x_1 + 15x_2 = 480$ hits the axes at $(24, 0)$ and $(0, 32)$. Because $24 < 100$ and $32 < 200$, the oven-feasible triangle sits entirely inside the flour-feasible triangle—so oven time is the sole active bottleneck, and $(24, 0)$ yields the top profit $4(24) = 96$ USD/day (beating $(0, 32)$ at $2.5(32) = 80$ USD/day).
-
+*A bound proves that this is the best.* Forget the flour. Then each oven minute earns at most 0.20 USD, and 480 minutes earn at most 96 USD. Our plan reaches the bound. Here a simple rule works, because only one resource is scarce.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Variables vs. Parameters">
-A courier fleet delivers packages across $10$ neighborhoods. Which of these are **decision variables** and which are **parameters**: (a) fuel price per liter, (b) number of packages assigned to truck $k$, (c) truck capacity $Q$, (d) route departure time?
+<Exercise level="Beginner" title="Chosen or given?">
+A courier company plans tomorrow's work. Which of these are variables and which are parameters: the price of fuel, the number of parcels on truck 3, the size of truck 3, the time at which truck 3 leaves, the number of trucks? What would change if the company were planning the next five years?
+
 <ExpandableSolution>
+For tomorrow, the parcels on truck 3 and its departure time are variables. The price of fuel, the size of the truck and the number of trucks are parameters. Nobody can change them until tomorrow, except by renting a truck. If renting is possible, the number of trucks becomes a variable, with the rent in the objective.
 
-**1. Intuition & What Is Happening**
-Think about what happens on the morning of dispatch. A **decision variable** is a knob that the optimization solver gets to turn to improve operations; a **parameter** is a fixed fact of the world (a price tag or a physical hardware limit) given to the model before it runs.
+For five years, the number of trucks and their sizes are the main decisions. Parcels on a certain truck and departure times are then far too detailed. They are replaced by averages, such as the cost per parcel as a function of the number of trucks. The price of fuel is still given, but now it is uncertain.
 
-**2. Define Every Symbol & Unit**
-- Index $k \in \{1, \dots, K\}$: truck identifier (dimensionless).
-- **(a) $p_{\text{fuel}}$:** fuel price per liter (units: $\text{USD/liter}$).
-- **(b) $n_k$ (or $x_{ik}$):** number of packages assigned to truck $k$ (units: $\text{packages}$).
-- **(c) $Q$:** truck cargo capacity (units: $\text{packages/truck}$ or $\text{kg/truck}$).
-- **(d) $t_k$:** route departure time for truck $k$ (units: $\text{hours}$ or $\text{minutes}$ from shift start).
-
-**3. Full Step-by-Step Classification**
-Apply the rule of thumb: *"Does the solver choose this number, or is it fixed input data?"*
-- **(a) Fuel price per liter ($p_{\text{fuel}}$) — Parameter:** Set by external fuel markets, not by the dispatcher. It appears as a fixed cost coefficient multiplying fuel consumed in the objective function.
-- **(b) Number of packages assigned to truck $k$ ($n_k$) — Decision Variable:** Choosing which and how many packages go onto truck $k$ across the $10$ neighborhoods is the core operational allocation choice.
-- **(c) Truck capacity $Q$ — Parameter:** Fixed by the physical cargo bay of the truck already sitting in the depot. It forms the fixed right-hand side of the capacity constraint $n_k \le Q$.
-- **(d) Route departure time ($t_k$) — Decision Variable:** Scheduling when each truck leaves the depot (for example, to meet delivery windows or avoid peak traffic) is an active scheduling choice made by the solver.
-
-**4. Geometric Picture & Sanity Check**
-- In the matrix model $Ax \le b$ with objective $c^T x$, **parameters** $(p_{\text{fuel}}, Q)$ fix the slope vector $c$ and the positions of the constraint walls $b$. **Decision variables** $(n_k, t_k)$ form the coordinates $x$ that move inside the feasible region to minimize cost.
-- **Sanity check:** If you mistakenly treated truck capacity $Q$ as a decision variable with no cost, the solver would simply set $Q = \infty$ to fit every package onto a single imaginary truck!
-
+If you made the size of the truck a variable for tomorrow, the model would put everything on one enormous truck.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Feasibility & Slack Check">
-In <Ref to="#bakery" /> (bakery), evaluate candidate plan $(x_1, x_2) = (18, 8)$: is it feasible, what is the profit, and how much flour and oven slack remain?
+<Exercise level="Intermediate" title="Two changes in the workshop">
+Marketing reports that at most 35 valves can be sold this week. On the other hand, up to 15 additional assembly hours can be bought at 18 USD each. Write the new model. Then find a good plan with trades, and give a reason for each step.
+
 <ExpandableSolution>
+There is one more decision, the number of hours $h$ that are bought. The model is
 
-**1. Intuition & What Is Happening**
-Before calling any plan good or bad, we test two things: first, does $(18, 8)$ obey every physical limit (**feasibility**)? Second, how much unused capacity (**slack**) remains on each machine or resource? Wherever slack equals zero, that resource is completely maxed out (**binding**).
+$$
+\begin{aligned}
+& \text{maximize} \quad 40x_1 + 50x_2 - 18h \\
+& \text{subject to} \\
+& \quad 2x_1 + x_2 \le 100 \\
+& \quad x_1 + 2x_2 \le 80 + h \\
+& \quad 0 \le x_1 \le 35, \quad x_2 \ge 0 \\
+& \quad 0 \le h \le 15.
+\end{aligned}
+$$
 
-**2. Define Every Symbol & Unit**
-- Candidate decision vector: $\hat{x} = (x_1, x_2) = (18, 8)$, where $x_1 = 18\;\text{loaves/day}$ and $x_2 = 8\;\text{baguettes/day}$.
-- Parameters from <Ref to="#bakery" />: profits $c_1 = 4$ USD/loaf, $c_2 = 2.5$ USD/baguette; flour limits $0.5\;\text{kg/loaf}$, $0.25\;\text{kg/baguette}$, $b_1 = 50\;\text{kg/day}$; oven limits $20\;\text{min/loaf}$, $15\;\text{min/baguette}$, $b_2 = 480\;\text{min/day}$.
-- Slack variables:
-  - $s_1 = b_1 - (0.5x_1 + 0.25x_2)$: remaining daily flour (units: $\text{kg/day}$).
-  - $s_2 = b_2 - (20x_1 + 15x_2)$: remaining daily oven time (units: $\text{min/day}$).
+*Without extra hours.* The old plan has 40 valves, 5 too many. Giving up 5 valves frees 5 assembly hours, which make 2.5 pumps. The plan is 35 valves and 22.5 pumps, for $1400 + 1125 = 2525$ USD, and it uses 92.5 machine hours. The half pump is one that will be finished next week.
 
-**3. Full Step-by-Step Evaluation**
-1. **Check Non-Negativity:** $x_1 = 18 \ge 0$ and $x_2 = 8 \ge 0$. Satisfied.
-2. **Check Flour Usage & Flour Slack ($s_1$):**
-   $$\text{Flour used} = 0.5(18) + 0.25(8) = 9 + 2 = 11\;\text{kg/day}$$
-   Since $11\;\text{kg} \le 50\;\text{kg}$, the flour constraint is **satisfied**, with slack:
-   $$s_1 = 50 - 11 = 39\;\text{kg/day}$$
-3. **Check Oven Usage & Oven Slack ($s_2$):**
-   $$\text{Oven used} = 20(18) + 15(8) = 360 + 120 = 480\;\text{min/day}$$
-   Since $480\;\text{min} \le 480\;\text{min}$, the oven constraint is **satisfied with equality**, leaving slack:
-   $$s_2 = 480 - 480 = 0\;\text{min/day} \quad (\text{binding!})$$
-4. **Feasibility Verdict & Profit Calculation:**
-   Because $x_1, x_2 \ge 0$ and both resource inequalities hold ($11 \le 50$ and $480 \le 480$), $(18, 8)$ is **feasible**. Its daily profit is:
-   $$Z(18, 8) = 4(18) + 2.5(8) = 72 + 20 = 92\;\text{USD/day}$$
+*Is an hour worth 18 USD?* One more assembly hour makes half a pump, which earns 25 USD. That is 7 USD more than it costs, and it needs half a machine hour, of which 7.5 are free. So buy all 15 hours. They make 7.5 more pumps and use exactly the free machine hours. The plan is 35 valves and 30 pumps. It earns $1400 + 1500 - 270 = 2630$ USD.
 
-**4. Geometric Picture & Sanity Check**
-- Geometrically, $(18, 8)$ sits strictly inside the flour half-space ($39\;\text{kg}$ away from the flour wall) and lands **directly on** the oven boundary line $20x_1 + 15x_2 = 480$.
-- **Optimality check:** Although the oven is $100\%$ utilized ($s_2 = 0$), $(18, 8)$ is an interior point along the oven edge rather than its best corner. Sourdough yields $4 / 20 = 0.20\;\text{USD/oven-min}$, while baguettes yield $2.5 / 15 \approx 0.167\;\text{USD/oven-min}$, so shifting all $480$ oven minutes to $(24, 0)$ raises profit from $92$ USD to $96$ USD.
-
+Notice that this is more than the 2,600 USD of the original workshop, in spite of the limit on valves.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Adding a Demand Cap & Overtime">
-Modify <Ref to="#workshop-model" /> if marketing says at most $35$ Valves can be sold per week, and the workshop can rent up to $15$ extra Assembly hours at $18$ USD/hr.
+<Exercise level="Intermediate" title="Count them">
+How many plans are there? What does one more thing do to the number?
+
+1. Choose exactly 5 of 20 projects.
+2. Put 8 jobs on one machine in some order.
+3. Give each of 6 workers one of 3 shifts.
+4. Give each of 6 workers one of 3 shifts, with 2 workers on each shift.
+
 <ExpandableSolution>
+1. If the order counted, there would be $20 \times 19 \times 18 \times 17 \times 16 = 1{,}860{,}480$ ways. Each group of 5 has been counted in all its $5 \times 4 \times 3 \times 2 \times 1 = 120$ orders, so there are 15,504. With 21 projects there are 20,349, about a third more.
 
-**1. Intuition & What Is Happening**
-Two new operational realities enter the workshop: first, marketing caps Valve demand at $35$ units/week, which slices off the far-right part of our original feasible triangle. Second, instead of treating $80$ Assembly hours as a rigid wall, we can buy extra Assembly hours at $18$ USD/hr—creating a classic economic trade-off where the solver only buys overtime if the extra profit earned exceeds $18$ USD/hr.
+2. There are 8 choices for the first job, 7 for the second, and so on: $8! = 40{,}320$. A ninth job multiplies this by 9.
 
-**2. Define Every Symbol & Unit**
-- **Decision variables:**
-  - $x_1$: Industrial Valves produced per week (units: $\text{valves/week}$).
-  - $x_2$: Hydraulic Pumps produced per week (units: $\text{pumps/week}$).
-  - $o_{\text{asm}}$: Assembly overtime hours rented per week (units: $\text{labor-hr/week}$).
-- **Existing parameters (Eq. <Ref to="#workshop-model" as="number" />):** profits $40$ USD/valve and $50$ USD/pump; Machining $2\;\text{hr/valve}$, $1\;\text{hr/pump}$, limit $100\;\text{hr/week}$; Assembly $1\;\text{hr/valve}$, $2\;\text{hr/pump}$, regular limit $80\;\text{hr/week}$.
-- **New parameters:** Valve demand cap $D_1 = 35\;\text{valves/week}$; overtime cap $O_{\max} = 15\;\text{labor-hr/week}$; overtime wage $c_{\text{ot}} = 18\;\text{USD/labor-hr}$.
+3. Each worker has 3 possibilities: $3^6 = 729$. A seventh worker multiplies this by 3.
 
-**3. Full Step-by-Step Model Derivation**
-1. **Update the Objective Function:** Subtract the weekly overtime rental bill ($18\,o_{\text{asm}}$ USD/week) from gross product profit:
-   $$\max_{x_1, x_2, o_{\text{asm}}} \; Z(x_1, x_2, o_{\text{asm}}) = 40x_1 + 50x_2 - 18\,o_{\text{asm}}$$
-2. **Keep the Machining Constraint Unchanged:** Assembly overtime does not add CNC machine capacity:
-   $$2x_1 + x_2 \le 100$$
-3. **Expand the Assembly Constraint with Overtime:** Total Assembly hours used cannot exceed regular hours ($80$) plus rented overtime ($o_{\text{asm}}$):
-   $$x_1 + 2x_2 \le 80 + o_{\text{asm}} \iff x_1 + 2x_2 - o_{\text{asm}} \le 80$$
-4. **Add Variable Bounds (Demand Cap & Overtime Limit):**
-   $$0 \le x_1 \le 35, \qquad x_2 \ge 0, \qquad 0 \le o_{\text{asm}} \le 15$$
-5. **Complete Updated Linear Program:**
-   $$\max_{x_1, x_2, o_{\text{asm}}} \; 40x_1 + 50x_2 - 18\,o_{\text{asm}} \quad \text{s.t.} \quad \begin{cases} 2x_1 + x_2 \le 100 \\ x_1 + 2x_2 - o_{\text{asm}} \le 80 \\ 0 \le x_1 \le 35, \quad x_2 \ge 0, \quad 0 \le o_{\text{asm}} \le 15 \end{cases}$$
+4. Choose 2 of 6 for the first shift, which is $15$ ways, then 2 of the remaining 4 for the second, which is $6$. The rest take the third. That makes $15 \times 6 = 90$.
 
-**4. Geometric Picture & Sanity Check**
-- **What happens to the old optimum?** The old <Ref to="#workshop-model" /> optimum $(40, 20)$ violates $x_1 \le 35$. With zero overtime, the best plan on $x_1 = 35$ hits Assembly at $35 + 2x_2 = 80 \implies x_2 = 22.5$, earning $40(35) + 50(22.5) = 1400 + 1125 = 2525$ USD (leaving $2(35) + 22.5 = 92.5 < 100$ Machining hours).
-- **Does renting overtime pay off?** Each extra Assembly hour allows $+0.5$ Pumps, earning $0.5(50) = 25$ USD against a cost of $18$ USD (net $+7$ USD/hr!). Renting all $o_{\text{asm}}^* = 15$ hours raises Assembly capacity to $80 + 15 = 95$ hr, allowing $(x_1^*, x_2^*) = (35, 30)$, which uses $2(35) + 30 = 100$ Machining hours and $35 + 2(30) = 95$ Assembly hours, lifting net profit to $40(35) + 50(30) - 18(15) = 1400 + 1500 - 270 = 2630$ USD!
-
+The last two show something useful. A constraint makes the list shorter, from 729 to 90. For trying everything that is a help. For other methods a constraint can make a problem harder, because it becomes more difficult to find any feasible plan.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise label="prediction-vs-optimization" level="Advanced" title="Comparing Prediction vs. Optimization">
-A retailer uses an ML model predicting weekly demand $\hat{d} = 200$ units. Why can simply ordering $200$ units be far from optimal when holding cost is $1$ USD/unit and stockout penalty is $15$ USD/unit?
+<Exercise label="prediction-vs-optimization" level="Advanced" title="A perfect forecast and a bad order">
+A shop orders once a week. Demand will be 180 or 220 pieces, each with probability one half. A piece that is left over costs 1 USD for storage. A piece that is missing costs 15 USD in lost business. The forecast, 200, is exactly the average. What does it cost on average to order 200? What is the best order, and for which costs would 200 be a best order?
+
 <ExpandableSolution>
+*Ordering 200.* If demand is 180, then 20 pieces are left over, for 20 USD. If it is 220, then 20 are missing, for 300 USD. The average is $(20 + 300)/2 = 160$ USD a week.
 
-**1. Intuition & What Is Happening**
-A machine learning forecast $\hat{d} = 200$ tries to hit the **middle** of future demand (minimizing symmetric prediction error). An inventory decision, however, faces a lopsided economic penalty: ordering $1$ unit too many costs only $1$ USD in storage, while ordering $1$ unit too few loses $15$ USD in stockout penalties. Because stockouts hurt $15\times$ more than leftovers, optimal ordering deliberately aims *above* the mean forecast $\hat{d} = 200$.
+*Ordering one more, step by step.* Let the order be anywhere from 180 to 219. One more piece is left over with probability one half and costs 1 USD. With probability one half it is sold and saves 15 USD. On average it saves $7.5 - 0.5 = 7$ USD. So go on until 220. There the cost is 40 USD if demand is 180, and nothing otherwise: 20 USD on average. Beyond 220 each piece only costs storage. The best order is 220, and it saves 140 USD a week.
 
-**2. Define Every Symbol & Unit**
-- $D$: random weekly customer demand (units: $\text{units/week}$), with predicted expected value $\hat{d} = \mathbb{E}[D] = 200\;\text{units/week}$.
-- $q \ge 0$: order quantity chosen before demand is observed (decision variable, units: $\text{units/week}$).
-- $c_o = h = 1$ USD/unit: **overage** (holding) cost per leftover unit when $q > D$.
-- $c_u = p = 15$ USD/unit: **underage** (stockout) penalty per missed unit when $D > q$.
-- $C(q, D)$: weekly mismatch cost (units: $\text{USD/week}$).
+*When is 200 a best order?* Only when the average saving of one more piece is zero, that is, when missing and left over cost the same. Then every order from 180 to 220 has the same average cost. In general, if a missing piece costs $u$ and one that is left over costs $o$, one more piece is worth ordering as long as the probability of selling it is larger than $o/(u + o)$. Here that is $1/16$, and the probability is $1/2$.
 
-**3. Full Step-by-Step Mathematical Analysis**
-1. **Write the Mismatch Cost Function:**
-   $$C(q, D) = c_o \max(q - D, 0) + c_u \max(D - q, 0) = 1 \cdot \max(q - D, 0) + 15 \cdot \max(D - q, 0)$$
-2. **Concrete Numerical Example Around $\hat{d} = 200$:**
-   Suppose actual demand $D \in \{180, 220\}$ takes value $180$ with probability $0.5$ or $220$ with probability $0.5$ (so the ML mean forecast is exact: $\mathbb{E}[D] = 0.5(180) + 0.5(220) = 200 = \hat{d}$).
-   - **If you blindly order the point forecast $q = 200$:**
-     - When $D = 180$: $20$ excess units cost $1 \times 20 = 20$ USD.
-     - When $D = 220$: $20$ missed units cost $15 \times 20 = 300$ USD.
-     - Expected cost: $\mathbb{E}[C(200, D)] = 0.5(20) + 0.5(300) = 10 + 150 = 160$ USD/week.
-   - **If you order $q = 220$ instead (carrying $20$ units of safety stock):**
-     - When $D = 180$: $40$ excess units cost $1 \times 40 = 40$ USD.
-     - When $D = 220$: $0$ stockouts cost $0$ USD.
-     - Expected cost: $\mathbb{E}[C(220, D)] = 0.5(40) + 0.5(0) = 20$ USD/week!
-   Ordering $220$ cuts expected cost from $160$ USD down to $20$ USD—an **$8\times$ savings**!
-3. **Discrete Cumulative Marginal Balance (Newsvendor Critical Fractile):**
-   Because $D \in \{180, 220\}$ is discrete, its cumulative distribution $F(q) = \mathbb{P}(D \le q)$ jumps in steps ($0$ for $q < 180$, $0.5$ for $180 \le q < 220$, and $1.0$ for $q \ge 220$), so we cannot simply set a continuous derivative to zero. Instead, evaluate the **marginal change** from adding the $q$-th unit (increasing order size from $q - 1$ to $q$):
-   - If $D \le q - 1$ (probability $F(q - 1)$), the $q$-th unit goes unsold and adds overage cost $c_o$.
-   - If $D \ge q$ (probability $1 - F(q - 1)$), the $q$-th unit meets demand and avoids underage penalty $c_u$.
-   $$\Delta \mathbb{E}[C](q) = c_o F(q - 1) - c_u\bigl(1 - F(q - 1)\bigr) = (c_u + c_o) F(q - 1) - c_u$$
-   Adding the $q$-th unit lowers expected cost as long as $\Delta \mathbb{E}[C](q) < 0$, i.e., $F(q - 1) < \frac{c_u}{c_u + c_o}$, and stops helping once $F(q) \ge \frac{c_u}{c_u + c_o}$. Hence the discrete optimum $q^*$ satisfies:
-   $$F(q^* - 1) < \frac{c_u}{c_u + c_o} \le F(q^*)$$
-   Here the critical fractile is $\frac{c_u}{c_u + c_o} = \frac{15}{15 + 1} = \frac{15}{16} = 0.9375$. At $q = 200$, $F(200) = 0.5 < 0.9375$ (ordering one more unit still saves $15(0.5) - 1(0.5) = 7$ USD in expectation!). At $q^* = 220$, we get:
-   $$F(219) = 0.5 < 0.9375 \le 1.0 = F(220)$$
-   confirming $q^* = 220$ is optimal—far above the point forecast $\hat{d} = 200$.
-
-**4. Geometric Picture & Sanity Check**
-- For any fixed $D$, $C(q, D)$ is an asymmetric V-shaped curve centered at $q = D$: steep slope $-15$ on the left (stockout cliff) and gentle slope $+1$ on the right (holding ramp).
-- **Sanity check on limits:** If holding and stockout costs were equal ($c_o = c_u$), the critical fractile would be $\frac{c_u}{c_u + c_u} = 0.50$, and ordering the median forecast would be optimal. Only when costs are asymmetric ($c_u \gg c_o$) does "plugging in the ML forecast" fail badly.
-
+The forecast contains no mistake. It answers another question: which number is in the middle? The order needs to know what the two mistakes cost. This is the newsvendor problem, and <Ref to="APP-01" /> treats it for any demand.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="LP-01" /> continues with the workshop and proves in three lines that 2,600 USD cannot be beaten.
+- <Ref to="FND-01" /> to <Ref to="FND-06" /> collect the mathematics that the rest of the book uses. If you remember your algebra, read them when you need them.
+- <Ref to="IP-02" /> returns to yes-or-no decisions.
