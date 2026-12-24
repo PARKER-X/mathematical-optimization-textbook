@@ -88,6 +88,37 @@
       "of": "cd984639e9abaf58",
       "needs": []
     },
+    "branch-and-bound/good_enough.py": {
+      "of": "0e2092937dc0026b",
+      "needs": [
+        "highspy",
+        "numpy"
+      ],
+      "differs": [
+        "5.0%      742    779.0       1  →  5.0%      770    777.0       1",
+        "0.2%      770    771.0     437  →  0.2%      770    771.0     609",
+        "0.0%      770    770.0     627  →  0.0%      770    770.0     813"
+      ]
+    },
+    "branch-and-bound/search_order.py": {
+      "of": "d1408c222c5a6299",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "branch-and-bound/vans.py": {
+      "of": "ae299fa9d0229e67",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "branch-and-bound/worst_case.py": {
+      "of": "fca547be9fa7b013",
+      "needs": [
+        "scipy"
+      ]
+    },
     "calculus-for-optimization/autodiff.py": {
       "of": "9756395b687785d6",
       "needs": []

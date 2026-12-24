@@ -1,0 +1,17 @@
+# Saved by "npm run code". Do not edit. ae299fa9d0229e67
+start     bound 20.70 at (2.70, 1.80) -> split
+x1 <= 2   bound 20.00 at (2.00, 2.50) -> split
+x2 <= 2   bound 18.00 at (2.00, 2.00) -> new best plan
+x2 >= 3   bound 19.50 at (1.50, 3.00) -> split
+x1 <= 1   bound 19.00 at (1.00, 3.50) -> split
+x2 <= 3   bound 17.00 at (1.00, 3.00) -> cannot beat 18.0
+x2 >= 4   bound 18.50 at (0.50, 4.00) -> split
+x1 <= 0   bound 18.00 at (0.00, 4.50) -> cannot beat 18.0
+x1 >= 1   nothing is allowed here
+x1 >= 2   nothing is allowed here
+x1 >= 3   bound 19.80 at (3.00, 1.20) -> split
+x2 <= 1   bound 19.50 at (3.10, 1.00) -> split
+x1 <= 3   bound 19.00 at (3.00, 1.00) -> new best plan
+x1 >= 4   nothing is allowed here
+x2 >= 2   nothing is allowed here
+Best plan [3, 1] with 19.0

@@ -2,256 +2,392 @@
 id: IP-06
 title: "Branch and Bound"
 slug: "branch-and-bound"
-description: "Deriving Branch and Bound from first principles: branching on fractional variables, incumbent tracking, best-bound pruning, fathoming, and optimality gaps."
+description: "How can a computer be sure that a plan is the best one out of a billion billion, after looking at a few hundred boxes? It splits the plans into groups and closes most groups without opening them. We do it by hand, prove it, program it, and learn to read the gap."
 learningObjectives:
-  - "Trace a complete Branch-and-Bound search tree manually."
-  - "Apply the three fathoming/pruning rules (infeasible, bound, integer)."
-  - "Interpret global lower/upper bounds and the MIP optimality gap."
+  - "Split a problem with a fraction into two without losing a whole plan, and prove it."
+  - "Name the three reasons for closing a box, and say why each one is safe."
+  - "Read the best plan, the bound and the gap at any moment, and decide when to stop."
+  - "Explain what the order of the search and the choice of the variable change, and why some searches explode."
 prerequisites:
   - "[[IP-05|title]]"
 ---
 
-## 1. Divide, Bound, and Prune
+## The best plan came first
 
-With $100$ binary variables, there are $2^{100}$ combinations—impossible to enumerate. **Branch and Bound** solves the LP relaxation at the root; if $x_k = v \notin \mathbb{Z}$, it splits into $x_k \le \lfloor v \rfloor$ and $x_k \ge \lceil v \rceil$.
+A company has 60 possible projects and five limits: money, people, and three kinds of machines. Which projects should it take? Every project is a yes or a no, so there are $2^{60}$ selections, more than a billion billion. A computer that checks a billion of them each second would be busy for 36 years.
 
-<MermaidDiagram label="search-tree"
-  chart={`flowchart TD
-    R["Root LP: (2.7, 1.8), Z_LP = 20.70"] --> L["Node 1 (x1 <= 2): (2, 2.5), Z_LP = 20.0"]
-    R --> G["Node 2 (x1 >= 3): (3, 1.2), Z_LP = 19.8"]
-    L --> L1["Node 1A (x2 <= 2): Int (2, 2), Z = 18"]
-    L --> L2["Node 1B (x2 >= 3): (1.5, 3), Z_LP = 19.5"]
-    G --> G1["Node 2A (x2 <= 1): (3.1, 1), Z_LP = 19.5"]
-    G --> G2["Node 2B (x2 >= 2): Infeasible"]
-    G1 --> G1A["Node 2A1 (x1 <= 3): Int (3, 1), Z = 19*"]
-    G1 --> G1B["Node 2A2 (x1 >= 4): Infeasible"]
-    L2 --> L2A["Node 1B1 (x1 <= 1): (1, 3.5), Z_LP = 19.0 -> Pruned by Bound"]
-    L2 --> L2B["Node 1B2 (x1 >= 2): Infeasible"]`}
-  caption="Exact Branch-and-Bound search tree for max 5x_1 + 4x_2 showing fractional LP nodes, integer incumbents, and pruning."
-/>
+Here is what a solver does with it. We let it stop when its plan is proved to be within 5 percent of the best, then within 1 percent, and so on.
 
-At every node, the LP relaxation drops the integer requirement. That can only add points, so for a maximization the LP value is at least as large as the value of the best integer point below the node:
+<PythonCode file="good_enough.py" />
 
-$$
-Z_{\text{IP}}(\text{node}) \le Z_{\text{LP}}(\text{node}).
-$$
+The column "nodes" counts the boxes that the solver opened. At the first box it already had a plan worth 770. In the end, 770 was the best value. So what did it do in the 626 boxes after that?
 
-This one inequality gives three reasons to discard a node (also called **fathoming** it) without looking at the integer points below it:
+*It proved that nothing better exists.* It did not find a better plan, because there was none. Most of the work of a solver is of this kind. It is not searching for a plan, it is closing doors behind which there might be one.
 
-<Derivation title="The three pruning rules">
-<Step title="Prune by infeasibility">
-If the LP relaxation has no feasible point, the smaller set of integer points below the node is empty too. There is nothing to find.
-</Step>
-<Step title="Prune by bound">
-Let $Z_{\text{best}}$ be the value of the best integer solution found so far, the **incumbent**. If the node's bound is no better, then nothing below the node is either:
+(With another version of HiGHS, the numbers of boxes will be a little different. The best value will not.)
 
-$$
-Z_{\text{IP}}(\text{node}) \le Z_{\text{LP}}(\text{node}) \le Z_{\text{best}}.
-$$
-</Step>
-<Step title="Prune by integrality">
-If the LP solution happens to be all integer, it is one of the integer points below the node, and it reaches the upper bound. No other can beat it:
+## Closing a district without visiting it
+
+You look for the cheapest flat in a city, and you want to be sure. You already know one for 800. Now somebody gives you a list of districts, each with a price below which nothing is ever offered there. For one district it says 900. How many flats do you have to visit there? None.
+
+That is the whole idea. You need three things.
+
+1. A way to **split** all plans into groups.
+2. A quick **bound** for each group: nothing in here is better than this.
+3. A good plan in your hand, to compare the bounds with. It is called the **incumbent**.
+
+Without the third, no group can be closed. And with weak bounds, hardly any. If the list said "nothing below 100" for every district, you would have to visit them all.
+
+The bound comes from <Ref to="IP-05" />: the relaxation, where fractions are allowed. What is still missing is the way to split.
+
+## Splitting where the fraction is
+
+In <Ref to="IP-01" />, the vans of the delivery company gave the plan $(2.7, 1.8)$. The number of large vans is whole. So it is at most 2, or it is at least 3. Between 2 and 3 there is nothing.
+
+<Theorem label="split" title="A split loses no whole plan and kills the fraction">
+Let $v$ be the value of $x_j$ in the relaxation, and not whole. Write $\lfloor v \rfloor$ for the next whole number below, and $\lceil v \rceil = \lfloor v \rfloor + 1$ for the next one above. Every plan with a whole $x_j$ satisfies exactly one of
 
 $$
-Z_{\text{IP}}(\text{node}) = Z_{\text{LP}}(\text{node}).
+x_j \le \lfloor v \rfloor \qquad \text{or} \qquad x_j \ge \lceil v \rceil.
 $$
 
-If it beats the incumbent, it becomes the new $Z_{\text{best}}$. Either way, stop branching here.
-</Step>
-</Derivation>
+The solution of the relaxation satisfies neither.
+</Theorem>
 
-## 2. Manual Worked Walkthrough
+<Proof>
+Let $x_j$ be a whole number and not at most $\lfloor v \rfloor$. Then $x_j - \lfloor v \rfloor$ is whole and more than 0, so it is at least 1. That is $x_j \ge \lfloor v \rfloor + 1$. Both cannot hold at once, since the second number is larger than the first. And $\lfloor v \rfloor < v < \lceil v \rceil$, because $v$ is not whole.
+</Proof>
 
-<WorkedExample title="Manual Branch-and-Bound Walkthrough">
-Maximize $Z = 5x_1 + 4x_2$ subject to $x_1 + x_2 \le 4.5$, $2x_1 + x_2 \le 7.2$, $x_1, x_2 \in \mathbb{Z}_{\ge 0}$:
-1. **Root LP:** $x^* = (2.7, 1.8)$, $Z_{\text{LP}} = 20.7$ (upper bound). Branch on $x_1 = 2.7$:
-2. **Node 1 ($x_1 \le 2$):** LP gives $(2, 2.5)$, $Z_{\text{LP}} = 20.0$. Branch on $x_2 = 2.5$:
-   - **Node 1A ($x_1 \le 2, x_2 \le 2$):** Integer $(2, 2)$, $Z = 18$ (**Incumbent $Z_{\text{best}} = 18$**).
-   - **Node 1B ($x_1 \le 2, x_2 \ge 3$):** LP gives $(1.5, 3)$, $Z_{\text{LP}} = 19.5 > 18$. Keep open (Wait queue) or branch on $x_1$: right child $x_1 \ge 2, x_2 \ge 3$ is infeasible ($2+3=5>4.5$), and left child $x_1 \le 1, x_2 \ge 3$ gives LP $(1, 3.5)$ with $Z_{\text{LP}} = 19.0$.
-3. **Node 2 ($x_1 \ge 3$):** LP gives $(3, 1.2)$, $Z_{\text{LP}} = 19.8$. Branch on $x_2 = 1.2$:
-   - **Node 2B ($x_1 \ge 3, x_2 \ge 2$):** $x_1 + x_2 \ge 5 > 4.5$ (**Infeasible — pruned**).
-   - **Node 2A ($x_1 \ge 3, x_2 \le 1$):** LP puts $x_2 = 1$ and pushes $x_1$ to $2x_1 + 1 = 7.2 \implies (3.1, 1)$ with $Z_{\text{LP}} = 19.5$. Branch on $x_1 = 3.1$:
-     - $x_1 \le 3 \implies$ integer **$(3, 1)$ with $Z = 19 > 18$** (**New Incumbent $Z_{\text{best}} = 19$**).
-     - $x_1 \ge 4 \implies 2(4) + x_2 \ge 8 > 7.2$ (**Infeasible — pruned**).
-4. **Termination:** Returning to Node 1B's open child $(1, 3.5)$ with $Z_{\text{LP}} = 19.0 \le Z_{\text{best}} = 19$, we **prune immediately by bound** (even expanding it yields $(1,3)\to 17$ and $(0,4)\to 16$). All nodes fathomed: **$(3, 1)$ with $Z^* = 19$** is globally optimal!
+So each split makes two smaller problems. Together they have all the whole plans, each exactly once. The plan with the fraction is in none of them. That is why their bounds are usually better than the one before, and never worse. Each small problem can be split again, and what grows is a tree. Its boxes are called **nodes**, and the first one is the **root**.
+
+## Three reasons to close a box
+
+<Theorem label="close" title="When a box is finished">
+In a maximization, let $B$ be the value of the relaxation in a box, and $I$ the value of the best plan known so far. The box needs no further split in each of these cases:
+
+1. *Nothing is allowed.* The relaxation has no plan.
+2. *It cannot win.* $B \le I$.
+3. *It is whole.* The best plan of the relaxation has only whole numbers where they are required.
+</Theorem>
+
+<Proof>
+Every whole plan in the box is also a plan of the relaxation.
+
+1. So if the relaxation has none, there is no whole one.
+2. Every whole plan in the box is worth at most $B$, and so at most $I$. We already have something as good.
+3. This plan is worth $B$, and no whole plan in the box is worth more. It is the best of the box. Compare it with $I$, keep the better one, and go on.
+</Proof>
+
+For a minimization, turn the signs around: close when $B \ge I$.
+
+<Theorem label="correct" title="At every moment, the truth is between two numbers">
+At any time in the search of a maximization, let $I$ be the value of the best plan known, and $U$ the largest bound among the open boxes and $I$. Then the best value $Z$ satisfies
+
+$$
+I \le Z \le U.
+$$
+
+If no box is open, $Z = I$. And if the relaxation at the root is bounded in every whole variable, the search ends.
+</Theorem>
+
+<Proof>
+The left side: the known plan is a plan. The right side: take a best plan. By the theorem about splits, it lies in exactly one box that has not been split. If this box is open, its value is at most the bound of the box, so at most $U$. If the box was closed, it was for reason 2 or 3, and then $Z$ is at most $I$.
+
+If no box is open, $U = I$, and both sides are the same.
+
+*It ends:* each split makes the range of one variable shorter by at least one whole number. If there are finitely many whole variables with finite ranges, this can only happen finitely often on each way down.
+</Proof>
+
+This theorem is worth more than the final answer. You may stop *whenever you like*, and you still know something true.
+
+The last condition matters. Look for whole numbers with $2x - 2y = 1$. There are none, since the left side is even. But without upper limits, the relaxation always finds something: $(0.5, 0)$, then $(1, 0.5)$, then $(1.5, 1)$, and so on for ever. Always give your whole variables upper limits.
+
+## The vans by hand
+
+<WorkedExample label="vans" title="A tree for the vans">
+Maximize $5x_1 + 4x_2$ with whole numbers, $x_1 + x_2 \le 4.5$ and $2x_1 + x_2 \le 7.2$.
+
+*Root.* The relaxation gives $(2.7, 1.8)$ with 20.7. All values are whole, so no plan is worth more than 20. Split on $x_1$.
+
+*Left, $x_1 \le 2$.* Now $(2, 2.5)$ with 20. Split on $x_2$.
+- $x_2 \le 2$: the plan $(2, 2)$ with 18. It is whole. *The first incumbent.*
+- $x_2 \ge 3$: $(1.5, 3)$ with 19.5. Still above 18, so it stays open.
+
+*Right, $x_1 \ge 3$.* Now $(3, 1.2)$ with 19.8. Split on $x_2$.
+- $x_2 \ge 2$: then $2x_1 + x_2 \ge 8$, more than 7.2. *Nothing is allowed.*
+- $x_2 \le 1$: $(3.1, 1)$ with 19.5. Split on $x_1$. For $x_1 \ge 4$ nothing is allowed. For $x_1 \le 3$ we get $(3, 1)$ with 19. It is whole and better than 18. *The new incumbent.*
+
+*Back to the open box* with the bound 19.5. Every plan in it has a whole value, so at most 19. We have 19 already. *It cannot win.*
+
+No box is open, so $(3, 1)$ is the best plan. We opened 8 boxes after the root, and we did not look at most of the 14 plans.
 </WorkedExample>
 
-## 3. Modern MILP Branching & Primal Heuristics
+The last step used a small trick: if all values are whole, a bound of 19.5 is as good as 19. You can use it whenever all numbers in the goal are whole and all variables with a price are too. We come back to it, because it can go wrong.
 
-Real MILP solvers (Gurobi, SCIP, HiGHS, CPLEX) do not branch on arbitrary fractional variables or wait passively for Depth-First Search to stumble upon an integer solution. Two algorithmic engines govern tree size: **smart branching selection** (tightening the dual bound fast) and **primal heuristics** (finding strong incumbents early to trigger Rule 2 bound pruning).
+The figure does the same with your own problem. It always takes the open box with the best bound.
 
-### Strong Branching vs. Pseudocost & Reliability Branching
+<LPRelaxationBranchBoundViz problem="max 5x1 + 4x2; x1 + x2 <= 4.5; 2x1 + x2 <= 7.2" />
 
-Suppose a node's LP relaxation has value $Z_{\text{LP}}$ and fractional integer candidates $\mathcal{C} = \{j \in \mathcal{I} : \hat{x}_j \notin \mathbb{Z}\}$. For any candidate $j \in \mathcal{C}$, branching creates a down child ($x_j \le \lfloor \hat{x}_j \rfloor$) and an up child ($x_j \ge \lceil \hat{x}_j \rceil$) with LP bound improvements $\Delta_j^-, \Delta_j^+ \ge 0$ (e.g., $\Delta_j^\pm = |Z_{\text{LP}}^{\text{child}} - Z_{\text{LP}}|$).
+And here it is as a program. The list `waiting` holds the open boxes, and the program always takes the newest one.
 
-- **Full Strong Branching:** Explicitly solves (or runs a capped number of dual-Simplex pivots on) *both* child LPs for every $j \in \mathcal{C}$, then selects the variable maximizing a combined score such as the weighted or product rule:
-  $$\text{score}(j) = \max(\Delta_j^-, \epsilon)\cdot \max(\Delta_j^+, \epsilon) \qquad \text{or} \qquad (1 - \mu)\min(\Delta_j^-, \Delta_j^+) + \mu \max(\Delta_j^-, \Delta_j^+)$$
-  with $\mu \in (0, 0.5)$ and small $\epsilon > 0$. Strong branching produces tiny search trees because it avoids weak branches where one child produces zero bound progress, but solving $2|\mathcal{C}|$ LPs at every node is too slow for deep trees.
-- **Pseudocost Branching:** Instead of solving trial LPs, maintains running historical averages of the *per-unit* objective change observed whenever variable $j$ was branched on earlier in the tree:
-  $$\Psi_j^- = \text{avg}\!\left(\frac{\Delta_j^-}{f_j^-}\right), \qquad \Psi_j^+ = \text{avg}\!\left(\frac{\Delta_j^+}{f_j^+}\right),$$
-  where $f_j^- = \hat{x}_j - \lfloor \hat{x}_j \rfloor$ and $f_j^+ = \lceil \hat{x}_j \rceil - \hat{x}_j$ are the fractional distances to the nearest integers. At a new node, predicted degradations $\hat{\Delta}_j^- = \Psi_j^- f_j^-$ and $\hat{\Delta}_j^+ = \Psi_j^+ f_j^+$ cost $O(1)$ per variable.
-- **Reliability Branching:** Combines the accuracy of strong branching at the top of the tree with the speed of pseudocosts deeper down. Each candidate $j$ is evaluated via strong branching only while its branch observation count is below a reliability threshold $\eta_{\text{rel}}$; once $\Psi_j^\pm$ are deemed reliable, the solver switches to fast pseudocost scoring<Cite source="achterberg-2005" />. SCIP moves its threshold between $1$ and $5$ by default<Cite source="scip-parameters" />.
+<PythonCode file="vans.py" />
 
-### Primal Heuristics: Feasibility Pump & RINS
+It needed 15 boxes, while we needed 9 by hand. We went to the other side sooner, and there the better plan was. The program also did not use the trick with whole values. The method is the same. *What you open next* makes the difference.
 
-Rule 2 (pruning by bound) cannot fathom a single node until a feasible integer incumbent $Z_{\text{best}}$ is available. Solvers deploy dedicated primal heuristics alongside the LP relaxation:
+## Which box next?
 
-1. **Feasibility Pump (Finding an Initial Incumbent):**<Cite source="fischetti-2005" /> Starting from an LP-feasible point $\hat{x}^{(t)}$ (initially the root LP solution), the algorithm projects back and forth between the LP polyhedron $P_{\text{LP}}$ and the integer lattice:
-   - **Round:** Form an integer-valued target $\tilde{x}^{(t)}$ by rounding each fractional integer component $\tilde{x}_j^{(t)} = \lfloor \hat{x}_j^{(t)} + 0.5 \rfloor$ ($j \in \mathcal{I}$). If $\tilde{x}^{(t)} \in P_{\text{LP}}$, it is MILP-feasible and we stop!
-   - **Project onto $P_{\text{LP}}$:** Solve an LP minimizing the $L_1$-distance between $x \in P_{\text{LP}}$ and $\tilde{x}^{(t)}$ over the integer-indexed variables:
-     $$\hat{x}^{(t+1)} = \arg\min_{x \in P_{\text{LP}}} \sum_{j \in \mathcal{I}} |x_j - \tilde{x}_j^{(t)}|$$
-     (linearized cleanly—for binary variables $x_j \in [0, 1]$, this is simply $\sum_{\tilde{x}_j^{(t)}=0} x_j + \sum_{\tilde{x}_j^{(t)}=1} (1 - x_j)$). If $\hat{x}^{(t+1)} = \hat{x}^{(t)}$, a random flip perturbation breaks cycling.
-2. **RINS (Relaxation Induced Neighborhood Search):**<Cite source="danna-2005" /> Once at least one incumbent $x^*$ exists, RINS exploits the agreement between $x^*$ and the current node's LP relaxation solution $\hat{x}$. Any integer variable that already takes the same value in both ($\hat{x}_j = x_j^*$) is temporarily **fixed** at that value, and the solver runs a small, node-limited **sub-MILP** exclusively over the disagreeing variables $\{j \in \mathcal{I} : \hat{x}_j \neq x_j^*\}$. Because fixing agreeing variables shrinks the active problem dramatically, RINS rapidly discovers much better incumbents bridging $x^*$ and $\hat{x}$.
+Two natural answers exist.
 
-<NumericCheck
-  prompt="In a minimization MILP, our best integer incumbent is Z_best = 420 and the global best lower bound across all open nodes is Z_bound = 399. What is the relative MIP gap (in %) = (420 - 399)/420 * 100?"
-  answer={5}
-  unit="%"
-  hint="(420 - 399) / 420 = 21 / 420."
-  explanation="21 / 420 = 0.05 = 5%."
-/>
+*Go deep.* Always take the newest box. Each split fixes something, so after a few steps the plan is whole or the box is empty. You find a first plan soon. You also need little memory, and each problem is almost the same as the one before. But if you went wrong at the top, you will search a large and useless part of the tree.
+
+*Take the box with the best bound.* It is the only way to bring the bound $U$ down, since $U$ is the bound of exactly this box. But you jump around at the top of the tree, and whole plans live at the bottom.
+
+<SearchOrderViz />
+
+<Theorem label="must-open" title="Boxes that everybody must open">
+Let $Z$ be the best value of a maximization, and let the rule for choosing the variable depend only on the box. Every box whose bound is larger than $Z$, and whose ancestors all have such bounds, must be split in every order. The order "best bound first" splits no others, except boxes whose bound is exactly $Z$.
+</Theorem>
+
+<Proof>
+A box with a bound above $Z$ cannot be closed by any of the three reasons. It is not empty. No incumbent is ever worth more than $Z$, so it can win. And it is not whole, or its plan would be worth more than $Z$. The same is true for its ancestors, so it is reached, whatever the order.
+
+Now to "best bound first". While the best plan has not been found, it lies in some open box, and this box has a bound of at least $Z$. So the box with the best bound has at least $Z$ too. Once the best plan is found, only boxes with a bound above $Z$ are left to split.
+</Proof>
+
+So with the best bound first, the tree is as small as it can be for the given rule. Why does no solver use it alone? Because in a real problem you may never reach the end. If you must stop after ten minutes, you want a good plan by then. So solvers mix: they dive from the box with the best bound down to the bottom, then return to the best bound, and dive again.
+
+## Which variable?
+
+If several variables have a fraction, you can split on any of them. This choice is more important than the order, because it changes the tree itself.
+
+A split is good if *both* new bounds are clearly better. If only one is, you have two boxes, and one of them is as hard as before. So you can give each variable a score, for example the product of the two improvements.
+
+But how do you know the improvements before you split? You try. **Strong branching** solves both small problems for each candidate and takes the one with the best score. Here is a test with 14 projects and three limits:
+
+<PythonCode file="search_order.py" />
+
+- *Read down.* The rule "closest to a half" sounds sensible, and strong branching beats it in both orders.
+- *Read across.* Going deep, the first plan came after about 15 boxes. With the best bound first, it came after 34 or more. But at the end, the deep search had opened more boxes in every case.
+- *What the table does not show.* Strong branching solved many extra problems to make its choices. It opens fewer boxes, and each one costs more.
+
+That is the reason for the next idea. After some splits on $x_7$, you know from experience how much the bound falls when $x_7$ is pushed down or up by one unit. These averages are called **pseudocosts**, and they cost nothing. At the beginning they are unreliable, because there is no experience. So **reliability branching** uses strong branching for each variable until it has been tried a few times, and trusts the averages from then on<Cite source="achterberg-2005" />. How often is "a few times"? In SCIP, the number moves between 1 and 5 by default<Cite source="scip-parameters" />.
+
+One instance proves nothing about rules. Change the number in `default_rng` and run the program again. The numbers jump, and strong branching usually stays the best.
+
+## Where good plans come from
+
+Waiting until the search meets a whole plan by chance is a waste. Solvers look for plans on purpose, with quick methods that promise nothing. They are called **primal heuristics**.
+
+*Round with care.* If a variable can be rounded in one direction without breaking any limit, do it.
+
+*Dive.* Fix one fraction, solve again, fix the next one, and never look back.
+
+*The feasibility pump*<Cite source="fischetti-2005" /> has two points. One satisfies the limits and has fractions. The other is its rounded version, whole, but it may break limits. Now look for the point in the region that is closest to the rounded one, and round again. The two move toward each other. When they meet, you have a plan. If they get stuck, change a few values by chance.
+
+*RINS*<Cite source="danna-2005" /> improves a plan that you have. Compare the incumbent with the solution of the relaxation. Where they agree, they are probably right, so fix these variables. A much smaller problem remains. Give it to the solver itself for a short time.
+
+A good plan early closes many boxes. But by the theorem above, it can never close a box whose bound is better than the best value. *If the bounds are weak, no heuristic saves you.*
+
+## Reading the gap
+
+<Definition label="gap" title="Gap">
+The **gap** at a moment is the distance between the best plan known and the bound, $|U - I|$. As a percentage, most solvers divide it by the value of the plan, $|I|$.
+</Definition>
+
+<WorkedExample label="stop" title="Shall we stop?">
+A solver plans the tours of a company. The goal is the cost per week. After ten minutes the log says: best plan 420 thousand USD, bound 399 thousand USD.
+
+*The gap* is $(420 - 399)/420 = 5$ percent.
+
+*What it means.* The best plan costs between 399 and 420. By waiting, the company can save *at most* 21 thousand USD a week. It may be much less, and it may be nothing.
+
+*What it does not mean.* It does not say that the plan is 5 percent too expensive. The projects at the beginning of the chapter had a gap at the first box as well, and the plan was already the best one.
+
+*The decision.* The plan is needed tomorrow morning, and it is now six in the evening. So let it run overnight. If the plan were needed in ten minutes, we would take it and write down the bound.
+
+*Look at the direction.* If the plan has been the same for hours while the bound creeps, then probably only the proof is missing. If the plan still improves every few minutes, waiting is worth more.
+</WorkedExample>
+
+A solver also has a gap at which it stops by itself and says "optimal". For HiGHS it is 0.01 percent, unless you change it. For the tours that is 42 USD, and nobody cares. For a plan worth a billion it is 100,000 USD. Then somebody might.
+
+## When the search explodes
+
+Can the tree always be kept small? No. Here is a problem with a tiny model and a terrible tree. Take an odd number $n$, and look for zeros and ones with
+
+$$
+2z_1 + 2z_2 + \dots + 2z_n = n.
+$$
+
+You see at once that there are none: the left side is even, and $n$ is odd. Branch and bound does not see it.
+
+<Theorem label="explode" title="At least two to the half of n">
+For this problem, every tree that splits one variable at a time has more than $2^{n/2}$ boxes, whichever variables you choose.
+</Theorem>
+
+<Proof>
+There are no whole plans, so a box is closed only if its relaxation has no plan. Suppose that in a box, $a$ variables are fixed at 0 and $b$ at 1. The others can add up to anything between 0 and $n - a - b$. The sum should be $n/2$, so there is a plan as long as $b \le n/2 \le n - a$. In words: as long as neither the zeros nor the ones are more than half of all.
+
+So a box can be closed only after more than $n/2$ variables are fixed. In the first $(n+1)/2$ levels, no box is closed, and every box has two children. So the level $(n+1)/2$ has $2^{(n+1)/2}$ boxes.
+</Proof>
+
+<PythonCode file="worst_case.py" />
+
+Two more variables make the tree almost four times as large. With $n = 99$, even the lower limit from the proof is $2^{50}$, about a million billion.
+
+What went wrong? Not the order, and not the rule. The theorem covers all of them. *The bound knows nothing about even and odd.* Only a new idea helps: divide the equation by 2, and see that a sum of whole numbers equals $n/2$, which is not whole. Such ideas can be found by a program, and they are the subject of <Ref to="IP-07" />.
+
+A second cause of explosion is more common in practice: *symmetry*. If five trucks are the same, each plan exists in 120 copies with the names exchanged, and the search visits them one after another. <Ref to="IP-08" /> shows what to do.
+
+## Why each box is cheap
+
+A child differs from its parent by one bound. The parent's last basis is still good for the costs. Only one variable breaks its new bound. This is exactly the situation in which the dual simplex method shines: it repairs the plan in a few steps, instead of starting again. <Ref to="LP-10" /> shows how.
+
+It also allows a shortcut. During the repair, the value gets worse with each step. As soon as it is no better than the incumbent, stop. The box is closed, and nobody needs its exact solution.
+
+## In practice
+
+*Before the search, there is work.* A solver first removes and tightens what it can, solves the root, adds cuts and tries heuristics. Many models are solved at the root and never branch at all.
+
+*Do three things if a search takes too long.*
+1. Look at the gap at the root. If it is large, improve the model, as in <Ref to="IP-05" />.
+2. Look at which side moves. If the plan does not improve, give the solver a good plan to start with. If the bound does not move, heuristics will not help.
+3. Ask whether you need the last percent.
+
+*Give it your plan.* You often have yesterday's plan, or one made by hand. Solvers accept it as a start. It becomes the first incumbent and closes boxes from the first minute.
+
+*The same model can take very different times.* Change the order of the rows, and the solver breaks ties in another way and grows another tree. So never compare two settings on one instance.
+
+*Branch on what decides.* If a variable says whether a factory is built, and others say who drives there on Tuesday, the factory should be split first. Most solvers let you set priorities.
+
+<WorkedExample label="too-early" title="Going wrong: closing a box too early">
+Lea writes a search like ours for projects with whole values. The bound in a box says 770.9, and the incumbent has 770. All values are whole, so nothing in the box can be worth more than 770. Lea closes the box, and that is right. The search becomes much faster.
+
+A year later the company adds a project worth 12.5. The program still runs. It has an incumbent of 770, and it closes a box with the bound 770.9. But in this box there is a plan worth 770.5. The program reports "optimal", and the plan is not.
+
+Nothing crashed. Nobody noticed for months, because the difference was half a unit. *The rule used a fact about the data, and the data changed.*
+
+*The repair:* let the program compute the smallest step between two values. If all values are multiples of 0.5, a box may be closed when its bound is less than 0.5 above the incumbent. For 770.9 and 770, the difference is 0.9. The box stays open. And a test compares the search with trying all plans, on small instances with odd values.
+</WorkedExample>
+
+<CommonMistake title="Mistakes with branch and bound">
+- *Reading the gap as an error.* It is the limit of what you do not know.
+- *Waiting for zero.* The last percent often takes most of the time.
+- *No upper limits* on whole variables. The search may never end.
+- *Splitting on variables that need not be whole.* A half ton is fine.
+- *Comparing with `==`.* A solver returns 2.9999999. Treat a value as whole if it is very close to one.
+- *Calling a plan optimal after a time limit.* Say how far away it can be.
+</CommonMistake>
+
+## In a product
+
+Show both numbers while the search runs: the best plan so far, and how much could still be gained. Then the person decides, and not you.
+
+> Best plan so far: 420,000 USD a week. Waiting can save at most 21,000 USD more. **Use this plan** or **keep searching**
+
+This has consequences for the way you build it.
+
+- *The search runs in the background,* and it writes every new plan to the database at once. If the computer stops, the last plan is still there.
+- *"Stop" is a normal ending,* not an error. The plan is valid.
+- *Store the bound* with the plan. If a customer asks in March why the plan of January was not better, you can say how much better any plan could have been.
+- *Limit by time and by gap.* Stop at half a percent, or after five minutes, whichever comes first. If neither has been reached and there is no plan yet, go on, and say so.
+
+If the same input must give the same plan tomorrow, do not stop by the clock. A slower computer opens fewer boxes in five minutes and may return another plan. Limit the number of boxes instead.
+
+## At the whiteboard
+
+*How does branch and bound work?* I solve the problem without the whole-number rule. If a variable has a fraction, I split: at most the lower number, or at least the higher one. Each part gives a bound. I close a part if it is empty, if its bound is no better than the best plan I have, or if its solution is whole.
+
+*Why is it correct?* Each split keeps every whole plan. A closed part contains nothing better than what I have.
+
+*What is the worst case?* Exponential. For $2z_1 + \dots + 2z_n = n$ with an odd $n$, every tree has more than $2^{n/2}$ boxes.
+
+*Which box do you open next?* The best bound first gives the smallest tree. Going deep gives plans early. Solvers mix both.
+
+*Your solver stands at 3 percent for an hour. What do you do?* I look at which side is stuck. If it is the bound, I improve the model. If it is the plan, I give it a start. And I ask whether 3 percent is good enough.
+
+*Is a solver with a gap of zero always right?* It is right for the model and up to its tolerances. The data and the model may be wrong.
+
+## What to remember
 
 <ChapterSummary>
-- **Branching** partitions fractional space without losing any integer solution.
-- **Pruning by bound** avoids exploring subtrees that cannot beat the current incumbent.
+- Split where the relaxation has a fraction. No whole plan is lost.
+- Close a box if it is empty, if it cannot win, or if its solution is whole.
+- The best value always lies between the best plan known and the best open bound. You can stop at any time and still know this.
+- Most of the work is proof. The best plan is often found early.
+- The order decides when plans appear. The choice of the variable changes the size of the tree.
+- Some searches explode for every order and every rule. Then only a better formulation helps.
 </ChapterSummary>
-
-<QuickCheck
-  question="In a maximization problem, a node's LP relaxation gives fractional solution (2.5, 3) with Z_LP = 18.5, while your current integer incumbent is Z_best = 19. What do you do?"
-  options={[
-    "Branch on x1 <= 2 and x1 >= 3",
-    "Prune the node immediately by bound",
-    "Update the incumbent to 18.5",
-  ]}
-  correctIndex={1}
-  explanation="Because Z_LP = 18.5 is an upper bound on all integer solutions in that subtree, none can beat Z_best = 19."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="MIP Gap">
-In a minimization MILP, best incumbent is $250$ and global best lower bound is $245$. What is the relative MIP gap?
+<Exercise level="Beginner" title="How much can we still save?">
+In a minimization, the best plan costs 250 and the bound is 245. What is the gap in percent of the plan? The solver is told to stop at 2 percent. Does it stop? And at 0.5 percent?
+
 <ExpandableSolution>
+The gap is $(250 - 245)/250 = 0.02$, so 2 percent. The best value lies between 245 and 250.
 
-**1. Intuition & First-Principles Motivation:**
-During Branch and Bound on a minimization MILP, two quantities bracket the unknown global optimum $Z_{\text{MILP}}^*$: the best integer solution found so far ($Z_{\text{best}}$, an upper bound) and the lowest LP relaxation value across all unexplored open tree nodes ($Z_{\text{bound}}$, a lower bound). The true optimum is trapped inside $[245, 250]$, and the relative MIP gap measures the maximum possible percentage improvement remaining.
-
-**2. Variables & Parameters:**
-- $Z_{\text{best}} = 250$: best integer-feasible incumbent cost (upper bound).
-- $Z_{\text{bound}} = 245$: global best LP lower bound across all open nodes.
-- Bracket guarantee: $245 \le Z_{\text{MILP}}^* \le 250$.
-
-**3. Step-by-Step Gap Calculation:**
-1. **Absolute MIP gap:**
-   $$\text{Gap}_{\text{abs}} = Z_{\text{best}} - Z_{\text{bound}} = 250 - 245 = 5.$$
-2. **Relative MIP gap (solver standard normalized by $|Z_{\text{best}}|$):**
-   $$\text{Gap}_{\text{rel}} = \frac{|Z_{\text{best}} - Z_{\text{bound}}|}{|Z_{\text{best}}|} = \frac{|250 - 245|}{250} = \frac{5}{250} = 0.02 = 2.0\%.$$
-
-**4. Bound Verification:**
-We have a mathematical certificate that $Z_{\text{best}} = 250$ is within $2.0\%$ of true optimality (since $Z_{\text{MILP}}^* \ge 245$). Any solver stopping tolerance of $2.0\%$ or higher terminates immediately; a tighter tolerance such as $0.5\%$ continues branching to close the remaining $5$ units of gap.
-
+With a limit of 2 percent the solver stops. With 0.5 percent it goes on, until the difference is at most $0.005 \times 250 = 1.25$. For example, a plan of 249 with a bound of 248 would do: $1/249 \approx 0.4$ percent.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Branching Rules">
-If $x_3 = 4.65$ in an LP relaxation, what two branching constraints are created?
+<Exercise level="Beginner" title="Split and close">
+In a relaxation, $x_3 = 4.65$. Which two limits does a split add? Another problem is a *minimization*. The best plan known costs 420. The relaxation in a box gives 435, with fractions. Do you split this box?
+
 <ExpandableSolution>
+*The split:* $x_3 \le 4$ in one box and $x_3 \ge 5$ in the other. The value 4.65 satisfies neither.
 
-**1. Intuition & First-Principles Motivation:**
-When an LP relaxation assigns $x_3 = 4.65$, that value lies strictly inside the open interval $(4, 5)$, which contains zero integers. Branching slices out the forbidden strip $(4, 5)$ by dividing the feasible polyhedron into two non-overlapping subtrees—forcing $x_3$ onto the integer side $\le 4$ or $\ge 5$ without losing any integer solution.
-
-**2. Variables & Parameters:**
-- Integer decision variable $x_3 \in \mathbb{Z}$.
-- Current fractional LP value: $v = 4.65 \notin \mathbb{Z}$.
-
-**3. Step-by-Step Branch Construction:**
-1. Compute floor and ceiling of $4.65$:
-   $$\lfloor 4.65 \rfloor = 4, \qquad \lceil 4.65 \rceil = 5.$$
-2. Create two child subproblems from the parent node's constraints:
-   - **Left child (down branch):** add $x_3 \le 4$.
-   - **Right child (up branch):** add $x_3 \ge 5$.
-
-**4. Feasibility & Partition Verification:**
-- **Eliminates current fractional point:** $x_3 = 4.65$ violates $x_3 \le 4$ ($4.65 > 4$) and violates $x_3 \ge 5$ ($4.65 < 5$), so both child LPs must move away from the parent LP optimum.
-- **Preserves all integers:** Every integer $k \in \mathbb{Z}$ satisfies either $k \le 4$ or $k \ge 5$ (never both), partitioning the integer set cleanly.
-
+*The box with 435:* no. Every whole plan in it costs at least 435, and we already have one for 420. Close it. That the solution has fractions does not matter any more.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Minimization Pruning">
-Suppose we are **minimizing** cost with incumbent $Z_{\text{best}} = 420$. A node yields $Z_{\text{LP}} = 435$ with fractional variables. Should we branch further?
+<Exercise level="Intermediate" title="Another tree by hand">
+Maximize $8x_1 + 5x_2$ with whole numbers that are not negative, $x_1 + x_2 \le 6$ and $9x_1 + 5x_2 \le 45$. The relaxation has the best plan $(3.75, 2.25)$ with 41.25. Split on $x_1$, and continue until you are done. How far is the best plan from the relaxation's?
+
 <ExpandableSolution>
+*Left, $x_1 \le 3$:* the plan is $(3, 3)$ with $24 + 15 = 39$. It is whole. This is the first incumbent.
 
-**1. Intuition & First-Principles Motivation:**
-Adding branching constraints strictly shrinks the feasible region of every descendant node. In a minimization problem, shrinking a feasible set can only make the minimum objective *increase or stay equal*—never decrease! Since the parent LP already costs at least $435$, every integer descendant inside that subtree must cost at least $435$, which can never beat our $420$ solution already in hand.
+*Right, $x_1 \ge 4$:* then $5x_2 \le 45 - 36 = 9$, so the plan is $(4, 1.8)$ with $32 + 9 = 41$. It could beat 39. Split on $x_2$.
 
-**2. Variables & Parameters:**
-- Minimization objective $c^T x$.
-- Existing feasible integer incumbent: $Z_{\text{best}} = 420$.
-- Current node LP relaxation value: $Z_{\text{LP}}(\text{node}) = 435$.
+- $x_2 \ge 2$: then $9x_1 \le 35$, and $x_1 \ge 4$ is impossible. Empty.
+- $x_2 \le 1$: then $9x_1 \le 40$, so $x_1 = 40/9 \approx 4.44$, with the value about 40.56. It could still beat 39. Split on $x_1$.
+  - $x_1 \le 4$: $(4, 1)$ with 37. It cannot win.
+  - $x_1 \ge 5$: $(5, 0)$ with 40. It is whole and better than 39.
 
-**3. Algebraic Proof of Pruning by Bound:**
-1. Let $P(\text{node})$ be the current node's LP polyhedron and $F(\text{node}) \subseteq P(\text{node})$ be all integer-feasible points inside its subtree.
-2. Any descendant node $d$ adds extra branching inequalities, so $F(d) \subseteq F(\text{node}) \subseteq P(\text{node})$.
-3. Minimizing $c^T x$ over a subset cannot drop below the minimum over the superset:
-   $$\forall x \in F(\text{node}), \qquad c^T x \ge \min_{y \in P(\text{node})} c^T y = Z_{\text{LP}}(\text{node}) = 435.$$
-4. Compare against the incumbent:
-   $$435 > 420 = Z_{\text{best}}.$$
-
-**4. Decision & Verification:**
-**No — do not branch further; prune (fathom) the node immediately by bound (Rule 2)!** Because $Z_{\text{LP}}(\text{node}) \ge Z_{\text{best}}$, no integer descendant in this subtree can improve upon $420$.
-
+No box is open. The best plan is $(5, 0)$ with 40. The relaxation has 2.25 small units, and the best plan has none. No rounding would have led there. You can check it in the figure above, with the button "Far from the rounded plan".
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Best-First vs Depth-First Search">
-Why does **Depth-First Search (DFS)** find a first integer incumbent quickly, whereas **Best-Bound First** minimizes total nodes explored to prove optimality?
+<Exercise level="Intermediate" title="Deep or best first?">
+A planner needs a usable plan within a minute. A researcher wants to prove that a plan from the literature is the best. Which order of the search would you recommend to each, and why? What changes for the researcher if they give the plan to the solver at the start?
+
 <ExpandableSolution>
+*The planner* should go deep. After a few splits, a whole plan or an empty box is reached. With the best bound first, the search may stay near the top for the whole minute, where nearly every solution has fractions.
 
-**1. Intuition & First-Principles Motivation:**
-Branch and Bound must accomplish two distinct goals: (1) find a strong integer incumbent $Z_{\text{best}}$ to enable bound pruning, and (2) tighten the global LP bound $Z_{\text{bound}}$ across all open nodes until it meets $Z_{\text{best}}$. Depth-First Search (DFS) acts like a fast diver going straight to the bottom of one branch, whereas Best-Bound First acts like a careful auditor always expanding the globally most promising open node.
+*The researcher* needs the bound to come down. All boxes with a bound above the best value must be opened in any order, and with the best bound first there are no others, except ties.
 
-**2. Definitions & Tree State:**
-- Let $Z^*$ be the true MILP optimum (say, minimization), $Z_{\text{best}}$ the current incumbent, and $\mathcal{Q}$ the queue of unexplored open nodes with global lower bound $Z_{\text{bound}} = \min_{q \in \mathcal{Q}} Z_{\text{LP}}(q)$.
-- **DFS:** LIFO stack—always expands the deepest most recently generated child node.
-- **Best-Bound First:** Priority queue—always expands $q^* = \arg\min_{q \in \mathcal{Q}} Z_{\text{LP}}(q)$.
-
-**3. Step-by-Step Algorithmic Comparison:**
-1. **Why DFS finds an incumbent quickly:** Each step downward locks one more fractional variable toward an integer bound, reaching an integer leaf (or infeasibility) in $O(p)$ dives instead of expanding exponentially many nodes across upper tree levels. It also keeps memory at $O(\text{depth})$ and reuses warm dual-Simplex factorizations cleanly. However, DFS can waste time diving into subtrees whose LP bound is worse than $Z^*$.
-2. **Why Best-Bound First minimizes total nodes to prove optimality:** To certify $Z_{\text{best}} = Z^*$, *every* search strategy must branch or resolve all open nodes with $Z_{\text{LP}}(q) < Z^*$ (otherwise $Z_{\text{bound}} < Z^*$ leaves a nonzero gap). Because Best-Bound First always selects the node with smallest $Z_{\text{LP}}(q)$, once $Z^*$ is found it immediately prunes every remaining node with $Z_{\text{LP}}(q) \ge Z^*$—meaning **it never branches on any node strictly worse than $Z^*$** (i.e., $Z_{\text{LP}}(q) > Z^*$).
-
-**4. Practical Solver Verification:**
-Modern MILP engines combine both: they perform brief DFS-style dives early to grab a valid $Z_{\text{best}}$ and enable Rule 2 pruning, then prioritize Best-Bound nodes (best-estimate plunging) to prove global optimality in the fewest total nodes.
-
+*With the plan given:* now even the deep search opens no unnecessary box. The incumbent has the best value from the start, so every box that cannot win is closed at once. Then the order hardly matters, and going deep saves memory and makes each step cheaper. A good start plan and a deep search are a good team.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Why Branching Never Loses Integer Solutions">
-Prove that for any $x_k \in \mathbb{Z}$ and fractional $v \notin \mathbb{Z}$, $\{x_k \le \lfloor v \rfloor\} \cup \{x_k \ge \lceil v \rceil\}$ contains all integers.
+<Exercise level="Advanced" title="Counting the exploding tree">
+For $2z_1 + \dots + 2z_n = n$ with an odd $n$, let $m = (n+1)/2$. The tree fixes $z_1, z_2, \dots$ in this order. Show that it has exactly $\binom{n+1}{m}$ closed boxes and $2\binom{n+1}{m} - 1$ boxes in all. Check it with the program's number for $n = 5$.
+
 <ExpandableSolution>
+*When is a box closed?* From the proof above: as soon as there are $m$ zeros or $m$ ones, and not before.
 
-**1. Intuition & First-Principles Motivation:**
-Between any two consecutive integers $m$ and $m+1$, the real line contains *zero* integers. When an LP variable takes a fractional value $v$ inside $(m, m+1)$, cutting out the open interval $(m, m+1)$ slices away $v$ without touching a single point of $\mathbb{Z}$.
+*Count.* Let $C(a, b)$ be the number of closed boxes below a box that still needs $a$ zeros or $b$ ones to be closed. If $a = 0$ or $b = 0$, the box itself is closed, so $C = 1$. Otherwise $C(a, b) = C(a - 1, b) + C(a, b - 1)$. This is the rule of Pascal's triangle, and $\binom{a+b}{a}$ satisfies it with the same border. So $C(a, b) = \binom{a+b}{a}$.
 
-**2. Definitions & Notation:**
-- Let $v \in \mathbb{R} \setminus \mathbb{Z}$ be any non-integer real number.
-- Recall the definitions of floor and ceiling:
-  $$\lfloor v \rfloor = \max \{m \in \mathbb{Z} : m \le v\}, \qquad \lceil v \rceil = \min \{m \in \mathbb{Z} : m \ge v\}.$$
+At the root, $a = b = m$. That gives $\binom{2m}{m}$ closed boxes, and $2m = n + 1$.
 
-**3. Rigorous Algebraic Proof:**
-1. Since $v \notin \mathbb{Z}$, neither floor nor ceiling can equal $v$, so $\lfloor v \rfloor < v < \lceil v \rceil$.
-2. **Prove $\lceil v \rceil = \lfloor v \rfloor + 1$:**
-   - Because $\lfloor v \rfloor$ is the *largest* integer $\le v$, the next integer $\lfloor v \rfloor + 1$ must satisfy $\lfloor v \rfloor + 1 > v$, hence $\lceil v \rceil \le \lfloor v \rfloor + 1$.
-   - Conversely, $\lceil v \rceil$ is an integer strictly greater than $\lfloor v \rfloor$, so $\lceil v \rceil \ge \lfloor v \rfloor + 1$.
-   - Combining both inequalities yields $\lceil v \rceil = \lfloor v \rfloor + 1$.
-3. Now let $x_k \in \mathbb{Z}$ be *any* integer. By trichotomy against $\lfloor v \rfloor$, either $x_k \le \lfloor v \rfloor$ or $x_k > \lfloor v \rfloor$.
-4. If $x_k > \lfloor v \rfloor$, then $x_k - \lfloor v \rfloor$ is a strictly positive integer, so $x_k - \lfloor v \rfloor \ge 1$, which implies:
-   $$x_k \ge \lfloor v \rfloor + 1 = \lceil v \rceil.$$
-5. Therefore every integer $x_k \in \mathbb{Z}$ belongs to $\{x_k \le \lfloor v \rfloor\} \cup \{x_k \ge \lceil v \rceil\}$.
+*All boxes.* Every split turns one unsplit box into two, so it adds one unsplit box. After $s$ splits there are $s + 1$ unsplit boxes. With $\binom{n+1}{m}$ of them, there were $\binom{n+1}{m} - 1$ splits. Together that is $2\binom{n+1}{m} - 1$.
 
-**4. Disjointness & Elimination Verification:**
-- **Zero overlap:** Since $\lfloor v \rfloor < \lceil v \rceil$, no integer satisfies both $x_k \le \lfloor v \rfloor$ and $x_k \ge \lceil v \rceil$, so the split is a **disjoint partition** of $\mathbb{Z}$.
-- **Fractional removal:** The fractional value $v$ satisfies neither branch ($v > \lfloor v \rfloor$ and $v < \lceil v \rceil$), guaranteeing progress toward integrality without losing any feasible integer solution.
-
+*Check:* for $n = 5$, $m = 3$ and $\binom{6}{3} = 20$. So there are 39 boxes, as the program found.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="IP-07" /> improves the bounds with new limits, before and during the search.
+- <Ref to="IP-08" /> shows how to keep symmetry and bad models from blowing up the tree.
+- <Ref to="SOL-01" /> compares the solvers that do all of this for you.
+- <Ref to="BIG-01" /> uses the same search when there are millions of variables.

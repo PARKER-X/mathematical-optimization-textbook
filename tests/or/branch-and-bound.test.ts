@@ -71,3 +71,17 @@ test("mixed problems, no whole plan, no limit", () => {
   // Even numbers never differ by one, and the region goes on for ever, so only the limit ends this search
   assert.equal(branchAndBound(linearProgram("min", [1, 0], [[[2, -2], "=", 1]]), { nodeLimit: 30 }).status, "stopped");
 });
+
+test("every order of the search finds the same best value", () => {
+  const items: [number, number][] = [[24, 7], [18, 6], [31, 11], [16, 5], [27, 9], [12, 5]];
+  const unit = items.map((_, i) => items.map((_, j) => Number(i === j)));
+  const problem = linearProgram("max", items.map(([value]) => value), [
+    [items.map(([, size]) => size), "<=", 23],
+    ...unit.map((row): [number[], "<=", number] => [row, "<=", 1]),
+  ]);
+  const found = (["bound", "deep"] as const).flatMap((next) => (["half", "first"] as const).map((split) => branchAndBound(problem, { next, split, nodeLimit: 500 })));
+  for (const { status, value } of found) {
+    assert.equal(status, "optimal");
+    assert.ok(value!.equals(found[0].value!));
+  }
+});
