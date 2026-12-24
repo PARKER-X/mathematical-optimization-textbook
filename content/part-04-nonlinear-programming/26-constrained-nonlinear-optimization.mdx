@@ -41,7 +41,11 @@ At a feasible point $x^*$, let $\mathcal{A}(x^*) = \{ i \in \{1, \dots, m\} : g_
    - there exists a direction $d \in \mathbb{R}^n$ such that $\nabla h_j(x^*)^T d = 0$ for all $j = 1, \dots, p$ and $\nabla g_i(x^*)^T d < 0$ for all $i \in \mathcal{A}(x^*)$.
    Notice that $\text{LICQ} \implies \text{MFCQ}$, because full row rank of the active Jacobian guarantees a solution to $\nabla h(x^*)^T d = \mathbf{0}, \; \nabla g_{\mathcal{A}}(x^*)^T d = -\mathbf{1}$.
 3. **Slater's Condition (Convex Programs):** When $f$ and every $g_i$ are convex and every $h_j(x) = a_j^T x - b_j$ is affine, Slater's condition holds if there exists a strictly feasible point $\bar{x}$ in the relative interior of the domain satisfying
-   $$g_i(\bar{x}) < 0 \quad \text{for all non-affine } g_i, \qquad h_j(\bar{x}) = 0 \quad \forall j = 1, \dots, p.$$
+
+   $$
+   g_i(\bar{x}) < 0 \quad \text{for all non-affine } g_i, \qquad h_j(\bar{x}) = 0 \quad \forall j = 1, \dots, p.
+   $$
+
    Unlike LICQ and MFCQ (which test derivatives at $x^*$), Slater's condition is a global property of the feasible set that guarantees both KKT necessity and zero duality gap.
 
 ## 3. Second-Order Necessary & Sufficient KKT Conditions
@@ -49,7 +53,11 @@ At a feasible point $x^*$, let $\mathcal{A}(x^*) = \{ i \in \{1, \dots, m\} : g_
 First-order KKT conditions cannot distinguish a constrained local minimum from a constrained saddle point or local maximum. When $f, g_i, h_j \in C^2$, curvature is governed by the **Lagrangian Hessian**:
 $$\nabla^2_{xx}\mathcal{L}(x^*, \mu^*, \lambda^*) = \nabla^2 f(x^*) + \sum_{i=1}^m \mu_i^* \nabla^2 g_i(x^*) + \sum_{j=1}^p \lambda_j^* \nabla^2 h_j(x^*),$$
 evaluated *not* over all of $\mathbb{R}^n$, but only over the **critical cone** $\mathcal{C}(x^*, \mu^*)$ of feasible first-order directions along which the linearized objective neither increases nor decreases:
-$$\mathcal{C}(x^*, \mu^*) = \left\{ d \in \mathbb{R}^n : \begin{aligned} &\nabla h_j(x^*)^T d = 0 && \forall j = 1, \dots, p, \\ &\nabla g_i(x^*)^T d = 0 && \forall i \in \mathcal{A}(x^*) \text{ with } \mu_i^* > 0, \\ &\nabla g_i(x^*)^T d \le 0 && \forall i \in \mathcal{A}(x^*) \text{ with } \mu_i^* = 0 \end{aligned} \right\}.$$
+
+$$
+\mathcal{C}(x^*, \mu^*) = \left\{ d \in \mathbb{R}^n : \begin{aligned} &\nabla h_j(x^*)^T d = 0 && \forall j = 1, \dots, p, \\ &\nabla g_i(x^*)^T d = 0 && \forall i \in \mathcal{A}(x^*) \text{ with } \mu_i^* > 0, \\ &\nabla g_i(x^*)^T d \le 0 && \forall i \in \mathcal{A}(x^*) \text{ with } \mu_i^* = 0 \end{aligned} \right\}.
+$$
+
 When only equality constraints are present (or under strict complementarity $\mu_i^* > 0$ for all $i \in \mathcal{A}(x^*)$), $\mathcal{C}(x^*, \mu^*)$ reduces to the linear **tangent space** $\mathcal{T}(x^*) = \{d \in \mathbb{R}^n : \nabla h_j(x^*)^T d = 0, \; \nabla g_i(x^*)^T d = 0 \;\; \forall i \in \mathcal{A}(x^*)\}$.
 
 <Theorem label="second-order-kkt" title="Second-Order Necessary and Sufficient KKT Conditions">

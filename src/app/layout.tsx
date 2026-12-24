@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Fraunces, JetBrains_Mono } from "next/font/google";
 import "katex/dist/katex.min.css";
 import "./globals.css";
+import { SHARE_IMAGE, SITE_URL } from "@/lib/site";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
 
 const inter = Inter({
@@ -23,6 +24,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     default:
       "Mathematical Optimization — First Principles of LP, ILP, MILP & NLP",
@@ -35,7 +37,9 @@ export const metadata: Metadata = {
     description:
       "First Principles of Linear, Integer, Mixed-Integer and Nonlinear Programming — From Mathematical Foundations to Real-World Optimization SaaS.",
     type: "website",
+    images: [SHARE_IMAGE],
   },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({

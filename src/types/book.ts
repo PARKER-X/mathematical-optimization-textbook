@@ -35,6 +35,6 @@ export type FontSizeOption = "sm" | "md" | "lg";
 export interface ReadingProgressState {
   completedSlugs: string[];
   lastReadSlug: string | null;
-  fontSize: FontSizeOption;
+  textSize: FontSizeOption;
 }
 

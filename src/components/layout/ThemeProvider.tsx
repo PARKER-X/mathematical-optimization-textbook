@@ -2,25 +2,25 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import type { FontSizeOption } from "@/types/book";
-import { loadProgress, setFontSizePreference } from "@/lib/progress";
+import { loadProgress, saveTextSize } from "@/lib/progress";
 
 interface ThemeContextValue {
   theme: "light" | "dark";
   toggleTheme: () => void;
-  fontSize: FontSizeOption;
-  setFontSize: (size: FontSizeOption) => void;
+  textSize: FontSizeOption;
+  setTextSize: (size: FontSizeOption) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
   theme: "light",
   toggleTheme: () => {},
-  fontSize: "lg",
-  setFontSize: () => {},
+  textSize: "md",
+  setTextSize: () => {},
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<"light" | "dark">("light");
-  const [fontSize, setFontSizeState] = useState<FontSizeOption>("lg");
+  const [textSize, setTextSizeState] = useState<FontSizeOption>("md");
 
   useEffect(() => {
     const savedTheme = window.localStorage.getItem("math-opt-theme");
@@ -37,7 +37,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.classList.toggle("dark", initial === "dark");
 
     const progress = loadProgress();
-    setFontSizeState(progress.fontSize);
+    setTextSizeState(progress.textSize);
   }, []);
 
   const toggleTheme = () => {
@@ -49,14 +49,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const setFontSize = (size: FontSizeOption) => {
-    setFontSizeState(size);
-    setFontSizePreference(size);
+  const setTextSize = (size: FontSizeOption) => {
+    setTextSizeState(size);
+    saveTextSize(size);
   };
 
   return (
     <ThemeContext.Provider
-      value={{ theme, toggleTheme, fontSize, setFontSize }}
+      value={{ theme, toggleTheme, textSize, setTextSize }}
     >
       {children}
     </ThemeContext.Provider>

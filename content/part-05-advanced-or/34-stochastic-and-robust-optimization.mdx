@@ -63,7 +63,11 @@ When historical probabilities are unreliable, **Robust Optimization** guarantees
 
 1. **Box ($\ell_\infty$) Uncertainty:** $a_j \in [\bar{a}_j - \hat{a}_j, \bar{a}_j + \hat{a}_j]$ with $x \ge 0$ gives the worst-case **LP** $\sum_j (\bar{a}_j + \hat{a}_j) x_j \le b$.
 2. **Bertsimas-Sim Budgeted ($\Gamma$) Uncertainty:**<Cite source="bertsimas-sim-2004" /> Assuming *every* parameter hits its worst case simultaneously is overly conservative. Cap the total number of parameters allowed to deviate to $\Gamma \in [0, n]$ using continuous deviation weights $\delta_j \in [0, 1]$ with $\sum_{j=1}^n \delta_j \le \Gamma$ (equivalently selecting the $\lfloor\Gamma\rfloor$ largest deviations in a subset $S$ at full weight $1$, plus one remaining element $t \in J \setminus S$ at fractional weight $\Gamma - \lfloor\Gamma\rfloor$ whenever $\Gamma < n$, and reducing cleanly to $\sum_{j=1}^n \hat{a}_j |x_j|$ when $\Gamma = n$):
-   $$\sum_{j=1}^n \bar{a}_j x_j + \max_{\delta \in [0, 1]^n :\, \sum_{j=1}^n \delta_j \le \Gamma} \sum_{j=1}^n \delta_j \hat{a}_j |x_j| \le b.$$
+
+   $$
+   \sum_{j=1}^n \bar{a}_j x_j + \max_{\delta \in [0, 1]^n :\, \sum_{j=1}^n \delta_j \le \Gamma} \sum_{j=1}^n \delta_j \hat{a}_j |x_j| \le b.
+   $$
+
    By LP duality on the inner maximization, this dualizes cleanly for all $\Gamma \in [0, n]$ into an **exact LP** with $n+1$ extra continuous variables $(p_j \ge 0, z \ge 0)$:
    $$\sum_j \bar{a}_j x_j + \Gamma z + \sum_j p_j \le b, \qquad z + p_j \ge \hat{a}_j x_j \;\; (x_j \ge 0).$$
 3. **Ellipsoidal ($\ell_2$) Uncertainty:** Requiring $\sum_j a_j x_j \le b$ for all $a = \bar{a} + P u$ with $\|u\|_2 \le \Omega$ yields the **Second-Order Cone Program (SOCP)** $\bar{a}^T x + \Omega \|P^T x\|_2 \le b$.

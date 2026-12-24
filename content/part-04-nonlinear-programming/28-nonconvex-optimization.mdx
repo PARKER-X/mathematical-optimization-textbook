@@ -33,7 +33,7 @@ Each elementary relation $w_k = \phi_k(\cdot)$ is then replaced by its known con
 ### 2. FBBT (Feasibility-Based Bound Tightening)
 
 Because relaxation gaps shrink rapidly as variable boxes narrow (for McCormick envelopes, maximum error scales as $\frac{1}{4}(x^U - x^L)(y^U - y^L)$), solvers run **FBBT** via **interval arithmetic propagation** at every node in $O(\text{DAG size})$ time:
-- **Forward pass (interval evaluation):** Propagates bounds bottom-up through the DAG using interval rules such as $[a, b] + [c, d] = [a+c, b+d]$ and $[a, b]\cdot[c, d] = [\min(ac, ad, bc, bd), \max(ac, ad, bc, bd)]$ to compute valid bounds $[w_k^L, w_k^U]$.
+- **Forward pass (interval evaluation):** Propagates bounds bottom-up through the DAG using interval rules such as $[a, b] + [c, d] = [a+c, b+d]$ and $[a, b]\cdot[c, d] = [\min S, \max S]$ with $S = \{ac, ad, bc, bd\}$ to compute valid bounds $[w_k^L, w_k^U]$.
 - **Backward pass (constraint inversion):** Intersects constraint bounds top-down onto child variables. In the lifted example $w_2 + w_3 \le 4$, knowing $w_2 = e^{w_1} \ge 0$ and $w_3 = x_1^2 \ge 0$ implies $w_3 \le 4 - w_2^L \le 4$, which immediately tightens $x_1 \in [-2, 2]$.
 
 ### 3. OBBT (Optimality-Based Bound Tightening)

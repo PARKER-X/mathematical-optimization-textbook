@@ -76,7 +76,11 @@ $$
    $$N = (I - Q)^{-1} = \frac{1}{0.21} \begin{bmatrix} 0.4 & 0.3 \\ 0.1 & 0.6 \end{bmatrix} = \begin{bmatrix} 1.9048 & 1.4286 \\ 0.4762 & 2.8571 \end{bmatrix}.$$
 3. **Expected lifetime before exit:** Both starting states average $1.9048 + 1.4286 = \mathbf{3.333\text{ weeks}}$ ($0.4762 + 2.8571 = 3.333$) before converting or churning.
 4. **Conversion vs. Churn odds ($B = N R$):**
-   $$B = \begin{bmatrix} 1.9048 & 1.4286 \\ 0.4762 & 2.8571 \end{bmatrix} \begin{bmatrix} 0.20 & 0.10 \\ 0.25 & 0.05 \end{bmatrix} = \begin{bmatrix} \mathbf{0.7381} & 0.2619 \\ \mathbf{0.8095} & 0.1905 \end{bmatrix}.$$
+
+   $$
+   B = \begin{bmatrix} 1.9048 & 1.4286 \\ 0.4762 & 2.8571 \end{bmatrix} \begin{bmatrix} 0.20 & 0.10 \\ 0.25 & 0.05 \end{bmatrix} = \begin{bmatrix} \mathbf{0.7381} & 0.2619 \\ \mathbf{0.8095} & 0.1905 \end{bmatrix}.
+   $$
+
    An `Onboarding` user converts with probability **$73.81\%$** (and an `Engaged Trial` user converts with **$80.95\%$**).
 </WorkedExample>
 
@@ -176,7 +180,11 @@ Starting from $V_0 = [0, 0]$:
 Every discounted MDP can also be solved **globally as a single Linear Program** (Manne 1960<Cite source="manne-1960" />), enabling hard budget or safety constraints directly inside **Constrained MDPs (CMDPs)**:
 
 - **Primal LP (Value Variables $V(s)$):** Given arbitrary positive state weights $\alpha_s > 0$ ($\sum_s \alpha_s = 1$):
-  $$\min_{V} \sum_{s \in \mathcal{S}} \alpha_s V(s) \quad \text{s.t.} \quad V(s) - \gamma \sum_{s'} P(s' \mid s, a) V(s') \ge R(s, a) \qquad \forall s \in \mathcal{S},\; a \in \mathcal{A}(s).$$
+
+  $$
+  \min_{V} \sum_{s \in \mathcal{S}} \alpha_s V(s) \quad \text{s.t.} \quad V(s) - \gamma \sum_{s'} P(s' \mid s, a) V(s') \ge R(s, a) \qquad \forall s \in \mathcal{S},\; a \in \mathcal{A}(s).
+  $$
+
 - **Dual LP (Discounted Occupancy Measures $x(s, a) \ge 0$):** Dual variable $x(s, a)$ equals the expected discounted time spent in $(s, a)$ starting from initial distribution $\alpha$:
 
 <EquationBlock

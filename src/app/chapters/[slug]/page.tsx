@@ -15,6 +15,7 @@ import {
   getPartsGrouped,
 } from "@/lib/content";
 import { remarkHeadingIds } from "@/lib/headings.mjs";
+import { SHARE_IMAGE } from "@/lib/site";
 import { ReadingShell } from "@/components/layout/ReadingShell";
 import { CompleteAndNextButton } from "@/components/layout/CompleteAndNextButton";
 import { mdxComponents } from "@/components/mdx/MDXComponents";
@@ -22,6 +23,9 @@ import { mdxComponents } from "@/components/mdx/MDXComponents";
 interface ChapterPageProps {
   params: Promise<{ slug: string }>;
 }
+
+/** Every chapter is built ahead, so any other address is a page that does not exist. */
+export const dynamicParams = false;
 
 export async function generateStaticParams() {
   const chapters = getAllChaptersMeta();
@@ -34,9 +38,13 @@ export async function generateMetadata({
   const { slug } = await params;
   const chapter = getChapterBySlug(slug);
   if (!chapter) return { title: "Chapter Not Found" };
+  const title = `Ch. ${chapter.chapterNumber}: ${chapter.title}`;
+  const url = `/chapters/${slug}`;
   return {
-    title: `Ch. ${chapter.chapterNumber}: ${chapter.title}`,
+    title,
     description: chapter.description,
+    alternates: { canonical: url },
+    openGraph: { title, description: chapter.description, url, type: "article", images: [SHARE_IMAGE] },
   };
 }
 

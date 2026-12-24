@@ -195,7 +195,7 @@ const TAXONOMY_ROWS = [
     name: "Opt SaaS",
     bg: "#fdba74",
     pain: "Fragile spreadsheets & multi-team ERP planning",
-    summary: "Wrap mathematical kernels in Pydantic contracts, async Redis queues, Postgres audit trails, and what-if scenario dashboards.",
+    summary: "Wrap mathematical kernels in Pydantic contracts, job tables, Postgres audit trails, and what-if scenario dashboards.",
     meta: "Stack: FastAPI + HiGHS / PuLP / CVXPY + Postgres",
     links: [
       { label: `${ch("PROD-03")}: Service Architecture`, slug: "end-to-end-optimization-saas-project" },
@@ -297,7 +297,7 @@ const PIPELINE_STAGES = [
       { label: "FastAPI", color: "#86efac" },
       { label: "Workers & Postgres", color: "#fcd34d" },
     ],
-    detail: "Wrap the reusable optimization engine in FastAPI, Redis queues, versioned Postgres datasets, and scenario comparison views.",
+    detail: "Wrap the reusable optimization engine in FastAPI, a job table with workers, versioned Postgres datasets, and scenario comparison views.",
     chapters: [
       { label: `${ch("CASE-02")}: Facility & VRP`, slug: "project-warehouse-location-and-vrp" },
         { label: `${ch("CASE-03")}: Inventory SaaS`, slug: "project-inventory-and-workforce" },
@@ -324,22 +324,22 @@ const LAB_DIRECTORY = [
   },
   {
     tag: `${ch("CASE-01")} · Manufacturing MILP`,
-    title: "Production Mix & Machine Bottlenecks",
-    desc: "Tune CNC hours and manifold setup fees across 3 competing products.",
+    title: "A Workshop Week with Setup Costs",
+    desc: "Turn a manager's message into a model, have it tested, and try to beat the solver by hand.",
     slug: "project-production-and-manufacturing",
     accent: "#5eead4",
   },
   {
     tag: `${ch("CASE-02")} · Network & VRP`,
-    title: "Warehouse Location & 3PL Overflow",
-    desc: "Flip depot openings under demand growth and inspect depot capacity utilization.",
+    title: "Which Warehouses, Which Van?",
+    desc: "Choose the sites to rent, then plan the routes of three vans on a map.",
     slug: "project-warehouse-location-and-vrp",
     accent: "#86efac",
   },
   {
     tag: `${ch("CASE-04")} · Convex QP`,
-    title: "Markowitz Efficient Risk Frontier",
-    desc: "Balance portfolio volatility against target returns and single-asset caps.",
+    title: "A Portfolio for a School",
+    desc: "Mix four funds by hand, compare with the solver, and see how far estimates can be trusted.",
     slug: "case-studies-energy-and-portfolio",
     accent: "#93c5fd",
   },
@@ -433,7 +433,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
     <div className="min-h-screen text-ink">
       <SiteHeader onOpenSearch={() => setSearchOpen(true)} />
 
-      <main className="mx-auto max-w-[1400px] px-4 sm:px-6 py-8 sm:py-10 space-y-14">
+      <main id="content" tabIndex={-1} className="mx-auto max-w-[1400px] px-4 sm:px-6 py-8 sm:py-10 space-y-14 scroll-mt-16 outline-none">
         {/* HERO SECTION */}
         <section className="grid gap-8 lg:grid-cols-[1.05fr_1fr] items-center">
           <div className="space-y-6">
@@ -693,7 +693,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                 Case Studies &amp; opt_saas/ Studio ↓
               </div>
               <p className="text-xs text-muted leading-relaxed">
-                Test live manufacturing, VRP, inventory, and portfolio models—then explore the complete FastAPI + Redis + Postgres stack.
+                Plan a workshop, delivery routes, shifts, and a portfolio yourself. Then explore every file of a service built with FastAPI and Postgres.
               </p>
             </a>
           </div>

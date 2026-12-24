@@ -112,7 +112,11 @@ Standard single-point bit crossover creates invalid tours with duplicate or miss
 A routing engine can combine the two worlds. OR-Tools, for example, builds a first set of routes with a method such as savings and improves it with local search and metaheuristics<Cite source="ortools-routing" />. You can go one step further and let <Ref to="BIG-01" />'s exact MILP decomposition pick the best routes found:
 1. **Adaptive Large Neighborhood Search (ALNS):**<Cite source="ropke-pisinger-2006" /> At each iteration, probabilistically select a **Destroy operator** (remove some of the stops via *Random*, *Shaw Relatedness*<Cite source="shaw-1998" />, or *Worst-Cost Removal*) and a **Repair operator** (re-insert via *Greedy* or *Regret-$k$ Insertion*). Operator roulette weights adapt dynamically based on recent objective improvements.
 2. **Route-Pool MILP Polishing (Set Partitioning):** Record every distinct feasible vehicle route $r \in \mathcal{R}$ discovered across ALNS/SA/TS runs. Then solve a **Set Partitioning MILP** over the harvested route pool $\mathcal{R}$:
-   $$\min_{y_r \in \{0, 1\}} \sum_{r \in \mathcal{R}} c_r y_r \quad \text{s.t.} \quad \sum_{r:\, i \in r} y_r = 1 \;\;\forall \text{ customer } i, \qquad \sum_{r \in \mathcal{R}} y_r \le K_{\text{fleet}}.$$
+
+   $$
+   \min_{y_r \in \{0, 1\}} \sum_{r \in \mathcal{R}} c_r y_r \quad \text{s.t.} \quad \sum_{r:\, i \in r} y_r = 1 \;\;\forall \text{ customer } i, \qquad \sum_{r \in \mathcal{R}} y_r \le K_{\text{fleet}}.
+   $$
+
    Because MILP combines the best routes from *different* metaheuristic trajectories simultaneously, the result is never worse than the best plan already in the pool, and often better.
 
 <PythonCode file="routing_metaheuristics.py" />

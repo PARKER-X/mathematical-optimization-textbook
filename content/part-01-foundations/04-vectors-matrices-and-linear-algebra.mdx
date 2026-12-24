@@ -106,7 +106,10 @@ In **<Ref to="LP-08" /> (Duality)**, this single rule turns $(A^T y)^T x$ into $
 **Numerical Check:** Using $A$, $B$, and $AB$ from above:
 $$(AB)^T = \begin{bmatrix} 10 & 1 \\ 12 & 3 \end{bmatrix}^T = \begin{bmatrix} 10 & 12 \\ 1 & 3 \end{bmatrix}.$$
 Now multiply $B^T A^T$:
-$$B^T A^T = \begin{bmatrix} 2 & 4 \\ -1 & 1 \end{bmatrix} \begin{bmatrix} 1 & 0 \\ 2 & 3 \end{bmatrix} = \begin{bmatrix} 2(1)+4(2) & 2(0)+4(3) \\ (-1)(1)+1(2) & (-1)(0)+1(3) \end{bmatrix} = \begin{bmatrix} 10 & 12 \\ 1 & 3 \end{bmatrix} = (AB)^T.$$
+
+$$
+B^T A^T = \begin{bmatrix} 2 & 4 \\ -1 & 1 \end{bmatrix} \begin{bmatrix} 1 & 0 \\ 2 & 3 \end{bmatrix} = \begin{bmatrix} 2(1)+4(2) & 2(0)+4(3) \\ (-1)(1)+1(2) & (-1)(0)+1(3) \end{bmatrix} = \begin{bmatrix} 10 & 12 \\ 1 & 3 \end{bmatrix} = (AB)^T.
+$$
 
 ### 4.3 $2 \times 2$ Eigenvalues & Positive Semidefinite ($x^T H x \ge 0$) Preview
 
