@@ -590,15 +590,40 @@
         "scipy"
       ]
     },
-    "implementing-nonlinear-programming/cvxpy_portfolio.py": {
-      "of": "d71c898b5a1b5e7c",
+    "implementing-nonlinear-programming/budget.py": {
+      "of": "0491dae9470dd960",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "implementing-nonlinear-programming/many_starts.py": {
+      "of": "02b2f42dabf39b05",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "implementing-nonlinear-programming/many_targets.py": {
+      "of": "5b68cfcd31e09ffa",
       "needs": [
         "cvxpy",
         "numpy"
       ]
     },
-    "implementing-nonlinear-programming/scipy_slsqp_multistart.py": {
-      "of": "509434ca00d65a97",
+    "implementing-nonlinear-programming/off_the_edge.py": {
+      "of": "104dfc6b9c5e19bf",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "implementing-nonlinear-programming/slopes.py": {
+      "of": "824f1cea8d2af100",
+      "needs": []
+    },
+    "implementing-nonlinear-programming/wrong_slope.py": {
+      "of": "914e7293ca37e0d9",
       "needs": [
         "numpy",
         "scipy"
