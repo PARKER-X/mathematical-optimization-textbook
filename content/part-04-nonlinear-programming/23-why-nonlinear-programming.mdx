@@ -1,56 +1,246 @@
 ---
 id: NLP-01
-title: "Why Nonlinear Programming?"
+title: "When the World Bends"
 slug: "why-nonlinear-programming"
-description: "Recognizing nonlinear objectives and curved feasible regions: diminishing advertising returns, quadratic portfolio risk, and energy efficiency."
+description: "The second ad brings fewer customers than the first, a tank twice as large needs less than twice the steel, and two risky shops together can be safe. We see where straight lines stop being honest, where best plans then hide, and when you may keep your lines after all."
 learningObjectives:
-  - "Distinguish nonlinear objectives and nonlinear constraints from linear ones."
-  - "Recognize convex vs. nonconvex NLP landscapes."
-  - "Understand why NLP optima can lie strictly in the interior—not just at corners."
+  - "Recognize the four reasons why a cost or a limit bends, and give each one a formula."
+  - "Say where the best plan can lie, and why a corner is no longer special."
+  - "Tell the harmless kind of bend from the dangerous one."
+  - "Decide when a problem with bends can be solved with straight pieces, and how many pieces you need."
 prerequisites:
   - "[[FND-06|title]]"
 ---
 
-## 1. Beyond Straight Lines
+## The hundredth ad
 
-Throughout this textbook, **NLP means Nonlinear Programming**. Real systems bend:
-- **Advertising:** Doubling spend yields diminishing marginal conversions ($\alpha \ln(1 + \beta s)$).
-- **Finance:** Portfolio variance $w^T \Sigma w$ is quadratic.
-- **Energy:** Power loss in transmission lines scales quadratically with current ($I^2 R$).
+A company has 20 thousand USD a month for advertising. The first thousand in search ads brought 36 customers. So someone calculates: 20 thousand bring 730. A linear program says the same, and it also says: put *everything* into the channel with the best first thousand.
 
-Unlike LP, an NLP optimum can sit in the **smooth interior** of the feasible region, not at a vertex!
+They try it. At 20 thousand in search ads, they get 216 customers, not 730. The first ads reached people who were already looking for the product. The hundredth reached people who had seen the other 99.
 
-## 2. Worked Examples: Linear vs. Nonlinear Optima
+Every linear model says two things: twice as much brings twice as much, and the parts do not influence each other. You met this in <Ref to="LP-01" />, where we asked when it is honest. This part of the book is about the cases in which it is not. The field is called **nonlinear programming**, or NLP. ("Programming" means planning, as before. And in this book, NLP has nothing to do with language.)
 
-<WorkedExample title="Why Nonlinear Optima Leave the Corners">
-#### 1. Problem Setup
-Minimize squared distance to target $(2, 2)$ inside a square factory floor:
-$$\min \; f(x_1, x_2) = (x_1 - 2)^2 + (x_2 - 2)^2 \quad \text{subject to} \quad 0 \le x_1 \le 5, \quad 0 \le x_2 \le 5.$$
+## Four reasons to bend
 
-#### 2. First-Principles Contrast with LP
-If $f$ were linear, the optimum would always sit at one of the 4 corners $(0,0), (5,0), (0,5), (5,5)$ (where $f$ equals $8, 13, 13, 18$). Instead, $\nabla f = [2(x_1 - 2), 2(x_2 - 2)]^T = 0$ directly inside the square at **$x^* = (2, 2)$** with $f^* = 0$! Nonlinear objectives pull optima into the interior.
+*Saturation.* The first ads, the first fertilizer, the first police officer in a district help most. Each further one helps less. A typical formula is $a\ln(1 + x/b)$. At the start it brings $a/b$ per unit. At $x = b$ it brings half of that.
+
+*Scale.* A tank with twice the volume does not need twice the steel. If all lengths grow by a factor $t$, the surface grows with $t^2$ and the volume with $t^3$. So the steel grows like the volume to the power $\frac{2}{3}$. Twice the volume needs only $2^{2/3} \approx 1.59$ times the steel. Large plants, large ships and large orders are cheaper per unit.
+
+*Risk.* Two shops at the beach sell ice cream and umbrellas. On a sunny day, ice cream earns 100 USD and umbrellas 20. On a rainy day it is the other way round. If you own one shop, you earn 60 on average and never know what comes. If you own half of each, you earn 60 *every day*. The risks do not add up. A usual measure is the average of the squared distance from the mean. With the share $w$ of ice cream it is $1600\,(2w - 1)^2$, a parabola. At $w = 0.5$ it is zero.
+
+*Physics.* The heat lost in a power line grows with the square of the current. The resistance of the air grows with the square of the speed. And where things are mixed, products appear: the sugar in a tank is the amount *times* the share of sugar, and if you may choose both, you have a product of two decisions.
+
+Notice that the bends go in different directions. Saturation and scale make the *next* unit smaller than the last. Physics and overtime make it larger. This difference decides nearly everything.
+
+## Leaving the corner
+
+What happens to a best plan when the goal bends? Take the workshop from the linear chapters. Its best plan was a corner, 40 valves and 20 pumps. Now suppose that the market gets tired: each unit that you sell lowers its own price a little.
+
+<BendViz />
+
+Three things can happen.
+
+- *The corner stays the best.* A small bend does not move the plan at all.
+- *The best plan lies on an edge.* One limit holds it, and along this limit it could be anywhere.
+- *It lies inside.* No limit is touched. More hours would be worth nothing.
+
+So the most useful sentence of linear programming is gone. There is no short list of candidates any more. A method that walks from corner to corner will walk past the best plan.
+
+<WorkedExample label="square" title="The best point in the middle of nowhere">
+A square floor goes from 0 to 5 in both directions. A machine should stand as close as possible to the power supply at $(2, 2)$. Minimize the squared distance
+
+$$
+(x_1 - 2)^2 + (x_2 - 2)^2.
+$$
+
+At the four corners $(0, 0)$, $(5, 0)$, $(0, 5)$ and $(5, 5)$ it is 8, 13, 13 and 18. The best corner has 8. The best point is $(2, 2)$ with 0, and it is no corner, on no edge, and nothing in the *limits* tells you where to look. Only the goal does.
 </WorkedExample>
 
-<WorkedExample title="Diminishing Returns Forces Diversification">
-#### 1. Marketing Budget Allocation
-A growth team allocates $10$k USD across Search ($x_1$) and Social ($x_2$) where conversions obey $R(x_1, x_2) = 100\ln(1 + x_1) + 100\ln(1 + x_2)$ and $x_1 + x_2 \le 10$.
+## The two kinds of bend
 
-#### 2. Linear vs. Concave NLP Behavior
-- **Linear model** ($50x_1 + 49x_2$): puts $100\%$ into Search ($x_1 = 10, x_2 = 0$).
-- **Nonlinear diminishing-returns model:** At $x_1 = 10$, marginal return is $\frac{100}{11} \approx 9.1$ per $1$k USD, whereas Social at $x_2 = 0$ offers $\frac{100}{1} = 100$ per $1$k USD! Moving dollars from Search to Social until $\frac{100}{1 + x_1} = \frac{100}{1 + x_2}$ yields the optimal split **$x_1^* = x_2^* = 5$** ($R^* = 200\ln 6 \approx 358.4$ vs. $100\ln 11 \approx 239.8$)!
+<Theorem label="concave-corner" title="When the bend pushes you into a corner">
+Let the region be bounded, with corners $v_1, \dots, v_m$. If you minimize a *concave* function over it, some corner is a best plan.
+</Theorem>
+
+<Proof>
+Every plan is a mixture of corners, $x = \sum_i w_iv_i$ with weights that add up to 1. For a concave function, the value of a mixture is at least the mixture of the values: $f(x) \ge \sum_i w_if(v_i)$. That is at least as much as the smallest $f(v_i)$. So no plan is better than the best corner.
+</Proof>
+
+So with economies of scale, the corners are back. This sounds like good news, and it is the opposite.
+
+<WorkedExample label="two-factories" title="All or nothing">
+You need 100 tons, and each of two suppliers charges $10\sqrt{x}$ hundred USD for $x$ tons. The curve bends down: the more you order, the cheaper the next ton.
+
+*Half and half* costs $2 \times 10\sqrt{50} \approx 141$. *Everything from one* costs $10\sqrt{100} = 100$. So the best plans are the two corners.
+
+Now look at it from the plan $(100, 0)$. Move a single ton to the other supplier. The first bill falls to $10\sqrt{99} \approx 99.5$, and the second one is 10. Together that is 109.5. Every small change makes it worse. *The same is true at* $(0, 100)$. If the second supplier were a little cheaper, you would sit at $(100, 0)$, every step would look bad, and you would never find out.
 </WorkedExample>
 
-Compare convex vs. nonconvex landscapes below:
+With saturation it is the other way round, if you want *much* of it. The next customer is always cheapest in the channel that has the least so far. So the money spreads out by itself, and small improvements lead to the best plan.
 
-<ConvexVsNonconvexViz />
+You know the names from <Ref to="FND-06" />. Minimizing a convex function, or maximizing a concave one, over a convex region is the harmless kind. *Every plan that cannot be improved nearby is the best plan of all.* Everything else is the dangerous kind. The border in optimization does not run between "linear" and "nonlinear". It runs between convex and nonconvex.
 
-<WorkedExample title="A Hole in the Feasible Region">
-Minimize $x_1 + x_2$ subject to $x_1^2 + x_2^2 \ge 4$ and $x_1, x_2 \ge 0$. The points $(2, 0)$ and $(0, 2)$ are both allowed, and both have value $2$. The point halfway between them is $(1, 1)$, and there $1^2 + 1^2 = 2$ is less than $4$. The straight line between two allowed points leaves the region, so the region is not convex.
+| you want | next unit | example | kind |
+| --- | --- | --- | --- |
+| low cost | costs more | overtime, power losses | harmless |
+| low cost | costs less | discounts, large tanks | dangerous |
+| much return | brings less | ads, fertilizer | harmless |
+| much return | brings more | networks, learning | dangerous |
 
-This matters for the search. A method that only looks nearby and starts close to $(2, 0)$ ends there and never learns that $(0, 2)$ exists. Here both are equally good. With an objective of $x_1 + 1.1x_2$ they are not, and a start near $(0, 2)$ would end at $2.2$ although $2$ is possible.
+Limits can be dangerous too, even when the goal is a straight line.
+
+<WorkedExample label="hole" title="A hole in the region">
+Minimize $x_1 + x_2$ with $x_1, x_2 \ge 0$ and $x_1^2 + x_2^2 \ge 4$. In words: stay at least 2 away from the origin, but as near as possible.
+
+The points $(2, 0)$ and $(0, 2)$ are allowed, and both have the value 2. The point halfway between them is $(1, 1)$, and there $1^2 + 1^2 = 2$ is less than 4. So the straight way between two allowed plans leads through a hole.
+
+A method that only looks nearby and begins close to $(2, 0)$ ends there. It never learns that $(0, 2)$ exists. Here both are equally good. With the goal $x_1 + 1.1x_2$ they are not. Whoever starts near $(0, 2)$ ends with 2.2, although 2 is possible.
 </WorkedExample>
+
+### Both kinds in one curve
+
+Many real curves have the shape of an S. A single poster in a city of a million changes nothing. A hundred posters begin to work. After ten thousand, everybody has seen them. So the curve bends up first and down later, and the best plan can jump.
+
+<WorkedExample label="s-curve" title="Small budgets should not be shared">
+Two cities are equal. With $x$ thousand USD, a campaign in one city wins $100\,\frac{x^2}{x^2 + 25}$ customers.
+
+*A budget of 5.* All in one city wins $100 \times \frac{25}{50} = 50$. Half in each wins twice $100 \times \frac{6.25}{31.25} = 20$, so 40. Better take one city.
+
+*A budget of 10.* All in one city wins $100 \times \frac{100}{125} = 80$. Half in each wins $50 + 50 = 100$. Better share.
+
+*Where is the border?* With the budget $T$, one city wins $\frac{T^2}{T^2 + 25}$ and two win $\frac{2T^2}{T^2 + 100}$. They are equal if $T^2 + 100 = 2(T^2 + 25)$, so $T^2 = 50$ and $T \approx 7.1$.
+
+At a budget of 7.0 the best plan is $(7, 0)$ and at 7.2 it is $(3.6, 3.6)$. Two hundred dollars more, and half of the money moves to another city. A manager who sees this for the first time will think that the software is broken. *With dangerous bends, small changes in the data can turn the plan around.* Tell your users before it happens.
+</WorkedExample>
+
+### Decisions that are multiplied
+
+Juice from two farms has 10 and 2 percent sugar. If you mix $a$ liters with $b$ liters, the sugar is $0.1a + 0.02b$ liters. That is linear, and a rule such as "at most 6 percent" is linear too: $0.1a + 0.02b \le 0.06(a + b)$.
+
+Now let both farms deliver into *one* tank, and fill two products from it. Let $s$ be the share of sugar in the tank, and $x$ and $y$ the liters of the products. The sugar in the first one is $s \cdot x$. You decide on $s$ through the mixture, and you decide on $x$. So two decisions are multiplied, and the problem is of the dangerous kind. Oil refineries and dairies know it as the *pooling problem*. <Ref to="NLP-11" /> takes it up.
+
+A useful question is therefore: *which of the two factors is really free?* If the tank is filled in the morning, then $s$ is a number at noon, and the afternoon's plan is linear.
+
+## Spending 20 thousand
+
+Back to the ads. The company has data for four channels, and the curves $a\ln(1 + x/b)$ fit well. All of them bend in the harmless direction. Then there is a method that needs no theory at all: give the next 100 USD to the channel where they bring the most, and repeat.
+
+<PythonCode file="budget.py" />
+
+- *Both ways agree.* Our own loop and the library find 309.64 customers. All in search gives 216, and all in social 183.
+- *Look at the last column.* The next 100 USD would bring the same everywhere, about 0.7 customers. That must be so. If one channel brought more, you would move money there.
+- *Events get nothing.* Even their first 100 USD bring less, 0.62. So it is not "a little of everything".
+
+This rule, *equal gain at the margin, and nothing where even the first step is too weak*, is one of the most useful in economics. In <Ref to="NLP-05" /> you will see that it is the same as shadow prices, and it works for any limits.
+
+And why may our simple loop not be used for discounts? Because it never takes anything back. With curves that bend the other way, the first 100 USD bring little everywhere, and only 10 thousand in one place would show what is possible.
+
+## Can we keep our straight lines?
+
+Linear programs are fast, exact and give prices. So it is a good question whether you can stay with them. Often you can, in one of three ways.
+
+*Some bends are only a manner of writing.* "At least 30 percent of the money for search" looks like a ratio, $\frac{x_1}{x_1 + x_2} \ge 0.3$. Multiply by the sum, which is positive, and it is a straight line: $0.7x_1 - 0.3x_2 \ge 0$. The largest of several values, an absolute value, and a switch times an amount can be made straight as well, in <Ref to="LP-09" /> and <Ref to="IP-02" />.
+
+*Some bends can be cut into pieces.* If the curve is the sum of functions of one variable each, replace every curve by a few straight pieces.
+
+<Theorem label="chord" title="How far a chord can be off">
+Let $f$ be smooth on a piece of length $h$, with $|f''| \le M$ there. Then the straight line between the two ends is never more than $\frac{1}{8}Mh^2$ away from $f$.
+</Theorem>
+
+<Proof>
+Let the piece go from $p$ to $q$, and let $e$ be the difference between $f$ and the line. At both ends $e = 0$, and $e'' = f''$. Now compare with the parabola $g(x) = \frac{M}{2}(x - p)(q - x)$. It is also 0 at the ends, and $g'' = -M$. So $(g - e)'' = -M - f'' \le 0$. A function that bends down and is 0 at both ends is not negative between them. So $e \le g$. The same with $-e$ gives $-e \le g$. And $g$ is largest in the middle, with $\frac{M}{2} \cdot \frac{h}{2} \cdot \frac{h}{2} = \frac{1}{8}Mh^2$.
+</Proof>
+
+*Half the length, a quarter of the error.* So you do not need many pieces. For the advertising problem:
+
+<PythonCode file="pieces.py" />
+
+With one piece per curve, the model is the linear one from the beginning, and it loses 94 customers. With two it loses 4.5, and with eight about half a customer. No company knows its curves so well that more would make sense.
+
+In the harmless direction, the pieces do not even need switches. In the dangerous one they do, and the models of <Ref to="IP-08" /> are waiting for you.
+
+*Some bends may be ignored nearby.* Close to the present plan, every smooth curve is almost a line. But only close.
+
+<WorkedExample label="far-away" title="Going wrong: a slope is not a promise">
+A company spends 5 thousand USD each on search and social. An analyst measures what the next thousand would bring: 12.9 customers in search and 10 in social. Both numbers are right.
+
+*The linear model* says: move everything to search. The gain would be $5 \times 12.9 - 5 \times 10 \approx 14$ customers.
+
+*What happens.* With 5 and 5, they had 220 customers. With 10 and 0, they have 161. They lose 59.
+
+*Why?* The slope in search falls with each thousand, and the slope in social rises with each thousand that is taken away. The last one taken was worth 42 customers, not 10.
+
+*The repair* is one line in the model: change no budget by more than half a thousand. Then the plan is 5.5 and 4.5, and the gain is almost 1 customer. Now measure again, and take the next step. *A model that is only true nearby needs a fence.* Good methods for nonlinear problems are built on exactly this, and they decide by themselves how wide the fence may be.
+</WorkedExample>
+
+## What it costs to bend
+
+| the problem is | what you can expect |
+| --- | --- |
+| linear | millions of variables, exact answers, prices |
+| convex | hundreds of thousands of variables, best plans with proof |
+| smooth, not convex | good plans, but no promise that they are the best |
+| with whole numbers and bends | small ones with proof, large ones with luck |
+
+These are rough orders of size, not limits. But the table shows why experienced people spend much time on moving a problem up by one row. A model that is a little less true and solved to the end is often worth more than a perfect one that nobody can solve.
+
+## In practice
+
+*Draw the curve before you choose a method.* Cost or gain on one axis, amount on the other. Does it bend up or down? Is there a jump at zero? This picture takes a minute and decides which chapters you need.
+
+*Where do the curves come from?* From data, and here lies the real difficulty. A company that always spent between 4 and 6 thousand knows nothing about 15. The formula will give a number for 15 anyway. Plan small experiments, and keep the plan inside the range that you have seen.
+
+*Watch the ends.* $a\ln(1 + x/b)$ grows for ever. No market does. If a plan goes to the end of a range, ask whether the formula is still true there.
+
+*Choose units.* If one variable is in millions and another in thousandths, methods for smooth functions behave badly. Bring all of them to a size near 1. <Ref to="NLP-03" /> shows why.
+
+<CommonMistake title="Mistakes with bends">
+- *"Nonlinear, so it is hard."* Convex problems are easy, however strongly they bend.
+- *"The solver says optimal."* For nonconvex problems it often means: nothing better nearby.
+- *Searching only corners,* or only the inside.
+- *Averages in a curve.* The return of the average budget is not the average return. <Ref to="FND-06" /> has the proof.
+- *Too many pieces.* More pieces than the data deserves only make the model slow.
+</CommonMistake>
+
+## In a product
+
+Suppose you build a tool that divides advertising budgets.
+
+*Show the curve and the point on it.* A user who sees that the search channel is on its flat part understands the plan without a formula. Show next to it what the next 100 USD bring in each channel. If the numbers are equal, the plan explains itself.
+
+*Say how sure you are.* Draw the part of the curve where you have data as a line, and the rest with dashes. If the plan goes into the dashed part, say so, and suggest a test month.
+
+*Move step by step.* Do not let the tool jump from 5 to 15 thousand in a week, even if the formula says so. Limit the change per week and learn from each step. Users trust it more, and you get the data that you need for the curve.
+
+*Make the kind of problem a fact in the code.* If all curves bend the harmless way, the tool may say "best plan". As soon as a customer adds a fee or a discount, it may not. Check this when the data comes in, and choose the method and the words after that.
+
+## At the whiteboard
+
+*What is the difference between linear and nonlinear programming?* In a nonlinear problem, the next unit may cost or bring something else than the last one, or decisions are multiplied with each other. The best plan can then lie anywhere: in a corner, on an edge or inside.
+
+*Which nonlinear problems are easy?* The convex ones. There, a plan that cannot be improved nearby is the best plan.
+
+*Costs with a discount: is that convex?* No. The next unit costs less, so the curve is concave, and I minimize it. The best plans lie in corners, and each corner looks good from nearby.
+
+*How would you divide a budget among ten channels with falling returns?* I give the next dollar to the channel where it brings the most, until the money is used. At the end the gain at the margin is the same everywhere, except where even the first dollar is too weak.
+
+*When would you replace a curve by straight pieces?* If it depends on one variable. The error falls with the square of the length of a piece, so a few are enough. For a convex cost I do not even need switches.
+
+## What to remember
 
 <ChapterSummary>
-- NLP handles curved objectives and curved feasible boundaries.
-- Unlike LP, optimal NLP solutions frequently lie inside faces or the strict interior.
+- Things bend because of saturation, scale, risk and physics.
+- With a bent goal, the best plan can be a corner, a point on an edge or a point inside.
+- The important border runs between convex and nonconvex, not between linear and nonlinear.
+- Economies of scale push plans into corners and make each corner look best from nearby.
+- Where returns fall, the best plan has the same gain at the margin everywhere.
+- Straight pieces are often good enough. Half the length gives a quarter of the error.
+- A slope is true nearby. If you build a model on it, add a fence.
 </ChapterSummary>
+
+## Where to go next
+
+- <Ref to="NLP-02" /> asks how you recognize a best point when there are no limits.
+- <Ref to="NLP-03" /> shows how to walk downhill.
+- <Ref to="NLP-05" /> brings the limits back, together with their prices.
+- <Ref to="NLP-11" /> deals with the dangerous kind.

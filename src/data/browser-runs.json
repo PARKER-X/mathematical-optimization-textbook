@@ -830,6 +830,19 @@
         "numpy",
         "scipy"
       ]
+    },
+    "why-nonlinear-programming/budget.py": {
+      "of": "946dd63e796c47ef",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "why-nonlinear-programming/pieces.py": {
+      "of": "8a7f300d780adfea",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
     }
   }
 }
