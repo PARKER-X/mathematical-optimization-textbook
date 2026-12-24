@@ -51,6 +51,13 @@ export const SOURCES = {
   "vanderbei-307": { by: "Robert Vanderbei", title: "ORF 307, Lecture 4: Degeneracy", from: "Princeton University", year: 2018, url: "https://vanderbei.princeton.edu/307/lectures/lec4_show.pdf", read: "text" },
   "burke-407": { by: "James V. Burke", title: "Solving LPs: The Simplex Algorithm of George Dantzig", from: "notes for Math 407, University of Washington", url: "https://sites.math.washington.edu/~burke/crs/407/notes/section2.pdf", read: "page", seen: "2026-12-23" },
   "erickson-simplex": { by: "Jeff Erickson", title: "Linear Programming Algorithms", from: "lecture notes on algorithms, University of Illinois", url: "https://jeffe.cs.illinois.edu/teaching/algorithms/notes/I-simplex.pdf", read: "page", seen: "2026-12-23" },
+  "farkas-1902": { by: "Julius Farkas", title: "Theorie der einfachen Ungleichungen", in: "Journal für die reine und angewandte Mathematik 124, 1–27", year: 1902, doi: "10.1515/crll.1902.124.1", read: "record" },
+  "erickson-duality": { by: "Jeff Erickson", title: "Linear Programming", from: "lecture notes on algorithms, University of Illinois", url: "https://jeffe.cs.illinois.edu/teaching/algorithms/notes/H-lp.pdf", read: "page", seen: "2026-12-24" },
+  "wayne-duality": { by: "Kevin Wayne", title: "Linear Programming II: LP Duality", from: "lecture slides, Princeton University", url: "https://www.cs.princeton.edu/~wayne/teaching/lp-duality.pdf", read: "page", seen: "2026-12-24" },
+  "ahmadi-2017": { by: "Amir Ali Ahmadi and Georgina Hall", title: "ORF 523, Lecture 5: Farkas lemma and strong duality", from: "Princeton University", year: 2017, url: "https://www.princeton.edu/~aaa/Public/Teaching/ORF523/S17/ORF523_S17_Lec5_gh.pdf", read: "text" },
+  "von-stengel-2024": { by: "Bernhard von Stengel", title: "Zero-Sum Games and Linear Programming Duality", in: "Mathematics of Operations Research 49(2), 1091–1108; read as arXiv:2205.11196v6", year: 2024, url: "https://arxiv.org/abs/2205.11196", read: "text" },
+  "hedman-dual": { by: "Kory W. Hedman", title: "Duality and the Dual of the DCOPF", from: "slides for EEE 598, Electric Energy Markets, Arizona State University", url: "https://documents.pserc.wisc.edu/documents/pserc_education/sloan/module7/Dual_DCOPF_EEE598.pdf", read: "page", seen: "2026-12-24" },
+  "iso-ne-lmp": { by: "ISO New England", title: "FAQs: Locational Marginal Pricing", url: "https://www.iso-ne.com/participate/support/faq/lmp", read: "page", seen: "2026-12-24" },
   "khachiyan-1980": { by: "L. G. Khachiyan", title: "Polynomial algorithms in linear programming", in: "USSR Computational Mathematics and Mathematical Physics 20(1), 53–72", year: 1980, doi: "10.1016/0041-5553(80)90061-0", read: "record" },
   "karmarkar-1984": { by: "N. Karmarkar", title: "A new polynomial-time algorithm for linear programming", in: "Combinatorica 4(4), 373–395", year: 1984, doi: "10.1007/BF02579150", read: "record" },
   "klee-minty-cube": { by: "Wikipedia", title: "Klee–Minty cube", url: "https://en.wikipedia.org/wiki/Klee%E2%80%93Minty_cube", read: "page", seen: "2026-12-23" },
@@ -62,6 +69,7 @@ export const SOURCES = {
   "highs-options": { by: "HiGHS", title: "List of options", from: "HiGHS documentation", url: "https://ergo-code.github.io/HiGHS/stable/options/definitions/", read: "page", seen: "2026-12-23" },
   "highs-iis": { by: "HiGHS", title: "Advanced features", from: "HiGHS documentation", url: "https://ergo-code.github.io/HiGHS/dev/guide/advanced/", read: "page", seen: "2026-12-23" },
   "gurobi-simplex": { by: "Gurobi Optimization", title: "Simplex Logging", from: "Gurobi Optimizer Reference Manual", url: "https://docs.gurobi.com/projects/optimizer/en/current/concepts/logging/simplex.html", read: "page", seen: "2026-12-23" },
+  "gurobi-constraint-attributes": { by: "Gurobi Optimization", title: "Linear Constraint Attributes", from: "Gurobi Optimizer Reference Manual", url: "https://docs.gurobi.com/projects/optimizer/en/current/reference/attributes/constraintlinear.html", read: "page", seen: "2026-12-24" },
   "gurobi-iis": { by: "Gurobi Optimization", title: "Infeasibility Analysis", from: "Gurobi Optimizer Reference Manual", url: "https://docs.gurobi.com/projects/optimizer/en/current/features/infeasibility.html", read: "page", seen: "2026-12-23" },
 
   // Integer programming

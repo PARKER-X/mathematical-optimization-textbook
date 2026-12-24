@@ -1,0 +1,7 @@
+# Saved by "npm run code". Do not edit. edfef3264a15179a
+plan (40, 20) prices (10, 20) -> both are optimal
+plan (30, 25) prices (10, 20) -> the plan reaches 2450, the prices only prove 2600
+plan (40, 20) prices (0, 25) -> product 1 costs 25 at these prices and brings 40
+plan (50, 20) prices (10, 20) -> the plan uses 120 of limit 1, which is 100
+multipliers (0, 1, 1, 2) -> no plan exists
+multipliers (1, 0, 2, 1) -> the sum of the limits says nothing impossible

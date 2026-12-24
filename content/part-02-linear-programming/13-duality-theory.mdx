@@ -1,289 +1,794 @@
 ---
 id: LP-08
-title: "Duality Theory"
+title: "Duality"
 slug: "duality-theory"
-description: "Economic interpretation of the Dual LP, shadow prices, Weak Duality proof, Strong Duality, Complementary Slackness, and the dual of the dual."
+description: "How to prove that no plan is better: bounds from the limits themselves, the dual problem and its rules derived, two proofs of strong duality, Farkas' lemma and complementary slackness."
 learningObjectives:
-  - "Construct the Dual LP from any Primal LP."
-  - "Prove Weak Duality and interpret Strong Duality."
-  - "Apply Complementary Slackness to recover dual optima from primal solutions."
+  - "Prove a limit on the best value of a linear program without solving it."
+  - "Write the dual of any linear program and give the reason for every sign."
+  - "Prove weak and strong duality, and say which of the four possible cases a problem is in."
+  - "Show that a set of limits contradicts itself, and check such a proof."
+  - "Find prices from a plan with complementary slackness, and use them to test a claim."
 prerequisites:
   - "[[LP-05|title]]"
 ---
 
-## 1. Economic Story: Renting the Workshop
+## How do you know that nobody can do better?
 
-In our workshop ($\max \; 40x_1 + 50x_2$ s.t. $2x_1 + x_2 \le 100$, $x_1 + 2x_2 \le 80$), a competitor offers to rent your $100$ machine hours at price $y_1$ and $80$ labor hours at price $y_2$. To be acceptable, each product's resource rent must beat its profit: $2y_1 + y_2 \ge 40$ and $y_1 + 2y_2 \ge 50$. The competitor minimizes total rent $100y_1 + 80y_2$.
+The Apex workshop makes valves and pumps. A valve earns 40 USD and needs 2 hours of machining and 1 hour of assembly. A pump earns 50 USD and needs 1 hour of machining and 2 hours of assembly. This week there are 100 machining hours and 80 assembly hours. The plan is to make 40 valves and 20 pumps, for 2,600 USD.
 
-<EquationBlock
-  tex="\min_{y \ge 0} \; b^T y \quad \text{subject to} \quad A^T y \ge c"
-  caption="The Dual LP corresponding to Primal max c^T x s.t. Ax <= b, x >= 0."
-/>
+The owner looks at the plan and asks a fair question. "How do you know that there is nothing better?"
 
-## 2. General Primal–Dual Conversion Rules
+You could say that you tried many other plans. That proves nothing, because there are more plans than anyone can try. You could say that the simplex method stopped there. Then the owner has to trust the method, the program and you. We would like an answer that the owner can check in a minute with a pencil.
 
-Real optimization models rarely arrive in pure $\le$ and $x \ge 0$ form—they mix $\le$, $\ge$, and $=$ constraints alongside non-negative ($\ge 0$), non-positive ($\le 0$), and unrestricted ($\text{free}$) variables. You never need to convert every constraint into standard form by hand before dualizing: apply the **Primal $\leftrightarrow$ Dual Conversion Table** directly.
-
-- **Global rules:** Swap objective sense ($\max \leftrightarrow \min$), swap objective coefficients $c$ and right-hand sides $b$, and transpose the constraint matrix ($A \leftrightarrow A^T$). Each primal row $i$ creates one dual variable $y_i$; each primal variable $x_j$ creates one dual constraint $(A^T y)_j$ against $c_j$.
-- **Why the table is symmetric (reading left-to-right OR right-to-left):** Because taking the dual of a dual returns the original primal, you can read the table **left-to-right** to dualize any $\max$ LP into $\min$, and **right-to-left** to dualize any $\min$ LP into $\max$!
-- **Intuition ("Natural" vs. "Flipped"):** In a $\max$ problem, $\le$ constraints ("resource ceilings") and $x_j \ge 0$ ("non-negative output") are the **natural** signs—they map to natural $\min$ counterparts ($y_i \ge 0$ and $\ge c_j$). Flipping a sign in the primal ($\ge$ constraint or $x_j \le 0$) flips its dual counterpart ($y_i \le 0$ or $\le c_j$), while an exact equality ($=$) removes the sign restriction on the opposite side ($\text{free} \in \mathbb{R}$).
-
-| Category | Maximization LP ($\max \; c^T x$) | $\longleftrightarrow$ | Minimization LP ($\min \; b^T y$) |
-| :--- | :--- | :---: | :--- |
-| **Objective** | $\max \; c^T x$ | $\longleftrightarrow$ | $\min \; b^T y$ |
-| **Row $i$ vs. Dual Var $y_i$** | $a_i^T x \le b_i$ | $\longleftrightarrow$ | $y_i \ge 0$ |
-| **Row $i$ vs. Dual Var $y_i$** | $a_i^T x \ge b_i$ | $\longleftrightarrow$ | $y_i \le 0$ |
-| **Row $i$ vs. Dual Var $y_i$** | $a_i^T x = b_i$ | $\longleftrightarrow$ | $y_i \in \mathbb{R}$ ($\text{free}$) |
-| **Var $x_j$ vs. Dual Row $j$** | $x_j \ge 0$ | $\longleftrightarrow$ | $(A^T y)_j \ge c_j$ |
-| **Var $x_j$ vs. Dual Row $j$** | $x_j \le 0$ | $\longleftrightarrow$ | $(A^T y)_j \le c_j$ |
-| **Var $x_j$ vs. Dual Row $j$** | $x_j \in \mathbb{R}$ ($\text{free}$) | $\longleftrightarrow$ | $(A^T y)_j = c_j$ |
-
-**Quick Mixed-Sense Example (Reading Right-to-Left for a $\min$ Primal):**
-Convert $\min \; 2x_1 + 3x_2$ subject to $x_1 + x_2 \ge 4$ ($y_1$), $2x_1 - x_2 = 1$ ($y_2$), with $x_1 \ge 0$ and $x_2 \text{ free}$:
-1. Primal $\min \implies$ Dual $\max \; 4y_1 + 1y_2$.
-2. Dual constraints (from primal variables $x_1 \ge 0$ and $x_2 \text{ free}$, reading the `Max` $\leftrightarrow$ `Min` variable/constraint pairs right-to-left): $y_1 + 2y_2 \le 2$ (since $x_1 \ge 0$ in $\min \leftrightarrow \le$ in $\max$) and $y_1 - y_2 = 3$ (since $x_2 \text{ free}$ in $\min \leftrightarrow =$ in $\max$).
-3. Dual variable domains (from primal constraints $\ge 4$ and $= 1$, reading right-to-left): $y_1 \ge 0$ (since $\ge$ in $\min \leftrightarrow y_1 \ge 0$ in $\max$) and $y_2 \in \mathbb{R}$ ($\text{free}$, since $=$ in $\min \leftrightarrow y_2 \text{ free}$ in $\max$).
-
-## 3. Weak Duality, Strong Duality & Complementary Slackness
-
-<Theorem label="duality" title="Weak & Strong Duality">
-For any primal feasible $x$ and dual feasible $y$: $c^T x \le y^T A x \le b^T y$ (**Weak Duality**). At optimality, $c^T x^* = b^T y^*$ (**Strong Duality**), which implies **Complementary Slackness**:
-$$y_i^* (b_i - a_i^T x^*) = 0 \quad \forall i, \qquad x_j^* (a_{\cdot j}^T y^* - c_j) = 0 \quad \forall j.$$
-</Theorem>
-
-<Derivation title="Proof of weak duality and complementary slackness">
-<Step title="Use dual feasibility">
-Dual feasibility says $A^T y - c \ge 0$, and primal feasibility includes $x \ge 0$. The product of two non-negative vectors is non-negative, so $x^T(A^T y - c) \ge 0$, which means:
+Let us look for one. Write $x_1$ for the number of valves and $x_2$ for the number of pumps, and look at the assembly limit alone: $x_1 + 2x_2 \le 80$. It is true for every plan that can be carried out. So it stays true if we multiply it by 40:
 
 $$
-c^T x \le x^T A^T y = y^T A x.
+40x_1 + 80x_2 \le 3200.
 $$
-</Step>
-<Step title="Use primal feasibility">
-In the same way, $b - Ax \ge 0$ and $y \ge 0$ give $y^T(b - Ax) \ge 0$. Together with the first step, this proves weak duality:
 
-$$
-c^T x \le y^T A x \le b^T y.
-$$
-</Step>
-<Step title="Let both ends meet at the optimum">
-Strong duality, which we take as given here, says $c^T x^* = b^T y^*$. Then both inequalities must be equalities, so $y^{*T}(b - Ax^*) = 0$ and $x^{*T}(A^T y^* - c) = 0$. Written out as sums:
+Compare the left side with the profit, $40x_1 + 50x_2$. For every plan it is at least as large, because the valves have the same factor and the pumps have a larger one. So no plan earns more than 3,200 USD. One line of arithmetic has settled something about all plans at once.
+
+The number 3,200 is a ceiling, but not a good one. Can we use both limits to get a lower one? Take the machining limit 10 times and the assembly limit 25 times, and add them:
 
 $$
 \begin{aligned}
-\sum_i y_i^* (b_i - a_i^T x^*) &= 0, \\
-\sum_j x_j^* (a_{\cdot j}^T y^* - c_j) &= 0.
+20x_1 + 10x_2 &\le 1000 \\
+25x_1 + 50x_2 &\le 2000 \\
+45x_1 + 60x_2 &\le 3000
 \end{aligned}
 $$
 
-Every term in these sums is non-negative, and such a sum is zero only if each term is zero. That is complementary slackness.
-</Step>
-</Derivation>
+Both factors are at least as large as the profits, so 3,000 USD is a ceiling too. There is still something to save. The factors 45 and 60 are larger than they need to be.
 
-## 4. Worked Examples
+Now take the machining limit 10 times and the assembly limit 20 times:
 
-<WorkedExample title="Recovering Shadow Prices via Complementary Slackness">
-#### 1. Given Primal Optimum
-For the workshop LP ($\max \; 40x_1 + 50x_2$ s.t. $2x_1 + x_2 \le 100$, $x_1 + 2x_2 \le 80$), we know $x^* = (40, 20)$.
+$$
+\begin{aligned}
+40x_1 + 50x_2 &\le 10 \times 100 + 20 \times 80 \\
+&= 2600.
+\end{aligned}
+$$
 
-#### 2. Applying Complementary Slackness Step by Step
-1. Because $x_1^* = 40 > 0$ and $x_2^* = 20 > 0$, both primal variables are strictly positive—so **both dual constraints must hold with equality** ($a_{\cdot j}^T y^* = c_j$):
-   $$2y_1^* + y_2^* = 40, \qquad y_1^* + 2y_2^* = 50.$$
-2. Multiply the second equation by $2$: $2y_1^* + 4y_2^* = 100$. Subtract the first: $3y_2^* = 60 \implies y_2^* = 20$ USD/hr.
-3. Substitute back: $2y_1^* + 20 = 40 \implies y_1^* = 10$ USD/hr.
-4. **Strong Duality Sanity Check:** $b^T y^* = 100(10) + 80(20) = 2600 = 40(40) + 50(20) = c^T x^*$!
-</WorkedExample>
+The left side is exactly the profit. So no plan earns more than 2,600 USD, and our plan earns that. The question is answered, and the owner needs three multiplications to check it.
 
-<WorkedExample title="Why Non-Binding Resources Have Zero Shadow Price">
-#### 1. Scenario
-Add a third constraint $x_1 \le 50$ (market demand cap for Valves) to the workshop LP. At $(40, 20)$, $x_1^* = 40 < 50$ leaves $s_3 = 10 > 0$ units of slack.
+Only one thing is missing. Where did the 10 and the 20 come from? They look like a lucky find. This chapter shows how to look for such numbers in any linear program, that the search always succeeds when there is a best plan, and what the numbers mean for the business.
 
-#### 2. Economic Proof
-By Complementary Slackness ($y_3^* s_3 = 0$), since $s_3 = 10 \neq 0$, we must have $y_3^* = 0$! Intuitively, if you aren't even hitting your sales cap of $50$ Valves, paying extra to raise the cap to $51$ earns **$0$** additional profit.
-</WorkedExample>
+## The search for the lowest ceiling
 
-<WorkedExample title="Dual Variables for Equality Constraints Are Unrestricted">
-#### 1. Algebraic Derivation
-Suppose a primal constraint is an exact equality $a_i^T x = b_i$. Write it as two inequalities: $a_i^T x \le b_i$ (dual $y_i^+ \ge 0$) and $-a_i^T x \le -b_i$ (dual $y_i^- \ge 0$). Combining them in the dual objective gives $(y_i^+ - y_i^-) b_i$. Defining $y_i = y_i^+ - y_i^-$, the dual variable $y_i \in \mathbb{R}$ is **unrestricted in sign**!
-</WorkedExample>
+Call the two multipliers $y_1$ and $y_2$. Which multipliers are allowed, and what ceiling do they give?
 
-<NumericCheck
-  prompt="For Primal max 5*x1 + 8*x2 s.t. x1 + x2 <= 6, x1 <= 4, x >= 0, the optimum is (x1*, x2*) = (0, 6). Using Complementary Slackness, what is y1*?"
-  answer={8}
-  hint="x2* = 6 > 0 means the 2nd dual constraint (y1 >= 8) is tight, and x1 <= 4 has slack 4 > 0 so y2* = 0."
-  explanation="y2* = 0 because x1* = 0 < 4. Since x2* > 0, y1* + 0*y2* = 8 => y1* = 8. Check: 6*8 + 4*0 = 48 = 8*6!"
+They must not be negative. A negative multiplier would turn $\le$ into $\ge$, and the two limits could no longer be added. With $y_1, y_2 \ge 0$ the sum of the limits is
+
+$$
+(2y_1 + y_2)\,x_1 + (y_1 + 2y_2)\,x_2 \le 100y_1 + 80y_2.
+$$
+
+This is a ceiling for the profit if each product has a factor on the left that is at least its profit. For the valve that means $2y_1 + y_2 \ge 40$, and for the pump $y_1 + 2y_2 \ge 50$. Then, because $x_1$ and $x_2$ are not negative, the profit is at most the left side, which is at most the right side.
+
+We want the lowest ceiling. So the best multipliers are the answer to this problem:
+
+$$
+\begin{aligned}
+\text{minimize } & 100y_1 + 80y_2 \\
+\text{subject to } & 2y_1 + y_2 \ge 40 \\
+& y_1 + 2y_2 \ge 50 \\
+& y_1, y_2 \ge 0
+\end{aligned}
+$$
+
+It is a linear program again. Looking for the best proof has led to a problem of the same kind as the one we started with. The same steps work for any problem in this form.
+
+<Definition label="dual" title="Primal and dual">
+Take the linear program
+
+$$
+\begin{aligned}
+\text{maximize } & c^T x \\
+\text{subject to } & Ax \le b, \quad x \ge 0
+\end{aligned}
+$$
+
+with $m$ limits and $n$ variables. Its **dual** is the linear program
+
+$$
+\begin{aligned}
+\text{minimize } & b^T y \\
+\text{subject to } & A^T y \ge c, \quad y \ge 0
+\end{aligned}
+$$
+
+with one variable $y_i$ for each limit and one limit for each variable $x_j$. The first problem is then called the **primal**. A point that satisfies all limits of its problem is **feasible**.
+</Definition>
+
+The matrix is the same in both. In the primal you read it row by row, one row for each resource. In the dual you read it column by column, one column for each product. The numbers $b$ and $c$ change places.
+
+## The same numbers as prices
+
+The multipliers have a meaning that a business can use. Suppose that somebody offers to rent the whole workshop for the week. They will pay $y_1$ USD for each machining hour and $y_2$ USD for each assembly hour. When should Apex accept?
+
+A valve needs 2 machining hours and 1 assembly hour. If the rent for these hours, $2y_1 + y_2$, is less than 40 USD, Apex would rather make the valve. The same holds for a pump, whose hours must bring in at least 50 USD. If both conditions hold, there is nothing that Apex could do with its hours that is worth more than renting them out. The tenant wants to pay as little as possible, and all hours together cost $100y_1 + 80y_2$.
+
+That is the dual, word for word. Its variables are prices for the hours, its limits say that no product may beat the prices, and its objective is the bill.
+
+The optimal prices are 10 USD and 20 USD. A valve then costs 2 × 10 + 1 × 20 = 40 USD in hours, and a pump 1 × 10 + 2 × 20 = 50 USD. The hours are worth exactly what the products bring. Nobody has to rent anything for these prices to be useful. They tell Apex what an hour is worth inside its own plan, and that is why they are called **shadow prices**.
+
+Units help to keep the two problems apart. The plan $x$ is measured in pieces, the prices $y$ in USD for an hour. Both objectives are in USD, so they can be compared.
+
+<BoundsMeetViz />
+
+## Every price list is a ceiling
+
+What we did with the workshop works for every linear program of this form. This is the first theorem about duality, and its proof is one line.
+
+<Theorem label="weak" title="Weak duality">
+If $x$ is feasible for the primal and $y$ is feasible for the dual, then $c^T x \le b^T y$.
+</Theorem>
+
+<Proof>
+Since $x \ge 0$ and $A^T y \ge c$, we have $c^T x \le (A^T y)^T x = y^T A x$. Since $y \ge 0$ and $Ax \le b$, we have $y^T A x \le y^T b$.
+</Proof>
+
+The number in the middle, $y^T A x$, is the bill for the hours that the plan really uses. A plan is worth at most that, and the hours it uses cost at most as much as all the hours there are.
+
+Three conclusions follow at once.
+
+*Any prices give a ceiling, not only the best ones.* If a solver runs out of time, you can still say how far the plan can be from the best one. With 30 valves and 20 pumps for 2,200 USD and the prices 10 USD and 25 USD, you know that at most 800 USD are missing, because the bill is 3,000 USD.
+
+*If a plan and prices have the same value, both are optimal.* No plan is above the bill, and this plan reaches it. No allowed bill is below the plan, and these prices reach it. This is the complete proof that the owner asked for.
+
+*If one problem is unbounded, the other has no feasible point.* If the profit has no upper limit, there can be no ceiling, so no prices satisfy the dual. If the bill can fall without end, there can be no plan.
+
+The proof also shows where the distance between a plan and a ceiling comes from. We will use the next line several times.
+
+<EquationBlock
+  label="gap"
+  tex="b^T y - c^T x \;=\; \sum_{i} y_i \left(b_i - A_i x\right) \;+\; \sum_{j} \left(y^T A_j - c_j\right) x_j"
+  caption="The gap between a bill and a plan. In the first sum, A with the index i is a row. In the second, A with the index j is a column."
 />
+
+To see that it is true, multiply out the right side. The first sum is $y^T b - y^T A x$, the second is $y^T A x - c^T x$, and the middle terms cancel. It holds for all $x$ and $y$, feasible or not. If both are feasible, every term is zero or more.
+
+Each term is a waste that you can point at. The first sum is the value of the resources that the plan leaves idle. The second is the loss on products whose resources would be worth more than they bring. The table in the figure above lists exactly these terms.
+
+### A price is a promise about every change
+
+Weak duality says more than it seems to. Suppose that the machining hours change from 100 to some other number. The limits of the dual, $A^T y \ge c$, do not contain $b$ at all. So the prices 10 and 20 are still allowed, and they still give a ceiling. With $h_1$ machining hours and $h_2$ assembly hours:
+
+$$
+\text{profit} \le 10h_1 + 20h_2.
+$$
+
+This holds for every number of hours. With 130 machining hours the ceiling is 2,900 USD, and 60 valves and 10 pumps reach it. So the 30 extra hours were worth 10 USD each. With 200 machining hours the ceiling is 3,600 USD, but now it is too high. The best that can be done is 80 valves for 3,200 USD, because assembly runs out.
+
+So one more hour is worth at most its price, and an hour that is lost costs at least its price. <Ref to="LP-09" /> shows how far the price is exact.
+
+## The rules, and the reason for each
+
+Real problems also have limits with $\ge$, equations, and variables that may be negative. Many books give a table for them and ask you to learn it. The table is easier to work out than to remember, because each entry answers one of two questions.
+
+*How may a limit be used in the sum?* For a maximization we need a sum of the form "something $\le$ a number". A limit with $\le$ already points that way, so its multiplier must be zero or more. A limit with $\ge$ points the other way. Multiplying it by a negative number turns it around, so its multiplier must be zero or less. An equation stays true whatever we multiply it by, so its multiplier may have any sign.
+
+*How large must the factor of a variable be?* The sum must be at least the objective for every value that the variable may take. Let $x_j$ have the factor $y^T A_j$ in the sum and $c_j$ in the objective.
+
+- If $x_j \ge 0$, we need $y^T A_j \ge c_j$. A larger factor then only makes the sum larger.
+- If $x_j \le 0$, a larger factor makes the sum smaller, so we need $y^T A_j \le c_j$.
+- If $x_j$ may be anything, then any difference between the two factors would be wrong for some large positive or large negative value. So we need $y^T A_j = c_j$.
+
+A minimization needs a floor instead of a ceiling. The sum must have the form "something $\ge$ a number" and lie below the objective. So every inequality in the two lists turns around. The equations stay as they are.
+
+| | In a maximization | In a minimization |
+| :--- | :--- | :--- |
+| Limit with $\le$ | $y_i \ge 0$ | $y_i \le 0$ |
+| Limit with $\ge$ | $y_i \le 0$ | $y_i \ge 0$ |
+| Equation | $y_i$ any number | $y_i$ any number |
+| Variable $x_j \ge 0$ | $y^T A_j \ge c_j$ | $y^T A_j \le c_j$ |
+| Variable $x_j \le 0$ | $y^T A_j \le c_j$ | $y^T A_j \ge c_j$ |
+| Variable $x_j$ any number | $y^T A_j = c_j$ | $y^T A_j = c_j$ |
+
+If you forget the table, there is a check that takes a second. In a maximization the usual limit is a ceiling on a resource, and in a minimization it is a demand that must be met. The usual limits have prices of zero or more. Only a limit that is unusual for its problem has a price of the other sign.
+
+<WorkedExample label="mixed" title="A problem with one of each kind">
+Take
+
+$$
+\begin{aligned}
+\text{minimize } & 2x_1 + 3x_2 \\
+\text{subject to } & x_1 + x_2 \ge 4 \\
+& 2x_1 - x_2 = 1 \\
+& x_1 \ge 0, \quad x_2 \text{ any number}
+\end{aligned}
+$$
+
+We look for a floor. The first limit has $\ge$, which is the direction that a floor needs, so $y_1 \ge 0$. The second is an equation, so $y_2$ may be any number. The sum is
+
+$$
+(y_1 + 2y_2)\,x_1 + (y_1 - y_2)\,x_2 \ge 4y_1 + y_2.
+$$
+
+It must not be above the objective. The variable $x_1$ is zero or more, so its factor may be at most 2. The variable $x_2$ may be anything, so its factor must be exactly 3. The dual asks for the highest floor:
+
+$$
+\begin{aligned}
+\text{maximize } & 4y_1 + y_2 \\
+\text{subject to } & y_1 + 2y_2 \le 2 \\
+& y_1 - y_2 = 3 \\
+& y_1 \ge 0, \quad y_2 \text{ any number}
+\end{aligned}
+$$
+
+The equation gives $y_2 = y_1 - 3$, and the first limit becomes $3y_1 \le 8$. So the highest floor has $y_1 = 8/3$ and $y_2 = -1/3$, with the value $32/3 - 1/3 = 31/3$.
+
+In the primal, the equation gives $x_2 = 2x_1 - 1$. The first limit becomes $3x_1 \ge 5$, and the cost is $8x_1 - 3$. So $x_1 = 5/3$, $x_2 = 7/3$, and the cost is $40/3 - 3 = 31/3$. Floor and cost are equal, so both answers are optimal.
+</WorkedExample>
+
+The figure below does this for any small problem that you type. It names the reason for each line.
+
+<WriteDualViz />
+
+<Theorem label="twice" title="The dual of the dual is the primal">
+Taking the dual twice gives the original problem back.
+</Theorem>
+
+<Proof>
+Read the table backwards. A primal limit with $\le$ in a maximization gives a price $y_i \ge 0$ in a minimization. In that minimization, a variable that is zero or more gives a limit of the form $\le$ with the factor $b_i$ on the right, which is the limit we began with. The other rows of the table go through in the same way. The data return to their places, because transposing $A$ twice gives $A$, and exchanging $b$ and $c$ twice changes nothing.
+</Proof>
+
+So it does not matter which of the two you call the primal. Whatever we prove about one problem is also true of the other, with the roles exchanged.
+
+## The bounds always meet: a proof from the simplex method
+
+Weak duality says that the plans lie below the bills. It leaves open whether there is a space between them that neither can enter. For the workshop there is none. Is that always so?
+
+<Theorem label="strong" title="Strong duality">
+If the primal and the dual both have a feasible point, then both have an optimal solution, and the two optimal values are equal.
+</Theorem>
+
+We prove this twice, because each proof teaches something of its own. The first uses the simplex method. It shows that you get the best prices together with the best plan, at no extra cost.
+
+<Proof>
+Add slacks, so that the limits read $Ax + s = b$ with $x, s \ge 0$. The problem has a feasible point, so phase one of <Ref to="LP-06" /> finds a first corner. The simplex method goes on from there. With Bland's rule it always stops, as <Ref to="LP-05" /> explains. It cannot stop because the problem is unbounded, since a feasible point of the dual is a ceiling. So it stops at a basis $B$ where no reduced cost is positive.
+
+Let $y^T = c_B^T B^{-1}$ be the prices at that basis. The reduced cost of $x_j$ is $c_j - y^T A_j \le 0$, so $y^T A_j \ge c_j$ for every product. The reduced cost of the slack $s_i$ is $0 - y_i \le 0$, so $y_i \ge 0$. Together these say that $y$ is feasible for the dual.
+
+The plan at this basis is worth $c_B^T B^{-1} b = y^T b$, which is the bill at these prices. By <Ref to="#weak" /> both are optimal.
+</Proof>
+
+Look at what the reduced costs have become. In <Ref to="LP-05" /> they told us whether a product would improve the plan. Here they tell us whether the prices are allowed. The rule for stopping, "no reduced cost is positive", and the limits of the dual, "no product beats the prices", are the same sentence.
+
+What are the prices good for before the method stops? Every basis has a plan $x_B = B^{-1}b$ and prices $y^T = c_B^T B^{-1}$, and both have the same value. Here are all six bases of the workshop:
+
+| Basic variables | Plan $(x_1, x_2)$ | Prices $(y_1, y_2)$ | Value of both | Plan | Prices |
+| :--- | :--- | :--- | ---: | :--- | :--- |
+| $s_1, s_2$ | $(0, 0)$ | $(0, 0)$ | 0 | possible | too low |
+| $s_1, x_2$ | $(0, 40)$ | $(0, 25)$ | 2,000 | possible | too low |
+| $x_1, s_2$ | $(50, 0)$ | $(20, 0)$ | 2,000 | possible | too low |
+| $x_1, x_2$ | $(40, 20)$ | $(10, 20)$ | 2,600 | possible | allowed |
+| $x_1, s_1$ | $(80, 0)$ | $(0, 40)$ | 3,200 | not possible | allowed |
+| $x_2, s_2$ | $(0, 100)$ | $(50, 0)$ | 5,000 | not possible | allowed |
+
+Below 2,600 USD the plans can be carried out, but some product beats the prices. Above 2,600 USD the prices are allowed, but the plan needs more hours than there are. Only one basis has both. The simplex method climbs from the top of this table with possible plans until the prices are allowed. One can also come from the bottom, with allowed prices, until the plan is possible. That is the dual simplex method, which <Ref to="LP-10" /> derives and which solvers often use.
+
+## When limits contradict each other
+
+The second proof needs a result that is useful in its own right. It answers a question that we have avoided so far: how do you prove that something is impossible?
+
+A customer wants at least 30 valves and 30 pumps this week. Machining is no problem. Assembly needs 30 + 60 = 90 hours, and there are 80. In the language of this chapter, take the assembly limit once, the valve order once and the pump order twice. Write the orders with $\le$:
+
+$$
+\begin{aligned}
+x_1 + 2x_2 &\le 80 \\
+-x_1 &\le -30 \\
+-2x_2 &\le -60
+\end{aligned}
+$$
+
+The sum is $0 \le -10$. That is false, whatever $x_1$ and $x_2$ are. So no plan satisfies all the limits, and the multipliers $(0, 1, 1, 2)$ prove it.
+
+Here anyone can find the multipliers. In a model with 50,000 limits, can there be a contradiction that is real but cannot be shown in this way? Farkas' lemma says no. Its name comes from a paper by Julius Farkas on linear inequalities<Cite source="farkas-1902" />.
+
+<Theorem label="farkas" title="Farkas' lemma">
+For any matrix $A$ and vector $b$, exactly one of these is true:
+
+1. There is an $x$ with $Ax \le b$.
+2. There is a $y \ge 0$ with $y^T A = 0$ and $y^T b < 0$.
+</Theorem>
+
+The second statement is the sum $0 \le$ a negative number, written with letters. The proof removes one variable after another. Watch it first with the order. We have $x_1 \ge 30$ and $x_2 \ge 30$, and the two limits on the hours can be solved for $x_1$:
+
+$$
+x_1 \le 80 - 2x_2, \qquad x_1 \le 50 - \tfrac{1}{2}x_2.
+$$
+
+There is room for $x_1$ exactly when its lower limit is not above either of the upper ones. So $x_1$ can be left out if we write down these two conditions: $30 \le 80 - 2x_2$ and $30 \le 50 - \tfrac{1}{2}x_2$. That is, $x_2 \le 25$ and $x_2 \le 40$. Now do the same with $x_2$. It must be at least 30, and $30 \le 25$ is false. Each of the new conditions was made by adding old ones with positive multipliers, so the false statement can be traced back to the four limits we started with.
+
+<Proof>
+*Not both.* If $x$ and $y$ were as described, then $0 = y^T A x \le y^T b < 0$.
+
+*At least one.* We use induction on the number $n$ of variables. For $n = 0$ the limits read $0 \le b_i$. Either all of them are true, or one is false, and that one with the multiplier 1 is the $y$ of the second statement.
+
+Now let $n \ge 1$ and sort the limits by the factor of $x_n$. Divide each limit by the size of that factor if it is not zero. The limits then have three forms, where $\alpha_i$, $\beta_k$ and $\gamma_l$ contain only the other variables:
+
+$$
+x_n \le \alpha_i, \qquad x_n \ge \beta_k, \qquad 0 \le \gamma_l.
+$$
+
+Consider the system of all $\beta_k \le \alpha_i$ and all $0 \le \gamma_l$. It has $n - 1$ variables, and each of its limits is a sum of old ones with multipliers that are zero or more.
+
+If this smaller system has a solution, the largest $\beta_k$ is not above the smallest $\alpha_i$. Choose $x_n$ between them, and all the old limits hold. If there are only upper limits or only lower ones, a very small or a very large $x_n$ will do. So the first statement is true.
+
+If the smaller system has no solution, then by induction some multipliers that are zero or more add up its limits to $0 \le$ a negative number. Its limits are themselves such sums of the old ones. So the old limits also add up to $0 \le$ a negative number, with multipliers that are zero or more. That is the second statement.
+</Proof>
+
+This way of removing variables is called Fourier–Motzkin elimination. It is a good proof and a bad algorithm. Each step can replace the limits by up to a quarter of the square of their number, so the lists can grow very fast. For small systems it works well enough to be a program. It returns either a solution or the multipliers:
+
+<PythonCode file="farkas.py" />
+
+The last line of its output deserves a second look. We asked for a plan that fits, prices that are allowed, and a bill that is not above the profit. By weak duality only the best plan and the best prices can do that. So the program has solved the workshop without knowing what "optimal" means. The second proof of strong duality is this idea.
+
+### The same lemma in other forms
+
+Limits come in different shapes, and so does the lemma. Each form follows from the first one.
+
+<Theorem label="forms" title="Three more theorems of the alternative">
+In each row exactly one of the two systems has a solution.
+
+| | Either there is an $x$ with | or there is a $y$ with |
+| :--- | :--- | :--- |
+| 1 | $Ax \le b$, $\; x \ge 0$ | $y \ge 0$, $\; A^T y \ge 0$, $\; b^T y < 0$ |
+| 2 | $Ax = b$, $\; x \ge 0$ | $A^T y \ge 0$, $\; b^T y < 0$ |
+| 3 | $Ax < 0$ in every row | $y \ge 0$, $\; y \ne 0$, $\; A^T y = 0$ |
+</Theorem>
+
+<Proof>
+*Row 1.* Write $x \ge 0$ as $-x \le 0$ and use <Ref to="#farkas" />. With $v \ge 0$ for the multipliers of these extra limits, the sum of the left sides is zero when $A^T y - v = 0$, which means that $A^T y \ge 0$. The extra right-hand sides are zero, so $b^T y < 0$ remains.
+
+*Row 2.* Write $Ax = b$ as $Ax \le b$ and $-Ax \le -b$ and use row 1 with the multipliers $u \ge 0$ and $w \ge 0$. They appear only as $y = u - w$, which can have any sign.
+
+*Row 3.* If $Ax < 0$ has a solution, then a large multiple of it satisfies $Ax \le -1$ in every row, and the other way round. By <Ref to="#farkas" /> this has no solution exactly when some $y \ge 0$ has $A^T y = 0$ and $-\sum_i y_i < 0$, so when $y$ is not zero.
+</Proof>
+
+Row 2 has a picture. The points $Ax$ with $x \ge 0$ form a cone: they are what you can mix from the columns of $A$ with amounts that are zero or more. Either $b$ lies in the cone, or there is a flat wall through the origin with the cone on one side and $b$ on the other. The vector $y$ stands at a right angle to the wall. Notes from Princeton prove the lemma from this picture, with convex sets, in a way that also works beyond linear programs<Cite source="ahmadi-2017" />.
+
+Row 3 is a form of a theorem by Paul Gordan, which is older than Farkas' lemma<Cite source="erickson-duality" />. It has a use in finance. If the columns are things you can buy or sell, the rows are possible futures and the entries are losses, then $Ax < 0$ means a sure profit. The row says that either there is a sure profit, or there are weights for the futures at which nothing you can trade gains or loses on average.
+
+## The bounds always meet: a proof without an algorithm
+
+Now we can prove <Ref to="#strong" /> again, without any corner, basis or rule for pivots.
+
+<Proof>
+Both problems have feasible points. By weak duality it is enough to find a feasible $x$ and a feasible $y$ with $b^T y \le c^T x$. So we need a solution of
+
+$$
+\begin{aligned}
+Ax &\le b \\
+-A^T y &\le -c \\
+-c^T x + b^T y &\le 0 \\
+x \ge 0, \quad y &\ge 0
+\end{aligned}
+$$
+
+Suppose there is none. Row 1 of <Ref to="#forms" /> then gives multipliers $u \ge 0$ for the first group, $v \ge 0$ for the second and a number $t \ge 0$ for the last line, with
+
+$$
+\begin{aligned}
+A^T u \ge t\,c, \qquad A v &\le t\,b \\
+b^T u - c^T v &< 0
+\end{aligned}
+$$
+
+*If $t > 0$,* then $v / t$ is a feasible plan and $u / t$ are feasible prices. Weak duality says that $c^T v / t \le b^T u / t$, which contradicts the last inequality.
+
+*If $t = 0$,* then $A^T u \ge 0$ and $Av \le 0$. Take any feasible plan $x$ and any feasible prices $y$, which exist by assumption. Then
+
+$$
+\begin{aligned}
+b^T u &\ge (Ax)^T u = x^T (A^T u) \ge 0 \\
+c^T v &\le (A^T y)^T v = y^T (A v) \le 0
+\end{aligned}
+$$
+
+So $b^T u - c^T v \ge 0$, which is again a contradiction.
+</Proof>
+
+The first proof tells you how to compute the prices. The second one tells you that they exist for a reason that has nothing to do with computing. If there were no prices as good as the plan, the limits would contradict themselves, and we could write the contradiction down.
+
+There is some history here. In 1947 George Dantzig explained his ideas on linear programming to John von Neumann, who answered with a lecture on duality. He suspected that it could be derived from his theorem on games of 1928. The classic derivation, by Dantzig, needed an extra assumption, and it was only in 2013 that Ilan Adler removed it<Cite source="von-stengel-2024" />. The first published proof of strong duality is by David Gale, Harold Kuhn and Albert Tucker<Cite source="erickson-duality" />, from 1951<Cite source="wayne-duality" />.
+
+### Four cases and no others
+
+What if one of the two problems has no feasible point?
+
+<Theorem label="cases" title="The four cases">
+For a linear program and its dual, exactly one of these is true:
+
+1. Both have optimal solutions, with equal values.
+2. The primal is unbounded, and the dual has no feasible point.
+3. The dual is unbounded, and the primal has no feasible point.
+4. Neither has a feasible point.
+</Theorem>
+
+<Proof>
+If both have feasible points, <Ref to="#strong" /> gives the first case.
+
+Suppose the primal has a feasible point $x$ and the dual has none. Then $-A^T y \le -c$ has no solution with $y \ge 0$. Row 1 of <Ref to="#forms" /> gives a $v \ge 0$ with $Av \le 0$ and $c^T v > 0$. So $x + tv$ is feasible for every $t \ge 0$, and its value grows without end. That is the second case. By <Ref to="#twice" /> the third case follows in the same way, with the roles exchanged. Only the fourth case is left.
+</Proof>
+
+One consequence is worth saying aloud. A linear program that has a feasible point and is not unbounded has an optimal solution. That is not true of all optimization problems. The function $1/x$ for $x \ge 1$ is never below zero and has no smallest value. For linear programs this cannot happen.
+
+<WorkedExample label="both" title="When both problems are impossible">
+The fourth case looks strange, but a tiny example shows it:
+
+$$
+\begin{aligned}
+\text{maximize } & x_1 + x_2 \\
+\text{subject to } & x_1 - x_2 \le -1 \\
+& -x_1 + x_2 \le -1 \\
+& x_1, x_2 \ge 0
+\end{aligned}
+$$
+
+The sum of the two limits is $0 \le -2$, so there is no plan. The dual is
+
+$$
+\begin{aligned}
+\text{minimize } & {-y_1} - y_2 \\
+\text{subject to } & y_1 - y_2 \ge 1 \\
+& -y_1 + y_2 \ge 1 \\
+& y_1, y_2 \ge 0
+\end{aligned}
+$$
+
+and its limits add up to $0 \ge 2$. There are no prices either.
+
+The example is also a warning about solvers. If a program tells you that the dual of your model has no feasible point, you may not conclude that the model is unbounded. It may have no plan at all. You have to test which it is, for example by solving it once more with the objective zero.
+</WorkedExample>
+
+## Who pays for what: complementary slackness
+
+Equation <Ref to="#gap" /> writes the gap as a sum of terms, and for a feasible plan and feasible prices none of them is negative. So the gap is zero only if every term is zero. This is the most useful form of duality for work by hand.
+
+<Theorem label="slackness" title="Complementary slackness">
+Let $x$ be feasible for the primal and $y$ feasible for the dual. Both are optimal exactly when
+
+1. for every limit, $y_i = 0$ or $A_i x = b_i$, and
+2. for every variable, $x_j = 0$ or $y^T A_j = c_j$.
+</Theorem>
+
+<Proof>
+If the conditions hold, every term of <Ref to="#gap" /> is zero, so the two values are equal, and both points are optimal by <Ref to="#weak" />. If both points are optimal, the values are equal by <Ref to="#strong" />. Then a sum of terms that are zero or more is zero, so each term is.
+</Proof>
+
+In the words of the workshop: an hour has a price only if none is left over, and a product is made only if it earns its hours back in full. Neither condition is a law about fair prices. They hold because anything else would be waste, and an optimal plan has none.
+
+The theorem turns a plan into prices. Suppose you are given the plan of 40 valves and 20 pumps and nothing else. Both products are made, so both must earn exactly what they cost:
+
+$$
+\begin{aligned}
+2y_1 + y_2 &= 40 \\
+y_1 + 2y_2 &= 50
+\end{aligned}
+$$
+
+This gives $y_1 = 10$ and $y_2 = 20$. Both are zero or more, and all hours are used. So the plan is optimal, and we have proved it by solving two equations.
+
+<WorkedExample label="casings" title="A limit that is not reached, and one that is">
+Apex has casings for only 10 pumps this week. A new limit $x_2 \le 10$ joins the others, with the price $y_3$ for a casing. Somebody proposes 45 valves and 10 pumps, for 2,300 USD. Is that the best plan?
+
+It uses 2 × 45 + 10 = 100 machining hours, 45 + 2 × 10 = 65 assembly hours and all 10 casings. There are 15 assembly hours left, so $y_2 = 0$. Both products are made, so
+
+$$
+\begin{aligned}
+2y_1 &= 40 \\
+y_1 + y_3 &= 50
+\end{aligned}
+$$
+
+This gives $y_1 = 20$ and $y_3 = 30$. No price is negative, so the plan is optimal. As a check, the bill is 20 × 100 + 30 × 10 = 2,300 USD.
+
+The prices also say what to do next. A machining hour is now worth 20 USD instead of 10 USD, an assembly hour nothing, and one more casing would bring in 30 USD. The shortage of casings has changed the value of everything else.
+</WorkedExample>
+
+<WorkedExample label="claim" title="A claim that fails the test">
+With the original data, a colleague proposes 30 valves and 25 pumps. "All 80 assembly hours are in use," they say, "so this must be the best."
+
+The plan needs 2 × 30 + 25 = 85 machining hours, so 15 are left and $y_1$ must be zero. Both products are made. The valve then asks for $y_2 = 40$, and the pump for $2y_2 = 50$. No number does both.
+
+If the plan were optimal, there would have to be prices that fit it, by <Ref to="#strong" />. There are none, so the plan is not optimal. We know this without knowing a better one. The plan earns 2,450 USD, and the test does not say by how much it can be improved.
+</WorkedExample>
+
+Two details cause mistakes. The word "or" in the theorem includes "both". A limit can be used up and still have the price zero, for example when a second limit already stops the plan at the same point. And the theorem says nothing about points that are not feasible. The conditions hold for zero prices and an empty plan as well, but these prices are not allowed.
+
+If you wish for a clean division, there is one. Among the optimal solutions there is always a pair where exactly one of the two is zero in every line<Cite source="von-stengel-2024" />. A solver need not return that pair.
+
+## Three power plants and one price
+
+The next example is closer to a real system. It is a minimization with an equation and with limits of the unusual kind, so its dual has all the signs that people get wrong.
+
+<WorkedExample label="plants" title="What does a megawatt-hour cost?">
+A city needs 260 megawatts for the next hour. Three plants can deliver it.
+
+| Plant | Cost for one MWh | Largest output |
+| :--- | ---: | ---: |
+| Hydro | 20 USD | 150 MW |
+| Gas | 35 USD | 100 MW |
+| Oil | 80 USD | 200 MW |
+
+With $x_1$, $x_2$ and $x_3$ for the outputs:
+
+$$
+\begin{aligned}
+\text{minimize } & 20x_1 + 35x_2 + 80x_3 \\
+\text{subject to } & x_1 + x_2 + x_3 = 260 \\
+& x_1 \le 150 \\
+& x_2 \le 100 \\
+& x_3 \le 200 \\
+& x_1, x_2, x_3 \ge 0
+\end{aligned}
+$$
+
+*The plan.* Use the cheapest plants first: 150 MW of hydro, 100 MW of gas and the last 10 MW of oil. That costs 3,000 + 3,500 + 800 = 7,300 USD. It sounds right. Now prove it.
+
+*The dual.* We need a floor for the cost. The demand is an equation, so its price $\lambda$ may have any sign. The capacities are limits with $\le$ in a minimization, so their prices $\mu_1, \mu_2, \mu_3$ are zero or less. Each output is zero or more, so its factor in the sum may be at most its cost:
+
+$$
+\begin{aligned}
+\text{maximize } & 260\lambda + 150\mu_1 + 100\mu_2 + 200\mu_3 \\
+\text{subject to } & \lambda + \mu_1 \le 20 \\
+& \lambda + \mu_2 \le 35 \\
+& \lambda + \mu_3 \le 80 \\
+& \mu_1, \mu_2, \mu_3 \le 0
+\end{aligned}
+$$
+
+*The prices.* Oil is not at its capacity, so $\mu_3 = 0$. All three plants run, so all three limits of the dual must hold with equality. The third gives $\lambda = 80$. Then $\mu_1 = 20 - 80 = -60$ and $\mu_2 = 35 - 80 = -45$. The signs are allowed, so the plan is optimal. The floor is 20,800 − 9,000 − 4,500 = 7,300 USD, equal to the cost.
+
+*What they mean.* One more megawatt would have to come from oil, so it costs 80 USD. That is the price of energy in this hour, for all of it, although most of it is produced for much less. One more megawatt of hydro capacity would replace oil and save 60 USD, and so the price of that limit is −60: the cost goes down.
+</WorkedExample>
+
+Electricity markets really work this way. In a common formulation, the price at a place in the network is the dual variable of the balance between supply and demand there<Cite source="hedman-dual" />. In New England these prices are calculated every five minutes<Cite source="iso-ne-lmp" />.
+
+The example also shows who earns what. If the city pays 80 USD for every megawatt-hour, it pays 20,800 USD, and the plants spend 7,300 USD. The other 13,500 USD is what the capacities of the two cheap plants are worth: 9,000 USD for hydro and 4,500 USD for gas. This is strong duality read as a balance sheet. Whether a city should pay in this way is a question for politics. What the dual says is that at any lower price the oil plant would rather stay off.
+
+What if the demand is exactly 250 MW? Hydro and gas cover it, and oil stays at zero. The conditions then only ask for a price between 35 USD and 80 USD. One megawatt more costs 80 USD, one less saves 35 USD, and every price in between proves that the plan is optimal. A solver will report one of them. <Ref to="LP-09" /> says what to do when prices are not unique.
+
+## Duality as code
+
+The rules for the dual are short enough to write down once and never look up again. The program follows the two questions from above.
+
+<PythonCode file="dual.py" />
+
+The next one is worth more in practice than it looks. It never solves anything. It takes a plan and prices, or multipliers for a contradiction, and says whether they prove what they claim. It is short enough to read to the end, it works with exact fractions, and it does not care which solver the numbers came from.
+
+<PythonCode file="certificates.py" />
+
+A solver gives you the prices, but in its own signs. SciPy defines its marginals as the change of the objective for each unit of the right-hand side<Cite source="scipy-highs" />. Its `linprog` only minimizes. If you turn a maximization into a minimization by changing the signs of the profits, the prices change their signs as well:
+
+<PythonCode file="scipy_signs.py" />
+
+If no plan exists, there are no prices, but there are multipliers. HiGHS calls them a dual ray. Here is the order for 30 valves and 30 pumps:
+
+<PythonCode file="highs_certificate.py" />
+
+These are our multipliers 0, 1, 1 and 2. The assembly limit has a minus because HiGHS adds up the limits as they were written and gives the ones with $\le$ a negative factor. The sum then says that zero is at least 10, which is just as false as ours. Gurobi writes the same proof with the opposite signs, and only if you set the parameter `InfUnbdInfo` before solving<Cite source="gurobi-constraint-attributes" />.
+
+## In practice
+
+*Find out the sign convention with a problem you know.* There are several in use. Gurobi, for example, reports prices of zero or more for $\le$ limits in a maximization, and of zero or less for the same limits in a minimization<Cite source="gurobi-constraint-attributes" />. Before you use the prices of a new tool, solve the workshop with it. The answer must be 10 and 20. If it is −10 and −20, you know what to do.
+
+*Solve whichever problem is easier.* The two problems have the same answer, but one can be much faster to solve. If you add a limit to a problem, the old plan may no longer be possible, but the old prices are still allowed, with zero for the new limit. So a method that starts from allowed prices can go on where it stopped. The dual simplex method does that, and HiGHS uses it unless you ask for something else<Cite source="highs-solvers" />.
+
+*Expect a small gap.* A solver calculates with rounded numbers and stops when the gap and the broken limits are small enough. An exact check like the one above will then complain about the last digits. Compare with a tolerance that suits the size of your numbers.
+
+*Whole numbers break it.* If the variables must be whole numbers, weak duality still holds, but strong duality does not. There can be a gap that no prices close, and <Ref to="IP-06" /> closes it by splitting the problem into cases. The bounds in that search come from weak duality, applied again and again.
+
+*Large models are built on prices.* If a problem has millions of possible columns, nobody writes them all down. One solves it with a few, takes the prices, and asks which missing column beats them. If none does, the plan is optimal for all the columns, because the prices satisfy every limit of the full dual. <Ref to="BIG-01" /> is about this idea.
+
+<CommonMistake title="Mistakes with duals">
+- *Looking up the sign and not the reason.* Ask which way the sum must point, a ceiling or a floor. Then ask which multipliers keep it that way.
+- *Forgetting that a free variable gives an equation.* If its limit is written with $\ge$, the dual gives bounds that are wrong.
+- *Reading the price as a promise for any amount.* The price is a ceiling for the gain from more hours. The true gain can be smaller, as the 200 machining hours showed.
+- *Taking a high price for a high cost.* A shadow price says what an hour is worth in the best plan. What you pay for the hour is another number, and the two are compared to decide whether to buy.
+- *Concluding "unbounded" from a dual without a feasible point.* The primal may have no plan either.
+</CommonMistake>
+
+## In a product
+
+Suppose you build planning software for workshops like Apex. Duality gives you three features that need almost no extra computing.
+
+*A proof with every plan.* Store the prices beside the plan. When a user doubts it, show them the two totals: what the plan earns, and what all hours are worth at these prices. If they agree, no plan is better. Run the check on your own server as well, in a few lines that share no code with the solver, before the plan is shown to anyone. If it fails, you have found a mistake before your customer did.
+
+*A price list.* "One more machining hour is worth up to 10 USD this week. One more assembly hour is worth up to 20 USD. There is no point in buying casings." Write "up to", because that is what the theorem says for any amount. A manager who can buy overtime for 15 USD an hour now knows which kind.
+
+*A useful message when nothing works.* A solver that says "infeasible" leaves the user alone with all their data. The multipliers name the limits that contradict each other and how they add up:
+
+> This order cannot be made this week. 30 valves and 30 pumps need 90 hours of assembly, and there are 80. The machining hours have nothing to do with it.
+
+Only limits whose multiplier is not zero belong in this message. The user can change one of them, and everything else stays out of the way. One caution: there may be a second contradiction behind the first, so solve again after every change.
+
+## At the whiteboard
+
+If someone asks you to explain duality, start with the question that it answers.
+
+"I have a plan that earns 2,600. How do I prove that nothing earns more? I take the limits, multiply each by a number that is not negative, and add them up. If the sum is at least as large as the profit in every product, the right side is a ceiling for the profit. The dual is the search for the multipliers with the lowest ceiling. Weak duality says that every ceiling is above every plan. Strong duality says that the lowest ceiling and the best plan meet. The multipliers are prices: what one more unit of each resource is worth."
+
+Then expect questions like these.
+
+*Why is the dual of a maximization a minimization?* Because we look for the lowest ceiling. A high ceiling is easy to find and says little.
+
+*What is a certificate of infeasibility?* Multipliers that add up the limits to a false statement such as $0 \le -10$. Farkas' lemma says that there always is one if no plan exists. Checking it takes a few multiplications.
+
+*The shadow price of a resource is zero. What does that tell you?* More of it would not help. It does not tell you that some of it is left over, because a limit can be used up and still have the price zero. The other direction is sure: if some is left over, the price is zero.
+
+*How do you find the prices if you only have the plan?* With complementary slackness. Every limit with something left over has the price zero, and every product that is made earns exactly what its resources cost. Solve these equations, and then check the signs and the products that are not made.
+
+*Does strong duality hold for every optimization problem?* No. It holds for linear programs with a feasible primal and dual. For convex problems it needs an extra condition, and <Ref to="NLP-07" /> shows how prices appear there. For problems with whole numbers there is usually a gap.
+
+## What to remember
 
 <ChapterSummary>
-- The **Dual** prices scarce resources; **Strong Duality** closes the primal-dual gap to zero.
-- **Complementary Slackness** states that non-binding resources have zero shadow price.
+- Multiply the limits, add them up, and you have a bound that holds for every plan. The dual looks for the best such bound.
+- The signs in the dual have two reasons: a multiplier may not turn its limit the wrong way, and the sum must stay on the right side of the objective for every value that a variable may take.
+- Weak duality: every feasible price list gives a ceiling for every plan. Equal values prove that both are optimal.
+- Strong duality: if both problems have feasible points, the best values are equal. The simplex method delivers the prices with the plan.
+- Farkas' lemma: if limits contradict each other, some multipliers add them up to a false statement.
+- Complementary slackness: what is left over has no price, and what is made earns its full cost.
+- The sign of a price depends on the solver. Test it with a problem you know.
 </ChapterSummary>
-
-<QuickCheck
-  question="If Primal LP is unbounded (optimal value = +infinity), what MUST be true about its Dual LP?"
-  options={[
-    "The Dual is also unbounded",
-    "The Dual is infeasible (empty feasible set)",
-    "The Dual has multiple optima",
-  ]}
-  correctIndex={1}
-  explanation="By Weak Duality, any dual feasible y gives an upper bound b^T y >= c^T x for all primal x. If c^T x -> +infinity, no such y can exist!"
-/>
 
 ## Exercises
 
-<Exercise label="construct-dual" level="Beginner" title="Constructing the Dual">
-Write the Dual of $\max \; 3x_1 + 5x_2$ s.t. $x_1 + 2x_2 \le 10$, $4x_1 + x_2 \le 12$, $x_1, x_2 \ge 0$.
+<Exercise label="two-products" level="Beginner" title="Write a dual and close the gap">
+Take the problem of maximizing $3x_1 + 5x_2$ subject to $x_1 + 2x_2 \le 10$, $4x_1 + x_2 \le 12$ and $x_1, x_2 \ge 0$.
+
+1. Write its dual.
+2. What do the prices $(3, 1)$ prove? And the plan $(1, 4)$?
+3. The best plan makes both products and uses both resources up. Find it, and prove that it is optimal.
+
 <ExpandableSolution>
+*Part 1.* Both limits have $\le$ in a maximization, so both prices are zero or more. Both variables are zero or more, so each product must cost at least what it brings:
 
-#### 1. Intuition & Economic Meaning
-Suppose a competitor offers to rent your $10$ units of Resource 1 and $12$ units of Resource 2 at shadow prices $y_1$ and $y_2$. To convince you to shut down production, the imputed resource rent of making $1$ unit of Product 1 ($y_1 + 4y_2$) must be at least its $3\text{ USD}$ profit, and the rent for Product 2 ($2y_1 + y_2$) must be at least $5\text{ USD}$. The competitor minimizes total rent $10y_1 + 12y_2$.
+$$
+\begin{aligned}
+\text{minimize } & 10y_1 + 12y_2 \\
+\text{subject to } & y_1 + 4y_2 \ge 3 \\
+& 2y_1 + y_2 \ge 5 \\
+& y_1, y_2 \ge 0
+\end{aligned}
+$$
 
-#### 2. Symbols & Units
-- Primal variables: $x_1, x_2 \ge 0$ (product quantities, in units); objective profits $c = [3, 5]^T$ ($\text{USD/unit}$); resource limits $b = [10, 12]^T$ (resource units).
-- Dual variables: $y_1, y_2 \ge 0$ (shadow prices / rental rates, in $\text{USD}$ per unit of Resource 1 and Resource 2).
+*Part 2.* At the prices $(3, 1)$ the first product costs $3 + 4 = 7$ and the second $6 + 1 = 7$. Both are enough, so the prices are allowed, and no plan is worth more than $30 + 12 = 42$. The plan $(1, 4)$ uses $1 + 8 = 9$ of the first resource and $4 + 4 = 8$ of the second. It fits and is worth $3 + 20 = 23$. So the best value lies between 23 and 42.
 
-#### 3. Step-by-Step Dual Construction
-1. **Identify Primal matrices ($A, b, c$) from $\max \; c^T x$ s.t. $Ax \le b, \; x \ge 0$:**
-   $$A = \begin{bmatrix} 1 & 2 \\ 4 & 1 \end{bmatrix}, \qquad b = \begin{bmatrix} 10 \\ 12 \end{bmatrix}, \qquad c = \begin{bmatrix} 3 \\ 5 \end{bmatrix}.$$
-2. **Transpose $A$ and swap $b \leftrightarrow c$:**
-   $$A^T = \begin{bmatrix} 1 & 4 \\ 2 & 1 \end{bmatrix}.$$
-3. **Write the Dual LP ($\min \; b^T y$ s.t. $A^T y \ge c, \; y \ge 0$):**
-   $$\min_{y_1, y_2 \ge 0} \; W = 10y_1 + 12y_2$$
-   subject to:
-   $$y_1 + 4y_2 \ge 3 \quad (\text{from column } x_1)$$
-   $$2y_1 + y_2 \ge 5 \quad (\text{from column } x_2)$$
-   $$y_1, y_2 \ge 0.$$
-
-#### 4. Verification
-- **Dimension check:** $2$ primal $\le$ rows $\implies 2$ non-negative dual variables ($y_1, y_2 \ge 0$); $2$ non-negative primal variables $\implies 2$ $\ge$ dual constraints.
-- **Units check:** $(10\text{ R}_1\text{ units})(y_1\text{ USD/R}_1\text{ unit}) + (12\text{ R}_2\text{ units})(y_2\text{ USD/R}_2\text{ unit})$ has units of $\text{USD}$, matching the primal objective!
-
+*Part 3.* If both resources are used up, $x_1 + 2x_2 = 10$ and $4x_1 + x_2 = 12$. This gives $x_1 = 2$ and $x_2 = 4$, with the value $6 + 20 = 26$. Both products are made, so both limits of the dual hold with equality: $y_1 + 4y_2 = 3$ and $2y_1 + y_2 = 5$. This gives $y_1 = 17/7$ and $y_2 = 1/7$. Neither is negative, so they are allowed. The bill is $170/7 + 12/7 = 182/7 = 26$. It equals the value of the plan, so both are optimal.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Weak Duality Bound Check">
-In <Ref to="#construct-dual" />, test primal $x = (2, 4)$ and dual $y = (3, 1)$. Are both feasible, and what bound interval do they prove for $Z^*$?
+<Exercise level="Intermediate" title="All the signs at once">
+Write the dual of this problem, and give the reason for each sign:
+
+$$
+\begin{aligned}
+\text{minimize } & 5x_1 + 2x_2 - x_3 \\
+\text{subject to } & x_1 + x_2 \ge 4 \\
+& x_1 - x_3 = 2 \\
+& x_2 + x_3 \le 6 \\
+& x_1, x_2 \ge 0, \quad x_3 \text{ any number}
+\end{aligned}
+$$
+
+Then show that $x = (0, 4, -2)$ is optimal.
+
 <ExpandableSolution>
+A minimization needs a floor, so the sum of the limits must have the form "something $\ge$ a number".
 
-#### 1. Intuition & Economic Meaning
-Every feasible production plan $x$ proves we can earn at least $Z(x)$, placing a **lower bound** on $Z^*$. Every feasible dual price vector $y$ values the workshop's resources at $W(y)$ while dominating every product's margin ($A^T y \ge c$), placing an **upper bound** on $Z^*$. By Weak Duality, any feasible pair $(x, y)$ sandwiches the true optimum inside $[Z(x), W(y)]$.
+- The first limit has $\ge$ already, so $y_1 \ge 0$.
+- The second is an equation, so $y_2$ may be any number.
+- The third has $\le$ and must be turned around, so $y_3 \le 0$.
+- The variables $x_1$ and $x_2$ are zero or more, so their factors in the sum may be at most 5 and 2.
+- The variable $x_3$ may be anything, so its factor must be exactly $-1$.
 
-#### 2. Symbols & Units
-- Primal candidate $x = [2, 4]^T$, primal profit $Z = 3x_1 + 5x_2$; primal slacks $s_1, s_2$.
-- Dual candidate $y = [3, 1]^T$, dual value $W = 10y_1 + 12y_2$; dual surpluses $e_1^d, e_2^d$.
+$$
+\begin{aligned}
+\text{maximize } & 4y_1 + 2y_2 + 6y_3 \\
+\text{subject to } & y_1 + y_2 \le 5 \\
+& y_1 + y_3 \le 2 \\
+& -y_2 + y_3 = -1 \\
+& y_1 \ge 0, \quad y_2 \text{ any number}, \quad y_3 \le 0
+\end{aligned}
+$$
 
-#### 3. Step-by-Step Feasibility & Bound Calculations
-1. **Check Primal feasibility and value at $x = (2, 4)$:**
-   - Constraint 1: $2 + 2(4) = 10 \le 10$ ($s_1 = 0 \ge 0$).
-   - Constraint 2: $4(2) + 4 = 12 \le 12$ ($s_2 = 0 \ge 0$).
-   - Non-negativity: $x_1 = 2 \ge 0, \; x_2 = 4 \ge 0$. Hence $x$ is **primal feasible**.
-   - Primal objective: $Z(2, 4) = 3(2) + 5(4) = 6 + 20 = 26$.
-2. **Check Dual feasibility and value at $y = (3, 1)$:**
-   - Constraint 1: $3 + 4(1) = 7 \ge 3$ ($e_1^d = 4 \ge 0$).
-   - Constraint 2: $2(3) + 1 = 7 \ge 5$ ($e_2^d = 2 \ge 0$).
-   - Non-negativity: $y_1 = 3 \ge 0, \; y_2 = 1 \ge 0$. Hence $y$ is **dual feasible**.
-   - Dual objective: $W(3, 1) = 10(3) + 12(1) = 30 + 12 = 42$.
-3. **Apply Weak Duality ($c^T x \le Z^* \le b^T y$):**
-   $$26 \le Z^* \le 42.$$
+*The plan.* It fits: $0 + 4 = 4$, $0 + 2 = 2$ and $4 - 2 = 2 \le 6$. Its cost is $8 + 2 = 10$.
 
-#### 4. Verification
-Check the intermediate term $y^T A x$ in <Ref to="#duality" /> ($c^T x \le y^T A x \le b^T y$):
-$$y^T (Ax) = \begin{bmatrix} 3 & 1 \end{bmatrix} \begin{bmatrix} 10 \\ 12 \end{bmatrix} = 42, \qquad (A^T y)^T x = \begin{bmatrix} 7 & 7 \end{bmatrix} \begin{bmatrix} 2 \\ 4 \end{bmatrix} = 42,$$
-confirming $26 \le 42 \le 42$ with a duality gap of $42 - 26 = 16$.
-
+*The prices.* The third limit is not reached, so $y_3 = 0$. The equation for $x_3$ then gives $y_2 = 1$. Since $x_2$ is positive, its limit holds with equality, so $y_1 = 2$. Check the rest: $y_1 + y_2 = 3 \le 5$, and the signs are right. The floor is $8 + 2 + 0 = 10$, equal to the cost. So the plan is optimal.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Dual of the Dual">
-Take the dual of $\min \; b^T y$ s.t. $A^T y \ge c, y \ge 0$. What do you get?
+<Exercise level="Intermediate" title="Test a plan without solving">
+Apex can also make manifolds. A manifold earns 60 USD and needs 2 hours of machining, 2 hours of assembly and 1 hour on a test bench. A valve also needs 1 hour on the bench, and a pump needs none. The bench is free for 30 hours. The other data are as in this chapter. Somebody proposes 10 pumps and 30 manifolds. Is that optimal? If not, what should change?
+
 <ExpandableSolution>
+The plan earns 500 + 1,800 = 2,300 USD. It uses 10 + 60 = 70 machining hours, 20 + 60 = 80 assembly hours and 30 bench hours. So 30 machining hours are left, and $y_1 = 0$.
 
-#### 1. Intuition & Algebraic Meaning
-Just like taking the transpose of a matrix twice returns the original matrix ($(A^T)^T = A$), **duality is an involution**: taking the dual of the Dual returns the exact original Primal! Economically, if the Dual asks *"What minimum resource prices cover every product's profit?"*, dualizing that Dual asks *"What product mix maximizes profit within the resource caps?"*—bringing us right back to the workshop's production LP.
+Pumps are made, so $2y_2 = 50$ and $y_2 = 25$. Manifolds are made, so $2y_2 + y_3 = 60$ and $y_3 = 10$.
 
-#### 2. Symbols & Units
-- Dual vector $y \in \mathbb{R}^m_{\ge 0}$; second-dual vector $x \in \mathbb{R}^n_{\ge 0}$; matrix $A \in \mathbb{R}^{m \times n}$, $b \in \mathbb{R}^m$, $c \in \mathbb{R}^n$.
+Now test the product that is not made. A valve costs $25 + 10 = 35$ USD at these prices and brings 40 USD. The prices are not allowed. They are the only prices that fit this plan, so the plan is not optimal.
 
-#### 3. Step-by-Step Dualization
-1. **Start with the Dual LP:**
-   $$\min_{y \ge 0} \; b^T y \quad \text{s.t.} \quad A^T y \ge c.$$
-2. **Rewrite it in standard primal $\max \le$ form** by negating the objective and multiplying the constraints by $-1$:
-   $$-\max_{y \ge 0} \; (-b)^T y \quad \text{s.t.} \quad (-A^T) y \le -c.$$
-   Here $\tilde{c} = -b$, $\tilde{A} = -A^T$, and $\tilde{b} = -c$.
-3. **Apply the Dual rule ($\max \tilde{c}^T y \text{ s.t. } \tilde{A}y \le \tilde{b}, y \ge 0 \longleftrightarrow \min \tilde{b}^T x \text{ s.t. } \tilde{A}^T x \ge \tilde{c}, x \ge 0$)** while keeping the outer minus sign:
-   $$-\min_{x \ge 0} \; (-c)^T x \quad \text{s.t.} \quad (-A^T)^T x \ge -b.$$
-4. **Simplify using $(-A^T)^T = -A$:**
-   Multiply the constraint by $-1$ (flipping $\ge$ to $\le$) and absorb $-\min(-c^T x) = \max(c^T x)$:
-   $$\max_{x \ge 0} \; c^T x \quad \text{s.t.} \quad Ax \le b.$$
-   This is the **exact original Primal LP**!
-
-#### 4. Verification
-Check matrix dimensions and signs: $A^T$ is $n \times m$, so $(A^T)^T = A$ returns to $m \times n$; $x \in \mathbb{R}^n_{\ge 0}$ matches the $n$ rows of $A^T y \ge c$; and Weak Duality gives $c^T x \le b^T y$ from both directions.
-
+The test also says what to do: a valve earns 5 USD more than its hours are worth in this plan, so valves should be made. This is the reduced cost of the valve, and it is where the simplex method would go next. It ends at 30 valves and 25 pumps for 2,450 USD, as <Ref to="LP-05" /> shows.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Complementary Slackness Verification">
-For <Ref to="#construct-dual" />, check whether $x^* = (2, 4)$ is optimal by solving for $y^*$ via Complementary Slackness.
+<Exercise level="Intermediate" title="Prove that it cannot be done">
+Show that no numbers $x_1$ and $x_2$ satisfy
+
+$$
+\begin{aligned}
+x_1 + x_2 &\ge 12 \\
+2x_1 + x_2 &\le 14 \\
+x_2 &\le 8
+\end{aligned}
+$$
+
+by finding multipliers. Then say by how much the 14 has to grow before there is a solution.
+
 <ExpandableSolution>
+Write the first limit as $-x_1 - x_2 \le -12$ and call the multipliers $y_1, y_2, y_3 \ge 0$. The factors of the variables must vanish:
 
-#### 1. Intuition & Economic Meaning
-Complementary Slackness is a sharp shortcut for testing optimality without re-running Simplex. If $x^* = (2, 4)$ is truly optimal, then because **both** products are produced in strictly positive quantities ($x_1^* > 0$ and $x_2^* > 0$), *neither* product can lose money against its shadow resource cost ($a_{\cdot j}^T y^* - c_j = 0$). That forces both dual inequalities to be exact equations, locking in a unique candidate $y^*$. If that $y^*$ satisfies $y^* \ge 0$, Strong Duality immediately certifies optimality!
+$$
+\begin{aligned}
+-y_1 + 2y_2 &= 0 \\
+-y_1 + y_2 + y_3 &= 0
+\end{aligned}
+$$
 
-#### 2. Symbols & Units
-- Primal candidate $x^* = [2, 4]^T$, slacks $s_1, s_2$.
-- Dual shadow prices $y_1^*, y_2^*$ ($\text{USD}$ per unit of Resource 1 and Resource 2); dual surpluses $e_1^d = y_1^* + 4y_2^* - 3$ and $e_2^d = 2y_1^* + y_2^* - 5$.
+With $y_2 = 1$ this gives $y_1 = 2$ and $y_3 = 1$. The right sides add up to $-24 + 14 + 8 = -2$. So the limits together say $0 \le -2$, and there is no solution.
 
-#### 3. Step-by-Step Complementary Slackness Solve
-1. **Verify Primal feasibility at $x^* = (2, 4)$:**
-   $s_1 = 10 - (2 + 2(4)) = 0$, $s_2 = 12 - (4(2) + 4) = 0$, and $x_1^* = 2 > 0, \; x_2^* = 4 > 0$ (feasible).
-2. **Apply $x_j^*(a_{\cdot j}^T y^* - c_j) = 0$:**
-   Since $x_1^* > 0$ and $x_2^* > 0$, both dual constraints must hold with equality:
-   $$y_1^* + 4y_2^* = 3 \qquad (1)$$
-   $$2y_1^* + y_2^* = 5 \qquad (2)$$
-3. **Solve the $2 \times 2$ linear system:**
-   Multiply Eq. (2) by $4$: $8y_1^* + 4y_2^* = 20$. Subtract Eq. (1):
-   $$(8y_1^* + 4y_2^*) - (y_1^* + 4y_2^*) = 20 - 3 \implies 7y_1^* = 17 \implies y_1^* = \frac{17}{7}.$$
-   Substitute back into Eq. (2):
-   $$2\left(\frac{17}{7}\right) + y_2^* = 5 \implies y_2^* = \frac{35}{7} - \frac{34}{7} = \frac{1}{7}.$$
-4. **Check Dual feasibility:** Both $y_1^* = \frac{17}{7} \ge 0$ and $y_2^* = \frac{1}{7} \ge 0$ hold!
-
-#### 4. Verification (Strong Duality & All CS Products)
-- **Primal objective:** $c^T x^* = 3(2) + 5(4) = 6 + 20 = 26$.
-- **Dual objective:** $b^T y^* = 10\left(\frac{17}{7}\right) + 12\left(\frac{1}{7}\right) = \frac{170 + 12}{7} = \frac{182}{7} = 26$.
-- **All four CS products:** $y_1^* s_1 = \frac{17}{7}(0) = 0$, $y_2^* s_2 = \frac{1}{7}(0) = 0$, $x_1^* e_1^d = 2\left(\frac{17}{7} + \frac{4}{7} - 3\right) = 0$, and $x_2^* e_2^d = 4\left(\frac{34}{7} + \frac{1}{7} - 5\right) = 0$.
-Since $x^*$ is primal feasible, $y^*$ is dual feasible, and $c^T x^* = b^T y^* = 26$, **$x^* = (2, 4)$ is certified optimal!**
-
+If the 14 is replaced by $b$, the sum says $0 \le b - 16$. That is false for every $b$ below 16. For $b = 16$ the point $x_1 = 4$, $x_2 = 8$ satisfies all three limits. So the 14 has to grow by 2. The proof did not only say that the limits contradict each other, it also measured by how much.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Both Primal and Dual Infeasible">
-Construct a tiny 2-variable LP where *both* the Primal and its Dual are infeasible.
+<Exercise level="Advanced" title="Two players and one value">
+Two players each choose a row or a column of a matrix $M$, at the same time. The entry $M_{ij}$ is what the column player then pays the row player. The row player chooses row $i$ with probability $p_i$ and wants the best payment that is safe whatever the other does. The column player chooses column $j$ with probability $q_j$ and wants to pay as little as possible in the worst case.
+
+1. Write both wishes as linear programs.
+2. Show that they are duals of each other. What does strong duality say about the game?
+3. Find the best probabilities for the matrix with the rows $(3, -1)$ and $(-2, 1)$.
+
 <ExpandableSolution>
+*Part 1.* The row player looks for the largest $v$ such that every column gives at least $v$ on average:
 
-#### 1. Intuition & Geometric Meaning
-Weak Duality rules out (both finite with a gap) and (one unbounded, the other feasible), leaving four possible Primal–Dual outcomes—including the subtle case where **both** Primal and Dual are infeasible! To build one, we craft a primal system of two parallel constraints separated by an impossible gap ($x_2 \ge x_1 + 1$ and $x_2 \le x_1 - 1$) using a **symmetric** matrix $A = A^T$ so the Dual inherits the exact same self-contradiction.
+$$
+\begin{aligned}
+\text{maximize } & v \\
+\text{subject to } & v - \sum_i p_i M_{ij} \le 0 \quad \text{for every column } j \\
+& \sum_i p_i = 1, \quad p \ge 0, \quad v \text{ any number}
+\end{aligned}
+$$
 
-#### 2. Symbols & Units
-- Primal variables $x_1, x_2 \ge 0$; Dual variables $y_1, y_2 \ge 0$.
-- Symmetric constraint matrix $A = \begin{bmatrix} 1 & -1 \\ -1 & 1 \end{bmatrix}$, RHS $b = \begin{bmatrix} -1 \\ -1 \end{bmatrix}$, objective $c = \begin{bmatrix} 1 \\ 1 \end{bmatrix}$.
+The column player looks for the smallest $w$ such that every row pays at most $w$ on average:
 
-#### 3. Step-by-Step Construction & Proof
-1. **Primal LP:**
-   $$\max_{x_1, x_2 \ge 0} \; x_1 + x_2 \quad \text{s.t.} \quad x_1 - x_2 \le -1, \quad -x_1 + x_2 \le -1.$$
-   **Primal Infeasibility:** Add both inequalities directly:
-   $$(x_1 - x_2) + (-x_1 + x_2) \le (-1) + (-1) \implies 0 \le -2,$$
-   a contradiction! Thus the Primal feasible set is empty.
-2. **Construct the Dual LP ($\min \; b^T y$ s.t. $A^T y \ge c, \; y \ge 0$):**
-   Because $A^T = \begin{bmatrix} 1 & -1 \\ -1 & 1 \end{bmatrix}$, the Dual is:
-   $$\min_{y_1, y_2 \ge 0} \; -y_1 - y_2 \quad \text{s.t.} \quad y_1 - y_2 \ge 1, \quad -y_1 + y_2 \ge 1.$$
-3. **Dual Infeasibility:** Add both dual inequalities directly:
-   $$(y_1 - y_2) + (-y_1 + y_2) \ge 1 + 1 \implies 0 \ge 2,$$
-   a contradiction! Thus the Dual feasible set is also empty.
+$$
+\begin{aligned}
+\text{minimize } & w \\
+\text{subject to } & w - \sum_j M_{ij} q_j \ge 0 \quad \text{for every row } i \\
+& \sum_j q_j = 1, \quad q \ge 0, \quad w \text{ any number}
+\end{aligned}
+$$
 
-#### 4. Verification
-Notice that $0 \le -2$ and $0 \ge 2$ hold unconditionally (even before imposing $x \ge 0$ or $y \ge 0$), and the dualization signs strictly follow $\max c^T x$ s.t. $Ax \le b, x \ge 0 \longleftrightarrow \min b^T y$ s.t. $A^T y \ge c, y \ge 0$. Hence **both** Primal and Dual are provably infeasible.
+*Part 2.* Take the dual of the first problem, with a multiplier $q_j \ge 0$ for each column and a multiplier $w$ of any sign for the equation. The right sides are zero for the columns and one for the equation, so the objective is to minimize $w$. The variable $v$ may be anything, so its factor must be exactly one: $\sum_j q_j = 1$. Each $p_i$ is zero or more and does not appear in the objective, so its factor must be at least zero: $w - \sum_j M_{ij} q_j \ge 0$. That is the second problem.
 
+Both have feasible points: choose any probabilities, then a $v$ that is small enough and a $w$ that is large enough. So by strong duality both have optimal solutions with the same value. There is one number that the row player can be sure to get and the column player can be sure not to exceed. This is von Neumann's minimax theorem<Cite source="minimax-theorem" />, and <Ref to="GAM-04" /> builds on it.
+
+*Part 3.* If the row player takes the first row with probability $p$, the columns pay $3p - 2(1 - p) = 5p - 2$ and $-p + (1 - p) = 1 - 2p$. The smaller of the two is largest where they are equal, at $p = 3/7$, and both are then $1/7$. If the column player takes the first column with probability $q$, the rows pay $3q - (1 - q) = 4q - 1$ and $-2q + (1 - q) = 1 - 3q$. They are equal at $q = 2/7$, and both are $1/7$. The two values agree, so both choices are optimal. The game favors the row player by $1/7$ in each round.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+<Ref to="LP-09" /> continues with the prices: how far they hold, what happens when they are not unique, and how to explain them. <Ref to="LP-10" /> uses the table of the six bases from the other end and derives the dual simplex method. In <Ref to="BIG-01" /> the prices decide which part of a huge model has to be looked at. <Ref to="NET-01" /> has one of the most beautiful pairs of dual problems, a flow and the bottleneck that limits it.
+
+For another view of the same material:
+
+- Jeff Erickson's chapter<Cite source="erickson-duality" /> begins with graphs and shows the dual of a shortest path. It also explains the prices as the forces on a marble that rests in a corner.
+- Lecture notes from Princeton<Cite source="ahmadi-2017" /> prove Farkas' lemma with a separating plane and get strong duality from it in two pages.
+- Kevin Wayne's slides<Cite source="wayne-duality" /> list what else follows from duality, such as the theorem on flows and cuts.
+- Bernhard von Stengel's paper<Cite source="von-stengel-2024" /> is for readers who want the exact relation between games and linear programs, with its history.
