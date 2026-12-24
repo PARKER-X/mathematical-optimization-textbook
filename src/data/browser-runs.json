@@ -449,6 +449,34 @@
         "pulp"
       ]
     },
+    "standard-form-and-canonical-form/all_bases.py": {
+      "of": "aca6026fde44e9ec",
+      "needs": [
+        "numpy"
+      ]
+    },
+    "standard-form-and-canonical-form/forgotten_sign.py": {
+      "of": "803a7cb71e9d4dac",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "standard-form-and-canonical-form/highs_form.py": {
+      "of": "fc48875830db86ad",
+      "needs": [
+        "highspy"
+      ]
+    },
+    "standard-form-and-canonical-form/standard_form.py": {
+      "of": "474f82f0692bd60b",
+      "needs": [
+        "numpy"
+      ]
+    },
+    "standard-form-and-canonical-form/to_corner.py": {
+      "of": "f85f838b1fb78b46",
+      "needs": []
+    },
     "stochastic-and-robust-optimization/stochastic_and_robust.py": {
       "of": "c17022453500f8de",
       "needs": [

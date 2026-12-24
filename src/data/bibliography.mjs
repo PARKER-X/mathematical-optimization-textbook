@@ -50,6 +50,8 @@ export const SOURCES = {
   "shamir-1987": { by: "Ron Shamir", title: "The Efficiency of the Simplex Method: A Survey", in: "Management Science 33(3), 301–334", year: 1987, doi: "10.1287/mnsc.33.3.301", read: "abstract" },
   "vanderbei-307": { by: "Robert Vanderbei", title: "ORF 307, Lecture 4: Degeneracy", from: "Princeton University", year: 2018, url: "https://vanderbei.princeton.edu/307/lectures/lec4_show.pdf", read: "text" },
   "burke-407": { by: "James V. Burke", title: "Solving LPs: The Simplex Algorithm of George Dantzig", from: "notes for Math 407, University of Washington", url: "https://sites.math.washington.edu/~burke/crs/407/notes/section2.pdf", read: "page", seen: "2026-12-23" },
+  "burke-407-forms": { by: "James V. Burke", title: "Introduction", from: "notes for Math 407, University of Washington", url: "https://sites.math.washington.edu/~burke/crs/407/notes/section1.pdf", read: "page", seen: "2026-12-24" },
+  "bradley-hax-magnanti-2": { by: "Stephen P. Bradley, Arnoldo C. Hax and Thomas L. Magnanti", title: "Applied Mathematical Programming, Chapter 2: Solving Linear Programs", from: "Massachusetts Institute of Technology", url: "https://web.mit.edu/15.053/www/AMP-Chapter-02.pdf", read: "page", seen: "2026-12-24" },
   "erickson-simplex": { by: "Jeff Erickson", title: "Linear Programming Algorithms", from: "lecture notes on algorithms, University of Illinois", url: "https://jeffe.cs.illinois.edu/teaching/algorithms/notes/I-simplex.pdf", read: "page", seen: "2026-12-23" },
   "farkas-1902": { by: "Julius Farkas", title: "Theorie der einfachen Ungleichungen", in: "Journal für die reine und angewandte Mathematik 124, 1–27", year: 1902, doi: "10.1515/crll.1902.124.1", read: "record" },
   "erickson-duality": { by: "Jeff Erickson", title: "Linear Programming", from: "lecture notes on algorithms, University of Illinois", url: "https://jeffe.cs.illinois.edu/teaching/algorithms/notes/H-lp.pdf", read: "page", seen: "2026-12-24" },
@@ -65,6 +67,8 @@ export const SOURCES = {
   "harris-1973": { by: "Paula M. J. Harris", title: "Pivot selection methods of the Devex LP code", in: "Mathematical Programming 5(1), 1–28", year: 1973, doi: "10.1007/BF01580108", read: "record" },
   "forrest-goldfarb-1992": { by: "John J. Forrest and Donald Goldfarb", title: "Steepest-edge simplex algorithms for linear programming", in: "Mathematical Programming 57(1–3), 341–374", year: 1992, doi: "10.1007/BF01581089", read: "record" },
   "andersen-1995": { by: "Erling D. Andersen and Knud D. Andersen", title: "Presolving in linear programming", in: "Mathematical Programming 71(2), 221–245", year: 1995, doi: "10.1007/BF01586000", read: "record" },
+  "highs-lp-class": { by: "HiGHS", title: "HighsLp", from: "HiGHS documentation", url: "https://ergo-code.github.io/HiGHS/dev/structures/classes/HighsLp/", read: "page", seen: "2026-12-24" },
+  "highs-terminology": { by: "HiGHS", title: "Terminology", from: "HiGHS documentation", url: "https://ergo-code.github.io/HiGHS/dev/terminology/", read: "page", seen: "2026-12-24" },
   "highs-solvers": { by: "HiGHS", title: "Solvers", from: "HiGHS documentation", url: "https://ergo-code.github.io/HiGHS/dev/solvers/", read: "page", seen: "2026-12-23" },
   "highs-options": { by: "HiGHS", title: "List of options", from: "HiGHS documentation", url: "https://ergo-code.github.io/HiGHS/stable/options/definitions/", read: "page", seen: "2026-12-23" },
   "highs-iis": { by: "HiGHS", title: "Advanced features", from: "HiGHS documentation", url: "https://ergo-code.github.io/HiGHS/dev/guide/advanced/", read: "page", seen: "2026-12-23" },
@@ -186,6 +190,7 @@ export const SOURCES = {
   "pyomo-license": { by: "Pyomo", title: "Licence", from: "GitHub", url: "https://github.com/Pyomo/pyomo/blob/main/LICENSE.md", read: "page", seen: "2026-12-23" },
   "cvxpy-license": { by: "CVXPY", title: "Licence (Apache 2.0)", from: "GitHub", url: "https://github.com/cvxpy/cvxpy/blob/master/LICENSE", read: "page", seen: "2026-12-23" },
   "cvxpy-solvers": { by: "CVXPY", title: "Solver Features", from: "CVXPY documentation", url: "https://www.cvxpy.org/tutorial/solvers/index.html", read: "page", seen: "2026-12-23" },
+  "scipy-linprog": { by: "SciPy", title: "linprog", from: "SciPy documentation", url: "https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.linprog.html", read: "page", seen: "2026-12-24" },
   "scipy-highs": { by: "SciPy", title: "linprog(method='highs')", from: "SciPy documentation", url: "https://docs.scipy.org/doc/scipy/reference/optimize.linprog-highs.html", read: "page", seen: "2026-12-23" },
 
   // Running a service

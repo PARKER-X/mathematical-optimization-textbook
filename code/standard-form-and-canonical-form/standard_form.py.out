@@ -1,0 +1,5 @@
+# Saved by "npm run code". Do not edit. 474f82f0692bd60b
+costs    [40. 50. -8.  8.  0.]  plus 500.0
+equation [ 2.  1. -1.  1.  0.]  = 90.0
+equation [1. 2. 0. 0. 1.]  = 60.0
+the point (60, 0, 30, 0, 0) means [60.0, 10.0, 30.0]

@@ -1,0 +1,12 @@
+# Saved by "npm run code". Do not edit. aca6026fde44e9ec
+valves and pumps over 10         [40. 10.]  worth 2,600
+valves and hours in              [60. 30.]  worth 2,660
+valves and hours out             [ 60. -30.]  not possible
+valves and idle assembly         [45. 15.]  worth 2,300
+pumps over 10 and hours in       [ 30. -60.]  not possible
+pumps over 10 and hours out      [30. 60.]  worth 2,480
+pumps over 10 and idle assembly  [  90. -120.]  not possible
+hours in and hours out           no basis, the columns depend on each other
+hours in and idle assembly       [-90.  60.]  not possible
+hours out and idle assembly      [90. 60.]  worth 1,220
+best: [60.0, 10.0, 30.0] for 2660.0
