@@ -64,7 +64,10 @@ A box holds 7 kg. Four items can go in, each once:
 Take the items one after the other. The stage is the item, and the state is the room $w$. Let $V(i, w)$ be the best value with the first $i$ items and the room $w$. For the item $i$ there are only two choices:
 
 $$
-V(i, w) = \max \big( \underbrace{V(i-1, w)}_{\text{leave it}},\; \underbrace{v_i + V(i-1, w - w_i)}_{\text{take it}} \big).
+\begin{aligned}
+V(i, w) = \max \big( & \underbrace{V(i-1, w)}_{\text{leave it}}, \\
+& \underbrace{v_i + V(i-1, w - w_i)}_{\text{take it}} \big).
+\end{aligned}
 $$
 
 If the item is too heavy, only the first one is possible. Both numbers stand in the row above. Try it:
@@ -212,7 +215,10 @@ $$
 The more time you have, the more you may demand. And the rule is as simple as a rule can be: one limit for each day. In the equation, only one thing is new. Instead of the value of *the* next state, it takes the *average* over all next states:
 
 $$
-V_t(s) = \max_a \Big( r(s, a) + \sum_{s'} p(s' \mid s, a)\, V_{t+1}(s') \Big).
+\begin{aligned}
+V_t(s) = \max_a \Big( & r(s, a) \; + \\
+& \sum_{s'} p(s' \mid s, a)\, V_{t+1}(s') \Big).
+\end{aligned}
 $$
 
 *Now the direction matters.* Without chance, you can go forward or backward. With chance, only backward works. Going forward, you would have to say "I will be in state 3 tomorrow", and you do not know that.

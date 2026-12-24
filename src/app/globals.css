@@ -97,6 +97,13 @@ body {
   white-space: nowrap;
 }
 
+/* Long formulas fit on a narrow phone */
+@media screen and (max-width: 480px) {
+  .katex-display > .katex {
+    font-size: 1.08em;
+  }
+}
+
 /* A heading in capitals must not turn the x of a formula into X */
 .katex {
   text-transform: none;

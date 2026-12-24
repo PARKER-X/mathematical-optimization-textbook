@@ -23,7 +23,7 @@ says("All # start on trial. After one month, there are # on trial, # paying and 
 says("half of the #, and # of the #. That is $# + # = #$", 500, 0.2, 100, 250, 20, 1000 * (P @ P)[0, 0])
 says("#% trial, #% paying and #% at risk", *(round(100 * p, 1) for p in pi)), given("A thousand paying", "the example")
 assert abs(np.linalg.matrix_power(P, 10) - pi).max() < 5e-4
-says("half of them stay, and # of those at risk", 0.2), says(r"\pi_T = #\, \pi_T + #\, \pi_R \quad\Rightarrow\quad \pi_R = #\, \pi_T", 0.5, 0.2, 0.5 / 0.2), says("*Paying:* # of them stay", 0.8)
+says("half of them stay, and # of those at risk", 0.2), says(r"\pi_T &= #\, \pi_T + #\, \pi_R, \\ \pi_R &= #\, \pi_T", 0.5, 0.2, 0.5 / 0.2), says("*Paying:* # of them stay", 0.8)
 says(r"\pi_P &= #\, \pi_T + #\, \pi_P + #\, \pi_R \\ #\, \pi_P &= #\, \pi_T + #\, \pi_T = #\, \pi_T \\ \pi_P &= #\, \pi_T", 0.4, 0.8, 0.3, 0.2, 0.4, 0.3 * 2.5, 1.15, 1.15 / 0.2)
 says(r"$(# + # + #)\, \pi_T = #\, \pi_T = #$. So $\pi_T = #$, $\pi_P = #$ and $\pi_R = #$", 1, 5.75, 2.5, 9.25, 1, *pi.round(3))
 two = (P @ P)[:, 1].min()
@@ -48,7 +48,7 @@ assert arrivals[-2].startswith("average gap: 20.0") and arrivals[-1].startswith(
 
 # The formula for the wait
 
-given(r"W = \frac{R}{1 - \rho}", "a formula"), given("area $S^2/2$", "a formula"), given(r"\frac{\lambda E[S^2]}{2}", "a formula"), given(r"\frac{\lambda E[S^2]}{2 (1 - \rho)}", "a formula")
+given(r"W &= \frac{R}{1 - \rho}", "a formula"), given("area $S^2/2$", "a formula"), given(r"\frac{\lambda E[S^2]}{2}", "a formula"), given(r"\frac{\lambda E[S^2]}{2 (1 - \rho)}", "a formula")
 wait = lambda squares: 18 / 60 * squares * 2.5**2 / (2 * (1 - 18 / 60 * 2.5))
 says("Take # calls an hour, and # minutes per call on average, so the server is busy for #%", 18, 2.5, 100 * 18 / 60 * 2.5), says("exactly # minutes: you wait for # minutes", 2.5, wait(1)), says("twice as large: # minutes", wait(2)), says("five times as large: # minutes", wait(5)), same(wait(5) / wait(1), 5)
 

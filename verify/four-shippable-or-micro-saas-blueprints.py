@@ -119,7 +119,7 @@ says("That is # bars. Then # legs fit on each further bar", F(100, 2), 3)
 given("so the 200 legs need $\\lceil 200/3 \\rceil = 67$ bars", "checked in the next line")
 assert ceil(F(200, 3)) == 67
 says("Together: # bars", plan_by_hand(tables).bars)
-given("$$ 39 + 30 + 30 + 2 \\cdot 0.125 = 99.25", "checked in the next line")
+given("$$ \\begin{aligned} & 39 + 30 + 30 + 2 \\cdot 0.125 \\\\ & \\quad = 99.25", "checked in the next line")
 assert rail + 2 * leg + 2 * F(1, 8) == F("99.25")
 given("give 100 rails and 200 legs", "one rail and two legs from each of a hundred bars")
 says("That is # bars less", plan_by_hand(tables).bars - make_plan(tables).bars)

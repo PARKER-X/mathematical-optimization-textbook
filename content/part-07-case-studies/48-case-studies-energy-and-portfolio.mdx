@@ -56,7 +56,7 @@ Two questions would go back to Noor. "Is the peak charge counted per day, or onc
 You have written this equation already, in <Ref to="CASE-03" />. Stock at the end is stock before, plus what comes in, minus what goes out:
 
 <EquationBlock
-  tex="e_t = e_{t-1} + c_t - d_t, \qquad e_0 = 0, \qquad 0 \le e_t \le 4, \qquad 0 \le c_t, d_t \le 4"
+  tex="\begin{aligned} & e_t = e_{t-1} + c_t - d_t, \quad e_0 = 0, \\ & 0 \le e_t \le 4, \quad 0 \le c_t, d_t \le 4 \end{aligned}"
   label="battery"
   caption="The battery remembers. It has a size and a speed."
 />
@@ -64,7 +64,7 @@ You have written this equation already, in <Ref to="CASE-03" />. Stock at the en
 The ovens must get their energy, from the grid or from the battery. What the battery takes in has to come from the grid too:
 
 <EquationBlock
-  tex="g_t + d_t = L_t + c_t \qquad \text{for each hour } t"
+  tex="\begin{aligned} & g_t + d_t = L_t + c_t \\ & \text{for each hour } t \end{aligned}"
   label="balance"
   caption="What is delivered equals what is used."
 />
@@ -96,7 +96,7 @@ $P$ costs 100 USD per megawatt, and we minimize. So the solver lowers $P$ until 
 </Derivation>
 
 <EquationBlock
-  tex="\text{minimize} \quad \sum_t p_t \, g_t + 100 \, P \qquad \text{with} \quad g_t \le P \;\text{ for each } t"
+  tex="\begin{aligned} \text{minimize} \quad & \sum_t p_t \, g_t + 100 \, P \\ \text{with} \quad & g_t \le P \;\text{ for each } t \end{aligned}"
   label="bill"
   caption="Energy plus the charge for the highest hour."
 />
@@ -230,7 +230,7 @@ This looks like magic, and it is only arithmetic. The shares are squared. A shar
 ### The curved goal
 
 <EquationBlock
-  tex="\begin{aligned} \text{minimize} \quad & \sum_i \sum_j C_{ij} \, w_i \, w_j \\ \text{so that} \quad & \sum_i r_i w_i \ge 0.11, \quad \sum_i w_i = 1, \quad w_i \ge 0 \end{aligned}"
+  tex="\begin{aligned} \text{minimize} \ & \sum_i \sum_j C_{ij} \, w_i \, w_j \\ \text{so that} \ & \sum_i r_i w_i \ge 0.11, \\ & \sum_i w_i = 1, \quad w_i \ge 0 \end{aligned}"
   label="least-variance"
   caption="The mix with the smallest variance among those that are expected to earn 11%."
 />

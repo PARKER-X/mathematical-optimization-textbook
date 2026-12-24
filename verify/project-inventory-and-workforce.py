@@ -35,7 +35,7 @@ given("1 if there is an order in week $t$, 0 if not", "a yes or no")
 says("| bags sold in week $t$ | #, #, #, # |", *demand)
 says("bags in stock at the start | #", start)
 says("the one with the # USD and the one with the # bags", 1.5, 30)
-for words in ["week $t - 1$", "In week 1 nothing arrives", "for } t = 2, 3, 4", "80 \\, z_t \\le q_t \\le 400 \\, z_t, \\qquad s_t \\ge 30", "An order has 80 to 400 bags", "250 \\, z_t + 12 \\, q_t + 1.5 \\, s_t", "write week 1 and week 2 yourself", "after week 4", "the end of week 4,", "An order in week 4 arrives"]:
+for words in ["week $t - 1$", "In week 1 nothing arrives", "for } t = 2, 3, 4", "80 \\, z_t \\le q_t \\le 400 \\, z_t, \\quad s_t \\ge 30", "An order has 80 to 400 bags", "250 \\, z_t + 12 \\, q_t + 1.5 \\, s_t", "write week 1 and week 2 yourself", "after week 4", "the end of week 4,", "An order in week 4 arrives"]:
     given(words, "the weeks and the data of the message")
 
 # Lines left out
@@ -134,7 +134,7 @@ for t, name in enumerate(names):
     given(f"| {name} | {' | '.join(str(shifts.COVERS[s][t]) for s in shifts.PAY)} | {shifts.NEED[t]} |", "the message")
 says("| Pay | # USD | # USD | # USD |", *shifts.PAY.values())
 given("160 m + 170 d + 180 a", "the pay")
-given("m \\ge 2, \\quad m + d \\ge 5, \\quad d + a \\ge 4, \\quad a \\ge 2", "the need")
+given("m \\ge 2, \\quad m + d \\ge 5, \\\\ & d + a \\ge 4, \\quad a \\ge 2", "the need")
 given("\\in \\{0, 1, 2, \\dots\\}", "whole people")
 given("$a_{ts} = 1$ if", "present or not")
 cost, people = shifts.cheapest(shifts.NEED)

@@ -39,7 +39,7 @@ given('"exit code 137"', "an example"), given("at most 200 products, or with a g
 news = lines("news")
 says('"We have a plan for #. No plan is above #."', int(news[4].split()[3].strip(",")), int(news[4].split()[-1])), given("without HTTP/2", "a name")
 
-says("costs # USD a month. A month has $# \\cdot # = #$ seconds. A customer orders # plans a day, with # seconds", 60, 30, 86400, 2592000, 20, 30), says(r"# \cdot # \cdot # = # \text{ seconds}, \qquad \frac{#}{#} \cdot # = # \text", 30, 20, 30, 18000, 18000, 2592000, 60, round(18000 / 2592000 * 60, 2))
+says("costs # USD a month. A month has $# \\cdot # = #$ seconds. A customer orders # plans a day, with # seconds", 60, 30, 86400, 2592000, 20, 30), says(r"# \cdot # \cdot # = # \text{ seconds}, \\ & \frac{#}{#} \cdot # = # \text", 30, 20, 30, 18000, 18000, 2592000, 60, round(18000 / 2592000 * 60, 2))
 says("For example # USD a month with # plans, and # USD for each", 49, 100, 0.40), says("After # of them, the connection breaks. *The message number # had", 50, 50), says("it has # lines for # jobs", 130, 130), given("at least 24 hours", "the source"), says("The bill in the output: # plans, so $# + # \\cdot # = #$ USD", 130, 49, 30, 0.40, 61)
 assert lines("bills")[3].endswith("130 61.0") and lines("bills")[5].endswith("130")
 

@@ -160,7 +160,11 @@ A heuristic throws away almost everything it finds. One plan has a brilliant rou
 *An integer program can.* Collect all routes that were ever seen. For each route $r$ with the cost $c_r$, decide whether to use it:
 
 $$
-\min \sum_r c_r y_r \quad \text{s.t.} \quad \sum_{r \text{ visits } i} y_r = 1 \ \text{ for each customer } i, \qquad y_r \in \{0, 1\}.
+\begin{aligned}
+\min \ & \sum_r c_r y_r \\
+\text{s.t.} \ & \sum_{r \text{ visits } i} y_r = 1 \ \text{ for each customer } i, \\
+& y_r \in \{0, 1\}.
+\end{aligned}
 $$
 
 Each plan that was found is one possible answer. So the result can never be worse than the best of them. Here the savings method runs 300 times, each time with a little noise in the savings:

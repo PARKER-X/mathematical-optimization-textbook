@@ -112,7 +112,7 @@ says("There are #. For each one", len(shops.TOURS))
 says("$3 \\times 2 \\times 1 = #$ orders", 6)
 given("has $3 \\times 2 \\times 1", "the choices for each place")
 given("Let $y_g$ be 1 if", "a yes or no")
-given("y_g = 1 \\;", "each shop once")
+given("y_g = 1 \\\\", "each shop once")
 says("\\sum_g y_g \\le #", shops.VANS)
 given("be its cost, 60 USD plus 2 USD per kilometer", "the message")
 

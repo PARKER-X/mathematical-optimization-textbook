@@ -51,7 +51,7 @@ says("no plan earns more than # USD, and our plan", dot([10, 20], b))
 says("Where did the # and the # come from?", 10, 20)
 
 # --- The dual
-says(r"(#y_1 + y_2)\,x_1 + (y_1 + #y_2)\,x_2 \le #y_1 + #y_2.", A[0][0], A[1][1], b)
+says(r"(#y_1 + y_2)\,x_1 + (y_1 + #y_2)\,x_2 \\ & \quad \le #y_1 + #y_2.", A[0][0], A[1][1], b)
 says(r"For the valve that means $#y_1 + y_2 \ge #$, and for the pump $y_1 + #y_2 \ge #$", A[0][0], c[0], A[1][1], c[1])
 given("y_1, y_2 \\ge 0", "prices of zero or more")
 says(r"\text{minimize } & #y_1 + #y_2 \\ \text{subject to } & #y_1 + y_2 \ge # \\ & y_1 + #y_2 \ge # \\", b, A[0][0], c[0], A[1][1], c[1])
@@ -198,7 +198,7 @@ plants = linprog(cost, A_eq=[[1, 1, 1]], b_eq=[demand], bounds=[(0, v) for v in 
 output = [150, 100, 10]
 same(plants.x, output)
 says("# MW of hydro, # MW of gas and the last # MW of oil. That costs # + # + # = # USD", output, [p * q for p, q in zip(cost, output)], dot(cost, output))
-says(r"\text{maximize } & #\lambda + #\mu_1 + #\mu_2 + #\mu_3 \\ \text{subject to } & \lambda + \mu_1 \le # \\ & \lambda + \mu_2 \le # \\ & \lambda + \mu_3 \le # \\", demand, capacity, cost)
+says(r"\text{max } & #\lambda + #\mu_1 + #\mu_2 + #\mu_3 \\ \text{s.t. } & \lambda + \mu_1 \le # \\ & \lambda + \mu_2 \le # \\ & \lambda + \mu_3 \le # \\", demand, capacity, cost)
 given("& \\mu_1, \\mu_2, \\mu_3 \\le 0", "the signs of the prices")
 price = cost[2]
 mu = [cost[0] - price, cost[1] - price, 0]

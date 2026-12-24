@@ -41,13 +41,19 @@ A fixed choice is called a **pure strategy**, and a plan with chances is a **mix
 *You* go to the park with the chance $p$. Against "park" you win $4p + 2(1 - p) = 2 + 2p$. Against "beach" you win $p + 5(1 - p) = 5 - 4p$. The rival picks the smaller one. The first line goes up and the second goes down, so the smaller one is highest where they meet:
 
 $$
-2 + 2p = 5 - 4p \quad\Rightarrow\quad p = \tfrac{1}{2}, \quad \text{you win } 3.
+\begin{aligned}
+& 2 + 2p = 5 - 4p, \quad \text{so } p = \tfrac{1}{2}, \\
+& \text{and you win } 3.
+\end{aligned}
 $$
 
 *The rival* goes to the park with the chance $q$. If you are at the park, you win $4q + (1 - q) = 1 + 3q$. If you are at the beach, $2q + 5(1 - q) = 5 - 3q$. You would pick the larger one, so the rival makes them equal:
 
 $$
-1 + 3q = 5 - 3q \quad\Rightarrow\quad q = \tfrac{2}{3}, \quad \text{you win } 3.
+\begin{aligned}
+& 1 + 3q = 5 - 3q, \quad \text{so } q = \tfrac{2}{3}, \\
+& \text{and you win } 3.
+\end{aligned}
 $$
 
 You can be sure of 3, and the rival can be sure that you do not get more.
@@ -64,8 +70,10 @@ Let $a_{ij}$ be the gain of the first player. They choose chances $p_i$ and the 
 
 $$
 \begin{aligned}
-\max\ v: \quad & \textstyle\sum_i a_{ij}\, p_i \ge v \ \text{ for all } j, \quad \sum_i p_i = 1, \quad p \ge 0 \\
-\min\ w: \quad & \textstyle\sum_j a_{ij}\, q_j \le w \ \text{ for all } i, \quad \sum_j q_j = 1, \quad q \ge 0
+\max\ v: \ & \textstyle\sum_i a_{ij}\, p_i \ge v \ \text{ for all } j, \\
+& \textstyle\sum_i p_i = 1, \quad p \ge 0 \\
+\min\ w: \ & \textstyle\sum_j a_{ij}\, q_j \le w \ \text{ for all } i, \\
+& \textstyle\sum_j q_j = 1, \quad q \ge 0
 \end{aligned}
 $$
 
@@ -91,7 +99,10 @@ $$
 But the third station holds only 3. Nobody can take 3.27 there, and $p_3$ would be negative. *So leave it alone.* With the first two:
 
 $$
-2 - v \left( \tfrac{1}{9} + \tfrac{1}{6} \right) = 1 \quad\Rightarrow\quad v = 3.6, \quad p = (0.6,\ 0.4,\ 0).
+\begin{aligned}
+& 2 - v \left( \tfrac{1}{9} + \tfrac{1}{6} \right) = 1, \quad \text{so } v = 3.6 \\
+& \text{and } p = (0.6,\ 0.4,\ 0).
+\end{aligned}
 $$
 
 The thief gets 3.6 at the first two, and only 3 at the third. So the third needs no guard. Even open to everyone, it is the worse choice for a thief.

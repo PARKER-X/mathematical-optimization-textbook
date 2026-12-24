@@ -61,7 +61,10 @@ Call the two multipliers $y_1$ and $y_2$. Which multipliers are allowed, and wha
 They must not be negative. A negative multiplier would turn $\le$ into $\ge$, and the two limits could no longer be added. With $y_1, y_2 \ge 0$ the sum of the limits is
 
 $$
-(2y_1 + y_2)\,x_1 + (y_1 + 2y_2)\,x_2 \le 100y_1 + 80y_2.
+\begin{aligned}
+& (2y_1 + y_2)\,x_1 + (y_1 + 2y_2)\,x_2 \\
+& \quad \le 100y_1 + 80y_2.
+\end{aligned}
 $$
 
 This is a ceiling for the profit if each product has a factor on the left that is at least its profit. For the valve that means $2y_1 + y_2 \ge 40$, and for the pump $y_1 + 2y_2 \ge 50$. Then, because $x_1$ and $x_2$ are not negative, the profit is at most the left side, which is at most the right side.
@@ -143,7 +146,8 @@ The proof also shows where the distance between a plan and a ceiling comes from.
 
 <EquationBlock
   label="gap"
-  tex="b^T y - c^T x \;=\; \sum_{i} y_i \left(b_i - A_i x\right) \;+\; \sum_{j} \left(y^T A_j - c_j\right) x_j"
+  tex="\begin{aligned} & b^T y - c^T x \\
+& \quad = \sum_{i} y_i \left(b_i - A_i x\right) \\ & \quad\; + \sum_{j} \left(y^T A_j - c_j\right) x_j \end{aligned}"
   caption="The gap between a bill and a plan. In the first sum, A with the index i is a row. In the second, A with the index j is a column."
 />
 
@@ -533,8 +537,8 @@ $$
 
 $$
 \begin{aligned}
-\text{maximize } & 260\lambda + 150\mu_1 + 100\mu_2 + 200\mu_3 \\
-\text{subject to } & \lambda + \mu_1 \le 20 \\
+\text{max } & 260\lambda + 150\mu_1 + 100\mu_2 + 200\mu_3 \\
+\text{s.t. } & \lambda + \mu_1 \le 20 \\
 & \lambda + \mu_2 \le 35 \\
 & \lambda + \mu_3 \le 80 \\
 & \mu_1, \mu_2, \mu_3 \le 0

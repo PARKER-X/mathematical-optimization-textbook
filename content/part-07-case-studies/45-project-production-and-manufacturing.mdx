@@ -105,7 +105,7 @@ With Dana's numbers this is $40v + 50p + 75m - 200r_v - 150r_p - 450r_m$.
 "The CNC machines have 120 hours next week, … and setting up takes some of those hours too." For each machine, hours for pieces plus hours for setups must not be more than there are:
 
 <EquationBlock
-  tex="\sum_i \left( a_{ki} x_i + s_{ki} r_i \right) \le H_k \qquad \text{for each machine } k"
+  tex="\begin{aligned} & \sum_i \left( a_{ki} x_i + s_{ki} r_i \right) \le H_k \\ & \text{for each machine } k \end{aligned}"
   label="hours"
   caption="Pieces and setups share the hours of a machine."
 />
@@ -137,7 +137,7 @@ If $r_i = 1$, we want $x_i \ge L_i$. If $r_i = 0$, then $x_i \ge 0$ is enough. S
 </Derivation>
 
 <EquationBlock
-  tex="L_i \, r_i \;\le\; x_i \;\le\; U_i \, r_i \qquad \text{for each product } i"
+  tex="\begin{aligned} & L_i \, r_i \;\le\; x_i \;\le\; U_i \, r_i \\ & \text{for each product } i \end{aligned}"
   label="batches"
   caption="A product makes nothing, or between L and U pieces."
 />

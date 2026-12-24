@@ -36,7 +36,10 @@ All 1,000 start on trial. After one month, there are 500 on trial, 400 paying an
 And after two? The customers on trial come from two places: half of the 500, and 0.2 of the 100. That is $250 + 20 = 270$. So the rule is: *for each state, add up what arrives from everywhere.* If $x$ is the row of shares and $P$ is the table, the next row is
 
 $$
-x_{\text{next}} = x P, \qquad \text{and after } n \text{ months} \quad x P^n.
+\begin{aligned}
+& x_{\text{next}} = x P, \quad \text{and after} \\
+& n \text{ months} \quad x P^n.
+\end{aligned}
 $$
 
 <ChainViz />
@@ -53,7 +56,10 @@ If the shares $\pi$ do not change, then $\pi = \pi P$. So we do not need to wait
 *Trial:* half of them stay, and 0.2 of those at risk arrive.
 
 $$
-\pi_T = 0.5\, \pi_T + 0.2\, \pi_R \quad\Rightarrow\quad \pi_R = 2.5\, \pi_T.
+\begin{aligned}
+\pi_T &= 0.5\, \pi_T + 0.2\, \pi_R, \\
+\pi_R &= 2.5\, \pi_T.
+\end{aligned}
 $$
 
 *Paying:* 0.8 of them stay, and others arrive.
@@ -175,7 +181,10 @@ One result about queues belongs here, because it surprises almost everybody. One
 <Step title="Two parts">
 When you arrive, someone may be in service. Let $R$ be the average time until that service ends, counted as zero if nobody is there. And there is a line: on average $\lambda W$ people, if $W$ is the average wait. That is Little's law, from <Ref to="STO-03" />. Each needs $E[S]$ on average. So
 $$
-W = R + \lambda W\, E[S] = R + \rho W, \qquad W = \frac{R}{1 - \rho},
+\begin{aligned}
+W &= R + \lambda W\, E[S] = R + \rho W, \\
+W &= \frac{R}{1 - \rho},
+\end{aligned}
 $$
 where $\rho = \lambda E[S]$ is the part of the time in which the server is busy.
 </Step>
@@ -212,7 +221,10 @@ When do you repair? Each choice changes the chances for the next week. A chain i
 Then Bellman's equation from <Ref to="DYN-01" /> needs no stage anymore, because next week looks exactly like this one:
 
 $$
-V(s) = \max_a \Big( r(s, a) + \gamma \sum_{s'} P(s' \mid s, a)\, V(s') \Big).
+\begin{aligned}
+V(s) = \max_a \Big( & r(s, a) \; + \\
+& \gamma \sum_{s'} P(s' \mid s, a)\, V(s') \Big).
+\end{aligned}
 $$
 
 *But now $V$ is on both sides.* There is no last week to start from. What can we do?
@@ -279,8 +291,10 @@ Forget the values and ask: *how often* are we in each state with each choice? Le
 
 $$
 \begin{aligned}
-\max \quad & \textstyle\sum_{s,a} r(s,a)\, x(s,a) \\
-\text{s.t.} \quad & \textstyle\sum_a x(s', a) = \sum_{s,a} P(s' \mid s,a)\, x(s,a) \quad \text{for all } s', \\
+\max \ & \textstyle\sum_{s,a} r(s,a)\, x(s,a) \\
+\text{s.t.} \ & \textstyle\sum_a x(s', a) = \\
+& \quad \textstyle\sum_{s,a} P(s' \mid s,a)\, x(s,a) \\
+& \quad \text{for all } s', \\
 & \textstyle\sum_{s,a} x(s,a) = 1, \quad x \ge 0.
 \end{aligned}
 $$
@@ -302,7 +316,10 @@ So far, we knew the table. What if you only have the machine?
 Then try things and remember. Let $Q(s, a)$ be your guess of what the choice $a$ is worth in the state $s$. After each week you know the gain $r$ and the new state $s'$. So you have a slightly better guess, $r + \gamma \max_{a'} Q(s', a')$. Move the old one a little toward it:
 
 $$
-Q(s, a) \leftarrow Q(s, a) + \alpha \Big( r + \gamma \max_{a'} Q(s', a') - Q(s, a) \Big).
+\begin{aligned}
+Q(s, a) \leftarrow {} & Q(s, a) + \alpha \Big( r \; + \\
+& \gamma \max_{a'} Q(s', a') - Q(s, a) \Big).
+\end{aligned}
 $$
 
 This is **Q-learning**. If every choice is tried again and again, and the steps $\alpha$ get smaller in the right way, it finds the true values<Cite source="watkins-dayan-1992" />. It is one of the roots of modern **reinforcement learning**. In one of five weeks, the program tries a random choice:

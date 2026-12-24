@@ -55,7 +55,7 @@ for _ in range(200):  # the price at which the budget is used up
     low_, high = (price, high) if money.sum() > 60 else (low_, price)
 visitors = float(np.sum(size * (1 - np.exp(-money / speed))))
 says("$# + # + # = #$. The budget", *[round(float(m), 2) for m in money], 60), says("the next # USD would bring # visitors", 1000, round(price, 2)), says("Equal parts, # for each", 20)
-given(r"900(1 - e^{-1/2}) + 600(1 - e^{-1}) + 400(1 - e^{-2})", "the example"), says(r"400(1 - e^{-2}) = #. $$ The answer brings #, which", round(float(np.sum(size * (1 - np.exp(-20 / speed)))), 1), round(visitors, 1))
+given(r"900(1 - e^{-1/2}) + 600(1 - e^{-1}) \\ & \quad + 400(1 - e^{-2})", "the example"), says(r"400(1 - e^{-2}) = #. \end{aligned} $$ The answer brings #, which", round(float(np.sum(size * (1 - np.exp(-20 / speed)))), 1), round(visitors, 1))
 given("It starts at −0.5", "the program"), given("all numbers near 1.", "advice"), given("`bounds=[(0, 10)]`", "code"), given("a step of $10^{-8}$ measures", "an example")
 
 # Exercises

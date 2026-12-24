@@ -14,9 +14,9 @@ says("goes to the park, and you win #. If you always go to the park, the rival g
 half = [0.5 * A[0][j] + 0.5 * A[1][j] for j in (0, 1)]
 says(r"you win $# \cdot # + # \cdot # = #$ on average", 0.5, 4, 0.5, 2, half[0]), says(r"at the beach, you win $# \cdot # + # \cdot # = #$", 0.5, 1, 0.5, 5, half[1]), says("Now you win #", 3)
 says('Against "park" you win $#p + #(# - p) = # + #p$. Against "beach" you win $p + #(# - p) = # - #p$', 4, 2, 1, 2, 2, 5, 1, 5, 4)
-given(r"2 + 2p = 5 - 4p \quad\Rightarrow\quad p = \tfrac{1}{2}, \quad \text{you win } 3", "computed next"), same([2 + 2 * 0.5, 5 - 4 * 0.5], [3, 3])
+given(r"2 + 2p = 5 - 4p, \quad \text{so } p = \tfrac{1}{2}, \\ & \text{and you win } 3", "computed next"), same([2 + 2 * 0.5, 5 - 4 * 0.5], [3, 3])
 says("you win $#q + (# - q) = # + #q$. If you are at the beach, $#q + #(# - q) = # - #q$", 4, 1, 1, 3, 2, 5, 1, 5, 3)
-given(r"1 + 3q = 5 - 3q \quad\Rightarrow\quad q = \tfrac{2}{3}, \quad \text{you win } 3", "computed next"), same([1 + 3 * 2 / 3, 5 - 3 * 2 / 3], [3, 3])
+given(r"1 + 3q = 5 - 3q, \quad \text{so } q = \tfrac{2}{3}, \\ & \text{and you win } 3", "computed next"), same([1 + 3 * 2 / 3, 5 - 3 * 2 / 3], [3, 3])
 says("You can be sure of #, and", 3), says("both numbers are #.*", 3)
 given(r"\sum_i p_i = 1, \quad p \ge 0", "a formula"), given(r"\sum_j q_j = 1, \quad q \ge 0", "a formula"), given("in 1928", "the source")
 
@@ -24,7 +24,7 @@ given(r"\sum_i p_i = 1, \quad p \ge 0", "a formula"), given(r"\sum_j q_j = 1, \q
 says("the thief takes #, # or # thousand", 9, 6, 3), given("$L_i (1 - p_i)$", "a formula"), given("$p_i = 1 - v/L_i$, and the sum must be 1", "a formula")
 all3, two = 2 / (1 / 9 + 1 / 6 + 1 / 3), 1 / (1 / 9 + 1 / 6)
 given(r"3 - v \left( \tfrac{1}{9} + \tfrac{1}{6} + \tfrac{1}{3} \right) = 1", "a formula"), says(r"\quad\Rightarrow\quad v = #. $$ But the third station holds only #. Nobody can take # there", round(all3, 2), 3, round(all3, 2))
-given(r"2 - v \left( \tfrac{1}{9} + \tfrac{1}{6} \right) = 1", "a formula"), says(r"v = #, \quad p = (#,\ #,\ #)", two, round(1 - two / 9, 3), round(1 - two / 6, 3), 0), says("gets # at the first two, and only # at the third", two, 3)
+given(r"2 - v \left( \tfrac{1}{9} + \tfrac{1}{6} \right) = 1", "a formula"), says(r"v = # \\ & \text{and } p = (#,\ #,\ #)", two, round(1 - two / 9, 3), round(1 - two / 6, 3), 0), says("gets # at the first two, and only # at the third", two, 3)
 assert "[0.6 0.4 0. ]" in guard[0] and "3.6" in guard[0]
 
 # Prices
