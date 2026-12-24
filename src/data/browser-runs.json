@@ -315,8 +315,21 @@
         "scipy"
       ]
     },
-    "decomposition-and-large-scale-optimization/column_generation.py": {
-      "of": "afbd01a930dc1758",
+    "decomposition-and-large-scale-optimization/benders.py": {
+      "of": "3dbaf4569781cd97",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "decomposition-and-large-scale-optimization/lagrange.py": {
+      "of": "46f39e3992b38244",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "decomposition-and-large-scale-optimization/patterns.py": {
+      "of": "0ce55c5b5961a775",
       "needs": [
         "numpy",
         "scipy"

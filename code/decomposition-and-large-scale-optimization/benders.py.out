@@ -1,0 +1,8 @@
+# Saved by "npm run code". Do not edit. 3dbaf4569781cd97
+build 0.00: at least 0.00, at most 34.00
+  new cut: t >= 34.00 - 5.00 x
+build 6.80: at least 13.60, at most 22.93
+  new cut: t >= 20.67 - 1.67 x
+build 4.00: at least 22.00, at most 22.93
+  new cut: t >= 29.00 - 3.33 x
+build 5.00: at least 22.33, at most 22.33
