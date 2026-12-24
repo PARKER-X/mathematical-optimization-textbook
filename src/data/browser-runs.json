@@ -222,6 +222,20 @@
       "of": "cf481a44862316df",
       "needs": []
     },
+    "functions-equations-and-inequalities/street.py": {
+      "of": "0907d3de62107d8b",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "functions-equations-and-inequalities/sums.py": {
+      "of": "6576957768617439",
+      "needs": []
+    },
+    "functions-equations-and-inequalities/tell_the_shape.py": {
+      "of": "4b8e3ebcbea782a9",
+      "needs": []
+    },
     "game-theory-goal-and-multi-objective-optimization/games_goals_pareto.py": {
       "of": "a5fc58c6e32aa06f",
       "needs": []
