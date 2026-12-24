@@ -2,303 +2,489 @@
 id: IP-07
 title: "Cutting Plane Methods"
 slug: "cutting-plane-methods"
-description: "Slicing off fractional LP vertices without removing integer solutions: valid inequalities, Gomory cuts, knapsack cover cuts, and Branch-and-Cut."
+description: "One true sentence about whole numbers can replace a hundred boxes of a search. We learn where such sentences come from: rounding, the rows of the simplex method, things that do not fit together, and trucks that are not full."
 learningObjectives:
-  - "Define valid inequalities and separation problems."
-  - "Derive a knapsack cover inequality and Gomory fractional cut."
-  - "Explain how Branch-and-Cut powers modern MILP engines."
+  - "Say what a cut must do and must not do, and prove that a given one is valid."
+  - "Make cuts from any limits by mixing and rounding, and read them from a row of the simplex method."
+  - "Derive cover cuts, mixed-integer cuts and the cuts for lot sizing."
+  - "Explain why solvers look for broken cuts, instead of writing down all of them, and why they still split."
 prerequisites:
   - "[[IP-06|title]]"
 ---
 
-## 1. Slicing Away Fractional Space
+## A sentence worth a tree
 
-Instead of branching immediately, a **cutting plane** is a linear inequality $a^T x \le b$ that:
-1. Is **satisfied by every feasible integer solution**, and
-2. **Violates** the current fractional LP optimum $x_{\text{LP}}^*$.
+At the end of <Ref to="IP-06" /> a search exploded. Look for zeros and ones with $2z_1 + \dots + 2z_n = n$, where $n$ is odd. For 11 variables, the tree had 1,847 boxes. You needed one sentence: the left side is even, and the right side is odd.
 
-<Derivation title="Deriving a Chvátal–Gomory cut">
-<Step title="Combine the constraints">
-Multiply the rows of $Ax \le b$ by weights $u_i \ge 0$ and add them up. Non-negative weights keep the direction of the inequality, so every feasible point satisfies the result. With the coefficients $\alpha^T = u^T A$ and the right-hand side $\beta = u^T b$ it reads:
+Can a computer find such sentences? It does not know the words "even" and "odd". But it can divide by 2:
 
 $$
-\sum_j \alpha_j x_j \le \beta.
+z_1 + \dots + z_n = \tfrac{n}{2}.
 $$
 
-For example, the single row $2x_1 + 2x_2 \le 5$ with weight $\tfrac{1}{2}$ gives $x_1 + x_2 \le 2.5$.
-</Step>
-<Step title="Round the left side down">
-Since $x_j \ge 0$, replacing each $\alpha_j$ by the whole number $\lfloor \alpha_j \rfloor$ can only make the left side smaller. The inequality still holds:
+The left side is a sum of whole numbers. So it is whole, and $n/2$ is not. The problem is finished, without a single split.
+
+This was no trick for one strange problem. *Take the limits you have, combine them, and use that whole numbers are whole.* It works for every whole-number problem, and it is the topic of this chapter.
+
+## What a cut must do
+
+<Definition label="cut" title="Valid limit, cut">
+A limit is **valid** for a problem if every whole plan of the problem satisfies it. A valid limit is a **cut** for a point $\hat x$ if $\hat x$ breaks it.
+</Definition>
+
+So a cut has two duties. It keeps all plans. And it removes the point that you want to get rid of: usually the best corner of the relaxation, with its fractions.
+
+The method follows at once. Solve the relaxation. If the solution is whole, you are done. If not, find a cut for it, add it, and solve again. The region gets smaller, the bound gets better, and no plan is ever lost.
+
+One thing should surprise you. Splitting makes *two* problems out of one. A cut leaves *one*.
+
+## Mix and round
+
+Here is our example. A carpenter makes benches and tables. A bench needs 3 boards and 3 hours, a table 5 boards and 1 hour. There are 21 boards and 18 hours. A bench brings 3 hundred USD, a table 4 hundred.
 
 $$
-\sum_j \lfloor \alpha_j \rfloor x_j \le \sum_j \alpha_j x_j \le \beta.
+\begin{aligned}
+\max\ & 3x_1 + 4x_2 \\
+\text{s.t.}\ & 3x_1 + 5x_2 \le 21 \\
+& 3x_1 + x_2 \le 18 \\
+& x_1, x_2 \ge 0 \text{ and whole}
+\end{aligned}
 $$
 
-In the example the coefficients are whole numbers already, so nothing changes.
-</Step>
-<Step title="Round the right side down">
-So far everything holds for fractional points too. Now use that $x$ is integer: the left side is then a whole number, and a whole number that is at most $\beta$ is at most $\lfloor \beta \rfloor$. This is the cut:
+The relaxation makes 5.75 benches and 0.75 tables, worth 20.25. Now try to find a sentence. Take one sixth of each limit and add:
+
+$$
+x_1 + x_2 \le \tfrac{21}{6} + \tfrac{18}{6} = 6.5.
+$$
+
+The left side is whole, so $x_1 + x_2 \le 6$. The relaxation has $5.75 + 0.75 = 6.5$ and breaks it. It is a cut.
+
+<Theorem label="round" title="Mix and round">
+Let $x$ be a plan with whole numbers that are not negative, and let it satisfy some limits "$\le$". Multiply each limit by a number that is not negative, and add them. You get $\sum_j \alpha_j x_j \le \beta$. Then also
 
 $$
 \sum_j \lfloor \alpha_j \rfloor x_j \le \lfloor \beta \rfloor.
 $$
+</Theorem>
 
-In the example it reads $x_1 + x_2 \le 2$. It keeps every integer point and removes fractional ones such as $(2.5, 0)$.
+<Proof>
+*The mix is valid.* Multiplying by a number that is not negative keeps the direction of a limit, and limits may be added.
+
+*Round the left side.* Since $x_j \ge 0$, a smaller factor makes the sum smaller or leaves it as it is. So $\sum_j \lfloor \alpha_j \rfloor x_j \le \sum_j \alpha_j x_j \le \beta$. Up to here, fractions would be fine too.
+
+*Round the right side.* Now the left side is a whole number. A whole number that is at most $\beta$ is at most $\lfloor \beta \rfloor$.
+</Proof>
+
+Such a limit is called a **Chvátal–Gomory cut**. Try to make some.
+
+<CutLabViz />
+
+Two cuts are enough here: $x_1 + x_2 \le 6$ and $2x_1 + 3x_2 \le 13$. After them the best corner is 5 benches and 1 table, worth 19 hundred USD.
+
+Can one always succeed in this way? Yes, if all variables are whole and the region is bounded. Chvátal showed that you reach the convex hull after finitely many rounds, if each round adds all such cuts and the next round may mix the new ones too<Cite source="chvatal-1973" />. The theorem says that a way exists. It does not say that it is short.
+
+<WorkedExample label="lost-by-rounding" title="Going wrong: the computer rounds too far">
+A program makes cuts by mixing and rounding. A limit says $0.1x \le 0.3$, and the program divides by 0.1 to get $x \le 3$. Then it rounds down.
+
+In Python, `0.3 / 0.1` is 2.9999999999999996. Rounded down, that is 2. The program adds $x \le 2$, and every plan with $x = 3$ is gone. No error appears. The solver returns a plan that it calls optimal.
+
+*Why is rounding so dangerous?* In most computations, a tiny error in the input makes a tiny error in the result. Rounding down has a jump. Next to a whole number, a tiny error becomes an error of 1.
+
+*The repair.* Do not make a cut if $\beta$ is very close to a whole number. The cut would buy nothing anyway. Or compute with exact fractions, like the next program. Solvers use the first way and many more precautions, and they throw away many cuts that look good.
+</WorkedExample>
+
+## Let the simplex method choose
+
+Which mixture should you take? There are infinitely many. In 1958 Ralph Gomory found that the simplex method already has the answer<Cite source="gomory-1958" />.
+
+In the last tableau, each row writes one variable of the corner with the help of the slacks. For the carpenter, with the slacks $s_1$ and $s_2$ of the two limits, one row says
+
+$$
+x_1 - \tfrac{1}{12}s_1 + \tfrac{5}{12}s_2 = 5.75.
+$$
+
+<Derivation title="A cut from a row">
+<Step title="Split every number into a whole part and a rest">
+Write each number as the next whole number below plus a rest between 0 and 1. So $5.75 = 5 + 0.75$, and $-\frac{1}{12} = -1 + \frac{11}{12}$.
+</Step>
+<Step title="Whole things to the left, rests to the right">
+$$
+x_1 - s_1 - 5 = 0.75 - \tfrac{11}{12}s_1 - \tfrac{5}{12}s_2
+$$
+If all plans are whole, the slacks are whole too, since all numbers in the limits are. So the left side is a whole number.
+</Step>
+<Step title="Look at the right side">
+It is at most 0.75, since the slacks are not negative. It equals the left side, so it is whole. A whole number that is at most 0.75 is at most 0. Therefore
+$$
+\tfrac{11}{12}s_1 + \tfrac{5}{12}s_2 \ge 0.75.
+$$
 </Step>
 </Derivation>
 
-## 2. Worked Examples: Cover Cuts & Gomory Cuts
+At the corner both slacks are 0, and $0 \ge 0.75$ is false. *Every row with a fraction on the right gives a cut for the present corner.* So a program never gets stuck without a cut.
 
-<WorkedExample title="Knapsack Cover Inequality from First Principles">
-#### 1. Problem Setup
-Suppose a cargo drone has capacity $10\text{ kg}$ and three parcels weighing $[6, 6, 5]\text{ kg}$:
-$$6z_1 + 6z_2 + 5z_3 \le 10, \qquad z_1, z_2, z_3 \in \{0, 1\}.$$
+Put $s_1 = 21 - 3x_1 - 5x_2$ and $s_2 = 18 - 3x_1 - x_2$ into it, and you get $4x_1 + 5x_2 \le 26$. This is the same as mixing $\frac{11}{12}$ and $\frac{5}{12}$ of the two limits and rounding. The button "From the row of x₁" in the figure does exactly that.
 
-#### 2. Deriving the Cover Cut
-1. In the LP relaxation, the solver can pack $z = (1, 2/3, 0)$ using $6(1) + 6(2/3) = 10\text{ kg}$!
-2. Notice items $\{1, 2\}$ together weigh $6 + 6 = 12 > 10\text{ kg}$ (**minimal cover**). Thus, in *any* valid binary packing, we can take at most **one** of items $1$ and $2$:
-   $$z_1 + z_2 \le 1.$$
-3. Evaluate at the fractional LP point $(1, 2/3, 0)$: $1 + 2/3 = 1.67 > 1$ (violated!), slicing off the fractional vertex without deleting a single integer solution!
+Here is Gomory's method as a program. It works with fractions, so nothing is lost by rounding.
+
+<PythonCode file="gomory.py" />
+
+It ends with a proof, and it did not split anything. But it needed four cuts, where two would do. Look at the third bound, 19.8. Then a cut comes that brings it down to 19.0. The last cut buys nothing, it only moves the corner. In larger problems, such periods can last for hundreds of cuts.
+
+## Good cuts and weak cuts
+
+Three cuts for the first corner $(5.75, 0.75)$. All are valid. Which one is best?
+
+<WorkedExample label="compare" title="Measuring three cuts">
+*How deep does it go?* Compute by how much the corner breaks the limit. But $2x_1 + 2x_2 \le 12$ says the same as $x_1 + x_2 \le 6$ and is broken twice as much. So divide by the length of the row of coefficients. Then you have the distance from the corner to the line.
+
+- $x_1 + x_2 \le 6$: the corner has 6.5. The distance is $0.5/\sqrt{2} \approx 0.35$.
+- $3x_1 + 2x_2 \le 18$: the corner has 18.75. The distance is $0.75/\sqrt{13} \approx 0.21$.
+- $4x_1 + 5x_2 \le 26$: the corner has 26.75. The distance is $0.75/\sqrt{41} \approx 0.12$.
+
+*What does it buy?* With the first cut alone, the bound falls from 20.25 to 19.5. With the second it falls to 20, and with the third to 19.8. So the distance is a good hint, but no guarantee: the third cut is less deep than the second and buys more.
+
+*Does it touch the plans?* The first line goes through the plans $(6, 0)$ and $(5, 1)$. The second goes through one plan, $(6, 0)$. The third touches no plan at all. You could push it further inward.
 </WorkedExample>
 
-<WorkedExample label="gomory-cut" title="Deriving a Gomory Fractional Cut from a Simplex Row">
-#### 1. Given Optimal Simplex Tableau Row
-Suppose an LP relaxation terminates with $x_1 \in \mathbb{Z}_{\ge 0}$ basic and non-basic slacks $s_1, s_2 \ge 0$:
-$$x_1 + 0.4 s_1 + 0.7 s_2 = 3.6.$$
+The last question leads to the best cuts there are.
 
-#### 2. Step-by-Step Gomory Derivation
-1. Split the RHS into integer and fractional parts: $3.6 = 3 + 0.6$, giving:
-   $$x_1 - 3 = 0.6 - 0.4 s_1 - 0.7 s_2.$$
-2. Because $x_1 \in \mathbb{Z}$, the left-hand side $x_1 - 3$ **must be an integer**.
-3. Because $s_1, s_2 \ge 0$, the right-hand side is at most $0.6$. The largest integer $\le 0.6$ is **$0$**!
-4. Therefore $0.6 - 0.4 s_1 - 0.7 s_2 \le 0 \implies 0.4 s_1 + 0.7 s_2 \ge 0.6$. At the current LP point ($s_1 = s_2 = 0$), $0 \ge 0.6$ is violated—eliminating the fractional optimum cleanly!
+<Definition label="facet" title="Facet">
+A **facet** of the convex hull is a side of full size: an edge in the plane, a flat face in space, and in $n$ dimensions a piece with $n - 1$ dimensions. A valid limit that runs along a facet cannot be improved.
+</Definition>
+
+A facet in the plane contains two different plans, and in $n$ dimensions, $n$ plans in general position. So the line $x_1 + x_2 = 6$ is a facet. You need *every* facet for the hull, and nothing else. For famous problems, researchers have found large families of facets, and solvers look for them.
+
+## Things that do not fit together
+
+Rounding knows nothing about the meaning of a limit. If you know the meaning, you can do better. Take a knapsack.
+
+<Definition label="cover" title="Cover">
+A set $C$ of items is a **cover** if the items together do not fit: $\sum_{i \in C} w_i > W$. It is **minimal** if it fits as soon as you take out any one item.
+</Definition>
+
+At least one item of a cover must stay at home. That is already the cut:
+
+$$
+\sum_{i \in C} z_i \le |C| - 1.
+$$
+
+<WorkedExample label="drone" title="A drone with three parcels">
+A drone can carry 10 kg. The parcels weigh 6, 6 and 5 kg. The relaxation packs the first one and two thirds of the second, since $6 + \frac{2}{3} \times 6 = 10$.
+
+*The cover.* The first two weigh 12 kg. They do not fit together, so $z_1 + z_2 \le 1$. The relaxation has $1 + \frac{2}{3}$ and breaks it.
+
+*Make it stronger.* What happens if the third parcel is on board? Then 5 kg are left, and neither of the others fits. So it can join the limit:
+
+$$
+z_1 + z_2 + z_3 \le 1.
+$$
+
+This is called **lifting**: ask for each item outside how many items of the cover still fit beside it. The answer tells which coefficient it may have. For the drone the new limit says all there is to say. At most one parcel can fly.
 </WorkedExample>
 
-## 3. Gomory Mixed-Integer (GMI) & Mixed-Integer Rounding (MIR) Cuts
+## Finding instead of listing
 
-Pure-integer Gomory cuts (like <Ref to="#gomory-cut" />) fail on general MILPs for two reasons:
-1. **Continuous non-basic variables ($s_j \ge 0$):** Unlike integer variables, a continuous variable's integer part $\lfloor \bar{a}_j \rfloor s_j$ is *not* an integer, so it cannot be moved to the integer left-hand side.
-2. **Negative tableau coefficients ($\bar{a}_j < 0$):** If a row contains $-0.5 s_2$ on the LHS, moving it to the RHS adds $+0.5 s_2$, which prevents bounding the RHS above by $f_0 < 1$.
+A limit with 100 items can have more covers than there are grains of sand on the earth. Nobody can write them all down. Nobody has to. You only need the ones that the present solution breaks.
 
-Modern MILP solvers resolve both issues using **Mixed-Integer Rounding (MIR)**<Cite source="marchand-wolsey-2001" /> and **Gomory Mixed-Integer (GMI)** cuts<Cite source="balas-1996" />.
+<Definition label="separation" title="Separation">
+The **separation problem** for a family of limits: given a point $\hat x$, find a limit of the family that it breaks, or prove that there is none.
+</Definition>
 
-### Mixed-Integer Rounding (MIR) Cuts
+For covers, write the cut as $\sum_{i \in C}(1 - z_i) \ge 1$. In words: the items of the cover lack at least 1 together. So look for the cover that lacks *least* in the present solution $\hat z$. Let $u_i$ say whether item $i$ is in the cover, and let the weights be whole:
 
-The building block of mixed-integer cutting planes is the **2-variable MIR lemma**: suppose $y \in \mathbb{Z}$ and continuous $s \ge 0$ satisfy $y - s \le b$, with fractional part $f_0 = b - \lfloor b \rfloor \in (0, 1)$. Then the following linear inequality is valid:
-$$y - \frac{s}{1 - f_0} \le \lfloor b \rfloor.$$
+$$
+\begin{aligned}
+\min\ & \sum_i (1 - \hat z_i)\,u_i \\
+\text{s.t.}\ & \sum_i w_i u_i \ge W + 1 \\
+& u_i \in \{0, 1\}
+\end{aligned}
+$$
 
-*Proof:* Since $y \in \mathbb{Z}$, either $y \le \lfloor b \rfloor$ or $y \ge \lfloor b \rfloor + 1$:
-- If $y \le \lfloor b \rfloor$, then $y - \frac{s}{1 - f_0} \le y \le \lfloor b \rfloor$ because $s \ge 0$ and $1 - f_0 > 0$.
-- If $y \ge \lfloor b \rfloor + 1$, then $y - s \le \lfloor b \rfloor + f_0$ implies $s \ge (y - \lfloor b \rfloor - 1) + (1 - f_0) \ge (1 - f_0)(y - \lfloor b \rfloor - 1) + (1 - f_0) = (1 - f_0)(y - \lfloor b \rfloor)$, since $y - \lfloor b \rfloor - 1 \ge 0$ and $1 - f_0 \in (0, 1)$. Dividing by $1 - f_0$ gives $y - \frac{s}{1 - f_0} \le \lfloor b \rfloor$.
+If the minimum is less than 1, you have a broken cover. If it is 1 or more, no cover in the world is broken, and you know this without having looked at them. *A search among astronomically many limits has become one small optimization problem.*
 
-For a general mixed-integer inequality $\sum_{j \in \mathcal{I}} a_j x_j + \sum_{j \in \mathcal{C}} c_j s_j \le b$ ($x_j \in \mathbb{Z}_{\ge 0}$, $s_j \ge 0$), define $f_j = a_j - \lfloor a_j \rfloor \in [0, 1)$. Partition the integer variables into $f_j \le f_0$ and $f_j > f_0$:
-- Set $y = \sum_{f_j \le f_0} \lfloor a_j \rfloor x_j + \sum_{f_j > f_0} \lceil a_j \rceil x_j \in \mathbb{Z}$, and
-- Set $s = \sum_{f_j > f_0} (1 - f_j) x_j - \sum_{j \in \mathcal{C}, \, c_j < 0} c_j s_j \ge 0$.
+That is a knapsack problem again, with one row, and small ones are quick. In practice, solvers use fast rules of thumb.
 
-Dropping the non-negative terms $\sum_{f_j \le f_0} f_j x_j \ge 0$ and $\sum_{c_j > 0} c_j s_j \ge 0$ yields $y - s \le b$. Applying the 2-variable MIR lemma and simplifying $\lceil a_j \rceil - \frac{1 - f_j}{1 - f_0} = \lfloor a_j \rfloor + \frac{f_j - f_0}{1 - f_0}$ gives the **multi-variable MIR cut**:
-$$\sum_{\substack{j \in \mathcal{I} \\ f_j \le f_0}} \lfloor a_j \rfloor x_j + \sum_{\substack{j \in \mathcal{I} \\ f_j > f_0}} \left( \lfloor a_j \rfloor + \frac{f_j - f_0}{1 - f_0} \right) x_j + \frac{1}{1 - f_0} \sum_{\substack{j \in \mathcal{C} \\ c_j < 0}} c_j s_j \le \lfloor b \rfloor.$$
+<PythonCode file="covers.py" />
 
-### Deriving the Gomory Mixed-Integer (GMI) Cut
+These are the 14 projects from the last chapter. The bound begins at 263.2, and the best value is 252. In four rounds, 12 cuts bring the bound down to 262.1, and the tree shrinks from 135 boxes to 119. (Here empty boxes are counted too, so the number is a little larger than in the last chapter.)
 
-Consider an optimal Simplex tableau row for a fractional basic integer variable $x_0 \in \mathbb{Z}$:
-$$x_0 + \sum_{j \in N_{\mathcal{I}}} \bar{a}_j x_j + \sum_{j \in N_{\mathcal{C}}} \bar{a}_j s_j = \bar{b}_0,$$
-where $N_{\mathcal{I}}$ indexes non-basic integer variables ($x_j \in \mathbb{Z}_{\ge 0}$ with $f_j = \bar{a}_j - \lfloor \bar{a}_j \rfloor$), $N_{\mathcal{C}}$ indexes non-basic continuous variables ($s_j \ge 0$), and $f_0 = \bar{b}_0 - \lfloor \bar{b}_0 \rfloor \in (0, 1)$. Group all integer parts into a single integer variable
-$$\tilde{z} = x_0 - \lfloor \bar{b}_0 \rfloor + \sum_{\substack{j \in N_{\mathcal{I}} \\ f_j \le f_0}} \lfloor \bar{a}_j \rfloor x_j + \sum_{\substack{j \in N_{\mathcal{I}} \\ f_j > f_0}} \lceil \bar{a}_j \rceil x_j \in \mathbb{Z},$$
-leaving the fractional/continuous remainder equation:
-$$\sum_{\substack{j \in N_{\mathcal{I}} \\ f_j \le f_0}} f_j x_j + \sum_{\substack{j \in N_{\mathcal{I}} \\ f_j > f_0}} (f_j - 1) x_j + \sum_{\substack{j \in N_{\mathcal{C}} \\ \bar{a}_j \ge 0}} \bar{a}_j s_j + \sum_{\substack{j \in N_{\mathcal{C}} \\ \bar{a}_j < 0}} \bar{a}_j s_j = f_0 - \tilde{z}.$$
+That is honest and a little disappointing. The gap was 11.2, and about a tenth of it is closed. *Cuts are only as good as the structure they use.* With three limits and items that fit in many ways, covers say little. Now look at the opposite.
 
-Because $\tilde{z} \in \mathbb{Z}$, every MILP-feasible point satisfies the disjunction $\tilde{z} \le 0$ or $\tilde{z} \ge 1$:
-- **Case 1 ($\tilde{z} \le 0$):** Here $f_0 - \tilde{z} \ge f_0 > 0$. Since $(f_j - 1)x_j \le 0$ and $\bar{a}_j s_j \le 0$ (for $\bar{a}_j < 0$), dropping those non-positive terms and dividing by $f_0$ yields:
-  $$\sum_{\substack{j \in N_{\mathcal{I}} \\ f_j \le f_0}} \frac{f_j}{f_0} x_j + \sum_{\substack{j \in N_{\mathcal{C}} \\ \bar{a}_j \ge 0}} \frac{\bar{a}_j}{f_0} s_j \ge 1.$$
-- **Case 2 ($\tilde{z} \ge 1$):** Here $\tilde{z} - f_0 \ge 1 - f_0 > 0$. Negating the remainder equation, dropping the non-positive terms $-f_j x_j \le 0$ and $-\bar{a}_j s_j \le 0$ (for $\bar{a}_j \ge 0$), and dividing by $1 - f_0$ yields:
-  $$\sum_{\substack{j \in N_{\mathcal{I}} \\ f_j > f_0}} \frac{1 - f_j}{1 - f_0} x_j + \sum_{\substack{j \in N_{\mathcal{C}} \\ \bar{a}_j < 0}} \frac{-\bar{a}_j}{1 - f_0} s_j \ge 1.$$
+## A family that closes the whole gap
 
-Because every term on both left-hand sides is non-negative and at least one of the two sums is $\ge 1$, their sum is valid for all MILP-feasible points—producing the **Gomory Mixed-Integer (GMI) cut**:
-$$\sum_{\substack{j \in N_{\mathcal{I}} \\ f_j \le f_0}} \frac{f_j}{f_0} x_j + \sum_{\substack{j \in N_{\mathcal{I}} \\ f_j > f_0}} \frac{1 - f_j}{1 - f_0} x_j + \sum_{\substack{j \in N_{\mathcal{C}} \\ \bar{a}_j \ge 0}} \frac{\bar{a}_j}{f_0} s_j + \sum_{\substack{j \in N_{\mathcal{C}} \\ \bar{a}_j < 0}} \frac{-\bar{a}_j}{1 - f_0} s_j \ge 1.$$
-At the current Simplex basis ($x_j = s_j = 0$ for all non-basics), the LHS equals $0 < 1$, slicing off the fractional vertex! Equivalently, applying the MIR inequality directly to the row as $\le \bar{b}_0$ and substituting out $x_0$ using the equality row reproduces the exact same GMI cut.
+In <Ref to="IP-05" />, the ordinary model of lot sizing had the weak bound 80, and the true cost is 335. A model with 27 variables of a new kind closed the gap. We can do the same with cuts, and keep the small model.
 
-<WorkedExample title="GMI & MIR Cut on a Mixed-Integer Tableau Row with Negative Coefficient">
-#### 1. Given Optimal Simplex Row
-Suppose basic variable $x_1 \in \mathbb{Z}_{\ge 0}$, non-basic integer variables $x_2, x_3 \in \mathbb{Z}_{\ge 0}$, and continuous non-basic slacks $s_1, s_2 \ge 0$ satisfy:
-$$x_1 + 0.2 x_2 + 1.8 x_3 + 0.6 s_1 - 0.5 s_2 = 2.4.$$
-At the LP optimum ($x_2 = x_3 = s_1 = s_2 = 0$), $x_1 = 2.4 \notin \mathbb{Z}$. Pure-integer Gomory cuts fail here because $s_1, s_2$ are continuous and $s_2$ has a negative coefficient $-0.5$.
+Let $d_{t,\ell}$ be the demand of the weeks $t$ to $\ell$ together. Think about everything that must be ready by the end of week $\ell$. For each week $t$ up to $\ell$, choose one of two ways to count it: the amount $x_t$ that is made, or $d_{t,\ell}\,y_t$, the most that a setup in week $t$ can still be good for.
 
-#### 2. Compute GMI Cut Coefficients ($f_0 = 0.4, \; 1 - f_0 = 0.6$)
-1. **$x_2$ (integer, $\bar{a}_2 = 0.2$):** $f_2 = 0.2 \le f_0 = 0.4 \implies$ coefficient $\dfrac{f_2}{f_0} = \dfrac{0.2}{0.4} = 0.5$.
-2. **$x_3$ (integer, $\bar{a}_3 = 1.8$):** $f_3 = 0.8 > f_0 = 0.4 \implies$ coefficient $\dfrac{1 - f_3}{1 - f_0} = \dfrac{1 - 0.8}{0.6} = \dfrac{1}{3}$.
-3. **$s_1$ (continuous, $\bar{a}_{s_1} = +0.6 \ge 0$):** coefficient $\dfrac{\bar{a}_{s_1}}{f_0} = \dfrac{0.6}{0.4} = 1.5$.
-4. **$s_2$ (continuous, $\bar{a}_{s_2} = -0.5 < 0$):** coefficient $\dfrac{-\bar{a}_{s_2}}{1 - f_0} = \dfrac{0.5}{0.6} = \dfrac{5}{6}$.
+<Theorem label="lots" title="Cuts for lot sizing">
+Let $S$ be any set of weeks from 1 to $\ell$. With no stock at the beginning, every plan satisfies
 
-Thus the **GMI cut** is:
-$$0.5 x_2 + \frac{1}{3} x_3 + 1.5 s_1 + \frac{5}{6} s_2 \ge 1.$$
+$$
+\sum_{\substack{t \le \ell \\ t \notin S}} x_t + \sum_{t \in S} d_{t,\ell}\,y_t \ge d_{1,\ell}.
+$$
+</Theorem>
 
-#### 3. Cross-Check via MIR & Integer Feasibility
-Applying the multi-variable MIR formula directly to $x_1 + 0.2 x_2 + 1.8 x_3 + 0.6 s_1 - 0.5 s_2 \le 2.4$ keeps $x_1$ ($f_1 = 0 \le 0.4$), lifts $x_3$ to $\left(1 + \frac{0.8 - 0.4}{0.6}\right) x_3 = \frac{5}{3} x_3$, drops $+0.6s_1$, and scales $-0.5 s_2$ by $\frac{1}{0.6}$ to give:
-$$x_1 + \frac{5}{3} x_3 - \frac{5}{6} s_2 \le 2.$$
-Substituting $x_1 = 2.4 - 0.2 x_2 - 1.8 x_3 - 0.6 s_1 + 0.5 s_2$ yields $0.2 x_2 + \frac{2}{15} x_3 + 0.6 s_1 + \frac{1}{3} s_2 \ge 0.4$, which after dividing by $f_0 = 0.4$ matches $0.5 x_2 + \frac{1}{3} x_3 + 1.5 s_1 + \frac{5}{6} s_2 \ge 1$ identically!
-- **Violated at LP vertex:** $0 < 1$ (cuts off $x_1 = 2.4$).
-- **Tight at valid integer points:** At $(x_1, x_2, x_3, s_1, s_2) = (3, 0, 0, 0, 1.2)$, $\frac{5}{6}(1.2) = 1$; at $(1, 0, 1, 0, 0.8)$, $\frac{1}{3}(1) + \frac{5}{6}(0.8) = 1$.
+<Proof>
+*No setup in a week of $S$.* Then nothing is made in the weeks of $S$. Everything needed up to week $\ell$ is made in the other weeks. So the first sum alone is at least $d_{1,\ell}$.
+
+*Otherwise,* let $t$ be the first week of $S$ with a setup. In the weeks before $t$, all production is in weeks outside $S$, and it covers the demand up to week $t - 1$. The term of week $t$ adds $d_{t,\ell}$. Together that is at least $d_{1,\ell}$.
+</Proof>
+
+For six weeks there are $2 + 4 + 8 + 16 + 32 + 64 = 126$ such limits, and their number doubles with each week. But separation is very easy. For each $\ell$, take in every week the smaller one of the two numbers. If even this sum is at least $d_{1,\ell}$, no limit is broken for this $\ell$.
+
+<PythonCode file="lot_cuts.py" />
+
+Five rounds, 20 cuts, and the bound is 335. The switches are whole, and nothing was split. We used 20 of 126 limits. For this family there is a famous result: together with the obvious limits, it describes the whole convex hull<Cite source="barany-1984" />. So this must work for every such problem, not only for ours.
+
+## When some things are not whole
+
+Most real models mix whole trucks and loose tons. Then simple rounding is wrong, because the left side is not whole any more. We need a rule for both kinds.
+
+<WorkedExample label="trucks" title="2.4 truckloads">
+You have to move 2.4 truckloads. Your own trucks $y$ cost 500 USD each, full or not. A forwarder takes any amount $s$ for 700 USD per truckload. So $y + s \ge 2.4$, and only $y$ must be whole.
+
+*The relaxation* sends 2.4 trucks for 1,200 USD.
+
+*Think.* With three trucks, the forwarder gets nothing. With two, it is at least 0.4. So for each truck below three, the forwarder gets at least 0.4:
+
+$$
+s \ge 0.4\,(3 - y).
+$$
+
+*Check.* For $y = 3$ it says $s \ge 0$, and for $y = 2$ it says $s \ge 0.4$. Both are right. For $y = 1$ it says 0.8, and the truth is 1.4. It is valid there, only not tight.
+
+*The relaxation again,* now with this limit: two trucks and 0.4 with the forwarder, for $1{,}000 + 280 = 1{,}280$ USD. It is whole, so it is the best plan.
 </WorkedExample>
 
-<NumericCheck
-  prompt="Suppose 4*z1 + 4*z2 + 4*z3 <= 9 with z_i in {0, 1}. What is the Chvatal-Gomory integer upper bound on z1 + z2 + z3?"
-  answer={2}
-  hint="Divide 9 by 4 = 2.25 and take floor(2.25)."
-  explanation="z1 + z2 + z3 <= 2.25 and integrality forces z1 + z2 + z3 <= 2."
-/>
+In general, let $b$ have the rest $f$, so $f = b - \lfloor b \rfloor$ and $f > 0$. Then $y + s \ge b$ with whole $y$ and $s \ge 0$ implies
+
+$$
+s \ge f\,(\lceil b \rceil - y).
+$$
+
+<Proof>
+If $y \ge \lceil b \rceil$, the right side is at most 0. Otherwise $k = \lceil b \rceil - y$ is a whole number and at least 1. Then $s \ge b - y = f + (k - 1)$. Since $f \le 1$, this is at least $f + f(k - 1) = fk$.
+</Proof>
+
+This is called **mixed-integer rounding**, and it is the reason for a cut that works on every row of the simplex method.
+
+<Derivation title="The Gomory mixed-integer cut">
+<Step title="A row with both kinds">
+Let a row be
+$$
+x_0 + \sum_j a_j x_j + \sum_k c_k s_k = b,
+$$
+where the $x$ are whole, the $s$ may have fractions, and all variables are not negative. The rest of $b$ is $f$, with $0 < f < 1$, and the rest of $a_j$ is $f_j$.
+</Step>
+<Step title="Round each whole variable to the better side">
+If $f_j \le f$, write $a_j = \lfloor a_j \rfloor + f_j$. If $f_j > f$, write $a_j = \lceil a_j \rceil - (1 - f_j)$. All whole parts and $x_0$ go to the right side and make one whole number $z$. What remains is
+$$
+P - M = f - z,
+$$
+where $P$ collects the terms with plus: $f_jx_j$ for the small rests, and $c_ks_k$ with $c_k > 0$. And $M$ collects the others: $(1 - f_j)x_j$ for the large rests, and $|c_k|s_k$ with $c_k < 0$. Both are at least 0.
+</Step>
+<Step title="Two cases">
+If $z \le 0$, then $P = f - z + M \ge f$. If $z \ge 1$, then $M = P + z - f \ge 1 - f$. There is no third case, because $z$ is whole.
+</Step>
+<Step title="One limit for both">
+In the first case $P/f \ge 1$, in the second $M/(1 - f) \ge 1$. Neither term is ever negative. So in both cases
+$$
+\frac{P}{f} + \frac{M}{1 - f} \ge 1.
+$$
+At the corner, all the other variables are 0, so the left side is 0, and the corner breaks the limit.
+</Step>
+</Derivation>
+
+If a variable is whole, it gets the better of two coefficients. So this cut is at least as strong as Gomory's first one, and it also works when there are tons.
+
+<WorkedExample label="gmi" title="A row with everything in it">
+Let $x_1, x_2, x_3$ be whole and $s_1, s_2$ not, with
+$$
+\begin{aligned}
+x_1 + 0.2x_2 + 1.8x_3 & \\
+{} + 0.6s_1 - 0.5s_2 &= 2.4.
+\end{aligned}
+$$
+
+Here $f = 0.4$ and $1 - f = 0.6$.
+
+- $x_2$ has the rest 0.2, which is at most 0.4. Coefficient $0.2/0.4 = 0.5$.
+- $x_3$ has the rest 0.8, which is more. Coefficient $(1 - 0.8)/0.6 = \frac{1}{3}$.
+- $s_1$ has a plus. Coefficient $0.6/0.4 = 1.5$.
+- $s_2$ has a minus. Coefficient $0.5/0.6 = \frac{5}{6}$.
+
+So the cut is
+
+$$
+0.5x_2 + \tfrac{1}{3}x_3 + 1.5s_1 + \tfrac{5}{6}s_2 \ge 1.
+$$
+
+*Test it with real plans.* With $x_1 = 3$ and $s_2 = 1.2$, the row holds, and the cut gives $\frac{5}{6} \times 1.2 = 1$. With $x_1 = 1$, $x_3 = 1$ and $s_2 = 0.8$, it gives $\frac{1}{3} + \frac{2}{3} = 1$. The line touches both plans, so it cannot move any further there.
+</WorkedExample>
+
+For a long time these cuts were thought to be useless in practice, because they were tried one at a time, and the errors of the computer piled up. In the 1990s they were tried again, with many cuts at once and inside a search, and they worked well<Cite source="balas-1996" />. Another good idea is to mix several rows of the *model* first, and then to round<Cite source="marchand-wolsey-2001" />.
+
+One more family is important where things flow through switches.
+
+<Theorem label="flow-cover" title="Flow cover">
+Amounts $x_j$ share a limit $\sum_j x_j \le b$, and each has a switch: $0 \le x_j \le u_jy_j$. Let $C$ be a set whose capacities add up to $b + \lambda$ with $\lambda > 0$. Write $(v)^+$ for the larger one of $v$ and 0. Then
+
+$$
+\begin{aligned}
+& \sum_{j \in C} x_j \\
+& \quad + \sum_{j \in C} (u_j - \lambda)^+ (1 - y_j) \le b.
+\end{aligned}
+$$
+</Theorem>
+
+<Proof>
+Let $T$ be the set of switches of $C$ that are off. If every $u_j$ in $T$ is at most $\lambda$, the second sum is 0, and the limit is the old one. Otherwise, the amounts of $C$ are at most the capacities that are on, so the left side is at most
+
+$$
+b + \lambda - \sum_{j \in T} \bigl(u_j - (u_j - \lambda)^+\bigr).
+$$
+
+Each term in this sum is the smaller one of $u_j$ and $\lambda$, and at least one of them is $\lambda$. So the whole is at most $b$.
+</Proof>
+
+For example, two pipes can carry 6 and 7 units into a tank that takes 10. Then $\lambda = 3$, and $x_1 + x_2 + 3(1 - y_1) + 4(1 - y_2) \le 10$. If the first pipe is off, the second may carry at most $10 - 3 = 7$. That is right.
+
+## Why not cuts alone?
+
+Cuts end the search for the carpenter without a split. Why do solvers split at all?
+
+- *Each cut buys less than the one before.* The first rounds bring much, the later ones almost nothing.
+- *The program gets heavier.* Every cut is a new row, often with many entries.
+- *The numbers get worse.* A cut made from a corner that is itself made by cuts has errors on top of errors. The lines become nearly parallel, and the corners between them are hard to compute.
+
+And splitting has the opposite character. It always makes progress, but it doubles the work. So the two are combined, and the name for this is **branch and cut**. At the root, a solver adds cuts in rounds and stops when they buy too little. Then it splits. In some of the boxes, it looks for cuts again.
+
+Two rules keep this clean. First, *choose*. From hundreds of candidates, take the few that are deep, that point in different directions, and that have few entries. Second, *throw away*. A cut that has not touched the solution for a while is removed, and it can be found again.
+
+A cut made from the original limits holds in the whole tree. A cut that uses the bound of a box holds only there and below. A program that mixes them up loses plans.
+
+## In practice
+
+*You get this for free.* Every good solver makes the cuts of this chapter. Look into its log: it lists the kinds and the numbers, and it shows the bound before and after the root. If the bound jumps there, cuts are doing their work.
+
+*Help where the solver cannot see.* A solver sees rows and numbers. It does not see that a machine cannot run two kinds of paint at night. If you know a valid limit that follows from the meaning, add it to the model.
+
+*Add a few by yourself.* You need no special functions for this. The loop in `lot_cuts.py` works with any solver for linear programs: solve the relaxation, look for broken limits, add them, repeat. When it stops, give the model with all found limits to the whole-number solver.
+
+*A cut and a needed limit are different things.* If you leave out a cut, the plans stay right, and the search gets longer. If you leave out a limit that is part of the problem, the plans become wrong. Limits that are needed and added only when they are broken are called lazy constraints. <Ref to="IP-08" /> shows them.
+
+<CommonMistake title="Mistakes with cuts">
+- *Rounding although a variable may have fractions.*
+- *Rounding the left side down when variables can be negative.* Then the sum may grow.
+- *Negative factors in a mix.* They turn the direction around.
+- *Rounding a number that is almost whole.* See the example with 0.3 and 0.1.
+- *Judging a cut by how much it is broken,* without dividing by its length.
+- *Adding everything.* A thousand weak cuts make each step slow.
+</CommonMistake>
+
+## In a product
+
+Suppose you plan production for bakeries, and every customer has the lot-sizing structure in the model. Then your own cuts can be the difference between seconds and hours, and they are something your competitors do not have. Build them carefully.
+
+- *Keep a list of good plans* from real customers, also the ones made by hand. Every new cut must be satisfied by all of them. This test finds a wrong cut at once.
+- *Add a switch* that turns your cuts off. When a customer reports a strange plan, solve it with and without them. The best value must be the same.
+- *Count.* Write into the log how many cuts were added and what the bound was before and after. A cut that never buys anything can go.
+- *Start with the formulation.* If a better model from <Ref to="IP-05" /> is small enough, use it. It is easier to test than a loop.
+
+## At the whiteboard
+
+*What is a cut?* A limit that all whole plans satisfy and the present solution of the relaxation breaks.
+
+*Derive one.* I take $2x_1 + 2x_2 \le 5$, divide by 2, and get $x_1 + x_2 \le 2.5$. The left side is whole, so it is at most 2.
+
+*Where does Gomory's cut come from?* From a row of the last tableau with a fraction on the right. I put the whole parts on one side and the rests on the other.
+
+*A knapsack with an exponential number of cover cuts: what do you do?* I do not list them. I solve a small problem that finds the one that is broken most, and I add only this one.
+
+*Why branch and cut?* Cuts improve the bound but fade out. Splitting always makes progress but doubles the work. Together they are better than either one.
+
+*How would you test a new family of cuts?* I solve small instances with and without them. The best value must not change. And I check them against known plans.
+
+## What to remember
 
 <ChapterSummary>
-- **Cutting planes** tighten the LP relaxation toward the integer convex hull.
-- **Cover cuts** and **Gomory cuts**<Cite source="gomory-1958, chvatal-1973" /> combine with Branch and Bound inside modern **Branch-and-Cut** solvers.
+- A cut keeps every whole plan and removes the present solution of the relaxation.
+- Mix limits with factors that are not negative, and round. Every row of the simplex method with a fraction gives such a mix.
+- If something may have fractions, use mixed-integer rounding instead of plain rounding.
+- Cuts from the meaning are often the strongest: items that do not fit together, setups, pipes with switches.
+- Do not list a large family. Search for a broken member, add it, and solve again.
+- Cuts fade out and splits double. Solvers use both.
 </ChapterSummary>
-
-<QuickCheck
-  question="What two properties define a valid cutting plane in MILP?"
-  options={[
-    "It deletes all fractional points AND some integer points",
-    "It is satisfied by ALL feasible integer points, and strictly violated by the current fractional LP optimum",
-    "It must be nonlinear",
-  ]}
-  correctIndex={1}
-  explanation="A cut must never delete any true integer solution while slicing off the current fractional LP solution."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Chvátal-Gomory Rounding">
-If $2x_1 + 2x_2 \le 5$ and $x_1, x_2 \in \mathbb{Z}$, what valid inequality follows?
+<Exercise level="Beginner" title="Two short ones">
+All variables are whole. What follows by rounding from $2x_1 + 2x_2 \le 5$? What follows from $4z_1 + 4z_2 + 4z_3 \le 9$? Give for each a point with fractions that is removed.
+
 <ExpandableSolution>
+*First:* divide by 2. From $x_1 + x_2 \le 2.5$ we get $x_1 + x_2 \le 2$. The point $(2.5, 0)$ is removed.
 
-**1. Intuition & First-Principles Motivation:**
-When $x_1$ and $x_2$ are integers, $2x_1 + 2x_2 = 2(x_1 + x_2)$ is always an *even* integer—it can never equal the odd number $5$. Dividing by $2$ exposes this parity obstruction as a fractional right-hand side ($2.5$). Rounding down to $2$ slices off the empty strip $(2, 2.5]$ where only fractional LP vertices live, moving the boundary inward without removing any integer solution.
-
-**2. Variables & Domain:**
-- $x_1, x_2 \in \mathbb{Z}$ (integer variables; note non-negativity is not even needed here because the divided LHS coefficients are already exact integers!).
-
-**3. Step-by-Step Chvátal-Gomory Derivation:**
-1. **Scale by positive multiplier $u = 1/2$:**
-   $$\frac{1}{2}(2x_1 + 2x_2) \le \frac{5}{2} \implies x_1 + x_2 \le 2.5.$$
-2. **Verify LHS integrality:** Since $x_1, x_2 \in \mathbb{Z}$ and both coefficients equal $1 \in \mathbb{Z}$, the sum $x_1 + x_2$ must be an integer ($\lfloor 1 \rfloor = 1$).
-3. **Round down the RHS:** An integer less than or equal to $2.5$ cannot exceed $\lfloor 2.5 \rfloor = 2$, yielding the valid inequality:
-   $$x_1 + x_2 \le 2.$$
-
-**4. Feasibility & Cut-Strength Verification:**
-- **Integer validity:** Every $(x_1, x_2) \in \mathbb{Z}^2$ with $2x_1 + 2x_2 \le 5$ satisfies $x_1 + x_2 \le 2$ (equivalently $2x_1 + 2x_2 \le 4$).
-- **Fractional slicing:** Fractional points on the original boundary such as $(2.5, 0)$ or $(1.2, 1.3)$ satisfy $2x_1 + 2x_2 = 5$, yet violate $x_1 + x_2 \le 2$ ($2.5 > 2$), strictly tightening the LP relaxation toward the integer hull.
-
+*Second:* divide by 4. From $z_1 + z_2 + z_3 \le 2.25$ we get $z_1 + z_2 + z_3 \le 2$. The point $(1, 1, 0.25)$ is removed. In words: of three things of size 4, only two fit into 9.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Minimal Cover Identification">
-For $5z_1 + 4z_2 + 3z_3 \le 6$ ($z_i \in \{0,1\}$), list all minimal cover inequalities.
+<Exercise level="Beginner" title="All minimal covers">
+Find all minimal covers of $5z_1 + 4z_2 + 3z_3 \le 6$ with zeros and ones. Then find one limit that says the same as all of them together, for whole plans, and is stronger.
+
 <ExpandableSolution>
+The pairs weigh $5 + 4 = 9$, $5 + 3 = 8$ and $4 + 3 = 7$, all more than 6. Each single item fits. So all three pairs are minimal covers: $z_1 + z_2 \le 1$, $z_1 + z_3 \le 1$ and $z_2 + z_3 \le 1$. All three items together are a cover too, but not a minimal one.
 
-**1. Intuition & First-Principles Motivation:**
-A knapsack **cover** $C$ is a subset of items whose combined weight exceeds the capacity $W$, meaning not all items in $C$ can be packed together ($\sum_{i \in C} z_i \le |C| - 1$). A cover is **minimal** if removing *any* single item from $C$ drops its weight back to $\le W$. Non-minimal covers yield weaker cuts that are strictly implied by minimal cover cuts plus $z_j \le 1$, so we want all minimal covers.
-
-**2. Variables & Parameters:**
-- $z_1, z_2, z_3 \in \{0, 1\}$, weights $(w_1, w_2, w_3) = (5, 4, 3)$, capacity $W = 6$.
-
-**3. Exhaustive Subset Enumeration (All $2^3 = 8$ Subsets):**
-- **Size $0$ and $1$:** $\emptyset$ ($0 \le 6$), $\{1\}$ ($5 \le 6$), $\{2\}$ ($4 \le 6$), $\{3\}$ ($3 \le 6$) — none exceed $6$, so none are covers.
-- **Size $2$ pairs:**
-  1. $C = \{1, 2\}$: weight $5 + 4 = 9 > 6$ (**cover**). Removing $1$ leaves $4 \le 6$; removing $2$ leaves $5 \le 6$. **Minimal cover!** Inequality:
-     $$z_1 + z_2 \le 1.$$
-  2. $C = \{1, 3\}$: weight $5 + 3 = 8 > 6$ (**cover**). Removing $1$ leaves $3 \le 6$; removing $3$ leaves $5 \le 6$. **Minimal cover!** Inequality:
-     $$z_1 + z_3 \le 1.$$
-  3. $C = \{2, 3\}$: weight $4 + 3 = 7 > 6$ (**cover**). Removing $2$ leaves $3 \le 6$; removing $3$ leaves $4 \le 6$. **Minimal cover!** Inequality:
-     $$z_2 + z_3 \le 1.$$
-- **Size $3$:**
-  4. $C = \{1, 2, 3\}$: weight $5 + 4 + 3 = 12 > 6$ (cover), but removing item $3$ leaves $\{1, 2\}$ with weight $9 > 6$, so $\{1, 2, 3\}$ is **not minimal** (its cut $z_1 + z_2 + z_3 \le 2$ is redundant given $z_1 + z_2 \le 1$ and $z_3 \le 1$).
-
-**4. Tightness & LP Cut Verification:**
-Notice that in the LP relaxation at $(z_1, z_2, z_3) = (1, 0.25, 0)$ (weight $5 + 1 = 6$), $z_1 + z_2 = 1.25 > 1$ is sliced off by the first minimal cover cut. Even better, summing all three minimal cover inequalities gives $2(z_1 + z_2 + z_3) \le 3 \implies z_1 + z_2 + z_3 \le 1.5 \implies z_1 + z_2 + z_3 \le 1$, matching the exact integer hull (only $(0,0,0), (1,0,0), (0,1,0), (0,0,1)$ are feasible)!
-
+Since no two fit together, at most one can be taken: $z_1 + z_2 + z_3 \le 1$. It is stronger, because $(0.5, 0.5, 0.5)$ satisfies the three pairs and breaks this one. You know this from the groups in <Ref to="IP-05" />.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Lifted Cover Cut">
-In $7z_1 + 5z_2 + 4z_3 + 3z_4 \le 11$ ($z_i \in \{0, 1\}$), $\{1, 2\}$ is a minimal cover ($z_1 + z_2 \le 1$). Can this cover inequality be lifted to include $z_3$ with a positive integer coefficient ($z_1 + z_2 + \alpha_3 z_3 \le 1, \; \alpha_3 \ge 1$)?
+<Exercise level="Intermediate" title="A cut from a row">
+In the last tableau stands $x_2 + 0.25s_1 + 0.5s_2 = 2.75$, and all variables are whole. Derive Gomory's cut. Which values can $x_2$ still have? What does the mixed-integer rule give, if $s_1$ and $s_2$ need not be whole?
+
 <ExpandableSolution>
+*The cut.* Split $2.75 = 2 + 0.75$. Then $x_2 - 2 = 0.75 - 0.25s_1 - 0.5s_2$. The left side is whole and the right side at most 0.75, so both are at most 0. That gives $0.25s_1 + 0.5s_2 \ge 0.75$, or times four, $s_1 + 2s_2 \ge 3$.
 
-**1. Intuition & First-Principles Motivation:**
-Sequential lifting strengthens a cover inequality $z_1 + z_2 \le 1$ by asking: "If we force an outside item $z_3 = 1$ into the knapsack, how much capacity remains for $\{1, 2\}$?" If packing item $3$ leaves room for *zero* items from $\{1, 2\}$, we can raise the coefficient $\alpha_3$ to $1$. If at least one item from $\{1, 2\}$ still fits alongside item $3$, then $\alpha_3$ must stay $0$—otherwise the lifted cut would illegally delete valid integer packings!
+*In words:* since $x_2 \le 2.75$ and whole, $x_2 \le 2$. That is the same cut, written with other variables.
 
-**2. Variables & Parameters:**
-- $z_1, z_2, z_3, z_4 \in \{0, 1\}$, weights $(7, 5, 4, 3)$, capacity $W = 11$.
-- Base minimal cover: $C = \{1, 2\}$ ($7 + 5 = 12 > 11$), giving $z_1 + z_2 \le 1$.
-- Candidate lifted inequality (with $z_4 = 0$): $z_1 + z_2 + \alpha_3 z_3 \le 1$.
-
-**3. Step-by-Step Lifting Calculation:**
-1. **Check $z_3 = 0$:** The inequality reduces to $z_1 + z_2 \le 1$, which holds for every $\alpha_3$.
-2. **Check $z_3 = 1$:** Requiring $z_1 + z_2 + \alpha_3(1) \le 1$ for all valid packings with $z_3 = 1$ (leaving remaining capacity $11 - w_3 = 11 - 4 = 7$) imposes:
-   $$\alpha_3 \le 1 - \zeta_3, \qquad \text{where } \zeta_3 = \max \{ z_1 + z_2 : 7z_1 + 5z_2 \le 7, \; z_1, z_2 \in \{0, 1\} \}.$$
-3. **Enumerate all $4$ binary pairs $(z_1, z_2)$ in the lifting subproblem:**
-   - $(0, 0)$: weight $0 \le 7$, sum $0$.
-   - $(1, 0)$: weight $7 \le 7$, sum $1$ (corresponds to packing $\{1, 3\}$ with total weight $7 + 4 = 11 \le 11$).
-   - $(0, 1)$: weight $5 \le 7$, sum $1$ (corresponds to packing $\{2, 3\}$ with total weight $5 + 4 = 9 \le 11$).
-   - $(1, 1)$: weight $7 + 5 = 12 > 7$ (infeasible).
-   Thus $\zeta_3 = 1$.
-4. **Compute the tightest valid lifting coefficient:**
-   $$\alpha_3 = 1 - \zeta_3 = 1 - 1 = 0.$$
-
-**4. Validity & Counterexample Verification:**
-**No, $z_1 + z_2 \le 1$ cannot be lifted to include $z_3$ with $\alpha_3 \ge 1$.** If we attempted $\alpha_3 = 1$ ($z_1 + z_2 + z_3 \le 1$), the valid binary solution $(z_1, z_2, z_3, z_4) = (1, 0, 1, 0)$ (weight $7 + 4 = 11 \le 11$) would evaluate to $1 + 0 + 1 = 2 > 1$, wrongly cutting off a feasible integer point!
-
+*Mixed:* here $f = 0.75$, and both slacks have a plus. The coefficients are $0.25/0.75 = \frac{1}{3}$ and $0.5/0.75 = \frac{2}{3}$. So $\frac{1}{3}s_1 + \frac{2}{3}s_2 \ge 1$. Times three, this is $s_1 + 2s_2 \ge 3$ again. In this row it makes no difference, because we never used that the slacks are whole.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Gomory Cut Construction">
-Derive the Gomory cut from the optimal Simplex row $x_2 + 0.25 s_1 + 0.5 s_2 = 2.75$ ($x_2 \in \mathbb{Z}$).
+<Exercise level="Intermediate" title="Can this item join?">
+For $7z_1 + 5z_2 + 4z_3 + 3z_4 \le 11$ with zeros and ones, items 1 and 2 are a minimal cover. Can item 3 join the limit, so that $z_1 + z_2 + z_3 \le 1$? What if the room were only 10?
+
 <ExpandableSolution>
+*Room 11.* Put item 3 in, and $11 - 4 = 7$ units are left. Item 1 fits exactly. So items 1 and 3 together are a plan, and it has $z_1 + z_2 + z_3 = 2$. The new limit would lose it. Item 3 gets the coefficient 0.
 
-**1. Intuition & First-Principles Motivation:**
-At the optimal Simplex tableau vertex, non-basic variables sit at $s_1 = s_2 = 0$, pinning $x_2$ to the fractional value $2.75$. Any feasible move away from this vertex forces $s_1, s_2 \ge 0$, which pulls $x_2$ downward. Because $x_2$ must be an integer and cannot exceed $2.75$ while moving inward along positive non-basic weights, $x_2$ must drop at least down to $2$—forcing $0.25 s_1 + 0.5 s_2$ to absorb at least the fractional gap $0.75$.
-
-**2. Variables & Tableau Properties:**
-- $x_2 \in \mathbb{Z}$: basic integer variable.
-- $s_1, s_2 \in \mathbb{R}_{\ge 0}$: non-negative non-basic slack variables.
-
-**3. Step-by-Step Gomory Fractional Cut Derivation:**
-1. **Split the RHS into integer and fractional parts:** $2.75 = \lfloor 2.75 \rfloor + 0.75 = 2 + 0.75$.
-2. **Isolate integer terms on the left and non-basic terms on the right:**
-   $$x_2 - 2 = 0.75 - 0.25 s_1 - 0.5 s_2.$$
-3. **Apply integrality of the LHS:** Since $x_2 \in \mathbb{Z}$ and $2 \in \mathbb{Z}$, $x_2 - 2$ must be an integer.
-4. **Apply non-negativity of the RHS:** Because $s_1 \ge 0$ and $s_2 \ge 0$, we have $0.25 s_1 + 0.5 s_2 \ge 0$, so:
-   $$x_2 - 2 = 0.75 - (0.25 s_1 + 0.5 s_2) \le 0.75.$$
-5. **Round down to the nearest integer:** An integer at most $0.75$ must be $\le \lfloor 0.75 \rfloor = 0$:
-   $$x_2 - 2 \le 0 \implies 0.75 - 0.25 s_1 - 0.5 s_2 \le 0 \implies 0.25 s_1 + 0.5 s_2 \ge 0.75.$$
-   (Equivalently, clearing fractions by multiplying by $4$ gives $s_1 + 2s_2 \ge 3$.)
-
-**4. Cut Validity & Violation Verification:**
-- **Violated at the fractional LP optimum:** At $s_1 = s_2 = 0$, $0.25(0) + 0.5(0) = 0 < 0.75$, slicing off $(x_2 = 2.75)$ cleanly.
-- **Valid for every integer point:** In any feasible solution with $x_2 \in \mathbb{Z}$ and $s_1, s_2 \ge 0$, we cannot have $x_2 \ge 3$ (since $x_2 = 2.75 - 0.25s_1 - 0.5s_2 \le 2.75$), so $x_2 \le 2$, which implies $0.25s_1 + 0.5s_2 = 2.75 - x_2 \ge 2.75 - 2 = 0.75$.
-
+*Room 10.* Now 6 units are left beside item 3. Item 1 does not fit, but item 2 does, since $5 \le 6$. So $z_1 + z_2 + z_3 \le 1$ is still wrong. It would need a room of less than $5 + 4 = 9$. In that case all pairs of the three are covers.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Separation Problem Meaning">
-Why do solvers not add *all* $2^n$ cover inequalities upfront?
+<Exercise level="Advanced" title="Search without a list">
+A knapsack has the weights 8, 7, 6, 4 and the room 14. The relaxation gives $\hat z = (1, \frac{6}{7}, 0, 0)$. Write down the separation problem for covers, solve it by hand, and give the cut. Then explain why adding only broken cuts leads in the end to the same bound as adding all of them.
+
 <ExpandableSolution>
+*The problem.* The lacks are $1 - \hat z = (0, \frac{1}{7}, 1, 1)$. So
 
-**1. Intuition & First-Principles Motivation:**
-An LP solver gets its speed from keeping the constraint matrix compact. With $n$ binary variables, there can be up to $\approx 2^n$ cover inequalities: for $n = 100$, $2^{100} \approx 1.27 \times 10^{30}$ rows would overflow all storage on Earth, and nearly every single one of those rows would remain slack (unused) at the LP optimum anyway! Instead, solvers generate only the handful of cuts violated by the current fractional LP vertex via a **separation subproblem**.
+$$
+\begin{aligned}
+\min\ & \tfrac{1}{7}u_2 + u_3 + u_4 \\
+\text{s.t.}\ & 8u_1 + 7u_2 + 6u_3 + 4u_4 \ge 15
+\end{aligned}
+$$
 
-**2. Variables & Separation Setup:**
-- Given knapsack constraint $\sum_{i=1}^n w_i z_i \le W$ ($z \in \{0, 1\}^n$) and current fractional LP solution $z^* \in [0, 1]^n$.
-- Cover cut for subset $C \subseteq \{1, \dots, n\}$ with $\sum_{i \in C} w_i > W$:
-  $$\sum_{i \in C} z_i \le |C| - 1 \iff \sum_{i \in C} (1 - z_i) \ge 1.$$
+*By hand.* Item 1 costs nothing, so take it. Then 7 more units are needed. Item 2 gives them for $\frac{1}{7}$. Without item 2, items 3 and 4 are needed, for 2. So the best cover is items 1 and 2, and it lacks $\frac{1}{7} < 1$. The cut is $z_1 + z_2 \le 1$, and $\hat z$ has $\frac{13}{7}$.
 
-**3. Step-by-Step Algorithmic Reasoning:**
-1. **Exponential memory & Simplex slowdown:** Each Simplex iteration inverts an $m \times m$ basis and scans $m$ rows; adding $O(2^n)$ rows upfront makes both memory and per-pivot algebra intractable.
-2. **Sparsity of active cuts:** At any optimal LP vertex, at most $n$ constraints are binding—the vast majority of the $2^n$ cover cuts sit far away from $z^*$ and contribute nothing.
-3. **Exact separation via a single small knapsack subproblem:** To find the *most violated* cover cut at $z^*$, introduce binary selector $u_i \in \{0, 1\}$ ($1$ if $i \in C$) and solve:
-   $$\min \sum_{i=1}^n (1 - z_i^*) u_i \quad \text{s.t.} \quad \sum_{i=1}^n w_i u_i \ge W + 1, \qquad u_i \in \{0, 1\}.$$
-   - If the minimum objective is $< 1$, then $C = \{i : u_i = 1\}$ satisfies $\sum_{i \in C} z_i^* > |C| - 1$—we found a **violated cover cut** and add only that inequality!
-   - If the minimum objective is $\ge 1$, *all* $2^n$ cover cuts are already satisfied by $z^*$ without adding a single one of them!
+*Why the bound is the same.* Suppose that we stop, because the solution $\hat x$ breaks no limit of the family. Then $\hat x$ is allowed in the program with *all* limits. It is also the best point of a program with *fewer* limits, so nothing in the larger one can be better. Hence it is the best point there too, and the two bounds are equal.
 
-**4. Bound Verification:**
-By the equivalence of separation and optimization, generating violated cuts dynamically on demand achieves the **exact same tightened LP bound** as adding all $2^n$ cuts upfront, while keeping the LP matrix small and fast at every node.
-
+*And it ends:* a family of covers is finite, and each round adds at least one new member. The hope is that it ends long before all members are in, and it usually does.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="IP-08" /> uses broken limits that belong to the problem itself.
+- <Ref to="NET-01" /> has problems where the simple limits already give the hull.
+- <Ref to="APP-01" /> looks for broken limits on a map.
+- <Ref to="BIG-01" /> does the same with columns instead of rows.

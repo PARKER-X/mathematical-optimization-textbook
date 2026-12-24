@@ -224,6 +224,24 @@
         "scipy"
       ]
     },
+    "cutting-plane-methods/covers.py": {
+      "of": "721a62a67948214b",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "cutting-plane-methods/gomory.py": {
+      "of": "b76c92fb286ee6de",
+      "needs": []
+    },
+    "cutting-plane-methods/lot_cuts.py": {
+      "of": "a9f1407dd63715ba",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
     "decomposition-and-large-scale-optimization/column_generation.py": {
       "of": "afbd01a930dc1758",
       "needs": [
