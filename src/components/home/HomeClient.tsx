@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Code2,
   Compass,
   Download,
   ExternalLink,
@@ -16,6 +17,7 @@ import {
   Play,
   Rocket,
   Sliders,
+  Truck,
 } from "lucide-react";
 import type { PartGroup } from "@/types/book";
 import { SiteHeader } from "@/components/layout/SiteHeader";
@@ -25,10 +27,15 @@ import { loadProgress } from "@/lib/progress";
 import bookPdf from "@/data/book-pdf.json";
 import { SPONSORS, UPCOMING_SPONSOR_SLOTS } from "@/data/sponsors";
 import {
+  DataFlowMatrixSection,
+  FastApiConsoleSection,
   FollowJobViz,
   LPFeasibleRegionViz,
   LiveLabSimulator,
+  ProjectExplorer,
   RushViz,
+  SolverGraphSection,
+  TwelveLessonCourse,
 } from "@/components/widgets";
 
 interface HomeClientProps {
@@ -345,12 +352,17 @@ const LAB_DIRECTORY = [
   },
 ];
 
-type StudioTab = "job" | "rush" | "lab";
+type StudioTab = "course" | "code" | "api" | "graph" | "matrix" | "lab" | "job" | "rush";
 
 const STUDIO_TABS: Array<{ id: StudioTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: "job", label: "1. Follow One Order", icon: Compass },
-  { id: "rush", label: "2. Monday Rush", icon: Layers },
-  { id: "lab", label: "3. Solver Lab", icon: Sliders },
+  { id: "course", label: "1. 12-Lesson Course", icon: BookOpen },
+  { id: "code", label: "2. opt_saas/ Code (17 Files)", icon: Code2 },
+  { id: "api", label: "3. FastAPI Console", icon: Play },
+  { id: "graph", label: "4. Solver Graph", icon: Compass },
+  { id: "matrix", label: "5. Data Flow", icon: Layers },
+  { id: "lab", label: "6. Live Lab", icon: Sliders },
+  { id: "job", label: "7. Follow One Order", icon: Truck },
+  { id: "rush", label: "8. Monday Rush", icon: Rocket },
 ];
 
 export function HomeClient({ parts, firstSlug }: HomeClientProps) {
@@ -360,7 +372,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
   const [activePillar, setActivePillar] = useState("01");
   const [activeTaxRow, setActiveTaxRow] = useState(0);
   const [activeStage, setActiveStage] = useState(0);
-  const [studioTab, setStudioTab] = useState<StudioTab>("job");
+  const [studioTab, setStudioTab] = useState<StudioTab>("course");
   const [curriculumFilter, setCurriculumFilter] = useState<"all" | "unread" | "applied">("all");
   const [openParts, setOpenParts] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {};
@@ -453,7 +465,7 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                 <div className="flex flex-wrap gap-2.5">
                   <a
                     href="#saas-studio"
-                    onClick={() => setStudioTab("job")}
+                    onClick={() => setStudioTab("code")}
                     className="brutal-btn inline-flex items-center gap-2 rounded-lg bg-[#5eead4] px-4 py-2 text-xs font-bold text-slate-950"
                   >
                     <Rocket className="h-4 w-4" />
@@ -1074,14 +1086,14 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
                 From mathematical equations to commercial SaaS software
               </h2>
               <p className="mt-1 text-xs sm:text-sm text-muted">
-                Follow one order from the browser to the solver and back, make each part fail, and see what a queue does for a busy Monday. {ch("PROD-03")} builds the service behind these pictures.
+                Click through the 12-lesson course, open all 17 files of the project, and try its API. Then follow one order from the browser to the solver and back, and see what a queue does for a busy Monday. {ch("PROD-14")} has the whole project, and {ch("PROD-09")} builds a smaller product, CutOpt, from the first idea to its first customer.
               </p>
             </div>
             <Link
-              href="/chapters/end-to-end-optimization-saas-project"
+              href="/chapters/optimization-saas-from-math-to-production"
               className="brutal-btn rounded-md bg-[#5eead4] px-4 py-2 font-mono text-xs font-bold text-slate-950 shrink-0"
             >
-              Open Full {ch("PROD-03")} Manual →
+              Open Full {ch("PROD-14")} Manual →
             </Link>
           </div>
 
@@ -1109,6 +1121,11 @@ export function HomeClient({ parts, firstSlug }: HomeClientProps) {
           </div>
 
           <div>
+            {studioTab === "course" && <TwelveLessonCourse embedded />}
+            {studioTab === "code" && <ProjectExplorer embedded />}
+            {studioTab === "api" && <FastApiConsoleSection embedded />}
+            {studioTab === "graph" && <SolverGraphSection embedded />}
+            {studioTab === "matrix" && <DataFlowMatrixSection embedded />}
             {studioTab === "job" && <FollowJobViz />}
             {studioTab === "rush" && <RushViz />}
             {studioTab === "lab" && <LiveLabSimulator embedded />}
