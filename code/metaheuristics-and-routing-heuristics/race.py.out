@@ -1,0 +1,8 @@
+# Saved by "npm run code". Do not edit. 29683c1660976e84
+percent above the best   average  lowest  highest
+nearest stop                20.9     6.2     32.4
+only better                  3.7     0.7     13.1
+annealing                    1.6     0.0      4.4
+take out, put back           0.7     0.0      3.4
+genetic                      5.7     3.8      6.2
+annealing is as good or better in 28% of the pairs

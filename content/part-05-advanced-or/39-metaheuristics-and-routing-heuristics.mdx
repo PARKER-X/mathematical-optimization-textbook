@@ -1,217 +1,318 @@
 ---
 id: BIG-06
-title: "Metaheuristics & Routing Heuristics"
+title: "Good Plans Without a Proof"
 slug: "metaheuristics-and-routing-heuristics"
-description: "Constructive and local-search routing heuristics (Nearest Neighbor, 2-Opt, Clarke-Wright Savings with full trace, Christofides 1.5-approximation intuition), trajectory and population metaheuristics (Simulated Annealing, Tabu Search, Genetic Algorithms), and Hybrid Matheuristics (ALNS + MILP Set-Partitioning polishing)."
+description: "Sometimes nobody waits for the best plan. Start with any plan, change a little, keep what is better, and find a way out when that gets stuck. A few simple methods, a fair race between them, and a way to know how far you are from the best."
 learningObjectives:
-  - "Build fast TSP/VRP solutions with Nearest Neighbor, 2-Opt uncrossing, and the Clarke-Wright Savings algorithm."
-  - "Explain Christofides' 1.5-approximation guarantee for Metric TSP via MST plus minimum-weight odd-degree matching."
-  - "Design Simulated Annealing, Tabu Search, and permutation Genetic Algorithms that escape local optima."
-  - "Combine Adaptive Large Neighborhood Search (ALNS) with MILP Set-Partitioning polishing in modern routing engines."
+  - "Build a first plan with a simple rule and improve it step by step."
+  - "Explain why search gets stuck, and compare four ways out."
+  - "Test methods fairly, with many runs and the same effort."
+  - "Give a bound for a plan that comes without a proof, and join it with an exact solver."
 prerequisites:
   - "[[NET-01|title]]"
   - "[[BIG-01|title]]"
 ---
 
-## 1. Why Heuristics & Metaheuristics Matter for NP-Hard Routing
+## Forty stops at six in the morning
 
-Specialists have solved a Traveling Salesperson Problem (TSP) with 85,900 stops to proven optimality<Cite source="tsp-optimal" />, and the public CVRPLIB collection marks which of its Capacitated Vehicle Routing Problems (CVRP) are solved to optimality<Cite source="cvrplib" />. Those results come from research codes, and the hard ones take a great deal of computing. A plain MILP given to a general solver already struggles with a few dozen stops, and a dispatcher who gets a rush order needs a new plan for hundreds of stops within seconds.
+A van visits 40 places and comes back. In which order? With 40 places there are about $10^{46}$ tours. Nobody can try them all.
 
-**Heuristics** trade optimality proofs for polynomial-time speed:
-- **Constructive Heuristics** build a feasible route from scratch very quickly (Nearest Neighbor, Clarke-Wright Savings<Cite source="clarke-wright-1964" />).
-- **Local Search** iteratively improves a tour inside a neighborhood until reaching a local optimum (2-Opt<Cite source="croes-1958" />, Or-Opt, swap/relocate).
-- **Metaheuristics** guide local search *out* of local optima via controlled uphill moves (Simulated Annealing), memory lists (Tabu Search), population recombination (Genetic Algorithms), or destroy-and-repair perturbations (ALNS).
+This is the famous **traveling salesperson problem**. It is hard, but not hopeless. Here is an exact method in a few lines. Every place needs two neighbors, and an integer program picks the cheapest pairs. The answer often falls apart into several rings. Then forbid these rings and solve again:
 
----
+<PythonCode file="exact.py" />
 
-## 2. Constructive & Local-Search Routing Algorithms
+After five steps there is one ring, and it is the shortest tour, with a proof: 386.23. Specialists have done this with 85,900 places<Cite source="tsp-optimal" />.
 
-### Nearest Neighbor (NN) & the 2-Opt Uncrossing Move
-- **Nearest Neighbor ($O(n^2)$):** Start at depot $0$, greedily visit the closest unvisited stop, and return to $0$ after all nodes are visited. Fast, yet notoriously suffers from a **"long return edge" trap** when greedy early steps strand the final stop far from the depot.
-- **2-Opt Local Search ($O(n^2)$ per pass):** Remove two non-adjacent edges $(a, b)$ and $(c, d)$ from the tour and reconnect $(a, c)$ and $(b, d)$, reversing the sub-path between $b$ and $c$. Accept whenever the length change is negative:
+*So why does anybody use anything else?*
 
-<EquationBlock
-  tex="\Delta = d(a, c) + d(b, d) - d(a, b) - d(c, d) < 0"
-  caption="2-Opt improvement test: uncrosses intersecting segments and removes expensive detours in O(1) arithmetic."
-/>
+- *Time.* A driver calls in sick at six. The new plan must be there in a few seconds.
+- *Size.* A thousand places, with a general solver, can take longer than you have.
+- *Rules.* Drivers who want lunch, gates that close, keys that must be picked up first. Some rules are easy to check and very hard to write as constraints.
 
-<WorkedExample title="5-Stop Metric TSP: Nearest Neighbor Trap Rescued by 2-Opt">
-Consider symmetric metric distances across stops $\{0, 1, 2, 3, 4\}$:
+A **heuristic** gives a good plan without a proof. A **metaheuristic** is a recipe for building one, for almost any problem. This chapter uses the 40 places as its laboratory, because we know the true answer there.
+
+## A first plan
+
+*Always go to the nearest place that is left.* This takes no time to program, and most drivers would do it. It has one weakness. On the way it leaves places out, and at the end it must go back for them. For our 40 places, the tours are 21% too long on average.
+
+## Change a little, keep what is better
+
+Take two parts of the tour, from $a$ to $b$ and from $c$ to $e$. Remove both, and connect $a$ with $c$ and $b$ with $e$. The part between them is then driven in the other direction. The tour stays complete, and its length changes by
+
 $$
-D = \begin{bmatrix}
-0 & 2 & 3 & 4 & 5 \\
-2 & 0 & 2 & 3 & 3 \\
-3 & 2 & 0 & 2 & 4 \\
-4 & 3 & 2 & 0 & 2 \\
-5 & 3 & 4 & 2 & 0
-\end{bmatrix}.
+d(a, c) + d(b, e) - d(a, b) - d(c, e).
 $$
-1. **Nearest Neighbor from Depot `0`:**
-   `0 -> 1` (`2`) $\to$ `1 -> 2` (`2`) $\to$ `2 -> 3` (`2`) $\to$ `3 -> 4` (`2`) $\to$ `4 -> 0` (`5`).
-   Tour is **`0 - 1 - 2 - 3 - 4 - 0`** with total length $2 + 2 + 2 + 2 + 5 = \mathbf{13}$.
-2. **2-Opt Improvement:**
-   Test removing edges $(1, 2)$ (cost $2$) and $(4, 0)$ (cost $5$), reconnecting $(1, 4)$ (cost $3$) and $(2, 0)$ (cost $3$):
-   $$\Delta = d(1, 4) + d(2, 0) - d(1, 2) - d(4, 0) = 3 + 3 - 2 - 5 = \mathbf{-1 < 0}!$$
-   Reversing segment `[2, 3, 4]` produces **`0 - 1 - 4 - 3 - 2 - 0`** with optimal length $2 + 3 + 2 + 2 + 3 = \mathbf{12}$!
+
+*Four numbers.* We do not need to add up the whole tour. That is why millions of tries are possible. This change is called **2-opt**<Cite source="croes-1958" />. In a plane, it removes every crossing, because two ways that cross are always longer than the two that do not.
+
+<WorkedExample label="two-opt" title="Five places by hand">
+| | 0 | 1 | 2 | 3 | 4 |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 0 | 2 | 3 | 4 | 5 |
+| 1 | 2 | 0 | 2 | 3 | 3 |
+| 2 | 3 | 2 | 0 | 2 | 4 |
+| 3 | 4 | 3 | 2 | 0 | 2 |
+| 4 | 5 | 3 | 4 | 2 | 0 |
+
+*The nearest place:* 0, 1, 2, 3, 4 and back. The length is $2 + 2 + 2 + 2 + 5 = 13$. The way back costs 5, more than any other.
+
+*One turn:* remove 1–2 and 4–0. Connect 1–4 and 2–0. The change is $3 + 3 - 2 - 5 = -1$.
+
+The new tour is 0, 1, 4, 3, 2 and back, with a length of 12.
 </WorkedExample>
 
-### Clarke-Wright Savings Algorithm (CVRP)
-For multi-vehicle Capacitated VRP (depot $0$, customer demands $q_i$, truck capacity $Q$), start with $n$ dedicated out-and-back routes `[0, i, 0]` of total cost $2\sum_{i=1}^n d_{0i}$. Merging routes ending at $i$ and starting at $j$ deletes two depot legs $(i, 0)$ and $(0, j)$ and adds direct arc $(i, j)$, saving:
+Repeat this until no turn helps. Then you are in a **local optimum**: every small change makes it worse. That does not mean that it is the best tour. It means that you cannot get out with small steps. The picture is a hiker in the fog who only walks downhill. They end in a valley, but perhaps not in the deepest one.
 
-<EquationBlock
-  tex="s_{ij} = d_{0i} + d_{0j} - d_{ij}"
-  caption="Clarke-Wright Savings score for merging customer i and customer j onto the same vehicle route."
-/>
+<TourViz />
 
-Sort all pairs $(i, j)$ in descending order of $s_{ij} > 0$, and merge $(i, j)$ whenever: (1) $i$ and $j$ belong to **different** routes, (2) both $i$ and $j$ are **exterior endpoints** adjacent to depot $0$ (not interior nodes!), and (3) combined route demand $\le Q$.
+## Four ways out of the valley
 
-<WorkedExample title="Clarke-Wright Savings Trace (Depot 0, 4 Customers, Capacity Q = 10)">
-#### 1. Inputs & Savings Matrix
-Customer demands are $q = \{1:4,\; 2:3,\; 3:5,\; 4:4\}$ with truck capacity $Q = 10$. Depot distances are $d_0 = \{1:10,\; 2:12,\; 3:15,\; 4:11\}$, and inter-customer distances are $d_{12}=6,\; d_{13}=14,\; d_{14}=12,\; d_{23}=9,\; d_{24}=13,\; d_{34}=6$.
-Compute all $s_{ij} = d_{0i} + d_{0j} - d_{ij}$ and sort descending:
-1. **$s_{34} = 15 + 11 - 6 = \mathbf{20}$**
-2. **$s_{23} = 12 + 15 - 9 = \mathbf{18}$**
-3. **$s_{12} = 10 + 12 - 6 = \mathbf{16}$**
-4. $s_{13} = 10 + 15 - 14 = 11$, $s_{24} = 12 + 11 - 13 = 10$, $s_{14} = 10 + 11 - 12 = 9$.
+### Accept a bad step now and then
 
-#### 2. Step-by-Step Route Merging
-Start with 4 out-and-back routes (`[0-1-0]`, `[0-2-0]`, `[0-3-0]`, `[0-4-0]`), baseline cost $= 2(10 + 12 + 15 + 11) = \mathbf{96}$.
-1. **Check $(3, 4)$ ($s_{34} = 20$):** Load $q_3 + q_4 = 5 + 4 = 9 \le 10$ $\implies$ **Merge!** Route becomes **`[0-3-4-0]`** (load `9`, cost $15 + 6 + 11 = 32$, saved `20`).
-2. **Check $(2, 3)$ ($s_{23} = 18$):** Route containing `3` already carries load `9`; adding $q_2 = 3$ gives $12 > 10$ $\implies$ **Reject** (capacity violation!).
-3. **Check $(1, 2)$ ($s_{12} = 16$):** Load $q_1 + q_2 = 4 + 3 = 7 \le 10$ $\implies$ **Merge!** Route becomes **`[0-1-2-0]`** (load `7`, cost $10 + 6 + 12 = 28$, saved `16`).
-4. Remaining pairs $(1, 3), (2, 4), (1, 4)$ would combine the two routes (`7 + 9 = 16 > 10`) $\implies$ stop.
+**Simulated annealing**<Cite source="kirkpatrick-1983" /> takes its name from metal that cools slowly and becomes strong. The rule: a better tour is always accepted. A tour that is longer by $\Delta$ is accepted with the chance
 
-Final dispatch uses $2$ trucks: **`[0-1-2-0]`** (load `7`, dist `28`) and **`[0-3-4-0]`** (load `9`, dist `32`), for total distance **$60$** (saving $20 + 16 = 36$ from the $96$ baseline!).
+$$
+e^{-\Delta / T}.
+$$
+
+$T$ is the *heat*. With $T = 10$, a tour that is 5 longer is accepted with the chance $e^{-0.5} = 61\%$. With $T = 1$, it is $e^{-5} = 0.7\%$. So start hot, when almost everything is allowed, and cool down slowly.
+
+*Why just this formula?* Two steps up of 3 and 2 should be as likely as one step up of 5. So the chances must multiply when the lengths add. Only the exponential function does that.
+
+*Is there a guarantee?* Yes, and it does not help. If you cool slowly enough, the best plan is found with a chance that goes to 1<Cite source="hajek-1988" />. But "slowly enough" is slower than trying all plans. Real cooling is much faster and has no guarantee.
+
+*Which heat?* Look at a typical step that makes it worse. At the start, about half of them should be accepted. At the end, almost none.
+
+### Do not go back
+
+**Tabu search**<Cite source="glover-1986" /> takes the best small change, *even if it makes things worse*. That alone would fail: the next step would go straight back. So it keeps a list of the last changes and forbids undoing them for a while. One exception: if a forbidden step leads to the best plan ever seen, take it.
+
+### Break a part and repair it
+
+Take out eight places that lie close together. Then put each one back where it costs least. This changes a whole part of the town at once, and small steps could never do that.
+
+It is called **large neighborhood search**<Cite source="shaw-1998" />. In a stronger version, there are several ways to break and to repair, and the program uses those more often that worked well lately<Cite source="ropke-pisinger-2006" />. For routes with many rules, this is one of the first methods to try. A new rule changes only the question "may this place go here?".
+
+### Mix two plans
+
+**Genetic algorithms** keep a whole group of plans. Two of them become parents: the child keeps a part of one tour, and the rest comes in the order of the other. So no place is missing or doubled. Now and then a random change is added. Bad plans leave the group.
+
+A plain version like this is often weak, because it never looks closely at one tour. Strong versions improve every child with small steps.
+
+## A fair race
+
+Which one is best? Each method gets 20,000 tries and 20 runs with different random numbers:
+
+<PythonCode file="race.py" />
+
+*Read this table slowly.*
+
+- "Only better" is 3.7% too long on average, but one run is 13.1% too long. If you run it once, you do not know which one you got.
+- Annealing and "take out, put back" find the shortest tour in some runs.
+- "Take out, put back" is better on average. *And still,* if you compare one single run of each, annealing is as good or better in 28% of the cases.
+
+<WorkedExample label="one-run" title="Going wrong: the winner of one race">
+A team tests a new method against the old one. One problem, one run each. The new one is 2% better. They spend three months to build it in. In production, nothing changes.
+
+*What was wrong?* The race above shows it. From one run each, you pick the worse method in up to 28 of 100 cases. And they tuned the new method on the same problem on which they tested it.
+
+*A fair test:*
+
+1. Many problems, like those that you will really have.
+2. Many runs with different random numbers.
+3. The same time for both.
+4. The same care in tuning for both.
+5. Tune on some problems, and test on others.
+6. Show the average *and* the worst.
 </WorkedExample>
 
-### Christofides' $1.5$-Approximation for Metric TSP
-Can any polynomial heuristic guarantee a worst-case bound on Metric TSP (symmetric distances obeying the triangle inequality)? Nicos Christofides (1976) proved a **$1.5 \times \text{OPT}$** worst-case guarantee<Cite source="christofides-1976" />, which stood until 2021, when it was improved by a tiny amount<Cite source="karlin-2021" />. His algorithm takes three steps:
-1. Build a **Minimum Spanning Tree** $T$ (since deleting one edge from an optimal tour leaves a spanning tree, $\text{cost}(T) \le \text{OPT}$).
-2. Let $O \subset V$ be the set of odd-degree vertices in $T$ (always an even count by handshaking!). Find a **Minimum-Weight Perfect Matching** $M$ on $O$. Step 2 relies on **both symmetry and the triangle inequality**: by the triangle inequality, shortcutting an optimal TSP tour onto $O$ yields a cycle through $O$ of cost $\le \text{OPT}$, and by symmetry its alternating edges split into two valid undirected matchings on $O$, ensuring the cheaper matching satisfies $\text{cost}(M) \le \frac{1}{2}\,\text{OPT}$!
-3. Combine $T \cup M$ into an Eulerian multigraph (every vertex now has even degree, total cost $\le 1.5\,\text{OPT}$), trace an Eulerian circuit, and **shortcut** repeated vertices using the triangle inequality!
+*A warning about names.* There are methods named after ants, bees, wolves, bats and many other animals. Some, such as ant colonies and particle swarms, have brought real ideas. But often a new animal only hides an old method. Kenneth Sörensen wrote a well-known critique of this<Cite source="sorensen-2015" />. *Ask what a method does, not what it is called.* What does it change? When does it accept? What does it remember? Those three questions describe all of them.
 
----
+## Many vans: start with savings
 
-## 3. Trajectory & Population Metaheuristics
+With several vans, each with limited room, a good first plan comes from an old idea of Clarke and Wright<Cite source="clarke-wright-1964" />. Give every customer an own van. Then join two routes where it saves the most. Joining the customers $i$ and $j$ saves two ways to the depot and adds one between them:
 
-Local search stops at the first valley (local optimum). Metaheuristics escape local minima through structured exploration:
+$$
+s_{ij} = d_{0i} + d_{0j} - d_{ij}.
+$$
 
-| Metaheuristic | Core Escape Mechanism | Key Hyperparameters | Routing Strength |
-| :--- | :--- | :--- | :--- |
-| **Simulated Annealing (SA)**<Cite source="kirkpatrick-1983" /> | Accepts uphill moves ($\Delta > 0$) with Metropolis probability $p = e^{-\Delta / T}$ | Initial temp $T_0$, cooling $\alpha \in (0.9, 0.999)$ | Simple, fast anytime tuning on 2-Opt / swap neighborhoods |
-| **Tabu Search (TS)**<Cite source="glover-1986" /> | Forbids reversing recent moves for $\tau$ iterations (**tabu tenure**), unless **aspiration** beats global best | Tenure $\tau$, candidate list size | Long used for routing with time windows |
-| **Genetic Algorithm (GA)** | Evolves a population via **Order Crossover (OX)** / PMX (preserving valid permutations) + mutation | Population size, crossover/mutation rates | Parallel exploration of diverse route structures |
+<WorkedExample label="savings" title="Four customers, two vans">
+A van holds 10. The loads are 4, 3, 5 and 4. The ways to the depot are 10, 12, 15 and 11. Between the customers: 1–2 is 6, 1–3 is 14, 1–4 is 12, 2–3 is 9, 2–4 is 13 and 3–4 is 6.
 
-### Order Crossover (OX) in Permutation GAs
-Standard single-point bit crossover creates invalid tours with duplicate or missing stops! **Order Crossover (OX)** copies a contiguous slice `[i..j]` from Parent 1 directly into the child, then fills remaining slots in order from Parent 2 while skipping stops already copied—guaranteeing a 100% valid permutation every generation.
+*Four single trips* cost $2 \cdot (10 + 12 + 15 + 11) = 96$.
 
----
+*The savings, largest first:*
 
-## 4. Hybrid Matheuristics: ALNS + MILP Polishing
+- 3–4 saves $15 + 11 - 6 = 20$. The load is $5 + 4 = 9$. Join.
+- 2–3 saves $12 + 15 - 9 = 18$. But the load would be 12. No.
+- 1–2 saves $10 + 12 - 6 = 16$. The load is 7. Join.
+- The others would join the two routes, with a load of 16. No.
 
-A routing engine can combine the two worlds. OR-Tools, for example, builds a first set of routes with a method such as savings and improves it with local search and metaheuristics<Cite source="ortools-routing" />. You can go one step further and let <Ref to="BIG-01" />'s exact MILP decomposition pick the best routes found:
-1. **Adaptive Large Neighborhood Search (ALNS):**<Cite source="ropke-pisinger-2006" /> At each iteration, probabilistically select a **Destroy operator** (remove some of the stops via *Random*, *Shaw Relatedness*<Cite source="shaw-1998" />, or *Worst-Cost Removal*) and a **Repair operator** (re-insert via *Greedy* or *Regret-$k$ Insertion*). Operator roulette weights adapt dynamically based on recent objective improvements.
-2. **Route-Pool MILP Polishing (Set Partitioning):** Record every distinct feasible vehicle route $r \in \mathcal{R}$ discovered across ALNS/SA/TS runs. Then solve a **Set Partitioning MILP** over the harvested route pool $\mathcal{R}$:
+Two vans drive $96 - 20 - 16 = 60$.
+</WorkedExample>
 
-   $$
-   \min_{y_r \in \{0, 1\}} \sum_{r \in \mathcal{R}} c_r y_r \quad \text{s.t.} \quad \sum_{r:\, i \in r} y_r = 1 \;\;\forall \text{ customer } i, \qquad \sum_{r \in \mathcal{R}} y_r \le K_{\text{fleet}}.
-   $$
+Only customers at the *end* of a route can be joined. One in the middle has no way to the depot that could be saved. <Ref to="CASE-02" /> plays this through for a real morning.
 
-   Because MILP combines the best routes from *different* metaheuristic trajectories simultaneously, the result is never worse than the best plan already in the pool, and often better.
+## Let the exact solver finish
 
-<PythonCode file="routing_metaheuristics.py" />
+A heuristic throws away almost everything it finds. One plan has a brilliant route in the north and a bad one in the south. Another one is the other way around. Nobody joins them.
 
-<NumericCheck
-  prompt="In Clarke-Wright Savings, depot distances are d(0, A) = 18 km and d(0, B) = 14 km, and the direct arc between customers is d(A, B) = 9 km. What is the exact savings s_AB from merging A and B?"
-  answer={23}
-  unit="km"
-  hint="Use s_AB = d(0, A) + d(0, B) - d(A, B)."
-  explanation="s_AB = 18 + 14 - 9 = 23 km saved by avoiding two return trips to the depot."
-/>
+*An integer program can.* Collect all routes that were ever seen. For each route $r$ with the cost $c_r$, decide whether to use it:
+
+$$
+\min \sum_r c_r y_r \quad \text{s.t.} \quad \sum_{r \text{ visits } i} y_r = 1 \ \text{ for each customer } i, \qquad y_r \in \{0, 1\}.
+$$
+
+Each plan that was found is one possible answer. So the result can never be worse than the best of them. Here the savings method runs 300 times, each time with a little noise in the savings:
+
+<PythonCode file="pool.py" />
+
+*Three steps, each easy:* the plain method gives 751.8. Noise and many runs give 650.5. The mix of all routes gives 637.9. This way of joining both worlds is called a **matheuristic**. It is the idea of columns from <Ref to="BIG-01" />, with a heuristic that proposes the columns.
+
+## How far from the best?
+
+"Without a proof" does not mean without any knowledge. You can look for a *lower bound*, as in <Ref to="IP-05" />.
+
+*For a tour, there is a beautiful one.* Take the shortest tour and remove one part. What is left connects all places without a ring. So the tour is at least as long as the cheapest network that connects all places. That is the **minimum spanning tree** from <Ref to="NET-01" />, and it is easy to compute.
+
+The same tree gives a plan with a promise:
+
+<Theorem label="christofides" title="Never more than half too long">
+If the direct way is never longer than a detour, then a tour of at most $1.5$ times the shortest length can be found in a reasonable number of steps.
+</Theorem>
+
+<Proof>
+*First the tree.* It is at most as long as the shortest tour, $T^*$.
+
+*Some places have an odd number of ways in the tree.* Their number is even, because each way has two ends. Pair them up in the cheapest way. How expensive is this? Drive the shortest tour, but stop only at these places. That is at most $T^*$. On this ring, take every second way: that is one pairing, and the other ways are a second one. The cheaper of the two is at most $T^*/2$.
+
+*Together,* tree and pairs cost at most $1.5\, T^*$, and now every place has an even number of ways. So you can drive along all of them once and come back. Whenever you would come to a place again, go directly to the next new one. This never makes it longer.
+</Proof>
+
+This is from Nicos Christofides, in 1976<Cite source="christofides-1976" />. In 2021, the factor was improved by a tiny amount<Cite source="karlin-2021" />. In practice, simple methods are usually much closer to the best than 1.5. But a promise for *every* case is something else than a good average.
+
+## In practice
+
+*Try the exact way first.* A solver with a limit of one minute gives a plan *and* a bound. If this is good enough, you are done, and you have less code to care for.
+
+*Then use what exists.* For routes, OR-Tools has first plans, small steps and several ways out of the valley<Cite source="ortools-routing" />. Write your own only if your rules do not fit.
+
+*Make the check fast.* The quality of a search is mostly the number of tries. Compute the change, and not the whole plan. That is usually worth more than a cleverer method.
+
+*Allow broken rules, for a price.* If a plan may be a little too late for a penalty, the search can go through it to a better one. Raise the price during the search, and check at the end that nothing is broken.
+
+*Always keep the best plan seen.* The last one can be worse.
+
+*Fix the random numbers in tests.* Otherwise you cannot repeat a mistake.
+
+<CommonMistake title="Mistakes with heuristics">
+- *One run, one problem, one winner.*
+- *A change that is computed wrongly.* The search is happy with a wrong length. Every thousand tries, compute the whole length again and compare.
+- *Heat in the wrong unit.* A heat of 10 is a lot for kilometers and nothing for cents. Choose it from typical changes.
+- *Neighborhoods that cannot reach everything.* If you only swap inside a van, no customer ever changes the van.
+- *Calling the result "optimal".* Say "the best plan found", and give a bound if you have one.
+</CommonMistake>
+
+## In a product
+
+*A plan at any time.* These methods have a plan from the first second, and it only gets better. Show it at once, and let the user stop when they are satisfied.
+
+*Small news, small changes.* If one customer cancels, start from the plan of today. Drivers do not like it when everything moves. Add a price for each customer who changes the van.
+
+*Let people help.* A dispatcher drags a stop to another van. Keep that fixed, and let the search repair the rest. That is "take out, put back" with a person in it.
+
+*Say how good it is.* Compare with the plan that the customer made by hand last week. That number means more to them than a bound.
+
+## At the whiteboard
+
+*What is a local optimum?* A plan that no small change improves. It depends on which changes you allow.
+
+*Explain simulated annealing.* Better plans are always accepted, and worse ones with the chance $e^{-\Delta/T}$. The heat goes down slowly.
+
+*How do you compare two heuristics?* Many problems, many runs, equal time, and separate problems for tuning.
+
+*What does Christofides promise?* At most 1.5 times the shortest tour, if detours are never shorter. A tree, plus the cheapest pairs of its odd places.
+
+*When would you not use a heuristic?* If an exact solver is fast enough, or if someone needs a proof, for example that no plan exists.
+
+## What to remember
 
 <ChapterSummary>
-- **Constructive + Local Search** (**Nearest Neighbor**, **2-Opt**, **Clarke-Wright Savings**) generate feasible VRP/TSP routes quickly, while **Christofides** proves a $1.5$-approximation bound on Metric TSP.
-- **Metaheuristics** (**Simulated Annealing**, **Tabu Search**, **Genetic Algorithms** with Order Crossover) escape local optima when neighborhoods get trapped.
-- **Hybrid Matheuristics** unite **ALNS** destroy-and-repair exploration with **Set-Partitioning MILP polishing** to power industrial dispatch SaaS.
+- Build a plan with a simple rule, then improve it with small changes that are cheap to check.
+- Small changes end in a valley. Accept worse steps, forbid going back, break and repair, or mix plans.
+- Judge a method by many runs. One run says almost nothing.
+- Collect the good parts of all plans, and let an integer program mix them.
+- A lower bound tells how far you are from the best, even without a proof.
 </ChapterSummary>
-
-<QuickCheck
-  question="In the Clarke-Wright Savings algorithm, suppose savings s_ij is the largest remaining positive pair, both routes fit under truck capacity Q, and i and j are on different routes—yet the algorithm STILL rejects merging them. Why?"
-  options={[
-    "Because at least one of i or j is already an interior node (not directly connected to the depot 0) on its current route",
-    "Because Clarke-Wright only merges odd-numbered customers",
-    "Because 2-Opt must run before every merge",
-  ]}
-  correctIndex={0}
-  explanation="Clarke-Wright merges two routes by deleting one depot leg from i and one depot leg from j and inserting (i, j). If a customer is already interior to its route, it has no depot leg left to delete without splitting the tour."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="2-Opt Delta Calculation">
-A tour contains edges `(A, B)` of length $14$ and `(C, D)` of length $11$. Reversing the segment between `B` and `C` replaces them with `(A, C)` of length $8$ and `(B, D)` of length $12$. Compute $\Delta$ and state whether 2-Opt accepts the move.
+<Exercise level="Beginner" title="One turn">
+A tour uses the ways A–B with 14 and C–D with 11. A turn replaces them by A–C with 8 and B–D with 12. Is it accepted by "only better"? How long may B–D be at most?
+
 <ExpandableSolution>
+The change is $8 + 12 - 14 - 11 = -5$. The tour gets shorter by 5, so yes.
 
-**Step-by-Step Derivation:**
-$$\Delta = d(A, C) + d(B, D) - d(A, B) - d(C, D) = 8 + 12 - 14 - 11 = 20 - 25 = \mathbf{-5}.$$
-Since $\Delta = -5 < 0$, 2-Opt **accepts** the swap, reducing total tour length by $5$ units.
-
+It is accepted as long as $8 + x < 25$. So B–D must be shorter than 17.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Simulated Annealing Metropolis Acceptance">
-At temperature $T = 5.0$, Simulated Annealing proposes an uphill neighbor that worsens tour cost by $\Delta = +3.5$. Compute the exact Metropolis acceptance probability $p = e^{-\Delta / T}$.
+<Exercise level="Beginner" title="How hot?">
+A change makes the tour 3.5 longer. The heat is 5. How likely is it accepted? At which heat is it accepted in one of ten cases?
+
 <ExpandableSolution>
+$e^{-3.5/5} = e^{-0.7} = 0.497$, so about every second time.
 
-**Step-by-Step Derivation:**
-$$p = \exp\!\left(-\frac{3.5}{5.0}\right) = e^{-0.7} \approx \mathbf{0.4966}\;(49.66\%).$$
-Early in the search (high $T$), moderate uphill moves have nearly a $50\%$ chance of acceptance to escape shallow local valleys; as $T \to 0$, $e^{-\Delta / T} \to 0$ and SA freezes into pure greedy descent.
-
+*One of ten:* $e^{-3.5/T} = 0.1$ gives $T = 3.5 / \ln 10 = 1.52$.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Tabu Search Aspiration Override">
-Why would Tabu Search freeze out a genuinely optimal tour without an **aspiration criterion**, and how does aspiration prevent that failure?
+<Exercise level="Intermediate" title="A list that forbids too much">
+A tabu search forbids that the way A–B is removed again during the next 7 steps. Why can this block a very good new tour? What is the usual remedy? What goes wrong with a list for 1 step, and with one for 1,000?
+
 <ExpandableSolution>
+The list does not hold whole tours. It holds parts of changes. Many tours that were never seen also need A–B to be removed. One of them could be the best of all.
 
-**Intuition & Structural Insight:**
-Tabu status is typically stored at the **attribute/edge level** (e.g., "forbid removing edge $(a, b)$ for $7$ iterations") rather than storing full visited tours. Consequently, a tabu attribute can accidentally block a move leading to an unvisited tour that is strictly better than any solution seen so far! The **aspiration criterion** overrides tabu status whenever a candidate move achieves a strictly better objective than the incumbent global best $f(x_{\text{cand}}) < f(x^*)$, preserving safety against cycling while never missing a new record.
+*The remedy:* if the forbidden step leads to a tour that is better than the best one so far, allow it. Such a tour cannot have been seen before.
 
+*One step:* the search walks out of the valley for two steps and falls back. *A thousand steps:* almost everything is forbidden, and the search has to take bad steps all the time. The right number lies between, and some programs change it at random.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Christofides Odd-Degree Matching Bound">
-In a $6$-city Metric TSP instance, the Minimum Spanning Tree $T$ has total weight $42$, and the Minimum-Weight Perfect Matching $M$ on $T$'s odd-degree vertices has weight $15$. What upper bound does Christofides guarantee, and what is the tightest lower bound implied by $T$?
+<Exercise level="Intermediate" title="What do we know?">
+For six places, the cheapest tree has the length 42. The cheapest pairs of its odd places cost 15. What do you know about the shortest tour? How far can the tour of Christofides be from it, here?
+
 <ExpandableSolution>
+The shortest tour is at least 42, because of the tree. The tour from tree and pairs is at most $42 + 15 = 57$. So the shortest one is between 42 and 57.
 
-**Step-by-Step Analysis:**
-- **Lower Bound from MST:** Any optimal TSP tour minus one edge is a spanning tree, so $\text{OPT} \ge w(T) = \mathbf{42}$.
-- **Christofides Upper Bound:** The Eulerian multigraph $T \cup M$ has total weight $42 + 15 = \mathbf{57}$ (and triangle-inequality shortcutting can only reduce or preserve $57$). Thus $42 \le \text{OPT} \le \text{Tour}_{\text{Christofides}} \le 57$, certifying an optimality gap of at most $(57 - 42)/57 \approx 26.3\%$ (strictly tighter than the $1.5\times$ theoretical worst case).
-
+The tour is at most $57/42 = 1.36$ times the shortest one. That is better than the general promise of 1.5, because here we used the real numbers.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Set-Partitioning Polishing Over ALNS Routes">
-Suppose ALNS discovers 4 feasible capacity-respecting routes serving customers $\{1, 2, 3, 4\}$:
-- $r_1 = [0, 1, 2, 0]$ (cost `28`), $r_2 = [0, 3, 4, 0]$ (cost `32`)
-- $r_3 = [0, 1, 3, 0]$ (cost `39`), $r_4 = [0, 2, 4, 0]$ (cost `36`)
-Write the Set-Partitioning MILP objective and customer-coverage constraints, and find the optimal route combination if $K_{\text{fleet}} = 2$.
+<Exercise level="Advanced" title="Mix the routes">
+Four routes were found for the customers 1 to 4: {1, 2} for 28, {3, 4} for 32, {1, 3} for 39 and {2, 4} for 36. Write the integer program. What is the best plan? Another run finds {2, 3} for 36 and {1, 4} for 33. Does the plan change? What would the price of a new route {1, 2, 3} have to be, together with a single trip to 4 for 22?
+
 <ExpandableSolution>
+$$
+\begin{aligned}
+\min \quad & 28 y_1 + 32 y_2 + 39 y_3 + 36 y_4 \\
+\text{s.t.} \quad & y_1 + y_3 = 1 && \text{(customer 1)} \\
+& y_1 + y_4 = 1 && \text{(customer 2)} \\
+& y_2 + y_3 = 1 && \text{(customer 3)} \\
+& y_2 + y_4 = 1 && \text{(customer 4)}
+\end{aligned}
+$$
 
-**Step-by-Step MILP Formulation:**
-Let $y_k \in \{0, 1\}$ select route $r_k$:
-$$\min \; 28 y_1 + 32 y_2 + 39 y_3 + 36 y_4$$
-subject to exact single-visit coverage for every customer and fleet cap:
-- Customer 1: $y_1 + y_3 = 1$
-- Customer 2: $y_1 + y_4 = 1$
-- Customer 3: $y_2 + y_3 = 1$
-- Customer 4: $y_2 + y_4 = 1$
-- Fleet cap: $y_1 + y_2 + y_3 + y_4 \le 2$
+The first equation says that exactly one of $y_1$ and $y_3$ is used, and the others follow. So there are two plans: $28 + 32 = 60$ and $39 + 36 = 75$. The first one is better.
 
-Only two feasible partitions exist:
-- Pair $(r_1, r_2)$ ($y_1 = y_2 = 1$): total cost $28 + 32 = \mathbf{60}$.
-- Pair $(r_3, r_4)$ ($y_3 = y_4 = 1$): total cost $39 + 36 = 75$.
-The Set-Partitioning MILP selects **`{r_1, r_2}`** at optimal cost **$60$**.
+*The new pair* costs $36 + 33 = 69$. The plan stays.
 
+*With the trip to 4 for 22,* the new route must cost less than $60 - 22 = 38$.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="CASE-02" /> plans a morning with vans, from the question to the answer.
+- <Ref to="APP-04" /> uses the same small steps for the order of jobs.
+- <Ref to="IP-06" /> is the way to a proof.

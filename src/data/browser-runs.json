@@ -652,8 +652,22 @@
         "scipy"
       ]
     },
-    "metaheuristics-and-routing-heuristics/routing_metaheuristics.py": {
-      "of": "ba04782d3b0f5ec4",
+    "metaheuristics-and-routing-heuristics/exact.py": {
+      "of": "255728349fd6821a",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "metaheuristics-and-routing-heuristics/pool.py": {
+      "of": "4fa108c33bc17a63",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "metaheuristics-and-routing-heuristics/race.py": {
+      "of": "29683c1660976e84",
       "needs": []
     },
     "network-optimization/broken.py": {
