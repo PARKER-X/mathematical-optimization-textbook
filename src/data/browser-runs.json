@@ -64,11 +64,44 @@
         "numpy"
       ]
     },
-    "advanced-milp-modeling/piecewise_sos2.py": {
-      "of": "6ac6a27abf341392",
+    "advanced-milp-modeling/five_curves.py": {
+      "of": "344a9b60fb5a0a83",
       "needs": [
-        "numpy",
-        "scipy"
+        "highspy",
+        "numpy"
+      ],
+      "differs": [
+        "big_m           335      150     3925    7530    838  →  big_m           335      150     3925    7530    135",
+        "neighbors       185      225     5692    7530      9  →  neighbors       185      225     5692    7530      7",
+        "two_bits        135      175     5692    7530     28  →  two_bits        135      175     5692    7530     27"
+      ]
+    },
+    "advanced-milp-modeling/round_trip.py": {
+      "of": "e4713baaaea3de02",
+      "needs": [
+        "highspy",
+        "numpy"
+      ]
+    },
+    "advanced-milp-modeling/same_trucks.py": {
+      "of": "b8d86498c1237741",
+      "needs": [
+        "highspy"
+      ],
+      "differs": [
+        "names free      not looking        199    1206  →  names free      not looking        199     957",
+        "names free      solver looks       199     221  →  names free      solver looks       199     161",
+        "names in order  not looking        199     127  →  names in order  not looking        199      73",
+        "names in order  solver looks       199     127  →  names in order  solver looks       199      73"
+      ]
+    },
+    "advanced-milp-modeling/two_goals.py": {
+      "of": "05dc6f42956a61d9",
+      "needs": [
+        "highspy"
+      ],
+      "differs": [
+        "only the first goal        km  184   jobs not done: [5]  →  only the first goal        km  232   jobs not done: [5]"
       ]
     },
     "binary-decision-variables/huge_m.py": {

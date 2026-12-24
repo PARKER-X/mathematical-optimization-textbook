@@ -1,0 +1,7 @@
+# Saved by "npm run code". Do not edit. 344a9b60fb5a0a83
+model        limits  columns   bound    best  boxes
+big_m           335      150     3925    7530    838
+neighbors       185      225     5692    7530      9
+two_bits        135      175     5692    7530     28
+one_piece       235      200     5692    7530      1
+fill_up         160      175     5692    7530      1

@@ -1,0 +1,6 @@
+# Saved by "npm run code". Do not edit. 05dc6f42956a61d9
+one sum, weight 20         km   73   jobs not done: [4, 5, 8]
+one sum, weight 40         km   94   jobs not done: [5, 8]
+one sum, weight 60         km  145   jobs not done: [5]
+only the first goal        km  184   jobs not done: [5]
+then the second goal       km  145   jobs not done: [5]
