@@ -166,6 +166,7 @@ The interactives do not contain answers. They compute them with the algorithms i
 | `walls.ts` | Four ways to minimize a bowl behind a round wall: penalty, learned price, barrier, straight models |
 | `advisor.ts` | From the features of a decision to a class of model, a method and what it can promise |
 | `push-flow.ts` | Pushing flow by hand: open routes, routes that take flow back, and the cut at the end |
+| `five-ways.ts` | One model in five libraries, line by line, for the figure that compares them |
 | `tools.ts` | From the facts of a project to a modeling language and an engine |
 | `tours.ts` | A round tour through 40 stops, made shorter by three simple methods |
 | `rivals.ts` | Two players with two moves each, and plans with two goals |

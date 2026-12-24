@@ -511,19 +511,39 @@
         "scipy"
       ]
     },
-    "implementing-linear-programming/lp_pulp.py": {
-      "of": "56b2e196385a02c3",
+    "implementing-linear-programming/check.py": {
+      "of": "f93740580b4c38d1",
       "needs": [
         "pulp"
       ]
     },
-    "implementing-linear-programming/lp_pyomo.py": {
-      "of": "1080cd36f4a260ee",
+    "implementing-linear-programming/in_cvxpy.py": {
+      "of": "1057df2287669654",
+      "needs": [
+        "cvxpy",
+        "numpy"
+      ]
+    },
+    "implementing-linear-programming/in_highspy.py": {
+      "of": "e6a972533d9d7647",
+      "needs": [
+        "highspy"
+      ]
+    },
+    "implementing-linear-programming/in_pulp.py": {
+      "of": "9e15b894588d37ae",
+      "needs": [
+        "pulp"
+      ]
+    },
+    "implementing-linear-programming/in_pyomo.py": {
+      "of": "77d0d2127d7fe19c",
       "cannot": "Pyomo"
     },
-    "implementing-linear-programming/lp_scipy_duals.py": {
-      "of": "ae33301ee0dd4491",
+    "implementing-linear-programming/in_scipy.py": {
+      "of": "8884ec9b3b70313c",
       "needs": [
+        "numpy",
         "scipy"
       ]
     },

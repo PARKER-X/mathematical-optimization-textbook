@@ -1,263 +1,274 @@
 ---
 id: SOL-02
-title: "Implementing Linear Programming"
+title: "From Paper to Python"
 slug: "implementing-linear-programming"
-description: "Implementing the same production LP in SciPy, PuLP, and Pyomo, reading primal solutions, checking feasibility, and extracting dual shadow prices."
+description: "You have a model on paper. Now it must run, give the right plan, and say so when there is none. One model in five libraries, what the prices mean in each of them, and how to check a plan without trusting the solver."
 learningObjectives:
-  - "Implement LPs cleanly in SciPy, PuLP, and Pyomo."
-  - "Extract dual variables (shadow prices) and check solver termination status."
+  - "Write a linear program with sets, names and data in Python."
+  - "Read the plan and the prices, with the right sign in each library."
+  - "Check the status and the plan, and turn a failure into a sentence."
 prerequisites:
   - "[[SOL-01|title]]"
 ---
 
-## 1. Problem Setup & First-Principles API Mapping
+## Two depots, three shops
 
-Before writing solver syntax, write down the exact **Precision Workshop LP** we derived in <Ref to="START-02, LP-01" />:
-- **Decisions:** $x_1 \ge 0$ (`Valves`, profit `40` USD, uses `2` Machining + `1` Assembly hr) and $x_2 \ge 0$ (`Pumps`, profit `50` USD, uses `1` Machining + `2` Assembly hr).
-- **Resource Capacities:** `Machining <= 100` hr, `Assembly <= 80` hr.
-- **Golden Engineering Rule:** Every production solver call should gate on an explicit optimality check before reading primal decision variables or dual shadow prices—otherwise an infeasible or timed-out solve can return `None`, stale values, or uninitialized duals. And watch **sign conventions**: algebraic tools (`PuLP`, `Pyomo`) maximize directly (`pi = +10, +20`), whereas matrix tools (`SciPy linprog`) always minimize `-c^T x` (returning negative marginals `[-10, -20]`)!
+Two depots have 60 and 50 boxes. Ada needs 40, Bo 30 and Cy 30. The table shows the cost to bring one box, in USD:
 
-### Step-by-Step PuLP & SciPy HiGHS Implementation
+| | Ada | Bo | Cy | in stock |
+| --- | --- | --- | --- | --- |
+| north | 4 | 6 | 9 | 60 |
+| south | 5 | 3 | 8 | 50 |
+| needs | 40 | 30 | 30 | |
 
-<PythonCode file="lp_pulp.py" />
+On paper, let $x_{ds}$ be the number of boxes from the depot $d$ to the shop $s$:
 
-Here is the same model again, solved on this page and yours to change. Break it on purpose and see how the solver’s status changes.
+$$
+\begin{aligned}
+\min \quad & \textstyle\sum_{d,s} c_{ds}\, x_{ds} \\
+\text{s.t.} \quad & \textstyle\sum_s x_{ds} \le \text{stock}_d && \text{for each depot} \\
+& \textstyle\sum_d x_{ds} \ge \text{need}_s && \text{for each shop} \\
+& x_{ds} \ge 0.
+\end{aligned}
+$$
+
+*Look at the words "for each".* On paper, one line stands for many limits. Good code does the same. It has one loop for each "for each", and the numbers stand somewhere else. With 200 depots, no line of the model changes.
+
+## In PuLP
+
+<PythonCode file="in_pulp.py" />
+
+*Go through it slowly.*
+
+- *The data come first,* in tables with names. A route is a pair, such as `("north", "Ada")`. If there is no truck on a route, leave it out of the cost table, and it does not exist.
+- *One variable for each route.* `lowBound=0` is important. We will see what happens without it.
+- *The goal* is the first thing that is added.
+- *Two loops* for the two kinds of limits. Each limit gets a name.
+- *Solve, and check the status at once.* If it is not "optimal", the program stops with a reason.
+- *Only then* read the plan.
+
+## The same in four other libraries
+
+You will meet other libraries at work. The parts are always the same: numbers, variables, goal, limits, solve, read. Choose a part, and look for it in each program:
+
+<FiveWaysViz />
+
+Here they are with their output. First Pyomo. It has the richest language, and it can also describe curves:
+
+<PythonCode file="in_pyomo.py" />
+
+And SciPy. It has no names. The columns are in an order that only a comment explains:
+
+<PythonCode file="in_scipy.py" />
+
+highspy talks to the engine directly. There is no language in between:
+
+<PythonCode file="in_highspy.py" />
+
+And CVXPY thinks in tables. The loops are gone, because one line speaks for a whole row or column:
+
+<PythonCode file="in_cvxpy.py" />
+
+## Prices, and their signs
+
+Each limit has a price: *how much does the best value change if the right side grows by one?* <Ref to="LP-08" /> derives it. All five programs print prices. But look at the signs.
+
+| library | north | south | Ada | Bo | Cy |
+| --- | --- | --- | --- | --- | --- |
+| PuLP, Pyomo, highspy | 0 | −1 | 4 | 4 | 9 |
+| SciPy | 0 | −1 | −4 | −4 | −9 |
+| CVXPY | 0 | 1 | 4 | 4 | 9 |
+
+<WorkedExample label="prices" title="Checking the prices by hand">
+The best plan is: north sends 40 to Ada and 10 to Cy. South sends 30 to Bo and 20 to Cy. It costs $160 + 90 + 90 + 160 = 500$. North has 10 boxes left.
+
+*Cy needs one more.* South is empty, so it comes from the north, for 9. The price is 9.
+
+*South has one more.* Then Cy gets it from there for 8, and one less from the north for 9. The cost changes by $8 - 9 = -1$.
+
+*Bo needs one more.* It comes from the south for 3. That box is now missing for Cy, who gets one from the north. The cost changes by $3 - 8 + 9 = 4$.
+
+*North has one more.* It already has 10 too many. The price is 0.
+</WorkedExample>
+
+*So PuLP, Pyomo and highspy tell the change directly.*
+
+*Why does SciPy say −4?* SciPy knows only "at most". So we wrote "at least 40" as "minus the sum is at most −40". If the right side of *that* grows by one, Ada needs one box *less*. The price is right, but for the row that we typed. And when you maximize with SciPy, you minimize minus the goal, so all signs turn once more.
+
+*CVXPY has no signs* for limits like these. It says how much the limit hurts.
+
+*The safe way:* do not learn a table of signs. Change one right side by a small amount, solve again, and compare. This takes one minute, and it works for every library.
+
+## Try it here
+
+This is the workshop from earlier chapters, in the solver of this page. Change a number, or break it on purpose:
 
 <SolverLab model="max 40x1 + 50x2; machining: 2x1 + x2 <= 100; assembly: x1 + 2x2 <= 80" />
 
-## 2. Same Model in Pyomo & SciPy (`res.ineqlin.marginals`)
+## Two mistakes that give no error
 
-In Pyomo, declare `m.dual = pyo.Suffix(direction=pyo.Suffix.IMPORT)` to import constraint shadow prices, capture `results = pyo.SolverFactory(...).solve(m)`, and verify `results.solver.termination_condition == pyo.TerminationCondition.optimal` before calling `pyo.value(...)` or indexing `m.dual[...]`.
+<WorkedExample label="free" title="Going wrong: a road that costs nothing">
+The road from the south to Bo is closed. Somebody deletes it from the cost table. The program would now stop, because it looks for a cost that is not there. So a colleague makes it "robust": a missing cost counts as 0.
 
-<PythonCode file="lp_pyomo.py" />
+The program runs again. The cost falls from 500 to 410. Everybody is happy, until a driver stands in front of a closed road.
 
-<PythonCode file="lp_scipy_duals.py" />
+*What happened?* "Unknown" became "free", and a solver loves what is free. All 30 boxes for Bo use the closed road.
 
-Test how resource shifts affect optimal profit and shadow prices interactively:
+*The right way:* no cost, no variable. The program `check.py` below goes through the routes that exist. Then the plan costs 590, and that is the truth.
+</WorkedExample>
 
-<SensitivityRangeViz />
+<WorkedExample label="bound" title="Going wrong: minus one box">
+Forget `lowBound=0`, and PuLP answers "Unbounded": the cost can fall without end. How is that possible, if all costs are positive?
 
-<NumericCheck
-  prompt="For max 40*x1 + 50*x2 subject to 2*x1 + x2 <= 100 (Machining) and x1 + 2*x2 <= 80 (Assembly), what is Assembly.pi (the shadow price on Assembly hours)?"
-  answer={20}
-  unit="USD/hr"
-  hint="Solve 2*y1 + y2 = 40 and y1 + 2*y2 = 50."
-  explanation="y1 = 10, y2 = 20. Check: 100(10) + 80(20) = 2600."
-/>
+Send one more box on these two routes: north to Ada (4) and south to Cy (8). And one *less* on these two: north to Cy (9) and south to Ada (5). Each depot sends as much as before, and each shop gets as much. The cost changes by $4 + 8 - 9 - 5 = -2$.
+
+Without a lower limit, "one less" is always possible, also below zero. So you can go around again and again, and each round saves 2.
+
+*Remember this for your own models.* "Unbounded" almost never means that you will be rich. It means that a limit is missing.
+
+*And do not trust the word too much.* The engine in the SciPy that we used calls this same model "infeasible", although it has many plans. The step that shortens the model before the solve only sees that something is wrong. With `options={"presolve": False}`, it says "unbounded", too.
+</WorkedExample>
+
+## A function that you can trust
+
+At work, a model is not a script. It is a function that other people call with their data. It should do four things:
+
+1. *Check the data* before it builds anything.
+2. *Build and solve.*
+3. *Check the status.*
+4. *Return a plan with names,* and no object of the solver.
+
+And next to it stands a second function. It checks a plan *without knowing the model*:
+
+<PythonCode file="check.py" />
+
+*Why check what a solver has proved?* The solver proved something about the model that you typed. If you typed "at most" where the shop said "at least", the solver will be perfectly sure of a wrong plan. The second function is written from the words of the shop, best by another person. That is the strongest test that you can have for a model.
+
+*Look at the errors.* "5 units are missing in the depots" is a sentence that somebody can act on. "Infeasible" is not. <Ref to="SOL-08" /> shows how to find such sentences for larger models.
+
+## A hundred times a day
+
+Often, you solve the same model with slightly different numbers. Then two things help.
+
+*Keep the model and change the numbers.* In highspy you can change a cost or a limit and solve again. The engine starts from the last best corner, and often it is done in a few steps. <Ref to="LP-10" /> explains why.
+
+*Keep building apart from solving.* If building takes most of the time, use arrays, as in <Ref to="SOL-01" />.
+
+## In practice
+
+*Small first.* Start with two depots and three shops, and numbers that you can check in your head. Keep this case as a test forever.
+
+*Give everything a name.* `out_north` in an error message helps you. `_C17` does not.
+
+*Limits for one variable are not rows.* "At most 35 valves" belongs into the variable, as `upBound=35`. The engine treats such limits without an extra row.
+
+*Do not print more than you can read.* Print what is not zero.
+
+*Compare with a tolerance.* A solver may return 29.9999999. Never test with `==`.
+
+<CommonMistake title="Mistakes in code for linear programs">
+- *Reading the plan without a look at the status.* After a failure, the numbers in the variables mean nothing.
+- *Numbers in the model.* Write `stock[d]`, and not 60.
+- *A default for missing data.* Missing is not zero.
+- *A forgotten lower limit.*
+- *Prices with the wrong sign.* Test one by hand.
+- *Another order in the arrays than in the names.*
+</CommonMistake>
+
+## In a product
+
+*The user sends tables, and not models.* Check them before you solve: unknown names, negative numbers, twice the same row. Say which row is wrong.
+
+*Prices make good sentences.* "One more box in the south saves you 1 USD" is worth showing. Say also how far it holds, see <Ref to="LP-09" />.
+
+*Return the status as a word of your own,* such as "planned", "impossible" or "stopped". If you change the library later, your customers will not notice.
+
+## At the whiteboard
+
+*How do you structure the code of a model?* Data, then sets, variables, goal, limits, one loop for each "for each". Then status, plan, check.
+
+*Why are the prices in SciPy negative?* It always minimizes and knows only "at most". The price belongs to the row that I typed.
+
+*How do you test a model?* A tiny case by hand, a check that does not use the model, and cases that must fail.
+
+*The solver says "unbounded". What now?* A limit is missing or has the wrong sign. I set large bounds on all variables and look at which ones hit them.
+
+## What to remember
 
 <ChapterSummary>
-- Always assert `status == Optimal` before reading variable values or shadow prices (`c.pi`).
-- Check sign conventions when extracting duals from minimization wrappers like `scipy.optimize.linprog`.
+- One loop for each "for each". The data stay outside the model.
+- Status first, then the plan, then the prices.
+- Every library has its own signs. One small test tells you.
+- A route without a cost must not exist. Missing is not zero.
+- Check each plan with code that does not know the model.
 </ChapterSummary>
-
-<QuickCheck
-  question="In scipy.optimize.linprog([-40, -50], ...), why do we negate res.ineqlin.marginals to read positive profit shadow prices?"
-  options={[
-    "Because linprog minimizes -c^T x, so its raw marginals measure change in -Z* rather than +Z*",
-    "Because shadow prices are always negative",
-    "Because HiGHS returns integers",
-  ]}
-  correctIndex={0}
-  explanation="Negating the objective flips the sign of dual marginals, so -res.ineqlin.marginals gives positive marginal profit per extra resource unit."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Shadow Price Check">
-In `lp_pulp.py`, what will `Machining.pi` and `Machining.slack` print?
+<Exercise level="Beginner" title="What will it print?">
+Write the workshop in PuLP: 40 USD for a valve and 50 for a pump, $2v + p \le 100$ machine hours and $v + 2p \le 80$ assembly hours. Before you run it: which prices and which unused hours will it print?
+
 <ExpandableSolution>
+The best plan is 40 valves and 20 pumps. Both limits are used up, so the unused hours are 0 and 0.
 
-It prints **`Machining: shadow_price=10.0, slack=0.0`**.
-
-**1. Core Principle: Complementary Slackness & the Basis Inverse**
-
-In `lp_pulp.py`, the primal LP is:
+The prices $y_1$ and $y_2$ must pay exactly for each product, because both are made:
 
 $$
-\max_{x_1, x_2 \ge 0} \; 40 x_1 + 50 x_2 \quad \text{s.t.} \quad \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix} \begin{bmatrix} x_1 \\ x_2 \end{bmatrix} \le \begin{bmatrix} 100 \\ 80 \end{bmatrix}.
+2 y_1 + y_2 = 40, \qquad y_1 + 2 y_2 = 50.
 $$
 
-Its dual problem has variables $y_1$ (`Machining.pi`) and $y_2$ (`Assembly.pi`):
+So $y_1 = 10$ and $y_2 = 20$. *Check:* $100 \cdot 10 + 80 \cdot 20 = 2{,}600$, the same as the profit.
 
-$$
-\min_{y_1, y_2 \ge 0} \; 100 y_1 + 80 y_2 \quad \text{s.t.} \quad \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}^T \begin{bmatrix} y_1 \\ y_2 \end{bmatrix} \ge \begin{bmatrix} 40 \\ 50 \end{bmatrix}.
-$$
-
-Geometrically, the optimal primal corner sits at the intersection of *both* constraints, so the $2 \times 2$ basis matrix $B = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$ is invertible ($\det B = 4 - 1 = 3$). By Complementary Slackness, binding constraints have zero slack ($s_i = b_i - a_i^T x^* = 0$), and strictly positive primal variables ($x_1^*, x_2^* > 0$) force both dual constraints to hold with equality: $B^T y^* = c_B$.
-
-**2. Step-by-Step Numerical Derivation**
-
-1. Invert $B$:
-   $$
-   B^{-1} = \frac{1}{3} \begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix}.
-   $$
-2. Solve for primal optimum $x^* = B^{-1} b$:
-   $$
-   x^* = \frac{1}{3} \begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix} \begin{bmatrix} 100 \\ 80 \end{bmatrix} = \frac{1}{3} \begin{bmatrix} 120 \\ 60 \end{bmatrix} = \begin{bmatrix} 40 \\ 20 \end{bmatrix}.
-   $$
-3. Compute Machining slack: $s_1 = 100 - (2(40) + 20) = 0.0$.
-4. Solve for dual shadow prices $y^* = (B^T)^{-1} c_B$:
-   $$
-   y^* = \frac{1}{3} \begin{bmatrix} 2 & -1 \\ -1 & 2 \end{bmatrix} \begin{bmatrix} 40 \\ 50 \end{bmatrix} = \frac{1}{3} \begin{bmatrix} 30 \\ 60 \end{bmatrix} = \begin{bmatrix} 10 \\ 20 \end{bmatrix}.
-   $$
-   Thus `Machining.pi` is `10.0` USD/hr and `Assembly.pi` is `20.0` USD/hr.
-5. **Strong Duality verification:** $c^T x^* = 40(40) + 50(20) = 2600$ USD equals $b^T y^* = 100(10) + 80(20) = 2600$ USD.
-
-**3. Common Pitfall & Sanity Verification**
-
-- **Pitfall:** Sign confusion between `PuLP` and `scipy.optimize.linprog`. In `lp_pulp.py`, `PuLP` maximizes $+40 x_1 + 50 x_2$, so `Machining.pi = +10.0`. In `scipy.optimize.linprog([-40, -50], ...)`, SciPy *minimizes* $-c^T x$, so `res.ineqlin.marginals` returns `[-10.0, -20.0]`, requiring `-res.ineqlin.marginals` to recover `+10.0` and `+20.0`.
-- **Sanity check:** If a constraint has positive slack ($s_i > 0$), Complementary Slackness guarantees its shadow price must be $0.0$.
-
+PuLP maximizes directly and prints 10 and 20. SciPy minimizes the loss and prints −10 and −20.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Adding Upper Bounds">
-In PuLP, how do you restrict `Valves` to at most $35$ units directly inside `LpVariable`?
+<Exercise level="Beginner" title="At most 35 valves">
+Only 35 valves can be sold. Where do you write this in PuLP? What happens to the plan, the profit and the price of a machine hour?
+
 <ExpandableSolution>
+`pulp.LpVariable("valves", lowBound=0, upBound=35)`. Do not drop `lowBound=0`, because PuLP would allow negative numbers then.
 
-Pass `upBound=35` directly to `LpVariable`:
+With 35 valves, assembly allows $(80 - 35)/2 = 22.5$ pumps. The machine would allow 30. The profit is $40 \cdot 35 + 50 \cdot 22.5 = 2{,}525$.
 
-```python
-x1 = pulp.LpVariable("Valves", lowBound=0, upBound=35)
-```
-
-**1. Core Principle: Bounded Simplex vs. Explicit Matrix Rows**
-
-Mathematically, you could write `m += x1 <= 35` as a constraint row, or set `upBound=35` on the variable itself. Inside the solver's **Bounded Revised Simplex** algorithm, variable box bounds $l_j \le x_j \le u_j$ are handled *implicitly* without adding a row to the constraint matrix $A$:
-- The basis matrix $B$ stays $m \times m$ ($2 \times 2$ here) instead of growing to $(m+1) \times (m+1)$.
-- Nonbasic variables are allowed to sit at *either* their lower bound $l_j$ or their upper bound $u_j$ rather than only at $0$.
-
-This cuts LU factorization cost and keeps models compact when thousands of variables have capacity caps.
-
-**2. Numerical Impact on the Workshop LP**
-
-Before adding `upBound=35`, the optimum was $(x_1^*, x_2^*) = (40, 20)$ with profit $2600$ USD. With $x_1 \le 35$:
-1. Setting $x_1 = 35$ leaves $100 - 2(35) = 30$ Machining hours ($x_2 \le 30$) and $80 - 35 = 45$ Assembly hours ($2 x_2 \le 45 \implies x_2 \le 22.5$).
-2. Assembly binds first, so $(x_1^*, x_2^*) = (35, 22.5)$, Machining now has slack $100 - (70 + 22.5) = 7.5$ hours (`Machining.pi` drops to `0.0`), and optimal profit drops to $40(35) + 50(22.5) = 2525$ USD.
-3. Because Assembly gives $x_2 = 40 - 0.5 x_1$, profit along the active Assembly line is $Z = 40 x_1 + 50(40 - 0.5 x_1) = 2000 + 15 x_1$, so the reduced cost on `Valves` (`x1.dj`) becomes `+15.0` USD/unit (each extra unit of `upBound` raises profit by $15$ USD).
-
-**3. Common Pitfall & Sanity Verification**
-
-- **Pitfall:** Calling `pulp.LpVariable("Valves", upBound=35)` without `lowBound=0`. In `PuLP`, the default `lowBound` is `None` ($-\infty$), which allows negative `Valves`!
-- **Sanity check:** Print `x1.lowBound, x1.upBound` to verify `(0, 35)` before calling `m.solve()`.
-
+The machine now has $100 - 70 - 22.5 = 7.5$ hours left, so its price is 0. One more valve that could be sold would take the place of half a pump and bring $40 - 25 = 15$. PuLP prints this number as `valves.dj`.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Handling Infeasible Status">
-What happens if your script ignores `pulp.LpStatus[m.status]` when a model is infeasible?
+<Exercise level="Intermediate" title="A sum that must be 100">
+Add "valves and pumps together must be 100" to the workshop, in SciPy. What do you type, and what does the solver answer? Explain it in one sentence that the workshop understands.
+
 <ExpandableSolution>
+`A_eq=[[1, 1]], b_eq=[100]`. Mind the two pairs of brackets: a table with one row.
 
-If your script skips checking `m.status` on an infeasible model, `x.varValue` may return **`None`** (crashing arithmetic with `TypeError`) or hold an **infeasible / unvalidated placeholder value** from the solver, silently corrupting downstream business decisions.
+*The answer is "infeasible".* Add the two limits: $3v + 3p \le 180$. So at most 60 pieces are possible.
 
-**1. Core Principle: Phase I Simplex & Empty Feasible Polytopes**
-
-An LP is infeasible when the feasible polytope $\{x \in \mathbb{R}^n : Ax \le b, \; x \ge 0\}$ is empty ($\emptyset$). During Phase I of Simplex (or via a dual Farkas certificate $y \ge 0$ with $y^T A \ge 0$ and $y^T b < 0$), the solver proves no point $x$ satisfies all constraints simultaneously and terminates with `m.status == pulp.LpStatusInfeasible` (`-1`), leaving primal variables undefined.
-
-**2. Code Walkthrough: Failing Safely vs. Silent Corruption**
-
-Consider what happens downstream in `lp_pulp.py` if you add `m += x1 >= 60` (conflicting with `2*x1 + x2 <= 100` where $x_1 \le 50$) and omit a status check:
-
-```python
-m.solve(pulp.PULP_CBC_CMD(msg=False))
-
-# BUG: Ignoring m.status!
-# Case A: x1.varValue is None -> TypeError on `x1.varValue * 40`
-# Case B: Some solvers/warm-starts leave stale numbers in varValue -> bogus plan!
-total = 40 * x1.varValue + 50 * x2.varValue  # Unsafe!
-```
-
-Instead, enforce an explicit status gate before touching any `.varValue`, `.pi`, or `.slack`:
-
-```python
-status = m.solve(pulp.PULP_CBC_CMD(msg=False))
-if status != pulp.LpStatusOptimal:
-    raise RuntimeError(f"Optimization failed with status: {pulp.LpStatus[m.status]}")
-```
-
-In `scipy.optimize.linprog`, the equivalent gate is `if not res.success: raise RuntimeError(res.message)` (checking `res.status == 0`).
-
-**3. Common Pitfall & Sanity Verification**
-
-- **Pitfall:** Reading `pulp.value(m.objective)` without checking `m.status`. Even when infeasible, `PuLP` evaluates the objective formula using `0` or whatever fallback values sit in the variables, returning a misleading number instead of raising an error!
-- **Sanity check:** Write an explicit unit test with an intentionally conflicting constraint (`x1 >= 60` and `2*x1 <= 100`) and verify your pipeline raises a diagnostic error rather than returning a schedule.
-
+*The sentence:* "You asked for 100 pieces, but the hours are enough for at most 60."
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Equality Constraints in SciPy">
-How do you pass equality constraint $x_1 + x_2 = 100$ to `scipy.optimize.linprog`?
+<Exercise level="Intermediate" title="Without a look at the status">
+A program reads the plan without checking the status. Somebody enters a stock of 30 for the north instead of 60. What can go wrong? How do you prevent it?
+
 <ExpandableSolution>
+Now 80 boxes are in stock and 100 are needed. There is no plan. But the variables may still hold something: nothing at all, zeros, or the last numbers that the engine tried. The program may crash later at a strange place, or it may send trucks with a plan that fulfills nothing.
 
-Pass a 2D array for `A_eq` and a 1D array for `b_eq`:
-
-```python
-res = linprog(c, A_ub=A_ub, b_ub=b_ub, A_eq=[[1, 1]], b_eq=[100], method="highs")
-```
-
-**1. Core Principle: Standard-Form Partitioning ($A_{\text{ub}}$ vs. $A_{\text{eq}}$)**
-
-`scipy.optimize.linprog` partitions linear constraints into two mathematically distinct blocks:
-
-$$
-\min_{x} \; c^T x \quad \text{s.t.} \quad A_{\text{ub}} x \le b_{\text{ub}}, \quad A_{\text{eq}} x = b_{\text{eq}}, \quad l \le x \le u.
-$$
-
-Why keep $A_{\text{eq}}$ separate instead of rewriting $x_1 + x_2 = 100$ as two inequalities ($x_1 + x_2 \le 100$ and $-x_1 - x_2 \le -100$)?
-1. **No slack variable needed:** An inequality row $a^T x \le b$ introduces a non-negative slack variable $s \ge 0$ ($a^T x + s = b$), whereas an equality row $a^T x = b$ has zero slack and enters the simplex basis directly without extra columns or rows.
-2. **Dual sign freedom:** Inequality duals $\lambda$ are sign-constrained ($\lambda \le 0$ in SciPy's $\min c^T x$ convention), whereas equality duals $\nu$ (available in `res.eqlin.marginals`) are **unrestricted in sign** ($\nu \in \mathbb{R}$), because tightening or relaxing an equality can either raise or lower the minimum cost.
-3. **Avoiding degeneracy:** Pairing $\le$ and $\ge$ for the same equation creates an artificial primal/dual degeneracy where both slacks are forced to zero simultaneously, which can slow Simplex pivoting.
-
-**2. Matrix Shape Walkthrough**
-
-For $n = 2$ decision variables $[x_1, x_2]^T$ and $m_{\text{eq}} = 1$ equality constraint:
-- `A_eq` must be **2-dimensional** of shape `(m_eq, n) = (1, 2)`: `[[1, 1]]`.
-- `b_eq` must be **1-dimensional** of shape `(m_eq,) = (1,)`: `[100]`.
-- Checking the matrix-vector product: $\begin{bmatrix} 1 & 1 \end{bmatrix} \begin{bmatrix} x_1 \\ x_2 \end{bmatrix} = [x_1 + x_2] = [100]$.
-
-**3. Common Pitfall & Sanity Verification**
-
-- **Pitfall:** Passing a 1D list `A_eq=[1, 1]` instead of `[[1, 1]]` raises `ValueError: Invalid input for linprog: A_eq must be 2D`. Also check that adding $x_1 + x_2 = 100$ to the Workshop LP ($2x_1 + x_2 \le 100$ and $x_1 + 2x_2 \le 80$) makes the Workshop LP **infeasible**, because adding those two inequalities gives $3(x_1 + x_2) \le 180 \implies x_1 + x_2 \le 60 < 100$!
-- **Sanity check:** Verify `np.allclose(A_eq @ res.x, b_eq)` whenever `res.success` is `True`.
-
+So stop if `model.status != pulp.LpStatusOptimal`, as the function `plan` above does. Better still, compare the sums before you solve, and say "20 units are missing".
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Extracting Reduced Costs in PuLP">
-In PuLP, if a variable `x3` is $0$ at optimality, what attribute stores its reduced cost?
+<Exercise level="Advanced" title="How far does the price hold?">
+Cy has the price 9. For how many more boxes does it hold? What happens then? And for how many fewer?
+
 <ExpandableSolution>
+*More:* each further box comes from the north, which has 10 left. So the price holds for 10 more. With 111 boxes needed and 110 in stock, there is no plan at all. The price does not grow. It ends.
 
-The attribute **`x3.dj`** stores the reduced cost of variable `x3` (historically named `dj` for *dual jump* / dual of the variable's bound).
-
-**1. Core Principle: Reduced Cost as Imputed Resource Loss**
-
-Suppose we add a third product `x3` ("Regulators") to the Workshop LP (`max 40 x1 + 50 x2 + c3 x3`) with resource column $A_3 = [a_{13}, a_{23}]^T$. Using the optimal shadow prices $y^* = [y_1^*, y_2^*]^T = [10, 20]^T$ from the current basis $B$, the **reduced cost** $\bar{c}_3$ compares the direct revenue of 1 unit of `x3` against the opportunity cost of the Machining and Assembly hours it consumes:
-
-$$
-\bar{c}_3 = c_3 - c_B^T B^{-1} A_3 = c_3 - y^{*T} A_3.
-$$
-
-In linear programming optimality conditions:
-- For a **maximization** problem, a variable sitting at its lower bound $x_3^* = 0$ is optimal if and only if $\bar{c}_3 \le 0$.
-- For a **minimization** problem, a variable sitting at $x_3^* = 0$ is optimal if and only if $\bar{c}_3 \ge 0$.
-
-**2. Explicit Numerical Check**
-
-Suppose `x3` earns $c_3 = 45$ USD/unit and uses $3$ Machining hours and $2$ Assembly hours ($A_3 = [3, 2]^T$):
-1. Imputed cost of resources consumed by 1 Regulator:
-   $$
-   y^{*T} A_3 = 10(3) + 20(2) = 30 + 40 = 70 \text{ USD}.
-   $$
-2. Reduced cost:
-   $$
-   \bar{c}_3 = 45 - 70 = -25 \text{ USD/unit}.
-   $$
-3. Since $\bar{c}_3 = -25 < 0$, forcing `x3 = 1` reduces optimal profit from $2600$ USD to $2575$ USD (losing $25$ USD per unit!). Thus the solver keeps `x3.varValue = 0.0` and reports `x3.dj = -25.0`. To make `x3` profitable to produce, its unit profit $c_3$ would need to rise by more than $25$ USD (exceeding $70$ USD).
-
-**3. Common Pitfall & Sanity Verification**
-
-- **Pitfall:** Reading `x3.dj` on an **integer/MILP** model! Dual shadow prices (`c.pi`) and reduced costs (`x.dj`) are only well-defined for continuous LPs (or the fixed-integer LP relaxation); in MILPs, `CBC` or `HiGHS` returns `None` or `0.0` for `.dj` and `.pi`.
-- **Sanity check:** For any strictly positive basic variable ($0 < x_j^* < u_j$), verify Complementary Slackness: `x_j.dj == 0.0` (up to solver tolerance $\sim 10^{-7}$).
-
+*Fewer:* the north sends 10 boxes to Cy. So for 10 fewer boxes, each saves 9. After that, Cy gets boxes only from the south. One less there frees a box in the south. It could go to Ada for 5 instead of 4, but that does not help. So it saves only 8. The price falls from 9 to 8.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="SOL-03" /> adds whole numbers, gaps and time limits.
+- <Ref to="SOL-08" /> is for the day when the answer is wrong.
+- <Ref to="LP-09" /> says how far prices hold.
