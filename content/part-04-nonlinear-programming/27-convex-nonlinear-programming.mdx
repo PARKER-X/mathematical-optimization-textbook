@@ -1,207 +1,369 @@
 ---
 id: NLP-07
-title: "Convex Nonlinear Programming"
+title: "Written So That It Is Convex"
 slug: "convex-nonlinear-programming"
-description: "Quadratic Programming (QP), Second-Order Cone Programming (SOCP), Geometric Programming, and Semidefinite Programming (SDP) in industry."
+description: "The same problem can be written in a way that a solver refuses and in a way that it solves with proof. We learn the few rules by which a computer checks convexity, climb from linear programs over squares and lengths to matrices, and collect the tricks that uncover hidden convexity."
 learningObjectives:
-  - "Recognize QP, QCQP, SOCP, GP, and SDP formulations."
-  - "Explain why KKT conditions are both necessary and sufficient under convexity."
+  - "Decide by rules, part by part, whether a formula is convex, and prove the main rule."
+  - "Place a problem on the ladder: linear, quadratic, cone of lengths, matrices, logarithms."
+  - "Rewrite ratios, products, roots and largest values so that a solver accepts them."
+  - "Notice when a rewriting has changed the problem."
 prerequisites:
   - "[[NLP-05|title]]"
 ---
 
-## 1. Problem Statement & The Hierarchy of Convex Optimization
+## One function, two answers
 
-Why do quantitative funds, energy dispatchers, and robotics teams work hard to cast problems inside **Convex Optimization**? Because in general nonconvex NLP, gradient descent can stall in a poor local valley with zero proof of how far away the true optimum lies. In convex NLP ($f, g_i$ convex, $h_j$ affine), **<Ref to="FND-06" />** and **<Ref to="NLP-05" />** separate KKT theory into two distinct pillars:
-- **KKT Sufficiency (Convexity + Differentiability):** Whenever $f$ and all $g_i$ are convex and differentiable and $h_j$ are affine, any point satisfying the KKT conditions is **guaranteed to be globally optimal** (no constraint qualification required for sufficiency).
-- **KKT Necessity (Slater's Condition):** Conversely, if **Slater's condition** holds (there exists a strictly feasible interior point $\tilde{x}$ with $g_i(\tilde{x}) < 0$ for nonlinear convex inequalities and $h_j(\tilde{x}) = 0$) and the functions are differentiable at a global optimum $x^*$, then KKT multipliers must exist at $x^*$ (and strong duality holds). *(Note: Euclidean norm constraints $\|A_i x + b_i\|_2 \le c_i^T x + d_i$ in SOCP are **non-differentiable at the cone tip** $A_i x + b_i = 0$, where smooth KKT gradients are replaced by subgradients or conic/Lorentz-cone duality.)*
-- **Nested Hierarchy ($\text{LP} \subset \text{Convex QP} \subset \text{Convex QCQP} \subset \text{SOCP} \subset \text{SDP}$):** Every simpler convex family sits inside the next more expressive convex cone (whereas nonconvex QPs and QCQPs fall outside this hierarchy and are NP-hard in general).
-- **Convex QP (`w^T Sigma w`):** Powers Markowitz portfolio variance minimization<Cite source="markowitz-1952" /> (**Case Study 7, <Ref to="CASE-04" as="short" />**) and Model Predictive Control.
-- **SOCP (`||A_i x + b_i||_2 <= c_i^T x + d_i`):** Encodes Euclidean norm balls, geometric distance bounds, and **ellipsoidal uncertainty sets** (**<Ref to="UNC-02" />**).
-- **Solver Guarantee Metric:** Always verify Disciplined Convex Programming (`prob.is_dcp()`) and `prob.status in (OPTIMAL, OPTIMAL_INACCURATE)` in `CVXPY` (`Clarabel`/`OSQP`/`SCS`).
+Two engineers minimize a cost that contains $\sqrt{1 + x^2}$. The first types it as it stands. The tool answers: "This problem does not follow the rules." The second types `norm(1, x)`, the length of the arrow $(1, x)$. That is the same function, by Pythagoras. The tool accepts it and returns the best plan with a proof.
 
-## 2. Worked Examples & CVXPY
+Nothing about the *problem* was different. What was different is what the tool could *see*.
 
-<WorkedExample title="Box-Constrained Least Squares as a Convex QP">
-#### 1. Operational Context
-Suppose we estimate non-negative blending proportions $x \in [0, 1]^n$ matching target sensor measurements $b \approx Ax$ by minimizing squared error $\|Ax - b\|_2^2$.
+You know from <Ref to="FND-06" /> why convexity is worth so much: no false valleys, and from <Ref to="NLP-05" />, prices that prove the answer. But for a formula with a thousand parts nobody can check the definition. So modern tools turn the question around. They do not ask "is this convex?". They ask "was this *built* from convex parts by safe steps?". This is called **disciplined convex programming**, or DCP.
 
-#### 2. Proving Convexity via Expansion
-Expand the squared Euclidean norm:
-$$\|Ax - b\|_2^2 = (Ax - b)^T(Ax - b) = x^T (A^T A) x - 2(A^T b)^T x + b^T b.$$
-For any vector $d \in \mathbb{R}^n$, $d^T (A^T A) d = \|Ad\|_2^2 \ge 0$, proving the Hessian $Q = 2A^T A \succeq 0$ is **always positive semidefinite**! Thus box-constrained regression is a **convex QP** solved globally.
+## The rules
+
+Every part of a formula gets one of five labels: constant, straight, convex, concave, unknown. A tool knows the label of a few dozen simple functions. Everything else follows from a few rules.
+
+*Sums.* Convex plus convex is convex. Concave plus concave is concave. Convex plus concave is unknown.
+
+*Factors.* A positive factor keeps the label. A negative one exchanges convex and concave.
+
+*Largest.* The largest of convex parts is convex. The smallest of concave parts is concave.
+
+*Nesting.* This is the interesting one. When is $h(g(x))$ convex?
+
+<Theorem label="nesting" title="The rule for nesting">
+Let $h$ be convex. Then $h(g(x))$ is convex if one of these holds:
+
+1. $g$ is straight.
+2. $g$ is convex and $h$ rises (it never falls) on the values that $g$ can take.
+3. $g$ is concave and $h$ falls on the values that $g$ can take.
+</Theorem>
+
+<Proof>
+Take a mixture $z = \lambda x + (1 - \lambda)y$. In the second case, $g(z) \le \lambda g(x) + (1 - \lambda)g(y)$, because $g$ is convex. Since $h$ rises, it keeps this order:
+
+$$
+\begin{aligned}
+&h(g(z)) \\
+&\ \le h\bigl(\lambda g(x) + (1 - \lambda)g(y)\bigr) \\
+&\ \le \lambda h(g(x)) + (1 - \lambda)h(g(y)).
+\end{aligned}
+$$
+
+The last line is the convexity of $h$. In the third case, $g(z)$ is *at least* the mixture, and a falling $h$ turns this around, with the same result. In the first case, there is equality in the first step, so $h$ may do what it likes.
+</Proof>
+
+For a concave $h$, exchange the words convex and concave. That is all. Try it.
+
+<CurvatureViz />
+
+*Look at the first formula.* The inside, $1 + x^2$, is convex. The root is concave and rises, so it wants a concave inside. No rule fits, and the verdict is "unknown".
+
+*"Unknown" is not "not convex".* The rules never call a formula convex that is not. But they miss some that are. So a refusal is a question to you: is it really not convex, or is it only badly written?
+
+*Signs matter.* The square falls for negative numbers and rises for positive ones. So $(x^2 + 1)^2$ is accepted, because $x^2 + 1$ is never negative. And $(x^2 - 1)^2$ is refused, rightly: it has two valleys, at $1$ and at $-1$.
+
+The checker fits on one page. Here it is, beside the answers of CVXPY.
+
+<PythonCode file="rules.py" />
+
+### From formulas to problems
+
+A whole problem is accepted if
+
+- you *minimize* something convex or *maximize* something concave,
+- each limit says *convex is at most concave*,
+- each equation is *straight* on both sides.
+
+The last line surprises many people. Why is $y = x^2$ not allowed, although $x^2$ is convex? Because the points of a curve do not form a convex set. The way from $(0, 0)$ to $(2, 4)$ goes through $(1, 2)$, which is not on the curve. What is allowed is $y \ge x^2$, everything above the curve. We will come back to the difference, because it is where people lose money.
+
+## The ladder
+
+Convex problems come in classes, each one containing the one before. The higher you climb, the more you can say, and the more a solver has to work.
+
+### Squares
+
+In a **quadratic program** (QP), the limits are straight and the goal may contain squares and products: $\frac{1}{2}x^\top Qx + c^\top x$. It is convex exactly if $Q$ has no negative eigenvalue.
+
+Where do such goals come from? *Risk:* the variance of a mix of assets is $w^\top\Sigma w$. This is the famous model of Markowitz<Cite source="markowitz-1952" />, and <Ref to="CASE-04" /> builds it. *Fitting:* a sum of squared errors is $\|Ax - b\|^2 = x^\top A^\top Ax - 2b^\top Ax + b^\top b$. Its matrix is never bad, because $d^\top A^\top Ad = \|Ad\|^2 \ge 0$. So any fit with linear limits, for example shares between 0 and 1 that must add up to one, is a convex QP. *Smoothness:* the squared change from hour to hour keeps a plan calm.
+
+### Lengths
+
+A **second-order cone program** (SOCP) may also use limits of the form
+
+$$
+\|Ax + b\| \le c^\top x + d,
+$$
+
+a length is at most something straight. The name comes from the picture: in three dimensions, the points with $\sqrt{x^2 + y^2} \le t$ form an ice-cream cone.
+
+*Squares fit in.* For $y, z \ge 0$,
+
+$$
+x^2 \le yz \iff \left\|\binom{2x}{y - z}\right\| \le y + z.
+$$
+
+Square the right side to see it: $4x^2 + (y - z)^2 \le (y + z)^2$ is the same as $4x^2 \le 4yz$. With $z = 1$ this is $x^2 \le y$. So every convex QP is an SOCP.
+
+Lengths are distances, forces, errors, and standard deviations. And they are what remains when you want to be safe.
+
+<WorkedExample label="robust" title="A limit that holds for every surprise">
+Two products need $2x_1 + x_2 \le 10$ hours. But the 2 and the 1 are only estimates. The true pair may lie anywhere within a distance of 0.5 from $(2, 1)$. The limit should hold *for each* such pair. That is an infinite number of limits.
+
+*Look for the worst case.* The true pair is $(2, 1) + 0.5\,u$, where $u$ has a length of at most 1. The extra hours are $0.5\,u^\top x$. They are largest if $u$ points in the direction of $x$, and then they are $0.5\,\|x\|$. So all the limits together are one:
+
+$$
+2x_1 + x_2 + 0.5\,\|x\| \le 10.
+$$
+
+*What it means.* The plan $(3, 4)$ uses exactly 10 hours if the estimate is right. In the worst case it needs $10 + 0.5 \times 5 = 12.5$. The safe problem lowers the plan, and the program below shows the price of safety: the profit goes from 17 to 13.68.
 </WorkedExample>
 
-<WorkedExample title="Robust Linear Constraint as a Second-Order Cone (SOCP)">
-#### 1. Operational Context
-In portfolio or supply planning, a constraint $a^T x \le b$ has uncertain coefficients $a$ lying in an ellipsoid around nominal $\bar{a}$: $a = \bar{a} + r u$ with $\|u\|_2 \le 1$.
+### Matrices
 
-#### 2. Deriving the Exact SOCP Reformulation
-To guarantee feasibility for *every* perturbation $\|u\|_2 \le 1$, maximize the LHS over $u$:
-$$\max_{\|u\|_2 \le 1} (\bar{a} + r u)^T x = \bar{a}^T x + r \max_{\|u\|_2 \le 1} u^T x = \bar{a}^T x + r \|x\|_2 \le b.$$
-Wait—by Cauchy-Schwarz, the worst-case $u$ aligns with $x / \|x\|_2$, giving a single deterministic **Second-Order Cone (SOCP)** constraint $\bar{a}^T x + r \|x\|_2 \le b$!
+In a **semidefinite program** (SDP), the variables may fill a symmetric matrix, and a limit may say that the matrix has no negative eigenvalue, written $X \succeq 0$. That is a convex limit: $v^\top Xv \ge 0$ is linear in $X$ for each $v$, and the limit is the collection of all of them.
+
+*Lengths fit in here too,* because for $t > 0$
+
+$$
+\|x\| \le t \iff \begin{bmatrix} tI & x \\ x^\top & t \end{bmatrix} \succeq 0.
+$$
+
+<WorkedExample label="sdp" title="A matrix problem by hand">
+Minimize $4a + b$ such that the matrix with $a$ and $b$ on the diagonal and 2 beside it has no negative eigenvalue.
+
+*When is that so?* For two rows: $a \ge 0$, $b \ge 0$ and $ab \ge 4$.
+
+*The best pair.* On $b = \frac{4}{a}$, the goal is $4a + \frac{4}{a}$. The slope $4 - \frac{4}{a^2}$ is zero at $a = 1$. So $a = 1$, $b = 4$, and the value is 8.
+
+*Check.* The eigenvalues have the sum 5 and the product 0, so they are 0 and 5. As usual, the best point is on the border.
 </WorkedExample>
 
-<PythonCode file="socp_cvxpy.py" />
+Where do people need this? Whenever a *table of relations* must make sense as a whole. Here is a case that every risk system meets.
 
-<WorkedExample title="Geometric Programming (Posynomial to Convex Log-Exp)">
-#### 1. Nonconvex Posynomial Form
-Minimize enclosure perimeter $f_0(w, h) = 2w + 8h$ subject to minimum area $w h \ge 4$ (in standard posynomial form: $4 w^{-1} h^{-1} \le 1$) with $w, h > 0$. Notice $4 w^{-1} h^{-1}$ is nonconvex in $(w, h)$!
+<PythonCode file="matrices.py" />
 
-> **Posynomial vs. Signomial Restriction:** Standard Geometric Programming (GP) requires the objective and all upper-bounded inequality constraints ($g_i(x) \le 1$) to be **posynomials** (sums of monomials with strictly **positive** coefficients $c_k > 0$), and equality constraints to be single-term **monomials**. Allowing any negative coefficient creates a **signomial**, which turns the log-exp transform into a difference-of-convex program that is **nonconvex** in general.
+Each number of the guess is fine alone. Together they are impossible: a certain mix would have a risk of $-0.42$, and a variance cannot be negative. A program that minimizes risk would find this mix and be proud of it. The repair takes the closest table that is possible. Every entry moved a little, and the smallest eigenvalue is now 0.
 
-#### 2. Exact Log-Exp Convexification
-Substitute $y_1 = \ln w$ and $y_2 = \ln h$ ($w = e^{y_1}, \; h = e^{y_2}$) and take logarithms of both objective and constraint:
-$$\min_{y_1, y_2} \; \ln\!\left(2e^{y_1} + 8e^{y_2}\right) = \operatorname{LSE}(y_1 + \ln 2, \; y_2 + \ln 8) \quad \text{s.t.} \quad \ln(4) - y_1 - y_2 \le 0.$$
-Log-sum-exp ($\operatorname{LSE}$) is strictly convex and $\ln(4) - y_1 - y_2 \le 0$ is affine! By KKT stationarity, $2e^{y_1} = 8e^{y_2} \implies w = 4h$; binding $wh = 4$ gives $4h^2 = 4 \implies h^* = 1, \; w^* = 4$ ($y^* = [\ln 4, 0]$), with exact optimal cost **$f_0^* = 2(4) + 8(1) = 16$**.
+SDPs also give strong bounds for problems with whole numbers and with products of decisions. The price is work: a matrix with a thousand rows is already large.
+
+### Logarithms
+
+Beside the ladder stands another class. It contains $e^x$ and $\ln x$, and it makes a whole family of problems convex that do not look it.
+
+<WorkedExample label="fence" title="A fence, seen through logarithms">
+An enclosure of width $w$ and height $h$ costs $2w + 8h$. Its area must be at least 4. The limit $wh \ge 4$ is a product, so the rules refuse it.
+
+*Write* $w = e^u$ and $h = e^v$. Then $wh \ge 4$ becomes $u + v \ge \ln 4$. That is straight. The cost is $2e^u + 8e^v$. That is convex.
+
+*Solve it.* With $w = \frac{4}{h}$, the cost is $\frac{8}{h} + 8h$, which is least at $h = 1$. So $w = 4$ and the cost is 16. Both parts cost the same, 8. That is typical.
 </WorkedExample>
 
-<WorkedExample title="Semidefinite Programming (Eigenvalue & LMI Bound)">
-#### 1. Linear Matrix Inequality (LMI) Problem
-Minimize $4x_1 + x_2$ subject to the symmetric $2 \times 2$ positive semidefinite cone constraint:
-$$X(x_1, x_2) = \begin{bmatrix} x_1 & 2 \\ 2 & x_2 \end{bmatrix} \succeq 0 \quad (\text{every eigenvalue } \lambda_k(X) \ge 0).$$
+This works whenever all quantities are positive, and each formula is a *sum of products of powers with positive factors*, such as $3x^2y^{-1} + 5\sqrt{x}$, and is limited from above. It is called **geometric programming**. Sizes in engineering are often of this kind: areas, volumes, pressures, speeds. A single minus sign destroys it.
 
-#### 2. Exact Algebraic Solution & Slater's Condition ($X \succ 0$)
-For an SDP, **strong duality** (zero duality gap and dual attainment) relies on **Slater's condition**: existence of a strictly feasible point $\tilde{x}$ making the LMI matrix **strictly positive definite** ($X(\tilde{x}) \succ 0$, all eigenvalues strictly positive). Here $\tilde{x} = (3, 3)$ yields $X(3, 3) = \begin{bmatrix} 3 & 2 \\ 2 & 3 \end{bmatrix}$ with eigenvalues $\{1, 5\} > 0$, so $X(3,3) \succ 0$ and Slater's condition holds!
+<PythonCode file="three_rungs.py" />
 
-By Sylvester's criterion, a symmetric $2 \times 2$ matrix is positive semidefinite iff $x_1 \ge 0$, $x_2 \ge 0$, and $\det(X) = x_1 x_2 - 4 \ge 0$ ($x_1 x_2 \ge 4$). Applying AM-GM:
-$$4x_1 + x_2 \ge 2\sqrt{4 x_1 x_2} \ge 2\sqrt{16} = 8,$$
-with equality when $4x_1 = x_2$ and $x_1 x_2 = 4 \implies \mathbf{x^* = (1, 4)}$ and **$Z^* = 8$**. Check eigenvalues of $X^* = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$: $\operatorname{tr}(X^*) = 5$ and $\det(X^*) = 0 \implies \lambda(X^*) = \{0, 5\} \ge 0$.
+## Finding hidden convexity
+
+Most work happens before the solver starts. This list covers the majority of cases.
+
+| you have | write |
+| --- | --- |
+| $\frac{a}{b} \le c$, where $b > 0$ and $c$ is a number | $a \le cb$ |
+| maximize $xy$ with $x, y > 0$ | maximize $\ln x + \ln y$ |
+| $xy \ge 4$ with $x, y > 0$ | $\sqrt{xy} \ge 2$, as a geometric mean |
+| $\frac{x^2}{y}$ with $y > 0$ | square over linear, a function of its own |
+| $\sqrt{x^2 + y^2 + 1}$ | the length of $(x, y, 1)$ |
+| minimize the largest of several | a new variable $t$, each at most $t$ |
+| products of powers | logarithms |
+| $\sqrt{x} \le 2$ | $x \le 4$ |
+
+Two remarks. *Rising functions may be removed from a goal:* the best place for $xy$ is the best place for $\ln(xy)$. The value is different, so compute the value you report from the plan. And *the ratio trick works only if the right side is a number.* If $c$ is a decision too, there is a product again. Then you can fix $c$, solve, and search for the best $c$ by halving.
+
+### Reading a refusal
+
+A tool tells you *that* the problem is refused, and often not *where*. Search for it as you would search for a bug.
+
+1. Ask for the goal and for each limit alone. In CVXPY, every limit and every goal has `is_dcp()`.
+2. Take the one that fails, and ask each part for its label. Every expression has `.curvature` and `.sign`.
+3. Go inward until all parts are accepted, but their combination is not. There is your rule.
+4. Ask whether the combination is *really* not convex. Draw it along a line, or try the middle of two points. If the middle is too high, stop rewriting and think about the model.
+
+Often the sign is missing. The tool cannot know that a price or an amount is never negative, unless you say so: `cp.Variable(nonneg=True)`.
+
+### Distances with limits
+
+The kiosk from <Ref to="NLP-02" /> should stand where all people together walk least. There we had a method made only for it. Now add what a city adds: it must stand in the park, at most 3 from the metro exit, and nobody should walk more than 7. As a problem it is
+
+$$
+\begin{aligned}
+\min\quad & \textstyle\sum_i w_i\,\|x - h_i\| \\
+\text{s.t.}\quad & \|x - m\| \le 3 \\
+& \|x - h_i\| \le 7 \quad \text{for all } i.
+\end{aligned}
+$$
+
+Every part is the length of something straight, with a positive factor. So it is a second-order cone program, and the tool takes it as it stands. *That is the gain of a class:* you no longer look for a method for each new question. You check that the question belongs to the class.
+
+### The choice of a size
+
+When you fit, someone has to say what a "small" error vector is. Each choice is convex, and each one means something else.
+
+<PythonCode file="one_wrong_row.py" />
+
+One of 15 rows is wrong, because somebody typed hours instead of minutes. The truth is $10 + 2.5$ per km.
+
+- *Squares* pay a very high price for one large error, so the line bends toward the wrong row: 1.84 per km.
+- *Absolute values* let one row be wrong. The line is at 2.55, and the typical error is 1.35. This is even a linear program.
+- *The largest error* is the opposite: only the worst rows count. The line is useless here, and right if every row is a promise, for example a tolerance in a machine.
+- *Huber's rule* takes squares for small errors and absolute values for large ones.
+
+Choose the size of the error before you see the result, and from what an error costs.
+
+## When the rewriting is a lie
+
+<WorkedExample label="pump" title="Going wrong: the pump that burned money">
+A pump that moves $q$ needs the power $p = q^2$. The water plan needs $q = 3$ this hour. The equation is a curve, so the rules refuse it. An engineer writes $p \ge q^2$ and thinks: "Nobody will use more power than necessary. So it will be an equation at the end."
+
+*Usually this is right.* At a price of 5 USD, the solver makes $p$ as small as possible: $p = 9$, a cost of 45. This is called an *exact* relaxation.
+
+*One Sunday* there is too much wind, and the price is $-2$. Now power is paid for. The solver takes the largest $p$ that the machine allows, 20, with the same flow of 3. The plan says: earn 40 USD. But a pump that moves 3 takes 9, not 20. The plan cannot be carried out, and the status says "optimal".
+
+*What to do.* First, *check after every solve* that $p$ and $q^2$ are nearly equal. Second, ask for each such limit: *which part of the goal presses it together?* If the answer is a price, ask whether the price may change its sign. Third, for the hours in which the pressure is missing, use switches as in <Ref to="IP-08" /> or a method from <Ref to="NLP-11" />.
 </WorkedExample>
 
-<PythonCode file="gp_and_sdp.py" />
+The question "what presses it together?" belongs beside every relaxed equation, as a comment in the code.
 
-<NumericCheck
-  prompt="In socp_cvxpy.py (min -3*x1 - 4*x2 s.t. x1^2 + x2^2 <= 25), what is the optimal value of 3*x1 + 4*x2?"
-  answer={25}
-  hint="By Cauchy-Schwarz, |[3, 4] . x| <= ||[3,4]||_2 * ||x||_2 = 5 * 5."
-  explanation="The vector x* = (3, 4) has norm 5 and aligns with [3, 4], attaining 3(3) + 4(4) = 25 (so min = -25)."
-/>
+## In practice
+
+*Use a modeling tool.* CVXPY checks the rules, does the translation into cones, and chooses a solver. You keep your formulas readable.
+
+*Which solver?* The page of CVXPY about solvers<Cite source="cvxpy-solvers" /> has a table of what each one can do. OSQP takes linear and quadratic programs. Clarabel and SCS take all classes of this chapter. They work differently: Clarabel is an interior-point method and gives many correct digits. SCS takes many cheap steps, so it can handle very large problems, with fewer digits.
+
+*Read the status.* `optimal_inaccurate` means that the solver stopped before it reached its own goal. Look at the largest violation before you use such a plan.
+
+*Prefer lengths to squares in limits.* $\|x\| \le 5$ and $\|x\|^2 \le 25$ are the same limit, but the numbers in the second one are larger and more spread. Solvers like the first.
+
+*Stay as low on the ladder as you can.* If absolute values do the job of squares, you have a linear program, with everything that you know about it.
+
+<CommonMistake title="Mistakes with convex models">
+- *Multiplying to make it work.* If the tool refuses $x \cdot y$, the answer is not a trick that silences it. First find out whether the problem is convex.
+- *Equations with curves,* also hidden ones: `quad_form(x, Q) == 1`.
+- *Taking the goal's value from the changed problem,* for example the logarithm of the profit.
+- *A covariance matrix with a tiny negative eigenvalue* from rounding. The tool refuses it. Repair the matrix, do not switch off the check.
+- *Forgetting that a parameter's sign matters.* A price that may be negative can destroy convexity on the day when it is.
+</CommonMistake>
+
+## In a product
+
+*Let the rules run in your tests.* If the model is built by code, one test per kind of input can ask "is it still accepted?". When a colleague adds a harmless term that breaks it, you will know in minutes, not from a customer.
+
+*Say "best possible" only when it is true.* A convex model that was solved to the end deserves the sentence. A relaxed one deserves it only after the check for each relaxed equation.
+
+*Turn a refusal into a sentence for people.* "Your discount makes the next unit cheaper. For such costs, we can find a good plan, but not prove that it is the best" is better than "DCPError".
+
+*Keep the original formulas.* Compute what you show from the plan and the original formulas, never from helper variables of the model. That catches lies like the one of the pump.
+
+## At the whiteboard
+
+*How does a tool know that my problem is convex?* It labels each part and combines the labels by rules. The main rule: a convex rising function of a convex function is convex. If no rule fits, it refuses, even if the function is convex.
+
+*Give me the ladder.* Linear, quadratic, second-order cone, semidefinite, each contained in the next. Beside it, the exponential cone for logarithms.
+
+*Why is $x^2 = y$ not allowed?* The points of a curve are not a convex set. I can relax it to $x^2 \le y$, and that is exact if the goal wants $y$ to be small.
+
+*Make a linear limit safe against uncertain coefficients.* If they lie in a ball around the estimate, I add the radius times the length of the plan. It becomes a second-order cone.
+
+*Squares or absolute values for a fit?* Squares if the errors are many and small. Absolute values if a few rows may be completely wrong.
+
+## What to remember
 
 <ChapterSummary>
-- Convex NLP solves reliably to **certified global optimality** in polynomial time.
-- **CVXPY** automates Disciplined Convex Programming (DCP) verification and conic reformulation.
+- A tool checks how a formula is built, not what it is. "Refused" can mean "badly written".
+- A rising convex function of something convex is convex. A falling one needs something concave.
+- Minimize convex, maximize concave, convex at most concave, equations straight.
+- The ladder: linear, squares, lengths, matrices. Logarithms stand beside it.
+- Safety against a ball of errors adds a length to a limit.
+- An equation relaxed to an inequality is honest only while something presses it together. Check it after every solve.
+- How you measure an error decides what the fit does with a wrong row.
 </ChapterSummary>
-
-<QuickCheck
-  question="Under Slater's condition for a differentiable convex optimization problem, what holds for KKT points and global optima?"
-  options={[
-    "A KKT point may only be a local saddle point",
-    "KKT conditions are both necessary (via Slater's condition) and sufficient for global optimality",
-    "The optimum must lie at a vertex",
-  ]}
-  correctIndex={1}
-  explanation="For differentiable convex programs, KKT conditions are sufficient for global optimality, and under Slater's condition they are also necessary."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Convexity of QP">
-When is $\min \frac{1}{2} x^T Q x + c^T x$ s.t. $Ax \le b$ a convex QP?
+<Exercise level="Beginner" title="Which goals are convex?">
+The goal is $\frac{1}{2}x^\top Qx$ with linear limits. Is it convex for $Q = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$? And for $\begin{bmatrix} 1 & 2 \\ 2 & 1 \end{bmatrix}$? What if you want to *maximize* it?
+
 <ExpandableSolution>
+*The first* has the eigenvalues $2 + 1 = 3$ and $2 - 1 = 1$. Both are positive, so the goal is convex.
 
-**Intuition & Geometry:** Each linear inequality $a_i^T x \le b_i$ cuts out a flat half-space, so the intersection $Ax \le b$ is always a convex polyhedron. Therefore, whether the QP is convex depends entirely on the curvature of the quadratic surface $f(x) = \frac{1}{2}x^T Q x + c^T x$: if the surface curves upward (a bowl) or stays flat (a trough) along every direction, it is convex; if it bends downward along even one direction (a saddle or dome), nonconvex local traps appear.
+*The second* has $1 + 2 = 3$ and $1 - 2 = -1$. Along $(1, -1)$ the goal bends down, so it is not convex. All numbers in the matrix are positive, but that says nothing.
 
-**Symbols & Conditions:** Let $f(x) = \frac{1}{2}x^T Q x + c^T x$ (without loss of generality taking symmetric $Q = Q^T$, since $x^T Q x = x^T \frac{Q + Q^T}{2} x$) and linear inequality constraints $Ax \le b$. Compute the gradient and Hessian:
-$$\nabla f(x) = Q x + c, \qquad \nabla^2 f(x) = Q.$$
-
-**Step-by-Step Calculus & Convexity Proof:**
-1. **Second-Order Convexity Criterion:** A twice-differentiable function on $\mathbb{R}^n$ is convex if and only if its Hessian is positive semidefinite everywhere:
-   $$d^T \nabla^2 f(x) \, d = d^T Q d \ge 0 \quad \forall d \in \mathbb{R}^n \iff Q \succeq 0.$$
-2. **Direct Definition Check (Chord Above Function):** For any $x, y \in \mathbb{R}^n$ and $\theta \in [0, 1]$, expanding the convexity gap gives:
-   $$\theta f(x) + (1 - \theta) f(y) - f\big(\theta x + (1 - \theta)y\big) = \frac{1}{2}\theta(1 - \theta)(x - y)^T Q (x - y).$$
-   Because $\theta(1 - \theta) \ge 0$, this difference is non-negative for all $x, y$ if and only if $v^T Q v \ge 0$ for all $v = x - y \in \mathbb{R}^n$, i.e., **$Q \succeq 0$** (every eigenvalue $\lambda_i(Q) \ge 0$).
-
-**Sanity & Second-Order Verification:** When $Q \succeq 0$, any KKT point is automatically a **global minimum** (linear constraints automatically satisfy Abadie/linearity constraint qualification, so KKT is both necessary and sufficient). Specifically, if $Q \succ 0$ ($\lambda_{\min}(Q) > 0$), $f$ is strictly convex and the global minimum is unique; if $Q \succeq 0$ is singular (some $\lambda_i = 0$), global minima can form a flat affine segment along $\ker(Q)$; if $\lambda_{\min}(Q) < 0$, the QP is nonconvex and NP-hard in general.
-
+*To maximize* you need a concave goal, so no eigenvalue may be positive. Neither of the two is allowed. Linear limits are always fine, whatever $Q$ is.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Norm Ball Convexity">
-Is the feasible set $\{x \in \mathbb{R}^n : \|x\|_2 \le 10\}$ convex?
+<Exercise level="Beginner" title="Why is it refused?">
+CVXPY refuses `sqrt(x) <= 2` and accepts `square(x) <= 4`. Which rule is broken? Is the set of allowed $x$ convex? How do you write it correctly?
+
 <ExpandableSolution>
+A limit must say "convex is at most concave". The root is concave, and it stands on the wrong side. The square is convex, so the second limit is fine.
 
-**Intuition & Geometry:** The set $B = \{x \in \mathbb{R}^n : \|x\|_2 \le 10\}$ is the solid $n$-dimensional Euclidean ball of radius $10$ centered at the origin. Pick any two points inside or on the sphere; the straight line segment connecting them bows inward toward the origin and never bulges outside the sphere, making $B$ convex.
+*The set itself is convex:* $\sqrt{x} \le 2$ means $0 \le x \le 4$. In one variable, this happens for every rising function. The rules do not look at sets, only at labels.
 
-**Symbols & Conditions:** Let $B = \{x \in \mathbb{R}^n : \|x\|_2 \le 10\}$, where $\|x\|_2 = \sqrt{\sum_{i=1}^n x_i^2}$. Equivalently, squaring both sides yields the smooth quadratic inequality $g(x) = x^T x - 100 \le 0$.
-
-**Step-by-Step Proof (Two Complementary Methods):**
-1. **First-Principles Proof via Triangle Inequality:** Take any $x, y \in B$ (so $\|x\|_2 \le 10$ and $\|y\|_2 \le 10$) and any scalar $\theta \in [0, 1]$. Consider the convex combination $z = \theta x + (1 - \theta) y$:
-   $$\|z\|_2 = \|\theta x + (1 - \theta) y\|_2 \le \|\theta x\|_2 + \|(1 - \theta) y\|_2 = \theta \|x\|_2 + (1 - \theta) \|y\|_2 \le 10\theta + 10(1 - \theta) = 10.$$
-   Thus $z \in B$, proving **Yes**, the ball is a convex set. (More generally, every norm is convex by homogeneity and the triangle inequality, so every sublevel set $\{x : \|x\| \le r\}$ of any norm is convex.)
-2. **Hessian Check via Smooth Equivalent Form:** Using $g(x) = x^T x - 100 \le 0$:
-   $$\nabla g(x) = 2x, \qquad \nabla^2 g(x) = 2I \succ 0.$$
-   All $n$ eigenvalues of $\nabla^2 g(x)$ equal $+2 > 0$, confirming $g$ is strictly convex and its sublevel set $B$ is convex.
-
-**Sanity & Second-Order Verification:** Notice $x = \mathbf{0}$ satisfies $\|\mathbf{0}\|_2 = 0 < 10$ (strict Slater feasibility). Moreover, for any distinct $x \neq y$ in $B$ and $\theta \in (0, 1)$, strict convexity of $x^T x$ implies $\|\theta x + (1 - \theta)y\|_2 < 10$—the ball is *strictly* convex (no flat faces on its boundary), so minimizing any non-zero linear objective $c^T x$ over $B$ produces a unique global optimum $x^* = -10\frac{c}{\|c\|_2}$.
-
+*Write* `x >= 0` and `x <= 4`. You have applied the inverse of a rising function to both sides. Do not use the square instead without thought: `square(x) <= 4` allows $-2 \le x \le 2$, which is another set.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Checking DCP Rules">
-In CVXPY, why is `cp.sqrt(x) <= 2` rejected as nonconvex while `x >= 0` and `cp.square(x) <= 4` is accepted?
+<Exercise level="Intermediate" title="Four to rewrite">
+All variables are positive. Write each one so that the rules accept it, or say why it cannot be done. (a) $\frac{x}{x + y} \ge 0.3$. (b) Maximize $x\,y\,z$. (c) $\frac{x^2}{y} \le z$. (d) $xy \le 4$.
+
 <ExpandableSolution>
+(a) Multiply by $x + y$, which is positive: $0.7x - 0.3y \ge 0$. Straight.
 
-**Intuition & Geometry:** A convex inequality $g(x) \le b$ defines a convex set when $g$ is a **bowl** (convex): slicing a bowl horizontally keeps the region beneath the water line connected and convex. In contrast, $\sqrt{x}$ is an **arch** (concave). While $\sqrt{x} \le 2$ happens in 1D to reduce to $0 \le x \le 4$, Disciplined Convex Programming (DCP) enforces compositional curvature rules without performing algebraic squaring—because in general `concave <= constant` describes the *complement* of a bowl (for example, $-x^2 \le -1 \iff |x| \ge 1$, two disconnected rays!).
+(b) Maximize $\ln x + \ln y + \ln z$. A sum of concave parts.
 
-**Symbols & Calculus:** Let $g_1(x) = \sqrt{x}$ (on domain $x \ge 0$) and $g_2(x) = x^2$. Compute first and second derivatives:
-$$g_1'(x) = \frac{1}{2} x^{-1/2}, \qquad g_1''(x) = -\frac{1}{4} x^{-3/2} < 0 \quad (x > 0),$$
-$$g_2'(x) = 2x, \qquad g_2''(x) = 2 > 0 \quad (\forall x \in \mathbb{R}).$$
+(c) It is accepted as it stands, if you use the function "square over linear". The left side is convex and the right side straight. As a cone it is $x^2 \le yz$.
 
-**Step-by-Step DCP Rule Verification:**
-1. **DCP Inequality Rule:** A constraint `LHS <= RHS` is DCP-compliant only if `LHS` is **convex** (or affine) and `RHS` is **concave** (or affine).
-2. **Why `cp.sqrt(x) <= 2` is Rejected:** Since $g_1''(x) < 0$, `cp.sqrt(x)` is **concave**, while `2` is constant (affine). Thus `cp.sqrt(x) <= 2` has curvature form `concave <= constant`, which violates the DCP rule and is flagged as `DCPError` (nonconvex syntax).
-3. **Why `x >= 0` and `cp.square(x) <= 4` is Accepted:**
-   - `x >= 0` is `affine >= constant` (valid linear constraint).
-   - Since $g_2''(x) = 2 > 0$, `cp.square(x)` is **convex**, so `cp.square(x) <= 4` has form `convex <= constant`, which is DCP-compliant.
-
-**Sanity & Algebraic Equivalence Check:** On $x \ge 0$, squaring both sides of $\sqrt{x} \le 2$ preserves the inequality direction and yields $0 \le x \le 4$, which is identically the feasible interval of `x >= 0, cp.square(x) <= 4`. Rewriting constraints into valid DCP form allows CVXPY to reduce the model to a canonical convex/conic program where every local optimum is guaranteed globally optimal.
-
+(d) *Alone, it cannot be done.* The points $(1, 4)$ and $(4, 1)$ are allowed. The point halfway, $(2.5, 2.5)$, has the product 6.25 and is not. The set is not convex. But if the *whole* problem consists of products of powers, take logarithms: $\ln x + \ln y \le \ln 4$ is straight in the new variables.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Slater's Condition Check">
-Does $\min x$ s.t. $x^2 \le 0$ satisfy Slater's condition (strict feasibility)?
+<Exercise level="Intermediate" title="The best point of a ball">
+Maximize $3x_1 + 4x_2$ with $\|x\| \le 5$. Solve it by hand and find the multiplier. On which rung of the ladder is it?
+
 <ExpandableSolution>
+*Idea.* The goal is the product of the arrows $(3, 4)$ and $x$. It is largest if $x$ points in the same direction. The arrow $(3, 4)$ has the length 5, so $x = (3, 4)$, and the value is $9 + 16 = 25$.
 
-**Intuition & Geometry:** Slater's condition asks whether the feasible set has an **interior point**—some point sitting strictly inside the curved inequality walls ($g(x) < 0$), giving enough geometric room that constraint normals do not degenerate. Here the parabola $g(x) = x^2$ touches the $x$-axis at $x = 0$ and never drops below zero, squeezing the feasible region down to a single isolated point with zero interior.
+*Multiplier.* The length grows fastest along $\frac{x}{\|x\|} = (0.6, 0.8)$. The balance $(3, 4) = \mu\,(0.6, 0.8)$ gives $\mu = 5$. So one more unit of radius brings 5, and indeed the best value for the radius $r$ is $5r$.
 
-**Symbols & Conditions:** Objective $f(x) = x$ (affine, convex) and inequality constraint $g(x) = x^2 \le 0$ (convex, since $g''(x) = 2 > 0$). Slater's condition for $\min f(x)$ s.t. $g(x) \le 0$ requires the existence of a strictly feasible point $\tilde{x} \in \mathbb{R}$ satisfying:
-$$g(\tilde{x}) < 0.$$
-
-**Step-by-Step Proof & Dual Analysis:**
-1. **Check Strict Feasibility:** Because $x^2 \ge 0$ for all $x \in \mathbb{R}$, there is **no** $\tilde{x} \in \mathbb{R}$ with $\tilde{x}^2 < 0$. The feasible set is the singleton $\mathcal{F} = \{0\}$, where $g(0) = 0$ holds only with equality. Hence **No**, Slater's condition fails.
-2. **Consequence for KKT & Dual Attainment:** At the unique primal optimum $x^* = 0$ ($p^* = 0$), KKT stationarity fails ($1 + \mu(2 \cdot 0) = 1 \neq 0$). Checking the Lagrange dual function $q(\mu) = \inf_{x \in \mathbb{R}} (x + \mu x^2)$ for $\mu \ge 0$:
-   - For $\mu = 0$: $q(0) = \inf_x x = -\infty$.
-   - For $\mu > 0$: differentiating gives $1 + 2\mu x = 0 \implies x = -\frac{1}{2\mu}$, so $q(\mu) = -\frac{1}{2\mu} + \mu\left(\frac{1}{4\mu^2}\right) = -\frac{1}{4\mu}$.
-   Thus $d^* = \sup_{\mu \ge 0} q(\mu) = \lim_{\mu \to +\infty} \left(-\frac{1}{4\mu}\right) = 0 = p^*$, but **no finite optimal dual multiplier $\mu^*$ exists**!
-
-**Sanity & Second-Order Verification:** Even though $f$ and $g$ are both convex, failure of Slater's condition breaks KKT necessity and prevents finite dual attainment. Rewriting the identical feasible set $\{0\}$ as the affine equality $x = 0$ satisfies the affine Slater condition (no nonlinear inequalities) and immediately restores finite Lagrange multiplier attainment ($\lambda^* = -1$).
-
+*Rung.* A straight goal and a length: a second-order cone program. The same formula, the best value of $a^\top x$ over a ball is $r\|a\|$, was the key to the limit that holds for every surprise.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Quadratic-over-Linear Perspective">
-Show that $f(x, t) = x^2 / t$ ($t > 0$) is convex in $(x, t)$ by computing its $2 \times 2$ Hessian.
+<Exercise level="Advanced" title="Square over linear">
+Show that $f(x, t) = \frac{x^2}{t}$ is convex for $t > 0$. In which direction does it not bend at all?
+
 <ExpandableSolution>
+*Second derivatives.* In $x$ twice: $\frac{2}{t}$. Mixed: $-\frac{2x}{t^2}$. In $t$ twice: $\frac{2x^2}{t^3}$.
 
-**Intuition & Geometry:** Fix $t > 0$ and the slice $f(x, t) = x^2/t$ is a convex parabola whose stiffness $2/t$ softens as $t$ grows. Along any straight ray through the origin $(x, t) = \alpha(x_0, t_0)$ ($\alpha > 0$), $f(\alpha x_0, \alpha t_0) = \alpha (x_0^2 / t_0)$ scales *linearly*—zero curvature radially! Thus $f$ is the **perspective** of $x^2$: strictly curving upward across rays and completely flat along rays, never bending downward.
+*Put them together* for a direction $(a, b)$:
 
-**Symbols & Conditions:** Let $D = \{(x, t) \in \mathbb{R}^2 : t > 0\}$ (an open convex half-plane) and $f(x, t) = x^2 t^{-1}$. Convexity on $D$ holds if and only if the $2 \times 2$ Hessian $H = \nabla^2 f(x, t) \succeq 0$ for all $(x, t) \in D$.
+$$
+\frac{2a^2}{t} - \frac{4xab}{t^2} + \frac{2x^2b^2}{t^3} = \frac{2}{t^3}(ta - xb)^2 \ge 0.
+$$
 
-**Step-by-Step Calculus & Matrix Factorization:**
-1. **First Partial Derivatives (Gradient):**
-   $$\frac{\partial f}{\partial x} = \frac{2x}{t}, \qquad \frac{\partial f}{\partial t} = -\frac{x^2}{t^2}.$$
-2. **Second Partial Derivatives (Hessian):**
-   $$\frac{\partial^2 f}{\partial x^2} = \frac{2}{t}, \qquad \frac{\partial^2 f}{\partial x \partial t} = \frac{\partial}{\partial t}\left(2x t^{-1}\right) = -\frac{2x}{t^2}, \qquad \frac{\partial^2 f}{\partial t^2} = \frac{\partial}{\partial t}\left(-x^2 t^{-2}\right) = \frac{2x^2}{t^3}.$$
-   Factoring out $\frac{2}{t^3} > 0$ exposes a rank-one outer product:
-   $$H = \nabla^2 f(x, t) = \begin{bmatrix} \frac{2}{t} & -\frac{2x}{t^2} \\[4pt] -\frac{2x}{t^2} & \frac{2x^2}{t^3} \end{bmatrix} = \frac{2}{t^3} \begin{bmatrix} t^2 & -tx \\ -tx & x^2 \end{bmatrix} = \frac{2}{t^3} \begin{bmatrix} t \\ -x \end{bmatrix} \begin{bmatrix} t & -x \end{bmatrix}.$$
-3. **Positive Semidefiniteness Verification (Quadratic Form & Eigenvalues):**
-   - For any perturbation vector $v = [v_1, v_2]^T \in \mathbb{R}^2$ and any $t > 0$:
-     $$v^T H v = \frac{2}{t^3} \left(t v_1 - x v_2\right)^2 \ge 0.$$
-   - Equivalently, since $H$ has rank $1$, its eigenvalues are $\lambda_1 = \text{trace}(H) = \frac{2(t^2 + x^2)}{t^3} > 0$ and $\lambda_2 = 0 \ge 0$ (and $\det(H) = \frac{4x^2}{t^4} - \frac{4x^2}{t^4} = 0$, with $H_{11} = \frac{2}{t} > 0, \; H_{22} = \frac{2x^2}{t^3} \ge 0$).
+So $f$ is convex.
 
-**Sanity & Second-Order Verification:** Since $H \succeq 0$ everywhere on the convex domain $t > 0$, **$f(x, t) = x^2 / t$ is convex**. Notice why $\lambda_2 = 0$ (not strictly convex): setting $v = [x, t]^T$ (moving radially along the ray from the origin) gives $t v_1 - x v_2 = tx - xt = 0$, confirming linear homogeneity along rays. In conic optimization, the epigraph $x^2 / t \le s$ ($t, s > 0$) becomes the rotated second-order cone $x^2 \le ts$, powering `cp.quad_over_lin(x, t)`.
+*No bend* where $ta = xb$, that is along $(a, b) = (x, t)$, the ray from the origin. Indeed, $f(sx, st) = s\,f(x, t)$: twice the amount in twice the time costs twice as much.
 
+*Where you meet it.* The energy for a distance $x$ in the time $t$ is of this kind, and so are tight models for a machine with a switch, where $t$ is the switch.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="CASE-04" /> uses squares and lengths for energy and for portfolios.
+- <Ref to="UNC-02" /> asks which surprises you should be safe against.
+- <Ref to="NLP-11" /> is for the problems that no rewriting can save.
+- The book by Boyd and Vandenberghe<Cite source="boyd-vandenberghe-2004" /> is free to read and has hundreds of examples.

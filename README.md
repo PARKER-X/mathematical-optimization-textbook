@@ -160,6 +160,7 @@ The interactives do not contain answers. They compute them with the algorithms i
 | `curve-models.ts` | Five models with switches for a cost curve of four straight pieces |
 | `min-cost-flow.ts` | Cheapest flow through a network with capacities |
 | `smooth.ts` | Gradient descent with several step rules, momentum, Newton's method and the closest point under a linear limit, in ordinary decimals |
+| `curvature.ts` | Reads a formula and finds by rules whether it is convex, as CVXPY does |
 | `forces.ts` | Which walls push back against a pull in a plane, and the force that is left |
 | `queue.ts` | Queues with random arrivals: the long run from balance equations, and the same queue run event by event |
 | `workshop.ts` | The Apex workshop problem, with prices and ranges for its hours |

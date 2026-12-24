@@ -1,4 +1,5 @@
 import { savedRuns } from "../../src/lib/saved-runs.mjs";
+import type { Bend } from "../../src/lib/or/curvature.ts";
 import type { Sign } from "../../src/lib/or/dual.ts";
 import { type LinearProgram, linearProgram, type Relation } from "../../src/lib/or/simplex.ts";
 
@@ -20,6 +21,7 @@ interface Cases {
   closest: { target: number[]; normal: number[]; limit: number; x: number[]; multiplier: number };
   queue: { arrivals: number; service: number; servers: number; room?: number; givesUp?: number; empty: number; inSystem: number; waiting: number; full: number };
   jobs: { events: ["submit" | "claim" | "renew" | "finish" | "fail", unknown[], number | boolean, [string, number, number | null][]][] };
+  formula: { text: string; bend: Bend; sign: string };
   system: { matrix: number[][]; rhs: number[]; x: number[] };
 }
 

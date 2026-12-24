@@ -48,7 +48,7 @@ const WITH_EXERCISES = new Set([
  * PROD-14 is the exception: the owner wanted the first version of PROD-03 back as it was, quizzes and exercises included.
  */
 const NOT_REBUILT = new Set([
-  "NLP-07", "NLP-11", "NLP-09", "BIG-09",
+  "NLP-11", "NLP-09", "BIG-09",
   "NET-01", "APP-01", "APP-04", "UNC-02", "BIG-01", "DYN-01", "STO-01", "GAM-04", "BIG-06",
   "SOL-01", "SOL-02", "SOL-03", "SOL-04", "SOL-08",
   "PROD-05", "PROD-14",

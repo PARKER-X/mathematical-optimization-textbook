@@ -199,3 +199,31 @@ for _ in range(150):
         result = milp(factor * np.array(c, dtype=float), **options)
         status, value = ("optimal", tidy(factor * result.fun)) if result.success else ("unbounded", None)
     show("signed", goal=goal, c=c, rows=rows, signs=signs, status=status, value=value)
+
+
+# How formulas bend, against the rules of CVXPY
+X, P = cp.Variable(), cp.Variable(nonneg=True)
+NAMES = {"x": X, "p": P, "square": cp.square, "abs": cp.abs, "exp": cp.exp, "inv": cp.inv_pos, "sqrt": cp.sqrt,
+         "log": cp.log, "max": cp.maximum, "min": cp.minimum, "norm": lambda *parts: cp.norm(cp.hstack(parts))}
+
+
+def random_formula(depth):
+    if depth == 0:
+        return random.choice(["x", "x", "p"])
+    kind = random.randrange(5)
+    inner = random_formula(depth - 1)
+    if kind == 0:
+        return f"{inner} {random.choice('+-')} {random.choice([str(random.randint(1, 4)), random_formula(depth - 1)])}"
+    if kind == 1:
+        return f"{random.choice(['2', '0.5', '-3'])} * ({inner})"
+    if kind == 2:
+        return f"{random.choice(['max', 'min', 'norm'])}({inner}, {random.choice(['1', random_formula(depth - 1)])})"
+    return f"{random.choice(['square', 'abs', 'exp', 'inv', 'sqrt', 'log'])}({inner})"
+
+
+for _ in range(300):
+    text = random_formula(random.randint(1, 4))
+    found = eval(text, NAMES)
+    bend = ("constant" if found.is_constant() else "straight" if found.is_affine() else "convex" if found.is_convex()
+            else "concave" if found.is_concave() else "unknown")
+    show("formula", text=text, bend=bend, sign="plus" if found.is_nonneg() else "minus" if found.is_nonpos() else "unknown")

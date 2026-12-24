@@ -244,12 +244,25 @@
         "scipy"
       ]
     },
-    "convex-nonlinear-programming/gp_and_sdp.py": {
-      "of": "127e0da0c213345a",
+    "convex-nonlinear-programming/matrices.py": {
+      "of": "cf3ec290519c5ba2",
       "error": "cvxpy.error.SolverError: Either candidate conic solvers (['SCIPY']) do not support the cones output by the problem (PSD), or there are not enough constraints in the problem."
     },
-    "convex-nonlinear-programming/socp_cvxpy.py": {
-      "of": "26f6dab59b8d29e6",
+    "convex-nonlinear-programming/one_wrong_row.py": {
+      "of": "82272ff7f44a1cfd",
+      "needs": [
+        "cvxpy",
+        "numpy"
+      ]
+    },
+    "convex-nonlinear-programming/rules.py": {
+      "of": "84cd9b49b1bc7179",
+      "needs": [
+        "cvxpy"
+      ]
+    },
+    "convex-nonlinear-programming/three_rungs.py": {
+      "of": "c18057335c54e429",
       "needs": [
         "cvxpy",
         "numpy"
