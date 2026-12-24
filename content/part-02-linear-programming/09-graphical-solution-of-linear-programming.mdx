@@ -1,260 +1,469 @@
 ---
 id: LP-03
-title: "Graphical Solution of Linear Programming"
+title: "Solving a Linear Program With a Picture"
 slug: "graphical-solution-of-linear-programming"
-description: "Constructing 2D feasible regions, sliding iso-profit lines, evaluating vertices, and exploring graphical sensitivity to objective and RHS changes."
+description: "With two decisions, every plan is a point and every limit cuts the plane in two. The picture shows why the best plan sits in a corner, how to compute it exactly, and which of its lessons stay true when there are thousands of variables."
 learningObjectives:
-  - "Plot constraints and identify the feasible polygon."
-  - "Use iso-profit lines to locate the optimal vertex."
-  - "Observe how changing RHS bounds or profit weights shifts the optimum."
+  - "Draw the region of all allowed plans, one limit at a time."
+  - "Slide the line of equal value to find the best plan, and compute its corner exactly."
+  - "Prove that some corner is best whenever a best plan exists."
+  - "Tell from the slopes, or from two factors, whether a corner is the best one, and how far a profit may move."
+  - "Recognize ties, empty regions, open regions and limits that change nothing."
+  - "Say what the picture teaches about large problems and where it misleads."
 prerequisites:
   - "[[LP-01|title]]"
 ---
 
-## 1. Sliding the Iso-Profit Line
+## Every plan is a point
 
-For any target profit $Z_0$, $c_1 x_1 + c_2 x_2 = Z_0$ is a straight **iso-profit line**. Increasing $Z_0$ slides the line parallel to itself in direction $(c_1, c_2)$. The **last point** of the feasible polygon it touches is the optimal solution!
+The Apex workshop makes $x_1$ valves and $x_2$ pumps a week. In <Ref to="LP-01" /> we wrote its problem down:
 
-<LPFeasibleRegionViz />
+$$
+\begin{aligned}
+\text{maximize } & 40x_1 + 50x_2 \\
+\text{subject to } & 2x_1 + x_2 \le 100 && \text{machines} \\
+& x_1 + 2x_2 \le 80 && \text{assembly} \\
+& x_1, x_2 \ge 0.
+\end{aligned}
+$$
 
-## 2. Worked Examples & Exceptional Cases
+We found the plan with 40 valves and 20 pumps by trying a mixture, and we proved it best with two factors that fell from the sky. That is not a method. If the numbers were different, we would have to be lucky again.
 
-<WorkedExample label="furniture" title="Full Vertex Enumeration of the Furniture LP">
-#### 1. Problem Setup
-Maximize $Z = 40x_1 + 30x_2$ subject to $2x_1 + x_2 \le 10$, $x_1 + 2x_2 \le 11$, and $x_1, x_2 \ge 0$.
+There are too many plans to try. But there are only two numbers to choose, and two numbers are a point on a sheet of paper: go $x_1$ to the right and $x_2$ up. All plans together are the upper right quarter of the plane, because neither number can be negative. So instead of asking about one plan after another, we can ask *where* the allowed plans are, all at once.
 
-#### 2. Finding All Four Extreme Points (Corners)
-1. **Origin:** $(0, 0) \implies Z = 0$.
-2. **Carpentry $x_1$-intercept ($x_2 = 0$):** $2x_1 = 10 \implies (5, 0) \implies Z = 40(5) = 200$.
-3. **Finishing $x_2$-intercept ($x_1 = 0$):** $2x_2 = 11 \implies (0, 5.5) \implies Z = 30(5.5) = 165$.
-4. **Intersection of both lines:** Multiply $x_1 + 2x_2 = 11$ by $2$: $2x_1 + 4x_2 = 22$. Subtract $2x_1 + x_2 = 10 \implies 3x_2 = 12 \implies x_2^* = 4$, and $x_1^* = 11 - 2(4) = 3$. Profit: $Z^* = 40(3) + 30(4) = 240$ USD!
+### A limit cuts the plane in two
+
+Take the machine hours. Which plans use exactly 100 of them? Those with $2x_1 + x_2 = 100$, and they form a straight line. Two points are enough to draw it, and the easiest are on the axes. With $x_2 = 0$ we get $x_1 = 50$, and with $x_1 = 0$ we get $x_2 = 100$. Connect $(50, 0)$ and $(0, 100)$.
+
+On this line the machines are exactly full. The other plans use more than 100 hours or fewer. How are the two kinds distributed? They cannot be mixed. Walk from one plan to another in a straight line, and the hours used change evenly. To get from below 100 to above 100 you must pass 100, and that means crossing the line. So all plans on one side use fewer hours, and all plans on the other side use more.
+
+That gives a quick test. One single point decides for its whole side, and the easiest point is $(0, 0)$, where nothing is made. It uses 0 hours, and $0 \le 100$ is true. So the side with the origin is allowed. If the line itself passes through the origin, take any other point that is not on the line.
+
+The assembly limit works the same way. Its line goes from $(80, 0)$ to $(0, 40)$, and again the side of the origin is allowed. A plan must satisfy all limits, so what remains is the part that no limit has cut away.
+
+<Definition label="region" title="Feasible region">
+The **feasible region** of a linear program is the set of all plans that satisfy every limit. With two variables it is a part of the plane with straight edges.
+</Definition>
+
+Step through the cuts. In the last step, look at the table of corners.
+
+<CutRegionViz />
+
+## Slide the line of equal value
+
+The region shows what is possible. Now we want the point in it that earns the most.
+
+In <Ref to="LP-01" /> we tried two simple plans, 50 valves alone and 40 pumps alone. Both earned 2,000 USD. On the picture they are $(50, 0)$ and $(0, 40)$. Which other plans earn exactly 2,000 USD? Those with
+
+$$
+40x_1 + 50x_2 = 2000,
+$$
+
+and that is a straight line again, through these two points. In between it runs right through the middle of the region. So there are plans that earn 2,000 USD and still have hours left in both departments, for example 25 valves and 20 pumps. With hours left, such a plan can be improved. Without calculating anything further, we know that 2,000 USD is not the best.
+
+What about 1,000 USD? The line $40x_1 + 50x_2 = 1000$ meets the axes at $(25, 0)$ and $(0, 20)$. It has the same direction as the other and lies closer to the origin. For each value there is such a line, and they are all parallel, because only the right side is different.
+
+Why does the value grow when the line moves up and to the right? Go from any plan a step $d_1$ to the right and $d_2$ up. The value changes by $40d_1 + 50d_2$. Two directions are special:
+
+- Along $(50, -40)$ the change is $2000 - 2000 = 0$. This is the direction of the lines.
+- Along $(40, 50)$ the change is $1600 + 2500 = 4100$. This direction is perpendicular to the lines, and it leads straight up in value.
+
+Notice that $(40, 50)$ are the two profits. The numbers in the objective, read as an arrow, point to where the value grows fastest.
+
+So lay a ruler along the line for 2,000 and push it in the direction of the arrow, without turning it. As long as it touches the region, there is a plan of that value. The last touch is the best plan.
+
+<SlideObjectiveViz />
+
+For the workshop, the last touch is a single point: the corner where both lines cross.
+
+### Compute the corner, do not read it
+
+A picture tells you *which* lines meet at the best point. It does not tell you the numbers. With a thick pencil, $(40, 20)$ and $(39.5, 20.3)$ look the same.
+
+But once you know the lines, the numbers follow. The machines and assembly are both full:
+
+$$
+\begin{aligned}
+2x_1 + x_2 &= 100 \\
+x_1 + 2x_2 &= 80.
+\end{aligned}
+$$
+
+From the first, $x_2 = 100 - 2x_1$. Put this into the second: $x_1 + 200 - 4x_1 = 80$, so $3x_1 = 120$ and $x_1 = 40$. Then $x_2 = 20$, and the value is $1600 + 1000 = 2600$.
+
+This division of labor is worth remembering, because the simplex method keeps it: first decide *which limits are binding*, then solve equations.
+
+## Why it is always a corner
+
+The last touch of the ruler was a corner. Was that luck? Try to imagine something else. Could the ruler leave the region in the middle of an edge? Only if the edge is parallel to the ruler, and then it leaves the whole edge at once, both ends included. Could the last point be in the interior? No, because around it there is room, also in the direction of the arrow.
+
+To make a proof of this we need to say what a corner is, without a picture.
+
+<Definition label="corner" title="Corner">
+A **corner** of the region is a plan in it that does not lie halfway between two other plans of the region.
+</Definition>
+
+A point in the interior lies halfway between a left and a right neighbor. A point on an edge lies halfway between two points of the edge. Only the corners are left. Larger books call them extreme points or vertices.
+
+<Theorem label="corner-best" title="Some corner is best">
+Let a linear program have two variables that must not be negative. If it has a best plan at all, then some corner of the region is a best plan.
+</Theorem>
+
+<Proof>
+Start at a best plan. If it is a corner, we are done.
+
+Otherwise it lies halfway between two other plans of the region. So there is a straight line through it on which we can move a little in both directions. Along this line the value changes evenly. It cannot rise in either direction, because our plan is the best. If it fell in one direction, it would rise in the other. So it does not change at all: every plan on the line, as far as it lies in the region, is a best plan too.
+
+Now walk along the line. In at least one of its two directions, one of the variables becomes smaller. Go that way. The walk must end, at the latest when this variable reaches zero. At the point where it ends, some limit has become binding that was not binding before. The limits that were binding before still are: on both sides of our plan they allowed movement, so along this line they do not change.
+
+If the new point is a corner, we are done. Otherwise repeat the argument from there, along another line. Each time, at least one more limit becomes binding, and none is lost. There are only finitely many limits, so the walk ends in a corner. And it is still a best plan.
+</Proof>
+
+The proof used the variables only to know that the walk ends. It works with any number of them, and <Ref to="LP-04#best-corner" /> gives that version.
+
+### A method: list the corners
+
+The theorem turns a search among infinitely many plans into a short list. Each corner is a place where two edges cross. The workshop has four lines, two from the hours and two axes. Four lines have 6 pairs. Compute each crossing, throw away those that break a limit, and compare the rest:
+
+| Lines | Crossing | Allowed? | Profit in USD |
+| :--- | :--- | :--- | ---: |
+| both axes | $(0, 0)$ | yes | 0 |
+| machines, $x_2 = 0$ | $(50, 0)$ | yes | 2,000 |
+| machines, $x_1 = 0$ | $(0, 100)$ | no, 200 assembly hours | |
+| assembly, $x_2 = 0$ | $(80, 0)$ | no, 160 machine hours | |
+| assembly, $x_1 = 0$ | $(0, 40)$ | yes | 2,000 |
+| machines, assembly | $(40, 20)$ | yes | 2,600 |
+
+The most common mistake here is to forget the test. $(80, 0)$ would earn 3,200 USD, and it is not a plan.
+
+And there is a second trap. The theorem begins with "if it has a best plan at all". The table does not check that, as the next example shows.
+
+<WorkedExample label="open" title="A region without an end">
+A clinic needs at least 5 people on a shift, and at least 7 points of experience. A nurse from the pool gives 2 points and costs 600 USD. A student gives 1 point and costs 400 USD. In hundreds of USD:
+
+$$
+\begin{aligned}
+\text{minimize } & 6x_1 + 4x_2 \\
+\text{subject to } & x_1 + x_2 \ge 5 \\
+& 2x_1 + x_2 \ge 7 \\
+& x_1, x_2 \ge 0.
+\end{aligned}
+$$
+
+*The region.* The origin fails both tests, since $0 \ge 5$ is false. So we keep the other sides, and the region goes on for ever to the upper right.
+
+*The corners.* On the axes, $(5, 0)$ gives 10 points and is allowed, while $(3.5, 0)$ has too few people. $(0, 7)$ has 7 people and is allowed, while $(0, 5)$ has only 5 points. The two lines cross where $x_1 = 2$ and $x_2 = 3$. So there are three corners, and they cost 30, 28 and 24. The cheapest is 2 nurses and 3 students for 2,400 USD.
+
+*Is there a best plan at all?* The region is open, so we need a reason. Here both costs are positive, and going far out only becomes more expensive. Or prove it as in the last chapter. Twice the first limit plus twice the second gives
+
+$$
+6x_1 + 4x_2 \ge 2 \times 5 + 2 \times 7 = 24.
+$$
+
+*The trap.* Now suppose someone types "maximize" by mistake. The three corners are the same, the best of them is $(5, 0)$ with 30, and a careless program reports it as the answer. In truth the cost can grow without limit, and there is no best plan.
 </WorkedExample>
 
-<WorkedExample label="unbounded-region" title="Cost Minimization over an Unbounded Feasible Region">
-#### 1. Problem Setup
-Minimize $Z = 6x_1 + 4x_2$ subject to $x_1 + x_2 \ge 5$, $2x_1 + x_2 \ge 7$, and $x_1, x_2 \ge 0$.
+So before you trust the table, look at the directions in which the region is open. If one of them improves the value, the problem is unbounded. If none does, the best corner is the answer.
 
-#### 2. Why an Unbounded Region Still Has a Finite Minimum
-Since all constraints are $\ge$, $(x_1, x_2)$ can grow arbitrarily large upward and to the right. Yet because costs $6 > 0$ and $4 > 0$ pull *downward* toward the origin, the minimum must occur on the lower boundary vertices:
-1. $x_1 = 0$ on $2x_1 + x_2 = 7$: $(0, 7) \implies Z = 4(7) = 28$.
-2. $x_2 = 0$ on $x_1 + x_2 = 5$: $(5, 0) \implies Z = 6(5) = 30$.
-3. Intersection of $x_1 + x_2 = 5$ and $2x_1 + x_2 = 7$: subtract to get $x_1^* = 2$, $x_2^* = 3 \implies Z^* = 6(2) + 4(3) = 24$!
+## When is a corner the best one?
+
+Suppose you stand in the corner $(40, 20)$ and cannot see the others. Can you tell that it is the best?
+
+Compare how steep the lines are. When you walk to the right along the machine line, you lose 2 pumps for each valve: its slope is $-2$. The assembly line has the slope $-\tfrac{1}{2}$. The lines of equal profit have the slope $-\tfrac{40}{50} = -\tfrac{4}{5}$. That is steeper than the assembly line and flatter than the machine line. So the ruler, laid through the corner, passes above both edges and touches the region only there.
+
+If the ruler were steeper than both, it would cut into the region, and the last touch would be at $(50, 0)$. If it were flatter than both, the last touch would be at $(0, 40)$.
+
+This tells us at once how far a profit can change. Let a valve earn $c_1$ and keep 50 USD for a pump. The corner stays the best as long as
+
+$$
+\tfrac{1}{2} \le \frac{c_1}{50} \le 2, \quad \text{that is} \quad 25 \le c_1 \le 100.
+$$
+
+A valve can lose 15 USD of its profit, or earn 60 USD more, and Apex should make the same 40 valves and 20 pumps. The profit changes, but the plan does not. <Ref to="LP-09" /> does the same with many variables, where nobody can look at slopes.
+
+### The two factors return
+
+Slopes are clumsy: a vertical line has none, and with three variables the word means nothing. There is a better way to say "in between". Write the profits as a mixture of the rows of the two limits:
+
+$$
+\begin{bmatrix} 40 \\ 50 \end{bmatrix} = 10 \begin{bmatrix} 2 \\ 1 \end{bmatrix} + 20 \begin{bmatrix} 1 \\ 2 \end{bmatrix}.
+$$
+
+The arrow of the profits lies between the arrows of the two limits, because both factors are positive. And here are the 10 and the 20 that fell from the sky in <Ref to="LP-01" />.
+
+<Theorem label="between" title="The profits lie between the binding limits">
+Let $x^*$ be a plan at which exactly two limits are binding, $a_1^T x \le b_1$ and $a_2^T x \le b_2$, and let their lines not be parallel. Here $x_1 \ge 0$ and $x_2 \ge 0$ count as limits too, written as $-x_1 \le 0$ and $-x_2 \le 0$. Then $x^*$ maximizes $c^T x$ if and only if $c = y_1a_1 + y_2a_2$ with $y_1 \ge 0$ and $y_2 \ge 0$.
+</Theorem>
+
+<Proof>
+*If the factors exist and are not negative, the plan is best.* Take any allowed plan $x$. Multiply its two limits by $y_1$ and $y_2$ and add them:
+
+$$
+\begin{aligned}
+c^T x &= y_1a_1^T x + y_2a_2^T x \\
+&\le y_1b_1 + y_2b_2.
+\end{aligned}
+$$
+
+At $x^*$ both limits are binding, so there the two sides are equal. No plan is worth more than $x^*$.
+
+*If a factor is negative, the plan is not best.* The two arrows are not parallel, so $c$ can be written in exactly one way as $y_1a_1 + y_2a_2$. Suppose $y_1 < 0$. Again because the arrows are not parallel, there is a direction $d$ with $a_1^T d = -1$ and $a_2^T d = 0$. This is the direction along the edge of the second limit, away from the first. All other limits have room, so a short step along $d$ is allowed. The value changes by
+
+$$
+c^T d = y_1 \times (-1) + y_2 \times 0 = -y_1 > 0
+$$
+
+for each unit of the step. So there is a better plan. The same works for $y_2 < 0$.
+</Proof>
+
+The second half is more than a proof. It says what to do in a corner that is not the best: *a negative factor names the limit to leave*, and the way leads along the other edge. For example, take the corner $(50, 0)$. There the machine limit and $x_2 \ge 0$ are binding. Write the second as $-x_2 \le 0$. Then we need
+
+$$
+\begin{bmatrix} 40 \\ 50 \end{bmatrix} = y_1 \begin{bmatrix} 2 \\ 1 \end{bmatrix} + y_2 \begin{bmatrix} 0 \\ -1 \end{bmatrix},
+$$
+
+so $y_1 = 20$ and $y_2 = 20 - 50 = -30$. The factor of $x_2 \ge 0$ is negative. So leave this limit, that is, begin to make pumps, and stay on the machine line. The next corner on this way is $(40, 20)$. This is one step of the simplex method, and <Ref to="LP-05" /> builds the rest of it.
+
+## What else can happen
+
+*Ties.* If a pump earned only 20 USD, the profit would be $40x_1 + 20x_2$, and the lines of equal profit would be parallel to the machine line. The last touch is then the whole edge from $(50, 0)$ to $(40, 20)$. Every plan on it earns 2,000 USD. In terms of the theorem, one factor is zero.
+
+*Nothing left.* The limits $x_1 + x_2 \le 4$ and $2x_1 + 2x_2 \ge 12$ describe two sides that face away from each other. The first allows at most 4 pieces, the second asks for at least 6. The region is empty.
+
+*No last touch.* Maximize $2x_1 + 3x_2$ subject to $x_2 - x_1 \le 2$ and $x_1 - 2x_2 \le 2$. Go from the origin in the direction $(1, 1)$. After $t$ steps, the left sides are $0$ and $-t$, so both limits hold for every $t$, and the value is $5t$. It grows for ever.
+
+*Limits that change nothing.* The limit $x_1 + x_2 \le 65$ lies completely outside the region of the workshop. It is redundant, and you can see it. What about $x_1 + x_2 \le 60$? Its line passes exactly through $(40, 20)$ and touches the region in this one point. It is redundant too, but now three lines meet in the best corner. Any two of them describe it. For a picture this is harmless. For a method that goes from pair to pair it is a nuisance, because it can change the pair without moving. This is called degeneracy, and <Ref to="LP-05#stops" /> deals with it.
+
+## Three variables on a flat sheet
+
+Two variables are few. But the picture can do a bit more than it seems, because *each equation saves a variable*.
+
+<WorkedExample label="feed-picture" title="The feed mill, drawn">
+In <Ref to="LP-01#feed" /> a mill mixed 100 kg of feed from corn, soybean meal and bran:
+
+$$
+\begin{aligned}
+& \text{minimize} \\
+& \quad 0.24x_1 + 0.50x_2 + 0.16x_3 \\
+& \text{subject to} \\
+& \quad x_1 + x_2 + x_3 = 100 \\
+& \quad 0.08x_1 + 0.48x_2 + 0.16x_3 \ge 18 \\
+& \quad 0.02x_1 + 0.07x_2 + 0.10x_3 \le 5 \\
+& \quad x_1, x_2, x_3 \ge 0.
+\end{aligned}
+$$
+
+*Get rid of the corn.* The batch weighs 100 kg, so $x_1 = 100 - x_2 - x_3$. Put this in everywhere. The cost becomes $24 + 0.26x_2 - 0.08x_3$. This has a meaning: start with 100 kg of corn for 24 USD, and each kilogram of soybean meal that replaces corn costs 26 cents more, while each kilogram of bran saves 8 cents. The limits become
+
+$$
+\begin{aligned}
+0.40x_2 + 0.08x_3 &\ge 10 && \text{protein} \\
+0.05x_2 + 0.08x_3 &\le 3 && \text{fiber} \\
+x_2 + x_3 &\le 100 && \text{corn} \ge 0.
+\end{aligned}
+$$
+
+*Draw it.* The protein line meets the $x_2$ axis at 25 and the $x_3$ axis at 125. The fiber line meets them at 60 and 37.5. The region is the thin triangle between the two lines and the $x_2$ axis.
+
+*The corners.* On the axis they are $(25, 0)$ and $(60, 0)$. The third is where protein and fiber are both binding. Subtract the two equations: $0.35x_2 = 7$, so $x_2 = 20$, and then $0.08x_3 = 2$ gives $x_3 = 25$. The weight limit is satisfied in all three.
+
+*The costs* are $24 + 6.50 = 30.50$, $24 + 15.60 = 39.60$, and $24 + 5.20 - 2.00 = 27.20$ USD. The best is the third, with 55 kg of corn. That is the plan that we found by trading.
 </WorkedExample>
 
-<WorkedExample title="Multiple Optima Along a Binding Edge">
-#### 1. Scenario
-Change the objective in <Ref to="#furniture" /> to $\max \; 20x_1 + 40x_2$. Notice the objective gradient $[20, 40] = 20[1, 2]$ is an exact scalar multiple of the Finishing constraint normal $[1, 2]$!
+You can slide the line over this triangle. Choose "The feed mill" in the figure above. There $x_1$ is the soybean meal and $x_2$ the bran, and the constant 24 is missing from the value, so the last touch is at 3.2.
 
-#### 2. Consequence
-At $(3, 4)$, $Z = 20(3) + 40(4) = 220$. At $(0, 5.5)$, $Z = 20(0) + 40(5.5) = 220$. Therefore, **every point** $\lambda(3, 4) + (1 - \lambda)(0, 5.5)$ for $\lambda \in [0, 1]$ along that edge is optimal with $Z^* = 220$!
+There is another trick. The workshop with ten products and still two departments has ten variables and cannot be drawn. But it has only *two limits*, and so only two factors. The question "which factors prove the best bound?" is itself a linear program, with one variable for each limit. That one can be drawn. It is the dual, and <Ref to="LP-08" /> is about it.
+
+## What the picture teaches, and where it misleads
+
+Real models have thousands of variables. Which parts of the picture survive?
+
+*These survive.* The region has flat sides and no holes. The way between two allowed plans is allowed. If a best plan exists and the variables cannot be negative, some corner is best. A corner is described by the limits that are binding there. In a corner that is not the best, some edge leads to something better. This is the whole basis of the simplex method.
+
+*These do not.*
+
+*The list of corners.* On a flat sheet, $n$ limits and two axes give at most $n + 2$ corners, so listing them is cheap. With more variables it is not. Take 10 decisions, each between 0 and 1. The region is a cube in 10 dimensions, described by only 20 limits, and it has $2^{10} = 1024$ corners. With 100 decisions it is $2^{100}$, more than $10^{30}$. A computer that checks a billion corners a second would need more than 40 trillion years. Yet such problems are solved in a moment, because a good method looks at very few corners.
+
+*Going around.* In the plane, a walk along the edges can go only two ways, and it must arrive soon. With many variables there are many edges at each corner, and the choice among them decides how long the walk takes.
+
+*The eye.* In a drawing, lines cross at friendly angles. In real data they may be almost parallel:
+
+<WorkedExample label="parallel" title="Two lines that are almost the same">
+Two limits say nearly the same thing, perhaps because two departments measured the same furnace:
+
+$$
+\begin{aligned}
+x_1 + x_2 &\le 10 \\
+1.01x_1 + x_2 &\le 10.03.
+\end{aligned}
+$$
+
+Where do the lines cross? Subtract the first from the second: $0.01x_1 = 0.03$, so $x_1 = 3$ and $x_2 = 7$.
+
+Now somebody measures again and finds 10.04 instead of 10.03. That is a change of a tenth of a percent. The lines cross at $0.01x_1 = 0.04$, so at $(4, 6)$. The corner has moved by a whole unit, a third of the first variable.
+
+In a drawing you could not even see two lines. A computer has the same difficulty: a small rounding error in the data becomes a large error in the corner. The *value* is less delicate. If both products earn the same, both corners are worth 10 pieces.
 </WorkedExample>
 
-<WorkedExample label="infeasible" title="Infeasible LP (Empty Feasible Polytope)">
-#### 1. Problem Setup
-Maximize $Z = 3x_1 + 2x_2$ subject to:
-$$x_1 + x_2 \le 4, \qquad 2x_1 + 2x_2 \ge 12, \qquad x_1, x_2 \ge 0.$$
+This is why solvers print warnings about badly scaled or nearly dependent rows, and why you should not worry if two solvers return different plans with nearly the same value. <Ref to="LP-10" /> returns to it.
 
-#### 2. Geometric & Algebraic Contradiction
-1. **Parallel Disjoint Half-Spaces:** Dividing the second inequality by $2$ gives $x_1 + x_2 \ge 6$. The first constraint restricts $(x_1, x_2)$ to the triangle on or below the line $x_1 + x_2 = 4$, whereas the second requires $(x_1, x_2)$ to lie on or above the parallel line $x_1 + x_2 = 6$.
-2. **Algebraic Infeasibility Certificate:** Multiply the first inequality by $+1$ ($x_1 + x_2 \le 4$) and the second by $-\frac{1}{2}$ ($-x_1 - x_2 \le -6$), then add them:
-   $$0 \le -2.$$
-   No $(x_1, x_2)$ can satisfy both constraints simultaneously. The feasible polytope is **empty** ($\mathcal{F} = \emptyset$), so the LP is **infeasible**.
-</WorkedExample>
+*Whole numbers.* If only whole numbers are allowed, the allowed plans are the grid points inside the region. The corners are in general not among them, and the best grid point can be far from the best corner. The picture is still useful, but the theorem is gone. See <Ref to="IP-01" />.
 
-<WorkedExample label="unbounded-objective" title="Unbounded Objective LP (Recession Ray)">
-#### 1. Problem Setup
-Maximize $Z = 2x_1 + 3x_2$ subject to:
-$$-x_1 + x_2 \le 2, \qquad x_1 - 2x_2 \le 2, \qquad x_1, x_2 \ge 0.$$
+## In code
 
-#### 2. Constructing an Explicit Recession Ray
-1. **Anchor Vertex:** Setting $x_2 = 0$ gives $x_1 \le 2$, so $x^{(0)} = (2, 0)$ is feasible with $Z = 2(2) + 3(0) = 4$.
-2. **Recession Direction:** Consider the ray $x(t) = x^{(0)} + t d$ with direction $d = (1, 1)^T$ and $t \ge 0$, so $x(t) = (2 + t, \; t)$.
-3. **Verify Feasibility for Every $t \ge 0$:**
-   - Non-negativity: $2 + t \ge 0$ and $t \ge 0$.
-   - Constraint 1: $-(2 + t) + t = -2 \le 2$ (holds for all $t \ge 0$).
-   - Constraint 2: $(2 + t) - 2t = 2 - t \le 2$ (holds for all $t \ge 0$).
-4. **Objective Explosion:** Along this feasible ray,
-   $$Z(t) = 2(2 + t) + 3t = 4 + 5t \xrightarrow{t \to +\infty} +\infty.$$
-   Because the objective strictly increases along a feasible **recession ray** $d = (1, 1)^T$, no finite maximum exists and the LP is **unbounded**.
-</WorkedExample>
+The method on paper is easy to write down. This program works with exact fractions, so $(100/3, 70/3)$ stays what it is. It treats the axes as limits like all others, checks for an empty region, and looks for a way out before it trusts the best corner.
 
-<PythonCode file="graphical_lp.py" />
+<PythonCode file="corners.py" />
 
-<NumericCheck
-  prompt="Evaluate Z = 6*x1 + 4*x2 at vertex (2, 3) in [[#unbounded-region]]."
-  answer={24}
-  hint="6*2 + 4*3"
-  explanation="6(2) + 4(3) = 12 + 12 = 24."
-/>
+How do we know that it is right? The best test for a method of your own is a second one that has nothing in common with it. The next program makes 500 small random problems, some without a plan and some without a limit, and compares the answers with a professional solver.
+
+<PythonCode file="compare.py" />
+
+Such a comparison is a few lines long and tries cases that nobody would think of. Do it whenever you write an algorithm, no matter how small.
+
+## In practice
+
+*Draw first, even if the problem is larger.* Hold all decisions fixed except the two that people argue about, and draw what is left. You get a slice through the region, and it answers questions like "could we trade some of this for some of that?" at a glance.
+
+*Remember that it is a slice.* The best point of the slice is the best only while everything else stays fixed. Allow the other decisions to change, and a better plan may appear outside the sheet. Say so on the chart.
+
+*Use the picture to test software.* Problems with two variables are perfect test cases. You can solve them on paper, and they contain every special case: ties, empty and open regions, redundant limits, three lines through one point. If your model builder treats all of them well, you have found most of its early mistakes.
+
+*Do not deliver it as a method.* Nobody solves real problems by drawing. The corner that you compute by hand is a check, the understanding is the product.
+
+<CommonMistake title="Mistakes with the picture">
+- *Shading the wrong side.* Test a point. A limit with $\le$ does not always keep the lower side: $x_1 - x_2 \le 2$ keeps the upper one.
+- *Forgetting that amounts are not negative.* Without the axes, the workshop's region would be open to the lower left.
+- *Taking a crossing for a corner.* Two lines may cross outside the region.
+- *Choosing the corner that looks farthest out.* What counts is the direction of the profits. With 120 USD for a valve, the best corner of the workshop is $(50, 0)$.
+- *Reading the numbers off the drawing.* Find the lines, then solve the equations.
+- *Trusting the best corner of an open region.* First ask whether the value can improve for ever.
+</CommonMistake>
+
+## In a product
+
+Planning software rarely shows the feasible region, but a picture like this one can be its best screen. A buyer who negotiates with two suppliers, or a manager who divides a budget between two channels, understands a region at once, without any training.
+
+If you build one, three things matter. Let the user *drag the plan* and show what it uses and what breaks, as in the previous chapter. Mark the best point and name the limits that hold it there: "machines and assembly are both full". And offer a second point with nearly the same value, since people often have a reason to prefer it that the model does not know.
+
+Write on the chart what has been held fixed. A user who sees a region believes that it is the whole truth.
+
+To draw the region, cut the visible rectangle with one limit after the other. A polygon with a straight cut is again a polygon: keep the points on the allowed side, and add the two points where the cut crosses the boundary. This is what the figures on this page do. It is short, exact enough for a screen, and it also works when the region is open or empty.
+
+## At the whiteboard
+
+If someone asks why linear programs are solved at corners, draw instead of writing.
+
+"Each limit is a straight cut, so the allowed plans form a shape with flat sides. All plans with the same profit lie on a line. I push this line in the direction of more profit until it is about to leave the shape. The last point it touches is a corner, or a whole edge, and that has corners at its ends. So it is enough to look at corners."
+
+Then the questions.
+
+*What if the region is open?* Then the line may never leave, and the problem is unbounded. Or it does leave, because the profit points away from the open side. The corner is right in the second case and wrong in the first.
+
+*How do you prove that a corner is best without looking at the others?* I write the profits as a mixture of the two binding limits. If both factors are zero or more, the same factors applied to the limits give an upper bound, and the corner reaches it.
+
+*Why not list all corners, then?* Because their number explodes. A cube with 100 dimensions has only 200 limits and more than $10^{30}$ corners.
+
+*Can the best plan be unique and not a corner?* No. If it is not a corner, it lies between two others that must be equally good.
+
+*Does this help with curved limits?* Partly. The line of equal profit still slides to a last touch, but a round region has no corners to list. There the factors survive, and they become the multipliers of <Ref to="NLP-05" />.
+
+## What to remember
 
 <ChapterSummary>
-- Graphical LP makes the Fundamental Theorem of LP visible: optimal points always touch a vertex (or edge) of the feasible polytope.
-- Unbounded feasible regions can still have finite minima when minimizing positive costs.
+- With two variables a plan is a point, and each limit keeps one side of a straight line. A single test point tells you which.
+- Plans of equal value lie on parallel lines. The profits, read as an arrow, show the direction of growth.
+- Slide the line to its last touch, see which limits meet there, and solve their equations. Do not read numbers off the drawing.
+- If a best plan exists and the variables are not negative, some corner is best.
+- A corner is best exactly when the profits are a mixture of its two binding limits with no negative factor. A negative factor names the limit to leave.
+- A table of corners cannot see that a problem is unbounded. Check the open directions.
+- Corners, edges and binding limits stay the right ideas in large problems. Listing all corners does not, since there are far too many.
 </ChapterSummary>
-
-<QuickCheck
-  question="When does a 2D Linear Program have infinitely many optimal solutions?"
-  options={[
-    "Whenever two constraints intersect",
-    "When the iso-profit line is parallel to a binding edge at the optimal boundary",
-    "Whenever all variables are non-negative",
-  ]}
-  correctIndex={1}
-  explanation="If the objective line matches the slope of the optimal boundary face, every convex combination on that face attains the same optimal value."
-/>
 
 ## Exercises
 
-<Exercise level="Beginner" title="Slope Sensitivity">
-In <Ref to="#furniture" />, if profit on $x_1$ drops from $40$ to $10$ while $x_2$ stays at $30$, which vertex becomes optimal?
+<Exercise level="Beginner" title="Which limit is not needed?">
+Maximize $3x_1 + 2x_2$ subject to $x_1 + x_2 \le 4$, $x_1 + 3x_2 \le 6$, $x_1 \le 3$ and $x_1, x_2 \ge 0$. Draw the region, list the corners and find the best plan. One of the limits is redundant. Which one, and how do you prove it?
+
 <ExpandableSolution>
+The lines $x_1 = 3$ and $x_1 + 3x_2 = 6$ cross at $(3, 1)$. The line $x_1 + x_2 = 4$ passes through the same point. The corners are $(0, 0)$, $(3, 0)$, $(3, 1)$ and $(0, 2)$, and they are worth 0, 9, 11 and 4. So the best plan is $(3, 1)$.
 
-#### 1. Intuition & Geometric / Economic Meaning
-Dropping Desk profit from $40$ to $10$ USD tilts the iso-profit line $10x_1 + 30x_2 = Z_0$ to a much flatter slope of $-10/30 = -1/3$, which is flatter than the Finishing line $x_1 + 2x_2 = 11$ (slope $-1/2$). Geometrically, sliding the flat iso-profit line outward in direction $(10, 30)$ leaves the feasible polygon last at the top-left corner $(0, 5.5)$. Economically, Desks no longer earn enough per Finishing hour ($10/1 = 10\text{ USD/hr}$) to compete with Tables ($30/2 = 15\text{ USD/hr}$), so the workshop shifts $100\%$ of production to Tables!
+Three limits are binding there, and any one looks as if it could be left out. But without $x_1 \le 3$ the plan $(4, 0)$ is allowed and worth 12. Without $x_1 + 3x_2 \le 6$ the plan $(0, 4)$ is allowed. Only $x_1 + x_2 \le 4$ is redundant. For the proof, produce it from the others: two thirds of $x_1 \le 3$ plus one third of $x_1 + 3x_2 \le 6$ gives
 
-#### 2. Symbols & Units
-- $x_1$ (desks), $x_2$ (tables); updated profit $Z = 10x_1 + 30x_2$ ($\text{USD}$).
-- Slacks $s_1 \ge 0$ (Carpentry $\text{hr}$), $s_2 \ge 0$ (Finishing $\text{hr}$); dual shadow prices $y_1^*, y_2^*$ ($\text{USD/hr}$).
+$$
+\tfrac{2}{3}x_1 + \tfrac{1}{3}x_1 + x_2 \le 2 + 2,
+$$
 
-#### 3. Step-by-Step Vertex Enumeration
-Evaluate the new objective $Z = 10x_1 + 30x_2$ at all four extreme points from <Ref to="#furniture" />:
-1. **Origin $(0, 0)$:** $Z = 10(0) + 30(0) = 0\text{ USD}$.
-2. **Carpentry $x_1$-intercept $(5, 0)$:** $Z = 10(5) + 30(0) = 50\text{ USD}$.
-3. **Intersection $(3, 4)$:** $Z = 10(3) + 30(4) = 30 + 120 = 150\text{ USD}$.
-4. **Finishing $x_2$-intercept $(0, 5.5)$:** $Z = 10(0) + 30(5.5) = 165\text{ USD}$.
-
-Comparing all four corner values ($0, 50, 150, 165$), the optimal vertex shifts from $(3, 4)$ to **$(x_1^*, x_2^*) = (0, 5.5)$** with $Z^* = 165\text{ USD}$.
-
-#### 4. Verification & Geometric Preview of Shadow Prices
-- **Primal feasibility at $(0, 5.5)$:** Only the Finishing line ($x_1 + 2x_2 = 11$) touches $(0, 5.5)$ ($s_2 = 0\text{ hr}$, binding), while Carpentry stops short at $5.5 \le 10$ ($s_1 = 4.5\text{ hr} > 0$, non-binding).
-- **Marginal value check (preview of Duality & Complementary Slackness in <Ref to="LP-08" />):** Because Carpentry still has $4.5$ idle hours, extra Carpentry time has zero marginal value ($y_1^* = 0\text{ USD/hr}$), whereas each extra Finishing hour adds $y_2^* = 15\text{ USD/hr}$ (so $10(0) + 11(15) = 165\text{ USD} = Z^*$, while each Desk has negative reduced cost $10 - 15 = -5\text{ USD}$).
-
+which is $x_1 + x_2 \le 4$.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Beginner" title="Finding Intercepts">
-Plot the line $3x_1 + 5x_2 = 30$. What are its $x_1$- and $x_2$-intercepts?
+<Exercise level="Beginner" title="How far may the profit move?">
+In <Ref to="LP-01" /> an exercise maximized $5x_1 + 4x_2$ subject to $x_1 + x_2 \le 6$ and $2x_1 + x_2 \le 9$, and the best plan was $(3, 3)$ with 27. Keep the 4 and let the 5 change to $c_1$. For which $c_1$ is $(3, 3)$ still best? What is best outside this range?
+
 <ExpandableSolution>
+The two lines have the slopes $-1$ and $-2$, and the lines of equal value have $-c_1/4$. The corner stays the best while $1 \le c_1/4 \le 2$, that is $4 \le c_1 \le 8$.
 
-#### 1. Intuition & Geometric Meaning
-A straight line in 2D is completely pinned down by two points—and the easiest pair of points to compute are the **axes intercepts**. Economically, if $3x_1 + 5x_2 = 30$ represents a $30$-unit resource budget, the $x_1$-intercept asks *"What is the maximum $x_1$ we can afford if we spend the entire budget on $x_1$ ($x_2 = 0$)?"*, and the $x_2$-intercept asks the symmetric question when $x_1 = 0$.
+With the factors it reads as follows. We need $y_1 + 2y_2 = c_1$ and $y_1 + y_2 = 4$, so $y_2 = c_1 - 4$ and $y_1 = 8 - c_1$. Both are at least zero exactly for $4 \le c_1 \le 8$.
 
-#### 2. Symbols & Units
-- $x_1, x_2$ (decision activity levels, in units); coefficients $3, 5$ (resource units per unit of $x_1, x_2$); total budget $30$ (resource units).
-
-#### 3. Step-by-Step Algebra
-1. **Find the $x_1$-intercept (set $x_2 = 0$):**
-   $$3x_1 + 5(0) = 30 \implies 3x_1 = 30 \implies x_1 = \frac{30}{3} = 10.$$
-   So the $x_1$-intercept is **$(10, 0)$**.
-2. **Find the $x_2$-intercept (set $x_1 = 0$):**
-   $$3(0) + 5x_2 = 30 \implies 5x_2 = 30 \implies x_2 = \frac{30}{5} = 6.$$
-   So the $x_2$-intercept is **$(0, 6)$**.
-3. **Slope-intercept check:** Solving for $x_2$ gives $x_2 = 6 - \frac{3}{5} x_1$, showing vertical intercept $6$ and slope $-\frac{3}{5} = -\frac{6}{10}$.
-
-#### 4. Verification
-Substitute both intercepts back into $3x_1 + 5x_2$:
-- At $(10, 0)$: $3(10) + 5(0) = 30 + 0 = 30$.
-- At $(0, 6)$: $3(0) + 5(6) = 0 + 30 = 30$.
-Any convex combination along the segment connecting them—such as the midpoint $(5, 3)$—also satisfies $3(5) + 5(3) = 15 + 15 = 30$.
-
+Above 8, $y_1$ is negative. Leave the first limit along the edge of the second, and you reach $(4.5, 0)$. Below 4, $y_2$ is negative, and the way along the first limit leads to $(0, 6)$. At $c_1 = 4$ and at $c_1 = 8$ a whole edge is best.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Intermediate" title="Detecting Unboundedness">
-Consider $\max \; 3x_1 + 2x_2$ subject to $x_1 - x_2 \le 2$ and $x_1, x_2 \ge 0$. Is this LP bounded?
+<Exercise level="Intermediate" title="Open, but not without a best plan">
+Take the open region $x_2 - x_1 \le 2$, $x_1 - 2x_2 \le 2$, $x_1, x_2 \ge 0$ from the text. For which profits $c_1x_1 + c_2x_2$ does a best plan exist? Test your rule with $x_1 - 2x_2$ and with $x_1 - x_2$.
+
 <ExpandableSolution>
+A direction $d$ can be followed for ever if it keeps every limit: $d_2 \le d_1$, $d_1 \le 2d_2$, and both numbers at least zero. So $d$ lies between $(1, 1)$ and $(2, 1)$, and it is a mixture of these two with factors that are not negative. The value never improves along any of them exactly when it does not improve along the two ends:
 
-#### 1. Intuition & Geometric Meaning
-Rewrite the single constraint as $x_1 \le x_2 + 2$. Notice what this boundary says: it only caps how far $x_1$ can outpace $x_2$, placing **zero** upper limit on $x_2$ or on $x_1$ and $x_2$ growing together! Geometrically, the feasible region is an open, unbounded wedge extending infinitely far into the northeast quadrant, and the profit gradient $[3, 2]^T$ points straight into that open direction.
+$$
+c_1 + c_2 \le 0 \quad \text{and} \quad 2c_1 + c_2 \le 0.
+$$
 
-#### 2. Symbols & Units
-- $x_1, x_2 \ge 0$ (decision quantities, in units); slack $s_1 = 2 - x_1 + x_2 \ge 0$; objective $Z = 3x_1 + 2x_2$ (objective units).
-- Ray parameter $t \ge 0$ (step distance along an unbounded feasible ray).
+If both hold, a best plan exists, and it is in a corner. The corners are $(0, 0)$, $(2, 0)$ and $(0, 2)$.
 
-#### 3. Step-by-Step Proof of Unboundedness
-1. **Construct an infinite feasible ray:** Set $x_1(t) = t$ and $x_2(t) = t$ for any $t \ge 0$ (equivalently, $(x_1, x_2) = (2 + t, t)$ or $(0, t)$ also works).
-2. **Verify feasibility for every $t \ge 0$:**
-   - Non-negativity: $x_1(t) = t \ge 0$ and $x_2(t) = t \ge 0$.
-   - Constraint: $x_1(t) - x_2(t) = t - t = 0 \le 2$, leaving positive slack $s_1(t) = 2 - 0 = 2 \ge 0$ for all $t \ge 0$.
-3. **Evaluate the objective along the ray:**
-   $$Z(t) = 3x_1(t) + 2x_2(t) = 3t + 2t = 5t.$$
-   As $t \to +\infty$, $Z(t) = 5t \to +\infty$. Therefore, the LP is **unbounded** (no finite maximum exists).
+*For $x_1 - 2x_2$* we get $1 - 2 = -1$ and $2 - 2 = 0$. A best plan exists. The value at the corners is 0, 2 and $-4$, so $(2, 0)$ is best with 2. That agrees with the second limit, which says that $x_1 - 2x_2$ is at most 2. The whole open edge from $(2, 0)$ in the direction $(2, 1)$ is equally good.
 
-#### 4. Verification via Duality
-Write the Dual LP of $\max \; 3x_1 + 2x_2$ s.t. $x_1 - x_2 \le 2, \; x_1, x_2 \ge 0$:
-$$\min_{y_1 \ge 0} \; 2y_1 \quad \text{s.t.} \quad y_1 \ge 3, \quad -y_1 \ge 2 \iff y_1 \le -2.$$
-No scalar $y_1$ can simultaneously satisfy $y_1 \ge 3$ and $y_1 \le -2$, so the Dual is **infeasible**—which by Weak Duality confirms the Primal cannot have a finite optimum!
-
+*For $x_1 - x_2$* we get $0$ and $2 - 1 = 1$, so the value grows for ever along $(2, 1)$. The table of corners would have said 2.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise label="graphical-solve" level="Intermediate" title="Complete Graphical Solve">
-Solve graphically: $\max \; 5x_1 + 4x_2$ s.t. $x_1 + x_2 \le 6$, $2x_1 + x_2 \le 9$, $x_1, x_2 \ge 0$.
+<Exercise level="Intermediate" title="How many corners fit on a sheet?">
+A region in the plane is described by $n$ limits and the two axes, and it is not open. Prove that it has at most $n + 2$ corners. Find five limits that reach the number 7.
+
 <ExpandableSolution>
+Suppose the region is not just a point or a piece of a line, since these have one or two corners. Walk around its boundary. It consists of edges, and between two edges there is a corner. So there are as many corners as edges. Each edge lies on one of the $n + 2$ lines. Two edges cannot lie on the same line: the region contains the whole way between any two of its points, so on each line it has a single piece. Hence there are at most $n + 2$ edges and as many corners.
 
-#### 1. Intuition & Geometric Meaning
-In the first quadrant ($x_1, x_2 \ge 0$), the two inequalities $x_1 + x_2 \le 6$ (slope $-1$) and $2x_1 + x_2 \le 9$ (slope $-2$) carve out a $4$-corner convex polygon. The iso-profit line $5x_1 + 4x_2 = Z_0$ has slope $-5/4 = -1.25$, which lies strictly between $-2$ and $-1$. Sliding the iso-profit line outward in direction $(5, 4)$ therefore makes its last contact at the intersection corner where *both* constraints are binding!
+To reach the number, cut off corners. Start with a square, $x_1 \le 4$ and $x_2 \le 4$, which has 4 corners. Each further cut that removes exactly one corner adds one: $x_1 + x_2 \le 7$ replaces $(4, 4)$ by $(4, 3)$ and $(3, 4)$. Then $2x_1 + x_2 \le 10.5$ replaces $(4, 3)$ by $(4, 2.5)$ and $(3.5, 3.5)$. And $x_1 + 2x_2 \le 10.5$ replaces $(3, 4)$ by $(2.5, 4)$ and $(3.5, 3.5)$, which is already there. That gives only 6, because three lines meet in one point. With $x_1 + 2x_2 \le 10.8$ the new points are $(2.8, 4)$ and $(3.2, 3.8)$, and there are 7.
 
-#### 2. Symbols & Units
-- $x_1, x_2 \ge 0$ (activity units); slacks $s_1 = 6 - x_1 - x_2 \ge 0$ and $s_2 = 9 - 2x_1 - x_2 \ge 0$; profit $Z = 5x_1 + 4x_2$ (profit units).
-- Dual shadow prices $y_1, y_2 \ge 0$ (marginal objective value per unit of Constraints 1 and 2).
-
-#### 3. Step-by-Step Vertex Calculation
-1. **Origin ($x_1 = 0, x_2 = 0$):**
-   $$(0, 0): \quad 0 \le 6, \; 0 \le 9 \text{ (feasible)}, \qquad Z = 5(0) + 4(0) = 0.$$
-2. **$x_1$-axis corner ($x_2 = 0$):**
-   Constraint 1 gives $x_1 \le 6$; Constraint 2 gives $2x_1 \le 9 \implies x_1 \le 4.5$. The tighter bound is $(4.5, 0)$:
-   $$(4.5, 0): \quad 4.5 \le 6, \; 2(4.5) = 9 \le 9 \text{ (feasible)}, \qquad Z = 5(4.5) + 4(0) = 22.5.$$
-3. **$x_2$-axis corner ($x_1 = 0$):**
-   Constraint 1 gives $x_2 \le 6$; Constraint 2 gives $x_2 \le 9$. The tighter bound is $(0, 6)$:
-   $$(0, 6): \quad 6 \le 6, \; 6 \le 9 \text{ (feasible)}, \qquad Z = 5(0) + 4(6) = 24.$$
-4. **Intersection of $x_1 + x_2 = 6$ and $2x_1 + x_2 = 9$:**
-   Subtract the first equation from the second:
-   $$(2x_1 + x_2) - (x_1 + x_2) = 9 - 6 \implies x_1^* = 3.$$
-   Substitute $x_1^* = 3$ back into $x_1 + x_2 = 6$:
-   $$3 + x_2^* = 6 \implies x_2^* = 3.$$
-   Evaluate $Z$ at $(3, 3)$:
-   $$Z^* = 5(3) + 4(3) = 15 + 12 = 27.$$
-
-Comparing $0, 22.5, 24, 27$, the unique optimal solution is **$(x_1^*, x_2^*) = (3, 3)$** with **$Z^* = 27$**.
-
-#### 4. Verification & Dual Check
-- **Primal feasibility:** $3 + 3 = 6 \le 6$ ($s_1 = 0$), $2(3) + 3 = 9 \le 9$ ($s_2 = 0$), and $x_1^*, x_2^* \ge 0$.
-- **Dual optimality via Complementary Slackness:** Since $x_1^* > 0$ and $x_2^* > 0$, both dual constraints hold with equality: $y_1^* + 2y_2^* = 5$ and $y_1^* + y_2^* = 4$. Subtracting gives $y_2^* = 1 \ge 0$ and $y_1^* = 3 \ge 0$. Strong Duality check: $b^T y^* = 6(3) + 9(1) = 18 + 9 = 27 = c^T x^*$.
-
+In three dimensions such a simple rule is no longer true: a cube has 6 sides and 8 corners.
 </ExpandableSolution>
 </Exercise>
 
-<Exercise level="Advanced" title="Objective Slope Range">
-In <Ref to="#graphical-solve" />, keep $c_2 = 4$. For what range of $c_1$ does $(3, 3)$ remain optimal?
+<Exercise level="Advanced" title="A corner without two binding limits?">
+The theorem about the factors assumed that exactly two limits are binding. In the workshop, add $x_1 + x_2 \le 60$, so that three limits are binding at $(40, 20)$. Show that the profits can now be written with factors that are not negative in more than one way, and also as a mixture of two binding limits with a negative factor. What does this say about the second half of the theorem?
+
 <ExpandableSolution>
+We look for $y_1$, $y_2$ and $y_3$ with
 
-#### 1. Intuition & Geometric / Economic Meaning
-Think of balancing a straight iso-profit ruler on the optimal corner $(3, 3)$. Two walls meet at $(3, 3)$: $x_1 + x_2 = 6$ (slope $-1$, normal $[1, 1]^T$) and $2x_1 + x_2 = 9$ (slope $-2$, normal $[2, 1]^T$). As long as the iso-profit line's slope $-c_1 / 4$ stays trapped between $-2$ and $-1$ (equivalently, the objective gradient $[c_1, 4]^T$ lies inside the cone spanned by the two constraint normals), $(3, 3)$ remains the last corner touched. Tilt flatter than $-1$ and the optimum slides to $(0, 6)$; tilt steeper than $-2$ and it slides to $(4.5, 0)$.
+$$
+\begin{aligned}
+2y_1 + y_2 + y_3 &= 40 \\
+y_1 + 2y_2 + y_3 &= 50.
+\end{aligned}
+$$
 
-#### 2. Symbols & Units
-- $c_1$ (objective weight on $x_1$, allowed to vary); $c_2 = 4$ (fixed objective weight on $x_2$).
-- Adjacent corners to $(3, 3)$: $(0, 6)$ and $(4.5, 0)$; dual variables $y_1, y_2 \ge 0$.
+Subtracting gives $y_2 = y_1 + 10$, and then $y_3 = 30 - 3y_1$. Every $y_1$ from 0 to 10 gives a valid set of factors. At one end are $(10, 20, 0)$, which we know, and at the other $(0, 10, 30)$. Both prove the same bound: $0 \times 100 + 10 \times 80 + 30 \times 60 = 2600$.
 
-#### 3. Step-by-Step Derivations (Three Equivalent Methods)
-1. **Method 1 — Iso-Profit Slope Sandwich:**
-   The iso-profit line $c_1 x_1 + 4x_2 = Z_0$ has slope $-c_1 / 4$. Requiring it to stay between the slopes of $2x_1 + x_2 = 9$ (slope $-2$) and $x_1 + x_2 = 6$ (slope $-1$):
-   $$-2 \le -\frac{c_1}{4} \le -1.$$
-   Multiply all parts by $-4$ (which reverses both inequalities):
-   $$4 \le c_1 \le 8.$$
-2. **Method 2 — Direct Vertex Comparison:**
-   For $(3, 3)$ to achieve at least as much profit as both neighboring corners:
-   - Beat $(0, 6)$: $3c_1 + 4(3) \ge 0\cdot c_1 + 4(6) \implies 3c_1 + 12 \ge 24 \implies 3c_1 \ge 12 \implies c_1 \ge 4$.
-   - Beat $(4.5, 0)$: $3c_1 + 12 \ge 4.5 c_1 + 4(0) \implies 1.5 c_1 \le 12 \implies c_1 \le 8$.
-3. **Method 3 — Dual Feasibility Cone ($A^T y = c, \; y \ge 0$):**
-   Solve $y_1 + 2y_2 = c_1$ and $y_1 + y_2 = 4$: subtracting gives $y_2 = c_1 - 4$ and $y_1 = 8 - c_1$. Dual feasibility requires $y_1 \ge 0$ ($c_1 \le 8$) and $y_2 \ge 0$ ($c_1 \ge 4$).
+Now use only the machines and the new limit, so $y_2 = 0$. Then $y_1 = -10$ and $y_3 = 60$. One factor is negative, although the plan is best. The theorem is not violated, since three limits are binding. Its proof breaks at the words "all other limits have room". The short step along the new limit away from the machine line breaks the assembly limit at once.
 
-All three derivations yield **$4 \le c_1 \le 8$**.
-
-#### 4. Verification at Both Endpoints
-- At $c_1 = 4$: $Z(3, 3) = 4(3) + 4(3) = 24$ and $Z(0, 6) = 4(0) + 4(6) = 24$ (tie along the $x_1 + x_2 = 6$ edge, $y_1 = 4, y_2 = 0$).
-- At $c_1 = 8$: $Z(3, 3) = 8(3) + 4(3) = 36$ and $Z(4.5, 0) = 8(4.5) + 4(0) = 36$ (tie along the $2x_1 + x_2 = 9$ edge, $y_1 = 0, y_2 = 4$).
-- At nominal $c_1 = 5$ (<Ref to="#graphical-solve" as="short" />): $y_1 = 8 - 5 = 3 > 0$ and $y_2 = 5 - 4 = 1 > 0$, confirming $(3, 3)$ is strictly optimal inside $(4, 8)$.
-
+So with more than two binding limits, the first half of the theorem still holds: factors that are not negative prove that the plan is best. The second half must be read more carefully. A negative factor in *one* choice of two limits proves nothing. This is where a method that walks from corner to corner can lose time.
 </ExpandableSolution>
 </Exercise>
+
+## Where to go next
+
+- <Ref to="LP-04" /> replaces the drawing by equations, so that a computer can find corners.
+- <Ref to="LP-05" /> walks from corner to corner and stops at the best.
+- <Ref to="LP-09" /> asks what happens to the best corner when a line moves or turns.
+- Two standard textbooks for further reading are Hillier and Lieberman<Cite source="hillier-lieberman" />, which starts from applications, and Bertsimas and Tsitsiklis<Cite source="bertsimas-tsitsiklis-1997" />, which is for readers who like proofs.

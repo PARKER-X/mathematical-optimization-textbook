@@ -235,11 +235,15 @@
         "BFGS nit: 32 x*: [0.9999955  0.99999099] f(x*): 2.0243313190213974e-11  →  BFGS nit: 32 x*: [0.99999551 0.99999102] f(x*): 2.015339384496071e-11"
       ]
     },
-    "graphical-solution-of-linear-programming/graphical_lp.py": {
-      "of": "2fa4a1705b56b1ef",
+    "graphical-solution-of-linear-programming/compare.py": {
+      "of": "38f3e7a31999f656",
       "needs": [
         "scipy"
       ]
+    },
+    "graphical-solution-of-linear-programming/corners.py": {
+      "of": "0e78bdcc3ab1f0d7",
+      "needs": []
     },
     "history-of-operations-research/or_landscape_preview.py": {
       "of": "4add5acb548fd24c",

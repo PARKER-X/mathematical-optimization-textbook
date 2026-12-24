@@ -65,8 +65,10 @@ export function LpPicture({ problem, label, lines = [], view = viewOf(problem), 
               });
               const free = ends.filter((point) => !covers(point));
               const [x, y] = position(free.find((point) => !isFeasible(problem, point)) ?? free[0] ?? ends[0]);
+              // A letter is about 5.7 units wide. The label must end inside the picture.
+              const end = scale.x(width) + 10 - 5.7 * lines[i]!.length;
               return (
-                <text key={i} x={scale.x(x) + 5} y={scale.y(y) - 4} className={clsx("fill-ink text-[10px]", HALO)}>
+                <text key={i} x={Math.min(scale.x(x) + 5, end)} y={scale.y(y) - 4} className={clsx("fill-ink text-[10px]", HALO)}>
                   {lines[i]}
                 </text>
               );
