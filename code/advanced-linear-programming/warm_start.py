@@ -5,16 +5,18 @@ rng = np.random.default_rng(7)
 rows, columns = 300, 600
 A = rng.integers(1, 10, (rows, columns)) * (rng.random((rows, columns)) < 0.05)
 A[rng.integers(0, rows, columns), np.arange(columns)] = 5
-right, profit = rng.integers(500, 2000, rows).astype(float), rng.integers(20, 60, columns).astype(float)
+right = rng.integers(500, 2000, rows).astype(float)
+profit = rng.integers(20, 60, columns).astype(float)
 
 
 def model(right):
     h = highspy.Highs()
     h.silent()
-    h.setOptionValue("presolve", "off")  # so that both runs work on the same model
+    h.setOptionValue("presolve", "off")  # so that both work on the same model
     x = [h.addVariable() for _ in range(columns)]
     for row, limit in zip(A, right):
-        h.addConstr(sum(int(row[j]) * x[j] for j in np.flatnonzero(row)) <= limit)
+        used = np.flatnonzero(row)
+        h.addConstr(sum(int(row[j]) * x[j] for j in used) <= limit)
     h.maximize(sum(profit[j] * x[j] for j in range(columns)))
     return h
 

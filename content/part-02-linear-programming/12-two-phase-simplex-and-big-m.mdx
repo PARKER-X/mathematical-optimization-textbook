@@ -92,7 +92,7 @@ This is the **two-phase method**. Phase one minimizes what is missing and ends a
 
 ## Which rows need help
 
-A row needs an artificial variable if it has no variable that can be basic from the start. We want one variable per row that appears only in this row, with the factor 1, so that its value is simply the right-hand side. For this the right-hand side must not be negative. If it is, multiply the row by −1 first.
+A row needs an artificial variable if it has no variable that can be basic from the start. We want one variable per row that appears only in this row, with the factor 1, so that its value is the right-hand side. For this the right-hand side must not be negative. If it is, multiply the row by −1 first.
 
 | Row, with $b_i \ge 0$ | In standard form | Starts as basic |
 | :--- | :--- | :--- |
@@ -167,7 +167,7 @@ With two rows anyone sees the contradiction. In a model with ten thousand rows, 
 
 ## When zero is still in the basis
 
-There is one more way in which phase one can end. $W^*$ is zero, so nothing is missing, but an artificial variable is still *basic*, with the value zero. We cannot simply forget it, because then a row would have no basic variable.
+There is one more way in which phase one can end. $W^*$ is zero, so nothing is missing, but an artificial variable is still *basic*, with the value zero. We cannot forget it, because then a row would have no basic variable.
 
 <Theorem label="leftover" title="A leftover artificial variable">
 Suppose phase one ends with $W^* = 0$ and an artificial variable is basic in some row of the tableau. If the row has an entry that is not zero in the column of a real variable, that variable can take its place, and the point does not change. If the row has no such entry, the original row is a combination of the others and can be deleted.
@@ -424,9 +424,10 @@ Not that word. The planner knows that the weekend is difficult. They want the be
 
 The answer is a plan for every night, with 5 places still to find and the nights they belong to. In software, limits that may be broken for a price are called **soft** or elastic.
 
-Three rules make this work well.
+Four rules make this work well.
 
 - *The price must beat every real cost.* The theorem tells you how: more than the most expensive way to close a gap. Here an agency nurse costs 300 USD, so 2,000 USD is plenty. It is also far from the numbers that cause rounding trouble.
+- *If nobody can name a price, solve twice.* First find the smallest possible number of gaps, without any costs. Then add the limit that there may be no more gaps than that, and look for the cheapest plan. These are phase one and phase two again, and no large number is needed.
 - *Give each limit its own price.* A missing nurse on the intensive care ward is worse than one at the reception. If both cost the same, the plan will not care where the gap is.
 - *Keep hard limits hard.* The number of nurses who exist is a fact. The number who are wanted is a wish. Only wishes get a gap.
 

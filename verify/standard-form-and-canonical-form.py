@@ -146,7 +146,8 @@ says("proposes # valves and # pumps. This needs # machining hours, so # go to th
 says("$x_1 = #$, $x_2' = #$, $z^- = #$ and $s_2 = #$", 20, 10, 40, 20)
 trade = [F(2, 3), F(-1, 3), 0, -1, 0]
 same([dot([int(v) for v in row], trade) for row in A], [0, 0])
-says("and make # of a valve more and # of a pump less. Assembly needs $# - # = #$ hours more, and machining $# - # = #$ hour more. The trade changes the profit by $# - # - # = #$ USD",
+says("A pump less frees # assembly hours, and that is enough for # valves more. This swap takes # machining hours and gives # back, so it needs # hours", 2, 2, 2 * 2, 1, 2 * 2 - 1)
+says("and make # of a valve more and # of a pump less. Assembly then needs $# - # = #$ hours more, and machining $# - # = #$ hour more. The trade changes the profit by $# - # - # = #$ USD",
      F(2, 3), F(1, 3), F(2, 3), 2 * F(1, 3), 0, F(4, 3), F(1, 3), 1, F(80, 3), F(50, 3), 8, dot(trade, [40, 50, -8, 8, 0]))
 says("The extra pumps last for # trades, the hours for #. After # trades there are # valves, only the # promised pumps, and # hours still rented out. The profit is # USD",
      10 / F(1, 3), 40, 30, 20 + 30 * F(2, 3), 10, 40 - 30, profit((40, 10, -10)))
@@ -251,3 +252,6 @@ says("It has at most # basic variables, and the others are zero. So at most # va
 says("If it means that # given kinds", 20)
 says("The # equations stay, and at most # kinds are made", 5, 5)
 says("If it means \"any # kinds, but at least #\"", 20, 20)
+
+says("For example, $(#, #)$ and $(#, #)$ are independent", 2, 1, 1, 2)
+says("The columns $(#, #)$, $(#, #)$ and $(#, #)$ are not, because the third is the sum of the first two", 2, 1, 1, 2, 2 + 1, 1 + 2)

@@ -1,44 +1,64 @@
 {
-  "environment": "db3b4f48d7adb959",
+  "environment": "622f25415107d4ce",
   "listings": {
+    "advanced-linear-programming/bounds.py": {
+      "of": "abd07968f2e94be8",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
     "advanced-linear-programming/check_revised.py": {
-      "of": "f28b9380c0aeee9b",
+      "of": "6ae749a651f3627a",
       "needs": [
         "numpy",
         "scipy"
       ]
     },
     "advanced-linear-programming/dual_simplex.py": {
-      "of": "85b4c9dcda113f50",
+      "of": "c0621dd692a9991d",
       "needs": []
     },
     "advanced-linear-programming/fill_in.py": {
-      "of": "0c9aa9e5ddc2dce7",
+      "of": "33d578529894c821",
       "needs": [
         "numpy"
       ]
     },
     "advanced-linear-programming/interior_point.py": {
-      "of": "ab46b61a95e27e11",
+      "of": "13389562ab21e065",
       "needs": [
         "numpy"
       ]
     },
-    "advanced-linear-programming/ratio_test.py": {
-      "of": "38ccd8a11759e555",
+    "advanced-linear-programming/monday_morning.py": {
+      "of": "a32971f9a7af1ee4",
       "needs": [
+        "highspy"
+      ]
+    },
+    "advanced-linear-programming/ratio_test.py": {
+      "of": "515fecef0b68e5db",
+      "needs": [
+        "numpy"
+      ]
+    },
+    "advanced-linear-programming/read_log.py": {
+      "of": "80ae2ce6b69b0254",
+      "needs": [
+        "highspy",
         "numpy"
       ]
     },
     "advanced-linear-programming/revised_simplex.py": {
-      "of": "2261a07fbda90615",
+      "of": "c059dbdc645094bf",
       "needs": [
         "numpy",
         "scipy"
       ]
     },
     "advanced-linear-programming/warm_start.py": {
-      "of": "976077727daa2bf4",
+      "of": "2213ff965faaeaf5",
       "needs": [
         "highspy",
         "numpy"
@@ -133,25 +153,25 @@
       ]
     },
     "duality-theory/certificates.py": {
-      "of": "edfef3264a15179a",
+      "of": "8010b93d43921c29",
       "needs": []
     },
     "duality-theory/dual.py": {
-      "of": "e0766aa8741f652c",
+      "of": "31e087e2f82ad52c",
       "needs": []
     },
     "duality-theory/farkas.py": {
-      "of": "110f1c6df30c257b",
+      "of": "dde543bcbd946334",
       "needs": []
     },
     "duality-theory/highs_certificate.py": {
-      "of": "202bd7a11d3a1490",
+      "of": "2cb2119389d7e6fb",
       "needs": [
         "highspy"
       ]
     },
     "duality-theory/scipy_signs.py": {
-      "of": "9a9f97a1f27d7e9a",
+      "of": "a62fe0b8ce33319d",
       "needs": [
         "scipy"
       ]
@@ -212,7 +232,7 @@
         "scipy"
       ],
       "differs": [
-        "BFGS nit: 32 x*: [0.9999955  0.99999099] f(x*): 2.0243313190213974e-11  â†’  BFGS nit: 32 x*: [0.99999551 0.99999102] f(x*): 2.015339384496071e-11"
+        "BFGS nit: 32 x*: [0.9999955  0.99999099] f(x*): 2.0243313190213974e-11  →  BFGS nit: 32 x*: [0.99999551 0.99999102] f(x*): 2.015339384496071e-11"
       ]
     },
     "graphical-solution-of-linear-programming/graphical_lp.py": {
@@ -452,51 +472,57 @@
       ]
     },
     "sensitivity-and-post-optimality-analysis/highs_ranging.py": {
-      "of": "731fc347922bda8f",
+      "of": "eef9dd4c3a83bca9",
+      "needs": [
+        "highspy"
+      ]
+    },
+    "sensitivity-and-post-optimality-analysis/message.py": {
+      "of": "2b8698c18417bbb8",
       "needs": [
         "highspy"
       ]
     },
     "sensitivity-and-post-optimality-analysis/overtime.py": {
-      "of": "7450f6ac38994978",
+      "of": "18d6c4efccba525c",
       "needs": [
         "highspy"
       ]
     },
     "sensitivity-and-post-optimality-analysis/ranges.py": {
-      "of": "035acf3f734d8912",
+      "of": "fcaa0dcf1d5d2ab2",
       "needs": [
         "numpy"
       ]
     },
     "sensitivity-and-post-optimality-analysis/two_prices.py": {
-      "of": "e7b040860ce4b7ab",
+      "of": "88ad612e31eab41f",
       "needs": [
         "scipy"
       ]
     },
     "sensitivity-and-post-optimality-analysis/value_curve.py": {
-      "of": "221d897e0d9fffca",
+      "of": "5f84531def0fb7bb",
       "needs": []
     },
     "simplex-algorithm-first-principles/count_pivots.py": {
-      "of": "62ec18eea28274c2",
+      "of": "2bf77eb7577edcdd",
       "needs": [
         "numpy"
       ]
     },
     "simplex-algorithm-first-principles/one_step.py": {
-      "of": "89581d7c67437651",
+      "of": "dae5bc6fd88a0604",
       "needs": [
         "numpy"
       ]
     },
     "simplex-algorithm-first-principles/try_simplex.py": {
-      "of": "36398326477bf23c",
+      "of": "1ea0c68d122ea6c5",
       "needs": []
     },
     "simplex-algorithm-first-principles/with_highs.py": {
-      "of": "072144bddf0966eb",
+      "of": "70f02c5018eada9e",
       "needs": [
         "highspy"
       ]
@@ -514,31 +540,31 @@
       ]
     },
     "standard-form-and-canonical-form/all_bases.py": {
-      "of": "aca6026fde44e9ec",
+      "of": "d7eb564e71841395",
       "needs": [
         "numpy"
       ]
     },
     "standard-form-and-canonical-form/forgotten_sign.py": {
-      "of": "803a7cb71e9d4dac",
+      "of": "49c919edb2371cbe",
       "needs": [
         "scipy"
       ]
     },
     "standard-form-and-canonical-form/highs_form.py": {
-      "of": "fc48875830db86ad",
+      "of": "cd75bcd36075adeb",
       "needs": [
         "highspy"
       ]
     },
     "standard-form-and-canonical-form/standard_form.py": {
-      "of": "474f82f0692bd60b",
+      "of": "d1627be32a92432d",
       "needs": [
         "numpy"
       ]
     },
     "standard-form-and-canonical-form/to_corner.py": {
-      "of": "f85f838b1fb78b46",
+      "of": "a09269606641c804",
       "needs": []
     },
     "stochastic-and-robust-optimization/stochastic_and_robust.py": {
@@ -566,19 +592,19 @@
       "cannot": "OR-Tools"
     },
     "two-phase-simplex-and-big-m/big_m_danger.py": {
-      "of": "1a870fcf37595661",
+      "of": "e6b0ebccb35b5137",
       "needs": [
         "numpy"
       ]
     },
     "two-phase-simplex-and-big-m/staff_gap.py": {
-      "of": "8ae4adcf39f35403",
+      "of": "533d2edf8a646a8b",
       "needs": [
         "highspy"
       ]
     },
     "two-phase-simplex-and-big-m/try_two_phase.py": {
-      "of": "b7895152ebd3dd9e",
+      "of": "55801294b8540cc5",
       "needs": []
     },
     "vectors-matrices-and-linear-algebra/linalg_basis.py": {

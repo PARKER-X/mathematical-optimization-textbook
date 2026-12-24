@@ -248,7 +248,11 @@ Now change the 90 tons of the second tanker to 95. The left sides still add up, 
 
 These are the only two cases. If some combination of the other rows gives the left side of a row, then either it also gives its right side, and the row can go, or it does not, and the problem is infeasible. So we can always delete rows until no row is a combination of the others.
 
-*An assumption for the rest of the chapter.* We take $Ax = b$ to have $m$ rows and $n$ columns, and no row is a combination of the others. The matrix then has rank $m$, which means that some $m$ of its columns are independent. If every row has a slack of its own, this holds by itself, because the columns of the slacks are independent.
+*An assumption for the rest of the chapter.* We take $Ax = b$ to have $m$ rows and $n$ columns, and no row is a combination of the others.
+
+Columns can depend on each other in the same way as rows, and we will need the word often. Columns are **independent** if none of them is a combination of the others. For example, $(2, 1)$ and $(1, 2)$ are independent, because no multiple of one is the other. The columns $(2, 1)$, $(1, 2)$ and $(3, 3)$ are not, because the third is the sum of the first two. What makes this useful is a question about equations: if $m$ independent columns are multiplied by unknown numbers, then for every right-hand side with $m$ entries exactly one choice of these numbers works. If the columns depend on each other, there is no choice or there are many.
+
+If no row is a combination of the others, then some $m$ of the columns are independent. One says that the matrix has rank $m$. If every row has a slack of its own, this holds by itself, because the columns of the slacks are independent.
 
 Nobody has to delete such rows by hand. Models of flows and transports have them all the time, and <Ref to="LP-06" /> shows how the search for a first corner finds them.
 
@@ -363,7 +367,7 @@ A cautious planner proposes 20 valves and 20 pumps. This needs 60 machining hour
 
 In the new variables, $x_1 = 20$, $x_2' = 10$, $z^- = 40$ and $s_2 = 20$. Four variables are positive and there are two equations, so this is not a corner.
 
-*First step.* Look for a trade between things that are positive. The neighbor's hour can be exchanged for products. Take one hour back, and make 2/3 of a valve more and 1/3 of a pump less. Assembly needs $2/3 - 2/3 = 0$ hours more, and machining $4/3 - 1/3 = 1$ hour more. The trade changes the profit by $80/3 - 50/3 - 8 = 2$ USD. How often can it be done? The extra pumps last for 30 trades, the hours for 40. After 30 trades there are 40 valves, only the 10 promised pumps, and 10 hours still rented out. The profit is 2,180 USD.
+*First step.* Look for a trade between things that are positive. The neighbor's hour can be exchanged for products. Leave the idle assembly hours alone, and ask what fits. A pump less frees 2 assembly hours, and that is enough for 2 valves more. This swap takes 4 machining hours and gives 1 back, so it needs 3 hours. For one hour, do a third of it: take the hour back, and make 2/3 of a valve more and 1/3 of a pump less. Assembly then needs $2/3 - 2/3 = 0$ hours more, and machining $4/3 - 1/3 = 1$ hour more. The trade changes the profit by $80/3 - 50/3 - 8 = 2$ USD. How often can it be done? The extra pumps last for 30 trades, the hours for 40. After 30 trades there are 40 valves, only the 10 promised pumps, and 10 hours still rented out. The profit is 2,180 USD.
 
 *Second step.* Valves, rented hours and idle assembly are positive. One more valve needs 2 machining hours, which we take back, and 1 idle assembly hour. It brings $40 - 16 = 24$ USD. The hours last for 5 valves. Now there are 45 valves and 10 pumps, nothing is rented out, and 15 assembly hours are idle. The profit is $2{,}180 + 120 = 2{,}300$ USD.
 
@@ -413,7 +417,7 @@ $$
 
 The basis $x_1, x_2^-$ gives $x_1 = 5$ and $x_2^- = 2$, with the value $10 + 2 = 12$. In the original variables this is $x_1 = 5$ and $x_2 = -2$. It is the best plan: with $x_2 \ge 3 - x_1$ the objective is at most $2x_1 - (3 - x_1) = 3x_1 - 3$, and with $x_1 \le 5$ that is at most 12.
 
-Here the split was needed. If somebody forgets that $x_2$ may be negative and simply assumes $x_2 \ge 0$, the best plan is $x_1 = 5$ and $x_2 = 0$ with the value 10. The method still reports "optimal", because it has solved a different problem perfectly.
+Here the split was needed. If somebody forgets that $x_2$ may be negative and assumes $x_2 \ge 0$, the best plan is $x_1 = 5$ and $x_2 = 0$ with the value 10. The method still reports "optimal", because it has solved a different problem perfectly.
 </WorkedExample>
 
 That mistake does not only happen on paper. Many programs assume that a variable is zero or more unless they are told otherwise. In SciPy, for instance, it is the default<Cite source="scipy-linprog" />. Suppose the neighbor's price goes up to 12 USD per hour, for hours in either direction.

@@ -1,5 +1,5 @@
-# Saved by "npm run code". Do not edit. 62ec18eea28274c2
-limits = products   average pivots   longest run   ways to choose a basis
+# Saved by "npm run code". Do not edit. 2bf77eb7577edcdd
+limits = products   average pivots   longest run   possible bases
                 5      2.3 ± 0.2             5   about 10^2
                10      3.1 ± 0.3             8   about 10^5
                20      4.9 ± 0.4            12   about 10^11

@@ -1,7 +1,8 @@
 from fractions import Fraction as F
 from itertools import combinations
 
-# The dual limits of the workshop, each as  row y >= number.  The last two say that prices are not negative.
+# The dual limits of the workshop, each as  row y >= number.
+# The last two say that prices are not negative.
 rows, numbers = [(2, 1), (1, 2), (1, 0), (0, 1)], [40, 50, 0, 0]
 
 # A corner is where two of them hold as equations and none is broken
@@ -10,7 +11,8 @@ for (p, q), (r, s) in zip(combinations(rows, 2), combinations(numbers, 2)):
     det = p[0] * q[1] - p[1] * q[0]
     if det:
         y = (F(r * q[1] - s * p[1], det), F(s * p[0] - r * q[0], det))
-        if all(row[0] * y[0] + row[1] * y[1] >= n for row, n in zip(rows, numbers)):
+        slack = [p * y[0] + q * y[1] - n for (p, q), n in zip(rows, numbers)]
+        if min(slack) >= 0:
             corners.add(y)
 print("price lists:", ", ".join(f"({y[0]}, {y[1]})" for y in sorted(corners)))
 

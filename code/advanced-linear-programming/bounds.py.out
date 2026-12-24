@@ -1,0 +1,6 @@
+# Saved by "npm run code". Do not edit. abd07968f2e94be8
+Apex with at most 10 pumps, in a basis with 2 rows:
+  column 2 flips: plan [ 0. 10.], profit 500
+  column 1 enters the basis: plan [45. 10.], profit 2300
+200 products with an upper bound each: 208 steps, 62 of them flips
+the basis has 30 rows, and with a row for each bound it would have 230

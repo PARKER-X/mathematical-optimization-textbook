@@ -6,12 +6,17 @@ names = ["a", "b", "c"]
 
 ratios = x / d
 plain = int(ratios.argmin())
-print("ratios:", *(f"{name} {ratio:.10f}" for name, ratio in zip(names, ratios)))
-print(f"exact test: {names[plain]} leaves, and its row is divided by {d[plain]:g}")
+for name, ratio in zip(names, ratios):
+    print(f"ratio of {name}: {ratio:.10f}")
+print(f"exact test: {names[plain]} leaves, divided by {d[plain]:g}")
 
 tolerance = 1e-7
-furthest = ((x + tolerance) / d).min()              # first pass: how far if every variable may be a little below zero
-near = np.flatnonzero(ratios <= furthest)           # second pass: all rows that are reached by then ...
-harris = int(near[d[near].argmax()])                # ... and among them the largest divisor
-print(f"Harris: {[names[i] for i in near]} are reached within {furthest:.7f}, {names[harris]} leaves, divided by {d[harris]:g}")
-print(f"the lowest value after this step is {(x - ratios[harris] * d).min():.1e}")
+# First pass: how far, if every variable may be a little below zero?
+furthest = ((x + tolerance) / d).min()
+# Second pass: of all rows reached by then, take the largest divisor
+near = np.flatnonzero(ratios <= furthest)
+harris = int(near[d[near].argmax()])
+print(f"Harris: {[names[i] for i in near]} are reached within {furthest:.7f}")
+print(f"  {names[harris]} leaves, divided by {d[harris]:g}")
+lowest = (x - ratios[harris] * d).min()
+print(f"  the lowest value after this step is {lowest:.1e}")

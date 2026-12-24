@@ -36,12 +36,14 @@ export function useProblem(initial: string, limits: Limits) {
 }
 
 export function ProblemEditor({
+  title = "Your problem",
   text,
   error,
   help: rules = "First the objective, then one constraint per line. Every variable is at least zero.",
   presets,
   onEdit,
 }: {
+  title?: string;
   text: string;
   error: string | null;
   /** How to write a problem */
@@ -53,7 +55,7 @@ export function ProblemEditor({
   return (
     <div className="space-y-2 text-xs">
       <label className="block font-semibold text-ink">
-        Your problem
+        {title}
         <textarea
           value={text}
           onChange={(event) => onEdit(event.target.value)}

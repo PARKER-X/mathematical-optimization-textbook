@@ -1,5 +1,5 @@
-# Saved by "npm run code". Do not edit. f85f838b1fb78b46
-  positive: {'valves': '20', 'pumps over 10': '10', 'hours out': '40', 'idle assembly': '20'}  worth 2120
-  positive: {'valves': '40', 'hours out': '10', 'idle assembly': '20'}  worth 2180
-  positive: {'valves': '45', 'idle assembly': '15'}  worth 2300
+# Saved by "npm run code". Do not edit. a09269606641c804
+worth 2120: valves = 20, pumps over 10 = 10, hours out = 40, idle assembly = 20
+worth 2180: valves = 40, hours out = 10, idle assembly = 20
+worth 2300: valves = 45, idle assembly = 15
 corner: ['45', '0', '0', '0', '15']
