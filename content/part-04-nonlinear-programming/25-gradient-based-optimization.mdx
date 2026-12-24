@@ -1,6 +1,6 @@
 ---
 id: NLP-03
-title: "Downhill"
+title: "Gradient Methods: The Way Downhill"
 slug: "gradient-based-optimization"
 description: "Walk against the slope, again and again. We derive how long a step may be, prove how many steps it takes, see why the units of your data can cost you a hundred thousand of them, and build momentum, Newton, BFGS and training on small samples."
 learningObjectives:
@@ -137,6 +137,21 @@ Mostly nobody knows the largest bend. Then try, and look.
 />
 
 Usually $c = 0.0001$, which is also the default in SciPy<Cite source="scipy-line-search" />. So nearly any real descent will do. Why not only ask that the value falls? Because then the falls may become smaller and smaller, and their sum may never reach the bottom.
+
+<WorkedExample label="halving" title="Four tries for one step">
+Take $f(x) = 4x^2$ at $x = 1$. The value is 4 and the slope is 8. So the direction is $d = -8$, and the condition asks for a value of at most $4 - 0.0001 \cdot 64\,\eta$.
+
+| $\eta$ | new $x$ | value | enough? |
+| --- | --- | --- | --- |
+| 1 | −7 | 196 | no |
+| 0.5 | −3 | 36 | no |
+| 0.25 | −1 | 4 | no |
+| 0.125 | 0 | 0 | yes |
+
+*Look at the third try.* The value is exactly as high as before. If you only asked that it does not rise, the method would jump from 1 to −1 and back for ever. The small part $c$ forbids this.
+
+The largest bend here is 8, and $\frac{1}{8}$ is the step that we would have taken if we had known it.
+</WorkedExample>
 
 *It always ends.* For a very short step, the value falls by almost $\eta$ times the slope along $d$. That is more than the small part $c$ of it. So after enough halvings, <Ref to="#armijo" as="long" /> holds.
 

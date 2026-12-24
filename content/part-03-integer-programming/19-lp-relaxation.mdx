@@ -205,6 +205,16 @@ Let $n \ge 3$ things exclude each other in pairs. For whole plans, the limit $z_
 
 For 10 things that exclude each other, the pairs allow a sum of 5, and the group allows 1. So the 45 limits are far worse than the single one.
 
+<WorkedExample label="hall" title="Three bookings, and one that was refused by mistake">
+Three groups want the hall tonight. Anna pays 300 USD, Ben 400, and Cleo 500.
+
+*All three overlap.* The best plan takes Cleo, for 500. The pairs allow $z = 0.5$ for each: $150 + 200 + 250 = 600$. With the limit for the group, the relaxation says 500, and that is the truth.
+
+*Going wrong.* The next day, Anna wants 17 to 19 o'clock, Ben 18 to 21, and Cleo 20 to 22. Somebody sees "Anna and Ben clash, Ben and Cleo clash" and writes the limit for all three. The plan is again Cleo for 500. But Anna has left when Cleo comes. Both together pay 800. *The wrong limit cost 300 USD, and no program will complain.*
+
+*The rule:* a group limit needs *every* pair in the group to clash. Bookings that all contain the same moment are safe. Here, 18:30 gives Anna and Ben, and 20:30 gives Ben and Cleo.
+</WorkedExample>
+
 Compare this with Ines and Paul. There, many small limits were better than one large one. Here, one large limit is better than many small ones. Is that a contradiction? No. Ines's limit is the *sum* of Paul's, and a sum never knows more than its parts. The group limit is *not* the sum of the pairs. That sum gives only $n/2$. It uses the fact that the values are whole, and so it knows more. *Do not count limits. Ask which of them follows from the others when fractions are allowed.*
 
 Solvers look for such groups by themselves. But you often know them without a search: all bookings in the same hour, all trucks at the same ramp, all jobs on the same machine.

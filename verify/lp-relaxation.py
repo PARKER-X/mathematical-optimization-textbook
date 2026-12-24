@@ -124,3 +124,11 @@ says("Each corner has $z = #$ or $z = #$", 0, 1)
 says(r"Now $x_1 \le #z_1$, $x_2 \le #z_2$ and $x_1 + x_2 \le #$. Take the point $x_1 = x_2 = #$ with $z_1 = z_2 = #$", 35, 35, 35, 17.5, 0.5)
 says("such as a demand $x_1 = #$. Then $x_1 = #$, $z_1 = #$, $x_2 = #$ and $z_2 = #$ are fixed", 17.5, 17.5, 0.5, 17.5, 0.5)
 same(round(abs(np.linalg.det([[1, 0, 0, 0], [1, 0, -35, 0], [1, 1, 0, 0], [0, 1, 0, -35]]))), 35 * 35)
+
+# Three bookings for one hall
+from scipy.optimize import linprog as _lp
+_best = lambda rows: -_lp([-300, -400, -500], A_ub=rows, b_ub=[1] * len(rows), bounds=(0, 1)).fun
+same([_best([[1, 1, 0], [1, 0, 1], [0, 1, 1]]), _best([[1, 1, 1]]), _best([[1, 1, 0], [0, 1, 1]])], [600, 500, 800])
+says("Anna pays # USD, Ben #, and Cleo #", 300, 400, 500), says("takes Cleo, for #. The pairs allow $z = #$ for each: $# + # + # = #$. With the limit for the group, the relaxation says #", 500, 0.5, 150, 200, 250, 600, 500)
+given("Anna wants 17 to 19 o'clock, Ben 18 to 21, and Cleo 20 to 22", "an example"), given("Here, 18:30 gives Anna and Ben, and 20:30 gives", "an example")
+says("The plan is again Cleo for #", 500), says("Both together pay #. *The wrong limit cost # USD", 800, 300)

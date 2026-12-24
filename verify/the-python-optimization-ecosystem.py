@@ -23,3 +23,8 @@ given("stops at a resting place | EPL 2.0", "a name")
 given("MIT, BSD, Apache 2.0:", "a name")
 given("EPL 2.0: the same", "a name")
 given("`pumps machine 1.0` says", "a name")
+
+# Where does the number go?
+says(r"Take # depots and # shops, all counted from #. There are $# \cdot # = #$ variables. Depot $i$ to shop $j$ is variable number $#i + j$. So depot # to shop # is variable $# \cdot # + # = #$", 2, 3, 0, 2, 3, 6, 3, 1, 2, 3, 1, 2, 5)
+says("The depots have rows # and #, and the shops rows #, # and #. So variable # stands in row # for its depot, and in row $# + # = #$", 0, 1, 2, 3, 4, 5, 1, 2, 2, 4), says("We store (#, row #, column #) and (#, row #, column #)", 1, 1, 5, 1, 4, 5)
+says(r"A full table has $# \cdot # = #$ numbers, and we store $# \cdot # = #$ entries", 5, 6, 30, 2, 6, 12), says("a full table with # bytes for each number needs # megabytes. The # entries with three numbers each need #", 8, 700 * 100_000 * 8 / 1e6, 200_000, 200_000 * 3 * 8 / 1e6)

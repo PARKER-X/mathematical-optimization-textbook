@@ -192,3 +192,14 @@ assert all(v[t] >= u[t] - (u[t - 1] if t else 0) for t in range(4)) and all(u[t 
 says("$u$ grows by # in the first two hours", 0.5)
 says("$u$ is never below #", 0.5)
 says(r"in hour # the text demands $# + # + # \le #$, which is false", 3, *v[:3], u[2])
+
+# Paying less for more
+from scipy.optimize import linprog as _lp, milp as _milp, LinearConstraint as _limit, Bounds as _bounds
+_rows = [[1, 1, 0], [0, 1, -100], [0, -1, 500], [-1, 0, -99]]  # each row at least the right side
+_plan = _milp([5, 4, 0], constraints=_limit(_rows, [90, 0, 0, -99]), integrality=[1, 1, 1], bounds=_bounds(0, [1e3, 1e3, 1]))
+_mix = _lp([5, 4, 0], A_ub=[[-v for v in r] for r in _rows], b_ub=[-90, 0, 0, 99], bounds=[(0, None), (0, None), (0, 1)])
+same([_plan.fun, _mix.fun], [400, 360])
+says("Rosa needs # bags. A bag costs # USD. From # bags on, *each* bag costs # USD. The mill has # bags", 90, 5, 100, 4, 500), says("bags at # USD and $b$ the bags at # USD. The switch $z$ is # if", 5, 4, 1)
+says(r"& #a + #b \\ \text{subject to}\quad & a + b \ge # \\ & #z \le b \le #z \\ & # \le a \le #(# - z)", 5, 4, 90, 100, 500, 0, 99, 1)
+says(r"With $z = #$, all bags cost # USD: $# \cdot # = #$. With $z = #$, she must buy #: $# \cdot # = #$. So she buys # bags more than she needs, and saves # USD", 0, 5, 90, 5, 450, 1, 100, 100, 4, 400, 10, 50)
+says(r"takes $z = #$. Then $b = #$ is allowed, because $# \cdot # = #$, and the cost is $# \cdot # = #$", 0.18, 90, 500, 0.18, 90, 90, 4, 360), says("When $#n > #$, so for more than # bags", 5, 400, 80)

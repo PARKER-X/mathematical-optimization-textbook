@@ -109,3 +109,11 @@ says("*With* $c = #$ the limit is $#$", 0.0001, 9.9996), says("promised a fall o
 given(r"$H^{-1}q_i = \frac{1}{\lambda_i}q_i$", "a formula"), says("eigenvectors $q_i$ of length #", 1)
 given(r"$-\frac{2^2}{2} - \frac{0.875^2}{-1.25} = -2 + 0.6125 \approx -1.39$", "computed next")
 same([0.875**2 / 1.25, round(-2 + 0.6125, 2)], [0.6125, -1.39])
+
+# Four tries for one step
+_f = lambda x: 4 * x * x
+says("Take $f(x) = #x^#$ at $x = #$. The value is # and the slope is #. So the direction is $d = -#$, and the condition asks for a value of at most $# - # \\cdot #\\,\\eta$", 4, 2, 1, _f(1), 8, 8, 4, 0.0001, 64)
+_tries = ((1, -7, 196), (0.5, -3, 36), (0.25, -1, 4), (0.125, 0, 0))
+same([(1 - 8 * s, _f(1 - 8 * s)) for s, _, _ in _tries], [(x, v) for _, x, v in _tries]), same([_f(x) <= 4 - 0.0001 * 64 * s for s, x, _ in _tries], [False, False, False, True])
+says("| # | −# | # | no | | # | −# | # | no | | # | −# | # | no | | # | # | # | yes |", *(abs(v) for row in _tries for v in row))
+says("jump from # to −# and back", 1, 1), says(r"The largest bend here is #, and $\frac{#}{#}$ is the step", 8, 1, 8)

@@ -191,6 +191,27 @@ With $z = 0$, the first and the last leave only $w = 0$. With $z = 1$, the secon
 
 *Find out whether a limit holds.* Sometimes $z$ must be 1 exactly if $x \ge 100$, for example because a discount starts there. One half is easy: $x \ge 100z$. The other half says "if $z = 0$, then $x < 100$", and a solver knows no strict limits. You must decide how far below counts: $x \le 99 + (U - 99)z$ for whole pieces, or 99.99 for amounts in cents. In a program, ask yourself first which half you need. Most of the time one is enough, because the costs take care of the other.
 
+<WorkedExample label="discount" title="Paying less for more">
+Rosa needs 90 bags. A bag costs 5 USD. From 100 bags on, *each* bag costs 4 USD. The mill has 500 bags.
+
+*Two amounts, one switch.* Let $a$ be the bags at 5 USD and $b$ the bags at 4 USD. The switch $z$ is 1 if she takes the discount:
+
+$$
+\begin{aligned}
+\text{minimize}\quad & 5a + 4b \\
+\text{subject to}\quad & a + b \ge 90 \\
+& 100z \le b \le 500z \\
+& 0 \le a \le 99(1 - z)
+\end{aligned}
+$$
+
+*Try both values.* With $z = 0$, all bags cost 5 USD: $90 \cdot 5 = 450$. With $z = 1$, she must buy 100: $100 \cdot 4 = 400$. So she buys 10 bags more than she needs, and saves 50 USD.
+
+*What does the relaxation say?* It takes $z = 0.18$. Then $b = 90$ is allowed, because $500 \cdot 0.18 = 90$, and the cost is $90 \cdot 4 = 360$. It gets the discount without buying enough. The bound is right, but nobody can buy like this.
+
+*From how many bags on is it worth it?* When $5n > 400$, so for more than 80 bags.
+</WorkedExample>
+
 ### Let the solver do it
 
 Many solvers accept a rule directly: "if $z = 1$, then this limit holds." This is called an *indicator constraint*. The solver then chooses $M$ itself or avoids it, by branching on $z$ and adding the limit only where it applies. That is safer when you do not know a good $M$. When you do know one, your own limit often gives the better bound, because the solver may start without the rule in its relaxation. If in doubt, try both.

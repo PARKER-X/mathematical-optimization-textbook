@@ -1,6 +1,6 @@
 ---
 id: SOL-01
-title: "The Language and the Engine"
+title: "Python Tools: The Language and the Engine"
 slug: "the-python-optimization-ecosystem"
 description: "PuLP, Pyomo, CVXPY, OR-Tools, SciPy, HiGHS, CBC, SCIP, IPOPT, Gurobi. The names are confusing until you know that there are two kinds of tools. One writes the model, and the other solves it."
 learningObjectives:
@@ -103,6 +103,14 @@ Here 200 depots supply 500 shops. That is 100,000 variables:
 <PythonCode file="arrays.py" />
 
 *Compare the first two lines.* A full table has 70 million numbers. Only 200,000 of them are not zero, because every variable stands in two rows: that of its depot and that of its shop. A **sparse** matrix stores just those, as (value, row, column).
+
+<WorkedExample label="places" title="Where does the number go?">
+Take 2 depots and 3 shops, all counted from 0. There are $2 \cdot 3 = 6$ variables. Depot $i$ to shop $j$ is variable number $3i + j$. So depot 1 to shop 2 is variable $3 \cdot 1 + 2 = 5$.
+
+*Its two rows.* The depots have rows 0 and 1, and the shops rows 2, 3 and 4. So variable 5 stands in row 1 for its depot, and in row $2 + 2 = 4$ for its shop. We store (1, row 1, column 5) and (1, row 4, column 5).
+
+*Count.* A full table has $5 \cdot 6 = 30$ numbers, and we store $2 \cdot 6 = 12$ entries. Here it hardly matters. In the large case, a full table with 8 bytes for each number needs 560 megabytes. The 200,000 entries with three numbers each need 4.8.
+</WorkedExample>
 
 There is a price. The code does not read like the formulas anymore. So keep the readable version for small cases, and use it as a test: both must give the same value.
 

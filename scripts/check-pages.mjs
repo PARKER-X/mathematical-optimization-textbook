@@ -38,6 +38,8 @@ const SHOWN_BY = {
   ModelTest: "CaseModel",
   PlanByHand: "CasePlan",
   Challenges: "CaseChallenges",
+  FieldMapViz: "FieldMap",
+  AdvisorViz: "Advisor",
 };
 
 const chapters = readChapters();
