@@ -73,8 +73,15 @@ def run_listing(folder, file):
 /** Packages in words that readers know. The others come along with these. */
 const NAMES: Record<string, string> = { numpy: "NumPy", scipy: "SciPy", "cvxpy-base": "CVXPY", highspy: "highspy", pandas: "pandas" };
 
+/** SciPy and highspy each contain HiGHS, and in the browser one copy breaks the other. Which copy do these modules use? */
+export function solverCopy(modules: string[]): "scipy" | "highspy" | null {
+  if (modules.some((name) => /^highspy\b/.test(name))) return "highspy";
+  return modules.some((name) => /^(scipy\.optimize|cvxpy)\b/.test(name)) ? "scipy" : null;
+}
+
 export class PythonSession {
   private python: PyodideInterface;
+  private copy: ReturnType<typeof solverCopy> = null;
   private getPulp: () => Promise<PulpParts>;
   private hasPulp = false;
 
@@ -96,11 +103,18 @@ export class PythonSession {
     return [...new Set(names)];
   }
 
+  /** Whether this Python can still run the listing. It cannot once it has used the other copy of HiGHS. */
+  suits({ code, beside }: Listing): boolean {
+    const copy = solverCopy(this.importsOf([code, ...Object.values(beside)]));
+    return !copy || !this.copy || copy === this.copy;
+  }
+
   /** Returns whether the listing ran to its end without an error. */
   async run({ file, code, beside }: Listing, { onOutput, onStage }: Reports): Promise<boolean> {
     const { python } = this;
     const files = Object.entries({ ...beside, [file]: code });
     const imports = this.importsOf(files.map(([, text]) => text));
+    this.copy ??= solverCopy(imports);
 
     await python.loadPackagesFromImports(imports.map((name) => `import ${name}`).join("\n"), {
       messageCallback: (message) => {
@@ -132,4 +146,13 @@ export class PythonSession {
       run.destroy();
     }
   }
+}
+
+/** Listings share one Python, and a new one is started only for a listing that the old one cannot run. */
+export function shareSessions(start: () => Promise<PythonSession>): (listing: Listing) => Promise<PythonSession> {
+  let session: Promise<PythonSession> | null = null;
+  return async (listing) => {
+    const old = await (session ??= start());
+    return old.suits(listing) ? old : (session = start());
+  };
 }

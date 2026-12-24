@@ -61,7 +61,7 @@ export async function tryInBrowserPython(all = false) {
 
 /** One Python that runs listings one after another, as in a page */
 async function serve() {
-  const [{ PythonSession, PULP_ARCHIVE, PYODIDE_VERSION }, { solveJson }, { default: loadHighs }] = await Promise.all([
+  const [{ PythonSession, shareSessions, PULP_ARCHIVE, PYODIDE_VERSION }, { solveJson }, { default: loadHighs }] = await Promise.all([
     import("../src/lib/python/session.ts"),
     import("../src/lib/solver/highs.ts"),
     import("highs"),
@@ -71,16 +71,21 @@ async function serve() {
   if (version !== PYODIDE_VERSION) throw new Error(`pages load Pyodide ${PYODIDE_VERSION}, but the npm package is ${version}`);
   const cache = path.resolve("node_modules/.cache/pyodide");
   fs.mkdirSync(cache, { recursive: true });
-  const python = await loadPyodide({ indexURL: folder, packageCacheDir: cache });
-  const session = new PythonSession(python, async () => {
-    const highs = await loadHighs();
-    return { archive: new Uint8Array(fs.readFileSync(`public/${PULP_ARCHIVE}`)).buffer, solve: (model, seconds, gap) => solveJson(highs, model, seconds, gap) };
+  /** @type {Set<string>} */
+  let standard = new Set();
+  const sessionFor = shareSessions(async () => {
+    const python = await loadPyodide({ indexURL: folder, packageCacheDir: cache });
+    standard = new Set(python.runPython("import sys; ' '.join(sys.stdlib_module_names)").split(" "));
+    return new PythonSession(python, async () => {
+      const highs = await loadHighs();
+      return { archive: new Uint8Array(fs.readFileSync(`public/${PULP_ARCHIVE}`)).buffer, solve: (model, seconds, gap) => solveJson(highs, model, seconds, gap) };
+    });
   });
-  const standard = new Set(python.runPython("import sys; ' '.join(sys.stdlib_module_names)").split(" "));
 
   async function run(/** @type {string} */ file) {
     const beside = listings.beside(file);
     const code = listings.read(file);
+    const session = await sessionFor({ file, code, beside });
     const modules = session.importsOf([code, ...Object.values(beside)]).map((name) => name.split(".")[0]);
     const imports = [...new Set(modules)].filter((name) => !standard.has(name) && !(`${name}.py` in beside));
     // Only these are ever downloaded, so a listing that needs anything else is not even started
