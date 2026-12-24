@@ -72,6 +72,15 @@ export const mdxComponents = {
       {children}
     </h3>
   ),
+  // A command or a few lines without a file name. PythonCode shows whole listings.
+  pre: ({ children, ...props }: React.HTMLAttributes<HTMLPreElement>) => (
+    <pre
+      className="not-prose my-5 overflow-x-auto rounded-lg border border-hairline bg-[var(--code-bg)] px-4 py-3 font-mono text-sm leading-6 text-ink"
+      {...props}
+    >
+      {children}
+    </pre>
+  ),
   // Prefetch is off because a chapter can link to dozens of others.
   a: ({ href = "", children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) =>
     href.startsWith("/") ? (

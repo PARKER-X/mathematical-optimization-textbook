@@ -27,15 +27,22 @@ export function SiteHeader({
   onOpenRightDrawer,
   showReadingControls = false,
 }: SiteHeaderProps) {
-  const { theme, toggleTheme, fontSize, setFontSize } = useTheme();
-  const fontSizes: FontSizeOption[] = ["sm", "md", "lg"];
+  const { theme, toggleTheme, textSize, setTextSize } = useTheme();
+  const textSizes: FontSizeOption[] = ["sm", "md", "lg"];
 
-  const cycleFontSize = () => {
-    const idx = fontSizes.indexOf(fontSize);
-    setFontSize(fontSizes[(idx + 1) % fontSizes.length]);
+  const cycleTextSize = () => {
+    const idx = textSizes.indexOf(textSize);
+    setTextSize(textSizes[(idx + 1) % textSizes.length]);
   };
 
   return (
+    <>
+    <a
+      href="#content"
+      className="no-print sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:border-[1.5px] focus:border-[var(--border-color)] focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink"
+    >
+      Skip to the content
+    </a>
     <header className="no-print sticky top-0 z-40 border-b-[1.5px] border-[var(--border-color)] bg-paper/95 backdrop-blur supports-[backdrop-filter]:bg-paper/85">
       <div className={`mx-auto flex h-14 ${showReadingControls ? "max-w-[1920px] lg:pr-[18px]" : "max-w-[1400px]"} items-center justify-between gap-1.5 sm:gap-2 px-3 sm:px-6`}>
         <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
@@ -99,24 +106,24 @@ export function SiteHeader({
             <>
               <button
                 type="button"
-                onClick={cycleFontSize}
-                aria-label={`Cycle text size (current ${fontSize})`}
+                onClick={cycleTextSize}
+                aria-label={`Cycle text size (current ${textSize})`}
                 className="sm:hidden inline-flex h-8 items-center justify-center rounded-md border-[1.5px] border-[var(--border-color)] bg-surface px-2 font-mono text-[10px] font-bold uppercase text-ink"
               >
-                {fontSize}
+                {textSize}
               </button>
               <div
                 role="group"
                 aria-label="Reading text size"
                 className="hidden sm:inline-flex h-8 overflow-hidden rounded-md border-[1.5px] border-[var(--border-color)] bg-surface font-mono text-[11px] font-bold"
               >
-                {fontSizes.map((sz) => (
+                {textSizes.map((sz) => (
                   <button
                     key={sz}
                     type="button"
-                    onClick={() => setFontSize(sz)}
+                    onClick={() => setTextSize(sz)}
                     className={`px-2 uppercase transition-colors ${
-                      fontSize === sz
+                      textSize === sz
                         ? "bg-[#5eead4] text-slate-950"
                         : "text-muted hover:text-ink hover:bg-[var(--bg-subtle)]"
                     }`}
@@ -184,5 +191,6 @@ export function SiteHeader({
         </div>
       )}
     </header>
+    </>
   );
 }

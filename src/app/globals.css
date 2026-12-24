@@ -144,18 +144,14 @@ body {
   }
 }
 
-/* Reading font size utilities */
-.prose-size-sm {
-  font-size: 0.95rem;
-  line-height: 1.72;
-}
-.prose-size-md {
-  font-size: 1.0625rem;
-  line-height: 1.76;
-}
-.prose-size-lg {
-  font-size: 1.2rem;
-  line-height: 1.8;
+/* The reader's text size. Everything inside a chapter is measured in em, so it follows. Paper has its own size */
+@media screen {
+  .prose-size-sm .prose {
+    font-size: 0.9375rem;
+  }
+  .prose-size-lg .prose {
+    font-size: 1.1875rem;
+  }
 }
 
 @media print {

@@ -7,7 +7,7 @@ const STORAGE_KEY = "math-opt-textbook-progress-v1";
 const DEFAULT_STATE: ReadingProgressState = {
   completedSlugs: [],
   lastReadSlug: null,
-  fontSize: "lg",
+  textSize: "md",
 };
 
 export function loadProgress(): ReadingProgressState {
@@ -22,12 +22,13 @@ export function loadProgress(): ReadingProgressState {
         : [],
       lastReadSlug:
         typeof parsed.lastReadSlug === "string" ? parsed.lastReadSlug : null,
-      fontSize:
-        parsed.fontSize === "sm" ||
-        parsed.fontSize === "md" ||
-        parsed.fontSize === "lg"
-          ? parsed.fontSize
-          : "lg",
+      // Not `fontSize`: that was saved while the buttons changed nothing, so nobody chose it
+      textSize:
+        parsed.textSize === "sm" ||
+        parsed.textSize === "md" ||
+        parsed.textSize === "lg"
+          ? parsed.textSize
+          : "md",
     };
   } catch {
     return DEFAULT_STATE;
@@ -61,8 +62,8 @@ export function setLastRead(slug: string): void {
   saveProgress({ ...current, lastReadSlug: slug });
 }
 
-export function setFontSizePreference(fontSize: FontSizeOption): void {
+export function saveTextSize(textSize: FontSizeOption): void {
   const current = loadProgress();
-  saveProgress({ ...current, fontSize });
+  saveProgress({ ...current, textSize });
 }
 

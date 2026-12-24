@@ -25,7 +25,7 @@ export function ReadingShell({
   headings,
   children,
 }: ReadingShellProps) {
-  const { fontSize } = useTheme();
+  const { textSize } = useTheme();
   const [searchOpen, setSearchOpen] = useState(false);
   const [leftDrawerOpen, setLeftDrawerOpen] = useState(false);
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
@@ -79,9 +79,9 @@ export function ReadingShell({
   }, []);
 
   const sizeClass =
-    fontSize === "sm"
+    textSize === "sm"
       ? "prose-size-sm"
-      : fontSize === "lg"
+      : textSize === "lg"
         ? "prose-size-lg"
         : "prose-size-md";
 
@@ -133,7 +133,7 @@ export function ReadingShell({
         )}
 
         {/* Center Content */}
-        <main className="min-w-0 flex-1">
+        <main id="content" tabIndex={-1} className="min-w-0 flex-1 scroll-mt-20 outline-none">
           <article className={`w-full ${sizeClass}`}>
             {children}
           </article>

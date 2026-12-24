@@ -147,7 +147,8 @@ Suppose a planner commits to minimum weekly contracts $x_1 \ge 20$ Valves and $x
 
 <h4>2. Structured Scenario Diffing (`allowable_rhs` + `bottleneck_shift`)</h4>
 - On the feasible baseline $(b_1 = 100, b_2 = 80, c_1 = 40, c_2 = 50)$, LP optimum is $(40, 20)$ for `2,600 USD` with both constraints binding and `allowable_rhs = {machining: [40, 160], assembly: [50, 200]}`.
-- Testing `+90 hr` Assembly ($b_2 = 170$) plus `integer_only=True` jumps **outside** Assembly's `[50, 200]` allowable range? No, `170` stays inside `[50, 200]`, Wait—let's check $b_2 = 210$ (`+130 hr`): at $b_1 = 100, b_2 = 210$, $x_1 + 2x_2 \le 210$ ceases to bind (`slack_asm = 10 hr`), so `bottleneck_shift` reports `released: ["assembly"]` and `shadow_prices.assembly_usd_per_hr` drops from `20.0` to `0.0`!
+- Add 90 hours of Assembly, so that $b_2 = 170$. That is inside the allowable range `[50, 200]`, so each added hour is worth its shadow price of 20 USD. The best plan moves to $(10, 80)$ and earns $2{,}600 + 90 \cdot 20 = 4{,}400$ USD. Both constraints still bind, and `bottleneck_shift` is empty.
+- Add 130 hours instead, so that $b_2 = 210$. That is outside the range. The best plan is $(0, 100)$, which needs only 200 hours of Assembly and leaves 10 unused. It earns 5,000 USD, and not the 5,200 USD that the shadow price would promise. Now `bottleneck_shift` reports `released: ["assembly"]`, and the shadow price of Assembly falls from 20 to 0.
 
 </WorkedExample>
 
