@@ -53,6 +53,8 @@ export const BoxTableViz = dynamic(() => import("./math-viz/BoxTableViz").then((
 export const VanViz = dynamic(() => import("./math-viz/VanViz").then((file) => file.VanViz));
 export const ChainViz = dynamic(() => import("./math-viz/ChainViz").then((file) => file.ChainViz));
 export const MachineViz = dynamic(() => import("./math-viz/MachineViz").then((file) => file.MachineViz));
+export const MixViz = dynamic(() => import("./math-viz/MixViz").then((file) => file.MixViz));
+export const FrontViz = dynamic(() => import("./math-viz/FrontViz").then((file) => file.FrontViz));
 export const PatternsViz = dynamic(() => import("./math-viz/PatternsViz").then((file) => file.PatternsViz));
 export const GuessViz = dynamic(() => import("./math-viz/GuessViz").then((file) => file.GuessViz));
 export const FuturesViz = dynamic(() => import("./math-viz/FuturesViz").then((file) => file.FuturesViz));

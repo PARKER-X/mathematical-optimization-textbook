@@ -1,0 +1,4 @@
+# Saved by "npm run code". Do not edit. 9e756bcd3116010b
+without the shortcut: {'top': 2000, 'bottom': 2000, 'both': 0} 65 minutes
+with the shortcut:    {'top': 0, 'bottom': 0, 'both': 4000} 80 minutes
+taxi: {'Ann': 2.0, 'Ben': 5.0, 'Cem': 35.0}

@@ -427,8 +427,25 @@
       "of": "4b8e3ebcbea782a9",
       "needs": []
     },
-    "game-theory-goal-and-multi-objective-optimization/games_goals_pareto.py": {
-      "of": "a5fc58c6e32aa06f",
+    "game-theory-goal-and-multi-objective-optimization/goals.py": {
+      "of": "36a2c3aa1b8d9c26",
+      "needs": [
+        "scipy"
+      ]
+    },
+    "game-theory-goal-and-multi-objective-optimization/guard.py": {
+      "of": "6c1bae9bba61487d",
+      "needs": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    "game-theory-goal-and-multi-objective-optimization/roads.py": {
+      "of": "9e756bcd3116010b",
+      "needs": []
+    },
+    "game-theory-goal-and-multi-objective-optimization/tree.py": {
+      "of": "a973a708031627c3",
       "needs": []
     },
     "geometry-of-optimization/corners.py": {

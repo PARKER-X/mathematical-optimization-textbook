@@ -1,0 +1,7 @@
+# Saved by "npm run code". Do not edit. 6c1bae9bba61487d
+guard: [0.6 0.4 0. ]  loss: 3.6
+thief: [0.4 0.6 0. ]
+each station: [3.6 3.6 3. ]
+     10 nights: guard [0.6 0.4 0. ], loss 3.00
+  1,000 nights: guard [0.59 0.41 0.  ], loss 3.57
+100,000 nights: guard [0.6 0.4 0. ], loss 3.60

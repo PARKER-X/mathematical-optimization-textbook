@@ -45,7 +45,7 @@ export function VanViz() {
               const to = k === 0 ? age + 1 : 1;
               const best = known && cost === cell.cost;
               const onWay = all && plan[year] === age && plan[year + 1] === to && best;
-              return <line key={`${year}${age}${k}`} x1={x(year)} y1={y(age)} x2={x(year + 1)} y2={y(to)} strokeWidth={onWay ? 4 : best ? 2 : 1} className={onWay ? "stroke-[#f47230] dark:stroke-[#e76624]" : best ? "stroke-[#257de0] dark:stroke-[#338ced]" : "stroke-ink/25 [stroke-dasharray:4_4]"} />;
+              return <line key={`${year}${age}${k}`} x1={x(year)} y1={y(age)} x2={x(year + 1)} y2={y(to)} strokeWidth={onWay ? 4 : best ? 2 : 1} className={onWay ? "stroke-[#f47230] dark:stroke-[#e76624]" : best ? "stroke-[#257de0] dark:stroke-[#338ced]" : "stroke-ink opacity-30 [stroke-dasharray:4_4]"} />;
             });
           }))}
           {cells.flatMap((column, year) => column.map((cell, age) => age <= year + 1 && (

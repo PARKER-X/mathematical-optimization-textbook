@@ -185,6 +185,8 @@ export const SOURCES = {
   "kendall-1953": { by: "David G. Kendall", title: "Stochastic Processes Occurring in the Theory of Queues and their Analysis by the Method of the Imbedded Markov Chain", in: "The Annals of Mathematical Statistics 24(3), 338–354", year: 1953, doi: "10.1214/aoms/1177728975", read: "record" },
   "watkins-dayan-1992": { by: "Christopher J. C. H. Watkins and Peter Dayan", title: "Q-learning", in: "Machine Learning 8(3–4), 279–292", year: 1992, doi: "10.1007/BF00992698", read: "record" },
   "manne-1960": { by: "Alan S. Manne", title: "Linear Programming and Sequential Decisions", in: "Management Science 6(3), 259–267", year: 1960, doi: "10.1287/mnsc.6.3.259", read: "abstract" },
+  "braess-1968": { by: "Dietrich Braess", title: "Über ein Paradoxon aus der Verkehrsplanung", in: "Unternehmensforschung 12(1), 258–268", year: 1968, doi: "10.1007/BF01918335", read: "record" },
+  "vickrey-1961": { by: "William Vickrey", title: "Counterspeculation, Auctions, and Competitive Sealed Tenders", in: "The Journal of Finance 16(1), 8–37", year: 1961, doi: "10.1111/j.1540-6261.1961.tb02789.x", read: "record" },
   "nash-1950": { by: "John F. Nash", title: "Equilibrium points in n-person games", in: "Proceedings of the National Academy of Sciences 36(1), 48–49", year: 1950, doi: "10.1073/pnas.36.1.48", read: "record" },
   "mavrotas-2009": { by: "George Mavrotas", title: "Effective implementation of the ε-constraint method in Multi-Objective Mathematical Programming problems", in: "Applied Mathematics and Computation 213(2), 455–465", year: 2009, doi: "10.1016/j.amc.2009.03.037", read: "record" },
 
