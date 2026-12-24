@@ -39,7 +39,7 @@ export function RunPanel({ file, code, changed, output = "", beside, packages }:
     setPrinted([]);
     setRan({ code, changed });
     setState({ at: "running", stage: "Starting" });
-    run.current = runPython({ file, code, beside }, (reply) => {
+    run.current = runPython({ file: file.split("/").pop() ?? file, code, beside }, (reply) => {
       if (reply.type === "stage") setState({ at: "running", stage: reply.stage });
       if (reply.type === "output") {
         setPrinted((old) => {
